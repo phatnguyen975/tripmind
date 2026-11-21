@@ -3,7 +3,7 @@
   "kind": "config",
   "plugin": {
     "repository": "https://github.com/phatnguyen975/agenix",
-    "revision": "c48a2270e799b27137354b0444a2e7842fdb5e78"
+    "revision": "2a90695d0c2e49f4676257da5dc4e2fc8a42579e"
   },
   "github-repo": "phatnguyen975/tripmind",
   "default-branch": "main",
