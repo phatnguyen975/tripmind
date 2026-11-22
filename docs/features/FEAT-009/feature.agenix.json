@@ -9,13 +9,13 @@
   "requirements": [
     {
       "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
     }
   ],
   "journeys": [
     {
       "target": "docs/PRD.md#5-user-journeys",
-      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
     }
   ],
   "status": "BLOCKED",
@@ -23,14 +23,14 @@
     {
       "requirement-ref": {
         "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
       },
       "responsibility": "NFR-03: Include role and suspension security regressions in protected-main CI."
     },
     {
       "requirement-ref": {
         "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
       },
       "responsibility": "NFR-04: Test account search, suspension, retained data, reactivation and prohibition on admin cap changes."
     }
