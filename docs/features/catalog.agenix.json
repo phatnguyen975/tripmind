@@ -1,0 +1,66 @@
+{
+  "schema-version": 1,
+  "kind": "catalog",
+  "features": [
+    {
+      "id": "FEAT-001",
+      "path": "docs/features/FEAT-001/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-002",
+      "path": "docs/features/FEAT-002/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-003",
+      "path": "docs/features/FEAT-003/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-004",
+      "path": "docs/features/FEAT-004/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-005",
+      "path": "docs/features/FEAT-005/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-006",
+      "path": "docs/features/FEAT-006/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-007",
+      "path": "docs/features/FEAT-007/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-008",
+      "path": "docs/features/FEAT-008/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-009",
+      "path": "docs/features/FEAT-009/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-010",
+      "path": "docs/features/FEAT-010/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-011",
+      "path": "docs/features/FEAT-011/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-012",
+      "path": "docs/features/FEAT-012/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-013",
+      "path": "docs/features/FEAT-013/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-014",
+      "path": "docs/features/FEAT-014/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-015",
+      "path": "docs/features/FEAT-015/feature.agenix.json"
+    }
+  ]
+}

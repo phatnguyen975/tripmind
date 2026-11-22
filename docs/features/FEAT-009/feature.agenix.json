@@ -1,0 +1,38 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-009",
+  "title": "Account Administration",
+  "outcome": "Admins find and inspect member and business accounts, suspend sign-in and product use while retaining account data, then reactivate access. Members keep exclusive control of their personal spending caps (FR-20, FR-22; UJ-02, UJ-10).",
+  "priority": "P1",
+  "depends-on": ["FEAT-001"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#7-functional-requirements",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#5-user-journeys",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-03: Include role and suspension security regressions in protected-main CI."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-04: Test account search, suspension, retained data, reactivation and prohibition on admin cap changes."
+    }
+  ]
+}

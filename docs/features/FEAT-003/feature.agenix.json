@@ -1,0 +1,35 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-003",
+  "title": "Travel Groups and Spending Limits",
+  "outcome": "Organizers invite members by link, establish a group total, and let each member set or change only their own optional spending cap. Members can see when a budget change makes a saved plan exceed an applicable limit. This feature owns group membership, group-plan access, cap privacy, and group resource authorization (FR-04, FR-12, FR-20; UJ-02; CON-02, CON-03).",
+  "priority": "P0",
+  "depends-on": ["FEAT-001"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#7-functional-requirements",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    },
+    {
+      "target": "docs/PRD.md#9-constraints",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#5-user-journeys",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-04: Verify group membership and ownership, self-only cap changes, group totals, lowest-cap behavior, and budget changes that invalidate saved plans."
+    }
+  ]
+}

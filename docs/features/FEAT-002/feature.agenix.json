@@ -1,0 +1,39 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-002",
+  "title": "Checked Place Discovery",
+  "outcome": "Travelers search the shared, versioned set of 150 checked Ho Chi Minh City places by type, district, price level, and weekday and time, with opening breaks respected. Place details expose descriptions, photos, map locations, and the applicable priced menu or ticket options. This feature owns place data provenance and credits OpenStreetMap, Wikimedia and Open-Meteo (FR-02; UJ-01; CON-05).",
+  "priority": "P0",
+  "depends-on": [],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#7-functional-requirements",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    },
+    {
+      "target": "docs/PRD.md#10-data-overview",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    },
+    {
+      "target": "docs/PRD.md#9-constraints",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#5-user-journeys",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "status": "READY",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-04: Use fake-model and contract checks for place filters, opening periods, invalid filters, pagination, and checked item associations."
+    }
+  ]
+}

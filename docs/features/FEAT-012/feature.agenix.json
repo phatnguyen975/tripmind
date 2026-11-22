@@ -1,0 +1,40 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-012",
+  "title": "Production Planner Operations",
+  "outcome": "Operators provide a public HTTPS deployment with working member, business and admin access, visible deployed revision, secure environment configuration, repeatable deployment and rollback. They monitor planner volume, latency, tool-call validity, repairs, blocked violations, limit stops, model failures, timeouts and spend, with a measurable SLO and verifiable alert history (CON-01).",
+  "priority": "P1",
+  "depends-on": ["FEAT-006"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#9-constraints",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-05: Verify public HTTPS, roles, deployed revision, secure configuration, repeatable deployment and rollback."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-07: Expose operational metrics, one measurable SLO, alerting and verifiable alert history."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-08: Enforce production model credential spending caps and protect secrets from browser code, prompts, logs and source control."
+    }
+  ]
+}

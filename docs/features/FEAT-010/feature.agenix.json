@@ -1,0 +1,42 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-010",
+  "title": "Scheduled Stop Reports",
+  "outcome": "Travelers report a scheduled stop as closed, wrongly priced, too far away or a poor fit, and can view submitted reports. Reports about agent-generated stops link to the corresponding run evidence (FR-17, FR-20; UJ-06).",
+  "priority": "P1",
+  "depends-on": ["FEAT-006"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#7-functional-requirements",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    },
+    {
+      "target": "docs/PRD.md#10-data-overview",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#5-user-journeys",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-04: Verify authenticated report creation, ownership, report categories and list behavior."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-06: Link agent-stop reports to the run ID and searchable evidence."
+    }
+  ]
+}
