@@ -1,0 +1,38 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-015",
+  "title": "Moderated Promotional Posts",
+  "outcome": "Business accounts create, edit and withdraw their own promotional posts. Admins approve, reject or remove approved posts from display. New posts and edits stay hidden pending approval, edited approved posts require reapproval, and removal retains post and moderation history. Approved promotional content never influences agent recommendations and remains distinct from member moments (FR-18, FR-20; UJ-07).",
+  "priority": "P3",
+  "depends-on": ["FEAT-008", "FEAT-011"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#7-functional-requirements",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#5-user-journeys",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-03: Run moderation authorization and agent-isolation regressions in CI."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-04: Test approval, rejection, edits, reapproval, withdrawal, retained removal history and exclusion from agent recommendations."
+    }
+  ]
+}

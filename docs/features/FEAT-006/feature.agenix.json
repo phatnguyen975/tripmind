@@ -1,0 +1,60 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-006",
+  "title": "Agent Itinerary Planning",
+  "outcome": "An individual or group creator receives 8–12 checked place candidates scored 0–10 for each member with a data-grounded rationale, pins or removes candidates, and confirms before schedule generation. A real model uses only the seven backend-mediated JSON tools and receives only necessary non-identifying data. It produces a schema-valid day-by-day draft using checked travel times, hourly weather and public holidays. Backend code calculates spending and validates the draft, enforces two repair rounds, 12 tool calls and 90 seconds, and returns the best draft with a red warning at a limit. The creator reviews, edits and saves through the shared validated Save flow. Run starts are idempotent and each run has traceable evidence (FR-05–FR-15, FR-20; UJ-03; CON-01–CON-05).",
+  "priority": "P0",
+  "depends-on": ["FEAT-004"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#7-functional-requirements",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    },
+    {
+      "target": "docs/PRD.md#9-constraints",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    },
+    {
+      "target": "docs/PRD.md#10-data-overview",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#5-user-journeys",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-03: Provide fake-model contract, validator, authorization and security regression checks in CI, with real-model evaluation gates owned by Reproducible Agent Evaluation."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-04: Verify malformed model output and tool requests, untrusted-text injection, model-supplied totals, confirmation and Save bypasses, and run limits."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-06: Emit run IDs and searchable structured logs and traces covering model and tool calls, duration, argument validity, repairs, final validation, planning start, Save, violations and edits."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-08: Identify the production model, measure per-plan cost, protect credentials, and exclude names and email addresses from prompts and logs."
+    }
+  ]
+}

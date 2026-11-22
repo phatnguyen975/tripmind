@@ -1,0 +1,38 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-014",
+  "title": "Opt-in Companion Matching",
+  "outcome": "People explicitly opt in to receive AI companion match scores, with block and report capabilities. Matching respects member privacy and access controls (FR-19, FR-20; UJ-08).",
+  "priority": "P2",
+  "depends-on": ["FEAT-001"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#7-functional-requirements",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#5-user-journeys",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-03: Include matching privacy and access-control checks in CI."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-04: Verify opt-in, block, report, authorization and privacy behavior."
+    }
+  ]
+}

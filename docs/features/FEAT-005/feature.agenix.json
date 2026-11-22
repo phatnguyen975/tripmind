@@ -1,0 +1,35 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-005",
+  "title": "Saved Places, Check-ins and Reviews",
+  "outcome": "Members maintain a want-to-go list, check in at places, see visited places on a map, and submit one-to-five-star reviews only after check-in. Authorized profile history can be used by Agent Mode for personalization (FR-03, FR-20; UJ-01; CON-03).",
+  "priority": "P1",
+  "depends-on": ["FEAT-001", "FEAT-002"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#7-functional-requirements",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    },
+    {
+      "target": "docs/PRD.md#9-constraints",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#5-user-journeys",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-04: Verify review eligibility, profile ownership, and protection of user-supplied review text as untrusted input."
+    }
+  ]
+}

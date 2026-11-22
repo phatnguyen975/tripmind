@@ -1,0 +1,42 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-008",
+  "title": "Business Account Invitations",
+  "outcome": "Admins provision business accounts by email invitation. Invitees activate their account and set their own password using a secure, time-limited, single-use link. Expired or reused links cannot activate an account, and no default password is created or shared (FR-01, FR-20, FR-21; UJ-09; CON-06).",
+  "priority": "P1",
+  "depends-on": ["FEAT-001"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#7-functional-requirements",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    },
+    {
+      "target": "docs/PRD.md#9-constraints",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#5-user-journeys",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-03: Include invitation authorization and activation checks in required CI gates."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-04: Test authorized creation, secure activation, expiry, single use, default-password absence, and rejected unauthorized requests."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-011",
+  "title": "Moment Posts and Reactions",
+  "outcome": "Members publish moment posts without admin approval, and users like and comment on posts. This feature owns authorization and safe handling of user-generated content; promotional posts remain governed by Moderated Promotional Posts and excluded from agent recommendations (FR-18, FR-20; UJ-07; CON-03).",
+  "priority": "P1",
+  "depends-on": ["FEAT-001"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#7-functional-requirements",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    },
+    {
+      "target": "docs/PRD.md#9-constraints",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#5-user-journeys",
+      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+    }
+  ],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-03: Run post authorization and security regression checks in CI."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#8-non-functional-requirements",
+        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      },
+      "responsibility": "NFR-04: Verify moment publication, likes, comments, ownership, and that promotions require separate moderation."
+    }
+  ]
+}

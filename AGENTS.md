@@ -22,6 +22,7 @@ TripMind is a fullstack web travel-planning platform. Its backend provides valid
 
 - [Product Proposal](docs/PROPOSAL.md) — product problem, goals, requirements and constraints.
 - [Product Requirements Document](docs/PRD.md) — product scope, requirements and success measures.
+- [Feature Catalog](docs/features/catalog.agenix.json) — feature outcomes, priorities, dependencies and readiness.
 
 ## Operating Guardrails
 
