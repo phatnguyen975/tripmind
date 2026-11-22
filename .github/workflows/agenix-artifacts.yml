@@ -21,7 +21,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     env:
       AGENIX_SOURCE: "https://github.com/phatnguyen975/agenix"
-      AGENIX_REVISION: "2a90695d0c2e49f4676257da5dc4e2fc8a42579e"
+      AGENIX_REVISION: "bbf29218b8b14879cdf0934dfd3a6126695a90b1"
       GIT_TERMINAL_PROMPT: "0"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
