@@ -3,7 +3,7 @@
   "kind": "feature",
   "id": "FEAT-003",
   "title": "Travel Groups and Spending Limits",
-  "outcome": "Organizers invite members by link and establish a group total. Each member sets or changes only their own optional spending cap. Group trips default to including all members, and organizers may select participants for each trip. Only selected participants are subject to the lowest applicable participant cap. Members can see when a budget change makes a saved plan exceed an applicable limit. This feature owns group membership, trip participant eligibility, group-plan access, cap privacy, and group resource authorization (FR-04, FR-12, FR-20; UJ-02; CON-02, CON-03).",
+  "outcome": "Organizers invite members by link and establish a group total. Each member sets or changes only their own optional spending cap. Group trips default to including all members, and an authorized group member creating a plan may select a nonempty subset of group members as participants. Only selected participants are subject to the lowest applicable participant cap. Members can see when a budget change makes a saved plan exceed an applicable limit. This feature owns group membership, trip participant eligibility, group-plan access, cap privacy, and group resource authorization (FR-04, FR-05, FR-12, FR-20; UJ-02, UJ-03, UJ-04; CON-02, CON-03).",
   "priority": "P0",
   "depends-on": ["FEAT-001"],
   "requirements": [

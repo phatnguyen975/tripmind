@@ -23,6 +23,7 @@ The following documents define the approved shared product and technical foundat
 - [Product Proposal](docs/PROPOSAL.md) — product problem, goals, requirements and constraints.
 - [Product Requirements Document](docs/PRD.md) — product scope, requirements and success measures.
 - [Feature Catalog](docs/features/catalog.agenix.json) — feature outcomes, priorities, dependencies and readiness.
+- [Domain Model](docs/blueprint/domain-model.md) — business language, rules and context boundaries.
 
 ## Operating Guardrails
 
