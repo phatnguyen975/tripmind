@@ -145,10 +145,10 @@ flowchart TD
     end
     user -->|"Uses"| web
     web -->|"Product actions [HTTPS]"| backend
-    backend -->|"Reads and writes [protocol TBD]"| store
-    backend -->|"Model requests [provider protocol TBD]"| model
-    backend -->|"Fetches evidence [protocol TBD]"| forecast
-    backend -->|"Sends invitation [protocol TBD]"| mail
+    backend -->|"PostgreSQL wire protocol over TLS"| store
+    backend -->|"Provider HTTPS API"| model
+    backend -->|"HTTPS APIs"| forecast
+    backend -->|"HTTPS API"| mail
     evaluator -->|"Runs"| cli
     supplied -->|"Supplies inputs"| cli
     cli -->|"Writes"| output
@@ -227,7 +227,7 @@ flowchart TD
     agent -->|"Checks each generated candidate"| rules
     agent -->|"Persists checkpoints"| persistence
     inputs -->|"Reads checked facts via public contract"| places
-    inputs -->|"Obtains external facts [protocol TBD]"| forecast
+    inputs -->|"HTTPS APIs"| forecast
     persistence -->|"Accesses Planning-owned records"| db
     places -->|"Accesses its own records through its adapter"| db
 ```
