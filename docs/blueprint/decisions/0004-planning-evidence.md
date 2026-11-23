@@ -26,9 +26,9 @@ See [system design drivers](../system-design.md#1-introduction-and-goals).
 
 ## Decision Outcome
 
-**Decision.** Use an immutable, versioned checked dataset that groups place details, opening hours, admission prices, priced offerings and the precomputed motorbike travel-time matrix. Record the dataset version used for each plan or evaluation. A plan remains on its selected release until an explicit refresh resolves its references and revalidates it.
+**Decision.** Use an immutable, versioned checked dataset that groups place details, opening hours, admission prices, priced offerings and the precomputed motorbike travel-time matrix. Record the dataset version used for each plan or evaluation. Pin the release for run evidence. Save and Update validate against the current checked release and verify it at commit. Changed costs or warnings require user review and explicit resubmission. Invalid candidates leave the draft or saved schedule intact.
 
-Handle weather forecasts and public-holiday dates separately from the checked dataset. Use applicable inputs for planning and validation and record their provenance. If required forecast evidence for an outdoor stop within the seven-day horizon is unavailable, retain the draft or saved schedule and refuse Save or Update. Evaluation uses supplied weather.
+Handle weather forecasts and public-holiday dates separately from the checked dataset. Use applicable inputs for planning and validation and record their provenance. Require usable forecast evidence for outdoor hours within the seven-day horizon and calendar coverage for applicable trip dates. If either required input is unresolved, retain the draft or saved schedule and refuse Save or Update. Dates outside the forecast horizon are not refused solely for lacking a forecast. Evaluation uses supplied inputs.
 
 For a place on a public holiday, use verified holiday-specific opening hours or closure information when available. Otherwise, validate against weekly hours and disclose that holiday hours are unverified.
 

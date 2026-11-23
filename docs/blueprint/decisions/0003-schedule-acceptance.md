@@ -25,7 +25,7 @@ See [system design drivers](../system-design.md#1-introduction-and-goals).
 
 ## Decision Outcome
 
-**Decision.** Use one backend schedule acceptance boundary for Save and Update. It checks authorization and required confirmations, recalculates spending and validates the exact submitted schedule using shared planning rules.
+**Decision.** Use one backend schedule acceptance boundary for Save and Update. Authenticate and authorize the actor, then resolve any successful Save replay before checking the expected revision and draft state. The same key with a different payload conflicts. For a new write, check the expected revision and required confirmation, then recalculate spending and validate the exact submitted schedule.
 
 Obtain required external evidence outside the write transaction. Commit the accepted schedule only if the relevant schedule, access and spending constraint versions remain valid. If they change, reject the stale write or revalidate against current state. Commit the schedule and successful Save idempotency result atomically.
 

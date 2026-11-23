@@ -22,7 +22,6 @@ See [system design drivers](../system-design.md#1-introduction-and-goals).
 
 1. **Stage-controlled workflow with model-directed tools.** The backend controls stages and permits the model to request relevant tools within each stage.
 2. **Single autonomous agent loop.** The model directs a broader flow. Enforcing the human checkpoint, confirmed choices and durable recovery requires additional controls around that loop.
-3. **Code-orchestrated fallback.** Backend code collects inputs in a fixed order and schedules algorithmically; a real model scores places and proposes the day frame. CON-04 permits this alternative, but it requires its own implementation and evaluation.
 
 ## Decision Outcome
 
@@ -30,14 +29,14 @@ See [system design drivers](../system-design.md#1-introduction-and-goals).
 
 Persist the confirmed selection before generation. Every agent-generated or repaired schedule must include pinned places and exclude removed places. The backend checks model output structure before independently calculating spending and validating the schedule. The creator may override those choices by manually editing the draft before Save.
 
-Enforce one cumulative budget of 12 tool calls and 90 seconds of processing across the run, excluding the wait for confirmation, and at most two repair rounds. Resume preserves the consumed budget. Changing the original trip inputs after confirmation starts a new run and requires a new confirmation.
+Enforce one cumulative budget of 12 tool calls and 90 seconds of processing across the run, excluding the wait for confirmation, and at most two repair rounds. Count model requests, including rejected or failed attempts, and backend-initiated cost and validation calls during the run. Reserve capacity for mandatory checks. Save and Update are separate. Record the call origin and status for evaluation and resume without resetting the budget. Changing the original trip inputs after confirmation starts a new run and requires a new confirmation.
 
 ### Consequences
 
 - **Benefit:** Stages make the user checkpoint, tool access and business authority explicit while allowing the model to request relevant data.
 - **Trade-off:** Multiple model turns can increase latency and cost. Backend orchestration must persist state and handle failed or stale responses.
 - **Limits and failure:** If a limit is reached, return the best available draft with a red warning; if no draft exists, report the failure and limit warning. A draft still requires final backend validation at Save. Missing evidence or infeasible confirmed choices cannot be silently bypassed.
-- **Evolution:** Compare measured tool-call validity, plan quality, latency and cost. If necessary, evaluate the permitted code-orchestrated fallback without weakening confirmation, validation or limits.
+- **Verification:** Use measured tool-call validity, plan quality, latency and cost to improve the stage context and tool contracts.
 
 ## Confirmation
 

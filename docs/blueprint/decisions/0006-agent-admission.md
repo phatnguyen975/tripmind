@@ -28,7 +28,7 @@ See [system design drivers](../system-design.md#1-introduction-and-goals).
 
 Atomically admit a new run and consume one quota slot. An idempotent retry or resume of the same run does not consume another slot. A run that fails or is cancelled after processing starts retains its charge. Reject admission when the applicable quota is exhausted.
 
-Apply per-run execution limits and model-provider spending controls separately from daily quotas. Rate limits for sign-in or any other sensitive endpoints are configured separately.
+Apply actor-scoped admission throttling across groups in addition to daily quotas. Bound worker concurrency, per-run execution and provider spending independently. Rate limits for sign-in and other sensitive endpoints apply separately.
 
 ### Consequences
 

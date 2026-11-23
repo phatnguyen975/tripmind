@@ -24,9 +24,9 @@ See [system design drivers](../system-design.md#1-introduction-and-goals).
 
 ## Decision Outcome
 
-**Decision.** Provide a CLI entry point in the backend codebase. The CLI and Web API invoke the same Agent Workflow, tools, calculator and validator through application services. The CLI uses adapters for supplied evaluation data and isolated state; it does not call the deployed backend.
+**Decision.** Provide a CLI entry point in the backend codebase. The CLI and Web API invoke the same Agent Workflow, tools, calculator and validator through application services. The CLI uses supplied evaluation inputs and isolated state in its own runtime. Confirmation uses the shared workflow transition. The official evaluation specification governs how the runner supplies confirmation and serializes artifacts.
 
-Run scored evaluation with a real model. Produce fresh `plans.jsonl` and `tool-log.jsonl` from the run, recording actual tool calls. The published scorer consumes these outputs.
+Run scored evaluation with a real model. Produce fresh `plans.jsonl` and `tool-log.jsonl` from the run, capturing actual tool-call evidence during execution with the shared Tool Gateway and recording backend checks separately by origin. The published scorer consumes these outputs.
 
 ### Consequences
 
