@@ -28,6 +28,7 @@ The following documents define the approved shared product and technical foundat
 - [Technology Stack](docs/blueprint/tech-stack.md) — selected technologies, service placement and compatibility constraints.
 - [Database Design](docs/blueprint/database-design.md) — PostgreSQL persistence model, access patterns, constraints and indexes.
 - [Global UI Design](docs/blueprint/ui-design/README.md) — shared web design rules and browser demonstration.
+- Engineering conventions — [shared](docs/blueprint/conventions/shared.convention.md), [frontend](docs/blueprint/conventions/frontend.convention.md), [backend](docs/blueprint/conventions/backend.convention.md), [interfaces](docs/blueprint/conventions/interfaces.convention.md), [data](docs/blueprint/conventions/data.convention.md), and [security and operations](docs/blueprint/conventions/security.convention.md).
 
 ## Operating Guardrails
 
