@@ -23,6 +23,13 @@ The following documents define the approved shared product and technical foundat
 - [Product Proposal](docs/PROPOSAL.md) — product problem, goals, requirements and constraints.
 - [Product Requirements Document](docs/PRD.md) — product scope, requirements and success measures.
 - [Feature Catalog](docs/features/catalog.agenix.json) — feature outcomes, priorities, dependencies and readiness.
+- [Domain Model](docs/blueprint/domain-model.md) — business language, rules and context boundaries.
+- [System Design](docs/blueprint/system-design.md) — component boundaries, runtime flows and architectural decisions.
+- [Technology Stack](docs/blueprint/tech-stack.md) — selected technologies, service placement and compatibility constraints.
+- [Database Design](docs/blueprint/database-design.md) — PostgreSQL persistence model, access patterns, constraints and indexes.
+- [Global UI Design](docs/blueprint/ui-design/README.md) — shared web design rules and browser demonstration.
+- Engineering conventions — [shared](docs/blueprint/conventions/shared.convention.md), [frontend](docs/blueprint/conventions/frontend.convention.md), [backend](docs/blueprint/conventions/backend.convention.md), [interfaces](docs/blueprint/conventions/interfaces.convention.md), [data](docs/blueprint/conventions/data.convention.md), and [security and operations](docs/blueprint/conventions/security.convention.md).
+- [Test Strategy](docs/blueprint/test-strategy.md) — risk-based verification and evidence requirements.
 
 ## Operating Guardrails
 

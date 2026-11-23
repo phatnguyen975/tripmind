@@ -3,27 +3,27 @@
   "kind": "feature",
   "id": "FEAT-006",
   "title": "Agent Itinerary Planning",
-  "outcome": "An individual or group creator receives 8–12 checked place candidates scored 0–10 for each member with a data-grounded rationale, pins or removes candidates, and confirms before schedule generation. A real model uses only the seven backend-mediated JSON tools and receives only necessary non-identifying data. It produces a schema-valid day-by-day draft using checked travel times, hourly weather and public holidays. Backend code calculates spending and validates the draft, enforces two repair rounds, 12 tool calls and 90 seconds, and returns the best draft with a red warning at a limit. The creator reviews, edits and saves through the shared validated Save flow. Run starts are idempotent and each run has traceable evidence (FR-05–FR-15, FR-20; UJ-03; CON-01–CON-05).",
+  "outcome": "An individual or group creator receives 8–12 checked place candidates scored 0–10 for each trip participant with a data-grounded rationale. Group trips default to all members and may select a subset. The creator pins or removes candidates and confirms before schedule generation. Every agent-generated or repaired schedule includes pinned places and excludes removed places. A real model uses only the seven backend-mediated JSON tools and necessary non-identifying data. It produces a schema-valid day-by-day draft using checked travel times, hourly weather and public holidays. Backend code uses verified prices, calculates spending per participant, and validates the draft. The creator may override pin or removal choices while manually editing before Save. Candidate proposal, schedule generation and repairs share a cumulative limit of 12 tool calls and 90 seconds of processing per run. User confirmation wait time is excluded and resuming a run does not reset consumed limits. Generated schedules allow at most two repair rounds. A limit returns the best available draft with a red warning. The creator saves through the shared validated flow. Runs are idempotent and have traceable evidence (FR-05–FR-15, FR-20; UJ-03; CON-01–CON-05).",
   "priority": "P0",
   "depends-on": ["FEAT-004"],
   "requirements": [
     {
       "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
     },
     {
       "target": "docs/PRD.md#9-constraints",
-      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
     },
     {
       "target": "docs/PRD.md#10-data-overview",
-      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
     }
   ],
   "journeys": [
     {
       "target": "docs/PRD.md#5-user-journeys",
-      "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
     }
   ],
   "status": "BLOCKED",
@@ -31,28 +31,28 @@
     {
       "requirement-ref": {
         "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
       },
       "responsibility": "NFR-03: Provide fake-model contract, validator, authorization and security regression checks in CI, with real-model evaluation gates owned by Reproducible Agent Evaluation."
     },
     {
       "requirement-ref": {
         "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
       },
-      "responsibility": "NFR-04: Verify malformed model output and tool requests, untrusted-text injection, model-supplied totals, confirmation and Save bypasses, and run limits."
+      "responsibility": "NFR-04: Verify malformed model output and tool requests, untrusted-text injection, model-supplied totals, participant selection and spending, holiday hours disclosure, confirmation and Save bypasses, cumulative run limits across confirmation and resume, and the two-repair maximum."
     },
     {
       "requirement-ref": {
         "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
       },
       "responsibility": "NFR-06: Emit run IDs and searchable structured logs and traces covering model and tool calls, duration, argument validity, repairs, final validation, planning start, Save, violations and edits."
     },
     {
       "requirement-ref": {
         "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "d15f28919c8a3e2d656cefae89a808e00328f367"
+        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
       },
       "responsibility": "NFR-08: Identify the production model, measure per-plan cost, protect credentials, and exclude names and email addresses from prompts and logs."
     }

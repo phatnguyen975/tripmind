@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="vi">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>TripMind</title>
+        <link
+            rel="icon"
+            href="assets/favicon.svg"
+            type="image/svg+xml"
+            sizes="any"
+        />
+        <link rel="stylesheet" href="styles.css" />
+        <script defer src="app.js"></script>
+    </head>
+    <body>
+        <a class="skip" href="#main" data-copy="skip"></a>
+        <header>
+            <div class="shell bar">
+                <a href="./" class="brand"
+                    ><img
+                        src="assets/favicon.svg"
+                        alt=""
+                        width="32"
+                        height="32"
+                    />TripMind</a
+                >
+                <nav id="navigation">
+                    <button data-screen="explore" data-copy="explore"></button
+                    ><button data-screen="plan" data-copy="plan"></button
+                    ><button data-screen="review" data-copy="review"></button>
+                </nav>
+                <div class="preferences">
+                    <div class="pref-menu">
+                        <button
+                            id="language-button"
+                            class="pref-button"
+                            aria-haspopup="menu"
+                            aria-expanded="false"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.7"
+                            >
+                                <circle cx="12" cy="12" r="9" />
+                                <path
+                                    d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"
+                                /></svg
+                            ><span id="language-label"></span>
+                        </button>
+                        <div
+                            id="language-menu"
+                            class="popup"
+                            role="menu"
+                            hidden
+                        >
+                            <button role="menuitem" data-language="vi">
+                                Tiếng Việt</button
+                            ><button role="menuitem" data-language="en">
+                                English
+                            </button>
+                        </div>
+                    </div>
+                    <div class="pref-menu">
+                        <button
+                            id="theme-button"
+                            class="pref-button"
+                            aria-haspopup="menu"
+                            aria-expanded="false"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.7"
+                            >
+                                <circle cx="12" cy="12" r="9" />
+                                <path
+                                    d="M12 3v18a9 9 0 0 0 0-18Z"
+                                    fill="currentColor"
+                                    stroke="none"
+                                /></svg
+                            ><span id="theme-label"></span>
+                        </button>
+                        <div id="theme-menu" class="popup" role="menu" hidden>
+                            <button
+                                role="menuitem"
+                                data-theme-choice="system"
+                                data-copy="system"
+                            ></button
+                            ><button
+                                role="menuitem"
+                                data-theme-choice="light"
+                                data-copy="light"
+                            ></button
+                            ><button
+                                role="menuitem"
+                                data-theme-choice="dark"
+                                data-copy="dark"
+                            ></button>
+                        </div>
+                    </div>
+                    <button
+                        id="menu-open"
+                        class="menu-button"
+                        aria-haspopup="dialog"
+                        aria-controls="menu-dialog"
+                        aria-label="Menu"
+                    >
+                        ☰</button
+                    ><a class="signin" href="./" data-copy="signin"></a>
+                </div>
+            </div>
+        </header>
+        <dialog id="menu-dialog" aria-labelledby="menu-title">
+            <div class="dialog-head">
+                <strong id="menu-title" data-copy="menu"></strong
+                ><button id="menu-close" aria-label="Close">✕</button>
+            </div>
+            <nav id="mobile-navigation">
+                <button data-screen="explore" data-copy="explore"></button
+                ><button data-screen="plan" data-copy="plan"></button
+                ><button data-screen="review" data-copy="review"></button>
+            </nav>
+        </dialog>
+        <main class="shell" id="main" tabindex="-1"></main>
+        <footer>
+            <div class="shell foot">
+                <div>
+                    <a class="brand" href="./"
+                        ><img
+                            src="assets/favicon.svg"
+                            alt=""
+                            width="32"
+                            height="32"
+                        />TripMind</a
+                    >
+                    <p data-copy="tag"></p>
+                </div>
+                <div>
+                    <strong data-copy="product"></strong
+                    ><a href="./" data-copy="explore"></a
+                    ><a href="./" data-copy="plan"></a>
+                </div>
+                <div>
+                    <strong data-copy="help"></strong
+                    ><a href="./" data-copy="contact"></a
+                    ><a href="./" data-copy="privacy"></a>
+                </div>
+            </div>
+        </footer>
+    </body>
+</html>

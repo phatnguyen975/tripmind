@@ -1,0 +1,29 @@
+[
+  {
+    "vi": "Chợ Bến Thành",
+    "en": "Bến Thành Market",
+    "time": "08:30",
+    "cost": 180000,
+    "x": 24,
+    "y": 68,
+    "minutes": 0
+  },
+  {
+    "vi": "Bưu điện Trung tâm",
+    "en": "Central Post Office",
+    "time": "10:00",
+    "cost": 70000,
+    "x": 48,
+    "y": 33,
+    "minutes": 12
+  },
+  {
+    "vi": "Bến Bạch Đằng",
+    "en": "Bạch Đằng Wharf",
+    "time": "11:30",
+    "cost": 250000,
+    "x": 74,
+    "y": 58,
+    "minutes": 10
+  }
+]
