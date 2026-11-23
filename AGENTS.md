@@ -26,6 +26,7 @@ The following documents define the approved shared product and technical foundat
 - [Domain Model](docs/blueprint/domain-model.md) — business language, rules and context boundaries.
 - [System Design](docs/blueprint/system-design.md) — component boundaries, runtime flows and architectural decisions.
 - [Technology Stack](docs/blueprint/tech-stack.md) — selected technologies, service placement and compatibility constraints.
+- [Database Design](docs/blueprint/database-design.md) — PostgreSQL persistence model, access patterns, constraints and indexes.
 
 ## Operating Guardrails
 
