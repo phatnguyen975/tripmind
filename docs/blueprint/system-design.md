@@ -548,7 +548,7 @@ sequenceDiagram
     B->>D: Check admin and apply account status change
 ```
 
-Bootstrap admin access once. Normal sign-in and interest profile operations use Accounts and Access. Suspension prevents protected operations even when a session already exists and preserves owned records. Retry delivery against the same pending invitation while it remains usable. Reissue an expired invitation through an authorized account operation. Delivery does not activate an account or create a default password. Administrators cannot change members' personal caps.
+Bootstrap admin access once. Normal sign-in and interest profile operations use Accounts and Access. Suspension prevents protected operations immediately, including requests carrying a previously issued access JWT, and preserves owned records. Refresh-token families are revoked on suspension. Retry delivery against the same pending invitation while it remains usable. Reissue an expired invitation through an authorized account operation. Delivery does not activate an account or create a default password. Administrators cannot change members' personal caps.
 
 ### 6.8 Places, Groups and Budget Changes
 
@@ -741,7 +741,7 @@ CI verifies artifact and application checks and real-model evaluation as applica
 
 ### 8.1 Authorization, Isolation and Untrusted Inputs
 
-Authenticate at server entry and authorize each operation against current account status, roles, group membership and resource ownership. APIs and tool operations resolve identity from trusted server context. Apply role and resource checks to lists and item reads. Use defined pagination and filter errors, and expose safe failure reasons in RFC 9457 Problem Details. Protect sessions and cookie-authenticated writes, keep secrets server-side, constrain inputs and output rendering, and redact sensitive evidence before export. Read-only model capabilities and downstream checks are the security boundary. Prompt instructions do not grant access.
+Authenticate API requests with short-lived access JWTs and authorize each operation against current account status, roles, group membership and resource ownership. The backend issues access and refresh JWTs using HS256 and one high-entropy server-side signing secret. Give each token type distinct validation rules, including type, audience, issuer and expiration. Store only refresh-token digests and rotation state in PostgreSQL. Rotate refresh tokens on use, detect reuse and revoke the token family. Check current account eligibility on protected requests so suspension takes effect immediately. Apply role and resource checks to lists and item reads. Use defined pagination and filter errors, and expose safe failure reasons in RFC 9457 Problem Details. Protect refresh-token transport and cookie-authenticated writes with applicable CSRF controls, keep secrets server-side, constrain inputs and output rendering, and redact sensitive evidence before export. Hash local passwords with bcrypt. Read-only model capabilities and downstream checks are the security boundary. Prompt instructions do not grant access.
 
 ### 8.2 Admission, Rate Limits and Cost
 
@@ -765,14 +765,15 @@ No independent distributed cache is required for the initial architecture. Use b
 
 ## 9. Architecture Decisions
 
-| ADR                                                                                                | Status   |
-| -------------------------------------------------------------------------------------------------- | -------- |
-| [0001 — Modular Monolith with an In-Process Planning Worker](decisions/0001-modular-monolith.md)   | Accepted |
-| [0002 — Stage-Controlled Agent with Model-Directed Tools](decisions/0002-agent-orchestration.md)   | Accepted |
-| [0003 — Transactional Schedule Acceptance](decisions/0003-schedule-acceptance.md)                  | Accepted |
-| [0004 — Versioned Planning Data and External Planning Inputs](decisions/0004-planning-evidence.md) | Accepted |
-| [0005 — Shared Agent Workflow for Web and Evaluation](decisions/0005-shared-evaluation.md)         | Accepted |
-| [0006 — Agent Run Admission and Daily Quotas](decisions/0006-agent-admission.md)                   | Accepted |
+| ADR                                                                                                  | Status   |
+| ---------------------------------------------------------------------------------------------------- | -------- |
+| [0001 — Modular Monolith with an In-Process Planning Worker](decisions/0001-modular-monolith.md)     | Accepted |
+| [0002 — Stage-Controlled Agent with Model-Directed Tools](decisions/0002-agent-orchestration.md)     | Accepted |
+| [0003 — Transactional Schedule Acceptance](decisions/0003-schedule-acceptance.md)                    | Accepted |
+| [0004 — Versioned Planning Data and External Planning Inputs](decisions/0004-planning-evidence.md)   | Accepted |
+| [0005 — Shared Agent Workflow for Web and Evaluation](decisions/0005-shared-evaluation.md)           | Accepted |
+| [0006 — Agent Run Admission and Daily Quotas](decisions/0006-agent-admission.md)                     | Accepted |
+| [0008 — JWT Access and Refresh Tokens with One Signing Secret](decisions/0008-jwt-access-refresh.md) | Accepted |
 
 ## 10. Quality Requirements
 
