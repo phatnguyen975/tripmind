@@ -27,6 +27,7 @@ The following documents define the approved shared product and technical foundat
 - [System Design](docs/blueprint/system-design.md) — component boundaries, runtime flows and architectural decisions.
 - [Technology Stack](docs/blueprint/tech-stack.md) — selected technologies, service placement and compatibility constraints.
 - [Database Design](docs/blueprint/database-design.md) — PostgreSQL persistence model, access patterns, constraints and indexes.
+- [Global UI Design](docs/blueprint/ui-design/README.md) — shared web design rules and browser demonstration.
 
 ## Operating Guardrails
 
