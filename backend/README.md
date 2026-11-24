@@ -49,4 +49,12 @@ golangci-lint run ./...
 govulncheck ./...
 ```
 
-Integration test harnesses are set up in the scaffold tests step.
+Run PostgreSQL migration integration tests separately:
+
+```sh
+go test -count=1 -tags=integration -v ./tests/integration
+```
+
+The integration test requires Docker Compose and Goose on `PATH`. It creates a uniquely named, disposable PostgreSQL container and removes its resources after the test. It does not use Neon or local `.env` credentials.
+
+Use `go test -race ./...` when a supported C toolchain and CGO are available.

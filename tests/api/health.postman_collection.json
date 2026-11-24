@@ -1,0 +1,42 @@
+{
+  "info": {
+    "_postman_id": "832381d0-59b9-4fd5-9ea8-1d74b7f85e72",
+    "name": "TripMind API",
+    "description": "Local runtime checks for the TripMind API scaffold.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health",
+        "description": "Checks that the backend HTTP process is running."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 204 No Content', function () {",
+              "  pm.response.to.have.status(204);",
+              "});",
+              "pm.test('returns an empty response body', function () {",
+              "  pm.expect(pm.response.text()).to.equal('');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    }
+  ]
+}
