@@ -15,6 +15,7 @@ TripMind is a fullstack web travel-planning platform. Its backend provides valid
 The following records define shared project settings and verified operations:
 
 - [Project Configuration](config.agenix.json) — shared settings for scope, tracker, repository and Agenix version pin.
+- [Verified Environment](environment.agenix.json) — verified release units, commands, services and permission boundaries.
 
 Use the project configuration's `conversation-language` for discussion and `docs-language` for generated documentation.
 
@@ -31,6 +32,15 @@ The following documents define the approved shared product and technical foundat
 - Engineering conventions — [shared](docs/blueprint/conventions/shared.convention.md), [frontend](docs/blueprint/conventions/frontend.convention.md), [backend](docs/blueprint/conventions/backend.convention.md), [interfaces](docs/blueprint/conventions/interfaces.convention.md), [data](docs/blueprint/conventions/data.convention.md), and [security and operations](docs/blueprint/conventions/security.convention.md).
 - [Test Strategy](docs/blueprint/test-strategy.md) — risk-based verification and evidence requirements.
 - [Codebase Design](docs/blueprint/codebase-design.md) — release-unit structure, contract ownership and test boundaries.
+
+## Instruction Scope
+
+The following entries provide instructions for their respective project scopes:
+
+- `web/` — browser application and component tests: [Scope Instructions](web/AGENTS.md).
+- `backend/` — Go API, evaluation CLI and database integration tests: [Scope Instructions](backend/AGENTS.md).
+- `docs/contracts/` — consumer-facing OpenAPI source: [Scope Instructions](docs/contracts/AGENTS.md).
+- `tests/` — repository-level contract, API collection and browser tests: [Scope Instructions](tests/AGENTS.md).
 
 ## Operating Guardrails
 

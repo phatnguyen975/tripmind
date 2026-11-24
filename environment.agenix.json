@@ -1,0 +1,602 @@
+{
+  "schema-version": 1,
+  "kind": "environment",
+  "instruction-entry": "AGENTS.md",
+  "units": [
+    {
+      "id": "web-client",
+      "root": "web",
+      "role": "React single-page web application.",
+      "public-boundary": "Browser interface for individual and group trip planning.",
+      "owned-modules": ["web/src", "web/public", "web/tests"],
+      "targets": [
+        "Local development",
+        "GitHub Actions ubuntu-latest with Node.js 24.16.0",
+        "web/package-lock.json",
+        "127.0.0.1:4173",
+        "web/",
+        "web/dist"
+      ]
+    },
+    {
+      "id": "backend-api",
+      "root": "backend",
+      "role": "Go HTTP API server and backend-owned persistence and integration tests.",
+      "public-boundary": "HTTP operations defined in docs/contracts/openapi.yaml.",
+      "owned-modules": [
+        "backend/cmd/server",
+        "backend/internal",
+        "backend/db/migrations",
+        "backend/tests/integration"
+      ],
+      "targets": [
+        "Local development",
+        "GitHub Actions ubuntu-latest with the Go version from backend/go.mod",
+        "Backend Go module",
+        "API server and evaluation CLI",
+        "All Go source outside vendor/",
+        "Disposable PostgreSQL 16 on loopback",
+        "Ephemeral GitHub Actions GOPATH/bin",
+        "127.0.0.1:8080"
+      ]
+    },
+    {
+      "id": "evaluation-cli",
+      "root": "backend",
+      "role": "Go evaluation CLI built and run separately from the API server.",
+      "public-boundary": "Command-line interface under backend/cmd/eval.",
+      "owned-modules": ["backend/cmd/eval"],
+      "targets": [
+        "Local development",
+        "GitHub Actions ubuntu-latest with the Go version from backend/go.mod",
+        "Evaluation CLI package"
+      ]
+    },
+    {
+      "id": "repository-verification",
+      "root": ".",
+      "role": "Shared API contract, repository test harnesses, CI and hooks.",
+      "public-boundary": "OpenAPI, provider contract tests, browser tests and CI status checks.",
+      "owned-modules": [
+        "docs/contracts",
+        "tests",
+        "scripts/ci",
+        ".github/workflows",
+        "lefthook.yml",
+        "package.json"
+      ],
+      "targets": [
+        "Local with Node.js 24.16.x or 26.x",
+        "GitHub Actions ubuntu-latest",
+        "Root package-lock.json",
+        "docs/contracts/openapi.yaml",
+        "127.0.0.1:8080 unless API_BASE_URL is set",
+        "Chromium, Firefox and WebKit in CI; Chromium locally",
+        "scripts/ci/detect-changes.mjs"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "id": "root-tools-install",
+      "operation": "Install repository-level test tools from the lockfile.",
+      "unit-id": "repository-verification",
+      "argv": ["npm", "ci", "--audit=false"],
+      "cwd": ".",
+      "target": "Root package-lock.json",
+      "mode": "clean install",
+      "permission-ids": ["github-actions-read"]
+    },
+    {
+      "id": "web-install",
+      "operation": "Install web dependencies from the web lockfile.",
+      "unit-id": "web-client",
+      "argv": ["npm", "ci", "--prefix", "web", "--audit=false"],
+      "cwd": ".",
+      "target": "web/package-lock.json",
+      "mode": "clean install",
+      "permission-ids": ["github-actions-read"]
+    },
+    {
+      "id": "web-dev-server",
+      "operation": "Start the Vite server used by Playwright.",
+      "unit-id": "web-client",
+      "argv": [
+        "npm",
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "4173",
+        "--strictPort"
+      ],
+      "cwd": ".",
+      "target": "127.0.0.1:4173",
+      "mode": "development server",
+      "permission-ids": ["local-repository"]
+    },
+    {
+      "id": "web-format-check",
+      "operation": "Check Prettier formatting.",
+      "unit-id": "web-client",
+      "argv": ["npm", "--prefix", "web", "run", "format:check"],
+      "cwd": ".",
+      "target": "web/",
+      "mode": "read-only check",
+      "check-level": "format",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "web-lint",
+      "operation": "Run ESLint.",
+      "unit-id": "web-client",
+      "argv": ["npm", "--prefix", "web", "run", "lint"],
+      "cwd": ".",
+      "target": "web/",
+      "mode": "read-only check",
+      "check-level": "lint",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "web-typecheck",
+      "operation": "Run TypeScript type checking.",
+      "unit-id": "web-client",
+      "argv": ["npm", "--prefix", "web", "run", "typecheck"],
+      "cwd": ".",
+      "target": "web/",
+      "mode": "read-only check",
+      "check-level": "types",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "web-unit-tests",
+      "operation": "Run Vitest unit and component tests.",
+      "unit-id": "web-client",
+      "argv": ["npm", "--prefix", "web", "run", "test"],
+      "cwd": ".",
+      "target": "web/",
+      "mode": "non-watch test run",
+      "check-level": "unit and component",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "web-build",
+      "operation": "Build the web production bundle.",
+      "unit-id": "web-client",
+      "argv": ["npm", "--prefix", "web", "run", "build"],
+      "cwd": ".",
+      "target": "web/dist",
+      "mode": "production build",
+      "check-level": "build",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "backend-unit-tests",
+      "operation": "Run Go unit tests.",
+      "unit-id": "backend-api",
+      "argv": ["go", "test", "./..."],
+      "cwd": "backend",
+      "target": "Backend Go module",
+      "mode": "non-race unit test run",
+      "check-level": "unit",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "backend-build",
+      "operation": "Build the API server and evaluation CLI packages.",
+      "unit-id": "backend-api",
+      "argv": ["go", "build", "./cmd/server", "./cmd/eval"],
+      "cwd": "backend",
+      "target": "API server and evaluation CLI",
+      "mode": "build",
+      "check-level": "build",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "evaluation-cli-build",
+      "operation": "Build the evaluation CLI as part of the shared Go build check.",
+      "unit-id": "evaluation-cli",
+      "argv": ["go", "build", "./cmd/server", "./cmd/eval"],
+      "cwd": "backend",
+      "target": "Evaluation CLI package",
+      "mode": "build",
+      "check-level": "build",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "backend-vet",
+      "operation": "Run go vet.",
+      "unit-id": "backend-api",
+      "argv": ["go", "vet", "./..."],
+      "cwd": "backend",
+      "target": "Backend Go module",
+      "mode": "read-only analysis",
+      "check-level": "static analysis",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "backend-lint",
+      "operation": "Run golangci-lint.",
+      "unit-id": "backend-api",
+      "argv": ["golangci-lint", "run", "./..."],
+      "cwd": "backend",
+      "target": "Backend Go module",
+      "mode": "read-only analysis",
+      "check-level": "lint",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "backend-vulnerability-check",
+      "operation": "Check code-reachable Go vulnerabilities.",
+      "unit-id": "backend-api",
+      "argv": ["govulncheck", "./..."],
+      "cwd": "backend",
+      "target": "Backend Go module",
+      "mode": "read-only analysis",
+      "check-level": "vulnerability scan",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "backend-format-check",
+      "operation": "Check gofmt and goimports output without modifying source.",
+      "unit-id": "backend-api",
+      "argv": [
+        "bash",
+        "-c",
+        "files=$(find . -type f -name '*.go' -not -path './vendor/*'); test -z \"$(gofmt -l $files)\"; test -z \"$(goimports -l $files)\""
+      ],
+      "cwd": "backend",
+      "target": "All Go source outside vendor/",
+      "mode": "read-only check",
+      "check-level": "format",
+      "permission-ids": ["github-actions-read"]
+    },
+    {
+      "id": "backend-postgres-integration",
+      "operation": "Run isolated migration integration coverage, including Goose up, repeat-up and down.",
+      "unit-id": "backend-api",
+      "argv": [
+        "go",
+        "test",
+        "-count=1",
+        "-tags=integration",
+        "-v",
+        "./tests/integration"
+      ],
+      "cwd": "backend",
+      "target": "Disposable PostgreSQL 16 on loopback",
+      "mode": "integration test with automatic cleanup",
+      "check-level": "database integration",
+      "service-ids": ["postgres-test"],
+      "permission-ids": [
+        "local-repository",
+        "disposable-postgres",
+        "github-actions-read"
+      ]
+    },
+    {
+      "id": "openapi-validate",
+      "operation": "Validate the OpenAPI specification and referenced fragments.",
+      "unit-id": "repository-verification",
+      "argv": ["npm", "run", "openapi:validate"],
+      "cwd": ".",
+      "target": "docs/contracts/openapi.yaml",
+      "mode": "read-only validation",
+      "check-level": "contract validation",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "openapi-lint",
+      "operation": "Lint the OpenAPI specification and referenced fragments.",
+      "unit-id": "repository-verification",
+      "argv": ["npm", "run", "openapi:lint"],
+      "cwd": ".",
+      "target": "docs/contracts/openapi.yaml",
+      "mode": "read-only check",
+      "check-level": "contract lint",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "api-contract-tests",
+      "operation": "Run provider contract tests against the local backend.",
+      "unit-id": "repository-verification",
+      "argv": ["npm", "run", "contract:test"],
+      "cwd": ".",
+      "target": "127.0.0.1:8080 unless API_BASE_URL is set",
+      "mode": "live provider contract test",
+      "check-level": "contract",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "e2e-tests",
+      "operation": "Run Playwright journeys; Playwright starts the configured web server.",
+      "unit-id": "repository-verification",
+      "argv": ["npm", "run", "e2e:test"],
+      "cwd": ".",
+      "target": "Chromium, Firefox and WebKit in CI; Chromium locally",
+      "mode": "browser end-to-end test",
+      "check-level": "end-to-end",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "change-detector-tests",
+      "operation": "Test CI change-selection logic.",
+      "unit-id": "repository-verification",
+      "argv": ["node", "--test", "scripts/ci/detect-changes.test.mjs"],
+      "cwd": ".",
+      "target": "scripts/ci/detect-changes.mjs",
+      "mode": "read-only test",
+      "check-level": "CI unit",
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
+      "id": "root-dependency-audit",
+      "operation": "Audit root npm dependencies for high or critical advisories.",
+      "unit-id": "repository-verification",
+      "argv": ["npm", "audit", "--audit-level=high"],
+      "cwd": ".",
+      "target": "Root package-lock.json",
+      "mode": "read-only dependency audit",
+      "check-level": "dependency security",
+      "permission-ids": ["github-actions-read"]
+    },
+    {
+      "id": "web-dependency-audit",
+      "operation": "Audit web npm dependencies for high or critical advisories.",
+      "unit-id": "web-client",
+      "argv": ["npm", "--prefix", "web", "audit", "--audit-level=high"],
+      "cwd": ".",
+      "target": "web/package-lock.json",
+      "mode": "read-only dependency audit",
+      "check-level": "dependency security",
+      "permission-ids": ["github-actions-read"]
+    },
+    {
+      "id": "golangci-tool-install",
+      "operation": "Install pinned golangci-lint in CI.",
+      "unit-id": "backend-api",
+      "argv": [
+        "go",
+        "install",
+        "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"
+      ],
+      "cwd": ".",
+      "target": "Ephemeral GitHub Actions GOPATH/bin",
+      "mode": "CI tool install",
+      "permission-ids": ["github-actions-read"]
+    },
+    {
+      "id": "goose-tool-install",
+      "operation": "Install Goose for isolated migration integration tests.",
+      "unit-id": "backend-api",
+      "argv": [
+        "go",
+        "install",
+        "github.com/pressly/goose/v3/cmd/goose@v3.30.1"
+      ],
+      "cwd": ".",
+      "target": "Ephemeral GitHub Actions GOPATH/bin",
+      "mode": "CI tool install",
+      "permission-ids": ["github-actions-read"]
+    },
+    {
+      "id": "goimports-tool-install",
+      "operation": "Install goimports for formatting verification.",
+      "unit-id": "backend-api",
+      "argv": ["go", "install", "golang.org/x/tools/cmd/goimports@v0.53.0"],
+      "cwd": ".",
+      "target": "Ephemeral GitHub Actions GOPATH/bin",
+      "mode": "CI tool install",
+      "permission-ids": ["github-actions-read"]
+    },
+    {
+      "id": "govulncheck-tool-install",
+      "operation": "Install govulncheck for vulnerability verification.",
+      "unit-id": "backend-api",
+      "argv": ["go", "install", "golang.org/x/vuln/cmd/govulncheck@v1.10.0"],
+      "cwd": ".",
+      "target": "Ephemeral GitHub Actions GOPATH/bin",
+      "mode": "CI tool install",
+      "permission-ids": ["github-actions-read"]
+    },
+    {
+      "id": "e2e-browser-install",
+      "operation": "Install Playwright browsers and Linux system dependencies in CI.",
+      "unit-id": "repository-verification",
+      "argv": ["npx", "playwright", "install", "--with-deps"],
+      "cwd": ".",
+      "target": "GitHub Actions ubuntu-latest",
+      "mode": "ephemeral CI browser install",
+      "permission-ids": ["github-actions-read"]
+    },
+    {
+      "target": "127.0.0.1:8080",
+      "operation": "Run the local Go HTTP server.",
+      "cwd": "backend",
+      "mode": "local development server",
+      "unit-id": "backend-api",
+      "id": "backend-server",
+      "argv": ["go", "run", "./cmd/server"],
+      "permission-ids": ["local-repository"]
+    }
+  ],
+  "services": [
+    {
+      "id": "postgres-test",
+      "identity": "PostgreSQL 16 from backend/compose.test.yaml",
+      "isolation": "Unique Compose project; tmpfs database storage; ephemeral port bound to 127.0.0.1; automatic docker compose down cleanup.",
+      "operations": {
+        "start": "backend-postgres-integration",
+        "readiness": "backend-postgres-integration",
+        "migration": "backend-postgres-integration",
+        "cleanup": "backend-postgres-integration"
+      }
+    }
+  ],
+  "permissions": [
+    {
+      "id": "local-repository",
+      "environment": "Local development and checks",
+      "operation-ids": [
+        "web-dev-server",
+        "web-format-check",
+        "web-lint",
+        "web-typecheck",
+        "web-unit-tests",
+        "web-build",
+        "backend-unit-tests",
+        "backend-build",
+        "evaluation-cli-build",
+        "backend-vet",
+        "backend-lint",
+        "backend-vulnerability-check",
+        "backend-postgres-integration",
+        "openapi-validate",
+        "openapi-lint",
+        "api-contract-tests",
+        "e2e-tests",
+        "change-detector-tests",
+        "backend-server"
+      ],
+      "boundary": {
+        "roots": [
+          "AGENTS.md",
+          "README.md",
+          "config.agenix.json",
+          "environment.agenix.json",
+          "package.json",
+          "package-lock.json",
+          "lefthook.yml",
+          "playwright.config.ts",
+          "backend",
+          "web",
+          "docs",
+          "tests",
+          "scripts",
+          ".github",
+          "node_modules"
+        ],
+        "networks": ["127.0.0.1"],
+        "services": ["postgres-test"],
+        "resources": ["TripMind working tree and disposable build/test outputs"]
+      },
+      "disposition": "allowed",
+      "enforcement": "instruction-only"
+    },
+    {
+      "id": "github-actions-read",
+      "environment": "GitHub Actions CI",
+      "operation-ids": [
+        "root-tools-install",
+        "web-install",
+        "web-format-check",
+        "web-lint",
+        "web-typecheck",
+        "web-unit-tests",
+        "web-build",
+        "backend-unit-tests",
+        "backend-build",
+        "evaluation-cli-build",
+        "backend-vet",
+        "backend-lint",
+        "backend-vulnerability-check",
+        "backend-format-check",
+        "backend-postgres-integration",
+        "openapi-validate",
+        "openapi-lint",
+        "api-contract-tests",
+        "e2e-tests",
+        "change-detector-tests",
+        "root-dependency-audit",
+        "web-dependency-audit",
+        "golangci-tool-install",
+        "goose-tool-install",
+        "goimports-tool-install",
+        "govulncheck-tool-install",
+        "e2e-browser-install"
+      ],
+      "boundary": {
+        "roots": ["."],
+        "networks": [
+          "GitHub Actions and package registries required by pinned actions and dependencies"
+        ],
+        "services": ["postgres-test"],
+        "resources": ["GITHUB_TOKEN with contents:read"]
+      },
+      "disposition": "allowed",
+      "enforcement": "verified",
+      "evidence-ref": {
+        "target": "https://github.com/phatnguyen975/tripmind/actions/runs/45420604528",
+        "revision": "8fa0d93f9f634910c5b7c513c89d4340a70520fa"
+      }
+    },
+    {
+      "id": "disposable-postgres",
+      "environment": "Local integration tests and GitHub Actions CI",
+      "operation-ids": ["backend-postgres-integration"],
+      "boundary": {
+        "networks": ["127.0.0.1"],
+        "services": ["PostgreSQL 16 disposable container"],
+        "resources": [
+          "Unique Compose project; tmpfs database volume; test-only credentials"
+        ]
+      },
+      "disposition": "allowed",
+      "enforcement": "verified",
+      "evidence-ref": {
+        "target": "https://github.com/phatnguyen975/tripmind/actions/runs/45420604528",
+        "revision": "8fa0d93f9f634910c5b7c513c89d4340a70520fa"
+      }
+    },
+    {
+      "id": "shared-development-services",
+      "environment": "Local development",
+      "operation-ids": [],
+      "boundary": {
+        "services": [
+          "Neon development PostgreSQL",
+          "external API and model providers"
+        ],
+        "resources": ["Shared development data and credentials"]
+      },
+      "disposition": "approval-required",
+      "enforcement": "instruction-only"
+    },
+    {
+      "id": "production-resources",
+      "environment": "Scaffold and test operations",
+      "operation-ids": [],
+      "boundary": {
+        "services": ["Production databases and external providers"],
+        "resources": ["Production data, credentials and deployed application"]
+      },
+      "disposition": "prohibited",
+      "enforcement": "instruction-only"
+    },
+    {
+      "id": "git-publication",
+      "environment": "GitHub repository",
+      "operation-ids": [],
+      "boundary": {
+        "roots": ["."],
+        "resources": ["chore/scaffold branch", "TripMind scaffold PR #6"]
+      },
+      "disposition": "approval-required",
+      "enforcement": "instruction-only"
+    }
+  ],
+  "evidence": [
+    {
+      "target": "https://github.com/phatnguyen975/tripmind/actions/runs/45420604528",
+      "revision": "8fa0d93f9f634910c5b7c513c89d4340a70520fa"
+    },
+    {
+      "target": "https://github.com/phatnguyen975/tripmind/actions/runs/45420604527",
+      "revision": "8fa0d93f9f634910c5b7c513c89d4340a70520fa"
+    }
+  ]
+}
