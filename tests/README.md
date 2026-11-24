@@ -1,12 +1,8 @@
-# TripMind Tests
+# TripMind — Tests
 
-Shared repository tooling is installed at the repository root. `package.json` and `package-lock.json` pin the tools; downloaded packages and browsers are ignored local artifacts.
+Test tooling is split between the repository root, `web/`, and `backend/`. Install root and web dependencies separately.
 
-## Requirements and setup
-
-- Node.js 24.16+ or 26.x.
-- Go version specified in `backend/go.mod` for backend-backed tests.
-- Docker Compose only for PostgreSQL integration tests.
+## Setup
 
 From the repository root:
 
@@ -16,20 +12,27 @@ npm --prefix web ci
 npm run e2e:install
 ```
 
-`e2e:install` installs Playwright Test's Chromium build. `browser:install` installs the separate browser used by the AI Playwright CLI.
+- Use a Node.js version supported by both root and web `package.json` files.
+- `e2e:install` installs Chromium for Playwright Test.
+- `npm run browser:install` installs the browser used by the AI Playwright CLI.
+- Docker Compose is only needed for backend PostgreSQL integration tests.
 
-## Checks
+## Repository Checks
 
-| Command                    | What it checks                                                                                                     |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `npm run openapi:validate` | OpenAPI syntax and specification conformance.                                                                      |
-| `npm run openapi:lint`     | OpenAPI conventions and lint rules.                                                                                |
-| `npm run contract:test`    | JavaScript contract tests against the live backend; checks runtime responses against documented OpenAPI responses. |
-| `npm run e2e:test`         | Starts the web dev server and tests the browser UI in Chromium.                                                    |
+| Command                    | Purpose                                                              |
+| -------------------------- | -------------------------------------------------------------------- |
+| `npm run openapi:validate` | Validate the OpenAPI document.                                       |
+| `npm run openapi:lint`     | Lint the OpenAPI document.                                           |
+| `npm run contract:test`    | Run contract tests under `tests/contract/` against a live backend.   |
+| `npm run e2e:test`         | Run browser tests in Chromium; Playwright starts the web dev server. |
 
-OpenAPI validation and lint inspect the document only. Each operation gets a code-based contract test under `tests/contract/` against the live API; add response schema assertions when that operation returns a body. Postman collections under `tests/api/` cover API scenarios separately. The local Postman collection needs no account or API key.
+Postman API scenarios are stored as collections in `tests/api/`. Run a selected collection from the repository root:
 
-## Backend tests
+```sh
+npm exec -- postman collection run path/to/collection.json --env-var baseUrl=http://127.0.0.1:8080
+```
+
+## Backend-backed Tests
 
 Start the backend in one terminal:
 
@@ -38,28 +41,22 @@ cd backend
 go run ./cmd/server
 ```
 
-From a second terminal at the repository root, run `npm run contract:test` to execute all contract tests discovered under `tests/contract/`. Set `API_BASE_URL` to target another local backend URL.
+In another terminal, run `npm run contract:test` or the Postman command above. Set `API_BASE_URL` to target another backend URL for contract tests. The health endpoint checks the HTTP process only; it does not indicate database readiness.
 
-Run a Postman collection by passing its file path to the local CLI:
+## Web Unit Tests and AI Browser
 
-```sh
-npm exec -- postman collection run path/to/collection.json --env-var baseUrl=http://127.0.0.1:8080
-```
-
-Replace the path with the collection you want to run. Postman CLI runs one collection file per invocation.
-
-The health endpoint checks only the HTTP process; it does not assert database readiness.
-
-## Browser tests and AI browser use
-
-`npm run e2e:test` starts Vite automatically, checks the page title and centered `TripMind` heading, and runs an automated accessibility scan.
-
-Use the AI browser CLI from the repository root, for example:
+Run web checks from the repository root:
 
 ```sh
-npm run browser -- open http://127.0.0.1:4173
+npm --prefix web run test
+npm --prefix web run lint
+npm --prefix web run typecheck
 ```
 
-For other checks, use the commands documented by the owning unit, such as `npm --prefix web run test` and `go test ./...` from `backend/`.
+For interactive AI browser use, start the web app and then run:
 
+```sh
+npm run browser -- open http://127.0.0.1:5173
+```
 
+Backend Go checks and the isolated PostgreSQL integration test are documented in `backend/README.md`.
