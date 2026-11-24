@@ -1,0 +1,41 @@
+name: CI Contract
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24.16.0"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3fce0d5f0c # v6.0.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: npm ci --audit=false
+      - run: npm audit --audit-level=high
+      - run: npm run openapi:validate
+      - run: npm run openapi:lint
+      - name: Run contract tests against local backend
+        shell: bash
+        run: |
+          (cd backend && PORT=8080 GIN_MODE=release go run ./cmd/server) &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8080/health >/dev/null
+          npm run contract:test

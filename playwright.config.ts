@@ -1,5 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
+const browserNames = process.env.CI
+  ? ["chromium", "firefox", "webkit"]
+  : ["chromium"];
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
@@ -11,12 +15,10 @@ export default defineConfig({
     trace: "retain-on-failure",
     viewport: { width: 1280, height: 720 },
   },
-  projects: [
-    {
-      name: "chromium",
-      use: { browserName: "chromium" },
-    },
-  ],
+  projects: browserNames.map((browserName) => ({
+    name: browserName,
+    use: { browserName },
+  })),
   webServer: {
     command:
       "npm --prefix web run dev -- --host 127.0.0.1 --port 4173 --strictPort",
