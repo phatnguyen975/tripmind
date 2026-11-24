@@ -1,4 +1,4 @@
-# Test Strategy
+# TripMind — Test Strategy
 
 ## Scope and Risks
 
@@ -33,15 +33,15 @@ All checks are planned. PR means the required pre-merge decision; release means 
 
 ## Tooling and Test Layout
 
-| Tool or Harness                                  | Checks Supported           | Test Location           |
-| ------------------------------------------------ | -------------------------- | ----------------------- |
-| Go standard testing and race detector            | TS-01–04, TS-12            | Established in scaffold |
-| Vitest, V8 coverage and React Testing Library    | TS-07, TS-12               | Established in scaffold |
-| Playwright and @axe-core/playwright              | TS-06, TS-08, TS-11        | Established in scaffold |
-| Docker and PostgreSQL                            | TS-02, TS-03, TS-06, TS-10 | Established in scaffold |
-| OpenAPI, Scalar CLI and Postman CLI              | TS-09                      | Established in scaffold |
-| Evaluation CLI and published scorer              | TS-04, TS-05               | Established in scaffold |
-| Selected quality tools in [stack](tech-stack.md) | TS-12                      | Established in scaffold |
+| Tool or Harness                                  | Checks Supported           | Test Location                                                                                 |
+| ------------------------------------------------ | -------------------------- | --------------------------------------------------------------------------------------------- |
+| Go standard testing and race detector            | TS-01–04, TS-12            | `backend/internal/` colocated tests; `backend/tests/integration/` and `backend/tests/parity/` |
+| Vitest, V8 coverage and React Testing Library    | TS-07, TS-12               | `web/src/` colocated tests; support in `web/tests/`                                           |
+| Playwright and @axe-core/playwright              | TS-06, TS-08, TS-11        | `tests/e2e/`                                                                                  |
+| Docker and PostgreSQL                            | TS-02, TS-03, TS-06, TS-10 | `backend/tests/integration/`, `tests/api/`, `tests/e2e/` and `tests/operations/`              |
+| OpenAPI, Scalar CLI and Postman CLI              | TS-09                      | Contract source in `docs/contracts/`; verification in `tests/contract/` and `tests/api/`      |
+| Evaluation CLI and published scorer              | TS-04, TS-05               | `backend/tests/parity/` and `tests/evaluation/`                                               |
+| Selected quality tools in [stack](tech-stack.md) | TS-12                      | `backend/`, `web/` and repository CI configuration                                            |
 
 ## Environments and Test Data
 

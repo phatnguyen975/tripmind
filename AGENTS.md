@@ -30,6 +30,7 @@ The following documents define the approved shared product and technical foundat
 - [Global UI Design](docs/blueprint/ui-design/README.md) — shared web design rules and browser demonstration.
 - Engineering conventions — [shared](docs/blueprint/conventions/shared.convention.md), [frontend](docs/blueprint/conventions/frontend.convention.md), [backend](docs/blueprint/conventions/backend.convention.md), [interfaces](docs/blueprint/conventions/interfaces.convention.md), [data](docs/blueprint/conventions/data.convention.md), and [security and operations](docs/blueprint/conventions/security.convention.md).
 - [Test Strategy](docs/blueprint/test-strategy.md) — risk-based verification and evidence requirements.
+- [Codebase Design](docs/blueprint/codebase-design.md) — release-unit structure, contract ownership and test boundaries.
 
 ## Operating Guardrails
 
