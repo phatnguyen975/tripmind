@@ -6,7 +6,7 @@
   "scripts": {
     "browser": "playwright-cli",
     "browser:install": "playwright-cli install-browser",
-    "contract:test": "node --test tests/contract",
+    "contract:test": "node --test \"tests/contract/**/*.test.mjs\"",
     "e2e:install": "playwright install chromium",
     "e2e:test": "playwright test",
     "openapi:validate": "scalar document validate docs/contracts/openapi.yaml",
