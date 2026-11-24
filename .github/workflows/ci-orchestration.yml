@@ -1,0 +1,116 @@
+name: CI Orchestration
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    name: Detect Affected Flows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      web: ${{ steps.changes.outputs.web }}
+      backend: ${{ steps.changes.outputs.backend }}
+      contract: ${{ steps.changes.outputs.contract }}
+      e2e: ${{ steps.changes.outputs.e2e }}
+      fallback: ${{ steps.changes.outputs.fallback }}
+      gitleaks_log_opts: ${{ steps.changes.outputs.gitleaks_log_opts }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test change selection logic
+        run: node --test scripts/ci/detect-changes.test.mjs
+      - id: changes
+        name: Select affected flows
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: node scripts/ci/detect-changes.mjs
+
+  web:
+    name: Web
+    needs: detect
+    if: needs.detect.outputs.web == 'true'
+    uses: ./.github/workflows/ci-web.yml
+    permissions:
+      contents: read
+  backend:
+    name: Backend
+    needs: detect
+    if: needs.detect.outputs.backend == 'true'
+    uses: ./.github/workflows/ci-backend.yml
+    permissions:
+      contents: read
+  contract:
+    name: Contract
+    needs: detect
+    if: needs.detect.outputs.contract == 'true'
+    uses: ./.github/workflows/ci-contract.yml
+    permissions:
+      contents: read
+  e2e:
+    name: E2E
+    needs: detect
+    if: needs.detect.outputs.e2e == 'true'
+    uses: ./.github/workflows/ci-e2e.yml
+    permissions:
+      contents: read
+
+  security:
+    name: Secret Scan
+    needs: detect
+    uses: ./.github/workflows/ci-security.yml
+    with:
+      gitleaks_log_opts: ${{ needs.detect.outputs.gitleaks_log_opts }}
+    permissions:
+      contents: read
+
+  gate:
+    name: Application CI Gate
+    if: ${{ always() }}
+    needs: [detect, web, backend, contract, e2e, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every application check to pass
+        env:
+          WEB: ${{ needs.web.result }}
+          BACKEND: ${{ needs.backend.result }}
+          CONTRACT: ${{ needs.contract.result }}
+          E2E: ${{ needs.e2e.result }}
+          SECURITY: ${{ needs.security.result }}
+          DETECT: ${{ needs.detect.result }}
+          EXPECT_WEB: ${{ needs.detect.outputs.web }}
+          EXPECT_BACKEND: ${{ needs.detect.outputs.backend }}
+          EXPECT_CONTRACT: ${{ needs.detect.outputs.contract }}
+          EXPECT_E2E: ${{ needs.detect.outputs.e2e }}
+          FALLBACK: ${{ needs.detect.outputs.fallback }}
+        run: |
+          test "$DETECT" = success
+          test "$SECURITY" = success
+          for selected in "$EXPECT_WEB" "$EXPECT_BACKEND" "$EXPECT_CONTRACT" "$EXPECT_E2E"; do
+            case "$selected" in true|false) ;; *) exit 1 ;; esac
+          done
+          if [ "$FALLBACK" = true ]; then
+            test "$EXPECT_WEB" = true
+            test "$EXPECT_BACKEND" = true
+            test "$EXPECT_CONTRACT" = true
+            test "$EXPECT_E2E" = true
+          fi
+          if [ "$EXPECT_WEB" = true ]; then test "$WEB" = success; else test "$WEB" = skipped; fi
+          if [ "$EXPECT_BACKEND" = true ]; then test "$BACKEND" = success; else test "$BACKEND" = skipped; fi
+          if [ "$EXPECT_CONTRACT" = true ]; then test "$CONTRACT" = success; else test "$CONTRACT" = skipped; fi
+          if [ "$EXPECT_E2E" = true ]; then test "$E2E" = success; else test "$E2E" = skipped; fi

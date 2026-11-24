@@ -1,0 +1,14 @@
+openapi: 3.1.2
+info:
+  title: TripMind API
+  version: 0.1.0
+  description: HTTP API contract for the TripMind backend.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local backend
+tags:
+  - name: System
+    description: Process-level operational endpoints.
+paths:
+  /health:
+    $ref: ./paths/system/health.yaml

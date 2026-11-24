@@ -1,0 +1,31 @@
+{
+  "name": "tripmind-tools",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "browser": "playwright-cli",
+    "browser:install": "playwright-cli install-browser",
+    "contract:test": "node --test \"tests/contract/**/*.test.mjs\"",
+    "e2e:install": "playwright install chromium",
+    "e2e:test": "playwright test",
+    "openapi:validate": "scalar document validate docs/contracts/openapi.yaml",
+    "openapi:lint": "scalar document lint docs/contracts/openapi.yaml",
+    "openapi:serve": "scalar document serve docs/contracts/openapi.yaml --watch"
+  },
+  "engines": {
+    "node": "^24.16.0 || ^26.0.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/cli": "^0.1.25",
+    "@playwright/test": "^1.65.1",
+    "@scalar/cli": "^2.21.0",
+    "postman-cli": "^1.93.1",
+    "yaml": "^2.9.1"
+  },
+  "overrides": {
+    "@hono/node-server": "2.1.11",
+    "undici": "8.13.1"
+  }
+}

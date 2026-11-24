@@ -1,0 +1,46 @@
+name: CI Backend
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Install pinned test tools
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          go install github.com/pressly/goose/v3/cmd/goose@v3.30.1
+          go install golang.org/x/tools/cmd/goimports@v0.53.0
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Check Go formatting
+        shell: bash
+        run: |
+          files=$(find . -type f -name '*.go' -not -path './vendor/*')
+          test -z "$(gofmt -l $files)"
+          test -z "$(goimports -l $files)"
+        working-directory: backend
+      - run: go test ./...
+        working-directory: backend
+      - run: go build ./cmd/server ./cmd/eval
+        working-directory: backend
+      - run: go vet ./...
+        working-directory: backend
+      - run: golangci-lint run ./...
+        working-directory: backend
+      - run: govulncheck ./...
+        working-directory: backend
+      - run: go test -count=1 -tags=integration -v ./tests/integration
+        working-directory: backend

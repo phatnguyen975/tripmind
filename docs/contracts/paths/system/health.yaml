@@ -1,0 +1,9 @@
+get:
+  tags:
+    - System
+  operationId: getHealth
+  summary: Check whether the backend HTTP process is running
+  description: This liveness endpoint checks the HTTP process only.
+  responses:
+    "204":
+      description: The HTTP process is running. No response body is returned.
