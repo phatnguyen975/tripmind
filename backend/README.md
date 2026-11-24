@@ -1,22 +1,46 @@
-# Backend
+# TripMind — Backend
 
-Go backend and evaluation command for TripMind. The current foundation provides an HTTP server and an evaluation CLI entry point.
+Go backend and evaluation CLI for TripMind.
 
-## Getting started
+## Requirements
 
-Use the Go version specified in `go.mod`. Run commands from this directory:
+- Go version specified in `go.mod`.
+- Go quality tools on `PATH` for the checks below.
+- Docker Compose for disposable PostgreSQL integration tests.
+
+## Run
+
+From `backend/`:
 
 ```sh
 go mod download
 go run ./cmd/server
 ```
 
-The server listens on port `8080` by default. Set `PORT` to use another port. `GET /health` checks that the HTTP process responds; it does not check external services.
+- `PORT`: HTTP port; defaults to `8080`.
+- `GET /health`: checks the HTTP process, not external services.
+- `DATABASE_URL` is reserved for a future PostgreSQL connection; the server currently exposes only a health endpoint.
+- `go run ./cmd/eval -help`: displays the evaluation CLI entry point.
 
-## Development
+## Configuration
+
+- Copy `.env.example` to `.env` and replace placeholders locally.
+- The Go application does not load `.env`; export variables before running it.
+- Goose loads `.env` by default. Use `-env none` to disable implicit loading.
+- Use separate application and migration roles. Never commit credentials.
+
+## Database
+
+- `db/migrations/`: Goose migration history; migrations run separately from startup.
+- Add a separate sqlc entry and private output for each feature that owns queries.
+- `sqlc.yaml` is a placeholder; add a query and owner configuration before running `sqlc generate`.
+- For Goose, export `GOOSE_DBSTRING` from `MIGRATION_DATABASE_URL`. Review the migration, target and recovery plan before running it.
+- `compose.test.yaml`: disposable PostgreSQL for integration tests only. Use a unique Compose project name; remove only resources belonging to that run.
+
+## Checks
 
 ```sh
-go run ./cmd/eval -help
+go test ./...
 go build ./cmd/server ./cmd/eval
 gofmt -w .
 goimports -w .
@@ -25,4 +49,4 @@ golangci-lint run ./...
 govulncheck ./...
 ```
 
-Install the Go quality tools separately and make them available on `PATH`. The worker, persistence and evaluation workflow will be implemented in later work.
+Integration test harnesses are set up in the scaffold tests step.
