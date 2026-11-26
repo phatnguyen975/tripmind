@@ -2,39 +2,30 @@
   "schema-version": 1,
   "kind": "feature",
   "id": "FEAT-012",
-  "title": "Production Planner Operations",
-  "outcome": "Operators provide a public HTTPS deployment with working member, business and admin access, visible deployed revision, secure environment configuration, repeatable deployment and rollback. They monitor planner volume, latency, tool-call validity, repairs, blocked violations, limit stops, model failures, timeouts and spend, with a measurable SLO and verifiable alert history (CON-01).",
+  "title": "Moment Posts and Reactions",
+  "outcome": "Members publish moment posts without administrator approval. Users can like and comment on posts. (FR-18, FR-20)",
   "priority": "P1",
-  "depends-on": ["FEAT-006"],
+  "depends-on": ["FEAT-001"],
   "requirements": [
     {
-      "target": "docs/PRD.md#9-constraints",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#social-and-administrative-controls",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
-  "journeys": [],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+    }
+  ],
   "status": "BLOCKED",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-05: Verify public HTTPS, roles, deployed revision, secure configuration, repeatable deployment and rollback."
-    },
-    {
-      "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-      },
-      "responsibility": "NFR-07: Expose operational metrics, one measurable SLO, alerting and verifiable alert history."
-    },
-    {
-      "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-      },
-      "responsibility": "NFR-08: Enforce production model credential spending caps and protect secrets from browser code, prompts, logs and source control."
+      "responsibility": "NFR-04. Verify moment publication, likes, comments and access rules."
     }
   ]
 }

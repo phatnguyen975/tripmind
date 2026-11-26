@@ -3,37 +3,37 @@
   "kind": "feature",
   "id": "FEAT-002",
   "title": "Checked Place Discovery",
-  "outcome": "Travelers search the shared, versioned set of 150 checked Ho Chi Minh City places by type, district, price level, and weekday and time, with opening breaks respected. Place details expose descriptions, photos, map locations, and the applicable priced menu or ticket options. This feature owns place data provenance and credits OpenStreetMap, Wikimedia and Open-Meteo (FR-02; UJ-01; CON-05).",
+  "outcome": "Travelers filter 150 versioned, checked places by type, district, price level and opening time, including breaks. Place details show a description, photos, map location and priced options. Shared place data includes source and check date, and the product credits OpenStreetMap, Wikimedia and Open-Meteo. (FR-02, CON-05)",
   "priority": "P0",
   "depends-on": [],
   "requirements": [
     {
-      "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#accounts-and-discovery",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     },
     {
-      "target": "docs/PRD.md#10-data-overview",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#6-agent-and-data-constraints",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     },
     {
-      "target": "docs/PRD.md#9-constraints",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#checked-planning-data",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
   "journeys": [
     {
-      "target": "docs/PRD.md#5-user-journeys",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
   "status": "READY",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-04: Use fake-model and contract checks for place filters, opening periods, invalid filters, pagination, and checked item associations."
+      "responsibility": "NFR-04. Verify place filters, opening periods, pagination, invalid filters and checked menu or ticket associations."
     }
   ]
 }

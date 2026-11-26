@@ -1,0 +1,35 @@
+{
+  "schema-version": 1,
+  "kind": "feature",
+  "id": "FEAT-016",
+  "title": "Moderated Promotional Posts",
+  "outcome": "Business accounts create, edit and withdraw their own promotional posts. Administrators approve or reject submissions and remove approved posts while retaining moderation history. Only approved versions appear, and promotional content stays outside agent planning and recommendations. (FR-18, FR-20, CON-03)",
+  "priority": "P3",
+  "depends-on": ["FEAT-009", "FEAT-012"],
+  "requirements": [
+    {
+      "target": "docs/PRD.md#social-and-administrative-controls",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+    },
+    {
+      "target": "docs/PRD.md#6-agent-and-data-constraints",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+    }
+  ],
+  "journeys": [
+    {
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+    }
+  ],
+  "status": "BLOCKED",
+  "quality-allocations": [
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      },
+      "responsibility": "NFR-04. Verify moderation permissions, approval, rejection, editing, reapproval, withdrawal, removal and exclusion from agent planning."
+    }
+  ]
+}

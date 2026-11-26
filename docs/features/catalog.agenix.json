@@ -61,6 +61,10 @@
     {
       "id": "FEAT-015",
       "path": "docs/features/FEAT-015/feature.agenix.json"
+    },
+    {
+      "id": "FEAT-016",
+      "path": "docs/features/FEAT-016/feature.agenix.json"
     }
   ]
 }

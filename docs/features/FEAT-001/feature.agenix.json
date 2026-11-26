@@ -3,33 +3,37 @@
   "kind": "feature",
   "id": "FEAT-001",
   "title": "Member Accounts and Access",
-  "outcome": "Members sign in and maintain their interests and visited-place profile data with privacy and role-based access. Initial setup bootstraps admin access once. This feature owns account authentication, member profile access, role enforcement, and the shared API authorization baseline for profile and account resources (FR-01, FR-20; UJ-01, UJ-09; CON-03, CON-06).",
+  "outcome": "Members sign in, maintain their interests and access only their own profile. Initial setup establishes administrator access once, and the backend enforces roles and resource ownership. (FR-01, FR-20, CON-06)",
   "priority": "P0",
   "depends-on": [],
   "requirements": [
     {
-      "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#accounts-and-discovery",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     },
     {
-      "target": "docs/PRD.md#9-constraints",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#social-and-administrative-controls",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+    },
+    {
+      "target": "docs/PRD.md#6-agent-and-data-constraints",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
   "journeys": [
     {
-      "target": "docs/PRD.md#5-user-journeys",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
   "status": "READY",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-04: Use fake-model and contract checks for sign-in, roles, resource ownership, profile privacy, and unauthorized access without external model or network calls."
+      "responsibility": "NFR-04. Verify sign-in, role boundaries, ownership and profile privacy. Check the common API contract for authorization, RFC 9457 errors, pagination and invalid filters."
     }
   ]
 }

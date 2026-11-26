@@ -2,37 +2,30 @@
   "schema-version": 1,
   "kind": "feature",
   "id": "FEAT-015",
-  "title": "Moderated Promotional Posts",
-  "outcome": "Business accounts create, edit and withdraw their own promotional posts. Admins approve, reject or remove approved posts from display. New posts and edits stay hidden pending approval, edited approved posts require reapproval, and removal retains post and moderation history. Approved promotional content never influences agent recommendations and remains distinct from member moments (FR-18, FR-20; UJ-07).",
-  "priority": "P3",
-  "depends-on": ["FEAT-008", "FEAT-011"],
+  "title": "Opt-In Companion Matching",
+  "outcome": "Members who opt in receive AI match scores with other opted-in members. They can block or report other members. (FR-19, FR-20)",
+  "priority": "P2",
+  "depends-on": ["FEAT-001"],
   "requirements": [
     {
-      "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#social-and-administrative-controls",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
   "journeys": [
     {
-      "target": "docs/PRD.md#5-user-journeys",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
   "status": "BLOCKED",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-03: Run moderation authorization and agent-isolation regressions in CI."
-    },
-    {
-      "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-      },
-      "responsibility": "NFR-04: Test approval, rejection, edits, reapproval, withdrawal, retained removal history and exclusion from agent recommendations."
+      "responsibility": "NFR-04. Verify opt-in eligibility, block and report behavior, and access controls."
     }
   ]
 }

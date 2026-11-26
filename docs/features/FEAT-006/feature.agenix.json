@@ -3,58 +3,66 @@
   "kind": "feature",
   "id": "FEAT-006",
   "title": "Agent Itinerary Planning",
-  "outcome": "An individual or group creator receives 8–12 checked place candidates scored 0–10 for each trip participant with a data-grounded rationale. Group trips default to all members and may select a subset. The creator pins or removes candidates and confirms before schedule generation. Every agent-generated or repaired schedule includes pinned places and excludes removed places. A real model uses only the seven backend-mediated JSON tools and necessary non-identifying data. It produces a schema-valid day-by-day draft using checked travel times, hourly weather and public holidays. Backend code uses verified prices, calculates spending per participant, and validates the draft. The creator may override pin or removal choices while manually editing before Save. Candidate proposal, schedule generation and repairs share a cumulative limit of 12 tool calls and 90 seconds of processing per run. User confirmation wait time is excluded and resuming a run does not reset consumed limits. Generated schedules allow at most two repair rounds. A limit returns the best available draft with a red warning. The creator saves through the shared validated flow. Runs are idempotent and have traceable evidence (FR-05–FR-15, FR-20; UJ-03; CON-01–CON-05).",
+  "outcome": "A real model scores 8–12 checked place candidates for each trip participant and proposes a day frame before the creator confirms pins and removals. The agent uses seven backend tools to generate a day-by-day schedule that respects those choices, with bounded execution and a red warning when a limit is reached. The creator can edit the private draft and save through the shared validated flow. (FR-05–FR-11, FR-14, FR-15, FR-20, CON-01–CON-03)",
   "priority": "P0",
-  "depends-on": ["FEAT-004"],
+  "depends-on": ["FEAT-004", "FEAT-005"],
   "requirements": [
     {
-      "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#planning-and-spending",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     },
     {
-      "target": "docs/PRD.md#9-constraints",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#save-sharing-and-feedback",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     },
     {
-      "target": "docs/PRD.md#10-data-overview",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#social-and-administrative-controls",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+    },
+    {
+      "target": "docs/PRD.md#6-agent-and-data-constraints",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+    },
+    {
+      "target": "docs/PRD.md#tool-capabilities",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
   "journeys": [
     {
-      "target": "docs/PRD.md#5-user-journeys",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
   "status": "BLOCKED",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-03: Provide fake-model contract, validator, authorization and security regression checks in CI, with real-model evaluation gates owned by Reproducible Agent Evaluation."
+      "responsibility": "NFR-03. Run fake-model contract and security regression checks in CI."
     },
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-04: Verify malformed model output and tool requests, untrusted-text injection, model-supplied totals, participant selection and spending, holiday hours disclosure, confirmation and Save bypasses, cumulative run limits across confirmation and resume, and the two-repair maximum."
+      "responsibility": "NFR-04. Verify schema and tool rejection, untrusted-text handling, non-authoritative model totals, candidate confirmation, participant scoring and cumulative execution limits across confirmation and resumption."
     },
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-06: Emit run IDs and searchable structured logs and traces covering model and tool calls, duration, argument validity, repairs, final validation, planning start, Save, violations and edits."
+      "responsibility": "NFR-06. Link each run to searchable logs and traces for model calls, usage or cost, tool calls, argument validity, repairs and final validation. Record starts, saves, edits and violations for comparison with Manual Mode."
     },
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-08: Identify the production model, measure per-plan cost, protect credentials, and exclude names and email addresses from prompts and logs."
+      "responsibility": "NFR-08. Identify the model and verify that prompts and logs exclude member names and email addresses."
     }
   ]
 }

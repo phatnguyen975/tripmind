@@ -3,21 +3,17 @@
   "kind": "feature",
   "id": "FEAT-007",
   "title": "Reproducible Agent Evaluation",
-  "outcome": "Evaluators run the real planner through a CLI using supplied datasets, requests and weather, producing fresh plans.jsonl and actual tool-log.jsonl for the unchanged published scorer. Evaluation covers development, separate held-out and at least ten additional project-owned requests, compares three runs of one version, and measures Agent Mode against Manual Mode on the same ten requests using application events. Budget cases include selected participants with different caps, uncapped participants, lower-capped nonparticipants and no participant caps. Results include validity, participant spending allocation, tool-call structure, latency and model cost (SC-01–SC-04; CON-01, CON-04).",
+  "outcome": "Evaluators run the real planner with supplied data, requests and weather and generate fresh plans and tool logs for the unchanged published scorer. They compare three runs of one version and measure Agent Mode against Manual Mode using application events on the same ten requests. Results cover validity, budget compliance, tool-call structure, latency and model cost. (NFR-01–NFR-03, NFR-08, SC-01–SC-04)",
   "priority": "P0",
   "depends-on": ["FEAT-006"],
   "requirements": [
     {
-      "target": "docs/PRD.md#11-success-metrics",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#7-verification-and-operations",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     },
     {
-      "target": "docs/PRD.md#10-data-overview",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-    },
-    {
-      "target": "docs/PRD.md#9-constraints",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#8-success-criteria",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
   "journeys": [],
@@ -25,38 +21,31 @@
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-01: Measure validity and zero budget violations for participant subsets, including different caps, uncapped participants, lower-capped nonparticipants and trips with no participant caps, alongside tool-call structure, latency and cost on development, held-out and at least ten owned requests across three same-version runs."
+      "responsibility": "NFR-01. Measure validity, tool-call structure, latency and cost on development and held-out requests and at least ten project-owned requests. Cover varying caps, closures, outdoor weather and untrusted instructions."
     },
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-02: Generate fresh published-format plans and actual tool logs from supplied data and weather and run the official scorer unchanged."
+      "responsibility": "NFR-02. Produce fresh plans.jsonl and tool-log.jsonl from supplied inputs and use eval.mjs unchanged."
     },
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-03: Run real-model evaluation and official scoring for development and project-owned requests as a protected-main gate and full release check."
+      "responsibility": "NFR-03. Require real-model evaluation and the official scorer in protected-main checks and run the full evaluation for release."
     },
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-04: Maintain fake-model unit and contract suites without external model or network calls."
-    },
-    {
-      "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-      },
-      "responsibility": "NFR-08: Protect evaluation credentials and report model cost per plan."
+      "responsibility": "NFR-08. Protect evaluation credentials and report model cost per plan."
     }
   ]
 }

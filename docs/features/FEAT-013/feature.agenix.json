@@ -2,41 +2,46 @@
   "schema-version": 1,
   "kind": "feature",
   "id": "FEAT-013",
-  "title": "Shared Itinerary Editing",
-  "outcome": "Authorized group members edit a saved shared itinerary for its selected trip participants. Each update passes the same backend validation used at Save, including participant-scoped spending, verified prices and applicable holiday hours. Concurrent or invalid edits preserve the previously saved version (FR-11–FR-16, FR-20; UJ-05; CON-02).",
-  "priority": "P2",
-  "depends-on": ["FEAT-004"],
+  "title": "Production Planner Operations",
+  "outcome": "Operators deliver a public HTTPS deployment with working member, business and administrator access, a visible revision and a repeatable deployment and rollback process. They monitor planner reliability, quota events and model spending through operational metrics and a measurable SLO with verifiable alert history. (NFR-03, NFR-05, NFR-07, NFR-08)",
+  "priority": "P1",
+  "depends-on": ["FEAT-007", "FEAT-009", "FEAT-008"],
   "requirements": [
     {
-      "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-    },
-    {
-      "target": "docs/PRD.md#9-constraints",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#7-verification-and-operations",
+      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
     }
   ],
-  "journeys": [
-    {
-      "target": "docs/PRD.md#5-user-journeys",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-    }
-  ],
+  "journeys": [],
   "status": "BLOCKED",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-03: Include shared-edit authorization, validation and concurrency checks in CI."
+      "responsibility": "NFR-03. Document consistent local and CI commands and require applicable checks before merge."
     },
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
       },
-      "responsibility": "NFR-04: Test concurrent edits, conflicts, participant-scoped validation, rejected updates, and preservation of the last saved valid schedule."
+      "responsibility": "NFR-05. Verify public HTTPS, roles, deployed revision, secure configuration and rollback."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      },
+      "responsibility": "NFR-07. Monitor planner volume, latency, tool validity, repairs, blocked violations, limit stops, errors, timeouts, spending, quota changes and rejections. Verify alert history against a measurable SLO."
+    },
+    {
+      "requirement-ref": {
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      },
+      "responsibility": "NFR-08. Protect backend and CI credentials and enforce the provider spending cap."
     }
   ]
 }
