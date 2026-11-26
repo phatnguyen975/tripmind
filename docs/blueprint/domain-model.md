@@ -2,143 +2,151 @@
 
 ## 1. Domain Overview
 
-TripMind helps travelers create and share feasible itineraries in Ho Chi Minh City. Planning Mode (Manual or Agent) determines how a draft is created. Planning Scope (Individual or Group) independently determines the participants and spending constraints. Both modes use the same checked data, spending calculation, validation and Save rules.
+TripMind helps travelers plan individual and group trips in Ho Chi Minh City. A usable schedule fits the trip's time and spending constraints, uses checked places and accounts for travel, rain and public holidays. A group can access a schedule after the creator saves a valid version.
 
-This model covers accounts and access, checked places and visits, travel groups, planning, stop reports, community posts and companion matching. Evaluation and production operations consume planning evidence. Booking, payments, bill splitting, paid advertising, private messaging, real-time location and places outside Ho Chi Minh City are excluded.
+**Planning mode** describes how a schedule is created. In **Manual Mode**, the creator builds it directly. In **Agent Mode**, the agent proposes places and generates a draft after the creator confirms the candidate selection.
 
-A member can act as a traveler, group organizer, draft creator or shared itinerary editor. An organizer manages a group; an authorized group member can create a group plan and select its participants. These are responsibilities within a journey. Member, business account and admin are account roles. Weather and holiday sources provide planning facts. A real language model proposes candidates and draft schedules. TripMind owns spending, validation, access and publication decisions.
+**Trip scope** determines who participates and which budgets apply. Either mode can produce an individual or group schedule. Both modes use the same checked data, spending calculation and acceptance rules.
+
+Travelers discover places, plan trips and report problems at scheduled stops. Members can also publish travel moments and opt in to companion matching, business accounts manage their own promotions, and administrators govern account access, promotional approval and Agent Mode allowances. The [Product Proposal](../PROPOSAL.md) and [PRD](../PRD.md) define the scope of these capabilities.
 
 ## 2. Subdomains
 
-| Subdomain                                   | Classification | Business Outcome                                                                             |
-| ------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------- |
-| Itinerary planning                          | Core           | Produce and share a feasible schedule with transparent estimated spending.                   |
-| Checked places and travel facts             | Supporting     | Supply versioned facts for discovery and consistent planning decisions.                      |
-| Travel groups                               | Supporting     | Establish who can collaborate and which spending limits apply.                               |
-| Place activity and itinerary feedback       | Supporting     | Record travel history and expose problems with scheduled stops.                              |
-| Community publishing and companion matching | Supporting     | Publish travel content under the applicable rules and help opted-in members find companions. |
-| Accounts and access                         | Generic        | Identify actors and govern account activation, roles and suspension.                         |
+- **Core — Itinerary Planning.** Build feasible schedules, explain spending by participant and control which schedules can be saved or shared.
+- **Supporting — Place Discovery and Travel Data.** Provide checked facts for choosing places and assessing schedule feasibility.
+- **Supporting — Personal Place Activity.** Help members remember places they want to visit and record visits and reviews.
+- **Supporting — Group Coordination.** Establish membership and maintain the spending limits used in group planning.
+- **Supporting — Stop Feedback.** Capture problems travelers experience with scheduled stops and preserve planning provenance.
+- **Supporting — Community Publishing.** Enable travel posts and govern promotional visibility.
+- **Supporting — Companion Discovery.** Provide opt-in AI match scores and member controls.
+- **Generic — Accounts and Access.** Establish identity, roles and eligibility to use the product.
 
 ## 3. Context Map
 
-| Bounded Context              | Owns                                                                                                | Feature Coverage             |
-| ---------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------- |
-| Accounts and Access          | Account role and eligibility, invitation activation and profile access                              | FEAT-001, FEAT-008, FEAT-009 |
-| Place Discovery and Activity | Checked places, priced options, opening information, want-to-go lists, visits and reviews           | FEAT-002, FEAT-005           |
-| Travel Groups                | Group membership, invite links, group total, personal caps and group access eligibility             | FEAT-003                     |
-| Itinerary Planning           | Trip participants, agent runs, private drafts, spending, schedule validation, Save and shared edits | FEAT-004, FEAT-006, FEAT-013 |
-| Stop Feedback                | Scheduled stop reports and links to planning evidence                                               | FEAT-010                     |
-| Community Publishing         | Moments, promotions, moderation, likes and comments                                                 | FEAT-011, FEAT-015           |
-| Companion Matching           | Matching consent, match scores, blocks and reports                                                  | FEAT-014                     |
+The context map traces business responsibilities to the [feature catalog](../features/catalog.agenix.json). Requirement IDs throughout this model refer to the PRD.
 
-| Upstream → Downstream                             | Business Facts or Decisions Used                                                                                                                                                                                           |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Accounts and Access → Member-facing contexts      | The actor's role and account eligibility inform each context's own resource authorization. Planning receives only the authorized interest data needed for the trip.                                                        |
-| Place Discovery and Activity → Itinerary Planning | Stable place and option identities, opening periods, checked prices and authorized visit history inform scheduling and recommendations.                                                                                    |
-| Travel Groups → Itinerary Planning                | Group membership determines eligible participants and shared access. The group total and selected members' caps determine spending constraints. A budget change can trigger an over-budget assessment of a saved schedule. |
-| Travel and forecast sources → Itinerary Planning  | Precomputed motorbike durations, hourly rain probabilities and holiday dates constrain applicable stops. Verified holiday-specific opening information belongs to checked place data.                                      |
-| Itinerary Planning ↔ Language model               | Planning supplies permitted facts and deterministic results through backend tools. The model supplies scores, rationales and draft proposals.                                                                              |
-| Itinerary Planning → Stop Feedback                | A report identifies the scheduled stop it concerns. Agent-generated stops carry provenance to the corresponding run evidence.                                                                                              |
-| Itinerary Planning → Evaluation and Operations    | Evaluators and operators use run identity, actual tool calls, repairs, validation results, costs, and planning-start and Save milestones.                                                                                  |
+| Bounded Context              | Decision Ownership                                                                          | Features                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Accounts and Access          | Account activation, role, suspension and private interest profile access                    | FEAT-001, FEAT-009, FEAT-010           |
+| Place Discovery and Activity | Checked place facts, review eligibility and personal place activity                         | FEAT-002, FEAT-005                     |
+| Travel Groups                | Group membership, invitations, group budgets and personal caps                              | FEAT-003                               |
+| Itinerary Planning           | Trip participation, candidate confirmation, run admission, spending and schedule acceptance | FEAT-004, FEAT-006, FEAT-008, FEAT-014 |
+| Stop Feedback                | Reports about scheduled stops and their planning references                                 | FEAT-011                               |
+| Community Publishing         | Post ownership, moderation and visibility                                                   | FEAT-012, FEAT-016                     |
+| Companion Matching           | Consent, match eligibility, scores, blocks and reports                                      | FEAT-015                               |
 
-Evaluation (FEAT-007) and Production Planner Operations (FEAT-012) use this evidence for reproducibility, quality measurement and operational monitoring under NFR-01–NFR-08 and SC-01–SC-04. Their release gates, deployment and SLO design belong to later blueprint steps.
+### Context Relationships
 
-## 4. Bounded Contexts
+- **Accounts and Access supplies actor identity and account eligibility.** Each context applies its own ownership and visibility rules. Planning can use authorized interest signals while profile access stays under Accounts and Access.
+- **Place Discovery and Activity supplies checked place facts and authorized visit history to Itinerary Planning.** Place facts constrain scheduling, pricing and validation. Visit history informs candidate scoring.
+- **Travel Groups supplies membership and spending limits to Itinerary Planning.** Membership establishes who can participate and who can access a shared schedule. Itinerary Planning records the creator's participant selection and determines which caps apply.
+- **Itinerary Planning uses travel, forecast and holiday facts.** The checked travel data provides motorbike durations for supported origins and stop pairs. External providers supply hourly rain forecasts and public-holiday dates, while checked place data supplies verified holiday opening information.
+- **Itinerary Planning receives proposals from the language model.** The model supplies candidate scores, rationales and schedules. TripMind controls the data it receives and owns authorization, spending, validation and sharing decisions.
+- **Itinerary Planning supplies stop identity and run provenance to Stop Feedback.** A report about an agent schedule can be traced to the relevant run evidence.
+- **Evaluation and production operations consume planning evidence.** Agent run identity connects actual tool calls, repair rounds, validation outcomes, latency and model usage or cost. Both modes expose planning starts, edits, violations and saves for comparison (FEAT-007, FEAT-013, NFR-01, NFR-02, NFR-06–NFR-08).
 
-### 4.1 Accounts and Access
+## 4. Accounts and Access
 
-An **Account** has a role and an access status. A **Member Profile** holds the member's interests. Place Discovery and Activity owns the member's visit history. An **Activation Invitation** lets the intended business invitee activate a provisioned account.
+An **account** has a role and an access status. The product recognizes member, business account and administrator roles. Creator, participant and shared editor describe responsibilities in a trip.
 
-| Action or Trigger            | Decision and Outcome                                                                                                                                                                                                 | Source               |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| Initial setup and sign-in    | Establish initial admin access once. Enforce role, account eligibility and resource ownership on product actions. Members cannot access another member's private profile.                                            | FR-01, FR-20, CON-06 |
-| Provision a business account | An admin provisions the account and sends a time-limited, single-use invitation to the business email. The invitee sets their own password on activation. Expired or consumed invitations fail. No default password. | FR-21, UJ-09         |
-| Suspend or reactivate        | An admin can find and view member and business accounts, suspend sign-in and product use while retaining data, and reactivate access. Personal spending caps remain under each member's control.                     | FR-22, UJ-10         |
+- **Sign-in and profiles.** Initial setup establishes one or more administrator accounts once. Members maintain their own interest profiles. Access to profiles and group plans requires an eligible actor with the applicable ownership or membership and permissions (FR-01, FR-20, CON-06).
+- **Business account activation.** Only an administrator can create a business account and invite its recipient by email. The recipient sets their own password using a secure, expiring invitation that can be used once. An expired or consumed invitation cannot activate the account, including on concurrent attempts (FR-21).
+- **Account administration.** Administrators can find and inspect member and business accounts, suspend them and restore access. A suspended account retains its data and cannot sign in or use the product through an existing session (FR-22).
 
-Invitation consumption and activation must agree so concurrent attempts cannot activate twice. Resource contexts apply their own membership, ownership and visibility rules using the authenticated actor.
+## 5. Place Discovery and Activity
 
-### 4.2 Place Discovery and Activity
+A **checked place** has a stable identity and belongs to a versioned dataset. A **priced option** is a menu item or ticket with its own stable identity and a specific place. An **opening period** is an uninterrupted interval of opening hours.
 
-A **Checked Place** is a place with a stable identity and facts recorded in a versioned dataset, including its indoor or outdoor classification, admission price, source and date checked. A **Priced Option** is a checked menu item or ticket belonging to a particular place. An **Opening Period** is a continuous interval in which the place admits a scheduled stop. A **Check-in** records that a member visited a particular place.
+- **Checked data.** The shared dataset contains 150 checked places with name, type, district, description, photos, map location, indoor or outdoor classification, admission price, price level, source and check date. Each place has 3–8 checked menu items or tickets, with applicable options available where both types matter. The product credits OpenStreetMap, Wikimedia and Open-Meteo (FR-02, CON-05, [Checked Planning Data](../PRD.md#checked-planning-data)).
+- **Discovery.** Travelers can filter by type, district, price level and opening at a selected weekday and time. Weekly hours retain each opening period and break. Place details expose the description, photos, map location and applicable priced options (FR-02).
+- **Agent candidate eligibility.** A place needs checked opening hours, a ticket or admission price and applicable priced options to be offered by the agent (FR-06, [Checked Planning Data](../PRD.md#checked-planning-data)).
+- **Personal activity.** A member can maintain a want-to-go list, record a **check-in** at a place and see visited places on a map. A check-in by that member at that place is required before they can submit a review of 1–5 stars (FR-03).
 
-| Action or Trigger         | Decision and Outcome                                                                                                                                                                                                                           | Source         |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Search or view a place    | Use the shared set of 150 checked places. Filter by type, district, price level and open weekday/time, respecting breaks. Show descriptions, photos, map locations and applicable checked options. Preserve source and check-date information. | FR-02, PRD §10 |
-| Maintain place activity   | Members maintain a want-to-go list, check in and view visited places on a map. A member may give a 1–5 star review only after checking in at that place.                                                                                       | FR-03, UJ-01   |
-| Supply an agent candidate | Require checked opening hours, admission pricing and applicable priced options. The dataset provides 3–8 options per place. Candidate eligibility checks the required facts without applying another item-count filter.                        | FR-06, PRD §10 |
+## 6. Travel Groups
 
-An immutable checked release contains place facts, priced options and the precomputed motorbike travel-time matrix. An Agent Run retains its release for reproducibility. Save and Update use the current checked release, and each accepted schedule revision records the release used for validation. Product credits include OpenStreetMap, Wikimedia and Open-Meteo (CON-05).
+A **travel group** establishes membership for group planning and collaboration. The **group budget** limits the combined spending of the participants on a group trip. A **personal cap** is an optional spending limit that only the member who owns it can set or change.
 
-### 4.3 Travel Groups
+- Members join through a group invitation link. The group planner sets the group budget and selects participants for the trip (FR-04, FR-05, UJ-02).
+- Membership governs eligibility to participate in a trip and access to the group's saved schedules. Participation determines whose spending and caps enter the trip budget calculation (FR-05, FR-12, FR-14, FR-16, FR-20).
+- When an applicable change to the group budget or a personal cap causes a saved schedule to exceed a limit, Itinerary Planning shows the schedule as over budget. The saved schedule remains the accepted version until an authorized update succeeds (FR-04, FR-12, FR-15, FR-16).
 
-A **Travel Group** establishes membership and the **Group Total**. A **Personal Cap** is an optional spending limit controlled by the member who sets it. An eligible group member may be selected as a **Trip Participant** by the planning flow. Group membership also governs access to a saved shared schedule.
+## 7. Itinerary Planning
 
-| Action or Trigger                     | Decision and Outcome                                                                                                                                                                 | Source              |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| Invite and set a group total          | An organizer invites members by link and establishes the group total. A group total is required before either mode starts a group plan.                                              | FR-04, FR-12, UJ-02 |
-| Set or change a personal cap          | Only the member whose cap it is can change it. This includes refusals when requested by an organizer or admin on someone else's behalf.                                              | FR-04, FR-22        |
-| Change an applicable limit after Save | Planning reassesses spending against the new applicable limit and identifies the saved schedule as over budget when exceeded. A nonparticipant's cap does not enter the calculation. | FR-04, FR-12        |
+### Planning Request and Schedule
 
-Travel Groups is authoritative for membership and budget facts. Itinerary Planning owns the participant set on each itinerary. A group member outside that set incurs no trip cost. Their access to a shared itinerary follows the group access rules.
+A **planning request** specifies the mode, trip scope, dates, available hours, starting point, participants and applicable budget. A budget is required before either mode starts. A group trip defaults to all group members and must include at least one selected group member (FR-05, FR-12).
 
-### 4.4 Itinerary Planning
+A **planning session** retains the creator's planning work across reloads. Its **draft** is a private schedule that can be incomplete or invalid. A **scheduled stop** identifies a visit to a checked place, its time interval and any priced options selected for individual participants (FR-05, FR-10, FR-14).
 
-This context covers candidate review and Agent Mode (UJ-03), Manual Mode (UJ-04), and shared schedule updates (UJ-05). In Agent Mode, the creator first confirms the candidate selection before a schedule can be generated. The creator later reviews and explicitly saves the schedule. Manual Mode proceeds directly from editing to validated Save.
+In Manual Mode the creator selects places and options, arranges the stops and adjusts their timing. In either mode the creator can add, remove, replace or reorder stops, change times and durations, and change participants' priced selections. The creator reviews estimated spending per participant before Save (FR-05, FR-10, FR-14).
 
-| Term                | Meaning                                                                                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Planning Session    | Persistent planning work for a creator, including mode, ownership and the current draft.                                                                              |
-| Trip Participant    | A traveler included in recommendations, spending and applicable caps for this trip. A group trip defaults to all group members and can use a nonempty subset of them. |
-| Agent Run           | One identified attempt spanning candidate proposal, candidate confirmation, generation and any repairs.                                                               |
-| Confirmed Selection | The creator's candidate decisions, including pinned and removed places, that constrain all agent generation and repairs.                                              |
-| Private Draft       | A private schedule the creator may review and edit. It can contain violations awaiting correction.                                                                    |
-| Saved Schedule      | A schedule accepted at Save. Authorized group members can access a saved group itinerary.                                                                             |
-| Scheduled Stop      | A particular visit within a schedule, with a checked place, time interval and participant option selections.                                                          |
+### Agent Run and Candidate Confirmation
 
-#### Planning and Publication
+An **agent run** is one execution spanning candidate proposal, confirmation, schedule generation and any repairs. It has an identity that survives retries and resumption (FR-06–FR-09, FR-15, NFR-06).
 
-| Action or Trigger              | Decision and Outcome                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Source              |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Start planning                 | Establish mode, dates, hours, origin and applicable budget. A group request needs a group total and an eligible participant set. The authorized creator selects participants for a group trip. A repeated agent start must yield no duplicate run.                                                                                                                                                                                                                                                                                      | FR-05, FR-12, FR-15 |
-| Propose candidates             | Score each eligible candidate from 0 to 10 against each participant's interests using permitted interest and visit signals and give a one-sentence rationale grounded in checked data. Propose 8–12 places and a frame by time of day.                                                                                                                                                                                                                                                                                                  | FR-06               |
-| Confirm and generate           | Only confirmation of the current candidate proposal permits generation. Changing original trip inputs after confirmation requires a new run and confirmation. Agent schedules and repairs include every pinned place and exclude every removed place. Use travel durations, hourly forecast and public holidays. Model output must pass schema validation before domain validation. Stop at the first valid schedule. Repairs address structural errors or domain violations in the generation stage and preserve confirmed selections. | FR-07–FR-09         |
-| Reach a run limit              | Across proposal, generation and repair, permit at most 12 tool calls and 90 seconds of processing. Waiting for confirmation adds no processing time. Resume retains consumed limits. The call limit counts model-requested attempts, including rejected or failed calls, and cost and validation calls initiated by the backend during the run. At most two repair rounds follow generation. A limit produces a red warning. If a checkable draft exists, return the best one for review. Any draft still needs valid Save.             | FR-09               |
-| Edit or resume a private draft | The creator can resume after reload, set times, reorder stops and select options. A manual edit to an Agent Mode draft may override Pin or Remove. Only the creator may retrieve an unsaved draft.                                                                                                                                                                                                                                                                                                                                      | FR-07, FR-10, FR-14 |
-| Save                           | Require the authorized creator, valid session, explicit Save, and prior candidate confirmation where applicable. Recalculate and validate the submitted schedule before publication. Return the violated rule on rejection and preserve saved data. Repeating Save must not create or publish duplicates.                                                                                                                                                                                                                               | FR-10–FR-15, FR-20  |
-| Edit a saved group schedule    | Validate the proposed update with the same domain rules as Save and check the editor's group authorization. A conflicting or invalid update must preserve the current saved version.                                                                                                                                                                                                                                                                                                                                                    | FR-16, FR-20        |
+1. **Propose candidates.** Use authorized interests and visit history, checked places and priced options. Score each candidate from 0 to 10 for each trip participant and give a one-sentence rationale grounded in checked data for each score. Propose 8–12 places and a frame organized by time of day (FR-06).
+2. **Confirm the selection.** The creator may pin or remove places before confirming. The agent can generate a schedule only after confirmation. Generation and each repair must include all confirmed pins and exclude all removed places (FR-07).
+3. **Generate and check the draft.** The agent proposes a day-by-day schedule with checked places, stop times and priced options, using motorbike durations, hourly rain and public holidays. TripMind checks the structure of the model output before applying its spending and schedule rules. The backend calculates spending and validates the draft (FR-08, FR-09, CON-02).
+4. **Return the result.** A run may use at most two repair rounds following violations, 12 tool calls including rejected attempts, and 90 seconds of processing across proposal, generation and repairs. Time waiting for confirmation is excluded, and resuming the run retains the limits already consumed. If a limit is reached, show a red warning and return the best available draft or any partial result already produced (FR-09).
 
-Agent Mode admission uses separate daily quotas. The defaults are 5 Individual runs per account and 10 Group runs shared by each group, based on the Asia/Ho_Chi_Minh calendar day. An administrator can configure both limits. A newly admitted run consumes one slot. A retry or resume of the same run consumes no additional slot. Failure or cancellation after processing starts does not restore it.
+The creator may directly edit a draft to remove a pin or restore a removed place. A changed candidate selection needs confirmation before agent regeneration (FR-07, FR-10).
 
-#### Calculation and Validation Policies
+If the creator changes trip inputs after confirmation, they may edit the draft and Save once the schedule and spending pass validation against the revised inputs. Asking the agent to regenerate after such a change requires a new run and a new candidate confirmation (FR-07, FR-10, FR-14).
 
-1. **Verified cost.** Calculate each participant's estimated spending from checked prices. At each applicable stop, charge admission once and add their selected extras. A selected ticket covering admission replaces the default admission charge. Participants can choose different priced options. Nonparticipants receive no allocation. Model totals have no authority (FR-05, CON-02).
-2. **Budget.** For solo planning, enforce the individual budget. For a group, enforce the group total against the sum and the lowest set personal cap among participants against every participant's total, even for participants without a cap. When no participant has a cap, only the group total applies. Nonparticipant caps are excluded. For example, caps of 600,000 VND and 900,000 VND apply a 600,000 VND limit to every participant, including one without a cap. Their combined cost must also fit the group total (FR-12).
-3. **Place, time and travel.** Each place and selected option must exist; each option must belong to its stop's place. Each stop must fit fully within one applicable opening period and each consecutive gap must cover the motorbike duration (FR-11).
-4. **Holidays and rain.** For a confirmed public holiday, use verified holiday hours or closures when available. With no verified holiday hours, apply weekly hours and disclose that holiday hours are unverified. If calendar coverage cannot establish whether a stop date is a holiday, preserve the draft or saved schedule and block Save or Update. Within the seven-day forecast horizon, outdoor stops require usable hourly forecasts and must avoid hours with rain probability above 60%. Missing or stale evidence within that horizon blocks acceptance until it can be checked or the affected stop is changed. Dates beyond the horizon are eligible for acceptance without a forecast (FR-11, FR-13 and confirmed evidence policies).
-5. **Model boundary.** The backend validates tool names and arguments and supplies authorized application facts through the seven tool capabilities listed in PRD §10. It derives the acting user and group from the authenticated session. It does not send member names or email addresses to the model. The backend checks current membership, participant eligibility and field permissions and supplies only permitted, non-identifying interests, visit facts and planning constraints. Selecting a participant grants the creator no profile access. Scores and rationales must preserve private inputs, and unavailable signals stay unknown. Untrusted text cannot override the rules, promotions are excluded, and the model has no write or share authority (CON-01–CON-04).
+### Daily Run Allowances
 
-#### Consistency Boundaries
+Administrators configure the daily allowances. The defaults are 5 individual runs per account and 10 group runs shared by each group. Both allowances reset independently at the start of each calendar day in Ho Chi Minh City (FR-23).
 
-- **Agent Run.** Candidate confirmation and the generation transition must agree. The same run keeps its identity, confirmed selection and consumed limits through resumption. Run identity links generated stops to actual planner evidence.
-- **Planning Session and Draft.** A draft remains private until an authorized Save establishes a saved schedule. An authorized retry of a successful Save or Update with the same request identity and payload returns the accepted result. Reuse of that request identity for a changed payload conflicts. The schedule accepted at Save is the schedule validated, with current account eligibility, participant eligibility, spending constraints and checked facts. If refreshed checked facts change displayed costs or warnings, require review and explicit resubmission. If validation fails, preserve the draft or current saved schedule.
-- **Saved Schedule.** An edit is evaluated against the saved revision the editor used. Committing a valid update and checking for a competing update must agree so stale edits cannot overwrite a later revision. A later applicable budget change can mark a previously accepted schedule over budget. Save records acceptance at that time; it does not guarantee that a schedule stays within later budgets.
+Each newly accepted run uses one slot. Admission must respect the remaining allowance under concurrent starts, and retries or resumption of the same run use no additional slot. A failure or cancellation after processing starts keeps the original charge (FR-15, FR-23).
 
-### 4.5 Stop Feedback
+An exhausted allowance blocks new runs and tells the requester when it resets. Manual Mode remains available. Each admitted run still has its own processing, tool-call and repair limits (FR-09, FR-23).
 
-A **Stop Report** records an authorized traveler's issue with a scheduled stop. The traveler can report a stop as closed, wrongly priced, too far or a poor fit and view submitted reports subject to access rules. For an agent-generated stop, the report links to the run evidence for that stop. Recording a report preserves the distinction between a reported observation and a checked place fact (FR-17, FR-20, UJ-06).
+### Model Access and Decision Authority
 
-### 4.6 Community Publishing
+The agent uses a real language model and the seven [prescribed tool capabilities](../PRD.md#tool-capabilities) for application data and calculations. TripMind validates the requested capability and its arguments, derives actor and group identity from the authenticated session, and checks access to the requested data. The model can propose plans and has no authority to change application data, share schedules, make bookings or pay (CON-01, CON-02).
 
-A **Moment** is a member post that can be published without admin approval. A **Promotion** belongs to its business account and requires admin approval for the current content to appear. Users can like and comment on posts under the applicable access rules (FR-18, FR-20, UJ-07).
+Planning supplies only necessary place and interest information, authorized visit facts and non-identifying constraints. Selecting a participant gives the creator no access to that member's private profile. Member names and email addresses stay out of model inputs and run logs (FR-06, FR-20, CON-03, NFR-08).
 
-| Action or Trigger          | Decision and Outcome                                                                                                                                                                        |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Submit or edit a promotion | The owning business account may submit and edit its promotions. New and edited content is hidden while awaiting approval, including edits to an approved promotion.                         |
-| Approve or reject          | Only an admin may approve or reject a promotion. Moderation applies to the revision the admin reviewed. A newer edit requires its own review. Rejection leaves the reviewed content hidden. |
-| Withdraw or remove         | The owner may withdraw its promotion. An admin may remove an approved promotion from display while retaining the post and moderation history.                                               |
+User and third-party text cannot change authorization, tool permissions, budgets or validation. Promotional content is excluded from planning inputs and recommendations (CON-03).
 
-Promotional content stays outside planner recommendations regardless of publication outcome (CON-03).
+### Spending and Feasibility Rules
 
-### 4.7 Companion Matching
+Search, planning, spending and validation use the shared versioned checked dataset. The dataset version used for each plan or evaluation is recorded. Planning uses applicable product forecasts or supplied weather in reproducible evaluations ([Checked Planning Data](../PRD.md#checked-planning-data), NFR-02).
 
-**Matching Consent** is a member's explicit opt-in to receive AI companion match scores. The context governs matching eligibility, the **Match Score**, and member block and report actions. Generating and displaying a score both require current eligibility under opt-in, block, privacy and account access rules (FR-19, FR-20, UJ-08).
+- **Checked places and options.** Each scheduled place and selected option must exist in the checked data. Each option belongs to the place at its stop (FR-11).
+- **Opening periods and travel.** Each stop fits entirely in one applicable opening period. Every gap between consecutive stops covers the checked motorbike travel time (FR-11).
+- **Public holidays.** Apply verified holiday-specific hours or closures when available. Otherwise apply regular weekly hours and disclose that holiday hours are unverified. An otherwise valid schedule may be saved and the warning remains visible with the saved schedule (FR-11).
+- **Rain.** Reject an outdoor stop that overlaps an hour with rain probability above 60% within the available seven-day forecast (FR-13).
+- **Estimated spending.** Calculate spending for each participant from checked prices using the backend's calculator. Include applicable admission once per participant at each stop, plus other selected items. A selected ticket that includes admission replaces the default admission charge (FR-05, CON-02).
+- **Individual budget.** The traveler's estimated spending must fit the individual budget (FR-12).
+- **Group budget and caps.** The sum must fit the group budget and all participants must stay within the lowest cap set among them, including participants without a cap of their own. If no participant has a cap, only the group budget applies. Members outside the trip receive no spending allocation and their caps do not affect the calculation (FR-05, FR-12).
+
+### Save and Schedule Updates
+
+**Save** is the creator's explicit submission of a complete schedule for acceptance after reviewing it and its estimated spending. Only the creator can retrieve or save an unsaved draft, including when other group members know the draft's identifier. A valid Save makes a group schedule available to authorized group members (FR-14, FR-15, FR-20).
+
+- **Acceptance.** TripMind checks actor authority and a valid planning session for Save, including the required confirmation for agent generation. Every Save and shared update uses the same backend calculation and validation rules on the exact submitted schedule. Ineligible or invalid requests identify the reason for refusal and preserve saved data (FR-07, FR-10–FR-16, FR-20, CON-02).
+- **Consistency.** Acceptance depends on the schedule and the applicable access, participation and budget facts at the time of the decision. A change to a relevant fact before acceptance requires validation against the revised facts or refusal of the pending write (FR-04, FR-11, FR-12, FR-15, FR-16, FR-20).
+- **Retry.** Repeating the same start or Save request, including concurrent retries, must preserve the original run or saved result without duplicate quota use, schedules or sharing. The accepted Save and resulting visibility take effect together (FR-14, FR-15, FR-23).
+- **Shared editing.** Authorized group members can edit a saved group schedule. Acceptance of an update requires both a valid schedule and a current saved version for the edit. A conflicting or invalid update preserves the last accepted version (FR-11–FR-13, FR-15, FR-16, FR-20).
+
+## 8. Stop Feedback
+
+A **stop report** is a traveler's observation about a particular scheduled stop. A traveler can report a stop as closed, wrongly priced, too far away or a poor fit, and view reports in a list under the applicable access rules (FR-17, FR-20).
+
+For a report on an agent schedule, the stop's planning provenance connects the report to the corresponding run, including tool calls, repair rounds and blocked violations. A report records the traveler's observation, while the checked place dataset remains the authority for planning facts (FR-17, NFR-06).
+
+## 9. Community Publishing
+
+A **moment post** is travel content a member can publish without prior approval. Users can like and comment on posts under the applicable access rules (FR-18, FR-20).
+
+A **promotional post** belongs to the business account that created it. The owner can create, edit or withdraw it. Administrators decide whether to approve or reject a submitted version (FR-18).
+
+- A promotion is visible only while its current version is approved. Editing an approved promotion hides it until the revised version is approved. Approval applies to the version reviewed by the administrator (FR-18).
+- A withdrawal or administrator removal takes the promotion out of display. Administrator removal retains the post and its moderation history (FR-18).
+
+## 10. Companion Matching
+
+**Matching consent** is a member's explicit opt-in to companion discovery. An AI **match score** represents fit between two eligible, opted-in members. Both members must be opted in for a score to be provided (FR-19).
+
+Members can block or report other members. A block makes the pair ineligible for matching. Companion Matching applies current matching eligibility and account access when providing scores (FR-19, FR-20).
