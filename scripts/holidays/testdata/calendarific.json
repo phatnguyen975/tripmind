@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "dataset": "public-holidays",
+  "country": "VN",
+  "year": 2028,
+  "revision": 1,
+  "version": "VN-2028-r1",
+  "status": "draft",
+  "coverage": null,
+  "sources": [
+    {
+      "kind": "calendarific",
+      "url": "https://calendarific.com/api/v2/holidays",
+      "retrieved_on": "2027-12-10"
+    }
+  ],
+  "holidays": [
+    {
+      "date": "2028-01-01",
+      "names": ["New Year's Day"]
+    }
+  ]
+}
