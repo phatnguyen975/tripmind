@@ -1,44 +1,42 @@
 ---
 status: accepted
-date: "2026-11-23"
+date: "2026-11-27"
 ---
 
-# Versioned Planning Data and External Planning Inputs
+# Versioned Checked Data and Time-Dependent Evidence
 
 ## Context and Problem Statement
 
-Planning, spending calculation and validation need consistent checked place and travel data. Weather forecasts and public-holiday dates are external planning inputs. Forecasts change over time and must cover applicable outdoor stop hours within the available seven-day horizon. Evaluation uses supplied inputs without relying on live forecasts (FR-08, FR-11, FR-13, NFR-02, PRD §10).
+Discovery and schedule decisions use a common checked dataset. Forecasts and public-holiday coverage change on different timelines, and reproducible evaluation uses supplied evidence.
 
 ## Decision Drivers
 
-- **FUN-01:** Use consistent checked facts across planning modes and scopes.
-- **QUA-01:** Validate schedules against applicable place, travel, weather and holiday information.
-- **QUA-02:** Support reproducible inputs for evaluation.
-- **QUA-03:** Allow checked data and external sources to evolve.
+- FUN-01 requires consistent place, price, travel and time rules.
+- QUA-01 requires valid use of applicable evidence and visible uncertainty.
+- QUA-02 requires identifiable evaluation inputs.
 
-See [system design drivers](../system-design.md#1-introduction-and-goals).
+See [Goals and Constraints](../system-design.md#1-goals-and-constraints).
 
 ## Considered Options
 
-1. **Versioned checked data with separate external inputs.** Pin a checked dataset release to the plan and obtain applicable weather and public-holiday inputs for planning and validation.
-2. **Always read the latest mutable data.** Reduces version management, but facts can change between planning and validation and make results difficult to reproduce.
-3. **Pin external inputs with the dataset.** Helps replay a past run, but a fixed forecast may no longer be suitable for validating a future trip and holiday information has its own update cycle.
+- Use one mutable data source for every read. It simplifies storage but makes past costs and validation hard to reproduce.
+- Version checked facts and resolve forecasts and holiday dates independently. It preserves stable planning evidence while allowing current time-dependent checks.
+- Bundle forecasts and calendar results into the checked release. It simplifies replay but can serve outdated evidence for a later Save.
+
+For missing time-dependent evidence, holding the write until coverage returns avoids uncertainty and makes Save depend on provider availability. Accepting with an explicit warning preserves usable work while making clear which dates or hours remain unverified.
 
 ## Decision Outcome
 
-**Decision.** Use an immutable, versioned checked dataset that groups place details, opening hours, admission prices, priced offerings and the precomputed motorbike travel-time matrix. Record the dataset version used for each plan or evaluation. Pin the release for run evidence. Save and Update validate against the current checked release and verify it at commit. Changed costs or warnings require user review and explicit resubmission. Invalid candidates leave the draft or saved schedule intact.
+Publish immutable versions of the checked dataset and holiday calendar independently. Validate each versioned import before switching the active release, and keep prior versions while runs or accepted schedules reference them. Replaying an import with the same version and content leaves the active release unchanged.
 
-Handle weather forecasts and public-holiday dates separately from the checked dataset. Use applicable inputs for planning and validation and record their provenance. Require usable forecast evidence for outdoor hours within the seven-day horizon and calendar coverage for applicable trip dates. If either required input is unresolved, retain the draft or saved schedule and refuse Save or Update. Dates outside the forecast horizon are not refused solely for lacking a forecast. Evaluation uses supplied inputs.
+Use an applicable forecast from the forecast source and read the published holiday calendar from the Application Store. Save and Update use the current published versions and can succeed with missing-evidence warnings when all remaining rules pass. Record the versions, forecast coverage used and warnings with the accepted revision.
 
-For a place on a public holiday, use verified holiday-specific opening hours or closure information when available. Otherwise, validate against weekly hours and disclose that holiday hours are unverified.
+## Consequences
 
-### Consequences
-
-- **Benefit:** Planning and validation can explain which checked facts they used, and evaluation can replay supplied inputs.
-- **Trade-off:** Referenced dataset releases must remain available, and older releases may contain outdated prices or hours. Refreshing a plan requires revalidation.
-- **Availability:** Missing required weather can delay Save or Update. Freshness, retention and unavailable-input handling for weather and public-holiday data need concrete policies before implementation.
-- **Evolution:** Data sources and providers can change behind the input boundaries, provided their required coverage and provenance remain available.
+- Known holiday hours and closures override weekly hours. On a known holiday with unverified hours, weekly hours apply with a warning.
+- For dates missing calendar coverage, use weekly hours and warn. For missing in-horizon forecast hours, warn while evaluating the available hours, and reject any known rain violation.
+- A calendar source outage delays imports. Planning uses the active published calendar and warns about uncovered dates.
 
 ## Confirmation
 
-Planned checks FF-01 and FF-02 cover dataset consistency, weather and holiday inputs, and evaluation inputs.
+FF-01 covers import replay, activation failure, holiday closures, missing forecast coverage and saved warnings. FF-03 verifies evaluation with supplied inputs. See [Evaluation and Architecture Checks](../system-design.md#8-evaluation-and-architecture-checks) for the planned verification.

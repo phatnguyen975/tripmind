@@ -1,92 +1,104 @@
 # TripMind — Technology Stack
 
-## Design Basis
+## 1. Design Basis
 
-The Modular Monolith runs its API and bounded planning worker in one process. The evaluation CLI composes the same application services in an isolated process. Correct validation, transactional schedule acceptance, real-model evaluation, run evidence and operational monitoring are required. The initial environment targets free or free-tier services.
+The [System Design](system-design.md) defines a browser application, one backend process for the API and Planning Executor, a transactional store and an isolated Evaluation Runner. The technologies below support those boundaries and the free-tier deployment target. Capacity, provider terms and runtime behavior are verified before public release.
 
-## Release Units and Shared Technologies
+## 2. Application Dependencies
 
-### Web Client
+### Web Application
 
-| Component and Responsibility    | Selected Technology                     | Driver, Rationale or ADR                                                                                              |
-| ------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Language, UI and build          | TypeScript, React, Vite, Tailwind CSS   | [ADR-0007](decisions/0007-technology-stack.md). Client-rendered single-page application.                              |
-| Routing                         | React Router                            | Handles application routes and navigation.                                                                            |
-| Server state                    | TanStack Query                          | Coordinates API reads, invalidation and polling while a planning stage is active.                                     |
-| Local state                     | React, Zustand                          | Keep server data under the query cache.                                                                               |
-| Forms and validation            | React Hook Form, Zod                    | Client feedback complements authoritative backend checks.                                                             |
-| Schedule editing                | dnd-kit                                 | Accessible drag-and-drop for manual schedule editing.                                                                 |
-| Maps                            | React Leaflet, Leaflet                  | Render maps and place markers in the browser.                                                                         |
-| Map tiles                       | OpenStreetMap Tile API                  | Supplies map tiles. Follow tile usage policy and attribution; production provider remains subject to capacity review. |
-| Charts, icons and notifications | Recharts, lucide-react, react-hot-toast | Use where product screens require them.                                                                               |
-| Component accessibility         | Radix UI                                | Accessible primitives for interactive controls.                                                                       |
-| Rich text editing               | Tiptap                                  | Open-source editor for formatted posts. Validate and sanitize content on the backend before rendering.                |
+| Area                        | Dependencies                                        | Responsibility                                                                  |
+| --------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Runtime and build           | React, React DOM, TypeScript, Vite and Tailwind CSS | Browser application and versioned static bundle.                                |
+| Navigation and server state | React Router and TanStack Query                     | Routes, API reads and invalidation on progress or schedule changes.             |
+| Forms and schedule editing  | React Hook Form, Zod and dnd-kit                    | Input feedback and keyboard-accessible stop reordering.                         |
+| Post editing                | Tiptap React and StarterKit                         | Rich-text editing for moment posts and promotional posts.                       |
+| Accessible controls         | Radix UI                                            | Accessible primitives for interactive controls.                                 |
+| Maps                        | React Leaflet and Leaflet                           | Render checked places and coordinates on maps.                                  |
+| Icons and notifications     | lucide-react and react-hot-toast                    | Shared iconography and short operation acknowledgments.                         |
+| Run progress                | Fetch API and eventsource-parser                    | Consume authenticated Server-Sent Events (SSE) and reconnect from saved status. |
 
-### Backend and Evaluation CLI
+Use React state for local interactions and TanStack Query for server data. Validate post content against the supported rich-text schema on the backend and render it safely. Keep validation errors, run progress and actions that need attention visible in context.
 
-| Component and Responsibility | Selected Technology           | Driver, Rationale or ADR                                                                                                                                                                                        |
-| ---------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime and HTTP             | Go, Gin                       | [ADR-0007](decisions/0007-technology-stack.md). API and worker share one backend process and release.                                                                                                           |
-| Authentication tokens        | github.com/golang-jwt/jwt/v5  | [ADR-0008](decisions/0008-jwt-access-refresh.md). HS256 access and refresh JWTs use distinct validation profiles and one backend signing secret.                                                                |
-| Password hashing             | golang.org/x/crypto/bcrypt    | [ADR-0008](decisions/0008-jwt-access-refresh.md). Hash and verify local passwords with bcrypt in the backend.                                                                                                   |
-| PostgreSQL access            | pgx, sqlc                     | Typed queries and explicit SQL for transactional rules.                                                                                                                                                         |
-| Database migrations          | Goose                         | Versioned SQL migrations executed as a controlled release operation.                                                                                                                                            |
-| Model integration            | Gemini API, Google Gen AI SDK | Supports model-directed tools through the backend adapter. Select the model by evaluation results.                                                                                                              |
-| Media                        | Cloudflare R2                 | S3-compatible object storage with free monthly usage and no egress charge.                                                                                                                                      |
-| Weather                      | Open-Meteo Forecast API       | Provides hourly precipitation probability for the required seven-day planning horizon.                                                                                                                          |
-| Holiday calendar             | Calendarific API              | Provides Vietnam holiday dates. Verify annual coverage against official announcements before treating dates as covered.                                                                                         |
-| Email                        | Resend API                    | Sends invitations over HTTPS without SMTP.                                                                                                                                                                      |
-| Evaluation                   | Go, Gemini API                | CLI uses shared workflow, tools and rules, records actual calls and emits the two official JSONL outputs.                                                                                                       |
-| Observability                | OpenTelemetry, Grafana Cloud  | Record structured logs, traces, metrics and alert evidence with run correlation and redaction. Free telemetry retention is 14 days. Verify alert history and export behavior against the SLO before acceptance. |
-| Cache and durable work       | PostgreSQL                    | Stores durable work and authoritative shared state. In-process cache serves versioned or freshness-bounded evidence.                                                                                            |
+### Backend Application and Evaluation Runner
 
-### Developer Tooling
+| Area                  | Dependencies                                                                   | Responsibility                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Runtime and HTTP      | Go, Gin, `net/http` and `encoding/json`                                        | Serve the API and SSE, call external APIs, and run the evaluation CLI in isolation.                         |
+| Database access       | PostgreSQL and pgx                                                             | Transactional reads and writes, revision checks, durable work and quota accounting.                         |
+| SQL and migrations    | sqlc and Goose                                                                 | Generate typed SQL bindings and run versioned migrations.                                                   |
+| Authentication        | `github.com/golang-jwt/jwt/v5`, `crypto/rand` and `golang.org/x/crypto/argon2` | Sign and validate short-lived access JWTs, generate opaque refresh tokens and hash passwords with Argon2id. |
+| Structured validation | `github.com/santhosh-tekuri/jsonschema/v6`                                     | Validate tool arguments and model output against their schemas.                                             |
+| Object storage        | AWS SDK for Go v2 S3 client                                                    | Manage checked image objects through the R2 S3-compatible API.                                              |
+| Instrumentation       | Go structured logging and OpenTelemetry Go                                     | Correlate logs, metrics and traces by run ID.                                                               |
 
-| Component and Responsibility  | Selected Technology                                                                          | Driver, Rationale or ADR                                                      |
-| ----------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| API contract                  | OpenAPI, Scalar CLI                                                                          | Defines and validates the HTTP API contract and local mock.                   |
-| API exploration               | Postman CLI                                                                                  | Runs repeatable API request collections locally and in CI.                    |
-| Code navigation               | CodeGraph CLI                                                                                | Builds a local code graph for repository exploration and impact analysis.     |
-| Git hooks and secret scanning | Lefthook, Gitleaks                                                                           | Runs shared local hooks and detects secrets before changes are committed.     |
-| Frontend tests                | Vitest, V8 coverage, React Testing Library, Playwright, Playwright CLI, @axe-core/playwright | Covers UI units, components and browser journeys.                             |
-| Backend tests                 | Go testing, race detector                                                                    | Exercises backend behavior and concurrency.                                   |
-| Integration tests             | Docker, PostgreSQL                                                                           | Runs integration tests against isolated PostgreSQL.                           |
-| Frontend quality              | ESLint, Prettier, TypeScript, Vite                                                           | Enforces shared lint, formatting, type checking and production builds.        |
-| Backend quality               | gofmt, goimports, golangci-lint, go vet, govulncheck                                         | Enforces shared formatting, static analysis, vulnerability checks and builds. |
+The backend and evaluation CLI share the Model Adapter, planning workflow and validators. The evaluation CLI uses supplied datasets and fixtures.
 
-## Service Placement
+## 3. Authentication and Progress Delivery
 
-| Component          | Environment                | Hosting and Provider | Constraints                                                                                                                                           |
-| ------------------ | -------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web client         | Development                | Local Vite           | Connect to local backend.                                                                                                                             |
-| Backend and worker | Development                | Local Go process     | Connect to shared cloud services using isolated development data and credentials.                                                                     |
-| Web client         | Production                 | Vercel               | Hobby is for personal, non-commercial use.                                                                                                            |
-| Backend and worker | Production                 | Render               | Free web service sleeps after idle, can restart, has one instance and ephemeral local storage. Recovery uses persisted work and leases.               |
-| PostgreSQL         | Development and Production | Neon PostgreSQL      | Provider-managed PostgreSQL compatibility; separate environments and credentials. Monitor compute and storage limits, backups and restore capability. |
-| Media              | Development and Production | Cloudflare R2        | S3-compatible API; separate buckets or isolation boundaries and credentials.                                                                          |
-| Observability      | Development and Production | Grafana Cloud        | OpenTelemetry protocols; separate labels and credentials. Free retention and ingestion limits apply.                                                  |
-| Evaluation         | Local and CI               | Go CLI process       | Isolated state and supplied evidence; real model for scored evaluation.                                                                               |
+Use `github.com/golang-jwt/jwt/v5` for short-lived HS256 access tokens. Use Go's cryptographic random source for opaque refresh tokens, PostgreSQL for refresh-family state and `golang.org/x/crypto/argon2` for new password hashes. See [JWT Access and Opaque Refresh Tokens](decisions/0010-jwt-access-and-refresh-rotation.md).
 
-## Compatibility and Verification
+The browser uses authenticated fetch to consume SSE directly from the Gin backend. Retain the access credential in memory, use the authorization header on API and progress requests, and renew through a protected refresh cookie.
 
-- Determine compatible Go, Node.js, frontend package and CLI versions in scaffold. Record them consistently in toolchain files, manifests and lockfiles. Verify Windows and Linux support.
-- Run migrations against a disposable database and verify rollback or forward recovery. Check transaction, revision, quota and lease concurrency using PostgreSQL.
-- Validate the OpenAPI contract and exercise real API success and rejection paths. Mocks do not prove server compliance.
-- Verify Gemini function calling, schema handling, tool-result correlation, latency, rate limits and cost with the actual evaluation requests. Provider selection does not guarantee the quality targets.
-- Send only necessary participant interests, visited-place signals and planning constraints to the model. Map participants to non-identifying labels such as A and B. Exclude names, email addresses, credentials and other sensitive data from model context and logs. Gemini Free may use submitted content to improve its products.
-- Verify holiday coverage against official announcements for each relevant year. Verify map attribution and tile-provider usage terms. Store media and dataset attribution with the applicable content.
-- Validate Grafana ingestion, correlation, the p90 alert, alert history and the operational effect of free-tier limits. Observe Render and Neon cold starts separately from active execution and evaluation measurements.
+The production browser and API origins use sibling HTTPS subdomains of a controlled site. The API allows only configured browser origins, and the browser includes the refresh cookie on the renewal request. Require a trusted origin on cookie-authenticated actions.
 
-## Decisions and Revisit Conditions
+SSE uses Go's HTTP response flushing through Gin. Verify progress through the deployed proxies, including account suspension, interruption and recovery from the latest saved status. Browser tests exercise reload, concurrent tabs and access expiry.
 
-- [ADR-0001](decisions/0001-modular-monolith.md) governs the Modular Monolith and worker. Introduce a separate worker or broker only when measured needs justify it.
-- [ADR-0002](decisions/0002-agent-orchestration.md) governs model-directed orchestration.
-- [ADR-0003](decisions/0003-schedule-acceptance.md) and [ADR-0004](decisions/0004-planning-evidence.md) govern acceptance and data evidence.
-- [ADR-0005](decisions/0005-shared-evaluation.md) governs evaluation parity.
-- [ADR-0006](decisions/0006-agent-admission.md) governs quotas.
-- [ADR-0007](decisions/0007-technology-stack.md) records the proposed language and framework selection.
-- [ADR-0008](decisions/0008-jwt-access-refresh.md) governs access and refresh JWT validation and local password hashing.
-- In-process caching avoids a separate network dependency for immutable, version-keyed facts and explicitly fresh forecasts. PostgreSQL remains authoritative for quotas, leases and shared state. Revisit Redis on Upstash if measured multi-instance cache duplication, invalidation or shared throughput warrants it.
-- Reassess free service suitability before commercial use, higher traffic, longer retention or stronger availability is required. Open-Meteo free and Vercel Hobby are limited to non-commercial use.
-- The OSM public tile service is best-effort and subject to usage policy. Select and verify a production tile provider before deployment. Wikimedia images require per-file license and attribution verification.
-- Calendar coverage, exact model, version pins, observability alert history and tile provider require verification. Tiptap is proposed for review.
+## 4. Model Integration
+
+**Provider and client.** Gemini API is the sole configured provider. The Go Model Adapter uses the OpenAI-compatible Chat Completions endpoint with `net/http` and `encoding/json`. An endpoint that meets the same contract can be selected through configuration. [Gemini Compatibility API](https://aistudio.google.com/docs/openai)
+
+**Evaluation and release.** The Evaluation Runner uses the same adapter and model profile with isolated credentials and test inputs. Verify the exact model's multi-turn tool calling, structured output, cancellation, token and cache reporting where available, and cost. The evaluation and public release must meet Gemini's age and audience requirements, free-tier data terms, quotas and spending controls. [Gemini API Terms](https://aistudio.google.com/docs/terms) · [Gemini API Pricing](https://ai.google.dev/gemini-api/docs/pricing)
+
+## 5. Hosting and External Services
+
+| Service                    | Placement or Provider                                   | Deployment Check                                                                                                                                                                                                                                                                                        |
+| -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static browser application | Cloudflare Pages                                        | Verify custom-domain HTTPS, SPA routes, build quotas and rollback. [Pages Limits](https://developers.cloudflare.com/pages/platform/limits/)                                                                                                                                                             |
+| API and Planning Executor  | Render deployment candidate                             | Verify cold starts, resource limits, SSE flushing, normal request capacity and work recovery. [Render Free Services](https://render.com/docs/free)                                                                                                                                                      |
+| PostgreSQL                 | Neon                                                    | Separate release and development credentials. Verify connection limits, wake-up behavior and the usable backup and restore window. [Neon Plans](https://neon.com/docs/introduction/plans)                                                                                                               |
+| Checked images             | Cloudflare R2                                           | Use a controlled public origin for approved assets. Verify storage and request quotas and retain source and per-file license attribution. [R2 Pricing](https://developers.cloudflare.com/r2/pricing/)                                                                                                   |
+| Base maps                  | OpenStreetMap standard tiles                            | Use only within the public tile service policy and verify expected interactive volume. Keep the tile endpoint configurable and retain visible attribution. [OSM Tile Policy](https://operations.osmfoundation.org/policies/tiles/)                                                                      |
+| Hourly forecasts           | Open-Meteo                                              | Verify the applicable seven-day coverage, non-commercial terms, quota and attribution. [Open-Meteo Pricing](https://open-meteo.com/en/pricing)                                                                                                                                                          |
+| Public holidays            | Calendarific API and versioned Vietnam holiday calendar | Import dates by country and year, verify public holidays against official announcements, and publish a calendar version with sources and coverage. Planning reads the published version. [Calendarific API](https://calendarific.com/api-documentation)                                                 |
+| Business activation email  | Resend                                                  | Verify a sender domain and real delivery to external addresses, and check the applicable send quota. [Resend Domains](https://resend.com/docs/dashboard/domains/introduction)                                                                                                                           |
+| Operational evidence       | OpenTelemetry and Grafana Cloud                         | Verify correlation, independent HTTPS checks, ingestion limits, alert delivery and retrievable alert history. Retain stop-report provenance in PostgreSQL across telemetry expiry. [Grafana Synthetic Monitoring](https://grafana.com/docs/grafana-cloud/observe-and-act/testing/synthetic-monitoring/) |
+
+Keep an explicit budget for provider quotas and any domain or service costs. Release readiness depends on measured traffic, compatible terms and usable recovery. Trial or free allowances do not establish long-term capacity.
+
+## 6. Verification Toolchain
+
+| Scope                     | Scaffold Tools                                                                                                                  | Coverage                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Web unit and component    | Vitest, `@vitest/coverage-v8`, jsdom, React Testing Library, `@testing-library/user-event`, `@testing-library/jest-dom` and MSW | State and UI behavior with controlled API responses.                                                 |
+| Browser and accessibility | `@playwright/test`, Chromium, `@axe-core/playwright` and Playwright CLI                                                         | Trip editing, keyboard use, SSE recovery, session renewal and accessibility regression checks.       |
+| Backend unit and HTTP     | Go testing, `httptest` and the race detector                                                                                    | Domain rules, provider adapter, authorization and concurrent operations with fake external services. |
+| PostgreSQL integration    | Docker with Compose and an isolated PostgreSQL instance                                                                         | Migrations, transactional quotas, work claims, refresh rotation and competing writes.                |
+| HTTP contracts            | OpenAPI, Scalar CLI and Postman CLI                                                                                             | Contract validation and reproducible API requests against the running backend.                       |
+| Real-model evaluation     | Go Evaluation Runner, official JavaScript scorer and GitHub Actions                                                             | Shared workflow, fresh JSONL evidence and required protected-main and release checks.                |
+
+## 7. Developer and CI Tools
+
+- **Web checks.** ESLint, Prettier, TypeScript and Vite support formatting, linting, type checking and builds.
+- **Backend checks.** Use gofmt, goimports, golangci-lint, go vet and govulncheck.
+- **Shared checks.** Use Lefthook for local hooks, Gitleaks for secret scanning and GitHub Actions for CI.
+
+Pin compatible Go, Node.js and dependency versions in the manifests and lockfiles.
+
+The application and verification libraries are open-source tooling. Hosted services have separate terms and quotas, and a local Docker distribution can have its own license conditions. Use disposable test services and synthetic fixtures as the default verification environment.
+
+## 8. Architecture Decisions
+
+### Technology Decisions
+
+- [ADR 0009 — Go, React and PostgreSQL for TripMind](decisions/0009-application-technology-stack.md)
+- [ADR 0010 — JWT Access and Opaque Refresh Tokens](decisions/0010-jwt-access-and-refresh-rotation.md)
+- [ADR 0011 — Managed Hosting and Provider Boundaries](decisions/0011-managed-service-placement.md)
+- [ADR 0012 — Hosted Model API Integration](decisions/0012-hosted-model-api.md)
+
+### System Design References
+
+- **Backend and data.** [ADR 0001 — Backend Worker Topology](decisions/0001-backend-worker-topology.md) · [ADR 0003 — Transactional Schedule Acceptance](decisions/0003-schedule-acceptance.md) · [ADR 0004 — Planning Evidence](decisions/0004-planning-evidence.md) · [ADR 0006 — Agent Admission](decisions/0006-agent-admission.md)
+- **Agent and evaluation.** [ADR 0002 — Staged Agent Context](decisions/0002-staged-agent-context.md) · [ADR 0005 — Shared Planning Core](decisions/0005-shared-evaluation.md)
+- **Client progress and access.** [ADR 0007 — SSE Progress and Versioned Schedule Writes](decisions/0007-client-synchronization.md) · [ADR 0008 — Token Authentication and Resource Authorization](decisions/0008-token-authentication-and-rbac.md)

@@ -1,41 +1,39 @@
 ---
 status: accepted
-date: "2026-11-23"
+date: "2026-11-27"
 ---
 
-# Agent Run Admission and Daily Quotas
+# Atomic Agent Admission and Usage Accounting
 
 ## Context and Problem Statement
 
-Agent runs consume model resources. Individual users and groups need predictable daily limits, including when requests are retried or started concurrently. Per-run execution limits and provider spending controls also apply (FR-09, FR-15, NFR-07–NFR-08).
+New Agent Mode runs consume an account or group allowance and external model capacity. Concurrent starts and retries must preserve a shared allowance and make costs predictable.
 
 ## Decision Drivers
 
-- **FUN-02:** Admit Agent Runs without creating duplicates on retry.
-- **QUA-04:** Bound usage and spending across individual and group planning.
+- FUN-02 specifies daily defaults, retries and run limits.
+- QUA-03 requires bounded provider usage and useful behavior during capacity limits.
 
-See [system design drivers](../system-design.md#1-introduction-and-goals).
+See [Goals and Constraints](../system-design.md#1-goals-and-constraints).
 
 ## Considered Options
 
-1. **Separate individual and shared group quotas.** Limit each account's Individual runs and each group's combined Group runs.
-2. **Per-member quota for all runs.** Simple to attribute to an actor, but does not bound a group's combined usage.
-3. **Group quota based on member count.** Adapts to group size, but usage grows with membership rather than a fixed group limit.
+- Check the allowance and start in separate writes. Concurrent requests can oversubscribe the same allowance.
+- Admit and charge in one transaction with retry identity and durable pending work. The decision survives a process failure and has a single authority.
+- Use an independent quota service. It can centralize cross-system limits but needs coordination with run creation and adds an operational dependency.
 
 ## Decision Outcome
 
-**Decision.** Default to 5 Individual runs per account and 10 Group runs per group per day. An administrator can configure both limits. The Group quota is shared by the group's members and independent of Individual quotas. Reset both at the start of each calendar day in `Asia/Ho_Chi_Minh`.
+Commit one charge and one pending run atomically against the applicable account or group allowance for the Ho Chi Minh City calendar day. Authorize the actor and resolve a matching retry against the original admission before charging, and refuse a reused identity with different inputs.
 
-Atomically admit a new run and consume one quota slot. An idempotent retry or resume of the same run does not consume another slot. A run that fails or is cancelled after processing starts retains its charge. Reject admission when the applicable quota is exhausted.
+Only administrators configure daily limits. The defaults are 5 individual runs per account and 10 shared runs per group.
 
-Apply actor-scoped admission throttling across groups in addition to daily quotas. Bound worker concurrency, per-run execution and provider spending independently. Rate limits for sign-in and other sensitive endpoints apply separately.
+## Consequences
 
-### Consequences
-
-- **Benefit:** Concurrent group usage is bounded without multiplying the allowance by member count.
-- **Trade-off:** A failed run can consume a slot, including during provider failures.
-- **Operation:** Restrict quota configuration to administrators and monitor quota changes, rejections, failures and model spending. Review quota values and endpoint limits against observed usage and cost.
+- Parallel starts cannot overdraw an allowance or duplicate a run on retry. Each group allowance is shared and independent of individual allowances.
+- Failure or cancellation after processing begins retains the charge. Exhausted allowances report when the local day resets.
+- An admitted run waits in the durable work list when processing slots are occupied. A full work list can reject a new start before charging it. The executor's deployment setting controls processing concurrency independently of administrator-managed daily allowances and provider spending limits.
 
 ## Confirmation
 
-Planned check FF-02 covers administrator authorization for configuration, concurrent admission, idempotent retries and quota accounting. FF-04 covers operational monitoring.
+FF-02 checks concurrency, retries, cancellation and the Ho Chi Minh City reset boundary. FF-04 checks provider spend ceilings. See [Evaluation and Architecture Checks](../system-design.md#8-evaluation-and-architecture-checks) for the planned verification.

@@ -1,39 +1,37 @@
 ---
 status: accepted
-date: "2026-11-23"
+date: "2026-11-27"
 ---
 
-# Shared Agent Workflow for Web and Evaluation
+# Shared Planning Core for Product and Evaluation
 
 ## Context and Problem Statement
 
-TripMind needs an evaluation runner that uses supplied data and requests, runs the real model, and produces plans and actual tool-call logs without relying on the deployed application or live forecasts (NFR-01–NFR-03).
+Published evaluation requires fresh output from supplied planning fixtures while the web product uses authenticated users and current applicable evidence. The same planner behavior must remain measurable in both settings.
 
 ## Decision Drivers
 
-- **QUA-02:** Evaluate the same Agent Workflow and planning rules used by the product.
-- **QUA-03:** Run evaluation independently with supplied inputs and isolated state.
+- FUN-02 requires equivalent confirmation, tools and limits.
+- QUA-02 requires repeatable input handling and unchanged official scoring.
 
-See [system design drivers](../system-design.md#1-introduction-and-goals).
+See [Goals and Constraints](../system-design.md#1-goals-and-constraints).
 
 ## Considered Options
 
-1. **Shared workflow with a CLI adapter.** The Web API and CLI invoke the same backend application services, with different input and runtime adapters.
-2. **Separate evaluation implementation.** Can be tailored to evaluation, but may diverge from the product workflow and rules.
-3. **CLI calling the deployed Web API.** Reuses the product boundary, but couples evaluation to deployment availability and live environment configuration.
+- Drive evaluation through the deployed web API. It exercises transport but depends on live services and account state.
+- Implement a separate planner in the runner. It isolates runs but allows tools, limits and acceptance behavior to drift.
+- Invoke a shared planning core through isolated adapters. It exercises the same behavior and keeps evaluation input and credentials separate.
 
 ## Decision Outcome
 
-**Decision.** Provide a CLI entry point in the backend codebase. The CLI and Web API invoke the same Agent Workflow, tools, calculator and validator through application services. The CLI uses supplied evaluation inputs and isolated state in its own runtime. Confirmation uses the shared workflow transition. The official evaluation specification governs how the runner supplies confirmation and serializes artifacts.
+Make the CLI a separate entry point using the application's planner, Model Adapter, Agent Tool Gateway and deterministic rules. Supply isolated state and the published input fixtures, including weather and holiday coverage, through adapters, and apply the same confirmation transition. Use a real model for scored cases and fake dependencies for unit and contract checks.
 
-Run scored evaluation with a real model. Produce fresh `plans.jsonl` and `tool-log.jsonl` from the run, capturing actual tool-call evidence during execution with the shared Tool Gateway and recording backend checks separately by origin. The published scorer consumes these outputs.
+## Consequences
 
-### Consequences
-
-- **Benefit:** Evaluation exercises the same planning behavior as the product without depending on the deployed application.
-- **Trade-off:** Shared application boundaries and evaluation adapters must be maintained together.
-- **Reproducibility:** Record the dataset, model, configuration and code version used. Real-model output can vary between runs.
+- Production state and live forecasts are absent from the evaluation path.
+- Verify parity at the adapter boundary and export only fresh results and actual calls in the published formats. Run the published scorer unchanged.
+- Recorded model and configuration identify comparable runs, while real-model results can vary across repetitions.
 
 ## Confirmation
 
-Planned checks FF-02 and FF-03 cover shared behavior, actual tool-call logging and real-model evaluation.
+FF-02 verifies behavior parity, and FF-03 runs the unchanged scorer on fresh plans and tool logs. See [Evaluation and Architecture Checks](../system-design.md#8-evaluation-and-architecture-checks) for the planned verification.
