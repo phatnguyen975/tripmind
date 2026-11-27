@@ -2,7 +2,7 @@
 
 ## Scope and Sources
 
-- Applies to all release units and operational boundaries. Follow the [system design](../system-design.md), [database design](../database-design.md), [technology stack](../tech-stack.md) and [authentication decision](../decisions/0008-jwt-access-refresh.md).
+- Applies to all release units and operational boundaries. Follow the [system design](../system-design.md), [database design](../database-design.md), [technology stack](../tech-stack.md) and [authentication decision](../decisions/0010-jwt-access-and-refresh-rotation.md).
 
 ## Rules
 

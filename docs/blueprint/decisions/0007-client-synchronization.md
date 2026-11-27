@@ -33,7 +33,6 @@ Deliver backend milestones and fetch checked results through ordinary reads. Use
 
 - Progress changes reach active viewers promptly. The latest saved status is enough to recover a run view, so the system needs no event history for replay.
 - The backend must cap active streams, close idle or unauthorized streams and protect normal request capacity. The deployment must verify proxy flushing, timeouts and recovery through status reads.
-- Provider response streaming and browser progress delivery operate independently. Incomplete model output remains in the backend until it can be validated.
 
 ## Confirmation
 

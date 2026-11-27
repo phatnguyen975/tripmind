@@ -24,7 +24,7 @@ See [Goals and Constraints](../system-design.md#1-goals-and-constraints).
 
 ## Decision Outcome
 
-Use Gemini API through its OpenAI-compatible Chat Completions endpoint. The Model Adapter owns HTTP translation and preserves the tool ordering, call references and continuation data required for the selected model. Load the endpoint, model identifier and secret reference from trusted deployment configuration.
+Use Gemini API through its OpenAI-compatible Chat Completions endpoint with `stream: false` for each turn. The Model Adapter owns HTTP translation and preserves the tool ordering, call references and continuation data required for the selected model. Load the endpoint, model identifier and secret reference from trusted deployment configuration.
 
 ## Consequences
 

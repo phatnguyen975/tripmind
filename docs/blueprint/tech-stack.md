@@ -47,7 +47,7 @@ SSE uses Go's HTTP response flushing through Gin. Verify progress through the de
 
 ## 4. Model Integration
 
-**Provider and client.** Gemini API is the sole configured provider. The Go Model Adapter uses the OpenAI-compatible Chat Completions endpoint with `net/http` and `encoding/json`. An endpoint that meets the same contract can be selected through configuration. [Gemini Compatibility API](https://aistudio.google.com/docs/openai)
+**Provider and client.** Gemini API is the sole configured provider. The Go Model Adapter uses the OpenAI-compatible Chat Completions endpoint with `net/http` and `encoding/json`, using one JSON response per turn (`stream: false`). An endpoint that meets the same contract can be selected through configuration. [Gemini Compatibility API](https://aistudio.google.com/docs/openai)
 
 **Evaluation and release.** The Evaluation Runner uses the same adapter and model profile with isolated credentials and test inputs. Verify the exact model's multi-turn tool calling, structured output, cancellation, token and cache reporting where available, and cost. The evaluation and public release must meet Gemini's age and audience requirements, free-tier data terms, quotas and spending controls. [Gemini API Terms](https://aistudio.google.com/docs/terms) · [Gemini API Pricing](https://ai.google.dev/gemini-api/docs/pricing)
 
