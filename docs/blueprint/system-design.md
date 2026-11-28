@@ -393,7 +393,7 @@ Store independently versioned releases of the checked dataset and the Vietnam pu
 
 The Planning Data Importer accepts versioned JSON for either dataset. Run it after schema initialization to publish the first versions before enabling planning, and use the same command for later releases. Each input declares its dataset and version.
 
-Operators retrieve holiday dates for the covered years and verify them against official announcements before preparing the calendar JSON. Planning reads the published calendar from the Application Store.
+Operators prepare the calendar JSON from official announcements and record the verified coverage. A holiday source can supply reference dates during preparation. Planning reads the published calendar from the Application Store.
 
 Validate the input and its references before activation. Reimporting identical content under the same version returns the existing release and leaves activation unchanged. Reusing a version with different content is rejected.
 
