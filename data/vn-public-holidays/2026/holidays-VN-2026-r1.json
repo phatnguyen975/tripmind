@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "dataset": "public-holidays",
+  "country": "VN",
+  "year": 2026,
+  "revision": 1,
+  "version": "VN-2026-r1",
+  "status": "verified",
+  "coverage": {
+    "start_date": "2026-01-01",
+    "end_date": "2026-12-31"
+  },
+  "sources": [
+    {
+      "kind": "official-announcement",
+      "url": "https://baochinhphu.vn/"
+    },
+    {
+      "kind": "official-announcement",
+      "url": "https://moha.gov.vn/"
+    }
+  ],
+  "holidays": [
+    {
+      "date": "2026-01-01",
+      "names": ["International New Year's Day"]
+    },
+    {
+      "date": "2026-01-02",
+      "names": ["New Year's Day Holiday"]
+    },
+    {
+      "date": "2026-02-16",
+      "names": ["Vietnamese New Year's Eve"]
+    },
+    {
+      "date": "2026-02-17",
+      "names": ["Vietnamese New Year"]
+    },
+    {
+      "date": "2026-02-18",
+      "names": ["Tet Holiday"]
+    },
+    {
+      "date": "2026-02-19",
+      "names": ["Tet Holiday"]
+    },
+    {
+      "date": "2026-02-20",
+      "names": ["Tet Holiday"]
+    },
+    {
+      "date": "2026-02-21",
+      "names": ["Tet Holiday"]
+    },
+    {
+      "date": "2026-04-26",
+      "names": ["Hung Kings Festival"]
+    },
+    {
+      "date": "2026-04-27",
+      "names": ["Day off for Hung Kings Festival"]
+    },
+    {
+      "date": "2026-04-30",
+      "names": ["Liberation Day/Reunification Day"]
+    },
+    {
+      "date": "2026-05-01",
+      "names": ["International Labor Day"]
+    },
+    {
+      "date": "2026-08-31",
+      "names": ["Independence Day Holiday"]
+    },
+    {
+      "date": "2026-09-01",
+      "names": ["Independence Day Holiday"]
+    },
+    {
+      "date": "2026-09-02",
+      "names": ["Independence Day"]
+    },
+    {
+      "date": "2026-11-24",
+      "names": ["Vietnam Culture Day"]
+    }
+  ]
+}

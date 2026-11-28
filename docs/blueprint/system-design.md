@@ -2,7 +2,7 @@
 
 ## 1. Goals and Constraints
 
-TripMind helps travelers discover checked places in Ho Chi Minh City and create individual or shared schedules in Manual Mode or Agent Mode. This document describes the target architecture for the approved [Product Proposal](../PROPOSAL.md), [PRD](../PRD.md), [feature catalog](../features/catalog.agenix.json) and [Domain Model](domain-model.md).
+TripMind helps travelers discover checked places in Ho Chi Minh City and create individual or shared schedules in Manual Mode or Agent Mode. This document describes the target architecture for the approved [Product Proposal](../PROPOSAL.md), [PRD](../PRD.md), [Feature Catalog](../features/catalog.agenix.json) and [Domain Model](domain-model.md).
 
 The design assumes up to about 1,000 users in total. Size the service using measured concurrent demand and free-tier quotas.
 
@@ -31,7 +31,7 @@ flowchart TB
     model["Model Provider<br/>[External Software System]<br/>Proposes plans and companion scores"]
     weather["Weather Source<br/>[External Software System]<br/>Supplies hourly rain forecasts"]
     calendar["Holiday Source<br/>[External Software System]<br/>Supplies public-holiday dates"]
-    email["Email Service<br/>[External Software System]<br/>Delivers business activation invitations"]
+    email["Email Service<br/>[External Software System]<br/>Delivers member verification codes and business invitations"]
     maps["Base Map Tile Service<br/>[External Software System]<br/>Serves map tiles"]
     media["Media Service<br/>[External Software System]<br/>Hosts approved image assets"]
     monitor["Monitoring Service<br/>[External Software System]<br/>Checks release health and delivers alerts"]
@@ -43,7 +43,7 @@ flowchart TB
     trip -->|"Request proposals and scores"| model
     trip -->|"Retrieve hourly rain forecasts"| weather
     ops -->|"Retrieve holiday dates to prepare a calendar release"| calendar
-    trip -->|"Send activation links"| email
+    trip -->|"Send activation emails"| email
     trip -->|"Load base map tiles"| maps
     trip -->|"Retrieve published images"| media
     trip -->|"Export logs, metrics and traces"| monitor
@@ -95,7 +95,7 @@ flowchart TB
     operators -->|"Collect holiday dates [HTTPS]"| calendar
     operators -->|"Import checked data or holiday calendar [CLI / Versioned JSON]"| importer
     importer -->|"Publish each dataset version independently [Datastore protocol]"| db
-    api -->|"Send business activation invitations [HTTPS]"| email
+    api -->|"Send verification codes and business invitations [HTTPS]"| email
     operators -->|"Invoke cases with supplied fixtures [CLI / local files]"| cli
     cli -->|"Request scored model responses [HTTPS]"| model
     operators -->|"Inspect evidence and revision [HTTPS]"| api
@@ -126,7 +126,7 @@ flowchart TB
     db[("Application Store<br/>[Container: Transactional Datastore]<br/>Persists state, durable work and evidence")]
     model["Model Provider<br/>[External Software System]<br/>Real model inference"]
     weather["Weather Source<br/>[External Software System]<br/>Hourly rain forecasts"]
-    email["Email Service<br/>[External Software System]<br/>Delivers business activation invitations"]
+    email["Email Service<br/>[External Software System]<br/>Delivers member verification codes and business invitations"]
     monitor["Monitoring Service<br/>[External Software System]<br/>Checks release health and receives telemetry"]
     subgraph api["Backend Application [Container Boundary]"]
         http["HTTP API<br/>[Component]<br/>Authenticates requests and serves resource operations"]
@@ -512,7 +512,8 @@ Cache immutable client assets and approved public checked images by version. A p
 Read access decisions, budgets, drafts and saved schedules from their authoritative owners and keep protected responses out of shared caches. Reuse provider evidence only within its valid time and coverage.
 
 - **API contracts.** Specify inputs, outputs, pagination, filter errors and RFC 9457 Problem Details (FR-20). Protect run evidence, member-only cap updates and administrator actions with their resource permissions.
-- **Account lifecycle.** Provision initial administrator access once. Create business invitations through authorized actions and deliver them through the email provider, with expiring, single-use activation and a recipient-set password. Persist consumption and activation together and make delivery failure visible for retry.
+- **Member activation.** Email an expiring, single-use verification code during email registration or when a sign-in provider cannot establish current control of the contact address. Limit verification attempts and resend frequency. Consume the code and activate the account in one transaction before issuing a session.
+- **Privileged provisioning.** Provision initial administrator access once. Create business invitations through authorized actions and deliver them through the email provider, with expiring, single-use activation and a recipient-set password. Persist consumption and activation together and make delivery failure visible for retry.
 - **Publishing.** Members can publish moment posts, while promotional posts require approval of the exact revision. Editing a promotion hides it pending review, and administrator removal preserves moderation history. Validate supported rich-text content before storage and render it safely.
 - **Provider boundary.** Keep credentials in protected backend and CI configuration. Build model inputs from allowed fields and run-local participant references, and remove names and emails from any permitted free-text signals. Log structured execution metadata without raw prompts, response bodies or credentials.
 

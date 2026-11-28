@@ -50,6 +50,7 @@ The context map traces business responsibilities to the [feature catalog](../fea
 An **account** has a role and an access status. The product recognizes member, business account and administrator roles. Creator, participant and shared editor describe responsibilities in a trip.
 
 - **Sign-in and profiles.** Initial setup establishes one or more administrator accounts once. Members maintain their own interest profiles. Access to profiles and group plans requires an eligible actor with the applicable ownership or membership and permissions (FR-01, FR-20, CON-06).
+- **Member account activation.** A member registering by email remains pending until they verify the address with an expiring, single-use code. Provider sign-in can establish current address control or use the TripMind code as a fallback. A pending member cannot receive a session or join a group (FR-01, FR-04, FR-20).
 - **Business account activation.** Only an administrator can create a business account and invite its recipient by email. The recipient sets their own password using a secure, expiring invitation that can be used once. An expired or consumed invitation cannot activate the account, including on concurrent attempts (FR-21).
 - **Account administration.** Administrators can find and inspect member and business accounts, suspend them and restore access. A suspended account retains its data and cannot sign in or use the product through an existing session (FR-22).
 

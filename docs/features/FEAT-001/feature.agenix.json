@@ -3,7 +3,7 @@
   "kind": "feature",
   "id": "FEAT-001",
   "title": "Member Accounts and Access",
-  "outcome": "Members sign in, maintain their interests and access only their own profile. Initial setup establishes administrator access once, and the backend enforces roles and resource ownership. (FR-01, FR-20, CON-06)",
+  "outcome": "Members verify their email during registration, sign in, maintain their interests and access only their own profile. Initial setup establishes administrator access once, and the backend enforces roles and resource ownership. (FR-01, FR-20, CON-06)",
   "priority": "P0",
   "depends-on": [],
   "requirements": [
@@ -33,7 +33,7 @@
         "target": "docs/PRD.md#7-verification-and-operations",
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-04. Verify sign-in, role boundaries, ownership and profile privacy. Check the common API contract for authorization, RFC 9457 errors, pagination and invalid filters."
+      "responsibility": "NFR-04. Verify member email activation, expiry and replay, sign-in, role boundaries, ownership and profile privacy. Check the common API contract for authorization, RFC 9457 errors, pagination and invalid filters."
     }
   ]
 }

@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "dataset": "public-holidays",
+  "country": "VN",
+  "year": 2027,
+  "revision": 1,
+  "version": "VN-2027-r1",
+  "status": "verified",
+  "coverage": {
+    "start_date": "2027-01-01",
+    "end_date": "2027-12-31"
+  },
+  "sources": [
+    {
+      "kind": "official-announcement",
+      "url": "https://baochinhphu.vn/"
+    },
+    {
+      "kind": "official-announcement",
+      "url": "https://moha.gov.vn/"
+    }
+  ],
+  "holidays": [
+    {
+      "date": "2027-01-01",
+      "names": ["International New Year's Day"]
+    },
+    {
+      "date": "2027-02-05",
+      "names": ["Vietnamese New Year's Eve"]
+    },
+    {
+      "date": "2027-02-06",
+      "names": ["Vietnamese New Year"]
+    },
+    {
+      "date": "2027-02-07",
+      "names": ["Tet Holiday"]
+    },
+    {
+      "date": "2027-02-08",
+      "names": ["Tet Holiday"]
+    },
+    {
+      "date": "2027-02-09",
+      "names": ["Tet Holiday"]
+    },
+    {
+      "date": "2027-02-10",
+      "names": ["Tet Holiday"]
+    },
+    {
+      "date": "2027-04-16",
+      "names": ["Hung Kings Festival"]
+    },
+    {
+      "date": "2027-04-30",
+      "names": ["Liberation Day/Reunification Day"]
+    },
+    {
+      "date": "2027-05-01",
+      "names": ["International Labor Day"]
+    },
+    {
+      "date": "2027-05-03",
+      "names": ["Day off for International Labor Day"]
+    },
+    {
+      "date": "2027-09-02",
+      "names": ["Independence Day"]
+    },
+    {
+      "date": "2027-09-03",
+      "names": ["Independence Day"]
+    },
+    {
+      "date": "2027-11-24",
+      "names": ["Vietnam Culture Day"]
+    }
+  ]
+}
