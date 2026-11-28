@@ -8,6 +8,8 @@ Use `agx-guide` for usage and step selection. The human selects and ends each wo
 
 Artifact approval covers the stated publication actions for the reviewed candidate only. Merge and production exposure each require separate authority. Verify applicable checks and actual remote results before claiming completion.
 
+Use `autonomous-git-workflow` for format and rules when committing changes (header, body, and footer are mandatory). Header should be a concise, imperative summary of the change, wrapped at 72 characters. Body should be a plain, human-readable description of the change, wrapped at 72 characters. Footer should contain any relevant issue references or other metadata.
+
 ## Project Records
 
 TripMind is a fullstack web travel-planning platform. Its backend provides validated data and calculations to an AI itinerary planner; its web frontend supports individual and group trip planning. Keep changes within the selected workflow scope and the approved product requirements in [Product Proposal](docs/PROPOSAL.md).

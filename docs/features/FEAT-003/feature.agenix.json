@@ -9,21 +9,21 @@
   "requirements": [
     {
       "target": "docs/PRD.md#accounts-and-discovery",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#planning-and-spending",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#social-and-administrative-controls",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "journeys": [
     {
       "target": "docs/PRD.md#4-user-journeys",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "status": "BLOCKED",
@@ -31,7 +31,7 @@
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify membership, participant defaults and eligibility, self-only cap changes, and over-budget status after limit changes."
     }

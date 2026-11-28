@@ -55,11 +55,11 @@ An **account** has a role and an access status. The product recognizes member, b
 
 ## 5. Place Discovery and Activity
 
-A **checked place** has a stable identity and belongs to a versioned dataset. A **priced option** is a menu item or ticket with its own stable identity and a specific place. An **opening period** is an uninterrupted interval of opening hours.
+A **checked place** has a stable identity and belongs to a versioned dataset. A **priced option** is a checked menu item, ticket or service with its own stable identity and a specific place. An **opening period** is an uninterrupted interval of opening hours.
 
-- **Checked data.** The shared dataset contains 150 checked places with name, type, district, description, photos, map location, indoor or outdoor classification, admission price, price level, source and check date. Each place has 3–8 checked menu items or tickets, with applicable options available where both types matter. The product credits OpenStreetMap, Wikimedia and Open-Meteo (FR-02, CON-05, [Checked Planning Data](../PRD.md#checked-planning-data)).
-- **Discovery.** Travelers can filter by type, district, price level and opening at a selected weekday and time. Weekly hours retain each opening period and break. Place details expose the description, photos, map location and applicable priced options (FR-02).
-- **Agent candidate eligibility.** A place needs checked opening hours, a ticket or admission price and applicable priced options to be offered by the agent (FR-06, [Checked Planning Data](../PRD.md#checked-planning-data)).
+- **Checked data.** The shared dataset contains 150 checked places with names, types, districts, descriptions, map locations, indoor or outdoor classification, listed visit prices, price levels, sources and check dates. Available priced options and approved photos vary by place. The product credits OpenStreetMap, Wikimedia and Open-Meteo (FR-02, CON-05, [Checked Planning Data](../PRD.md#checked-planning-data)).
+- **Discovery.** Travelers can filter by type, district, price level and opening at a selected weekday and time. Weekly hours retain each opening period and break. Place details expose the description, map location, available priced options and approved photos or a default image (FR-02).
+- **Agent candidate eligibility.** A place needs checked opening hours and a calculable visit for the intended participants to be offered by the agent (FR-06, [Checked Planning Data](../PRD.md#checked-planning-data)).
 - **Personal activity.** A member can maintain a want-to-go list, record a **check-in** at a place and see visited places on a map. A check-in by that member at that place is required before they can submit a review of 1–5 stars (FR-03).
 
 ## 6. Travel Groups
@@ -84,7 +84,7 @@ In Manual Mode the creator selects places and options, arranges the stops and ad
 
 An **agent run** is one execution spanning candidate proposal, confirmation, schedule generation and any repairs. It has an identity that survives retries and resumption (FR-06–FR-09, FR-15, NFR-06).
 
-1. **Propose candidates.** Use authorized interests and visit history, checked places and priced options. Score each candidate from 0 to 10 for each trip participant and give a one-sentence rationale grounded in checked data for each score. Propose 8–12 places and a frame organized by time of day (FR-06).
+1. **Propose candidates.** Use authorized interests and visit history, checked places and priced options. Score each candidate from 0 to 10 for each trip participant and give a one-sentence rationale grounded in checked data for each score. Propose 8–12 eligible places and a frame organized by time of day when available. Report a shortfall and show any eligible candidates as a partial proposal (FR-06).
 2. **Confirm the selection.** The creator may pin or remove places before confirming. The agent can generate a schedule only after confirmation. Generation and each repair must include all confirmed pins and exclude all removed places (FR-07).
 3. **Generate and check the draft.** The agent proposes a day-by-day schedule with checked places, stop times and priced options, using motorbike durations, hourly rain and public holidays. TripMind checks the structure of the model output before applying its spending and schedule rules. The backend calculates spending and validates the draft (FR-08, FR-09, CON-02).
 4. **Return the result.** A run may use at most two repair rounds following violations, 12 tool calls including rejected attempts, and 90 seconds of processing across proposal, generation and repairs. Time waiting for confirmation is excluded, and resuming the run retains the limits already consumed. If a limit is reached, show a red warning and return the best available draft or any partial result already produced (FR-09).
@@ -117,7 +117,8 @@ Search, planning, spending and validation use the shared versioned checked datas
 - **Opening periods and travel.** Each stop fits entirely in one applicable opening period. Every gap between consecutive stops covers the checked motorbike travel time (FR-11).
 - **Public holidays.** Apply verified holiday-specific hours or closures when available. Otherwise apply regular weekly hours and disclose that holiday hours are unverified. An otherwise valid schedule may be saved and the warning remains visible with the saved schedule (FR-11).
 - **Rain.** Reject an outdoor stop that overlaps an hour with rain probability above 60% within the available seven-day forecast (FR-13).
-- **Estimated spending.** Calculate spending for each participant from checked prices using the backend's calculator. Include applicable admission once per participant at each stop, plus other selected items. A selected ticket that includes admission replaces the default admission charge (FR-05, CON-02).
+- **Estimated spending.** Calculate spending for each participant from checked prices using the backend's calculator. Charge the default visit price once per participant at each stop or use a selected option that covers the visit in its place. Add separately priced add-ons (FR-05, CON-02).
+- **Unresolved costs.** A stop cannot be accepted if a mandatory visit charge is unclear or a selected option cannot be classified as covering the visit or as an add-on. A listed reference price can remain visible in discovery (FR-02, FR-11).
 - **Individual budget.** The traveler's estimated spending must fit the individual budget (FR-12).
 - **Group budget and caps.** The sum must fit the group budget and all participants must stay within the lowest cap set among them, including participants without a cap of their own. If no participant has a cap, only the group budget applies. Members outside the trip receive no spending allocation and their caps do not affect the calculation (FR-05, FR-12).
 

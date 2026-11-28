@@ -3,35 +3,35 @@
   "kind": "feature",
   "id": "FEAT-004",
   "title": "Manual Itineraries and Validated Save",
-  "outcome": "Creators build individual or group schedules, edit stops and priced selections, and see checked costs per participant, with admission counted once. Both modes use the same backend calculator, validator and private drafts that persist across reloads. A valid, idempotent Save publishes a group schedule to authorized members and preserves any unverified holiday-hours warning. (FR-05, FR-10–FR-15, FR-20, CON-02)",
+  "outcome": "Creators build individual or group schedules, edit stops and priced selections, and see checked costs per participant, with each applicable visit charge counted once. Both modes use the same backend calculator, validator and private drafts that persist across reloads. A valid, idempotent Save publishes a group schedule to authorized members and preserves any unverified holiday-hours warning. (FR-05, FR-10–FR-15, FR-20, CON-02)",
   "priority": "P0",
   "depends-on": ["FEAT-002", "FEAT-003"],
   "requirements": [
     {
       "target": "docs/PRD.md#planning-and-spending",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#save-sharing-and-feedback",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#social-and-administrative-controls",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#6-agent-and-data-constraints",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#checked-planning-data",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "journeys": [
     {
       "target": "docs/PRD.md#4-user-journeys",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "status": "BLOCKED",
@@ -39,21 +39,21 @@
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-03. Run required validator, authorization and contract checks in CI."
     },
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-04. Verify spending, admission, every schedule rule, holiday closure and warning behavior, manual edits, draft privacy, rejected Save requests and concurrent retries."
+      "responsibility": "NFR-04. Verify spending, visit charge replacement, rejection of unresolved required or selected costs, every schedule rule, holiday closure and warning behavior, manual edits, draft privacy, rejected Save requests and concurrent retries."
     },
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-06. Record Manual Mode planning starts, saves, edits and intermediate validation violations for time-to-save measurement."
     }

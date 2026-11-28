@@ -9,17 +9,17 @@
   "requirements": [
     {
       "target": "docs/PRD.md#save-sharing-and-feedback",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#social-and-administrative-controls",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "journeys": [
     {
       "target": "docs/PRD.md#4-user-journeys",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "status": "BLOCKED",
@@ -27,14 +27,14 @@
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify admin-only configuration, default limits, Ho Chi Minh City day boundaries, concurrent acceptance, retry and resume, failure and cancellation accounting, and exhaustion."
     },
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-07. Record administrator quota changes and exhausted-allowance rejections."
     }

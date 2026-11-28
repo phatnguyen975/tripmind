@@ -3,35 +3,35 @@
   "kind": "feature",
   "id": "FEAT-006",
   "title": "Agent Itinerary Planning",
-  "outcome": "A real model scores 8–12 checked place candidates for each trip participant and proposes a day frame before the creator confirms pins and removals. The agent uses seven backend tools to generate a day-by-day schedule that respects those choices, with bounded execution and a red warning when a limit is reached. The creator can edit the private draft and save through the shared validated flow. (FR-05–FR-11, FR-14, FR-15, FR-20, CON-01–CON-03)",
+  "outcome": "A real model scores 8–12 eligible checked places for each participant when enough places qualify and reports when it can offer only a partial proposal. It proposes a day frame before the creator confirms pins and removals. The agent uses seven backend tools to generate a day-by-day schedule that respects those choices, with bounded execution and a red warning when a limit is reached. The creator can edit the private draft and save through the shared validated flow. (FR-05–FR-11, FR-14, FR-15, FR-20, CON-01–CON-03)",
   "priority": "P0",
   "depends-on": ["FEAT-004", "FEAT-005"],
   "requirements": [
     {
       "target": "docs/PRD.md#planning-and-spending",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#save-sharing-and-feedback",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#social-and-administrative-controls",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#6-agent-and-data-constraints",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#tool-capabilities",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "journeys": [
     {
       "target": "docs/PRD.md#4-user-journeys",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "status": "BLOCKED",
@@ -39,28 +39,28 @@
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-03. Run fake-model contract and security regression checks in CI."
     },
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-04. Verify schema and tool rejection, untrusted-text handling, non-authoritative model totals, candidate confirmation, participant scoring and cumulative execution limits across confirmation and resumption."
+      "responsibility": "NFR-04. Verify schema and tool rejection, untrusted-text handling, non-authoritative model totals, candidate cost eligibility, partial proposals, confirmation, participant scoring and cumulative execution limits across confirmation and resumption."
     },
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-06. Link each run to searchable logs and traces for model calls, usage or cost, tool calls, argument validity, repairs and final validation. Record starts, saves, edits and violations for comparison with Manual Mode."
     },
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-08. Identify the model and verify that prompts and logs exclude member names and email addresses."
     }

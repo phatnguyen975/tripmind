@@ -3,27 +3,27 @@
   "kind": "feature",
   "id": "FEAT-002",
   "title": "Checked Place Discovery",
-  "outcome": "Travelers filter 150 versioned, checked places by type, district, price level and opening time, including breaks. Place details show a description, photos, map location and priced options. Shared place data includes source and check date, and the product credits OpenStreetMap, Wikimedia and Open-Meteo. (FR-02, CON-05)",
+  "outcome": "Travelers filter 150 versioned, checked places by type, district, price level and opening time, including breaks. Place details show a description, map location, available priced options and approved photos or a default image. Shared place data includes source and check date, and the product credits OpenStreetMap, Wikimedia and Open-Meteo. (FR-02, CON-05)",
   "priority": "P0",
   "depends-on": [],
   "requirements": [
     {
       "target": "docs/PRD.md#accounts-and-discovery",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#6-agent-and-data-constraints",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
       "target": "docs/PRD.md#checked-planning-data",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "journeys": [
     {
       "target": "docs/PRD.md#4-user-journeys",
-      "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "status": "READY",
@@ -31,9 +31,9 @@
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
-        "revision": "e922edc1b8b79b3d6727c6400062f6c7cc24c5b8"
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-04. Verify place filters, opening periods, pagination, invalid filters and checked menu or ticket associations."
+      "responsibility": "NFR-04. Verify place filters, opening periods, pagination, invalid filters, approved image fallback and checked option associations."
     }
   ]
 }
