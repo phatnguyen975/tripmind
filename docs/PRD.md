@@ -47,16 +47,17 @@ Requirement references identify the relevant journey or goal and, where directly
 ### Accounts and Discovery
 
 - **FR-01. Accounts and Roles (UJ-01–UJ-10, §5, §9).** TripMind MUST support sign-in, interest profiles and member, business-account and administrator roles. Initial setup MUST establish one or more administrator accounts once.
-- **FR-02. Checked Place Search (UJ-01, §5, §7).** Search MUST support filters for type, district, price level and opening at a selected weekday and time, accounting for breaks. Place details MUST show a description, photos, map location and priced menu items or tickets.
+- **FR-02. Checked Place Search (UJ-01, §5, §7).** Search MUST support filters for type, district, price level and opening at a selected weekday and time, accounting for breaks. Place details MUST show a description, map location, available priced options and approved photos. The UI MUST show a default image when no approved photo is available.
 - **FR-03. Personal Place History (UJ-01, §5).** Members MUST be able to maintain a want-to-go list, check in and view their visited places on a map. A member MUST be able to submit a 1–5 star review only after checking in at that place.
 - **FR-04. Group Membership and Budgets (UJ-02, §5, §9).** Groups MUST support invitation links, a group budget and optional personal caps that each member can set or change only for themselves. If a budget or cap change makes a saved schedule exceed an applicable limit, the product MUST show it as over budget.
 
 ### Planning and Spending
 
 - **FR-05. Trip Inputs and Spending (UJ-02–UJ-04, §2, §5).** Both modes MUST support dates, hours, a starting point and an individual or group budget. A group trip MUST support selecting at least one participant from the group and default to all members. Both modes MUST use the same checked data, calculator and validator.
-  - The system MUST show estimated spending per participant and support different priced selections for different people. Costs use checked prices and include any applicable admission charge once, plus other selected items. A ticket that includes admission replaces the default admission charge.
+  - The system MUST show estimated spending per participant and support different priced selections for different people. Costs use checked prices and include the applicable visit charge once, plus selected add-ons. A checked ticket or activity package that covers the visit replaces the default visit charge.
   - Only trip participants receive spending allocations. Spending is an estimate.
-- **FR-06. Candidate Proposal (UJ-03, §2, §6).** Agent Mode MUST obtain interests and visit history, checked places and priced options through the prescribed tools. The model MUST score each candidate from 0 to 10 against each participant's interests and give a one-sentence rationale grounded in checked data for each score. The system MUST propose 8–12 places and a frame organized by time of day.
+- **FR-06. Candidate Proposal (UJ-03, §2, §6).** Agent Mode MUST obtain interests and visit history, checked places and priced options through the prescribed tools. The model MUST score each candidate from 0 to 10 against each participant's interests and give a one-sentence rationale grounded in checked data for each score.
+  - The system MUST propose 8–12 eligible places and a frame organized by time of day when enough eligible places are available. When fewer than eight qualify, it MUST explain the shortfall and show any eligible places as a partial result. A partial result from an eligibility shortfall cannot be confirmed for schedule generation.
 - **FR-07. Candidate Confirmation (UJ-03, §2, §4, §9).** The creator MUST be able to pin or remove suggested places before confirming. The backend MUST require that confirmation before the agent generates a schedule. Every agent-generated schedule, including repairs, MUST include confirmed pins and exclude removed places.
   - The creator MUST confirm a changed candidate selection before asking the agent to regenerate the schedule. Direct edits by the creator follow FR-10.
 - **FR-08. Agent Schedule (UJ-03, §2, §4, §5).** Agent Mode MUST produce a day-by-day draft in schema-conformant JSON containing checked places, stop times and selected items. Planning MUST use motorbike travel times, hourly rain and public holidays so relevant conditions affect the plan. The backend MUST validate model output against its schema before domain validation.
@@ -66,6 +67,7 @@ Requirement references identify the relevant journey or goal and, where directly
 - **FR-10. Manual Schedule Editing (UJ-03–UJ-05, §2, §5).** Manual Mode MUST let the creator choose places and items, drag and drop stops and adjust stop times. Before Save, creators in both modes MUST be able to add, remove, replace and reorder stops, change times and durations, and change each participant's priced selections using checked data.
   - Direct edits to an agent draft may remove pinned places or restore removed places without a second candidate confirmation. Changes to dates, hours, origin, participants or budgets belong to the planning request. The schedule and costs MUST be evaluated against the revised inputs before Save.
 - **FR-11. Schedule Validation (UJ-03–UJ-05, §2, §5, §7, §9).** The backend MUST validate the final schedule on every Save and shared update, including user edits. Every place and item MUST exist in the checked data, each item MUST belong to its stop's place, each stop MUST fit inside one applicable opening period, and every gap between consecutive stops MUST cover the motorbike travel time.
+  - The backend MUST reject a Save or shared update when a mandatory visit charge cannot be calculated or a selected option has an unresolved relationship to that charge. Discovery MAY show unavailable options with their recorded prices and a clear indication that they cannot be used for planning.
   - On a public holiday, apply verified holiday hours or closures when available. Otherwise apply regular weekly hours and disclose that holiday hours are unverified. A schedule that passes validation may be saved with this warning, which remains visible to viewers of the saved schedule.
 - **FR-12. Spending Validation (UJ-02–UJ-05, §2, §3, §5).** Both modes MUST require an applicable budget before planning starts. For an individual trip, spending MUST stay within the individual's budget. For a group trip, the sum MUST stay within the group budget, each participant MUST stay within their own cap if set, and the lowest cap set among participants MUST apply to every participant.
   - If no participant has set a cap, only the group budget applies. The caps and spending of members outside the trip are excluded.
@@ -108,8 +110,8 @@ Requirement references identify the relevant journey or goal and, where directly
 
 Search, both planning modes, cost calculation and validation MUST use one shared, versioned set of 150 checked places. Record the dataset version used for each plan or evaluation.
 
-- **Places.** Include stable IDs, names, types, districts, descriptions, photos, map locations, indoor or outdoor classification, admission prices, source and check date. Support price levels and preserve every opening period by weekday, including breaks.
-- **Priced Options.** Include 3–8 priced menu items or tickets per place, with stable IDs and explicit place associations. Where both menus and tickets are relevant, expose the applicable options. An agent candidate MUST have opening hours, a ticket or admission price and applicable priced options.
+- **Places.** Include stable IDs, names, types, districts, descriptions, map locations, indoor or outdoor classification, listed visit prices, sources and check dates. Include approved photos when available. Support price levels and preserve every opening period by weekday, including breaks.
+- **Priced Options.** Include available checked menus, tickets and activity packages with stable IDs, prices and explicit place associations. The number of options may vary by place. An agent candidate MUST have checked opening hours and at least one way to establish the mandatory costs of the intended visit for its participants, including verified free entry.
 - **Travel, Weather and Holidays.** Use a precomputed motorbike travel-time matrix covering supported origins and stop pairs. Use applicable hourly forecasts and public holidays in the product and supplied weather for reproducible evaluation.
 
 ### Tool Capabilities
@@ -118,7 +120,7 @@ Search, both planning modes, cost calculation and validation MUST use one shared
 | ----------------- | ----------------------------------------------------------------------- |
 | `get_profile`     | Interests and places already visited                                    |
 | `search_places`   | Checked places filtered by type, district, opening time and price level |
-| `get_menu`        | Applicable priced menu items or tickets                                 |
+| `get_menu`        | Checked options eligible for planning                                   |
 | `get_travel_time` | Precomputed motorbike travel times                                      |
 | `get_weather`     | Hourly rain forecasts and public holidays                               |
 | `compute_cost`    | Spending calculated by backend code                                     |
@@ -131,7 +133,7 @@ Search, both planning modes, cost calculation and validation MUST use one shared
   - Use supplied weather without depending on the deployed application or live forecasts. Use the published dataset, request formats and `eval.mjs` scorer without modifying them to improve scores.
 - **NFR-03. Merge and Release Checks (§8, §10).** Protected main MUST require passing checks, including a real-model evaluation with the official scorer on development and project-owned requests and contract, validator and security regression tests. A representative subset MAY run on pull requests when model cost limits apply, and the full evaluation MUST run for release. Document consistent commands for linting, formatting, applicable type checks and tests locally and in CI.
 - **NFR-04. Automated Verification (§8, §9).** Unit and contract tests MUST use a fake model without external model or network calls. Tests MUST cover these outcomes:
-  - Malformed output and calls are rejected. Backend calculations override model-supplied totals. All validator rules apply, including participant caps, admission charged once, holiday closures and saved warnings.
+  - Malformed output and calls are rejected. Backend calculations override model-supplied totals. All validator rules apply, including participant caps, visit charges counted once, unresolved cost rejection, holiday closures and saved warnings.
   - Direct API requests cannot generate a schedule before candidate confirmation, retrieve another creator's draft by ID, or Save with insufficient authority, without a valid session or after an invalid edit. Rejected requests leave saved data unchanged.
   - Contract cases cover success and rejection, ownership, invalid filters, pagination, idempotent starts and saves, and per-run limits across confirmation and resumption.
   - Business invitation activation, authorization, expiration, reuse and absence of default passwords are covered, as are promotional submission, approval, rejection, editing, withdrawal, reapproval and removal.
