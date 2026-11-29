@@ -16,23 +16,23 @@ TripMind is a fullstack web travel-planning platform. Its backend provides valid
 
 The following records define shared project settings and verified operations:
 
-- [Project Configuration](config.agenix.json) — shared settings for scope, tracker, repository and Agenix version pin.
+- [Project Configuration](config.agenix.json) — project scope and targets, repository and tracker settings, language preferences, and pinned Agenix revision.
 - [Verified Environment](environment.agenix.json) — verified release units, commands, services and permission boundaries.
 
 Use the project configuration's `conversation-language` for discussion and `docs-language` for generated documentation.
 
-The following documents define the approved shared product and technical foundations:
+The following documents describe the shared product and technical foundations:
 
 - [Product Proposal](docs/PROPOSAL.md) — product problem, goals, requirements and constraints.
 - [Product Requirements Document](docs/PRD.md) — product scope, requirements and success measures.
-- [Feature Catalog](docs/features/catalog.agenix.json) — feature outcomes, priorities, dependencies and readiness.
+- [Feature Catalog](docs/features/catalog.agenix.json) — index of feature IDs and links to records that describe outcomes, priorities, dependencies and readiness.
 - [Domain Model](docs/blueprint/domain-model.md) — business language, rules and context boundaries.
 - [System Design](docs/blueprint/system-design.md) — component boundaries, runtime flows and architectural decisions.
-- [Technology Stack](docs/blueprint/tech-stack.md) — selected technologies, service placement and compatibility constraints.
+- [Technology Stack](docs/blueprint/tech-stack.md) — application dependencies, hosted services, verification tools, and deployment checks.
 - [Database Design](docs/blueprint/database-design.md) — PostgreSQL persistence model, access patterns, constraints and indexes.
 - [Global UI Design](docs/blueprint/ui-design/README.md) — shared web design rules and browser demonstration.
-- Engineering conventions — [shared](docs/blueprint/conventions/shared.convention.md), [frontend](docs/blueprint/conventions/frontend.convention.md), [backend](docs/blueprint/conventions/backend.convention.md), [interfaces](docs/blueprint/conventions/interfaces.convention.md), [data](docs/blueprint/conventions/data.convention.md), and [security and operations](docs/blueprint/conventions/security.convention.md).
-- [Test Strategy](docs/blueprint/test-strategy.md) — risk-based verification and evidence requirements.
+- Engineering conventions — implementation and verification rules for [shared engineering](docs/blueprint/conventions/shared.convention.md), the [React frontend](docs/blueprint/conventions/frontend.convention.md), the [Go backend and evaluation runner](docs/blueprint/conventions/backend.convention.md), [HTTP interfaces](docs/blueprint/conventions/interfaces.convention.md), [PostgreSQL data](docs/blueprint/conventions/data.convention.md), and [security and operations](docs/blueprint/conventions/security.convention.md).
+- [Test Strategy](docs/blueprint/test-strategy.md) — risk-based coverage, test environments, and evidence required for merge and release.
 - [Codebase Design](docs/blueprint/codebase-design.md) — release-unit structure, contract ownership and test boundaries.
 
 ## Instruction Scope

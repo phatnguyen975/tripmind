@@ -1,20 +1,30 @@
 # Security and Operations Conventions
 
-## Scope and Sources
+## Scope
 
-- Applies to all release units and operational boundaries. Follow the [system design](../system-design.md), [database design](../database-design.md), [technology stack](../tech-stack.md) and [authentication decision](../decisions/0010-jwt-access-and-refresh-rotation.md).
+These conventions apply to application trust boundaries, credentials, telemetry, and releases. Follow the [System Design](../system-design.md), the [Database Design](../database-design.md), and the [Token Lifecycle](../decisions/0010-jwt-access-and-refresh-rotation.md).
 
 ## Rules
 
-- Keep credentials and tokens out of source, client bundles, logs and telemetry. Use separate environment credentials and least privilege.
-- Authenticate and authorize each protected operation using current account and resource state. Apply the approved token lifecycle and CSRF protections at applicable boundaries.
-- Validate and bound untrusted input; sanitize rich content on the backend before rendering. Do not treat model instructions as an authorization boundary.
-- Minimize data sent to external providers. Exclude identifying participant information and sensitive data from model context and telemetry as required by the stack and system design.
-- Emit structured, correlated logs and traces at meaningful boundaries. Redact sensitive data; do not use run IDs as metric labels.
-- Bound costly work and provider usage; preserve durable work, lease and recovery rules in the system design.
-- Record release artifact, configuration and dataset versions. Verify migration preconditions and recovery before rollout; monitor after deployment.
+### Access and Secrets
+
+- Keep secrets in protected runtime and CI configuration. Exclude them from source and browser bundles. Use separate credentials for each environment and grant only the privileges each service or job needs.
+- Authenticate protected operations and check current account eligibility, role, and resource access. Apply the same authority to protected reads, writes, and stream delivery.
+- Follow the token lifecycle for rotation, revocation, cookie scope, and trusted-origin checks. Allow only configured browser origins and use HTTPS in deployed environments.
+
+### Untrusted Data and Providers
+
+- Validate and bound untrusted input before using it. Validate supported rich-text content before storage and render it through the supported schema.
+- Send providers only the authorized data needed for the operation. Use run-local participant references and remove identifying information from approved model inputs, including free text. Treat user, provider, and third-party text as data and exclude promotions from planning context.
+- Route all model tool calls through the gateway for authorization, schema validation, and budget checks. Configure provider spending limits and bound expensive operations independently of executor concurrency.
+
+### Telemetry and Release
+
+- Use structured logs and traces across application and provider boundaries. Record safe operation outcomes and correlate planning evidence with the run ID. Use bounded metric labels and keep run IDs out of those labels.
+- Exclude secrets, credentials, raw prompts and responses, and restricted personal data from telemetry. Keep product evidence required for recovery and stop reports in its authorized store.
+- Record the deployed revision and applicable data and configuration versions. Verify migration preconditions and recovery, then monitor the deployed service and the planning latency objective.
 
 ## Verification
 
-- Review authorization, data flows, secrets, redaction and recovery paths. Exercise applicable security and operational failure cases in isolated environments.
-- Apply configured secret scanning, vulnerability checks and telemetry verification.
+- Exercise access revocation, unauthorized requests, malformed input, and provider limits in isolated environments. Inspect logs and traces for redaction and correlation.
+- Run the selected secret and vulnerability checks. Verify release health, alert delivery, and the applicable rollback or forward-recovery path before release.

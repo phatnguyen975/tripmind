@@ -1,20 +1,26 @@
 # Shared Engineering Conventions
 
-## Scope and Sources
+## Scope
 
-- Applies to all release units. Follow the [system design](../system-design.md) and [technology stack](../tech-stack.md).
+These conventions apply to all TripMind release units. Use domain names from the [Domain Model](../domain-model.md) and apply the boundaries in the [System Design](../system-design.md) and the tools in the [Technology Stack](../tech-stack.md).
 
 ## Rules
 
-- Name modules for their owned domain capability; keep public surfaces small and explicit.
-- Keep dependencies directed inward. Access another module through its application contract, not its private storage or internals.
-- Compose concrete adapters at application boundaries; pass dependencies explicitly. Avoid initialization with hidden I/O or mutable global state.
-- Validate configuration at startup and supply it to its owner. Keep secrets and environment-specific values outside source and build artifacts.
-- Handle failures where recovery can be decided. Preserve useful context and avoid silently discarding errors or repeatedly logging the same propagated failure.
-- Treat generated artifacts as derived: change their source and regenerate them; do not edit generated output as the source of truth.
-- Use the selected language formatters and linters; keep unrelated formatting changes out of a change.
+### Ownership and Dependencies
+
+- Name each module for the capability it owns. Expose a small public interface and access other modules through their application contracts.
+- Keep business rules independent of transport, storage, telemetry, and provider libraries. Assemble concrete dependencies at entry points and pass them explicitly.
+- Keep initialization explicit. Load and validate configuration before accepting work, and give each component only the settings it uses.
+
+### Changes and Failure Handling
+
+- Use the same domain terms for the same concepts across code, interfaces, and documentation. Keep translations and display formatting at presentation boundaries.
+- Give each state change one authoritative owner. Document the units, time zone, or revision whenever a value would otherwise be ambiguous across a boundary.
+- Handle failures where the caller has enough information to decide how to recover. Preserve useful context and record a failure once at the boundary responsible for reporting it.
+- Change the source of generated artifacts and regenerate the affected outputs. Use the selected formatters and keep unrelated formatting outside the change.
+- Record compatible toolchain and dependency versions in the applicable manifests and lockfiles. Keep documented verification commands consistent across local development and CI.
 
 ## Verification
 
-- Review module ownership, dependency direction, public surfaces and error handling.
-- Use static analysis, formatting and generated-output consistency checks where configured.
+- Review ownership, dependency direction, configuration validation, and failure handling.
+- Run the applicable formatting, linting, and build checks. Regenerate affected artifacts and check that the output matches its source.

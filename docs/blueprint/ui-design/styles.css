@@ -168,7 +168,7 @@ nav,
     display: block;
 }
 .brand svg {
-    width: 8.75rem;
+    width: min(8.75rem, 40vw);
     max-width: 100%;
 }
 .preferences,
@@ -233,6 +233,25 @@ dialog::backdrop {
     justify-content: space-between;
     align-items: center;
     gap: var(--space-medium);
+}
+#menu-title {
+    font-size: 1.125rem;
+}
+#menu-open,
+#menu-close {
+    border-color: transparent;
+    background: transparent;
+}
+#menu-close {
+    transition: color var(--motion);
+}
+@media (hover: hover) {
+    #menu-open:hover {
+        background: var(--soft);
+    }
+    #menu-close:hover {
+        color: var(--error);
+    }
 }
 #mobile-navigation {
     display: grid;
@@ -473,7 +492,10 @@ thead {
     clip-path: inset(50%);
 }
 tbody tr {
-    padding-block: var(--space-small);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-small) var(--space-medium);
+    padding-block: var(--space-medium);
     border-block-end: 1px solid var(--line);
 }
 tbody tr:last-child {
@@ -481,14 +503,20 @@ tbody tr:last-child {
 }
 tbody th,
 td {
-    padding: 0.25rem 0;
     text-align: start;
+}
+tbody th,
+.review-actions-cell {
+    grid-column: 1 / -1;
 }
 .cell-label {
     display: block;
     color: var(--muted);
     font-size: 0.875rem;
     font-weight: 700;
+}
+.review-actions-cell .cell-label {
+    margin-block-end: 0.25rem;
 }
 .chip {
     display: inline-block;
@@ -521,7 +549,8 @@ td {
     tbody {
         display: table-row-group;
     }
-    tr {
+    tbody tr,
+    thead tr {
         display: table-row;
     }
     th,
@@ -610,7 +639,7 @@ td {
 .action-text {
     display: none;
 }
-@media (hover: none) {
+@media (width < 48rem), (hover: none) {
     .row-actions .icon-button {
         width: auto;
         padding-inline: 0.65rem;
@@ -643,11 +672,22 @@ td {
     transform: rotate(180deg);
 }
 .preference-field .select-trigger {
-    justify-content: start;
+    justify-content: center;
     gap: 0.4rem;
-    padding-inline: 0.55rem;
+    padding-inline: 0;
     border-color: transparent;
     background: transparent;
+}
+.preference-field .select-value {
+    display: none;
+}
+@media (min-width: 48rem) {
+    .preference-field .select-trigger {
+        padding-inline: 0.55rem;
+    }
+    .preference-field .select-value {
+        display: inline;
+    }
 }
 .preference-field .select-trigger:hover,
 .preference-field .select-trigger[aria-expanded="true"] {

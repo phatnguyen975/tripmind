@@ -29,7 +29,7 @@ TripMind helps people discover places in Ho Chi Minh City, build itineraries and
 
 - Offer System, Light and Dark. Default to System, follow operating-system changes in that mode and persist the user's choice. Apply the active theme on the first render and use a matching color scheme for browser-rendered controls.
 - Offer Vietnamese and English, with Vietnamese as the default. Persist the selected locale, set the document language and localize visible text, accessible names and feedback.
-- Use a compact icon and the current value for header preferences. Give each trigger an accessible name, center the dropdown under its trigger when space permits and mark the current option.
+- Show an icon for each header preference on narrow layouts and add its current value when the header has room. Give each trigger an accessible name, center the dropdown under its trigger when space permits and mark the current option.
 - Preserve Vietnamese diacritics and place names. Use natural Vietnamese, plain English, sentence case and consistent action verbs. Allow translated labels to wrap.
 - Format dates, times and numbers for the active locale. Preserve the underlying currency and distinguish per-person amounts from group totals.
 

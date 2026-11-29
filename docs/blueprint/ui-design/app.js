@@ -171,7 +171,7 @@ async function start() {
                         <span class="chip ${status}">${t(status)}</span>
                     </td>
                     <td role="cell"><span class="cell-label" aria-hidden="true">${t("code")}</span>#TM-10${index + 1}</td>
-                    <td role="cell"><span class="cell-label" aria-hidden="true">${t("actions")}</span>${
+                    <td class="review-actions-cell" role="cell"><span class="cell-label" aria-hidden="true">${t("actions")}</span>${
                       status === "pending"
                         ? `<div class="row-actions">
                             ${reviewAction("approved", "check", index)}

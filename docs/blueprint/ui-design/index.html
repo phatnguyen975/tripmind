@@ -59,10 +59,20 @@
                 </div>
             </div>
         </header>
-        <dialog id="menu-dialog" aria-labelledby="menu-title">
+        <dialog id="menu-dialog" aria-labelledby="menu-title" closedby="any">
             <div class="dialog-head">
                 <strong id="menu-title" data-copy="menu"></strong>
-                <button id="menu-close" data-copy="close" autofocus></button>
+                <button
+                    id="menu-close"
+                    class="icon-button"
+                    type="button"
+                    autofocus
+                >
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m18 6-12 12M6 6l12 12" />
+                    </svg>
+                    <span class="sr-only" data-copy="close"></span>
+                </button>
             </div>
             <nav id="mobile-navigation">
                 <a
