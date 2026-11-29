@@ -2,7 +2,7 @@ openapi: 3.1.2
 info:
   title: TripMind API
   version: 0.1.0
-  description: HTTP API contract for the TripMind backend.
+  description: Public HTTP API provided by TripMind.
 servers:
   - url: http://127.0.0.1:8080
     description: Local backend

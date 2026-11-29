@@ -1,4 +1,0 @@
-version: "2"
-# Add one SQL configuration per data owner when its schema and queries exist.
-# Generated Go code belongs under internal/adapters/postgres/internal/<owner>.
-sql: []
