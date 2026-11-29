@@ -1,290 +1,267 @@
 # TripMind — Codebase Design
 
-## 1. Scope and Design Forces
+## Scope and Release Units
 
-The baseline contains product records, the architecture blueprint, a static UI demo and artifact validation. Application source roots and application test harnesses are proposed below.
+This document defines the target repository structure, ownership, and import boundaries. It follows the [Domain Model](domain-model.md), [System Design](system-design.md), [Technology Stack](tech-stack.md), and [Test Strategy](test-strategy.md). The layout and enforcement checks describe the scaffold target.
 
-| Release or Distribution Unit | Build Ownership                                         | Consumers and Public Surface                                                             |
-| ---------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Web client                   | `web/`, one Node package and Vite build                 | Browser users through routes and UI. Consumes the HTTP contract.                         |
-| Backend Runtime              | `backend/`, one Go module, `cmd/server`                 | Web and HTTP clients through OpenAPI. Runs the API and bounded worker in one process.    |
-| Evaluation CLI               | Same Go module, separate `cmd/eval` build and execution | Evaluators and CI through the CLI input/output interface and official scoring artifacts. |
+| Unit                | Build Root     | Boundary and Ownership                                                                                                                                      |
+| ------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web Application     | `apps/web`     | The web maintainer owns the React application and its Vite build. The browser consumes the backend through HTTP and server-sent events (SSE).               |
+| Backend Application | `apps/backend` | The backend maintainer owns the Go server, its in-process Planning Executor, and the PostgreSQL schema and migration inputs.                                |
+| Evaluation Runner   | `apps/backend` | The backend maintainer owns the separate CLI executable and its input and output adapters. The CLI uses the same Go module and planning code as the server. |
 
-PostgreSQL is managed infrastructure. Migrations are backend-owned release inputs executed separately from process startup. Shared verification and the contract source are repository concerns.
+The monorepo keeps changes to the API and its consumers reviewable together. The web bundle and backend release independently, so contract changes must account for overlapping versions. The Planning Data Importer is a backend-owned operator command, and database migrations run separately from server startup.
 
-The main forces are independent web/backend releases, transactional ownership, parity between production and evaluation, and changes that stay close to the capability and its tests.
-
-| Proposed Choice                                   | Alternative and Trade-off                                                                                                                                                                                                         |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One repository with distinct build roots          | A repository per unit adds coordination for shared contracts and integration. A global JS workspace adds package management overhead while there is one web package and no shared JS production library.                          |
-| One Go module for server and CLI                  | A Go module per executable adds versioning and dependency coordination to shared planning code. Revisit if the CLI needs separately maintained consumers or dependency isolation.                                                 |
-| Capability modules with selective internal layers | Global handler/service/repository trees spread business changes across the repo. A uniform clean architecture template gives small modules unused layers. Planning benefits from explicit rules, workflow and adapter boundaries. |
-| Local tests plus repository suites                | A fully mirrored test tree hides ownership of fast tests. Colocating all tests would put cross-unit setup under one participant and blur the boundary exercised.                                                                  |
-| OpenAPI entry plus feature fragments              | One large document simplifies single-file tools but concentrates unrelated edits. Separate complete specs would split the public contract and its shared security metadata. Use a derived bundle where a tool needs one file.     |
-
-## 2. Repository Layout
+## Repository Layout
 
 ```text
 tripmind/
-├── .github/workflows/            # Artifact validation and application CI workflows
-├── backend/                      # Go module for API, worker and evaluation CLI
-├── web/                          # React SPA and component test harness
-├── docs/                         # Project records and authored contracts
-│   ├── blueprint/                # Approved architecture, conventions and UI demo
-│   ├── contracts/                # Consumer-visible HTTP contract sources
-│   └── features/                 # Product and feature records
-└── tests/                        # Repository-level verification across public boundaries
+├── .github/workflows/           # Artifact validation and application CI workflows
+├── apps/
+│   ├── backend/                 # Go module, server and Evaluation Runner
+│   └── web/                     # React package, Vite and browser checks
+├── data/                        # Versioned releases and seed, sync and media commands
+├── docs/
+│   ├── blueprint/               # Architecture, conventions and static UI demo
+│   ├── contracts/               # OpenAPI source and its verification tooling
+│   └── features/                # Feature catalog and records
+├── scripts/
+│   ├── ci/                      # Shared CI tooling and tests of that tooling
+│   └── holidays/                # Maintainer tooling for calendar preparation
+└── tests/                       # Verification owned across release boundaries
+    ├── evaluation/              # Published scoring and real-model qualification
+    └── operations/              # Combined release and recovery checks
 ```
 
-Toolchain pins, commands and lockfiles belong to their consuming build roots, with shared CI and hooks kept at repo scope. The UI demo remains under the blueprint. Move only adopted assets into the web build with their attribution and ownership.
+Each tool runs from the root of its owning application or suite. `apps/web` and `docs/contracts` own separate Node manifests, lockfiles, and commands so maintainers install only the tools their work needs. `apps/backend` owns its Go module, database tooling, and test commands.
 
-## 3. Code Organization Strategy
+Repository workflows may invoke those commands with explicit working directories. Shared suites declare any tooling they need at the suite boundary. Add directories when a source file, test, or configuration has a clear owner for them.
 
-### 3.1 Web Client
-
-Use feature-first organization below the app shell. Route screens compose feature exports and shared UI. Feature HTTP operations and query keys live together.
+## HTTP Contract Ownership
 
 ```text
-web/
-├── public/                       # Assets served at stable URLs
-├── src/                          # Browser application source
-│   ├── main.tsx                  # Browser entry, mounts the application
-│   ├── app/                      # Application-wide composition
-│   │   ├── App.tsx               # Root component assembling providers and router
-│   │   ├── routes/               # Route definitions and multi-feature route screens
-│   │   ├── layouts/              # Application shells and navigation layouts
-│   │   ├── providers/            # Query, locale, theme and other app-wide providers
-│   │   ├── config/               # Validated public runtime and routing configuration
-│   │   └── locales/              # English and Vietnamese app-owned screen messages
-│   ├── features/                 # Capability-owned UI and client behavior
-│   │   ├── account/              # Member access, profile and business activation
-│   │   ├── place/                # Discovery, saved places, check-ins and reviews
-│   │   ├── group/                # Membership, invitations and spending limits
-│   │   ├── planning/             # Manual and agent planning, saved and shared itineraries
-│   │   ├── feedback/             # Scheduled stop reports
-│   │   ├── community/            # Moments, reactions and promotional posts
-│   │   ├── matching/             # Consent, matches, blocks and reports
-│   │   └── admin/                # Accounts, business invitations, moderation and quotas
-│   └── shared/                   # Feature-neutral browser capabilities
-│       ├── api/                  # HTTP transport, errors and refresh coordination
-│       │   └── generated/        # Derived contract types if generation is adopted
-│       ├── ui/                   # Accessible primitives and shared feedback
-│       ├── i18n/                 # Locale setup, formatting and shared messages
-│       │   └── locales/          # Common vocabulary only
-│       │       ├── en.json       # Common English messages
-│       │       └── vi.json       # Common Vietnamese messages
-│       ├── styles/               # Theme tokens, fonts and global styles
-│       ├── assets/               # Bundled assets shared across features
-│       ├── hooks/                # Reusable feature-neutral browser hooks
-│       └── lib/                  # Cohesive feature-neutral utilities when needed
-└── tests/                        # Web-owned automated test support
-    ├── setup/                    # Vitest setup and shared render providers
-    ├── mocks/                    # Test-only network doubles and configuration
-    └── fixtures/                 # Synthetic data owned by web tests
+docs/contracts/
+├── openapi.yaml                 # Canonical description entry
+├── paths/                       # Path Item fragments grouped by capability
+├── components/                  # Reusable schemas, responses and security metadata
+├── tests/
+│   ├── contract/                # HTTP conformance tests based on OpenAPI
+│   └── api/                     # API behavior scenarios and Postman collections
+├── package.json                 # Scalar, Postman and contract commands
+└── package-lock.json
 ```
 
-**Feature Structure**
+- **CV-01.** The backend maintainer owns the API behavior and OpenAPI description. The web maintainer reviews consumer impact. Changes to fields, authorization, status, or stream semantics must account for released consumers and support an overlap when compatibility requires it. [HTTP Interface Conventions](conventions/interfaces.convention.md)
+- Keep one OpenAPI entry with relative references to authored fragments. Validate the complete graph, including examples and referenced components. When tooling requires a single file, produce a reproducible bundle from the same revision and treat it as derived output. [OpenAPI Description Structure](https://spec.openapis.org/oas/v3.1.2.html#openapi-description-structure)
+- Use OpenAPI to design both suites. Contract tests exercise representative exchanges against the running API and compare status codes, headers, media types, and response bodies with the published description. API scenarios use those operations to check outcomes such as authorization, replay, or a state change across requests.
+- Wire models belong at the Go HTTP and React API boundaries. If contract generation is adopted, place its output with each consumer and regenerate from the OpenAPI description. Keep domain models and React form models independent of generated wire types.
+
+## Go Backend Application and Evaluation Runner
+
+### Application Layout
+
+The Go backend is a modular monolith. Group code by business capability and apply Clean Architecture dependency direction inside each capability. Use Go's `cmd/` for entry points and `internal/` for non-public implementation. [Organizing a Go Module](https://go.dev/doc/modules/layout)
 
 ```text
-features/<feature-name>/          # One capability and its client-owned behavior
-├── index.ts                      # Intentional exports for routes and other consumers
-├── pages/                        # Screens owned entirely by the feature
-├── ui/                           # Feature-specific forms and components
-├── api/                          # Endpoint calls, query keys and mutation options
-├── model/                        # Client state, form schemas and view transformations
-├── locales/                      # Feature-owned message namespace
-│   ├── en.json                   # English feature messages
-│   └── vi.json                   # Vietnamese feature messages
-└── assets/                       # Feature-only assets when required
+apps/backend/
+├── cmd/
+│   ├── server/                  # API and Planning Executor entry point
+│   ├── eval/                    # Evaluation CLI entry point
+│   └── dataimport/              # Planning Data Importer entry point
+├── internal/
+│   ├── bootstrap/               # Wire dependencies for each executable
+│   ├── config/                  # Load and validate process settings
+│   ├── httpapi/                 # Gin routes, middleware, wire types and HTTP error mapping
+│   ├── executor/                # Concurrency, claims and cancellation loop
+│   ├── evaluation/              # CLI input adapters and scorer output mapping
+│   ├── dataimport/              # Decode and publish versioned place and calendar inputs
+│   ├── modules/                 # Business capabilities and their operations
+│   └── adapters/
+│       ├── postgres/            # pgx stores and transaction implementations
+│       │   └── internal/        # sqlc packages private to the PostgreSQL adapter
+│       ├── model/               # Provider protocol used by planning and matching
+│       ├── weather/             # Forecast retrieval and mapping
+│       ├── identity/            # External sign-in provider integration
+│       ├── mail/                # Activation and invitation delivery
+│       ├── media/               # Object storage access
+│       └── telemetry/           # Logging, metrics and tracing
+├── db/
+│   ├── migrations/              # One ordered Goose history
+│   └── queries/                 # Authored SQL grouped by owning capability
+├── tests/
+│   ├── integration/             # Real PostgreSQL and cross-module transactions
+│   └── parity/                  # Shared workflow through server and CLI adapters
+├── go.mod                       # Go module and dependency requirements
+├── go.sum                       # Go dependency integrity checksums
+└── sqlc.yaml                    # sqlc inputs and per-owner output configuration
 ```
 
-- Create feature directories when needed. Colocate component and unit tests with their subject; keep reusable web fixtures in `web/tests/fixtures/`.
-- Place feature-only screens in `pages/` and compose multi-feature screens in `app/routes/` through feature exports.
-- Each feature owns `en.json` and `vi.json`. Common vocabulary belongs in shared locales; app-owned screen copy belongs in app locales. Composed screens use the relevant namespaces. Vietnamese is the default; persist the selection and update the document language.
-- Develop against the contract-backed Scalar mock. Use the same HTTP transport and contract shapes for mock and API, switching the configured base URL as endpoints become available. `web/tests/mocks/` contains test-only doubles.
-- Use TanStack Query for server state and React or Zustand for client-owned state. Serialize token refresh and clear account-scoped queries on identity changes. Backend operations remain authoritative for validation and acceptance.
+### Capability Ownership
 
-### 3.2 Backend Runtime and Evaluation CLI
+Each capability exposes only the operations and data its callers need. Names below identify Go packages under `internal/modules/`.
 
-Use one module root with executable composition at the edge. Domain-heavy packages keep pure rules close to the application that owns them. Outbound adapters implement ports defined at the point of use.
+| Capability     | Owned Decisions and Public Operations                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accounts`     | Sign-in, activation, refresh, business invitations, account roles and suspension, and protected profile access.                                         |
+| `places`       | Checked place facts and versioned publication, discovery, saved places, check-ins, reviews, and authorized visit history.                               |
+| `groups`       | Membership, invitations, group budgets, and ownership of personal caps.                                                                                 |
+| `planning`     | Planning sessions, drafts, run admission and quotas, stage progression, tool access, evidence selection, spending, validation, and schedule acceptance. |
+| `stopfeedback` | Report creation and access, including the authorized link to planning provenance.                                                                       |
+| `publishing`   | Moment posts and reactions, promotion submission, review, revisions, and visibility.                                                                    |
+| `matching`     | Consent, eligibility, scores, blocks, and member reports.                                                                                               |
+
+**CV-02.** The executor drives durable work through planning operations. Planning owns run transitions, calculation and validation rules, and agent tool schemas. The model adapter owns provider payloads and protocol details.
+
+**CV-03.** The Evaluation Runner supplies isolated inputs to the same workflow. Its adapter maps actual results and tool attempts to the published formats used by the scorer. Evaluation input and output types stay at that boundary.
+
+### Capability Structure
+
+Start with a package named for the capability. Group exported operations, consumer-owned ports, and their tests by behavior within the package. Extract a subpackage when it has a coherent responsibility and a clear import direction.
+
+Capability grouping keeps a business change close to its rules and tests. The inward dependency rule gives complex areas such as planning a place for isolated rules and workflows while small capabilities can stay in one package.
 
 ```text
-backend/
-├── go.mod                        # Go module and direct dependency versions
-├── go.sum                        # Dependency integrity checksums
-├── sqlc.yaml                     # sqlc inputs and per-owner output configuration
-├── cmd/                          # Executable entry points
-│   ├── server/                   # API and worker entry point
-│   └── eval/                     # Evaluation CLI entry point
-├── internal/                     # Private Go implementation
-│   ├── bootstrap/                # Server and evaluation composition packages
-│   ├── httpapi/                  # Gin routes, middleware, wire mapping and error translation
-│   ├── worker/                   # Polling, bounded execution and graceful shutdown
-│   ├── modules/                  # Business capabilities and their application contracts
-│   │   ├── account/              # Identity, access, invitations and interests
-│   │   ├── place/                # Checked releases, discovery, activity and reviews
-│   │   ├── group/                # Membership, budgets and their revisions
-│   │   ├── planning/             # Drafts, schedules, agent workflow and acceptance
-│   │   ├── feedback/             # Stop reports and authorized provenance
-│   │   ├── community/            # Posts, promotions, moderation and visibility
-│   │   └── matching/             # Consent, scoring, blocking and reporting
-│   ├── evaluation/               # CLI input parsing, isolated runtime and artifact writers
-│   ├── adapters/                 # Concrete implementations of application ports
-│   │   ├── postgres/             # Pool, transaction coordination and owner repositories
-│   │   │   └── internal/         # Adapter-private sqlc output grouped by data owner
-│   │   ├── gemini/               # Provider messages and structured model responses
-│   │   ├── weather/              # Forecast retrieval and evidence translation
-│   │   ├── holidays/             # Calendar coverage and evidence translation
-│   │   ├── mail/                 # Invitation delivery adapter
-│   │   └── media/                # Object storage adapter
-│   ├── config/                   # Validated process configuration
-│   └── telemetry/                # OpenTelemetry setup, correlation and redaction
-├── db/                           # Authored SQL and generation inputs
-│   ├── migrations/               # One ordered Goose history for the database
-│   └── queries/                  # Authored sqlc queries grouped by owning capability
-└── tests/                        # Go suites spanning packages through real seams
-    ├── integration/              # Database, transactions, concurrency and composition
-    ├── parity/                   # HTTP and CLI workflows with deterministic inputs
-    ├── fixtures/                 # Backend-owned synthetic data for cross-package suites
-    └── testsupport/              # Disposable DB and shared test setup
+internal/modules/<capability>/
+├── <operation>.go               # Application operation and its input and result
+├── <operation>_test.go          # Behavior test in the owning package
+├── testdata/                    # Files consumed by this package's tests
+└── internal/                    # Optional, compiler-restricted private packages
+    ├── domain/                  # Rules and values reused within the capability
+    └── workflow/                # Multistage coordination, when needed
 ```
 
-**Capability Module Structure**
+- Keep small capabilities flat. Place independent rule sets or multistage workflows in private packages when separation improves cohesion.
+- The capability package calls its private packages. A private workflow may import its private domain package and declare narrow ports beside the operations it needs. Private packages stay independent of the parent package to avoid cycles.
+- Bootstrap supplies concrete stores and providers. When one capability needs another's facts, composition binds a consumer-owned port to the owning capability's authorized operation or projection.
+- Keep Gin types, pgx transactions, sqlc types, and provider SDK types at their respective boundaries. SQL and schema changes retain their capability owner. Use the [Go Backend Conventions](conventions/backend.convention.md) and [PostgreSQL Data Conventions](conventions/data.convention.md).
+
+### Shared Persistence
+
+Planning owns the acceptance and admission decisions. Its PostgreSQL adapter coordinates the required atomic writes and reads current account, group, and published data facts through scoped transaction-bound projections. Query ownership, lock scopes, and compatibility follow the [Database Design](database-design.md).
+
+**CV-04.** Keep one migration history and generate capability-specific sqlc packages under the PostgreSQL adapter's private directory. Edit SQL and generation inputs at their source. Migrations account for overlapping backend releases.
+
+Seed and sync commands under `data/` invoke the same Planning Data Importer. Its input adapter preserves the supplied JSON and delegates validation and activation to the owning operations. Publish approved media before activating a release that references it. [Data Import and Publication](system-design.md#data-import-and-publication)
+
+## React Web Application
+
+### Application Layout
+
+Group browser behavior by feature. The app layer owns composition, each feature owns its screens and behavior, and shared code serves multiple features. Components keep transient state close to the interaction that uses it. [Thinking in React](https://react.dev/learn/thinking-in-react)
 
 ```text
-internal/modules/<module-name>/   # Capability application package and public operations
-├── <capability>.go               # Use cases, application types and required ports
-├── <capability>_test.go          # Unit tests beside the behavior under test
-├── testdata/                     # Package-local synthetic fixtures when needed
-├── domain/                       # Domain types and rules when a separate package is justified
-│   └── <domain>_test.go          # Unit tests for domain behavior
-└── internal/                     # Capability-private subpackages when justified
-    └── workflow/                 # Complex orchestration using domain types and its own ports
+apps/web/
+├── public/                      # Unbundled assets that need stable URLs
+├── src/
+│   ├── main.tsx                 # Browser entry and startup
+│   ├── app/                     # Route composition, providers and public config
+│   ├── features/
+│   │   ├── accounts/            # Account access, activation and profiles
+│   │   ├── places/              # Discovery, details and personal activity
+│   │   ├── groups/              # Membership, budgets and personal caps
+│   │   ├── planning/            # Itineraries and agent planning workflows
+│   │   ├── stop-feedback/       # Scheduled stop reports
+│   │   ├── publishing/          # Travel posts and the promotion lifecycle
+│   │   └── matching/            # Consent, matches, blocks and member reports
+│   └── shared/                  # Feature-neutral browser code
+├── tests/
+│   ├── setup/                   # Vitest initialization
+│   ├── support/                 # Reused render helpers and MSW handlers
+│   └── e2e/                     # Chromium journeys, axe and E2E-owned fixtures
+├── package.json
+├── vite.config.ts
+├── vitest.config.ts
+└── playwright.config.ts
 ```
 
-- Small modules can keep domain types and rules in their root package. Extract `domain/` or private workflow packages when justified. Application and workflow depend on domain; domain does not depend on application or infrastructure. Avoid import cycles.
-- Define ports beside their consumers. Adapters implement those ports; bootstrap composes them with application operations.
-- `planning` owns acceptance, agent stages, quotas and run state. The worker schedules execution; the CLI uses the same workflow with supplied inputs and isolated state.
-- Group authored SQL and generated queries by owner. Keep one migration history and coordinate cross-module acceptance through one transaction and version checks. Domain code does not import generated SQL.
-
-## 4. Module Catalog
-
-The allowed edges below describe direct static imports or intended build dependencies. Runtime calls may cross to an injected implementation. Ownership follows the named capability.
-
-| Boundary                      | Intentional Surface                                                        | Allowed Project Dependencies                                                                                 |
-| ----------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Web app                       | Bootstrap and routes                                                       | Feature public entries and shared web packages                                                               |
-| Web features                  | Components and actions used by routes                                      | Own implementation and shared web packages. Compose separate features at app level.                          |
-| Web shared                    | HTTP, common UI, locale and style primitives                               | Other narrowly scoped shared modules with acyclic imports                                                    |
-| Account, place, group         | Authorized account, place and group facts or operations                    | Own implementation and narrowly owned platform primitives where needed                                       |
-| Planning                      | Planning session, stage, execution, Save/Update and authorized projections | Own rules and ports. Required account, place, group and evidence reads go through purpose-specific ports.    |
-| Feedback, Community, Matching | Reports, publication and moderation, or matching operations                | Own implementation and consumer ports for required facts, such as planning provenance or account eligibility |
-| HTTP, worker and evaluation   | Gin transport, worker loop and CLI I/O                                     | Public application operations and process support. Worker and CLI do not call Gin handlers.                  |
-| Adapters                      | Port implementations and transaction bindings                              | Owning application contracts, generated SQL within the adapter, and applicable SDKs                          |
-| Bootstrap                     | Executable composition                                                     | Inbound interfaces, concrete adapters, config, telemetry and application services                            |
-
-Wire cross-capability ports against owning public operations in composition. Keep module-internal types and repositories private. Matching owns its scoring policy separately from the planning agent.
-
-## 5. Dependency Rules
-
-| Rule  | Proposed Constraint                                                                                                                                                              | Enforcement            |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| DR-01 | Web source imports follow the app, features and shared direction in §4. Deep cross-feature imports and cycles are disallowed.                                                    | Review                 |
-| DR-02 | Go application modules do not import Gin, bootstrap, database implementations or provider SDKs. Keep the direct graph acyclic and business internals private.                    | Review and Go compiler |
-| DR-03 | Cross-capability state access uses owning application operations or sanctioned projections. Only PostgreSQL adapters consume generated query types.                              | Review and EN-03       |
-| DR-04 | The web and backend exchange HTTP wire data. Server and CLI share Go application code through public operations inside the module. Production code does not import test helpers. | Review, EN-04, EN-05   |
-
-## 6. Shared Code and Contract Policy
-
-### 6.1 HTTP contract layout
+### App Composition
 
 ```text
-docs/contracts/                   # Authored HTTP contract and contributor guidance
-├── README.md                     # Ownership, fragment conventions and validation entry
-├── openapi.yaml                  # Sole entry document with metadata, paths and component refs
-├── paths/                        # Path Item YAML organized by API capability
-│   ├── account/                  # Identity, account and invitation operations
-│   ├── place/                    # Discovery and place activity operations
-│   ├── group/                    # Membership and budgets
-│   ├── planning/                 # Drafts, schedules and agent operations
-│   ├── feedback/                 # Stop-report operations
-│   ├── community/                # Publishing and moderation
-│   └── matching/                 # Companion matching operations
-└── components/                   # Reusable OpenAPI objects organized by kind
-    ├── schemas/                  # Schema fragments grouped by owning capability
-    │   ├── shared/               # Wire shapes with stable cross-capability semantics
-    │   └── <capability>/         # Schema objects owned by one capability
-    ├── parameters/               # Reusable request parameters
-    ├── request-bodies/           # Reusable request body objects
-    ├── responses/                # Reusable response objects
-    ├── headers/                  # Reusable response headers
-    ├── security-schemes/         # Public authentication schemes
-    └── examples/                 # Reusable synthetic examples
+src/app/
+├── App.tsx                      # Root composition
+├── routes/                      # Route definitions and cross-feature screens
+├── layouts/                     # Application shells, headers and navigation
+├── providers/                   # Query client, session bootstrap, theme and locale
+├── config/                      # Validated public build settings
+└── locales/                     # Shell, navigation and route-level messages
 ```
 
-- Use one file per actual URL template in `paths/<capability>/`. Its document root is the Path Item containing all applicable methods. The entry maps each URL to a local file via `$ref`. A whole Paths map is not a Path Item.
-- Reference named reusable objects from `openapi.yaml` under their component kind. Organize schema files by owner and keep one object per reusable file by default. Keep a small operation-local shape inline when it has only one consumer. Give each operation a unique stable `operationId`.
-- Use relative local references based on the referring YAML and keep references within the contract tree. A path fragment resolves schema and response references from its own location. Use its actual target file or a valid JSON Pointer into it. Place shared security scheme names and tag definitions in the entry document with their references where applicable. See the [OpenAPI description and URI rules](https://spec.openapis.org/oas/v3.1.1.html#openapi-description-structure).
-- Keep fragment files authoritative. Validate the entry and its complete reference graph. A mock, compatibility checker or generator that needs a single input consumes a reproducible bundle built from the same revision. Generated output lives with its consumer or in build artifacts. Confirm the OpenAPI version, resolver and bundle flow in scaffold with the chosen tools.
+Route code reads URL inputs, applies navigation rules and composes exported feature screens. When a route preloads data, it calls the owning feature's query. The app owns the Query Client and startup configuration, including applying the selected theme before the first render. [React Router Routing](https://reactrouter.com/start/declarative/routing) · [Vite Environment Variables](https://vite.dev/guide/env-and-mode)
 
-### 6.2 Ownership and compatibility
+Group related routes around their navigation and layout needs. A route guard controls browser navigation, and the backend authorizes protected requests. The feature that owns the resource provides its screens, API calls, query keys, and messages.
 
-| Policy                      | Owner and Consumers                                                                                                                         | Change Rule                                                                                                                                                                                             | Enforcement   |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| CV-01 HTTP                  | Backend owns provider behavior. Web and shared HTTP test maintainers review consumer impact.                                                | Evolve from the entry document. Review operation IDs, fields, status, authorization and compatibility with independently deployed consumers. Use an overlap for incompatible transitions.               | EN-04         |
-| CV-02 Shared implementation | Planning owns rules, workflow and evidence semantics used by server, worker and CLI. Web shared owners maintain feature-neutral primitives. | Use public surfaces inside their build root. Extract only coherent code with named consumers. There is no cross-language production package.                                                            | Review, EN-05 |
-| CV-03 Evaluation            | CLI adapter owns input/output mapping. Evaluators and the official scorer consume the formats defined by the evaluation specification.      | Retain actual model/tool evidence and scorer compatibility. Check shared behavior and exported records through parity fixtures. Provider/tool schemas and CLI files live with their owning Go boundary. | EN-05         |
-| CV-04 Persistence           | Backend data owners maintain migrations, authored queries and derived sqlc output.                                                          | Review owner, transaction and compatibility effects across overlapping releases. Regenerate from the checked-in inputs.                                                                                 | EN-03         |
-
-## 7. Structural Conventions and Instruction Scopes
-
-Use idiomatic Go package names, explicit composition and narrow ports. Map transport errors at the HTTP edge and provider errors at adapters. In React, colocate feature implementation, let routes compose features, and keep generated wire types distinct from view and form models. Add reserved directories only when they have a concrete consumer.
-
-| Instruction File           | Parent           | Responsibility and Links                                                                                                                                                                                              |
-| -------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web/AGENTS.md`            | Root `AGENTS.md` | App/feature import direction, state ownership, localization, accessibility and UI tests. [Frontend conventions](conventions/frontend.convention.md), [UI design](ui-design/README.md).                                |
-| `backend/AGENTS.md`        | Root `AGENTS.md` | Module ownership, entry points, Go TDD, transactions and parity. [Backend](conventions/backend.convention.md), [data](conventions/data.convention.md) and [security](conventions/security.convention.md) conventions. |
-| `docs/contracts/AGENTS.md` | Root `AGENTS.md` | OpenAPI fragments, compatibility and runtime evidence. [Interface conventions](conventions/interfaces.convention.md).                                                                                                 |
-| `tests/AGENTS.md`          | Root `AGENTS.md` | Public boundaries, fixtures, credentials and execution stages. [Test strategy](test-strategy.md), [security conventions](conventions/security.convention.md).                                                         |
-
-Finalize scoped instructions in the scaffold instructions step.
-
-## 8. Test Layout
+### Shared Code and Localization
 
 ```text
-tests/                            # Suites shared across release or contract boundaries
-├── contract/                     # OpenAPI validation, compatibility and provider conformance
-├── api/                          # Postman collections and public API behavior scenarios
-├── e2e/                          # Playwright journeys and automated accessibility checks
-│   ├── journeys/                 # User-facing scenarios across web and API
-│   └── support/                  # Browser setup and helpers owned by this suite
-├── evaluation/                   # Evaluation orchestration and owned scorer inputs
-├── operations/                   # Isolated recovery, migration and telemetry exercises
-└── fixtures/                     # Synthetic inputs shared only by repository-level suites
+src/shared/
+├── api/                         # HTTP client, error decoding and renewal coordination
+├── ui/                          # Radix-based controls, dialogs and feedback primitives
+├── i18n/
+│   ├── locale.ts                # Supported locales, default and preference handling
+│   ├── format.ts                # Locale-aware date, number and currency formatting
+│   └── locales/                 # Vietnamese and English messages for shared controls
+├── styles/                      # Semantic tokens, theme styles and global CSS
+└── assets/                      # Bundled assets with shared consumers
 ```
 
-| Strategy Checks     | Location and Seam                                                                                                                                                                                                                                                                                          |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TS-01, TS-14        | Colocated Go `*_test.go` files in capability packages, including domain subpackages. Exercise application operations and deterministic rules.                                                                                                                                                              |
-| TS-02, TS-03        | `backend/tests/integration/` exercises real PostgreSQL, migrations and cross-module transactions. `tests/api/` exercises public auth and resource scenarios with Postman. Use the Go race detector for relevant Go concurrency; database race scenarios also assert persisted outcomes.                    |
-| TS-04               | `backend/tests/parity/` drives HTTP and CLI inputs through the shared workflow with deterministic model and supplied evidence. Assert transitions, limits and artifacts.                                                                                                                                   |
-| TS-05               | `tests/evaluation/` runs the CLI and official scorer with authorized real-model access and fresh isolated outputs. Preserve the strategy's PR, protected main and release gates.                                                                                                                           |
-| TS-06, TS-08, TS-11 | `tests/e2e/` drives browsers through real web and API plus disposable PostgreSQL. Keep axe checks beside browser journeys, and store manual accessibility/comparison procedures with the suite. Local Chromium, CI Chromium/Firefox/WebKit.                                                                |
-| TS-07               | Colocated React component tests with Vitest and Testing Library. Test user interaction, loading, error and recovery. Use targeted unit tests for meaningful pure transformations or state transitions. Collect V8 coverage through the web harness.                                                        |
-| TS-09               | `tests/contract/` validates fragments and compatibility, then verifies representative success and rejection exchanges against the running provider. `tests/api/` covers HTTP behavior and authorization. Reuse exchanges where practical to avoid duplicate scenarios. A Scalar mock supports development. |
-| TS-10               | Backend integration covers migration and recovery mechanics. `tests/operations/` covers isolated upgrade, interruption, restore and telemetry exercises.                                                                                                                                                   |
-| TS-12, TS-13        | Root CI and unit-local tooling check builds, structure and quality. Each harness has discovery, deliberate assertion failure and restored-pass evidence when established or materially changed.                                                                                                            |
+- **Transport and session.** Shared transport owns access tokens in memory, authenticated requests and refresh coordination. App providers handle session bootstrap and clear account-scoped query state on sign-out or identity change. Profile and sign-in operations belong to accounts, and run progress belongs to planning.
+- **Localization.** Shared i18n defines locale selection and formatting, with Vietnamese as the default. The app registers shell messages from `app/locales/`, and each feature supplies its own namespace from `locales/`. Set the document language and provide both `vi` and `en` for visible copy and accessible names.
+- **Reuse.** Promote code to `shared/` when two or more consumers need the same behavior or when it is an application-wide primitive. Place a reusable hook or type with its purpose, such as UI or transport. Add a named shared package only when it has a cohesive responsibility and identifiable consumers.
 
-- During Build, use TDD for Go unit and relevant integration tests in the same behavior change. Use disposable PostgreSQL for SQL, transaction and concurrency behavior.
-- Use component tests for frontend behavior and unit tests for meaningful pure logic. Runtime conformance and browser journeys use real application entry points.
-- Keep fixtures within their unit or owning suite. Root fixtures serve repository suites only. Isolate identities and databases, and keep reports and secrets outside tracked sources.
+### Feature Structure
 
-## 9. Enforcement
+```text
+src/features/<feature>/
+├── index.ts                     # Small public surface for route composition
+├── pages/                       # Complete feature screens that routes compose
+├── ui/                          # Feature controls, panels and forms
+├── api/                         # Endpoint calls, query keys and mutation options
+├── model/                       # Form schemas, state transitions and view mappings
+├── locales/                     # Vietnamese and English messages for the feature
+└── assets/                      # Bundled assets used by this feature
+```
 
-All controls are planned. Scaffold verifies each control when its owning harness or CI step is invoked.
+- Start a small feature with a few files. Add folders as the responsibilities shown above appear. Group related screens or controls by workflow when a feature grows.
+- Keep server state and its query keys with the owning feature. Map response types to view or form values where the UI needs a different shape. Put form and editor state next to the component that owns it. [TanStack Query Keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
+- Keep query and mutation hooks with their API operations and interaction hooks with their screens or controls. Place hooks that coordinate feature state in `model/`.
+- Keep exports narrow and compose multiple features from `app/routes/`. Import feature-owned internals locally. Follow the [React Frontend Conventions](conventions/frontend.convention.md) for rendering, state and accessibility.
+- Colocate unit and component tests with the behavior they exercise. Keep feature-specific fixtures alongside those tests. Use `tests/support/` for reused test helpers, and keep E2E fixtures and browser helpers in `tests/e2e/`.
 
-| ID    | Planned Check or Review                                                                                                                                          |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| EN-03 | Verify sqlc generation consistency, ordered migrations and real database tests. Review SQL owner and transaction scope.                                          |
-| EN-04 | Validate the OpenAPI graph, check a compatible baseline and run provider conformance. Review generated artifacts with consumer changes if generation is adopted. |
-| EN-05 | Exercise shared workflow parity and evidence outputs. Keep real-model quality verification separate and follow approved test gates.                              |
+## Dependency Rules and Enforcement
+
+The rules below govern direct source imports. Runtime calls can reach dependencies supplied through ports. Automated enforcement and scaffold verification are planned.
+
+| Rule  | Constraint                                                                                                                                                                                  | Check                      |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| DR-01 | Web app code imports feature entry points and shared code. Features import their own files and shared code. Shared code stays independent of features and app composition.                  | EN-01                      |
+| DR-02 | Go capability packages depend on their own private code and required stable dependencies. Inbound and outbound adapters depend on capability operations or ports, and bootstrap wires both. | EN-02                      |
+| DR-03 | Capability state is accessed through the owner or a scoped transactional projection. Generated query types stay private to PostgreSQL adapters.                                             | EN-03                      |
+| DR-04 | Web and backend share an HTTP wire contract. The server and CLI share planning through Go application operations. Production code stays independent of test support.                        | EN-01, EN-02, EN-04, EN-05 |
+
+- **EN-01 — Web Boundaries.** Use ESLint import restrictions for alias and relative imports across app, feature, shared, and test-support boundaries. Review feature exports for a clear consumer and a bounded surface.
+- **EN-02 — Go Boundaries.** Use the compiler to enforce nested `internal/` visibility and reject import cycles. Inspect direct imports with `go list` to catch imports between capability packages and dependencies on concrete adapters. Review how composition binds consumer ports to owning operations or projections.
+- **EN-03 — Persistence.** Check sqlc regeneration, migration ordering, and real PostgreSQL outcomes. Review query ownership and lock and transaction scopes for cross-capability changes. Covers CV-04.
+- **EN-04 — Contract.** Validate OpenAPI and its reference graph, review compatibility with released consumers, and separate contract artifact evidence from running API results. Covers CV-01.
+- **EN-05 — Planner and Test Isolation.** Check API and CLI parity with isolated inputs, keep real-model scoring at its dedicated gate, and verify that production builds exclude test support. Covers CV-02 and CV-03.
+
+## Test Layout
+
+The [Test Strategy](test-strategy.md) defines triggers, required gates, and evidence. This layout assigns each check to its owning suite.
+
+| Check                                               | Location and Owner                                                                                                                                                                                               |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TS-01, TS-14 — Go Unit and Application              | Backend. Colocate `*_test.go` with the rule or operation. Prefer the external test package when the public package surface is sufficient.                                                                        |
+| TS-02 — PostgreSQL Integration                      | Backend. Keep Testcontainers and real database cases in `apps/backend/tests/integration/`. Run database-required tests with an explicit `integration` build tag so ordinary `go test ./...` runs without Docker. |
+| TS-03 — Go HTTP Contract                            | Backend. Colocate `httptest` cases in `apps/backend/internal/httpapi/` to exercise the application router with controlled dependencies.                                                                          |
+| TS-04 — Workflow and Adapter Parity                 | Backend. Keep cross-entry parity in `apps/backend/tests/parity/`. Colocate focused provider protocol tests with the owning adapter and run them with fakes.                                                      |
+| TS-05 — Real-Model Evaluation                       | Repository. Keep orchestration and project-owned scoring inputs in `tests/evaluation/`. Invoke the built Evaluation Runner and use the unchanged scorer.                                                         |
+| TS-06, TS-08, TS-11 — Browser and Manual Acceptance | Web. Keep Chromium E2E and axe checks in `apps/web/tests/e2e/`. Store manual accessibility and paired mode-comparison procedures with browser verification.                                                      |
+| TS-07 — React Unit and Component                    | Web. Colocate Vitest tests beside components, hooks, and pure functions under `apps/web/src/`. Use Testing Library for rendered behavior and MSW for controlled HTTP responses.                                  |
+| TS-09 — OpenAPI Verification                        | Contract. Run Scalar CLI validation and lint from `docs/contracts/`. Keep example or compatibility assertions with the contract suite when they require custom checks.                                           |
+| TS-10 — Operations                                  | Repository. Keep cross-unit release, recovery, and telemetry procedures in `tests/operations/`. Backend integration retains database-specific assertions.                                                        |
+| TS-12, TS-13 — Quality and Harness Readiness        | Each workspace owns its checks and runner setup. Repository orchestration runs the owning commands and verifies expected discovery and results.                                                                  |
+| TS-15 — Running API                                 | Contract. Keep OpenAPI conformance checks in `docs/contracts/tests/contract/` and Postman behavior scenarios in `docs/contracts/tests/api/`. Both target an isolated running backend.                            |
+
+- Backend fixtures use package-local `testdata/`. Share builders or database lifecycle helpers under `apps/backend/tests/internal/` only among suites that need them. Keep fakes specific to the seam they exercise. [Go Test Documentation](https://pkg.go.dev/cmd/go#hdr-Test_packages)
+- Web unit and component support belongs to Vitest, and Playwright fixtures belong beside their E2E suite. Keep Vitest discovery under `src/` and Playwright discovery under `tests/e2e/`. Install Playwright Test, Playwright CLI, and axe as web development dependencies. [Playwright Configuration](https://playwright.dev/docs/test-configuration)
+- Browser and Postman suites use an isolated application through documented entry points. Keep per-run configuration, browser auth state, screenshots, reports, and generated scorer output untracked. Protect evaluation credentials and held-out inputs according to the Test Strategy.

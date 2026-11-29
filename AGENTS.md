@@ -33,7 +33,7 @@ The following documents describe the shared product and technical foundations:
 - [Global UI Design](docs/blueprint/ui-design/README.md) — shared web design rules and browser demonstration.
 - Engineering conventions — implementation and verification rules for [shared engineering](docs/blueprint/conventions/shared.convention.md), the [React frontend](docs/blueprint/conventions/frontend.convention.md), the [Go backend and evaluation runner](docs/blueprint/conventions/backend.convention.md), [HTTP interfaces](docs/blueprint/conventions/interfaces.convention.md), [PostgreSQL data](docs/blueprint/conventions/data.convention.md), and [security and operations](docs/blueprint/conventions/security.convention.md).
 - [Test Strategy](docs/blueprint/test-strategy.md) — risk-based coverage, test environments, and evidence required for merge and release.
-- [Codebase Design](docs/blueprint/codebase-design.md) — release-unit structure, contract ownership and test boundaries.
+- [Codebase Design](docs/blueprint/codebase-design.md) — target repository layout, module and import boundaries, contract ownership, and test placement.
 
 ## Instruction Scope
 
