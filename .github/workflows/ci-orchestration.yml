@@ -11,8 +11,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: application-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Each push scans its own commit range, including during consecutive pushes.
+  group: application-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   detect:
@@ -24,20 +25,22 @@ jobs:
       backend: ${{ steps.changes.outputs.backend }}
       contract: ${{ steps.changes.outputs.contract }}
       e2e: ${{ steps.changes.outputs.e2e }}
-      fallback: ${{ steps.changes.outputs.fallback }}
+      data: ${{ steps.changes.outputs.data }}
+      holidays: ${{ steps.changes.outputs.holidays }}
       gitleaks_log_opts: ${{ steps.changes.outputs.gitleaks_log_opts }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Test change selection logic
-        run: node --test scripts/ci/detect-changes.test.mjs
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.16.0"
+          package-manager-cache: false
+      - name: Test change selection and local hooks
+        run: node --test "scripts/ci/*.test.mjs"
       - id: changes
         name: Select affected flows
-        env:
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          GITHUB_EVENT_PATH: ${{ github.event_path }}
         run: node scripts/ci/detect-changes.mjs
 
   web:
@@ -45,29 +48,36 @@ jobs:
     needs: detect
     if: needs.detect.outputs.web == 'true'
     uses: ./.github/workflows/ci-web.yml
-    permissions:
-      contents: read
   backend:
     name: Backend
     needs: detect
     if: needs.detect.outputs.backend == 'true'
     uses: ./.github/workflows/ci-backend.yml
-    permissions:
-      contents: read
   contract:
     name: Contract
     needs: detect
     if: needs.detect.outputs.contract == 'true'
     uses: ./.github/workflows/ci-contract.yml
-    permissions:
-      contents: read
   e2e:
     name: E2E
     needs: detect
     if: needs.detect.outputs.e2e == 'true'
     uses: ./.github/workflows/ci-e2e.yml
-    permissions:
-      contents: read
+
+  data:
+    name: Planning Data Tools
+    needs: detect
+    if: needs.detect.outputs.data == 'true'
+    uses: ./.github/workflows/ci-tools.yml
+    with:
+      suite: data
+  holidays:
+    name: Holiday Tools
+    needs: detect
+    if: needs.detect.outputs.holidays == 'true'
+    uses: ./.github/workflows/ci-tools.yml
+    with:
+      suite: holidays
 
   security:
     name: Secret Scan
@@ -75,15 +85,14 @@ jobs:
     uses: ./.github/workflows/ci-security.yml
     with:
       gitleaks_log_opts: ${{ needs.detect.outputs.gitleaks_log_opts }}
-    permissions:
-      contents: read
 
   gate:
     name: Application CI Gate
     if: ${{ always() }}
-    needs: [detect, web, backend, contract, e2e, security]
+    needs: [detect, web, backend, contract, e2e, data, holidays, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions: {}
     steps:
       - name: Require every application check to pass
         env:
@@ -91,26 +100,31 @@ jobs:
           BACKEND: ${{ needs.backend.result }}
           CONTRACT: ${{ needs.contract.result }}
           E2E: ${{ needs.e2e.result }}
+          DATA: ${{ needs.data.result }}
+          HOLIDAYS: ${{ needs.holidays.result }}
           SECURITY: ${{ needs.security.result }}
           DETECT: ${{ needs.detect.result }}
           EXPECT_WEB: ${{ needs.detect.outputs.web }}
           EXPECT_BACKEND: ${{ needs.detect.outputs.backend }}
           EXPECT_CONTRACT: ${{ needs.detect.outputs.contract }}
           EXPECT_E2E: ${{ needs.detect.outputs.e2e }}
-          FALLBACK: ${{ needs.detect.outputs.fallback }}
+          EXPECT_DATA: ${{ needs.detect.outputs.data }}
+          EXPECT_HOLIDAYS: ${{ needs.detect.outputs.holidays }}
+        shell: bash
         run: |
-          test "$DETECT" = success
-          test "$SECURITY" = success
-          for selected in "$EXPECT_WEB" "$EXPECT_BACKEND" "$EXPECT_CONTRACT" "$EXPECT_E2E"; do
-            case "$selected" in true|false) ;; *) exit 1 ;; esac
+          for job in DETECT SECURITY; do
+            if [[ "${!job}" != success ]]; then
+              echo "$job result: ${!job}"
+              exit 1
+            fi
           done
-          if [ "$FALLBACK" = true ]; then
-            test "$EXPECT_WEB" = true
-            test "$EXPECT_BACKEND" = true
-            test "$EXPECT_CONTRACT" = true
-            test "$EXPECT_E2E" = true
-          fi
-          if [ "$EXPECT_WEB" = true ]; then test "$WEB" = success; else test "$WEB" = skipped; fi
-          if [ "$EXPECT_BACKEND" = true ]; then test "$BACKEND" = success; else test "$BACKEND" = skipped; fi
-          if [ "$EXPECT_CONTRACT" = true ]; then test "$CONTRACT" = success; else test "$CONTRACT" = skipped; fi
-          if [ "$EXPECT_E2E" = true ]; then test "$E2E" = success; else test "$E2E" = skipped; fi
+          for job in WEB BACKEND CONTRACT E2E DATA HOLIDAYS; do
+            expectation="EXPECT_$job"
+            case "${!expectation}:${!job}" in
+              true:success|false:skipped) ;;
+              *)
+                echo "$job selected: ${!expectation}, result: ${!job}"
+                exit 1
+                ;;
+            esac
+          done

@@ -51,25 +51,35 @@ func TestCalendarPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
-	fixture := filepath.Join("..", "..", "..", "..", "data", "vn-public-holidays", "2026", "holidays-VN-2026-r1.json")
-	calendar, err := dataimport.LoadCalendar(fixture)
+	fixtures, err := filepath.Glob(filepath.Join("..", "..", "..", "..", "data", "vn-public-holidays", "*", "*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := postgres.Publication{Conn: conn}
-	if changed, err := store.Calendar(ctx, calendar); err != nil || !changed {
-		t.Fatalf("publish: %v", err)
+	if len(fixtures) == 0 {
+		t.Fatal("no holiday calendar releases found")
 	}
-	if changed, err := store.Calendar(ctx, calendar); err != nil || changed {
-		t.Fatalf("replay: %v", err)
-	}
-	calendar.Holidays[0].Names = []string{"different"}
-	if _, err := store.Calendar(ctx, calendar); err == nil {
-		t.Fatal("same version accepted different content")
-	}
-	var count int
-	if err := conn.QueryRow(ctx, "SELECT count(*) FROM public_holidays JOIN holiday_calendar_releases ON release_id = id WHERE is_active").Scan(&count); err != nil || count != len(calendar.Holidays) {
-		t.Fatalf("holiday count: %d, %v", count, err)
+	for _, fixture := range fixtures {
+		t.Run(filepath.Base(fixture), func(t *testing.T) {
+			calendar, err := dataimport.LoadCalendar(fixture)
+			if err != nil {
+				t.Fatal(err)
+			}
+			store := postgres.Publication{Conn: conn}
+			if changed, err := store.Calendar(ctx, calendar); err != nil || !changed {
+				t.Fatalf("publish: %v", err)
+			}
+			if changed, err := store.Calendar(ctx, calendar); err != nil || changed {
+				t.Fatalf("replay: %v", err)
+			}
+			calendar.Holidays[0].Names = []string{"different"}
+			if _, err := store.Calendar(ctx, calendar); err == nil {
+				t.Fatal("same version accepted different content")
+			}
+			var count int
+			if err := conn.QueryRow(ctx, "SELECT count(*) FROM public_holidays JOIN holiday_calendar_releases ON release_id = id WHERE is_active AND version = $1", calendar.Version).Scan(&count); err != nil || count != len(calendar.Holidays) {
+				t.Fatalf("holiday count: %d, %v", count, err)
+			}
+		})
 	}
 	if err := conn.Close(ctx); err != nil {
 		t.Fatal(err)

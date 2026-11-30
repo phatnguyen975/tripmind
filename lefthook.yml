@@ -1,0 +1,29 @@
+glob_matcher: doublestar
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: gitleaks
+      files: git diff --cached --name-only --no-renames --diff-filter=AMT
+      glob: "**/*"
+      run: gitleaks git --pre-commit --staged --redact
+
+    - name: web-format
+      root: apps/web/
+      glob: "apps/web/**/*.{js,mjs,cjs,jsx,ts,tsx,json,css,html,md,yml,yaml}"
+      run: npm exec --no -- prettier --check -- {staged_files}
+
+    - name: contract-format
+      root: docs/contracts/
+      glob: "docs/contracts/**/*.{js,mjs,json,yml,yaml,md}"
+      run: npm exec --no -- prettier --check -- {staged_files}
+
+    - name: go-format
+      glob: "{apps/backend,data,scripts/holidays}/**/*.go"
+      run: node scripts/ci/check-go-format.mjs {staged_files}
+
+pre-push:
+  jobs:
+    - name: affected-unit-checks
+      use_stdin: true
+      run: node scripts/ci/pre-push.mjs

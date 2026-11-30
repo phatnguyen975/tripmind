@@ -1,0 +1,51 @@
+name: CI Go Tools
+
+on:
+  workflow_call:
+    inputs:
+      suite:
+        description: Planning data or holiday operator tools
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate selected suite
+        env:
+          SUITE: ${{ inputs.suite }}
+        run: test "$SUITE" = data || test "$SUITE" = holidays
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ inputs.suite == 'data' && 'apps/backend/go.mod' || 'scripts/holidays/go.mod' }}
+          cache: ${{ inputs.suite == 'holidays' }}
+          cache-dependency-path: scripts/holidays/go.sum
+      - name: Check planning data tool
+        if: inputs.suite == 'data'
+        run: |
+          unformatted=$(gofmt -l ./data)
+          if [ -n "$unformatted" ]; then
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
+          go vet ./data/planning.go ./data/planning_test.go
+          go test ./data/planning.go ./data/planning_test.go
+      - name: Check holiday tool
+        if: inputs.suite == 'holidays'
+        working-directory: scripts/holidays
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
+          go vet ./...
+          go test ./...
