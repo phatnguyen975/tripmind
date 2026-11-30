@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "dataset": "public-holidays",
+  "country": "VN",
+  "year": 2028,
+  "revision": 1,
+  "version": "VN-2028-r1",
+  "status": "draft",
+  "coverage": {
+    "start_date": "2028-01-01",
+    "end_date": "2028-01-02"
+  },
+  "sources": [
+    {
+      "kind": "official-announcement",
+      "url": "https://example.org/fixture"
+    }
+  ],
+  "holidays": [
+    {
+      "date": "2028-01-01",
+      "names": ["New Year's Day"]
+    }
+  ]
+}

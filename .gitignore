@@ -1,13 +1,7 @@
-node_modules/
-__pycache__/
+/.agenix/
 .env
 .env.*
 !.env.example
 *.log
 .DS_Store
 Thumbs.db
-/.agenix/
-/playwright-report/
-/test-results/
-/blob-report/
-/.playwright-cli/

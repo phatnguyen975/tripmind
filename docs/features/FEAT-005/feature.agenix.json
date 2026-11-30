@@ -3,33 +3,37 @@
   "kind": "feature",
   "id": "FEAT-005",
   "title": "Saved Places, Check-ins and Reviews",
-  "outcome": "Members maintain a want-to-go list, check in at places, see visited places on a map, and submit one-to-five-star reviews only after check-in. Authorized profile history can be used by Agent Mode for personalization (FR-03, FR-20; UJ-01; CON-03).",
+  "outcome": "Members maintain a want-to-go list, check in, view visited places on a map and rate a place from one to five stars only after checking in there. Visit history is available to the planner through authorized profile access. (FR-03, FR-06, FR-20)",
   "priority": "P1",
   "depends-on": ["FEAT-001", "FEAT-002"],
   "requirements": [
     {
-      "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#accounts-and-discovery",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
-      "target": "docs/PRD.md#9-constraints",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#planning-and-spending",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
+    },
+    {
+      "target": "docs/PRD.md#social-and-administrative-controls",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "journeys": [
     {
-      "target": "docs/PRD.md#5-user-journeys",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "status": "BLOCKED",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-04: Verify review eligibility, profile ownership, and protection of user-supplied review text as untrusted input."
+      "responsibility": "NFR-04. Verify check-ins, review eligibility and access to personal visit history."
     }
   ]
 }

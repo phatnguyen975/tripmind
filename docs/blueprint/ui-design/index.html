@@ -2,155 +2,106 @@
 <html lang="vi">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>TripMind</title>
+        <script>
+            try {
+                const savedTheme = localStorage.getItem("tripmind-demo-theme");
+                if (["light", "dark"].includes(savedTheme)) {
+                    document.documentElement.dataset.theme = savedTheme;
+                }
+            } catch {
+                // Use the system color scheme when storage is unavailable.
+            }
+        </script>
         <link
             rel="icon"
-            href="assets/favicon.svg"
+            href="assets/mark.svg"
             type="image/svg+xml"
             sizes="any"
         />
         <link rel="stylesheet" href="styles.css" />
+        <script defer src="controls.js"></script>
         <script defer src="app.js"></script>
     </head>
     <body>
         <a class="skip" href="#main" data-copy="skip"></a>
         <header>
             <div class="shell bar">
-                <a href="./" class="brand"
-                    ><img
-                        src="assets/favicon.svg"
-                        alt=""
-                        width="32"
-                        height="32"
-                    />TripMind</a
-                >
+                <a class="brand" href="#explore" aria-label="TripMind">
+                    <img src="assets/mark.svg" alt="" width="32" height="32" />
+                </a>
                 <nav id="navigation">
-                    <button data-screen="explore" data-copy="explore"></button
-                    ><button data-screen="plan" data-copy="plan"></button
-                    ><button data-screen="review" data-copy="review"></button>
+                    <a
+                        href="#explore"
+                        data-screen="explore"
+                        data-copy="explore"
+                    ></a>
+                    <a href="#plan" data-screen="plan" data-copy="plan"></a>
+                    <a
+                        href="#review"
+                        data-screen="review"
+                        data-copy="review"
+                    ></a>
                 </nav>
                 <div class="preferences">
-                    <div class="pref-menu">
-                        <button
-                            id="language-button"
-                            class="pref-button"
-                            aria-haspopup="menu"
-                            aria-expanded="false"
-                        >
-                            <svg
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.7"
-                            >
-                                <circle cx="12" cy="12" r="9" />
-                                <path
-                                    d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"
-                                /></svg
-                            ><span id="language-label"></span>
-                        </button>
-                        <div
-                            id="language-menu"
-                            class="popup"
-                            role="menu"
-                            hidden
-                        >
-                            <button role="menuitem" data-language="vi">
-                                Tiếng Việt</button
-                            ><button role="menuitem" data-language="en">
-                                English
-                            </button>
-                        </div>
-                    </div>
-                    <div class="pref-menu">
-                        <button
-                            id="theme-button"
-                            class="pref-button"
-                            aria-haspopup="menu"
-                            aria-expanded="false"
-                        >
-                            <svg
-                                viewBox="0 0 24 24"
-                                aria-hidden="true"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.7"
-                            >
-                                <circle cx="12" cy="12" r="9" />
-                                <path
-                                    d="M12 3v18a9 9 0 0 0 0-18Z"
-                                    fill="currentColor"
-                                    stroke="none"
-                                /></svg
-                            ><span id="theme-label"></span>
-                        </button>
-                        <div id="theme-menu" class="popup" role="menu" hidden>
-                            <button
-                                role="menuitem"
-                                data-theme-choice="system"
-                                data-copy="system"
-                            ></button
-                            ><button
-                                role="menuitem"
-                                data-theme-choice="light"
-                                data-copy="light"
-                            ></button
-                            ><button
-                                role="menuitem"
-                                data-theme-choice="dark"
-                                data-copy="dark"
-                            ></button>
-                        </div>
-                    </div>
+                    <div id="language-control"></div>
+                    <div id="theme-control"></div>
                     <button
                         id="menu-open"
-                        class="menu-button"
                         aria-haspopup="dialog"
                         aria-controls="menu-dialog"
-                        aria-label="Menu"
                     >
-                        ☰</button
-                    ><a class="signin" href="./" data-copy="signin"></a>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
                 </div>
             </div>
         </header>
-        <dialog id="menu-dialog" aria-labelledby="menu-title">
+        <dialog id="menu-dialog" aria-labelledby="menu-title" closedby="any">
             <div class="dialog-head">
-                <strong id="menu-title" data-copy="menu"></strong
-                ><button id="menu-close" aria-label="Close">✕</button>
+                <strong id="menu-title" data-copy="menu"></strong>
+                <button
+                    id="menu-close"
+                    class="icon-button"
+                    type="button"
+                    autofocus
+                >
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m18 6-12 12M6 6l12 12" />
+                    </svg>
+                    <span class="sr-only" data-copy="close"></span>
+                </button>
             </div>
             <nav id="mobile-navigation">
-                <button data-screen="explore" data-copy="explore"></button
-                ><button data-screen="plan" data-copy="plan"></button
-                ><button data-screen="review" data-copy="review"></button>
+                <a
+                    href="#explore"
+                    data-screen="explore"
+                    data-copy="explore"
+                ></a>
+                <a href="#plan" data-screen="plan" data-copy="plan"></a>
+                <a href="#review" data-screen="review" data-copy="review"></a>
             </nav>
         </dialog>
+        <dialog id="review-dialog" aria-labelledby="review-title">
+            <h2 id="review-title" data-copy="reject"></h2>
+            <p id="review-description"></p>
+            <form method="dialog" class="dialog-actions">
+                <button value="cancel" data-copy="cancel" autofocus></button>
+                <button
+                    value="reject"
+                    class="destructive"
+                    data-copy="reject"
+                ></button>
+            </form>
+        </dialog>
         <main class="shell" id="main" tabindex="-1"></main>
+        <p id="announcement" class="sr-only" role="status"></p>
         <footer>
             <div class="shell foot">
-                <div>
-                    <a class="brand" href="./"
-                        ><img
-                            src="assets/favicon.svg"
-                            alt=""
-                            width="32"
-                            height="32"
-                        />TripMind</a
-                    >
-                    <p data-copy="tag"></p>
-                </div>
-                <div>
-                    <strong data-copy="product"></strong
-                    ><a href="./" data-copy="explore"></a
-                    ><a href="./" data-copy="plan"></a>
-                </div>
-                <div>
-                    <strong data-copy="help"></strong
-                    ><a href="./" data-copy="contact"></a
-                    ><a href="./" data-copy="privacy"></a>
-                </div>
+                <strong>TripMind</strong>
+                <p data-copy="tag"></p>
             </div>
         </footer>
     </body>

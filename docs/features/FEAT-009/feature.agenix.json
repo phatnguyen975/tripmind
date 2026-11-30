@@ -2,37 +2,34 @@
   "schema-version": 1,
   "kind": "feature",
   "id": "FEAT-009",
-  "title": "Account Administration",
-  "outcome": "Admins find and inspect member and business accounts, suspend sign-in and product use while retaining account data, then reactivate access. Members keep exclusive control of their personal spending caps (FR-20, FR-22; UJ-02, UJ-10).",
+  "title": "Business Account Invitations",
+  "outcome": "Administrators create business accounts and invite recipients by email. Recipients activate their account and choose a password through a secure, expiring, single-use link. (FR-21, FR-20, CON-06)",
   "priority": "P1",
   "depends-on": ["FEAT-001"],
   "requirements": [
     {
-      "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#social-and-administrative-controls",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
+    },
+    {
+      "target": "docs/PRD.md#6-agent-and-data-constraints",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "journeys": [
     {
-      "target": "docs/PRD.md#5-user-journeys",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "status": "BLOCKED",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-03: Include role and suspension security regressions in protected-main CI."
-    },
-    {
-      "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-      },
-      "responsibility": "NFR-04: Test account search, suspension, retained data, reactivation and prohibition on admin cap changes."
+      "responsibility": "NFR-04. Verify administrator-only creation, activation, expiration, single use and absence of default passwords."
     }
   ]
 }

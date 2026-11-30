@@ -1,0 +1,29 @@
+{
+  "name": "tripmind-contracts",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "openapi:validate": "scalar document validate openapi.yaml --no-input",
+    "openapi:lint": "scalar document lint openapi.yaml --no-input",
+    "openapi:serve": "scalar document serve openapi.yaml --watch --no-input",
+    "openapi:mock": "scalar document mock openapi.yaml --watch --no-input",
+    "openapi:bundle": "scalar document bundle openapi.yaml --output - --no-input",
+    "contract:test": "node --test \"tests/contract/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": "^24.16.0 || >=26.0.0"
+  },
+  "devDependencies": {
+    "@scalar/cli": "^2.21.0",
+    "postman-cli": "^1.93.1",
+    "prettier": "^3.10.1",
+    "yaml": "^2.9.1"
+  },
+  "overrides": {
+    "@hono/node-server": "2.1.11",
+    "undici": "8.13.1"
+  }
+}

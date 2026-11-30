@@ -2,41 +2,41 @@
   "schema-version": 1,
   "kind": "feature",
   "id": "FEAT-011",
-  "title": "Moment Posts and Reactions",
-  "outcome": "Members publish moment posts without admin approval, and users like and comment on posts. This feature owns authorization and safe handling of user-generated content; promotional posts remain governed by Moderated Promotional Posts and excluded from agent recommendations (FR-18, FR-20; UJ-07; CON-03).",
+  "title": "Scheduled Stop Reports",
+  "outcome": "Travelers report scheduled stops as closed, wrongly priced, too far away or a poor fit and can view the reports in a list. Reports for agent schedules link to the run's tool calls, repairs and blocked violations. (FR-17, FR-20)",
   "priority": "P1",
-  "depends-on": ["FEAT-001"],
+  "depends-on": ["FEAT-004", "FEAT-006"],
   "requirements": [
     {
-      "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#save-sharing-and-feedback",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     },
     {
-      "target": "docs/PRD.md#9-constraints",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#social-and-administrative-controls",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "journeys": [
     {
-      "target": "docs/PRD.md#5-user-journeys",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "status": "BLOCKED",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-03: Run post authorization and security regression checks in CI."
+      "responsibility": "NFR-04. Verify report categories, access and list behavior."
     },
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-04: Verify moment publication, likes, comments, ownership, and that promotions require separate moderation."
+      "responsibility": "NFR-06. Trace agent-stop reports to the corresponding run ID and searchable evidence."
     }
   ]
 }

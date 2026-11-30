@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 155 32">
-    <style>@media(prefers-color-scheme:dark){svg{color:#eef8f2}}</style>
-    <path d="M7 9h18M16 9v17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="7" cy="9" r="3" fill="currentColor"/>
-    <circle cx="16" cy="26" r="3" fill="currentColor"/>
-    <text x="37" y="24" fill="currentColor" font-family="system-ui,sans-serif" font-size="23" font-weight="750">TripMind</text>
+    <rect width="32" height="32" rx="8" fill="#075c53"/>
+    <path d="M7 9h18M16 9v17" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="7" cy="9" r="3" fill="#fff"/>
+    <circle cx="16" cy="26" r="3" fill="#fff"/>
+    <text x="40" y="24" fill="currentColor" font-family="system-ui,sans-serif" font-size="23" font-weight="750">TripMind</text>
 </svg>

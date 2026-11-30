@@ -2,37 +2,42 @@
   "schema-version": 1,
   "kind": "feature",
   "id": "FEAT-014",
-  "title": "Opt-in Companion Matching",
-  "outcome": "People explicitly opt in to receive AI companion match scores, with block and report capabilities. Matching respects member privacy and access controls (FR-19, FR-20; UJ-08).",
+  "title": "Shared Itinerary Editing",
+  "outcome": "Authorized group members edit a saved shared itinerary and receive a clear rejection if an update conflicts or fails backend validation. A rejected edit preserves the last accepted schedule. (FR-11–FR-13, FR-15, FR-16, FR-20, CON-02)",
   "priority": "P2",
-  "depends-on": ["FEAT-001"],
+  "depends-on": ["FEAT-004"],
   "requirements": [
     {
-      "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#planning-and-spending",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
+    },
+    {
+      "target": "docs/PRD.md#save-sharing-and-feedback",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
+    },
+    {
+      "target": "docs/PRD.md#social-and-administrative-controls",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
+    },
+    {
+      "target": "docs/PRD.md#6-agent-and-data-constraints",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "journeys": [
     {
-      "target": "docs/PRD.md#5-user-journeys",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "status": "BLOCKED",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-03: Include matching privacy and access-control checks in CI."
-    },
-    {
-      "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-      },
-      "responsibility": "NFR-04: Verify opt-in, block, report, authorization and privacy behavior."
+      "responsibility": "NFR-04. Verify edit authorization, conflicts, validation and preservation of the last accepted schedule."
     }
   ]
 }

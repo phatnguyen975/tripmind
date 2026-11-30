@@ -2,41 +2,30 @@
   "schema-version": 1,
   "kind": "feature",
   "id": "FEAT-010",
-  "title": "Scheduled Stop Reports",
-  "outcome": "Travelers report a scheduled stop as closed, wrongly priced, too far away or a poor fit, and can view submitted reports. Reports about agent-generated stops link to the corresponding run evidence (FR-17, FR-20; UJ-06).",
+  "title": "Account Administration",
+  "outcome": "Administrators find, inspect, suspend and reactivate member and business accounts. Suspension preserves account data and blocks both new sign-ins and existing sessions. (FR-20, FR-22)",
   "priority": "P1",
-  "depends-on": ["FEAT-006"],
+  "depends-on": ["FEAT-001"],
   "requirements": [
     {
-      "target": "docs/PRD.md#7-functional-requirements",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-    },
-    {
-      "target": "docs/PRD.md#10-data-overview",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#social-and-administrative-controls",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "journeys": [
     {
-      "target": "docs/PRD.md#5-user-journeys",
-      "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+      "target": "docs/PRD.md#4-user-journeys",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
   "status": "BLOCKED",
   "quality-allocations": [
     {
       "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
+        "target": "docs/PRD.md#7-verification-and-operations",
+        "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-04: Verify authenticated report creation, ownership, report categories and list behavior."
-    },
-    {
-      "requirement-ref": {
-        "target": "docs/PRD.md#8-non-functional-requirements",
-        "revision": "e5a4b8d4dd50932c46ba9f8b8fb6a8d4f2ad773f"
-      },
-      "responsibility": "NFR-06: Link agent-stop reports to the run ID and searchable evidence."
+      "responsibility": "NFR-04. Verify account access, suspension of existing sessions, reactivation, data retention and member-only cap changes."
     }
   ]
 }

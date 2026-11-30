@@ -20,7 +20,7 @@ The backend calls a real language model. The model does **not** read the databas
 | ----------------- | ------------------------------------------------------------------------- |
 | `get_profile`     | Interests and places already visited                                      |
 | `search_places`   | Checked places, filtered by type, district, opening hours and price level |
-| `get_menu`        | 3–8 items or tickets per place, with prices                               |
+| `get_menu`        | Checked options eligible for planning, with prices                        |
 | `get_travel_time` | A precomputed motorbike travel-time matrix                                |
 | `get_weather`     | Hourly rain forecast and public holidays                                  |
 | `compute_cost`    | Spending calculated by plain code, not by the model                       |
@@ -43,7 +43,7 @@ The two confirmations are enforced by the backend and cannot be bypassed with di
 
 The validator **always** runs in the backend before Save, including after any manual edit to an agent-produced schedule. It checks that:
 
-- every place and selected item exists in the checked data;
+- every place and selected item exists in the checked data, each selected item belongs to its stop, and the mandatory visit price and selected charges can be calculated without overlap;
 - every stop fits completely within the place's opening hours, including all opening periods and weekday differences;
 - the motorbike travel time fits the gap between consecutive stops;
 - for an individual, spending stays within their budget; for a group, each member's spending satisfies the applicable individual amount and **the lowest cap in the group**, and the sum stays within the group total;
@@ -96,7 +96,7 @@ The time-to-save comparison includes user interaction from opening a planning re
 
 ### In-Scope
 
-1. **Places:** Checked data with search by type, district, **open at a selected time** (weekday and every opening period, including breaks), and price level; a detail page with description, photos, map and priced menu.
+1. **Places:** Checked data with search by type, district, **open at a selected time** (weekday and every opening period, including breaks), and price level; a detail page with a description, map, available priced options and approved photos or a default image.
 2. **Accounts:** Sign-in and a profile of interests; member, business-account and admin access with appropriate permissions.
 3. **Your places:** A want-to-go list, visited places through check-in, a map of where you have been, and 1–5 star reviews **only after a check-in**.
 4. **Groups:** Invite by link, a group total, and a personal spending cap that **each member may set or change only for themselves**. Plans must reflect the applicable caps; changes that make an existing saved plan exceed the budget must not be silently represented as valid.
@@ -132,12 +132,14 @@ Layout, content, colours, programming language, frameworks, architecture, model 
 
 Use one shared, versioned set of checked place data for search, planning and validation:
 
-- **150 checked places**, with stable place IDs; name, type, district, description, photos and map location; indoor/outdoor classification; ticket or admission price; source and date checked. The data must support search by price level.
+- **150 checked places** with stable IDs, names, types, districts, descriptions, map locations, indoor or outdoor classification, published visit prices, sources and check dates. Support search by price level and use a default image where an approved place photo is unavailable.
 - **Opening hours by weekday**, preserving every opening period on a day, including breaks, so search and validation can check the requested time and the entire duration of each stop.
-- **3–8 menu items or tickets per place**, with stable item IDs, prices and a clear association with the place to which they belong.
+- **Available priced options**, including menus, tickets and activity packages, with stable IDs, checked prices and a clear place association. Coverage follows the options documented for each place.
 - A precomputed **motorbike travel-time matrix**, identifying the locations involved and their travel times, sufficient to plan supported starting points and validate travel gaps between scheduled stops.
 
-A place missing **opening hours, ticket price or menu** cannot be offered as an agent candidate. All scheduled place and item IDs must exist in the checked data. Search, Agent Mode, Manual Mode, cost calculation and validation use consistent data and identify the dataset version used for a plan or evaluation.
+An agent candidate must have checked opening hours and a visit whose mandatory costs can be calculated from the checked release. Count the cost of entering or participating once per person at each stop. Discovery can display options with unresolved prices as unavailable for planning.
+
+All scheduled place and item IDs must exist in the checked data. Search, Agent Mode, Manual Mode, cost calculation and validation use consistent data and identify the dataset version used for a plan or evaluation.
 
 Planning also uses hourly weather forecasts and public-holiday data. The deployed product uses the applicable forecast for the trip, while reproducible evaluations use weather supplied with the evaluation data rather than live forecasts.
 

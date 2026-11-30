@@ -1,0 +1,37 @@
+package config
+
+import (
+	"errors"
+	"strconv"
+)
+
+const (
+	defaultPort    = 8080
+	defaultGinMode = "release"
+)
+
+type ServerConfig struct {
+	Port    int
+	GinMode string
+}
+
+func (get Settings) Server() (ServerConfig, error) {
+	port := defaultPort
+	if value := get("PORT"); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 65535 {
+			return ServerConfig{}, errors.New("PORT must be an integer between 1 and 65535")
+		}
+		port = parsed
+	}
+
+	mode := get("GIN_MODE")
+	if mode == "" {
+		mode = defaultGinMode
+	}
+	if mode != "debug" && mode != "release" && mode != "test" {
+		return ServerConfig{}, errors.New("GIN_MODE must be debug, release, or test")
+	}
+
+	return ServerConfig{Port: port, GinMode: mode}, nil
+}
