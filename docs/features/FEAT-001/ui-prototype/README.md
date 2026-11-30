@@ -44,6 +44,8 @@ The account page is the shared first-feature destination. Members use a vertical
 - **UI-AC-006:** Loading and failure feedback names the affected action and offers recovery. No production screen presents simulated outcomes as real provider results.
 - **UI-AC-007:** Account tabs preserve unsaved interest edits when switching sections. The selected tab is identified programmatically. Arrow Up and Arrow Down move between tabs, and Home and End select the first and last tab.
 
+The approved prototype demonstration is recorded at commit `158812502a25202c13f1b0534616df3e0b8e6a33`.
+
 ## Demonstration and Replay
 
 From the repository root, run:
