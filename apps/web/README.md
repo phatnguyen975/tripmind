@@ -18,22 +18,28 @@ Vite prints the local address. Run `npm run build` to produce the static site in
 ```sh
 npm run format:check
 npm run lint
-npm run typecheck
 npm test
-npm run test:coverage
-npm run e2e:install
-npm run e2e:test
+npm run build
 ```
 
 Vitest finds tests beside application code in `src/`. Testing Library renders components and MSW intercepts requests. Test-local handlers belong with their tests, and reused handlers belong in `tests/support/`.
 
-Use `npm run test:watch` for local feedback and `npm run format` to apply Prettier formatting.
+Use `npm run test:watch` for local feedback, `npm run test:coverage` to inspect coverage and `npm run format` to apply Prettier formatting.
 
-`tsconfig.app.json` covers browser source and colocated tests. `tsconfig.node.json` covers tool configuration and test infrastructure. `npm run typecheck` checks both projects.
+`tsconfig.app.json` covers browser source and colocated tests. `tsconfig.node.json` covers tool configuration and test infrastructure. `npm run build` checks both projects before bundling, and `npm run typecheck` runs the same check on its own.
 
 Use `@/` for imports rooted in `src/`. Vite and Vitest read the alias from `tsconfig.app.json`.
 
-Playwright starts a local Vite server for the Chromium suite in `tests/e2e/`. Keep browser fixtures with that suite and use axe for automated accessibility checks. For interactive browsing, run `npm run browser:install` and see `npm run browser -- --help` for Playwright CLI commands.
+## Browser Tests
+
+```sh
+npm run e2e:install
+npm run e2e:test
+```
+
+Playwright starts a local Vite server at `http://127.0.0.1:4173`. The Chromium suite in `tests/e2e/` uses axe for automated accessibility checks. Application CI runs this suite on affected web changes.
+
+For interactive browsing, run `npm run browser:install` and see `npm run browser -- --help` for Playwright CLI commands.
 
 ## Code Ownership
 

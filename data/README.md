@@ -11,7 +11,7 @@ Keep the three [checked-data files](checked-data/README.md) together in `data/ch
 - **`holiday-hours.json`** contains `version` and `overrides`. Each override has `place_id`, `local_date`, `periods`, `source_url` and `checked_at`. Use local `HH:MM` pairs and an empty `periods` array for verified closure.
 - Select [verified holiday calendars](vn-public-holidays/README.md) containing every override date. Supply one release per year using a repeatable `-calendar` flag.
 
-Check the complete snapshot without connecting to PostgreSQL or object storage:
+Validate the complete snapshot offline.
 
 ```sh
 go run ./data/planning.go validate -version "<version>" -calendar "<first-calendar-path>" -calendar "<second-calendar-path>"
@@ -27,7 +27,7 @@ go run ./data/planning.go fetch-images -version "<version>"
 
 Review the files under `.agenix/images/checked-data/<version>/images/<place-id>/`. The downloader reuses existing image files, and retries once within its wait limit when a source returns HTTP 429. If throttling persists, run the same command again after the source's retry window.
 
-Configure `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_PUBLIC_BASE_URL` using the [backend environment template](../apps/backend/.env.example). Publish the reviewed files:
+Confirm the bucket target and obtain authorization for publication to a shared bucket. Set the object storage options from the [backend environment template](../apps/backend/.env.example) in the process environment or `apps/backend/.env`. Publish the staged files.
 
 ```sh
 go run ./data/planning.go publish-images -version "<version>"
@@ -37,7 +37,7 @@ Publication uses keys under `checked-data/<version>/images/<place-id>/`. The com
 
 ## Seed and Sync
 
-Apply the [backend migrations](../apps/backend/README.md#manage-database-migrations) and set `DATABASE_URL` for the target database. Use the same seed command for initial setup and later releases. Pass the calendars used to validate the checked release.
+Confirm the database target and obtain authorization for a shared environment. Apply the [backend migrations](../apps/backend/README.md#manage-database-migrations) and set `DATABASE_URL` for the target database. For initial and later releases, pass the calendars used to validate the checked data.
 
 ```sh
 go run ./data/planning.go seed -version "<version>" -calendar "<first-calendar-path>" -calendar "<second-calendar-path>"
@@ -45,7 +45,7 @@ go run ./data/planning.go seed -version "<version>" -calendar "<first-calendar-p
 
 Seed verifies referenced images before publishing database records. It keeps source pages, authors and licenses for attribution. Places without a published image use the default image.
 
-Use `seed-calendars` when publishing calendars independently:
+Use `seed-calendars` to publish calendars independently.
 
 ```sh
 go run ./data/planning.go seed-calendars -calendar "<calendar-path>"

@@ -6,7 +6,7 @@ The OpenAPI description defines the HTTP interface that TripMind exposes to cons
 
 Use Node.js 24.16.0 or newer in the 24.x line, or Node.js 26 or newer. If you use `nvm`, run `nvm install` from `docs/contracts/` to select the version pinned in `.nvmrc`.
 
-From the repository root, enter the contracts workspace and install its tools from the lockfile:
+From the repository root, enter the contracts workspace and install its tools from the lockfile.
 
 ```sh
 cd docs/contracts
@@ -79,4 +79,4 @@ To run a Postman scenario, replace `<capability>` and `<scenario>` with the name
 npm exec --no -- postman collection run "tests/api/<capability>/<scenario>.postman_collection.json" --env-var baseUrl=http://127.0.0.1:8080
 ```
 
-The health operation is public and returns `204 No Content`. It reports whether the HTTP process responds. Use a running backend for contract and API tests and reserve Scalar mock responses for consumer development.
+Application CI runs live OpenAPI conformance against an isolated backend. Run Postman scenarios locally against isolated inputs. Use the Scalar mock for consumer development.
