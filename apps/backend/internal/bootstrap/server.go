@@ -25,7 +25,11 @@ const (
 
 // Run loads server configuration, composes the HTTP API, and handles graceful shutdown.
 func Run() error {
-	settings, err := config.Load()
+	get, err := config.Environment()
+	if err != nil {
+		return fmt.Errorf("load server configuration: %w", err)
+	}
+	settings, err := get.Server()
 	if err != nil {
 		return fmt.Errorf("load server configuration: %w", err)
 	}
@@ -46,21 +50,19 @@ func Run() error {
 		serveError <- server.ListenAndServe()
 	}()
 
+	var serveErr error
 	select {
-	case err := <-serveError:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
-		return fmt.Errorf("serve HTTP API: %w", err)
+	case serveErr = <-serveError:
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {
 			return fmt.Errorf("shut down HTTP API: %w", err)
 		}
-		if err := <-serveError; !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("serve HTTP API: %w", err)
-		}
-		return nil
+		serveErr = <-serveError
 	}
+	if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+		return fmt.Errorf("serve HTTP API: %w", serveErr)
+	}
+	return nil
 }

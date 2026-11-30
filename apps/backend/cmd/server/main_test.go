@@ -33,6 +33,7 @@ func TestServerHealth(t *testing.T) {
 		t.Fatal("release local port")
 	}
 	command := exec.Command(executable)
+	command.Dir = t.TempDir()
 	for _, entry := range command.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
 		if !strings.EqualFold(name, "PORT") && !strings.EqualFold(name, "GIN_MODE") {

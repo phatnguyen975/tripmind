@@ -37,12 +37,12 @@ The following documents describe the shared product and technical foundations:
 
 ## Instruction Scope
 
-The following entries provide instructions for their respective project scopes:
+Use this file for repository-wide rules. Read the relevant README for scope ownership and commands.
 
-- `web/` — browser application and component tests: [Scope Instructions](web/AGENTS.md).
-- `backend/` — Go API, evaluation CLI and database integration tests: [Scope Instructions](backend/AGENTS.md).
-- `docs/contracts/` — consumer-facing OpenAPI source: [Scope Instructions](docs/contracts/AGENTS.md).
-- `tests/` — repository-level contract, API collection and browser tests: [Scope Instructions](tests/AGENTS.md).
+- [Web Application](apps/web/README.md) — React setup, checks and browser tests.
+- [Backend Application](apps/backend/README.md) — Go server, database migrations and backend tests.
+- [Planning Data Operations](data/README.md) — release inputs, media publication, validation and seed or sync commands.
+- [API Contracts](docs/contracts/README.md) — OpenAPI source, contract checks and API testing.
 
 ## Operating Guardrails
 
