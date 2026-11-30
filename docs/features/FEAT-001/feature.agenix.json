@@ -39,11 +39,11 @@
   "references": [
     {
       "target": "docs/features/FEAT-001/spec.md",
-      "revision": "6828a5c0024e32981d8dc7c35d16f3cdb53c151f"
+      "revision": "19c2ccd4ac671ea73c5193b07025055d2b1b2714"
     },
     {
       "target": "docs/features/FEAT-001/api-contract.md",
-      "revision": "254e343f1e7c7ed3e45c989b1adf60e474dd52e3"
+      "revision": "19c2ccd4ac671ea73c5193b07025055d2b1b2714"
     },
     {
       "target": "docs/contracts/README.md",
@@ -51,11 +51,15 @@
     },
     {
       "target": "docs/contracts/openapi.yaml",
-      "revision": "254e343f1e7c7ed3e45c989b1adf60e474dd52e3"
+      "revision": "19c2ccd4ac671ea73c5193b07025055d2b1b2714"
     },
     {
       "target": "docs/features/FEAT-001/data-impact.md",
-      "revision": "965de782abf8321a7f30ed408a31a706f7990b31"
+      "revision": "b1e675266232e3b2a7c3b00458effbe7cfc208d6"
+    },
+    {
+      "target": "docs/blueprint/database-design.md",
+      "revision": "19c2ccd4ac671ea73c5193b07025055d2b1b2714"
     }
   ]
 }
