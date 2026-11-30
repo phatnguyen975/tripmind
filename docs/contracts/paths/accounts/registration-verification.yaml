@@ -10,7 +10,7 @@ post:
 
     ### Completion and retry
 
-    An accepted verification consumes the code and signs the member in. A replay or expired code issues no session. A wrong guess against a usable challenge counts toward the account limit of five failed attempts across codes issued in the trailing 30 minutes. Use the resend operation for a new code. After an uncertain success, resume the session if available or use the established sign-in method.
+    An accepted verification consumes the code and signs the member in. A replay, expired code or expired registration issues no session. Start a new registration after the 24-hour registration deadline. A wrong guess against a usable challenge counts toward the account limit of five failed attempts across codes issued in the trailing 30 minutes. Use the resend operation for a new code. After an uncertain success, resume the session if available or use the established sign-in method.
   security: []
   parameters:
     - name: Origin

@@ -10,7 +10,7 @@ post:
 
     ### Limits and retries
 
-    Codes expire after 10 minutes. Issuances are at least 60 seconds apart and at most four in the trailing 30 minutes. Failed attempts remain subject to the same account budget after resend. This action is not safe to retry automatically. On `429` use `Retry-After` before enabling resend again.
+    Codes expire after 10 minutes or at the registration deadline, whichever comes first. Resend preserves the 24-hour registration deadline. Start a new registration when that deadline passes. Issuances are at least 60 seconds apart and at most four in the trailing 30 minutes. Failed attempts remain subject to the same account budget after resend. This action is not safe to retry automatically. On `429` use `Retry-After` before enabling resend again.
   security: []
   requestBody:
     required: true

@@ -2,7 +2,7 @@
 
 > **Status:** Approved  
 > **Owner:** TripMind  
-> **Revision:** 1  
+> **Revision:** 2  
 > **Last Updated:** 2026-12-01
 
 ## Scope and Baseline
@@ -38,7 +38,7 @@ See [Accounts and Authentication](../../blueprint/database-design.md#accounts-an
 | D-02 · Google Popup Attempts | Add `google_sign_in_attempts` keyed by the digest of `attemptRef`, with nonce binding, issuance and expiry timestamps, and a nullable consumption timestamp. Use the existing identity row to reserve a Google subject when OTP is pending.        | After provider proof validation, atomically consume the live attempt and record its local outcome. Only one exchange succeeds under concurrency. Keep the provider token transient. Use short-lived purpose-bound continuation proof and recheck account, identity and eligibility for every follow-up. For verification or linking, bind it to the applicable pending generation or authorized target account. A fresh popup can renew proof for the same pending Google identity. Purge attempts after their expiry.   |
 | D-03 · Password Recovery     | Add `member_password_recovery_challenges` keyed by token digest, with `account_id`, issuance and expiry timestamps, and nullable consumption and revocation timestamps. Index by account for invalidation, and support expiry-based cleanup.       | Links expire 30 minutes after issuance. Recheck active Member status, local password eligibility and token state under lock. Update the Argon2id verifier, consume the presented link, revoke remaining links and refresh grants, and increment `auth_version` in one transaction. Only one concurrent completion succeeds. Invalid replacement passwords leave an otherwise valid link usable.                                                                                                                          |
 
-The stakeholder confirmed the three directions on 2026-12-01. Table names and the pending-registration timestamp describe the proposed implementation model. D-01 changes the approved registration contract for an expired pending record. Before dependent implementation, reconcile the behavior and registration contract through their owning workflow amendment, including the retry response and the boundary between a 10-minute code lifetime and the 24-hour registration deadline. Add D-01–D-03 and recovery revocation to the shared database design through its owning amendment. This report records the impact and dependencies.
+The stakeholder confirmed the three directions on 2026-12-01. Table names and the pending-registration timestamp describe the proposed implementation model. The behavior, API and shared database design amendments are prepared for review. The approved baseline revisions above remain the provenance for this analysis. Dependent work uses the amended revisions after their review and publication. See the [registration rules](spec.md#4-business-rules), [registration endpoint](../../contracts/paths/accounts/registrations.yaml), and [database amendment](../../blueprint/database-design.md#pending-member-registration).
 
 ## Transactions and Retention
 

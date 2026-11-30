@@ -37,7 +37,7 @@ Stores the account, its access state, and its profile.
 | `activated_at`         | `timestamptz` | Yes      | —                    | Null only before activation                    | Time the account became eligible for sign-in through an established method.                        |
 | `interest_tags`        | `text[]`      | No       | Empty array          | Bounded; member-only profile data              | Private interest tags.                                                                             |
 | `matching_opted_in_at` | `timestamptz` | Yes      | —                    | Member only                                    | Current opt-in timestamp.                                                                          |
-| `auth_version`         | `bigint`      | No       | 1                    | Positive                                       | Access-token generation, advanced on suspension.                                                   |
+| `auth_version`         | `bigint`      | No       | 1                    | Positive                                       | Access-token generation, advanced on suspension and password recovery.                             |
 | `created_at`           | `timestamptz` | No       | —                    | —                                              | Account creation time.                                                                             |
 | `search_document`      | `tsvector`    | No       | Write trigger        | —                                              | Administrator search representation.                                                               |
 
@@ -47,6 +47,8 @@ Stores the account, its access state, and its profile.
 | Member sign-in method  | An activated member must retain a local password verifier or at least one linked provider identity. The backend enforces this across tables in the same transaction as account creation or a change to sign-in methods.      |
 
 #### `account_identities`
+
+An identity linked to a pending member reserves its provider subject. Access requires account activation. A registration restart can release or replace this provisional link under the account lock.
 
 Links a verified external sign-in identity to one member account.
 
@@ -83,12 +85,12 @@ Records completion of initial administrator setup.
 
 Owns one refresh family per sign-in.
 
-| Column       | Type          | Nullable | Default / Generation | Constraint / Rule | Meaning                                             |
-| ------------ | ------------- | -------- | -------------------- | ----------------- | --------------------------------------------------- |
-| `id`         | `uuid`        | No       | —                    | PK                | Refresh family identity.                            |
-| `account_id` | `uuid`        | No       | —                    | FK to `accounts`  | Account that owns the grant.                        |
-| `expires_at` | `timestamptz` | No       | —                    | —                 | Family lifetime limit.                              |
-| `revoked_at` | `timestamptz` | Yes      | —                    | —                 | Revocation time after logout, suspension, or reuse. |
+| Column       | Type          | Nullable | Default / Generation | Constraint / Rule | Meaning                                                                |
+| ------------ | ------------- | -------- | -------------------- | ----------------- | ---------------------------------------------------------------------- |
+| `id`         | `uuid`        | No       | —                    | PK                | Refresh family identity.                                               |
+| `account_id` | `uuid`        | No       | —                    | FK to `accounts`  | Account that owns the grant.                                           |
+| `expires_at` | `timestamptz` | No       | —                    | —                 | Family lifetime limit.                                                 |
+| `revoked_at` | `timestamptz` | Yes      | —                    | —                 | Revocation time after logout, suspension, reuse, or password recovery. |
 
 #### `refresh_tokens`
 
@@ -129,6 +131,39 @@ Stores email verification challenges for pending members.
 Collect the required display name when creating the pending member. Set the email member's password in the activation transaction after verifying the code. Provider fallback also requires proof of the linked provider identity in the same registration flow.
 
 Keep the digest key outside the database and purge expired or closed challenges according to the credential retention policy.
+
+#### Pending Member Registration
+
+| Column                             | Type          | Nullable | Default / Generation                          | Meaning                                                                               |
+| ---------------------------------- | ------------- | -------- | --------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `accounts.registration_started_at` | `timestamptz` | Yes      | Set on pending member registration or restart | Start and generation of the current 24-hour registration window. Clear on activation. |
+
+Bind the signed registration reference to the account, generation and deadline. Store the reference in browser session storage. Serialize restart, resend and activation through the account row. Restart applies to expired pending members only. It invalidates prior proof, closes previous challenges and preserves recent throttle history. Index challenge history by `(account_id, created_at)` and retain it through the 30-minute limits window. OTP validity ends at the earlier of its 10-minute expiry and the registration deadline.
+
+#### `google_sign_in_attempts`
+
+| Column           | Type          | Nullable | Constraint / Rule                   | Meaning                            |
+| ---------------- | ------------- | -------- | ----------------------------------- | ---------------------------------- |
+| `attempt_digest` | `bytea`       | No       | PK                                  | Digest of the popup reference.     |
+| `nonce_digest`   | `bytea`       | No       | Matches the verified provider nonce | Binds Google proof to the attempt. |
+| `created_at`     | `timestamptz` | No       | Set on issuance                     | Attempt start.                     |
+| `expires_at`     | `timestamptz` | No       | Later than `created_at`             | Exclusive exchange deadline.       |
+| `consumed_at`    | `timestamptz` | Yes      | Set once by successful exchange     | Prevents replay across instances.  |
+
+Consume the attempt atomically with any local exchange writes. Index expiry for cleanup. Keep provider credentials transient and bind any continuation to its purpose and intended account or registration generation where applicable.
+
+#### `member_password_recovery_challenges`
+
+| Column         | Type          | Nullable | Constraint / Rule                     | Meaning                        |
+| -------------- | ------------- | -------- | ------------------------------------- | ------------------------------ |
+| `token_digest` | `bytea`       | No       | PK                                    | Digest of the recovery token.  |
+| `account_id`   | `uuid`        | No       | FK to `accounts`                      | Member eligible for recovery.  |
+| `created_at`   | `timestamptz` | No       | Set on issuance                       | Link issuance time.            |
+| `expires_at`   | `timestamptz` | No       | 30 minutes after issuance             | Exclusive recovery deadline.   |
+| `consumed_at`  | `timestamptz` | Yes      | Mutually exclusive with `revoked_at`  | Successful reset time.         |
+| `revoked_at`   | `timestamptz` | Yes      | Mutually exclusive with `consumed_at` | Time the link was invalidated. |
+
+Index recovery challenges by account for invalidation and by expiry for cleanup. Index refresh grants by account for account-wide revocation. Under the account lock, recheck active Member status, existing password and link validity. Consume the link, replace the password verifier, revoke remaining links and refresh grants, and increment `auth_version` in one transaction. A failed input validation leaves a live link usable. Retain terminal credential data only for the applicable rejection or retention window.
 
 #### `business_invitations`
 

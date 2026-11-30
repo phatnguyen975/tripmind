@@ -17,7 +17,7 @@ post:
 
     Only `signedIn` issues a session. Open a new popup after an expired or uncertain exchange.
 
-    A new popup proving the same Google identity may recover a pending Google registration and issue fresh continuation proof. An existing usable OTP stays current unless the member asks for a resend.
+    A fresh popup can restart an expired pending registration after 24 hours using current Google proof and first-registration address checks. A restart invalidates prior registration and verification proof. A new popup proving the same Google identity may recover a pending Google registration and issue fresh continuation proof. An existing usable OTP stays current unless the member asks for a resend.
   security: []
   parameters:
     - name: Origin

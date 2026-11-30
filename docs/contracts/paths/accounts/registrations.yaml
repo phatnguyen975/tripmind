@@ -10,7 +10,7 @@ post:
 
     ### Repeated submissions
 
-    An address that already belongs to an account returns the same generic conflict across roles, states and sign-in methods. A pending registrant already holding the reference can use resend. A repeat never replaces the code or the account credentials.
+    Active accounts, suspended accounts and live pending registrations return the same generic conflict. A registrant with a current reference can use resend. After 24 hours, a valid submission for an expired pending member returns `202` and starts a new attempt. The prior reference and codes become unusable.
   security: []
   requestBody:
     required: true

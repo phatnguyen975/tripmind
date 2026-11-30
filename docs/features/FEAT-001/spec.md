@@ -2,8 +2,8 @@
 
 > **Status:** Approved  
 > **Owner:** TripMind  
-> **Revision:** 1  
-> **Last Updated:** 2026-11-30
+> **Revision:** 2  
+> **Last Updated:** 2026-12-01
 
 ## 1. Context
 
@@ -55,11 +55,11 @@ Section 9 covers delivery interruption, retry and expiry, conflicting identities
   _(Source — feature record, stakeholder registration decision, Database Design under Accounts and Sign-In and Profile Rules.)_
 - **BR-002 (Password acceptance):** A new TripMind member password MUST contain at least eight characters, including at least one uppercase letter, one lowercase letter, one digit and one special character. Apply this policy when registering or setting a replacement password.
   _(Source — stakeholder password and recovery decisions.)_
-- **BR-003 (Activation challenge):** An activation code MUST be bound to its pending account and contact address, usable once, and valid for 10 minutes from issuance. An account MUST wait at least 60 seconds between code issuances. Over the trailing 30 minutes, the account may receive at most four issuances (initial code plus up to three resends while the initial issuance is in the window) and make at most five failed code submissions. Count failures across challenges issued in that window so that resending cannot reset the budget. An accepted resend replaces the preceding code. At the expiration instant the code is invalid.
+- **BR-003 (Activation challenge):** A pending member registration expires 24 hours after it starts. A valid fresh submission for an expired pending registration MUST start a new attempt and invalidate its previous references, codes and provisional Google proof. Resend preserves the registration deadline. An activation code MUST be bound to its pending account and contact address, usable once, and valid for 10 minutes from issuance. An account MUST wait at least 60 seconds between code issuances. Over the trailing 30 minutes, the account may receive at most four issuances (initial code plus up to three resends while the initial issuance is in the window) and make at most five failed code submissions. Count failures across challenges issued in that window so that resending cannot reset the budget. An accepted resend replaces the preceding code. Verification and resend require a current registration reference. At either expiration instant the code is invalid.
   _(Source — System Design under Access and Caching, Database Design under Member Activation Challenges, and the stakeholder's delegation of numerical limits.)_
 - **BR-004 (Google identity):** TripMind MUST resolve a returning Google identity by its verified, stable provider identity. Email alone MUST NOT authorize account linking. Linking requires authentication to the existing eligible member account and proof of the Google identity. Each Google identity belongs to at most one member, and a member has at most one Google identity.
   _(Source — Database Design under Account Identities and Sign-In and Profile Rules.)_
-- **BR-005 (Password recovery):** Self-service email recovery applies only to active members with an existing TripMind password. A recovery link MUST expire at its configured deadline, be specific to its account and purpose, and be usable once. The backend MUST recheck eligibility when the link is used. Successful recovery MUST invalidate outstanding recovery links and existing TripMind sessions for the account and require a fresh sign-in.
+- **BR-005 (Password recovery):** Self-service email recovery applies only to active members with an existing TripMind password. A recovery link MUST expire 30 minutes after issuance, be specific to its account and purpose, and be usable once. The backend MUST recheck eligibility when the link is used. Successful recovery MUST invalidate outstanding recovery links and existing TripMind sessions for the account and require a fresh sign-in.
   _(Source — stakeholder recovery decision.)_
 - **BR-006 (Access and ownership):** Protected operations MUST use the authenticated account's current eligibility, assigned role and applicable resource authority. Only an active member acting as the owner may read or change private interest tags through the member profile. Pending or suspended accounts MUST be denied protected access. Role and owner assertions supplied by the caller MUST NOT confer authority.
   _(Source — PRD FR-01 and FR-20 and Accounts and Access domain.)_
@@ -68,10 +68,10 @@ Section 9 covers delivery interruption, retry and expiry, conflicting identities
 
 ## 5. Functional Requirements
 
-- **FR-001 (Register by email):** The backend MUST require a nonblank name, a valid email address and a password satisfying BR-002. When it accepts registration for a fresh address, it MUST create a pending member and initiate email delivery of the first code. The backend MUST establish the password only as part of successful activation. If the password is no longer available in the registration flow, the member MUST provide a valid password again to complete activation. _(Source — BR-001, BR-002, and Database Design under Member Activation Challenges.)_
+- **FR-001 (Register by email):** The backend MUST require a nonblank name, a valid email address and a password satisfying BR-002. When it accepts registration for a fresh address or an expired pending registration, it MUST establish a current pending registration and initiate email delivery of the first code. The backend MUST establish the password only as part of successful activation. If the password is no longer available in the registration flow, the member MUST provide a valid password again to complete activation. _(Source — BR-001, BR-002, and Database Design under Member Activation Challenges.)_
 - **FR-002 (Verify or resend):** TripMind MUST accept verification and resend for a pending member according to BR-003. It MUST persist the failure count for incorrect guesses against a usable challenge, explain when verification is unavailable or a retry is allowed, and keep the account pending if delivery fails. If the member did not receive the email, the flow MUST support a resend when the cooldown and issuance limit permit it. _(Source — BR-003 and Accounts and Access domain.)_
 - **FR-003 (Activate and continue):** When all verification and sign-in proof for the registration method are present, TripMind MUST activate the pending member and consume the code atomically, then automatically sign the member in. Failed, expired or replayed verification MUST grant no session. _(Source — stakeholder sign-in decision, BR-003, and System Design under Access and Caching.)_
-- **FR-004 (Establish Google access):** The backend MUST reject unverified Google identity responses. For a new verified Google identity, it MUST collect a contact address if Google does not supply one. If the provider establishes current control of a fresh contact address, TripMind MUST establish the member and identity together and sign the member in. Otherwise a fresh address MUST go through the pending activation flow with both a valid email code and proof of the same Google identity before access. For an address already held by an account, apply BR-004. Initialize the avatar from a valid Google picture on first provisioning when available, otherwise use the default. Returning sign-ins MUST preserve the TripMind contact address and current avatar. _(Source — BR-001, BR-004, and Database Design under Sign-In and Profile Rules.)_
+- **FR-004 (Establish Google access):** The backend MUST reject unverified Google identity responses. For a new verified Google identity, it MUST collect a contact address if Google does not supply one. If the provider establishes current control of a fresh contact address, TripMind MUST establish the member and identity together and sign the member in. Otherwise a fresh address MUST go through the pending activation flow with both a valid email code and proof of the same Google identity before access. For an address already held by an account, apply BR-004 unless an expired pending member registration can restart under BR-003. A Google restart requires fresh provider proof and the same address-control checks as first registration. Initialize the avatar from a valid Google picture on first provisioning when available, otherwise use the default. Returning sign-ins MUST preserve the TripMind contact address and current avatar. _(Source — BR-001, BR-004, and Database Design under Sign-In and Profile Rules.)_
 - **FR-005 (Sign in):** The backend MUST issue a TripMind session to an eligible account after successful authentication through its established email/password or linked Google sign-in method, subject to the roles supported by that method. It MUST refuse a session when credentials or current eligibility fail. _(Source — BR-004, BR-006, and Token Lifecycle ADR.)_
 - **FR-006 (Renew and sign out):** TripMind MUST honor the application session lifecycle in the Token Lifecycle ADR, including renewal rotation, family revocation on reuse, browser sign-out and return to sign-in when renewal cannot recover a lost successor. _(Source — Token Lifecycle ADR.)_
 - **FR-007 (Request recovery):** TripMind MUST accept a password recovery request by email address, present the same public acknowledgement for eligible and ineligible addresses, and initiate link delivery only for accounts eligible under BR-005. A failed email delivery MUST leave credentials and sessions unchanged and allow the member to request another link under the applicable abuse limits. _(Source — BR-005 and Security and Operations Conventions.)_
@@ -86,17 +86,18 @@ Section 9 covers delivery interruption, retry and expiry, conflicting identities
 
 `Pending activation` requires proof before access. `Active` permits sign-in using an established method. `Suspended` retains the account but blocks access. FEAT-010 owns entering and leaving suspension.
 
-| From State                      | Event                           | Guard                                           | Outcome                       | Observable Effect                                                                                                 |
-| ------------------------------- | ------------------------------- | ----------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| No account                      | Email registration              | Valid form and unused canonical address         | Accepted → Pending activation | Verification email is initiated. No session is issued.                                                            |
-| No account                      | First verified Google sign-in   | Fresh contact address with proven control       | Accepted → Active             | A member signs in with the linked identity.                                                                       |
-| No account                      | First verified Google sign-in   | Fresh contact address requires proof            | Accepted → Pending activation | The email challenge starts. No session is issued.                                                                 |
-| Pending activation              | Submit verification             | Current valid code and required sign-in proof   | Accepted → Active             | Automatic sign-in follows activation.                                                                             |
-| Pending activation              | Submit verification             | Incorrect current usable code                   | Rejected → Pending activation | The attempt counts toward BR-003. No session is issued.                                                           |
-| Pending activation              | Submit verification             | Other verification guard fails                  | Rejected → Pending activation | No session is issued. The user may correct or retry when allowed.                                                 |
-| Existing account                | Attempt to register again       | Canonical address already belongs to an account | Rejected → Existing state     | No duplicate or credential replacement. Pending email registration may use verification resend subject to BR-003. |
-| Pending activation or Suspended | Sign in or use protected access | Account is ineligible                           | Rejected → Existing state     | No new session or protected resource access.                                                                      |
-| Active                          | Complete password recovery      | BR-005 and password validation pass             | Accepted → Active             | Replacement password takes effect and old sessions are revoked.                                                   |
+| From State                      | Event                           | Guard                                                         | Outcome                       | Observable Effect                                                                                                 |
+| ------------------------------- | ------------------------------- | ------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| No account                      | Email registration              | Valid form and unused canonical address                       | Accepted → Pending activation | Verification email is initiated. No session is issued.                                                            |
+| No account                      | First verified Google sign-in   | Fresh contact address with proven control                     | Accepted → Active             | A member signs in with the linked identity.                                                                       |
+| No account                      | First verified Google sign-in   | Fresh contact address requires proof                          | Accepted → Pending activation | The email challenge starts. No session is issued.                                                                 |
+| Pending activation              | Submit verification             | Current valid code and required sign-in proof                 | Accepted → Active             | Automatic sign-in follows activation.                                                                             |
+| Pending activation              | Submit verification             | Incorrect current usable code                                 | Rejected → Pending activation | The attempt counts toward BR-003. No session is issued.                                                           |
+| Pending activation              | Submit verification             | Other verification guard fails                                | Rejected → Pending activation | No session is issued. The user may correct or retry when allowed.                                                 |
+| Expired pending registration    | Restart registration            | Valid submission and member still pending                     | Accepted                      | Begin a fresh attempt and invalidate prior proof.                                                                 |
+| Existing account                | Attempt to register again       | Account is active or suspended, or registration is still live | Rejected → Existing state     | No duplicate or credential replacement. Pending email registration may use verification resend subject to BR-003. |
+| Pending activation or Suspended | Sign in or use protected access | Account is ineligible                                         | Rejected → Existing state     | No new session or protected resource access.                                                                      |
+| Active                          | Complete password recovery      | BR-005 and password validation pass                           | Accepted → Active             | Replacement password takes effect and old sessions are revoked.                                                   |
 
 ### Verification and recovery proof
 
@@ -309,6 +310,20 @@ Feature: Member Accounts and Access
       When two resend requests arrive concurrently
       Then only one replacement code is issued and only that code can activate the account
 
+    @AC-041
+    Scenario: Restart an expired pending registration
+      Given an unactivated member registration started exactly 24 hours ago
+      When the user submits a valid registration for the same email
+      Then TripMind starts a fresh pending attempt and initiates a new code
+      And the old reference cannot verify or resend
+      And no session is issued before verification
+
+    @AC-042
+    Scenario: Resend preserves the registration deadline
+      Given the pending registration has one minute left and resend is allowed
+      When the user resends and submits the new code at the registration deadline
+      Then verification is denied and the user can start a new registration
+
     @AC-040
     Scenario: Verify after the failed-attempt window clears
       Given the earlier challenges with five failed attempts were issued over 30 minutes ago
@@ -416,7 +431,7 @@ Feature: Member Accounts and Access
       Examples:
         | condition                               |
         | the link was altered before submission  |
-        | the configured expiry has been reached  |
+        | 30 minutes have elapsed since issuance  |
         | the link has already been used          |
         | the member is now suspended             |
         | a different link has completed recovery |
@@ -514,6 +529,7 @@ Feature: Member Accounts and Access
 | AC-004–AC-006         | FR-005, FR-006                                 | Sign-in, renewal, sign-out, replay denial and return to sign-in after lost renewal.                                   |
 | AC-007–AC-010         | BR-001, BR-002, FR-001                         | Required fields and password rules enforced, unique ownership preserved and privilege escalation denied.              |
 | AC-011–AC-018, AC-040 | BR-003, FR-002, FR-003                         | Resend invalidation, issuance and failure limits, window recovery, expiry, replay, concurrency and delivery recovery. |
+| AC-041, AC-042        | BR-003, FR-001, FR-002, FR-003                 | Expired pending registrations can restart, and resend preserves the registration deadline.                            |
 | AC-019–AC-026         | BR-001, BR-004, BR-006, FR-003, FR-004, FR-005 | Google provisioning, fallback proof, secure linking, returning sign-in and invalid or competing identity decisions.   |
 | AC-027–AC-032         | BR-002, BR-005, FR-007, FR-008                 | Private recovery requests, password replacement, revocation, failure and concurrency guards.                          |
 | AC-033–AC-035         | BR-006, FR-009, FR-010                         | Own interests persist, invalid updates preserve data, and unauthorized API requests return problem details.           |

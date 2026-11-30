@@ -29,7 +29,7 @@ properties:
       - queued
   expiresAt:
     type: string
-    description: Exclusive expiration instant for the current code.
+    description: Exclusive deadline for the code, capped by the 24-hour registration deadline.
     format: date-time
     examples:
       - "2030-01-01T00:10:00Z"

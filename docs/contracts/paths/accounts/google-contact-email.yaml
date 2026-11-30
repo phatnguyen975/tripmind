@@ -3,7 +3,7 @@ post:
   tags:
     - Accounts
   summary: Supply a contact email for Google registration
-  description: A fresh address starts pending email verification. If the address belongs to an eligible existing member, return the linking continuation and require sign-in to that account. A valid repeat may resume pending verification without issuing a second code. Use resend to replace the code.
+  description: A fresh address or an eligible expired pending registration starts pending email verification. Restart invalidates prior registration proof. If the address belongs to an eligible existing member, return the linking continuation and require sign-in to that account. A valid repeat may resume pending verification without issuing a second code. Use resend to replace the code.
   security: []
   parameters:
     - name: Origin
