@@ -36,6 +36,103 @@
       "responsibility": "NFR-04. Verify member email activation, expiry and replay, sign-in, role boundaries, ownership and profile privacy. Check the common API contract for authorization, RFC 9457 errors, pagination and invalid filters."
     }
   ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver the React web application and Go backend as independently verifiable tracks coordinated by the pinned FEAT-001 OpenAPI contract. The web maintainer owns account journeys, Google popup coordination, and browser session handling, verified with component and browser checks using contract-aligned responses. The backend maintainer owns HTTP behavior, access decisions, PostgreSQL migrations and transactions, provider adapters, and initial administrator setup, verified with HTTP contract checks and isolated PostgreSQL tests using controlled provider evidence where applicable. Engineering integrates both tracks through the browser, API, and PostgreSQL, including access denial, session revocation, accessibility, and layout. Operations verifies provider delivery on the release candidate in an authorized isolated environment.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-001/spec.md#nfr-003-real-boundary-acceptance-before-exposure",
+        "revision": "19c2ccd4ac671ea73c5193b07025055d2b1b2714"
+      }
+    ],
+    "exposure-boundary": "Confine unfinished behavior to isolated development, CI, or authorized release verification. Before public exposure, verify the applicable member journeys with synthetic accounts, authorized initial administrator setup, real first and returning Google sign-in, and external activation, resend, and recovery email delivery. Exercise OTP fallback with controlled provider evidence if a real test identity cannot produce that condition. Record the deployed candidate and outcomes and obtain separate release authorization."
+  },
+  "tickets": [
+    {
+      "id": "FEAT-001-T01",
+      "native-ref": {
+        "number": 10,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/10"
+      }
+    },
+    {
+      "id": "FEAT-001-T02",
+      "native-ref": {
+        "number": 11,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/11"
+      }
+    },
+    {
+      "id": "FEAT-001-T03",
+      "native-ref": {
+        "number": 12,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/12"
+      }
+    },
+    {
+      "id": "FEAT-001-T04",
+      "native-ref": {
+        "number": 13,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/13"
+      }
+    },
+    {
+      "id": "FEAT-001-T05",
+      "native-ref": {
+        "number": 14,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/14"
+      }
+    },
+    {
+      "id": "FEAT-001-T06",
+      "native-ref": {
+        "number": 15,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/15"
+      }
+    },
+    {
+      "id": "FEAT-001-T07",
+      "native-ref": {
+        "number": 16,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/16"
+      }
+    },
+    {
+      "id": "FEAT-001-T08",
+      "native-ref": {
+        "number": 17,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/17"
+      }
+    },
+    {
+      "id": "FEAT-001-T09",
+      "native-ref": {
+        "number": 18,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/18"
+      }
+    },
+    {
+      "id": "FEAT-001-T10",
+      "native-ref": {
+        "number": 19,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/19"
+      }
+    },
+    {
+      "id": "FEAT-001-T11",
+      "native-ref": {
+        "number": 20,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/20"
+      }
+    },
+    {
+      "id": "FEAT-001-T12",
+      "native-ref": {
+        "number": 21,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/21"
+      }
+    }
+  ],
   "references": [
     {
       "target": "docs/features/FEAT-001/spec.md",
