@@ -1,0 +1,169 @@
+post:
+  operationId: signInWithPassword
+  tags:
+    - Accounts
+  summary: Sign in with email and password
+  description: The browser includes credentials so it can accept the refresh cookie. A failed sign-in returns generic feedback for unknown accounts, ineligible accounts and invalid credentials. Retry only after user input or after the indicated throttle interval.
+  security: []
+  parameters:
+    - name: Origin
+      in: header
+      required: true
+      description: Browser-supplied origin of the configured TripMind web application. Requests from absent, opaque or unconfigured origins are rejected.
+      schema:
+        type: string
+      example: https://app.example.test
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - email
+            - password
+          properties:
+            email:
+              type: string
+              description: Contact email address.
+              format: email
+              maxLength: 254
+              examples:
+                - linh@example.test
+            password:
+              type: string
+              description: Existing password. The new-password policy applies only when setting a password.
+              minLength: 1
+              maxLength: 8192
+              writeOnly: true
+              examples:
+                - Example1!
+        example:
+          email: linh@example.test
+          password: Example1!
+    description: Established email and password.
+  responses:
+    "200":
+      description: Signed in. The browser stores the refresh cookie.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+        Set-Cookie:
+          $ref: ../../components/headers/accounts/session-cookie.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/accounts/session.yaml
+          example:
+            outcome: signedIn
+            accessToken: example-access-token
+            expiresIn: 600
+            account:
+              id: 94de09ab-2aa6-470e-a95b-b085983c7ff2
+              role: member
+              displayName: Linh
+              avatarUrl: null
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      description: Sign-in could not be completed
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:sign-in-rejected
+            title: Sign-in could not be completed
+            status: 401
+            detail: Check your credentials or use password recovery if available.
+    "403":
+      description: Browser origin is not allowed
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:origin-not-allowed
+            title: Browser origin is not allowed
+            status: 403
+            detail: Open TripMind from its official web address and retry.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        Sign-in fields are invalid
+
+        For request shape or field validation, `invalid-input` lists all independently detectable input errors. This includes missing fields, wrong types, unsupported values and failed field constraints. A well-formed credential that fails verification uses the operation's generic rejection and carries no field errors.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            invalidFields:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /email
+                    code: invalid
+                    message: Enter a valid email address.
+                  - pointer: /password
+                    code: invalid
+                    message: Enter a valid password.
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+delete:
+  operationId: signOut
+  tags:
+    - Accounts
+  summary: End the current browser session
+  description: Revoke the refresh family identified by the scoped cookie and clear the cookie. The client clears its access token from memory. Repeating sign-out, including with an absent or expired cookie, returns `204`. Send credentials from the trusted web origin.
+  security:
+    - refreshCookie: []
+    - {}
+  parameters:
+    - name: Origin
+      in: header
+      required: true
+      description: Browser-supplied origin of the configured TripMind web application. Requests from absent, opaque or unconfigured origins are rejected.
+      schema:
+        type: string
+      example: https://app.example.test
+  responses:
+    "204":
+      description: Session ended or already absent.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+        Set-Cookie:
+          $ref: ../../components/headers/accounts/session-cookie.yaml
+    "403":
+      description: Browser origin is not allowed
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:origin-not-allowed
+            title: Browser origin is not allowed
+            status: 403
+            detail: Open TripMind from its official web address and retry.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

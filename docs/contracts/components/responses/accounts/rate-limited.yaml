@@ -1,0 +1,15 @@
+description: Try again later
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+  Retry-After:
+    $ref: ../../headers/accounts/retry-after.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:rate-limited
+      title: Try again later
+      status: 429
+      detail: Wait before trying again.

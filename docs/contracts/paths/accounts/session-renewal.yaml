@@ -1,0 +1,76 @@
+post:
+  operationId: renewSession
+  tags:
+    - Accounts
+  summary: Renew a browser session
+  description: |-
+    ### Browser coordination
+
+    Send credentials from the trusted web origin. Serialize renewal across tabs. On success replace the in-memory access token and let the browser apply the rotated cookie.
+
+    ### Failure and replay
+
+    Renewal consumes the presented credential. Reusing a consumed credential revokes its family. Do not automatically replay a request whose response was lost. If the successor cannot be recovered, return to sign-in.
+  security:
+    - refreshCookie: []
+  parameters:
+    - name: Origin
+      in: header
+      required: true
+      description: Browser-supplied origin of the configured TripMind web application. Requests from absent, opaque or unconfigured origins are rejected.
+      schema:
+        type: string
+      example: https://app.example.test
+  responses:
+    "200":
+      description: Session renewed.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+        Set-Cookie:
+          $ref: ../../components/headers/accounts/session-cookie.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/accounts/session.yaml
+          example:
+            outcome: signedIn
+            accessToken: example-access-token
+            expiresIn: 600
+            account:
+              id: 94de09ab-2aa6-470e-a95b-b085983c7ff2
+              role: member
+              displayName: Linh
+              avatarUrl: null
+    "401":
+      description: Sign in again
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:renewal-rejected
+            title: Sign in again
+            status: 401
+            detail: Your session could not be renewed. Sign in again.
+    "403":
+      description: Browser origin is not allowed
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:origin-not-allowed
+            title: Browser origin is not allowed
+            status: 403
+            detail: Open TripMind from its official web address and retry.
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

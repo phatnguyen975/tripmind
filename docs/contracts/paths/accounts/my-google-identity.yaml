@@ -1,0 +1,126 @@
+put:
+  operationId: linkMyGoogleIdentity
+  tags:
+    - Accounts
+  summary: Link Google to the signed-in member
+  description: |-
+    ### Preconditions
+
+    The current Member session must authenticate the account selected by the Google continuation. The continuation must prove the Google identity and be valid for linking. Keep the current TripMind session after linking.
+
+    ### Repeated requests
+
+    An identical request for an identity already linked to the same account succeeds while the proof remains valid. Conflicting links are rejected and preserve the existing ownership. If the continuation has expired, restart Google sign-in.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - continuationToken
+          properties:
+            continuationToken:
+              type: string
+              description: Short-lived Google continuation credential, bound to the verified Google identity and the current purpose.
+              minLength: 1
+              maxLength: 8192
+              writeOnly: true
+              examples:
+                - example-google-link-proof
+        example:
+          continuationToken: example-google-link-proof
+    description: Google continuation proof for this account link.
+  responses:
+    "204":
+      description: Google identity linked.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      description: A valid access credential is required
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-access-token
+            title: A valid access credential is required
+            status: 401
+            detail: Sign in again to continue.
+    "403":
+      description: Account is not eligible for this operation
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:access-denied
+            title: Account is not eligible for this operation
+            status: 403
+            detail: Your account cannot perform this action.
+    "409":
+      description: Google identity cannot be linked to this account
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:identity-link-conflict
+            title: Google identity cannot be linked to this account
+            status: 409
+            detail: This Google identity cannot be linked to the signed-in account.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        Google link proof is invalid
+
+        For request shape or field validation, `invalid-input` lists all independently detectable input errors. This includes missing fields, wrong types, unsupported values and failed field constraints. A well-formed credential that fails verification uses the operation's generic rejection and carries no field errors.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            rejected:
+              value:
+                type: urn:tripmind:problem:google-proof-rejected
+                title: Google link proof is invalid
+                status: 422
+                detail: Start Google sign-in again and complete the popup.
+            invalidFields:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /continuationToken
+                    code: invalid
+                    message: Start Google sign-in again to continue.
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -1,0 +1,13 @@
+description: Invalid JSON request
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:invalid-json
+      title: Invalid JSON request
+      status: 400
+      detail: Send a valid JSON request body and try again.

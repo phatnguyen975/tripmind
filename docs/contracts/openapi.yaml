@@ -9,6 +9,38 @@ servers:
 tags:
   - name: System
     description: Process-level operational endpoints.
+  - name: Accounts
+    description: Registration, sign-in, sessions, recovery and member interests.
 paths:
   /health:
     $ref: ./paths/system/health.yaml
+  /accounts/registrations:
+    $ref: ./paths/accounts/registrations.yaml
+  /accounts/registrations/verification:
+    $ref: ./paths/accounts/registration-verification.yaml
+  /accounts/registrations/resend:
+    $ref: ./paths/accounts/registration-resend.yaml
+  /accounts/password-recovery:
+    $ref: ./paths/accounts/password-recovery.yaml
+  /accounts/password-recovery/completion:
+    $ref: ./paths/accounts/password-recovery-completion.yaml
+  /accounts/session:
+    $ref: ./paths/accounts/session.yaml
+  /accounts/session/renewal:
+    $ref: ./paths/accounts/session-renewal.yaml
+  /accounts/session/google/attempts:
+    $ref: ./paths/accounts/google-attempts.yaml
+  /accounts/session/google:
+    $ref: ./paths/accounts/google-session.yaml
+  /accounts/session/google/contact-email:
+    $ref: ./paths/accounts/google-contact-email.yaml
+  /accounts/me/google-identity:
+    $ref: ./paths/accounts/my-google-identity.yaml
+  /accounts/me/interests:
+    $ref: ./paths/accounts/my-interests.yaml
+components:
+  securitySchemes:
+    accessToken:
+      $ref: ./components/security-schemes/accounts/access-token.yaml
+    refreshCookie:
+      $ref: ./components/security-schemes/accounts/refresh-cookie.yaml

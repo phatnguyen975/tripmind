@@ -1,0 +1,13 @@
+description: Unsupported request media type
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:unsupported-media-type
+      title: Unsupported request media type
+      status: 415
+      detail: Send the request as application/json.

@@ -1,0 +1,73 @@
+post:
+  operationId: prepareGoogleSignIn
+  tags:
+    - Accounts
+  summary: Prepare a Google popup attempt
+  description: Pass the returned `nonce` to Google Identity Services before opening the popup. Keep `attemptRef` in memory and send it with the ID token from the JavaScript callback. An expired or completed attempt requires a new one. Each accepted call issues a fresh attempt.
+  security: []
+  parameters:
+    - name: Origin
+      in: header
+      required: true
+      description: Browser-supplied origin of the configured TripMind web application. Requests from absent, opaque or unconfigured origins are rejected.
+      schema:
+        type: string
+      example: https://app.example.test
+  responses:
+    "201":
+      description: Google attempt created.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - attemptRef
+              - nonce
+              - expiresAt
+            properties:
+              attemptRef:
+                type: string
+                description: Opaque reference to the popup attempt.
+                minLength: 1
+                maxLength: 512
+                examples:
+                  - example-google-attempt
+              nonce:
+                type: string
+                description: Value passed as the Google ID token `nonce`.
+                minLength: 1
+                maxLength: 512
+                examples:
+                  - example-google-nonce
+              expiresAt:
+                type: string
+                description: Exclusive expiry of this attempt.
+                format: date-time
+                examples:
+                  - "2030-01-01T00:05:00Z"
+          example:
+            attemptRef: example-google-attempt
+            nonce: example-google-nonce
+            expiresAt: "2030-01-01T00:05:00Z"
+    "403":
+      description: Browser origin is not allowed
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:origin-not-allowed
+            title: Browser origin is not allowed
+            status: 403
+            detail: Open TripMind from its official web address and retry.
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

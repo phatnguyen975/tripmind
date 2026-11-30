@@ -1,0 +1,76 @@
+type: object
+additionalProperties: false
+required:
+  - outcome
+  - accessToken
+  - expiresIn
+  - account
+properties:
+  outcome:
+    type: string
+    const: signedIn
+    examples:
+      - signedIn
+  accessToken:
+    type: string
+    description: TripMind access JWT. Keep it in memory and send it as a bearer token.
+    minLength: 1
+    examples:
+      - example-access-token
+  expiresIn:
+    type: integer
+    minimum: 1
+    description: Access credential lifetime in whole seconds from issuance.
+    examples:
+      - 600
+  account:
+    type: object
+    additionalProperties: false
+    required:
+      - id
+      - role
+      - displayName
+      - avatarUrl
+    properties:
+      id:
+        type: string
+        description: Stable TripMind account identifier.
+        format: uuid
+        examples:
+          - 94de09ab-2aa6-470e-a95b-b085983c7ff2
+      role:
+        type: string
+        description: Assigned role for frontend presentation.
+        enum:
+          - member
+          - business
+          - admin
+        examples:
+          - member
+      displayName:
+        type: string
+        description: Account display name.
+        examples:
+          - Linh
+      avatarUrl:
+        type:
+          - string
+          - "null"
+        format: uri
+        description: Current profile picture URL. Null indicates the default avatar.
+        examples:
+          - null
+    examples:
+      - id: 94de09ab-2aa6-470e-a95b-b085983c7ff2
+        role: member
+        displayName: Linh
+        avatarUrl: null
+examples:
+  - outcome: signedIn
+    accessToken: example-access-token
+    expiresIn: 600
+    account:
+      id: 94de09ab-2aa6-470e-a95b-b085983c7ff2
+      role: member
+      displayName: Linh
+      avatarUrl: null

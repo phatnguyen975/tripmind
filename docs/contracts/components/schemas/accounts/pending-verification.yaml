@@ -1,0 +1,47 @@
+type: object
+additionalProperties: false
+required:
+  - outcome
+  - registrationRef
+  - delivery
+  - expiresAt
+  - resendAvailableAt
+properties:
+  outcome:
+    type: string
+    const: verificationRequired
+    examples:
+      - verificationRequired
+  registrationRef:
+    type: string
+    description: Opaque reference scoped to this pending registration. Use the latest value returned by the API. It grants neither account access nor verification.
+    minLength: 1
+    maxLength: 512
+    examples:
+      - example-registration-reference
+  delivery:
+    type: string
+    description: Dispatch acknowledgement. `queued` means TripMind accepted delivery work. `unavailable` means the user can resend when allowed.
+    enum:
+      - queued
+      - unavailable
+    examples:
+      - queued
+  expiresAt:
+    type: string
+    description: Exclusive expiration instant for the current code.
+    format: date-time
+    examples:
+      - "2030-01-01T00:10:00Z"
+  resendAvailableAt:
+    type: string
+    description: Earliest permitted resend as of the response. The server rechecks the limit on each request.
+    format: date-time
+    examples:
+      - "2030-01-01T00:01:00Z"
+examples:
+  - outcome: verificationRequired
+    registrationRef: example-registration-reference
+    delivery: queued
+    expiresAt: "2030-01-01T00:10:00Z"
+    resendAvailableAt: "2030-01-01T00:01:00Z"

@@ -1,0 +1,56 @@
+type: object
+additionalProperties: false
+required:
+  - outcome
+  - registrationRef
+  - delivery
+  - expiresAt
+  - resendAvailableAt
+  - continuationToken
+  - continuationExpiresAt
+properties:
+  outcome:
+    type: string
+    const: verificationRequired
+    examples:
+      - verificationRequired
+  registrationRef:
+    type: string
+    description: Registration reference returned by the previous response.
+    minLength: 1
+    maxLength: 512
+    examples:
+      - example-registration-reference
+  delivery:
+    type: string
+    description: Dispatch status.
+    enum:
+      - queued
+      - unavailable
+    examples:
+      - queued
+  expiresAt:
+    type: string
+    description: Exclusive expiry of the code.
+    format: date-time
+    examples:
+      - "2030-01-01T00:10:00Z"
+  resendAvailableAt:
+    type: string
+    description: Earliest permitted resend.
+    format: date-time
+    examples:
+      - "2030-01-01T00:01:00Z"
+  continuationToken:
+    type: string
+    description: Google proof for the verification request.
+    minLength: 1
+    maxLength: 8192
+    examples:
+      - example-google-verification-proof
+  continuationExpiresAt:
+    type: string
+    description: Exclusive expiration of the Google proof.
+    format: date-time
+    examples:
+      - "2030-01-01T00:10:00Z"

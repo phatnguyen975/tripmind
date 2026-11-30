@@ -1,0 +1,4 @@
+type: apiKey
+in: cookie
+name: tripmind_refresh
+description: Opaque TripMind refresh credential. The browser sends it with credentials included and a trusted `Origin`.

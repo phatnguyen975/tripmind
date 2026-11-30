@@ -1,0 +1,170 @@
+post:
+  operationId: submitGoogleContactEmail
+  tags:
+    - Accounts
+  summary: Supply a contact email for Google registration
+  description: A fresh address starts pending email verification. If the address belongs to an eligible existing member, return the linking continuation and require sign-in to that account. A valid repeat may resume pending verification without issuing a second code. Use resend to replace the code.
+  security: []
+  parameters:
+    - name: Origin
+      in: header
+      required: true
+      description: Browser-supplied origin of the configured TripMind web application. Requests from absent, opaque or unconfigured origins are rejected.
+      schema:
+        type: string
+      example: https://app.example.test
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - email
+            - continuationToken
+          properties:
+            email:
+              type: string
+              description: Contact email address.
+              format: email
+              maxLength: 254
+              examples:
+                - linh@example.test
+            continuationToken:
+              type: string
+              description: Short-lived Google continuation credential, bound to the verified Google identity and the current purpose.
+              minLength: 1
+              maxLength: 8192
+              writeOnly: true
+              examples:
+                - example-google-contact-proof
+        example:
+          email: linh@example.test
+          continuationToken: example-google-contact-proof
+    description: Contact email and Google continuation proof.
+  responses:
+    "200":
+      description: Sign-in to the existing member account is required.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - outcome
+              - continuationToken
+              - expiresAt
+            properties:
+              outcome:
+                type: string
+                const: existingSignInRequired
+                examples:
+                  - existingSignInRequired
+              continuationToken:
+                type: string
+                description: Short-lived proof used only in the corresponding Google follow-up.
+                minLength: 1
+                maxLength: 8192
+                examples:
+                  - example-google-link-proof
+              expiresAt:
+                type: string
+                description: Exclusive expiration of this continuation.
+                format: date-time
+                examples:
+                  - "2030-01-01T00:05:00Z"
+          example:
+            outcome: existingSignInRequired
+            continuationToken: example-google-link-proof
+            expiresAt: "2030-01-01T00:05:00Z"
+    "202":
+      description: Email verification required.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/accounts/google-pending-verification.yaml
+          example:
+            outcome: verificationRequired
+            registrationRef: example-registration-reference
+            delivery: queued
+            expiresAt: "2030-01-01T00:10:00Z"
+            resendAvailableAt: "2030-01-01T00:01:00Z"
+            continuationToken: example-google-verification-proof
+            continuationExpiresAt: "2030-01-01T00:10:00Z"
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      description: Google sign-in proof is invalid
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:google-proof-rejected
+            title: Google sign-in proof is invalid
+            status: 401
+            detail: Start Google sign-in again and complete the popup.
+    "403":
+      description: Ineligible account or disallowed origin. An origin failure uses `origin-not-allowed`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            access-denied:
+              value:
+                type: urn:tripmind:problem:access-denied
+                title: Google registration is unavailable
+                status: 403
+                detail: Your account cannot perform this action.
+            originNotAllowed:
+              value:
+                type: urn:tripmind:problem:origin-not-allowed
+                title: Browser origin is not allowed
+                status: 403
+                detail: Open TripMind from its official web address and retry.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        Contact email is invalid
+
+        For request shape or field validation, `invalid-input` lists all independently detectable input errors. This includes missing fields, wrong types, unsupported values and failed field constraints. A well-formed credential that fails verification uses the operation's generic rejection and carries no field errors.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            invalidFields:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /email
+                    code: invalid
+                    message: Enter a valid email address.
+                  - pointer: /continuationToken
+                    code: invalid
+                    message: Start Google sign-in again to continue.
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
