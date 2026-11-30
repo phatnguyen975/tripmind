@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tài khoản · TripMind</title>
+    <link rel="icon" href="../../../blueprint/ui-design/assets/mark.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      document.documentElement.dataset.theme =
+        localStorage.getItem("tripmind-theme") || "system";
+    </script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main" data-t="skip">Đến nội dung chính</a>
+    <header class="header">
+      <a class="brand" href="#signin" aria-label="TripMind"
+        ><svg viewBox="0 0 155 32" role="img" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#075c53" />
+          <path
+            d="M7 9h18M16 9v17"
+            fill="none"
+            stroke="#fff"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+          <circle cx="7" cy="9" r="3" fill="#fff" />
+          <circle cx="16" cy="26" r="3" fill="#fff" />
+          <text
+            x="40"
+            y="24"
+            fill="currentColor"
+            font-family="system-ui,sans-serif"
+            font-size="23"
+            font-weight="750"
+          >
+            TripMind
+          </text>
+        </svg></a
+      >
+      <nav class="preferences" aria-label="Tùy chọn">
+        <details>
+          <summary id="locale-trigger" aria-label="Ngôn ngữ">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 2a15 15 0 0 0 0 20 15 15 0 0 0 0-20M2 12h20" />
+            </svg>
+            <span>Tiếng Việt</span>
+          </summary>
+          <div class="menu" id="locale-menu">
+            <button data-locale="vi">Tiếng Việt <span>✓</span></button
+            ><button data-locale="en">English <span></span></button>
+          </div>
+        </details>
+        <details>
+          <summary id="theme-trigger" aria-label="Giao diện">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path
+                d="M12 2a10 10 0 0 1 0 20Z"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+            <span>Hệ thống</span>
+          </summary>
+          <div class="menu" id="theme-menu">
+            <button data-theme="system">Hệ thống <span>✓</span></button
+            ><button data-theme="light">Sáng <span></span></button
+            ><button data-theme="dark">Tối <span></span></button>
+          </div>
+        </details>
+        <details id="account-menu" hidden>
+          <summary id="account-trigger">Linh ▾</summary>
+          <div class="menu">
+            <a href="#profile" data-t="account">Tài khoản</a
+            ><button id="logout" data-t="logout">Đăng xuất</button>
+          </div>
+        </details>
+      </nav>
+    </header>
+    <main id="main" tabindex="-1"></main>
+
+    <aside class="demo" aria-label="Prototype scenarios">
+      <button id="demo-toggle" aria-expanded="false" aria-controls="demo-panel">
+        Prototype <span aria-hidden="true">⚙</span>
+      </button>
+      <div id="demo-panel" hidden>
+        <strong data-t="demoTitle">Tình huống giả lập</strong>
+        <p data-t="demoCopy">Chọn kết quả cho lần thao tác tiếp theo.</p>
+        <p id="scenario-status" role="status"></p>
+        <button data-scenario="normal" data-t="normal">Bình thường</button
+        ><button data-scenario="error" data-t="simulateError">
+          Lỗi dịch vụ</button
+        ><button data-scenario="expired" data-t="expiredScenario">
+          Mã / liên kết hết hạn</button
+        ><button data-scenario="google-email" data-t="googleEmail">
+          Google cần email</button
+        ><button data-scenario="google-link" data-t="googleLink">
+          Google trùng email</button
+        ><button data-scenario="admin" data-t="adminScenario">
+          Đăng nhập quản trị viên</button
+        ><button data-scenario="business" data-t="businessScenario">
+          Đăng nhập tài khoản doanh nghiệp</button
+        ><button data-demo-route="reset" data-t="openReset">
+          Mở liên kết đặt lại mật khẩu</button
+        ><button id="reset" data-t="resetDemo">Đặt lại bản demo</button>
+      </div>
+    </aside>
+    <footer>
+      <span>© <span id="footer-year"></span> TripMind</span
+      ><span data-t="footer">Cùng lên kế hoạch cho chuyến đi của bạn.</span>
+    </footer>
+  </body>
+</html>
