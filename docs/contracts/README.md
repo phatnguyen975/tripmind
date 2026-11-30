@@ -65,6 +65,12 @@ docs/contracts/
 - Use relative `$ref` paths from the file containing the reference. Register named security schemes under `components.securitySchemes` in `openapi.yaml`, then use those names in operation security requirements.
 - Create component directories when a definition needs them. The health operation has no response body or authentication scheme, so its path fragment is sufficient.
 
+## Find a Contract
+
+Start at the [OpenAPI entry point](openapi.yaml) and use tags to find operations by capability. Each path references its owning file under `paths/<capability>/`.
+
+For feature-specific context, look up the feature in the [feature catalog](../features/catalog.agenix.json). When a feature has an `api-contract.md`, its notes link the relevant operations to acceptance criteria and document any cross-operation flows or external interfaces that need additional context.
+
 ## Run Against the Backend
 
 Start the server using the [backend guide](../../apps/backend/README.md). The tests and collection default to the local server at `http://127.0.0.1:8080`. Set `API_BASE_URL` for contract tests or pass Postman's `baseUrl` to select another isolated server.

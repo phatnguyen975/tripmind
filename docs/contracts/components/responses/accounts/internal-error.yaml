@@ -1,0 +1,13 @@
+description: The request could not be completed
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:internal-error
+      title: The request could not be completed
+      status: 500
+      detail: TripMind could not complete the request. Try again later.

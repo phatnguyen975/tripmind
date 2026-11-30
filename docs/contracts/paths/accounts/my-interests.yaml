@@ -1,0 +1,188 @@
+get:
+  operationId: getMyInterests
+  tags:
+    - Accounts
+  summary: Read the signed-in member's interests
+  description: The backend derives ownership from the current bearer session. A member with no saved tags receives an empty array.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Current interests.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - interestTags
+            properties:
+              interestTags:
+                $ref: ../../components/schemas/accounts/interest-tags.yaml
+                examples:
+                  - - architecture
+                type: array
+          example:
+            interestTags:
+              - architecture
+    "401":
+      description: A valid access credential is required
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-access-token
+            title: A valid access credential is required
+            status: 401
+            detail: Sign in again to continue.
+    "403":
+      description: Account is not eligible for this operation
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:access-denied
+            title: Account is not eligible for this operation
+            status: 403
+            detail: Your account cannot perform this action.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+put:
+  operationId: replaceMyInterests
+  tags:
+    - Accounts
+  summary: Replace the signed-in member's interests
+  description: |-
+    ### Add, remove or clear tags
+
+    Add a personal interest by including its text in the complete ordered list of interest tags sent in `interestTags`. Omit a tag to remove it. Send an empty array to clear the list. The tags are private to the signed-in member.
+
+    ### Response and retries
+
+    A successful call returns the saved list. An equivalent repeat has the same intended effect. Concurrent valid updates use the last committed replacement.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - interestTags
+          properties:
+            interestTags:
+              $ref: ../../components/schemas/accounts/interest-tags.yaml
+              examples:
+                - - architecture
+              type: array
+        example:
+          interestTags:
+            - architecture
+            - street food
+    description: Complete replacement list of private interest tags.
+  responses:
+    "200":
+      description: Interests saved.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - interestTags
+            properties:
+              interestTags:
+                $ref: ../../components/schemas/accounts/interest-tags.yaml
+                examples:
+                  - - architecture
+                type: array
+          example:
+            interestTags:
+              - architecture
+              - street food
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      description: A valid access credential is required
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-access-token
+            title: A valid access credential is required
+            status: 401
+            detail: Sign in again to continue.
+    "403":
+      description: Account is not eligible for this operation
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:access-denied
+            title: Account is not eligible for this operation
+            status: 403
+            detail: Your account cannot perform this action.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        Interest tags could not be accepted
+
+        For request shape or field validation, `invalid-input` lists all independently detectable input errors. This includes missing fields, wrong types, unsupported values and failed field constraints.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            invalidFields:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /interestTags
+                    code: invalid
+                    message: Send a list of up to 20 unique interest tags.
+                  - pointer: /interestTags/0
+                    code: invalid
+                    message: Enter a nonblank tag of at most 64 characters.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

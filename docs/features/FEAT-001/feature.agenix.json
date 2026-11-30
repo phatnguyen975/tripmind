@@ -26,7 +26,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "READY",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -34,6 +34,36 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify member email activation, expiry and replay, sign-in, role boundaries, ownership and profile privacy. Check the common API contract for authorization, RFC 9457 errors, pagination and invalid filters."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-001/spec.md",
+      "revision": "19c2ccd4ac671ea73c5193b07025055d2b1b2714"
+    },
+    {
+      "target": "docs/features/FEAT-001/api-contract.md",
+      "revision": "19c2ccd4ac671ea73c5193b07025055d2b1b2714"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "254e343f1e7c7ed3e45c989b1adf60e474dd52e3"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "19c2ccd4ac671ea73c5193b07025055d2b1b2714"
+    },
+    {
+      "target": "docs/features/FEAT-001/data-impact.md",
+      "revision": "b1e675266232e3b2a7c3b00458effbe7cfc208d6"
+    },
+    {
+      "target": "docs/blueprint/database-design.md",
+      "revision": "19c2ccd4ac671ea73c5193b07025055d2b1b2714"
+    },
+    {
+      "target": "docs/features/FEAT-001/ui-prototype/README.md",
+      "revision": "158812502a25202c13f1b0534616df3e0b8e6a33"
     }
   ]
 }

@@ -1,0 +1,5 @@
+required: true
+description: Whole seconds until the operation may be attempted again.
+schema:
+  type: integer
+  minimum: 1

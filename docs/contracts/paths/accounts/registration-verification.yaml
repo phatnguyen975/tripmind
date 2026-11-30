@@ -1,0 +1,208 @@
+post:
+  operationId: verifyRegistration
+  tags:
+    - Accounts
+  summary: Verify registration and sign in
+  description: |-
+    ### Proof
+
+    Send the current OTP and the sign-in proof for the pending registration. For password registration, prompt for the password again if reload cleared it. For Google registration, the continuation must prove the same Google identity. Keep Google continuations in memory and obtain fresh proof through Google if needed.
+
+    ### Completion and retry
+
+    An accepted verification consumes the code and signs the member in. A replay, expired code or expired registration issues no session. Start a new registration after the 24-hour registration deadline. A wrong guess against a usable challenge counts toward the account limit of five failed attempts across codes issued in the trailing 30 minutes. Use the resend operation for a new code. After an uncertain success, resume the session if available or use the established sign-in method.
+  security: []
+  parameters:
+    - name: Origin
+      in: header
+      required: true
+      description: Browser-supplied origin of the configured TripMind web application. Requests from absent, opaque or unconfigured origins are rejected.
+      schema:
+        type: string
+      example: https://app.example.test
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - method
+                - registrationRef
+                - code
+                - password
+              properties:
+                method:
+                  type: string
+                  const: password
+                  examples:
+                    - password
+                registrationRef:
+                  type: string
+                  description: Registration reference returned by the previous response.
+                  minLength: 1
+                  maxLength: 512
+                  examples:
+                    - example-registration-reference
+                code:
+                  type: string
+                  description: Verification code as received. Preserve leading zeroes.
+                  minLength: 1
+                  maxLength: 32
+                  writeOnly: true
+                  examples:
+                    - "012345"
+                password:
+                  $ref: ../../components/schemas/accounts/new-password.yaml
+            - type: object
+              additionalProperties: false
+              required:
+                - method
+                - registrationRef
+                - code
+                - continuationToken
+              properties:
+                method:
+                  type: string
+                  const: google
+                registrationRef:
+                  type: string
+                  description: Registration reference returned by the previous response.
+                  minLength: 1
+                  maxLength: 512
+                  examples:
+                    - example-registration-reference
+                code:
+                  type: string
+                  description: Verification code as received. Preserve leading zeroes.
+                  minLength: 1
+                  maxLength: 32
+                  writeOnly: true
+                  examples:
+                    - "012345"
+                continuationToken:
+                  type: string
+                  description: Short-lived Google continuation credential, bound to the verified Google identity and the current purpose.
+                  minLength: 1
+                  maxLength: 8192
+                  writeOnly: true
+        examples:
+          password:
+            value:
+              method: password
+              registrationRef: example-registration-reference
+              code: "012345"
+              password: Example1!
+          google:
+            value:
+              method: google
+              registrationRef: example-registration-reference
+              code: "012345"
+              continuationToken: example-google-verification-proof
+    description: Current email code and proof for the registration method.
+  responses:
+    "200":
+      description: Signed in. The browser stores the refresh cookie.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+        Set-Cookie:
+          $ref: ../../components/headers/accounts/session-cookie.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/accounts/session.yaml
+          example:
+            outcome: signedIn
+            accessToken: example-access-token
+            expiresIn: 600
+            account:
+              id: 94de09ab-2aa6-470e-a95b-b085983c7ff2
+              role: member
+              displayName: Linh
+              avatarUrl: null
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "403":
+      description: Browser origin is not allowed
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:origin-not-allowed
+            title: Browser origin is not allowed
+            status: 403
+            detail: Open TripMind from its official web address and retry.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        Invalid, expired, replaced or consumed code, or verification proof is `unavailable`. Invalid input fields use the `invalid-input` problem type.
+
+        For request shape or field validation, `invalid-input` lists all independently detectable input errors. This includes missing fields, wrong types, unsupported values and failed field constraints. When a discriminator is invalid, report its error without evaluating the variants. A well-formed credential that fails verification uses the operation's generic rejection and carries no field errors.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            verificationRejected:
+              value:
+                type: urn:tripmind:problem:verification-rejected
+                title: Verification could not be completed
+                status: 422
+                detail: Use the latest code and required sign-in proof. Request a new code if it has expired.
+            passwordFields:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /registrationRef
+                    code: invalid
+                    message: Resume registration from the original tab or start again.
+                  - pointer: /code
+                    code: invalid
+                    message: Enter the verification code from your email.
+                  - pointer: /password
+                    code: invalid
+                    message: Enter a valid password.
+            googleFields:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /registrationRef
+                    code: invalid
+                    message: Resume registration from the original tab or start again.
+                  - pointer: /code
+                    code: invalid
+                    message: Enter the verification code from your email.
+                  - pointer: /continuationToken
+                    code: invalid
+                    message: Start Google sign-in again to continue.
+            invalidMethod:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /method
+                    code: invalid
+                    message: Choose the verification method used to start registration.
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

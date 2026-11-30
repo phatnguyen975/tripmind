@@ -1,0 +1,4 @@
+required: true
+description: Host-only `tripmind_refresh` cookie with `Secure`, `HttpOnly`, `SameSite=Strict` and `Path=/accounts/session`. An accepted sign-in or renewal sets it. Sign-out clears it with the same scope and `Max-Age=0`.
+schema:
+  type: string

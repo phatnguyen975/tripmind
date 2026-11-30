@@ -1,0 +1,14 @@
+type: array
+maxItems: 20
+uniqueItems: true
+items:
+  type: string
+  description: Nonblank interest tag.
+  minLength: 1
+  maxLength: 64
+  pattern: \S
+  examples:
+    - architecture
+description: Ordered private interest tags. Send an empty array to clear the list.
+examples:
+  - - architecture
