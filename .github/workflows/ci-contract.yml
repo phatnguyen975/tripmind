@@ -31,17 +31,5 @@ jobs:
       - run: npm run format:check
       - run: npm run openapi:validate
       - run: npm run openapi:lint
-      - name: Run contract tests against local backend
-        shell: bash
-        run: |
-          go -C ../../apps/backend build -o "$RUNNER_TEMP/tripmind-server" ./cmd/server
-          PORT=8080 GIN_MODE=release "$RUNNER_TEMP/tripmind-server" &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true' EXIT
-          for attempt in {1..60}; do
-            if curl --fail --silent --max-time 1 http://127.0.0.1:8080/health >/dev/null; then break; fi
-            kill -0 "$server_pid"
-            sleep 1
-          done
-          curl --fail --silent --show-error --max-time 1 http://127.0.0.1:8080/health >/dev/null
-          API_BASE_URL=http://127.0.0.1:8080 npm run contract:test
+      - name: Run live contracts against disposable PostgreSQL
+        run: go -C ../../apps/backend test -tags integration,livecontract -count=1 -v ./tests/integration/... -run '^TestLiveContracts$'

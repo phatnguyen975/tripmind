@@ -9,7 +9,7 @@ import (
 )
 
 func TestRouterUsesPeerAddressByDefault(t *testing.T) {
-	router := NewRouter()
+	router := NewRouter("")
 	router.GET("/peer", func(c *gin.Context) {
 		c.String(http.StatusOK, c.ClientIP())
 	})
@@ -26,7 +26,7 @@ func TestRouterUsesPeerAddressByDefault(t *testing.T) {
 }
 
 func TestRouterRecoversHandlerPanic(t *testing.T) {
-	router := NewRouter()
+	router := NewRouter("")
 	router.GET("/failure", func(*gin.Context) { panic("handler failure") })
 
 	request := httptest.NewRequest(http.MethodGet, "/failure", nil)
