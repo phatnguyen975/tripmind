@@ -352,6 +352,151 @@ func TestRegistrationPostgresDeliveryFailureKeepsPendingState(t *testing.T) {
 	}
 }
 
+func TestRegistrationPostgresResendReplacesChallengeAndDeliversAfterCommit(t *testing.T) {
+	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	delivery := &registrationCapture{}
+	store := postgres.AccountRegistrations{Pool: pool}
+	service := integrationRegistrationStart(store, delivery)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	first, err := service.Start(ctx, registrationInput("resend@example.test"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ExecContext(ctx, `UPDATE member_activation_challenges SET failed_attempts = 2 WHERE email = 'resend@example.test'`); err != nil {
+		t.Fatal(err)
+	}
+	resender := accounts.RegistrationCodeResend{Store: store, References: accounts.NewRegistrationReferences([]byte("0123456789abcdef0123456789abcdef")), Codes: accounts.NewActivationCodes([]byte("abcdef0123456789abcdef0123456789")), Delivery: delivery}
+	delivery.checkCommitted = func() error {
+		var current int
+		return pool.QueryRow(ctx, `SELECT count(*) FROM member_activation_challenges WHERE email = 'resend@example.test' AND revoked_at IS NULL`).Scan(&current)
+	}
+	resent, err := resender.Resend(ctx, first.RegistrationRef, now.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resent.Delivery != "queued" || !resent.ExpiresAt.Equal(now.Add(11*time.Minute)) || !resent.ResendAvailableAt.Equal(now.Add(2*time.Minute)) {
+		t.Fatalf("resend result = %#v", resent)
+	}
+	var total, current int
+	if err := database.QueryRowContext(ctx, `SELECT count(*), count(*) FILTER (WHERE revoked_at IS NULL) FROM member_activation_challenges c JOIN accounts a ON a.id=c.account_id WHERE a.email='resend@example.test'`).Scan(&total, &current); err != nil {
+		t.Fatal(err)
+	}
+	if total != 2 || current != 1 || len(delivery.codes()) != 2 {
+		t.Fatalf("history=%d current=%d deliveries=%d", total, current, len(delivery.codes()))
+	}
+	var failed int
+	if err := database.QueryRowContext(ctx, `SELECT failed_attempts FROM member_activation_challenges WHERE email='resend@example.test' AND revoked_at IS NOT NULL`).Scan(&failed); err != nil || failed != 2 {
+		t.Fatalf("replaced challenge failed-attempt history=%d err=%v", failed, err)
+	}
+}
+
+func TestRegistrationPostgresConcurrentResendsCannotExceedIssuanceBudget(t *testing.T) {
+	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	store := postgres.AccountRegistrations{Pool: pool}
+	delivery := &registrationCapture{}
+	start := time.Now().UTC().Truncate(time.Microsecond).Add(-5 * time.Minute)
+	started, err := integrationRegistrationStart(store, delivery).Start(ctx, registrationInput("resend-race@example.test"), start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var accountID string
+	if err := database.QueryRowContext(ctx, `SELECT id::text FROM accounts WHERE email='resend-race@example.test'`).Scan(&accountID); err != nil {
+		t.Fatal(err)
+	}
+	for _, at := range []time.Time{start.Add(2 * time.Minute), start.Add(3 * time.Minute)} {
+		if _, err := database.ExecContext(ctx, `INSERT INTO member_activation_challenges (id,account_id,email,code_digest,created_at,expires_at,revoked_at) VALUES (gen_random_uuid(),$1,'resend-race@example.test',decode(repeat('cd',32),'hex'),$2,$3,$2)`, accountID, at, at.Add(10*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	service := accounts.RegistrationCodeResend{Store: store, References: accounts.NewRegistrationReferences([]byte("0123456789abcdef0123456789abcdef")), Codes: accounts.NewActivationCodes([]byte("abcdef0123456789abcdef0123456789")), Delivery: delivery}
+	now := start.Add(4 * time.Minute)
+	gate := make(chan struct{})
+	outcomes := make(chan error, 2)
+	var wait sync.WaitGroup
+	for range 2 {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			<-gate
+			_, err := service.Resend(ctx, started.RegistrationRef, now)
+			outcomes <- err
+		}()
+	}
+	close(gate)
+	wait.Wait()
+	close(outcomes)
+	wins, limited := 0, 0
+	for err := range outcomes {
+		if err == nil {
+			wins++
+		} else if errors.Is(err, accounts.ErrRegistrationRateLimited) {
+			limited++
+		} else {
+			t.Fatalf("unexpected resend result: %v", err)
+		}
+	}
+	if wins != 1 || limited != 1 || len(delivery.codes()) != 2 {
+		t.Fatalf("accepted=%d limited=%d sends=%d", wins, limited, len(delivery.codes()))
+	}
+	var count int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM member_activation_challenges WHERE account_id=$1`, accountID).Scan(&count); err != nil || count != 4 {
+		t.Fatalf("issuance history count=%d err=%v", count, err)
+	}
+}
+
+func TestRegistrationPostgresResendDeliveryFailureKeepsReplacementAndAllowsRetry(t *testing.T) {
+	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	store := postgres.AccountRegistrations{Pool: pool}
+	delivery := &registrationCapture{}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	started, err := integrationRegistrationStart(store, delivery).Start(ctx, registrationInput("resend-retry@example.test"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delivery.err = errors.New("synthetic provider failure")
+	service := accounts.RegistrationCodeResend{Store: store, References: accounts.NewRegistrationReferences([]byte("0123456789abcdef0123456789abcdef")), Codes: accounts.NewActivationCodes([]byte("abcdef0123456789abcdef0123456789")), Delivery: delivery}
+	failed, err := service.Resend(ctx, started.RegistrationRef, now.Add(time.Minute))
+	if err != nil || failed.Delivery != "unavailable" {
+		t.Fatalf("failed delivery result=(%#v,%v)", failed, err)
+	}
+	var history, current int
+	if err := database.QueryRowContext(ctx, `SELECT count(*),count(*) FILTER (WHERE revoked_at IS NULL) FROM member_activation_challenges c JOIN accounts a ON a.id=c.account_id WHERE a.email='resend-retry@example.test'`).Scan(&history, &current); err != nil || history != 2 || current != 1 {
+		t.Fatalf("after delivery failure history=%d current=%d err=%v", history, current, err)
+	}
+	delivery.err = nil
+	retried, err := service.Resend(ctx, started.RegistrationRef, now.Add(2*time.Minute))
+	if err != nil || retried.Delivery != "queued" {
+		t.Fatalf("retry result=(%#v,%v)", retried, err)
+	}
+	if len(delivery.codes()) != 3 {
+		t.Fatalf("delivery opportunities=%d, want initial plus two resends", len(delivery.codes()))
+	}
+}
+
 const RegistrationTestRecentChallengeAge = 20 * time.Minute
 
 func integrationRegistrationStart(store accounts.RegistrationStore, delivery accounts.RegistrationDelivery) accounts.RegistrationStart {

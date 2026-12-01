@@ -192,6 +192,28 @@ func TestRegistrationHTTPMapsOwnershipConflictAndHidesInternalErrors(t *testing.
 	}
 }
 
+func TestRegistrationResendHTTPReturnsPendingAcknowledgementAndThrottle(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		err   error
+		want  int
+		retry string
+	}{{"accepted", nil, http.StatusAccepted, ""}, {"throttled", &accounts.RegistrationRateLimitError{RetryAfter: 61 * time.Second}, http.StatusTooManyRequests, "61"}} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &registrationResenderStub{err: tc.err, result: accounts.RegistrationResult{Outcome: "verificationRequired", RegistrationRef: "reference", Delivery: "queued"}}
+			router := NewRouter("")
+			RegisterRegistrationResend(router, service)
+			request := httptest.NewRequest(http.MethodPost, "/accounts/registrations/resend", strings.NewReader(`{"registrationRef":"reference"}`))
+			request.Header.Set("Content-Type", "application/json")
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+			if response.Code != tc.want || response.Header().Get("Cache-Control") != "no-store" || response.Header().Get("Retry-After") != tc.retry {
+				t.Fatalf("response=%d headers=%v body=%s", response.Code, response.Header(), response.Body.String())
+			}
+		})
+	}
+}
+
 func registrationRequest(router http.Handler, body, contentType string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodPost, registrationPath, strings.NewReader(body))
 	if contentType != "" {
@@ -207,6 +229,15 @@ type registrationStarterStub struct {
 	err    error
 	calls  int
 	input  accounts.RegistrationInput
+}
+
+type registrationResenderStub struct {
+	result accounts.RegistrationResult
+	err    error
+}
+
+func (s *registrationResenderStub) Resend(context.Context, string, time.Time) (accounts.RegistrationResult, error) {
+	return s.result, s.err
 }
 
 func (s *registrationStarterStub) Start(_ context.Context, input accounts.RegistrationInput, _ time.Time) (accounts.RegistrationResult, error) {

@@ -124,6 +124,12 @@ func NewHandler(ctx context.Context, get config.Settings, webOrigin string) (htt
 			Codes:      accounts.NewActivationCodes(registrationKeys.CodeDigest),
 			Delivery:   delivery,
 		})
+		httpapi.RegisterRegistrationResend(router, accounts.RegistrationCodeResend{
+			Store:      postgres.AccountRegistrations{Pool: pool},
+			References: accounts.NewRegistrationReferences(registrationKeys.ReferenceSigning),
+			Codes:      accounts.NewActivationCodes(registrationKeys.CodeDigest),
+			Delivery:   delivery,
+		})
 	}
 	return router, pool.Close, nil
 }

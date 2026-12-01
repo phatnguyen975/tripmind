@@ -1,8 +1,19 @@
 -- name: LockRegistrationAccount :one
-SELECT id, display_name, role, status, registration_started_at
+SELECT id, email, display_name, role, status, registration_started_at
 FROM accounts
 WHERE email = $1
 FOR UPDATE;
+
+-- name: LockPendingRegistration :one
+SELECT id, email, display_name, role, status, registration_started_at
+FROM accounts
+WHERE id = $1
+FOR UPDATE;
+
+-- name: RevokeCurrentActivationChallenge :exec
+UPDATE member_activation_challenges
+SET revoked_at = $2
+WHERE account_id = $1 AND consumed_at IS NULL AND revoked_at IS NULL;
 
 -- name: CountRecentRegistrationIssuances :one
 SELECT count(*)::integer

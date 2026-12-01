@@ -120,8 +120,38 @@ func (q *Queries) InsertActivationChallenge(ctx context.Context, arg InsertActiv
 	return err
 }
 
+const lockPendingRegistration = `-- name: LockPendingRegistration :one
+SELECT id, email, display_name, role, status, registration_started_at
+FROM accounts
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockPendingRegistrationRow struct {
+	ID                    pgtype.UUID
+	Email                 string
+	DisplayName           string
+	Role                  string
+	Status                string
+	RegistrationStartedAt pgtype.Timestamptz
+}
+
+func (q *Queries) LockPendingRegistration(ctx context.Context, id pgtype.UUID) (LockPendingRegistrationRow, error) {
+	row := q.db.QueryRow(ctx, lockPendingRegistration, id)
+	var i LockPendingRegistrationRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.Role,
+		&i.Status,
+		&i.RegistrationStartedAt,
+	)
+	return i, err
+}
+
 const lockRegistrationAccount = `-- name: LockRegistrationAccount :one
-SELECT id, display_name, role, status, registration_started_at
+SELECT id, email, display_name, role, status, registration_started_at
 FROM accounts
 WHERE email = $1
 FOR UPDATE
@@ -129,6 +159,7 @@ FOR UPDATE
 
 type LockRegistrationAccountRow struct {
 	ID                    pgtype.UUID
+	Email                 string
 	DisplayName           string
 	Role                  string
 	Status                string
@@ -140,6 +171,7 @@ func (q *Queries) LockRegistrationAccount(ctx context.Context, email string) (Lo
 	var i LockRegistrationAccountRow
 	err := row.Scan(
 		&i.ID,
+		&i.Email,
 		&i.DisplayName,
 		&i.Role,
 		&i.Status,
@@ -166,6 +198,22 @@ func (q *Queries) RestartPendingMember(ctx context.Context, arg RestartPendingMe
 	var registration_started_at pgtype.Timestamptz
 	err := row.Scan(&registration_started_at)
 	return registration_started_at, err
+}
+
+const revokeCurrentActivationChallenge = `-- name: RevokeCurrentActivationChallenge :exec
+UPDATE member_activation_challenges
+SET revoked_at = $2
+WHERE account_id = $1 AND consumed_at IS NULL AND revoked_at IS NULL
+`
+
+type RevokeCurrentActivationChallengeParams struct {
+	AccountID pgtype.UUID
+	RevokedAt pgtype.Timestamptz
+}
+
+func (q *Queries) RevokeCurrentActivationChallenge(ctx context.Context, arg RevokeCurrentActivationChallengeParams) error {
+	_, err := q.db.Exec(ctx, revokeCurrentActivationChallenge, arg.AccountID, arg.RevokedAt)
+	return err
 }
 
 const revokeOpenActivationChallenges = `-- name: RevokeOpenActivationChallenges :exec
