@@ -7,7 +7,7 @@ import (
 )
 
 func TestHealthReturnsNoContent(t *testing.T) {
-	router := NewRouter()
+	router := NewRouter("")
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)
 	response := httptest.NewRecorder()
 

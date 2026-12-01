@@ -85,4 +85,13 @@ To run a Postman scenario, replace `<capability>` and `<scenario>` with the name
 npm exec --no -- postman collection run "tests/api/<capability>/<scenario>.postman_collection.json" --env-var baseUrl=http://127.0.0.1:8080
 ```
 
-Application CI runs live OpenAPI conformance against an isolated backend. Run Postman scenarios locally against isolated inputs. Use the Scalar mock for consumer development.
+For the same isolated run used by application CI, install the contracts workspace dependencies and start Docker with Linux containers. From this directory, run:
+
+```sh
+go -C ../../apps/backend test -tags integration,livecontract -count=1 -v ./tests/integration/... -run '^TestLiveContracts$'
+```
+
+The harness starts disposable PostgreSQL 18, applies migrations, prepares synthetic fixtures, runs the backend on loopback and removes the test resources afterward. Run Postman scenarios locally against isolated inputs. Use the Scalar mock for consumer development.
+
+To run the password session Postman scenario with the same fixtures, append
+`-args -postman` to the isolated Go command above.

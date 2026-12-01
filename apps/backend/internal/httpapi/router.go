@@ -8,13 +8,14 @@ import (
 )
 
 // NewRouter creates the HTTP router and registers the API routes and middleware.
-func NewRouter() *gin.Engine {
+func NewRouter(webOrigin string) *gin.Engine {
 	router := gin.New()
 	router.ForwardedByClientIP = false
 	router.Use(
 		gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}),
 		gin.CustomRecoveryWithWriter(nil, recoverRequest),
 	)
+	router.Use(browserCORS(webOrigin))
 	router.GET("/health", health)
 	return router
 }

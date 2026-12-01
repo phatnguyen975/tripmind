@@ -2,7 +2,9 @@ package config
 
 import (
 	"errors"
+	"net/url"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -11,8 +13,9 @@ const (
 )
 
 type ServerConfig struct {
-	Port    int
-	GinMode string
+	Port      int
+	GinMode   string
+	WebOrigin string
 }
 
 func (get Settings) Server() (ServerConfig, error) {
@@ -33,5 +36,15 @@ func (get Settings) Server() (ServerConfig, error) {
 		return ServerConfig{}, errors.New("GIN_MODE must be debug, release, or test")
 	}
 
-	return ServerConfig{Port: port, GinMode: mode}, nil
+	origin := get("WEB_ORIGIN")
+	if origin != "" {
+		u, err := url.Parse(origin)
+		if err != nil || u.Hostname() == "" || u.User != nil ||
+			(u.Scheme != "http" && u.Scheme != "https") ||
+			strings.ToLower(u.Scheme+"://"+u.Host) != origin {
+			return ServerConfig{}, errors.New("WEB_ORIGIN must be an HTTP or HTTPS origin without a path")
+		}
+	}
+
+	return ServerConfig{Port: port, GinMode: mode, WebOrigin: origin}, nil
 }

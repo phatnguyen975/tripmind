@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +17,15 @@ import (
 )
 
 func TestServerHealth(t *testing.T) {
+	testServerHealth(t, "")
+}
+
+func TestServerRejectsInvalidDatabaseConfiguration(t *testing.T) {
+	testServerHealth(t, "postgresql://[invalid")
+}
+
+func testServerHealth(t *testing.T, databaseURL string) {
+	t.Helper()
 	executable := filepath.Join(t.TempDir(), "server")
 	if runtime.GOOS == "windows" {
 		executable += ".exe"
@@ -36,11 +46,24 @@ func TestServerHealth(t *testing.T) {
 	command.Dir = t.TempDir()
 	for _, entry := range command.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
-		if !strings.EqualFold(name, "PORT") && !strings.EqualFold(name, "GIN_MODE") {
+		if !strings.EqualFold(name, "PORT") && !strings.EqualFold(name, "GIN_MODE") &&
+			!strings.EqualFold(name, "DATABASE_URL") {
 			command.Env = append(command.Env, entry)
 		}
 	}
-	command.Env = append(command.Env, fmt.Sprintf("PORT=%d", port), "GIN_MODE=release")
+	command.Env = append(command.Env, fmt.Sprintf("PORT=%d", port), "GIN_MODE=release", "DATABASE_URL="+databaseURL)
+	if databaseURL != "" {
+		runCtx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		defer cancel()
+		run := exec.CommandContext(runCtx, executable)
+		run.Dir, run.Env = command.Dir, command.Env
+		output, err := run.CombinedOutput()
+		if err == nil || runCtx.Err() != nil || !strings.Contains(string(output), "DATABASE_URL is invalid") ||
+			strings.Contains(string(output), databaseURL) {
+			t.Fatalf("expected safe DATABASE_URL configuration failure, got %v", err)
+		}
+		return
+	}
 	if err := command.Start(); err != nil {
 		t.Fatalf("start server: %v", err)
 	}

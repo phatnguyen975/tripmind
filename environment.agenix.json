@@ -266,50 +266,14 @@
       "permission-ids": ["local-repository"]
     },
     {
-      "id": "backend-ci-contract-build",
-      "operation": "Build the server for CI live conformance.",
-      "unit-id": "backend-api",
-      "argv": [
-        "go",
-        "-C",
-        "../../apps/backend",
-        "build",
-        "-o",
-        "$RUNNER_TEMP/tripmind-server",
-        "./cmd/server"
-      ],
+      "id": "backend-ci-live-contracts",
+      "operation": "Run live OpenAPI conformance using the backend and disposable PostgreSQL 18.",
+      "unit-id": "api-contracts",
+      "argv": ["go", "-C", "../../apps/backend", "test", "-tags", "integration,livecontract", "-count=1", "-v", "./tests/integration/...", "-run", "^TestLiveContracts$"],
       "cwd": "docs/contracts",
       "target": "GitHub Actions on Ubuntu",
-      "mode": "Bash expands RUNNER_TEMP on the runner",
-      "permission-ids": ["github-actions-read"]
-    },
-    {
-      "id": "backend-ci-contract-start",
-      "operation": "Start the temporary backend for live CI conformance.",
-      "unit-id": "backend-api",
-      "argv": ["$RUNNER_TEMP/tripmind-server"],
-      "cwd": "docs/contracts",
-      "target": "GitHub Actions on Ubuntu",
-      "mode": "Bash expands RUNNER_TEMP. PORT is 8080 and GIN_MODE is release. The workflow stops the process on exit.",
-      "permission-ids": ["github-actions-read"]
-    },
-    {
-      "id": "backend-ci-contract-readiness",
-      "operation": "Check that the temporary HTTP server is responding.",
-      "unit-id": "backend-api",
-      "argv": [
-        "curl",
-        "--fail",
-        "--silent",
-        "--show-error",
-        "--max-time",
-        "1",
-        "http://127.0.0.1:8080/health"
-      ],
-      "cwd": "docs/contracts",
-      "target": "GitHub Actions on Ubuntu",
-      "mode": "Bounded loopback request",
-      "check-level": "Readiness",
+      "mode": "The harness applies migrations, seeds synthetic data, runs the production HTTP handler on loopback and cleans up test resources.",
+      "check-level": "Contract",
       "permission-ids": ["github-actions-read"]
     },
     {
@@ -434,7 +398,7 @@
     },
     {
       "id": "backend-postgres-integration",
-      "operation": "Test migrations and publication for committed calendar releases.",
+      "operation": "Test migrations, account persistence and calendar release publication.",
       "unit-id": "backend-api",
       "argv": [
         "go",
@@ -536,13 +500,13 @@
       "id": "api-contract-tests",
       "operation": "Check HTTP responses against OpenAPI.",
       "unit-id": "api-contracts",
-      "argv": ["npm", "run", "contract:test"],
+      "argv": ["go", "-C", "../../apps/backend", "test", "-tags", "integration,livecontract", "-count=1", "-v", "./tests/integration/...", "-run", "^TestLiveContracts$"],
       "cwd": "docs/contracts",
       "target": "Isolated loopback backend",
-      "mode": "Running isolated server with API_BASE_URL or the local URL",
+      "mode": "Run against a harness-owned loopback server and disposable PostgreSQL.",
       "check-level": "Live conformance",
       "permission-ids": ["local-repository", "github-actions-read"],
-      "service-ids": ["http-test"]
+      "service-ids": ["http-test", "postgres-test"]
     },
     {
       "id": "postman-scenario",
@@ -808,10 +772,10 @@
     {
       "id": "http-test",
       "identity": "Go HTTP server for live API checks",
-      "isolation": "CI starts a temporary server for the contract job and stops it on exit. Local runs target an isolated backend through loopback.",
+      "isolation": "The live contract harness owns the loopback server, a disposable PostgreSQL container and all fixtures. It removes them after the suite.",
       "operations": {
-        "start": "backend-ci-contract-start",
-        "readiness": "backend-ci-contract-readiness"
+        "start": "backend-ci-live-contracts",
+        "readiness": "backend-ci-live-contracts"
       }
     }
   ],
@@ -887,9 +851,7 @@
         "web-build",
         "e2e-browser-install",
         "e2e-tests",
-        "backend-ci-contract-build",
-        "backend-ci-contract-start",
-        "backend-ci-contract-readiness",
+        "backend-ci-live-contracts",
         "backend-format-check",
         "backend-import-format-check",
         "backend-vet",
