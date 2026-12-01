@@ -6,6 +6,13 @@ These conventions apply to all TripMind release units. Use domain names from the
 
 ## Rules
 
+### Naming and Readability
+
+- Name variables, functions, and types for their domain meaning and purpose. Use consistent names for the same concept; prefer established language idioms and abbreviations when they remain clear in context.
+- Organize each function around a coherent responsibility. Separate distinct stages with blank lines, and keep closely related statements together.
+- Extract a named function when it clarifies an independent operation or removes meaningful duplication. Keep control flow and side effects easy to follow, and avoid unnecessary indirection.
+- Prefer descriptive names and explicit conditions over unexplained abbreviations, positional values, or compact expressions that obscure intent. Let the formatter govern indentation and mechanical layout.
+
 ### Ownership and Dependencies
 
 - Name each module for the capability it owns. Expose a small public interface and access other modules through their application contracts.

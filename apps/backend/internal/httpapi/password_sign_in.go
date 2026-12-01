@@ -62,6 +62,7 @@ func readSignIn(c *gin.Context) (string, string, bool) {
 		accountProblem(c, http.StatusUnsupportedMediaType, "unsupported-media-type", "Unsupported media type", "Send an application/json request body.")
 		return "", "", false
 	}
+
 	// A JSON-escaped supplementary code point can occupy twelve bytes.
 	body := http.MaxBytesReader(c.Writer, c.Request.Body, 128<<10)
 	decoder := json.NewDecoder(body)
@@ -70,6 +71,7 @@ func readSignIn(c *gin.Context) (string, string, bool) {
 		accountProblem(c, http.StatusBadRequest, "invalid-json", "Invalid JSON request", "Send a valid JSON request body and try again.")
 		return "", "", false
 	}
+
 	type fieldIssue struct {
 		Pointer string `json:"pointer"`
 		Code    string `json:"code"`
@@ -80,6 +82,7 @@ func readSignIn(c *gin.Context) (string, string, bool) {
 	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
 		issues = append(issues, fieldIssue{"", "invalid", "Send a JSON object."})
 	}
+
 	read := func(name string, maxChars int, valid func(string) bool, message string) string {
 		value, exists := fields[name]
 		var out string
@@ -95,8 +98,10 @@ func readSignIn(c *gin.Context) (string, string, bool) {
 		}
 		return out
 	}
+
 	email := read("email", 254, validContactEmail, "Enter a valid email address.")
 	password := read("password", 8192, func(s string) bool { return s != "" }, "Enter your existing password.")
+
 	var unknown []string
 	for name := range fields {
 		if name != "email" && name != "password" {
@@ -108,6 +113,7 @@ func readSignIn(c *gin.Context) (string, string, bool) {
 		pointer := strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
 		issues = append(issues, fieldIssue{"/" + pointer, "invalid", "Remove this unsupported field."})
 	}
+
 	if len(issues) != 0 {
 		writeProblem(c, http.StatusUnprocessableEntity, gin.H{
 			"type": "urn:tripmind:problem:invalid-input", "title": "Invalid request fields",
@@ -115,6 +121,7 @@ func readSignIn(c *gin.Context) (string, string, bool) {
 		})
 		return "", "", false
 	}
+
 	return email, password, true
 }
 
@@ -126,15 +133,26 @@ func validContactEmail(raw string) bool {
 func writeSession(c *gin.Context, session accounts.Session, now time.Time) {
 	c.Header("Cache-Control", "no-store")
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name: refreshCookie, Value: session.RefreshToken, Path: sessionPath,
-		Expires: session.RefreshExpiresAt.UTC(), MaxAge: max(1, int(session.RefreshExpiresAt.Sub(now).Seconds())),
-		Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode,
+		Name:     refreshCookie,
+		Value:    session.RefreshToken,
+		Path:     sessionPath,
+		Expires:  session.RefreshExpiresAt.UTC(),
+		MaxAge:   max(1, int(session.RefreshExpiresAt.Sub(now).Seconds())),
+		Secure:   true,
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
 	})
+
 	c.JSON(http.StatusOK, gin.H{
-		"outcome": "signedIn", "accessToken": session.AccessToken,
-		"expiresIn": int(accounts.AccessTokenLifetime.Seconds()),
-		"account": gin.H{"id": session.Account.ID, "role": session.Account.Role,
-			"displayName": session.Account.DisplayName, "avatarUrl": session.Account.AvatarURL},
+		"outcome":     "signedIn",
+		"accessToken": session.AccessToken,
+		"expiresIn":   int(accounts.AccessTokenLifetime.Seconds()),
+		"account": gin.H{
+			"id":          session.Account.ID,
+			"role":        session.Account.Role,
+			"displayName": session.Account.DisplayName,
+			"avatarUrl":   session.Account.AvatarURL,
+		},
 	})
 }
 
@@ -145,6 +163,7 @@ func attemptLimit(maxAttempts int) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		now := time.Now()
 		peer := c.RemoteIP()
+
 		mu.Lock()
 		if !now.Before(reset) {
 			clear(attempts)
@@ -158,11 +177,13 @@ func attemptLimit(maxAttempts int) gin.HandlerFunc {
 		}
 		retryAfter := 1 + int(reset.Sub(now)/time.Second)
 		mu.Unlock()
+
 		if !allowed {
 			c.Header("Retry-After", strconv.Itoa(retryAfter))
 			accountProblem(c, http.StatusTooManyRequests, "rate-limited", "Try again later", "Wait before trying again.")
 			return
 		}
+
 		c.Next()
 	}
 }
