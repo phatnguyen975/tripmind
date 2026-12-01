@@ -6,8 +6,9 @@ const entryURL = new URL("../../openapi.yaml", import.meta.url);
 const read = async (url) => parse(await readFile(url, "utf8"));
 const document = await read(entryURL);
 
-export function liveRequest(path, options) {
-  const base = process.env.API_BASE_URL ?? document.servers?.[0]?.url;
+export function liveRequest(path, options, baseOverride) {
+  const base =
+    baseOverride ?? process.env.API_BASE_URL ?? document.servers?.[0]?.url;
   assert.ok(base, "Set API_BASE_URL or document a local server URL");
   return fetch(new URL(path, base), {
     redirect: "manual",

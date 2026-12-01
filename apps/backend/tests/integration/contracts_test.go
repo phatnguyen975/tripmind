@@ -8,6 +8,7 @@ import (
 	"flag"
 	"net/http/httptest"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -31,13 +32,24 @@ func TestLiveContracts(t *testing.T) {
 		VALUES (gen_random_uuid(), 'contract-member@example.test', 'Contract Member', 'member', 'active', $1, now())`, hash); err != nil {
 		t.Fatalf("prepare synthetic contract fixture: %v", err)
 	}
+	codeFile := filepath.Join(t.TempDir(), "registration-code")
+	mail := newLiveContractSMTP(t, codeFile)
+	if !*runPostman {
+		mail.RejectNext()
+	}
 
 	var signingKey [32]byte
-	rand.Read(signingKey[:])
+	if _, err := rand.Read(signingKey[:]); err != nil {
+		t.Fatalf("generate synthetic access-token key: %v", err)
+	}
 	var referenceKey [32]byte
-	rand.Read(referenceKey[:])
+	if _, err := rand.Read(referenceKey[:]); err != nil {
+		t.Fatalf("generate synthetic registration-reference key: %v", err)
+	}
 	var digestKey [32]byte
-	rand.Read(digestKey[:])
+	if _, err := rand.Read(digestKey[:]); err != nil {
+		t.Fatalf("generate synthetic activation-code key: %v", err)
+	}
 	values := map[string]string{
 		"DATABASE_URL":                 dsn + "&application_name=tripmind-live-contracts",
 		"ACCESS_TOKEN_SIGNING_KEY":     base64.StdEncoding.EncodeToString(signingKey[:]),
@@ -45,7 +57,7 @@ func TestLiveContracts(t *testing.T) {
 		"ACTIVATION_CODE_DIGEST_KEY":   base64.StdEncoding.EncodeToString(digestKey[:]),
 		"EMAIL_PROVIDER":               "mailpit",
 		"EMAIL_FROM":                   "TripMind <noreply@example.test>",
-		"MAILPIT_SMTP_ADDR":            "127.0.0.1:11025",
+		"MAILPIT_SMTP_ADDR":            mail.Address(),
 	}
 	handler, closeHandler, err := bootstrap.NewHandler(ctx, func(name string) string {
 		return values[name]
@@ -57,6 +69,15 @@ func TestLiveContracts(t *testing.T) {
 	server := httptest.NewServer(handler)
 	defer server.Close()
 	baseURL := server.URL
+	sessionHandler, closeSessionHandler, err := bootstrap.NewHandler(ctx, func(name string) string {
+		return values[name]
+	}, "http://127.0.0.1:5173")
+	if err != nil {
+		t.Fatalf("compose session contract server: %v", err)
+	}
+	defer closeSessionHandler()
+	sessionServer := httptest.NewServer(sessionHandler)
+	defer sessionServer.Close()
 	var connected bool
 	if err := db.QueryRowContext(ctx, `SELECT EXISTS (
 		SELECT FROM pg_stat_activity WHERE application_name = 'tripmind-live-contracts'
@@ -75,10 +96,23 @@ func TestLiveContracts(t *testing.T) {
 	}
 	contracts := exec.CommandContext(ctx, npm, args...)
 	contracts.Dir = "../../../../docs/contracts"
-	contracts.Env = append(contracts.Environ(), "API_BASE_URL="+baseURL)
+	contracts.Env = append(contracts.Environ(), "API_BASE_URL="+baseURL, "PASSWORD_SESSION_API_URL="+sessionServer.URL, "REGISTRATION_CODE_FILE="+codeFile)
 	output, err := contracts.CombinedOutput()
 	if err != nil {
 		t.Fatalf("live contracts: %v\n%s", err, output)
 	}
 	t.Log(strings.TrimSpace(string(output)))
+	if !*runPostman {
+		assertRegistrationJourneyPersistence(t, ctx, db)
+	}
+	boundaryHandler, closeBoundary, err := bootstrap.NewHandler(ctx, func(name string) string {
+		return values[name]
+	}, "http://127.0.0.1:5173")
+	if err != nil {
+		t.Fatalf("compose boundary HTTP server: %v", err)
+	}
+	defer closeBoundary()
+	boundaryServer := httptest.NewServer(boundaryHandler)
+	defer boundaryServer.Close()
+	runRegistrationHTTPBoundaries(t, ctx, db, boundaryServer.URL, codeFile, referenceKey[:])
 }
