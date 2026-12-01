@@ -1,0 +1,62 @@
+package mail
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"time"
+)
+
+var ErrDeliveryUnavailable = errors.New("activation email delivery unavailable")
+
+type Resend struct {
+	Client                 *http.Client
+	Endpoint, APIKey, From string
+}
+
+func (r Resend) SendActivation(ctx context.Context, recipient, code string) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	body, err := json.Marshal(struct {
+		From    string   `json:"from"`
+		To      []string `json:"to"`
+		Subject string   `json:"subject"`
+		Text    string   `json:"text"`
+	}{r.From, []string{recipient}, "TripMind verification code", "Your TripMind verification code is: " + code})
+	if err != nil {
+		return ErrDeliveryUnavailable
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.Endpoint, bytes.NewReader(body))
+	if err != nil {
+		return ErrDeliveryUnavailable
+	}
+	req.Header.Set("Authorization", "Bearer "+r.APIKey)
+	req.Header.Set("Content-Type", "application/json")
+	if r.Client == nil {
+		return ErrDeliveryUnavailable
+	}
+	client := *r.Client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
+	if err != nil {
+		return ErrDeliveryUnavailable
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return ErrDeliveryUnavailable
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 4097))
+	if err != nil || len(data) > 4096 {
+		return ErrDeliveryUnavailable
+	}
+	var result struct {
+		ID string `json:"id"`
+	}
+	if json.Unmarshal(data, &result) != nil || result.ID == "" {
+		return ErrDeliveryUnavailable
+	}
+	return nil
+}
