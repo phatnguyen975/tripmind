@@ -23,12 +23,79 @@ func TestAccountSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifyAccountConstraints(t, ctx, db)
+	if _, err := migrations.Down(ctx); err != nil {
+		t.Fatalf("remove empty registration schema: %v", err)
+	}
 	if _, err := migrations.Down(ctx); err == nil {
 		t.Fatal("rollback accepted a populated account schema")
 	}
 	var count int
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM accounts").Scan(&count); err != nil || count != 1 {
 		t.Fatalf("accounts after refused rollback = %d, err = %v", count, err)
+	}
+}
+
+func TestPendingRegistrationSchema(t *testing.T) {
+	ctx, db, migrations, _ := accountMigrationHarness(t)
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, err := db.ExecContext(ctx, `INSERT INTO accounts (id, email, display_name, role, status, registration_started_at)
+		VALUES ('00000000-0000-0000-0000-000000000001', 'pending@example.test', 'Pending', 'member', 'pending_activation', now())`)
+	if err != nil {
+		t.Fatalf("insert registration generation: %v", err)
+	}
+	const challenge = `INSERT INTO member_activation_challenges
+		(id, account_id, email, code_digest, created_at, expires_at)
+		VALUES (gen_random_uuid(), '00000000-0000-0000-0000-000000000001', 'pending@example.test',
+		sha256('synthetic'::bytea), now(), now() + interval '10 minutes')`
+	if _, err := db.ExecContext(ctx, challenge); err != nil {
+		t.Fatalf("insert challenge: %v", err)
+	}
+	assertAccountSQLState(t, db, challenge, "23505")
+	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET failed_attempts = -1", "23514")
+	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET consumed_at = now(), revoked_at = now()", "23514")
+	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET expires_at = created_at", "23514")
+	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET email = 'Pending@example.test'", "23514")
+	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET code_digest = 'short'::bytea", "23514")
+	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET account_id = gen_random_uuid()", "23503")
+	if _, err := migrations.Down(ctx); err == nil {
+		t.Fatal("rollback accepted populated registration schema")
+	}
+	if _, err := db.ExecContext(ctx, "UPDATE member_activation_challenges SET revoked_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, challenge); err != nil {
+		t.Fatalf("replacement retains closed challenge: %v", err)
+	}
+	var history int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM member_activation_challenges").Scan(&history); err != nil || history != 2 {
+		t.Fatalf("retained challenge history = %d, err = %v", history, err)
+	}
+}
+
+func TestPendingRegistrationUpgradePreservesSessions(t *testing.T) {
+	ctx, db, migrations, _ := accountMigrationHarness(t)
+	if _, err := migrations.UpTo(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	_, err := db.ExecContext(ctx, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at)
+		VALUES ('00000000-0000-0000-0000-000000000002', 'active@example.test', 'Active', 'member', 'active', 'existing-hash', now());
+		INSERT INTO refresh_grants (id, account_id, expires_at)
+		VALUES ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', now() + interval '1 day');
+		INSERT INTO refresh_tokens (token_digest, grant_id, expires_at)
+		VALUES (sha256('existing'::bytea), '00000000-0000-0000-0000-000000000003', now() + interval '1 day')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	err = db.QueryRowContext(ctx, `SELECT count(*) FROM accounts a JOIN refresh_grants g ON g.account_id = a.id
+		JOIN refresh_tokens t ON t.grant_id = g.id WHERE a.password_hash = 'existing-hash' AND a.registration_started_at IS NULL`).Scan(&count)
+	if err != nil || count != 1 {
+		t.Fatalf("preserved account and session count = %d, err = %v", count, err)
 	}
 }
 
