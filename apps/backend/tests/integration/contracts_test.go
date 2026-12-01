@@ -34,9 +34,18 @@ func TestLiveContracts(t *testing.T) {
 
 	var signingKey [32]byte
 	rand.Read(signingKey[:])
+	var referenceKey [32]byte
+	rand.Read(referenceKey[:])
+	var digestKey [32]byte
+	rand.Read(digestKey[:])
 	values := map[string]string{
-		"DATABASE_URL":             dsn + "&application_name=tripmind-live-contracts",
-		"ACCESS_TOKEN_SIGNING_KEY": base64.StdEncoding.EncodeToString(signingKey[:]),
+		"DATABASE_URL":                 dsn + "&application_name=tripmind-live-contracts",
+		"ACCESS_TOKEN_SIGNING_KEY":     base64.StdEncoding.EncodeToString(signingKey[:]),
+		"REGISTRATION_REF_SIGNING_KEY": base64.StdEncoding.EncodeToString(referenceKey[:]),
+		"ACTIVATION_CODE_DIGEST_KEY":   base64.StdEncoding.EncodeToString(digestKey[:]),
+		"EMAIL_PROVIDER":               "mailpit",
+		"EMAIL_FROM":                   "TripMind <noreply@example.test>",
+		"MAILPIT_SMTP_ADDR":            "127.0.0.1:11025",
 	}
 	handler, closeHandler, err := bootstrap.NewHandler(ctx, func(name string) string {
 		return values[name]
