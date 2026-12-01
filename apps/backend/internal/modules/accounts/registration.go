@@ -33,15 +33,18 @@ type RegistrationAccount struct {
 	Role        string
 	Status      string
 	StartedAt   *time.Time
+	AuthVersion int64
 }
 
 type ActivationChallenge struct {
-	ID        string
-	AccountID string
-	Email     string
-	Digest    [32]byte
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	ID         string
+	AccountID  string
+	Email      string
+	Digest     [32]byte
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	ConsumedAt *time.Time
+	RevokedAt  *time.Time
 }
 
 type ActivationIssuanceHistory struct {

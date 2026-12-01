@@ -130,6 +130,13 @@ func NewHandler(ctx context.Context, get config.Settings, webOrigin string) (htt
 			Codes:      accounts.NewActivationCodes(registrationKeys.CodeDigest),
 			Delivery:   delivery,
 		})
+		httpapi.RegisterRegistrationVerification(router, webOrigin, accounts.RegistrationVerification{
+			Store:      postgres.AccountRegistrations{Pool: pool},
+			References: accounts.NewRegistrationReferences(registrationKeys.ReferenceSigning),
+			Codes:      accounts.NewActivationCodes(registrationKeys.CodeDigest),
+			Passwords:  passwords,
+			Tokens:     tokens,
+		})
 	}
 	return router, pool.Close, nil
 }

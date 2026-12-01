@@ -11,6 +11,78 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activatePendingMember = `-- name: ActivatePendingMember :one
+UPDATE accounts
+SET status = 'active', password_hash = COALESCE($2, password_hash), activated_at = $3,
+    registration_started_at = NULL
+WHERE id = $1 AND role = 'member' AND status = 'pending_activation'
+RETURNING id, role, display_name, avatar_url, auth_version
+`
+
+type ActivatePendingMemberParams struct {
+	ID           pgtype.UUID
+	PasswordHash *string
+	ActivatedAt  pgtype.Timestamptz
+}
+
+type ActivatePendingMemberRow struct {
+	ID          pgtype.UUID
+	Role        string
+	DisplayName string
+	AvatarUrl   *string
+	AuthVersion int64
+}
+
+func (q *Queries) ActivatePendingMember(ctx context.Context, arg ActivatePendingMemberParams) (ActivatePendingMemberRow, error) {
+	row := q.db.QueryRow(ctx, activatePendingMember, arg.ID, arg.PasswordHash, arg.ActivatedAt)
+	var i ActivatePendingMemberRow
+	err := row.Scan(
+		&i.ID,
+		&i.Role,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.AuthVersion,
+	)
+	return i, err
+}
+
+const consumeActivationChallenge = `-- name: ConsumeActivationChallenge :execrows
+UPDATE member_activation_challenges
+SET consumed_at = $2
+WHERE id = $1 AND consumed_at IS NULL AND revoked_at IS NULL
+`
+
+type ConsumeActivationChallengeParams struct {
+	ID         pgtype.UUID
+	ConsumedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ConsumeActivationChallenge(ctx context.Context, arg ConsumeActivationChallengeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, consumeActivationChallenge, arg.ID, arg.ConsumedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countRecentActivationFailures = `-- name: CountRecentActivationFailures :one
+SELECT COALESCE(sum(failed_attempts), 0)::integer
+FROM member_activation_challenges
+WHERE account_id = $1 AND created_at > $2
+`
+
+type CountRecentActivationFailuresParams struct {
+	AccountID pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) CountRecentActivationFailures(ctx context.Context, arg CountRecentActivationFailuresParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countRecentActivationFailures, arg.AccountID, arg.CreatedAt)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countRecentRegistrationIssuances = `-- name: CountRecentRegistrationIssuances :one
 SELECT count(*)::integer
 FROM member_activation_challenges
@@ -120,8 +192,42 @@ func (q *Queries) InsertActivationChallenge(ctx context.Context, arg InsertActiv
 	return err
 }
 
+const lockCurrentActivationChallenge = `-- name: LockCurrentActivationChallenge :one
+SELECT id, account_id, email, code_digest, created_at, expires_at, consumed_at, revoked_at
+FROM member_activation_challenges
+WHERE account_id = $1 AND consumed_at IS NULL AND revoked_at IS NULL
+FOR UPDATE
+`
+
+type LockCurrentActivationChallengeRow struct {
+	ID         pgtype.UUID
+	AccountID  pgtype.UUID
+	Email      string
+	CodeDigest []byte
+	CreatedAt  pgtype.Timestamptz
+	ExpiresAt  pgtype.Timestamptz
+	ConsumedAt pgtype.Timestamptz
+	RevokedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) LockCurrentActivationChallenge(ctx context.Context, accountID pgtype.UUID) (LockCurrentActivationChallengeRow, error) {
+	row := q.db.QueryRow(ctx, lockCurrentActivationChallenge, accountID)
+	var i LockCurrentActivationChallengeRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Email,
+		&i.CodeDigest,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const lockPendingRegistration = `-- name: LockPendingRegistration :one
-SELECT id, email, display_name, role, status, registration_started_at
+SELECT id, email, display_name, role, status, registration_started_at, auth_version
 FROM accounts
 WHERE id = $1
 FOR UPDATE
@@ -134,6 +240,7 @@ type LockPendingRegistrationRow struct {
 	Role                  string
 	Status                string
 	RegistrationStartedAt pgtype.Timestamptz
+	AuthVersion           int64
 }
 
 func (q *Queries) LockPendingRegistration(ctx context.Context, id pgtype.UUID) (LockPendingRegistrationRow, error) {
@@ -146,6 +253,7 @@ func (q *Queries) LockPendingRegistration(ctx context.Context, id pgtype.UUID) (
 		&i.Role,
 		&i.Status,
 		&i.RegistrationStartedAt,
+		&i.AuthVersion,
 	)
 	return i, err
 }
@@ -178,6 +286,20 @@ func (q *Queries) LockRegistrationAccount(ctx context.Context, email string) (Lo
 		&i.RegistrationStartedAt,
 	)
 	return i, err
+}
+
+const recordActivationFailure = `-- name: RecordActivationFailure :execrows
+UPDATE member_activation_challenges
+SET failed_attempts = failed_attempts + 1
+WHERE id = $1 AND consumed_at IS NULL AND revoked_at IS NULL
+`
+
+func (q *Queries) RecordActivationFailure(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, recordActivationFailure, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const restartPendingMember = `-- name: RestartPendingMember :one

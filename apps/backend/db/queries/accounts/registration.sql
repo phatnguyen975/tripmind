@@ -5,10 +5,38 @@ WHERE email = $1
 FOR UPDATE;
 
 -- name: LockPendingRegistration :one
-SELECT id, email, display_name, role, status, registration_started_at
+SELECT id, email, display_name, role, status, registration_started_at, auth_version
 FROM accounts
 WHERE id = $1
 FOR UPDATE;
+
+-- name: LockCurrentActivationChallenge :one
+SELECT id, account_id, email, code_digest, created_at, expires_at, consumed_at, revoked_at
+FROM member_activation_challenges
+WHERE account_id = $1 AND consumed_at IS NULL AND revoked_at IS NULL
+FOR UPDATE;
+
+-- name: CountRecentActivationFailures :one
+SELECT COALESCE(sum(failed_attempts), 0)::integer
+FROM member_activation_challenges
+WHERE account_id = $1 AND created_at > $2;
+
+-- name: RecordActivationFailure :execrows
+UPDATE member_activation_challenges
+SET failed_attempts = failed_attempts + 1
+WHERE id = $1 AND consumed_at IS NULL AND revoked_at IS NULL;
+
+-- name: ConsumeActivationChallenge :execrows
+UPDATE member_activation_challenges
+SET consumed_at = $2
+WHERE id = $1 AND consumed_at IS NULL AND revoked_at IS NULL;
+
+-- name: ActivatePendingMember :one
+UPDATE accounts
+SET status = 'active', password_hash = COALESCE($2, password_hash), activated_at = $3,
+    registration_started_at = NULL
+WHERE id = $1 AND role = 'member' AND status = 'pending_activation'
+RETURNING id, role, display_name, avatar_url, auth_version;
 
 -- name: RevokeCurrentActivationChallenge :exec
 UPDATE member_activation_challenges
