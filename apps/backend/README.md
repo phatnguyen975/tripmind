@@ -16,6 +16,30 @@ go run ./cmd/server
 
 Call `GET /health` to verify that the HTTP process responds with `204 No Content` and an empty body. The endpoint checks process availability independently of PostgreSQL and object storage.
 
+## Account Credential Foundations
+
+Registration references use a purpose-bound HMAC-SHA256 signature and expire
+exactly 24 hours after the signed registration generation. Parse authenticates a
+reference before returning its lookup identity; it does not establish current
+account eligibility. After loading and locking the account, compare the stored
+generation with Verify and recheck its current state. Issue references from the
+stored PostgreSQL timestamp so generation precision is preserved.
+
+Activation codes are six decimal digits, including leading zeroes. Persist only
+the keyed digest bound to the challenge, account and canonical recipient. Keep
+the raw code within transient delivery scope. Reference signing and OTP digest
+keys must be distinct from each other and from the access-token key, with at
+least 32 random bytes each, encoded as Base64 in the existing environment
+settings. The registration key parser is available for workflow composition;
+it is not yet invoked by server startup.
+
+New passwords follow the OpenAPI policy of 8–128 Unicode characters with
+uppercase, lowercase, digit and punctuation or symbol classes. Whitespace does
+not satisfy the special-character requirement. Argon2id creation and established
+password verification share one Passwords instance per server to bound concurrent
+memory use. Established-password sign-in continues to verify existing credentials
+without applying the new-password policy.
+
 ## Deploy to Render
 
 Set the service root to `apps/backend`, use `go build -o server ./cmd/server` to build, and use `./server` to start. Use the port Render supplies and configure `/health` as the health check path. The backend reads deployment settings from the service environment. [Render Web Services](https://render.com/docs/web-services#port-binding)
