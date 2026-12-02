@@ -4,12 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"mime"
 	"net/http"
-	"sort"
 	"strconv"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -19,7 +15,7 @@ import (
 
 const registrationPath = "/accounts/registrations"
 
-const registrationBodyLimit = 128 << 10
+const registrationResendPath = "/accounts/registrations/resend"
 
 type registrationStarter interface {
 	Start(context.Context, accounts.RegistrationInput, time.Time) (accounts.RegistrationResult, error)
@@ -55,22 +51,18 @@ type registrationResender interface {
 }
 
 func RegisterRegistrationResend(router *gin.Engine, service registrationResender) {
-	router.POST("/accounts/registrations/resend", func(c *gin.Context) {
-		mediaType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
-		if err != nil || mediaType != "application/json" {
-			accountProblem(c, http.StatusUnsupportedMediaType, "unsupported-media-type", "Unsupported media type", "Send an application/json request body.")
+	router.POST(registrationResendPath, func(c *gin.Context) {
+		fields, object, ok := readJSONObject(c)
+		if !ok {
 			return
 		}
-		body := http.MaxBytesReader(c.Writer, c.Request.Body, registrationBodyLimit)
-		decoder := json.NewDecoder(body)
-		var fields map[string]json.RawMessage
-		if decoder.Decode(&fields) != nil || fields == nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
+		if !object {
 			accountProblem(c, http.StatusBadRequest, "invalid-json", "Invalid JSON request", "Send a valid JSON request body and try again.")
 			return
 		}
 		ref, ok := fields["registrationRef"]
 		var reference string
-		if ok && json.Unmarshal(ref, &reference) == nil && len(reference) > 0 && len(reference) <= 512 && len(fields) == 1 {
+		if ok && json.Unmarshal(ref, &reference) == nil && string(ref) != "null" && len(reference) > 0 && len(reference) <= 512 && len(fields) == 1 {
 			// Continue with the opaque reference after validating its bounded shape.
 		} else {
 			writeProblem(c, http.StatusUnprocessableEntity, gin.H{"type": "urn:tripmind:problem:invalid-input", "title": "Invalid request fields", "detail": "Correct the listed fields and try again.", "errors": []gin.H{{"pointer": "/registrationRef", "code": "invalid", "message": "Resume registration from the original tab or start again."}}})
@@ -96,75 +88,48 @@ func RegisterRegistrationResend(router *gin.Engine, service registrationResender
 }
 
 func readRegistration(c *gin.Context) (accounts.RegistrationInput, bool) {
-	mediaType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
-	if err != nil || mediaType != "application/json" {
-		accountProblem(c, http.StatusUnsupportedMediaType, "unsupported-media-type", "Unsupported media type", "Send an application/json request body.")
-		return accounts.RegistrationInput{}, false
-	}
-	body := http.MaxBytesReader(c.Writer, c.Request.Body, registrationBodyLimit)
-	decoder := json.NewDecoder(body)
-	var raw json.RawMessage
-	if err := decoder.Decode(&raw); err != nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
-		accountProblem(c, http.StatusBadRequest, "invalid-json", "Invalid JSON request", "Send a valid JSON request body and try again.")
+	fields, object, ok := readJSONObject(c)
+	if !ok {
 		return accounts.RegistrationInput{}, false
 	}
 
-	type fieldIssue struct {
-		Pointer string `json:"pointer"`
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	}
-	var fields map[string]json.RawMessage
-	issues := []fieldIssue{}
-	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
-		issues = append(issues, fieldIssue{"", "invalid", "Send a JSON object."})
+	issues := []requestFieldIssue{}
+	if !object {
+		issues = append(issues, requestFieldIssue{Pointer: "", Code: "invalid", Message: "Send a JSON object."})
 		fields = map[string]json.RawMessage{}
 	}
 	read := func(name string, maximum int, message string) (string, bool) {
 		value, exists := fields[name]
 		if !exists {
-			issues = append(issues, fieldIssue{"/" + name, "required", message})
+			issues = append(issues, requestFieldIssue{Pointer: "/" + name, Code: "required", Message: message})
 			return "", false
 		}
 		var out string
 		if json.Unmarshal(value, &out) != nil || string(value) == "null" {
-			issues = append(issues, fieldIssue{"/" + name, "invalid", message})
+			issues = append(issues, requestFieldIssue{Pointer: "/" + name, Code: "invalid", Message: message})
 			return "", false
 		}
 		if utf8.RuneCountInString(out) > maximum {
-			issues = append(issues, fieldIssue{"/" + name, "tooLong", message})
+			issues = append(issues, requestFieldIssue{Pointer: "/" + name, Code: "tooLong", Message: message})
 			return out, false
 		}
 		return out, true
 	}
 	name, nameTypeOK := read("displayName", accounts.RegistrationNameMaxLength, "Enter your display name.")
 	if nameTypeOK && !accounts.ValidRegistrationDisplayName(name) {
-		issues = append(issues, fieldIssue{"/displayName", "invalid", "Enter your display name."})
+		issues = append(issues, requestFieldIssue{Pointer: "/displayName", Code: "invalid", Message: "Enter your display name."})
 	}
 	email, emailTypeOK := read("email", accounts.RegistrationEmailMaxLength, "Enter a valid email address.")
 	if emailTypeOK && accounts.CanonicalRegistrationEmail(email) == "" {
-		issues = append(issues, fieldIssue{"/email", "invalid", "Enter a valid email address."})
+		issues = append(issues, requestFieldIssue{Pointer: "/email", Code: "invalid", Message: "Enter a valid email address."})
 	}
 	password, passwordTypeOK := read("password", 128, "Use eight or more characters with uppercase, lowercase, a digit and a special character.")
 	if passwordTypeOK && !accounts.ValidNewPassword(password) {
-		issues = append(issues, fieldIssue{"/password", "weakPassword", "Use eight or more characters with uppercase, lowercase, a digit and a special character."})
+		issues = append(issues, requestFieldIssue{Pointer: "/password", Code: "weakPassword", Message: "Use eight or more characters with uppercase, lowercase, a digit and a special character."})
 	}
-	var unknown []string
-	for name := range fields {
-		if name != "displayName" && name != "email" && name != "password" {
-			unknown = append(unknown, name)
-		}
-	}
-	sort.Strings(unknown)
-	for _, name := range unknown {
-		pointer := strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
-		issues = append(issues, fieldIssue{"/" + pointer, "invalid", "Remove this unsupported field."})
-	}
+	issues = append(issues, unknownFieldIssues(fields, "displayName", "email", "password")...)
 	if len(issues) != 0 {
-		writeProblem(c, http.StatusUnprocessableEntity, gin.H{
-			"type": "urn:tripmind:problem:invalid-input", "title": "Invalid request fields",
-			"detail": "Correct the listed fields and try again.", "errors": issues,
-		})
+		writeInvalidInputProblem(c, issues)
 		return accounts.RegistrationInput{}, false
 	}
 	return accounts.RegistrationInput{DisplayName: name, Email: email, Password: password}, true
