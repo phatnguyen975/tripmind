@@ -17,15 +17,28 @@ type registrationVerifier interface {
 }
 
 const registrationVerificationPath = "/accounts/registrations/verification"
+const (
+	registrationMethodPassword = "password"
+	registrationMethodGoogle   = "google"
+)
+
+type registrationVerificationRequest struct {
+	method string
+	input  accounts.RegistrationVerificationInput
+}
 
 func RegisterRegistrationVerification(router *gin.Engine, origin string, service registrationVerifier) {
 	router.POST(registrationVerificationPath, trustedOrigin(origin), attemptLimit(10), func(c *gin.Context) {
-		input, ok := readRegistrationVerification(c)
+		request, ok := readRegistrationVerification(c)
 		if !ok {
 			return
 		}
+		if request.method == registrationMethodGoogle {
+			accountProblem(c, http.StatusUnprocessableEntity, "verification-rejected", "Verification could not be completed", "Use the latest code and required sign-in proof. Request a new code if it has expired.")
+			return
+		}
 		now := time.Now()
-		session, err := service.Verify(c.Request.Context(), input, now)
+		session, err := service.Verify(c.Request.Context(), request.input, now)
 		switch {
 		case errors.Is(err, accounts.ErrRegistrationVerificationRejected):
 			accountProblem(c, http.StatusUnprocessableEntity, "verification-rejected", "Verification could not be completed", "Use the latest code and required sign-in proof. Request a new code if it has expired.")
@@ -45,24 +58,24 @@ func RegisterRegistrationVerification(router *gin.Engine, origin string, service
 	})
 }
 
-func readRegistrationVerification(c *gin.Context) (accounts.RegistrationVerificationInput, bool) {
+func readRegistrationVerification(c *gin.Context) (registrationVerificationRequest, bool) {
 	fields, object, ok := readJSONObject(c)
 	if !ok {
-		return accounts.RegistrationVerificationInput{}, false
+		return registrationVerificationRequest{}, false
 	}
 	if !object {
 		writeRegistrationVerificationProblem(c, []requestFieldIssue{{Pointer: "", Code: "invalid", Message: "Send a JSON object."}})
-		return accounts.RegistrationVerificationInput{}, false
+		return registrationVerificationRequest{}, false
 	}
 
 	methodRaw, exists := fields["method"]
 	var method string
 	if !exists || json.Unmarshal(methodRaw, &method) != nil || string(methodRaw) == "null" ||
-		(method != accounts.RegistrationMethodPassword && method != accounts.RegistrationMethodGoogle) {
+		(method != registrationMethodPassword && method != registrationMethodGoogle) {
 		writeRegistrationVerificationProblem(c, []requestFieldIssue{{
 			Pointer: "/method", Code: "invalid", Message: "Choose the verification method used to start registration.",
 		}})
-		return accounts.RegistrationVerificationInput{}, false
+		return registrationVerificationRequest{}, false
 	}
 
 	issues := make([]requestFieldIssue, 0)
@@ -82,20 +95,20 @@ func readRegistrationVerification(c *gin.Context) (accounts.RegistrationVerifica
 		}
 		return result
 	}
-	input := accounts.RegistrationVerificationInput{
-		Method:          method,
+	request := registrationVerificationRequest{method: method}
+	request.input = accounts.RegistrationVerificationInput{
 		RegistrationRef: read("registrationRef", 512, "Resume registration from the original tab or start again."),
 		Code:            read("code", 32, "Enter the verification code from your email."),
 	}
 	allowed := map[string]bool{"method": true, "registrationRef": true, "code": true}
-	if method == accounts.RegistrationMethodPassword {
-		input.Password = read("password", 128, "Enter a valid password.")
+	if method == registrationMethodPassword {
+		request.input.Password = read("password", 128, "Enter a valid password.")
 		allowed["password"] = true
-		if runeCount := utf8.RuneCountInString(input.Password); runeCount > 0 && runeCount <= 128 && !accounts.ValidNewPassword(input.Password) {
+		if runeCount := utf8.RuneCountInString(request.input.Password); runeCount > 0 && runeCount <= 128 && !accounts.ValidNewPassword(request.input.Password) {
 			issues = append(issues, requestFieldIssue{Pointer: "/password", Code: "invalid", Message: "Use eight or more characters with uppercase, lowercase, a digit and a special character."})
 		}
 	} else {
-		input.ContinuationToken = read("continuationToken", 8192, "Start Google sign-in again to continue.")
+		read("continuationToken", 8192, "Start Google sign-in again to continue.")
 		allowed["continuationToken"] = true
 	}
 	allowedNames := make([]string, 0, len(allowed))
@@ -105,9 +118,9 @@ func readRegistrationVerification(c *gin.Context) (accounts.RegistrationVerifica
 	issues = append(issues, unknownFieldIssues(fields, allowedNames...)...)
 	if len(issues) > 0 {
 		writeRegistrationVerificationProblem(c, issues)
-		return accounts.RegistrationVerificationInput{}, false
+		return registrationVerificationRequest{}, false
 	}
-	return input, true
+	return request, true
 }
 
 func writeRegistrationVerificationProblem(c *gin.Context, issues []requestFieldIssue) {

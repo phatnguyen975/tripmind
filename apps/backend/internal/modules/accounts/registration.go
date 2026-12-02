@@ -59,7 +59,6 @@ type RegistrationTransaction interface {
 	CreatePendingMember(context.Context, RegistrationAccount, string, time.Time) (time.Time, error)
 	RestartPendingMember(context.Context, string, string, time.Time) (time.Time, error)
 	RevokeOpenActivationChallenges(context.Context, string, time.Time) error
-	ReleaseProvisionalGoogleIdentity(context.Context, string) error
 	InsertActivationChallenge(context.Context, ActivationChallenge) error
 }
 
@@ -158,9 +157,6 @@ func (s RegistrationStart) Start(ctx context.Context, input RegistrationInput, n
 			}
 			if retryAfter := registrationIssuanceRetry(history, now); retryAfter > 0 {
 				return &RegistrationRateLimitError{RetryAfter: retryAfter}
-			}
-			if err := tx.ReleaseProvisionalGoogleIdentity(ctx, account.ID); err != nil {
-				return err
 			}
 			if err := tx.RevokeOpenActivationChallenges(ctx, account.ID, now); err != nil {
 				return err

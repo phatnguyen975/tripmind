@@ -42,7 +42,7 @@ func TestRegistrationVerificationHTTPReturnsSessionAndScopedRefreshCookie(t *tes
 		cookie[0].Path != sessionPath || cookie[0].Domain != "" || !cookie[0].Secure || !cookie[0].HttpOnly || cookie[0].SameSite != http.SameSiteStrictMode {
 		t.Fatalf("refresh cookie = %#v", cookie)
 	}
-	if service.calls != 1 || service.input.Method != accounts.RegistrationMethodPassword || service.input.Password != "Example1!" {
+	if service.calls != 1 || service.input.Password != "Example1!" {
 		t.Fatalf("service calls/input = %d/%#v", service.calls, service.input)
 	}
 }
@@ -59,7 +59,7 @@ func TestRegistrationVerificationHTTPValidatesMethodShapeAndOrigin(t *testing.T)
 	}{
 		{"unsupported method only reports discriminator", `{"method":"other","code":false}`, "https://app.example.test", http.StatusUnprocessableEntity, "invalid-input", `"pointer":"/method"`},
 		{"password variant rejects extra fields", `{"method":"password","registrationRef":"r","code":"012345","password":"Example1!","role":"admin"}`, "https://app.example.test", http.StatusUnprocessableEntity, "invalid-input", `"pointer":"/role"`},
-		{"google variant accepts only its declared proof field", `{"method":"google","registrationRef":"r","code":"012345","continuationToken":"proof"}`, "https://app.example.test", http.StatusUnprocessableEntity, "verification-rejected", ""},
+		{"Google verification fails closed without a session", `{"method":"google","registrationRef":"r","code":"012345","continuationToken":"proof"}`, "https://app.example.test", http.StatusUnprocessableEntity, "verification-rejected", ""},
 		{"missing trusted origin", `{"method":"password","registrationRef":"r","code":"012345","password":"Example1!"}`, "", http.StatusForbidden, "origin-not-allowed", ""},
 		{"untrusted origin", `{"method":"password","registrationRef":"r","code":"012345","password":"Example1!"}`, "https://attacker.example.test", http.StatusForbidden, "origin-not-allowed", ""},
 	} {
@@ -83,10 +83,10 @@ func TestRegistrationVerificationHTTPValidatesMethodShapeAndOrigin(t *testing.T)
 			if response.Header().Get("Cache-Control") != "no-store" {
 				t.Errorf("Cache-Control = %q", response.Header().Get("Cache-Control"))
 			}
-			if test.wantProblem == "verification-rejected" && service.calls != 1 {
-				t.Errorf("Google proof did not reach the fail-closed service: calls=%d", service.calls)
+			if test.wantProblem == "verification-rejected" && response.Header().Get("Set-Cookie") != "" {
+				t.Errorf("rejected verification set a session cookie: %q", response.Header().Get("Set-Cookie"))
 			}
-			if test.wantProblem != "verification-rejected" && service.calls != 0 {
+			if service.calls != 0 {
 				t.Errorf("invalid request reached service: calls=%d", service.calls)
 			}
 		})

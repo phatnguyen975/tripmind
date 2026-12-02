@@ -77,8 +77,8 @@ func TestRegistrationStartRestartsAtExclusiveDeadlineAndInvalidatesPriorGenerati
 	if !store.account.StartedAt.Equal(now) || store.account.DisplayName != "Member" || store.account.Status != "pending_activation" {
 		t.Fatalf("restarted account = %#v", store.account)
 	}
-	if !store.releasedIdentity || len(store.challenges) != 2 || store.challenges[0].RevokedAt == nil || store.challenges[1].ID == oldID {
-		t.Fatalf("old registration proof was not invalidated: released=%v challenges=%#v", store.releasedIdentity, store.challenges)
+	if len(store.challenges) != 2 || store.challenges[0].RevokedAt == nil || store.challenges[1].ID == oldID {
+		t.Fatalf("old activation challenge was not invalidated: %#v", store.challenges)
 	}
 	if err := service.References.Verify(oldReference, "pending", now, now); !errors.Is(err, ErrInvalidRegistrationCredential) {
 		t.Fatalf("old registration reference remains valid: %v", err)
@@ -222,16 +222,15 @@ func issuanceHistory(count int, earliest, latest time.Time) ActivationIssuanceHi
 }
 
 type registrationMemoryStore struct {
-	account          RegistrationAccount
-	exists           bool
-	password         string
-	challenges       []memoryActivationChallenge
-	releasedIdentity bool
-	mutations        int
-	calls            int
-	err              error
-	transactionOpen  bool
-	history          ActivationIssuanceHistory
+	account         RegistrationAccount
+	exists          bool
+	password        string
+	challenges      []memoryActivationChallenge
+	mutations       int
+	calls           int
+	err             error
+	transactionOpen bool
+	history         ActivationIssuanceHistory
 }
 
 type memoryActivationChallenge struct {
@@ -290,11 +289,6 @@ func (s *registrationMemoryTransaction) RevokeOpenActivationChallenges(_ context
 		}
 	}
 	s.mutations++
-	return nil
-}
-
-func (s *registrationMemoryTransaction) ReleaseProvisionalGoogleIdentity(context.Context, string) error {
-	s.releasedIdentity = true
 	return nil
 }
 
