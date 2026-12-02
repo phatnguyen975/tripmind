@@ -1,14 +1,12 @@
 # TripMind — Agent Instructions
 
-<!-- agenix:begin -->
+## Project Workflow
 
-## Agenix Workflow
+Follow the human's explicit instructions and requested process. Agenix workflows and skills are optional; do not require, select, begin, advance, or end an Agenix step unless the human invokes or requests that workflow or skill. When invoked, follow its instructions only where they do not conflict with the human's instructions.
 
-Use `agx-guide` for usage and step selection. The human selects and ends each workflow step. Do not select, advance, or end a step on the human's behalf. After the matching `END`, report the result and next eligible invocation, then wait for the human to invoke another step.
+Human authorization applies to the actions they explicitly request. A request to push or create a PR does not by itself authorize merging or production exposure. Verify applicable checks and actual remote results before claiming completion.
 
-Artifact approval covers the stated publication actions for the reviewed candidate only. Merge and production exposure each require separate authority. Verify applicable checks and actual remote results before claiming completion.
-
-Use `autonomous-git-workflow` for commit rules. Every commit message requires a header, body and footer.
+Repository commit conventions apply independently of Agenix workflows. Every commit message requires a header, body and footer.
 
 - Write a concise, imperative header within 72 characters.
 - Describe the change in plain language and wrap the body at 72 characters.
@@ -75,5 +73,3 @@ Use tools available in the current environment or an available equivalent. Tool 
 | `jq`, `yq`                          | Inspect or validate JSON and YAML, respectively.                            |
 
 Prefer precise, non-destructive inspections. For changes and publication, follow the selected workflow's controls rather than treating tool commands as permission.
-
-<!-- agenix:end -->

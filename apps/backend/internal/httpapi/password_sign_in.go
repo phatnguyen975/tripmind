@@ -4,13 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"mime"
 	"net/http"
 	"net/mail"
-	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -57,30 +53,14 @@ func writeAccountInternalError(c *gin.Context) {
 }
 
 func readSignIn(c *gin.Context) (string, string, bool) {
-	mediaType, _, _ := mime.ParseMediaType(c.GetHeader("Content-Type"))
-	if mediaType != "application/json" {
-		accountProblem(c, http.StatusUnsupportedMediaType, "unsupported-media-type", "Unsupported media type", "Send an application/json request body.")
+	fields, object, ok := readJSONObject(c)
+	if !ok {
 		return "", "", false
 	}
-
-	// A JSON-escaped supplementary code point can occupy twelve bytes.
-	body := http.MaxBytesReader(c.Writer, c.Request.Body, 128<<10)
-	decoder := json.NewDecoder(body)
-	var raw json.RawMessage
-	if err := decoder.Decode(&raw); err != nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
-		accountProblem(c, http.StatusBadRequest, "invalid-json", "Invalid JSON request", "Send a valid JSON request body and try again.")
-		return "", "", false
-	}
-
-	type fieldIssue struct {
-		Pointer string `json:"pointer"`
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	}
-	var fields map[string]json.RawMessage
-	issues := []fieldIssue{}
-	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
-		issues = append(issues, fieldIssue{"", "invalid", "Send a JSON object."})
+	issues := []requestFieldIssue{}
+	if !object {
+		issues = append(issues, requestFieldIssue{Pointer: "", Code: "invalid", Message: "Send a JSON object."})
+		fields = map[string]json.RawMessage{}
 	}
 
 	read := func(name string, maxChars int, valid func(string) bool, message string) string {
@@ -88,13 +68,13 @@ func readSignIn(c *gin.Context) (string, string, bool) {
 		var out string
 		switch {
 		case !exists:
-			issues = append(issues, fieldIssue{"/" + name, "required", message})
+			issues = append(issues, requestFieldIssue{Pointer: "/" + name, Code: "required", Message: message})
 		case json.Unmarshal(value, &out) != nil || string(value) == "null":
-			issues = append(issues, fieldIssue{"/" + name, "invalid", message})
+			issues = append(issues, requestFieldIssue{Pointer: "/" + name, Code: "invalid", Message: message})
 		case utf8.RuneCountInString(out) > maxChars:
-			issues = append(issues, fieldIssue{"/" + name, "tooLong", message})
+			issues = append(issues, requestFieldIssue{Pointer: "/" + name, Code: "tooLong", Message: message})
 		case !valid(out):
-			issues = append(issues, fieldIssue{"/" + name, "invalid", message})
+			issues = append(issues, requestFieldIssue{Pointer: "/" + name, Code: "invalid", Message: message})
 		}
 		return out
 	}
@@ -102,23 +82,10 @@ func readSignIn(c *gin.Context) (string, string, bool) {
 	email := read("email", 254, validContactEmail, "Enter a valid email address.")
 	password := read("password", 8192, func(s string) bool { return s != "" }, "Enter your existing password.")
 
-	var unknown []string
-	for name := range fields {
-		if name != "email" && name != "password" {
-			unknown = append(unknown, name)
-		}
-	}
-	sort.Strings(unknown)
-	for _, name := range unknown {
-		pointer := strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
-		issues = append(issues, fieldIssue{"/" + pointer, "invalid", "Remove this unsupported field."})
-	}
+	issues = append(issues, unknownFieldIssues(fields, "email", "password")...)
 
 	if len(issues) != 0 {
-		writeProblem(c, http.StatusUnprocessableEntity, gin.H{
-			"type": "urn:tripmind:problem:invalid-input", "title": "Invalid request fields",
-			"detail": "Correct the listed fields and try again.", "errors": issues,
-		})
+		writeInvalidInputProblem(c, issues)
 		return "", "", false
 	}
 

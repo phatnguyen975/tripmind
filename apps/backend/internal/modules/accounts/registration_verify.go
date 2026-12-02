@@ -6,35 +6,15 @@ import (
 	"time"
 )
 
-const (
-	RegistrationMethodPassword = "password"
-	RegistrationMethodGoogle   = "google"
-)
-
 var (
 	ErrRegistrationVerificationRejected = errors.New("registration verification rejected")
 	ErrActivationChallengeUnavailable   = errors.New("activation challenge unavailable")
 )
 
 type RegistrationVerificationInput struct {
-	Method            string
-	RegistrationRef   string
-	Code              string
-	Password          string
-	ContinuationToken string
-}
-
-// PendingEmailProof binds provider proof to one pending account, address and generation.
-type PendingEmailProof struct {
-	AccountID  string
-	Recipient  string
-	Generation time.Time
-}
-
-// PendingEmailProofVerifier validates a prepared Google continuation outside the database transaction.
-// The returned identity is checked against the locked pending account before activation.
-type PendingEmailProofVerifier interface {
-	Verify(context.Context, string) (PendingEmailProof, error)
+	RegistrationRef string
+	Code            string
+	Password        string
 }
 
 type RegistrationVerificationTransaction interface {
@@ -42,7 +22,7 @@ type RegistrationVerificationTransaction interface {
 	LockCurrentActivationChallenge(context.Context, string) (ActivationChallenge, error)
 	RecentActivationFailures(context.Context, string, time.Time) (int, error)
 	RecordActivationFailure(context.Context, string, time.Time) error
-	ActivateMember(context.Context, string, string, *string, time.Time, [32]byte, time.Time) (SessionAccount, error)
+	ActivateMember(context.Context, string, string, string, time.Time, [32]byte, time.Time) (SessionAccount, error)
 }
 
 type RegistrationVerificationStore interface {
@@ -54,12 +34,11 @@ type RegistrationPasswordHasher interface {
 }
 
 type RegistrationVerification struct {
-	Store        RegistrationVerificationStore
-	References   RegistrationReferences
-	Codes        ActivationCodes
-	Passwords    RegistrationPasswordHasher
-	Tokens       AccessTokens
-	GoogleProofs PendingEmailProofVerifier
+	Store      RegistrationVerificationStore
+	References RegistrationReferences
+	Codes      ActivationCodes
+	Passwords  RegistrationPasswordHasher
+	Tokens     AccessTokens
 }
 
 func (s RegistrationVerification) Verify(ctx context.Context, input RegistrationVerificationInput, now time.Time) (Session, error) {
@@ -72,42 +51,24 @@ func (s RegistrationVerification) Verify(ctx context.Context, input Registration
 		return Session{}, ErrRegistrationVerificationRejected
 	}
 
-	var passwordHash *string
-	var googleProof PendingEmailProof
-	switch input.Method {
-	case RegistrationMethodPassword:
-		if !ValidNewPassword(input.Password) {
-			return Session{}, ErrInvalidNewPassword
-		}
-	case RegistrationMethodGoogle:
-		if s.GoogleProofs == nil {
-			return Session{}, ErrRegistrationVerificationRejected
-		}
-		googleProof, err = s.GoogleProofs.Verify(ctx, input.ContinuationToken)
-		if err != nil {
-			return Session{}, ErrRegistrationVerificationRejected
-		}
-	default:
-		return Session{}, ErrRegistrationVerificationRejected
+	if !ValidNewPassword(input.Password) {
+		return Session{}, ErrInvalidNewPassword
 	}
 
 	refreshToken, refreshDigest := newRefreshCredential()
 	refreshExpiresAt := now.Add(RefreshFamilyLifetime)
-	if input.Method == RegistrationMethodPassword {
-		_, verified, err := s.verifyPendingRegistration(ctx, pending, input, googleProof, now, nil, false, refreshDigest, refreshExpiresAt, refreshToken)
-		if err != nil {
-			return Session{}, err
-		}
-		if !verified {
-			return Session{}, ErrRegistrationVerificationRejected
-		}
-		hash, err := s.Passwords.Hash(ctx, input.Password)
-		if err != nil {
-			return Session{}, err
-		}
-		passwordHash = &hash
+	_, verified, err := s.verifyPendingRegistration(ctx, pending, input, now, "", false, refreshDigest, refreshExpiresAt, refreshToken)
+	if err != nil {
+		return Session{}, err
 	}
-	session, verified, err := s.verifyPendingRegistration(ctx, pending, input, googleProof, now, passwordHash, true, refreshDigest, refreshExpiresAt, refreshToken)
+	if !verified {
+		return Session{}, ErrRegistrationVerificationRejected
+	}
+	passwordHash, err := s.Passwords.Hash(ctx, input.Password)
+	if err != nil {
+		return Session{}, err
+	}
+	session, verified, err := s.verifyPendingRegistration(ctx, pending, input, now, passwordHash, true, refreshDigest, refreshExpiresAt, refreshToken)
 	if err != nil {
 		return Session{}, err
 	}
@@ -117,7 +78,7 @@ func (s RegistrationVerification) Verify(ctx context.Context, input Registration
 	return session, nil
 }
 
-func (s RegistrationVerification) verifyPendingRegistration(ctx context.Context, pending PendingRegistration, input RegistrationVerificationInput, googleProof PendingEmailProof, now time.Time, passwordHash *string, activate bool, refreshDigest [32]byte, refreshExpiresAt time.Time, refreshToken string) (Session, bool, error) {
+func (s RegistrationVerification) verifyPendingRegistration(ctx context.Context, pending PendingRegistration, input RegistrationVerificationInput, now time.Time, passwordHash string, activate bool, refreshDigest [32]byte, refreshExpiresAt time.Time, refreshToken string) (Session, bool, error) {
 	var session Session
 	rejected := false
 	verified := false
@@ -167,11 +128,6 @@ func (s RegistrationVerification) verifyPendingRegistration(ctx context.Context,
 			return nil
 		}
 
-		if input.Method == RegistrationMethodGoogle &&
-			(googleProof.AccountID != account.ID || googleProof.Recipient != account.Email || !googleProof.Generation.Equal(*account.StartedAt)) {
-			rejected = true
-			return nil
-		}
 		verified = true
 		if !activate {
 			return nil

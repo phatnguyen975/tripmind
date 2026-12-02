@@ -73,7 +73,7 @@ func TestRegistrationVerificationAllowsCodeAfterFailureWindowAgesOut(t *testing.
 	}
 }
 
-func TestRegistrationVerificationRejectsStaleGenerationAndUnsupportedGoogleProof(t *testing.T) {
+func TestRegistrationVerificationRejectsStaleGeneration(t *testing.T) {
 	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
 	t.Run("stale generation", func(t *testing.T) {
 		store, _, _, input := verificationFixture(t, now)
@@ -86,65 +86,6 @@ func TestRegistrationVerificationRejectsStaleGenerationAndUnsupportedGoogleProof
 			t.Fatalf("stale reference changed persistent state: account:%s families:%d", store.account.Status, store.refreshFamilies)
 		}
 	})
-
-	t.Run("unsupported Google proof", func(t *testing.T) {
-		store, _, _, input := verificationFixture(t, now)
-		input.Method = RegistrationMethodGoogle
-		input.Password = ""
-		input.ContinuationToken = "synthetic-google-token"
-		if _, err := registrationVerifier(store).Verify(context.Background(), input, now); !errors.Is(err, ErrRegistrationVerificationRejected) {
-			t.Fatalf("unconfigured Google proof error = %v", err)
-		}
-		if store.account.Status != "pending_activation" || store.failures != 0 || store.refreshFamilies != 0 {
-			t.Fatalf("unsupported proof changed state: account:%s failures:%d families:%d", store.account.Status, store.failures, store.refreshFamilies)
-		}
-	})
-}
-
-func TestRegistrationVerificationBindsGoogleProofToPendingEmailGeneration(t *testing.T) {
-	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
-	t.Run("matching proof activates without creating a password", func(t *testing.T) {
-		store, _, _, input := verificationFixture(t, now)
-		input.Method, input.Password = RegistrationMethodGoogle, ""
-		input.ContinuationToken = "synthetic-token"
-		service := registrationVerifier(store)
-		service.GoogleProofs = registrationGoogleProofStub{proof: PendingEmailProof{
-			AccountID: store.account.ID, Recipient: store.account.Email, Generation: *store.account.StartedAt,
-		}}
-		if _, err := service.Verify(context.Background(), input, now); err != nil {
-			t.Fatalf("verified Google continuation was rejected: %v", err)
-		}
-		if store.account.Status != "active" || store.passwordHash != "" || store.refreshFamilies != 1 {
-			t.Fatalf("Google activation state=status:%s password:%t families:%d", store.account.Status, store.passwordHash != "", store.refreshFamilies)
-		}
-	})
-
-	for _, test := range []struct {
-		name  string
-		proof func(PendingEmailProof) PendingEmailProof
-	}{
-		{name: "different account", proof: func(proof PendingEmailProof) PendingEmailProof { proof.AccountID = "other"; return proof }},
-		{name: "different recipient", proof: func(proof PendingEmailProof) PendingEmailProof { proof.Recipient = "other@example.test"; return proof }},
-		{name: "different generation", proof: func(proof PendingEmailProof) PendingEmailProof {
-			proof.Generation = proof.Generation.Add(-time.Second)
-			return proof
-		}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			store, _, _, input := verificationFixture(t, now)
-			input.Method, input.Password = RegistrationMethodGoogle, ""
-			input.ContinuationToken = "synthetic-token"
-			proof := test.proof(PendingEmailProof{AccountID: store.account.ID, Recipient: store.account.Email, Generation: *store.account.StartedAt})
-			service := registrationVerifier(store)
-			service.GoogleProofs = registrationGoogleProofStub{proof: proof}
-			if _, err := service.Verify(context.Background(), input, now); !errors.Is(err, ErrRegistrationVerificationRejected) {
-				t.Fatalf("mismatched Google proof error = %v", err)
-			}
-			if store.account.Status != "pending_activation" || store.failures != 0 || store.challengeConsumed || store.refreshFamilies != 0 {
-				t.Fatalf("mismatched proof changed state: status=%s failures=%d consumed=%t families=%d", store.account.Status, store.failures, store.challengeConsumed, store.refreshFamilies)
-			}
-		})
-	}
 }
 
 func TestRegistrationVerificationRejectsInvalidPasswordWithoutConsumingChallenge(t *testing.T) {
@@ -223,9 +164,7 @@ func verificationFixture(t *testing.T, now time.Time) (*registrationVerification
 		},
 		failuresSince: now.Add(-time.Minute),
 	}
-	return store, references, codes, RegistrationVerificationInput{
-		Method: RegistrationMethodPassword, RegistrationRef: reference, Code: "012345", Password: "Example1!",
-	}
+	return store, references, codes, RegistrationVerificationInput{RegistrationRef: reference, Code: "012345", Password: "Example1!"}
 }
 
 func registrationVerifier(store RegistrationVerificationStore) RegistrationVerification {
@@ -265,12 +204,6 @@ type registrationVerificationMemoryTransaction struct {
 	store *registrationVerificationMemoryStore
 }
 
-type registrationGoogleProofStub struct{ proof PendingEmailProof }
-
-func (s registrationGoogleProofStub) Verify(context.Context, string) (PendingEmailProof, error) {
-	return s.proof, nil
-}
-
 type registrationVerificationHasherStub struct{ calls int }
 
 func (s *registrationVerificationHasherStub) Hash(context.Context, string) (string, error) {
@@ -304,15 +237,13 @@ func (tx registrationVerificationMemoryTransaction) RecordActivationFailure(_ co
 	return nil
 }
 
-func (tx registrationVerificationMemoryTransaction) ActivateMember(_ context.Context, _, _ string, passwordHash *string, _ time.Time, _ [32]byte, _ time.Time) (SessionAccount, error) {
+func (tx registrationVerificationMemoryTransaction) ActivateMember(_ context.Context, _, _, passwordHash string, _ time.Time, _ [32]byte, _ time.Time) (SessionAccount, error) {
 	if tx.store.activationError != nil {
 		return SessionAccount{}, tx.store.activationError
 	}
 	tx.store.account.Status = "active"
 	tx.store.account.StartedAt = nil
-	if passwordHash != nil {
-		tx.store.passwordHash = *passwordHash
-	}
+	tx.store.passwordHash = passwordHash
 	tx.store.challengeConsumed = true
 	tx.store.refreshFamilies++
 	return SessionAccount{ID: tx.store.account.ID, Role: tx.store.account.Role, DisplayName: tx.store.account.DisplayName}, nil

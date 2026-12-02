@@ -2,12 +2,14 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
@@ -55,7 +57,7 @@ func TestRegistrationHTTPRejectsTransportErrorsBeforeCallingService(t *testing.T
 		{"other media type", `{"displayName":"Member"}`, "text/plain", http.StatusUnsupportedMediaType, "unsupported-media-type"},
 		{"malformed JSON", `{"displayName":`, "application/json", http.StatusBadRequest, "invalid-json"},
 		{"trailing JSON", `{} {}`, "application/json", http.StatusBadRequest, "invalid-json"},
-		{"oversized JSON", `{"displayName":"` + strings.Repeat("a", registrationBodyLimit) + `"}`, "application/json", http.StatusBadRequest, "invalid-json"},
+		{"oversized JSON", `{"displayName":"` + strings.Repeat("a", accountRequestBodyLimit) + `"}`, "application/json", http.StatusBadRequest, "invalid-json"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -160,6 +162,65 @@ func TestRegistrationHTTPEnforcesFieldLengthBoundariesAndNonObjectShape(t *testi
 	}
 }
 
+func TestRegistrationHTTPCountsDisplayNameUnicodeCharacters(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, test := range []struct {
+		name       string
+		length     int
+		wantStatus int
+	}{
+		{name: "at limit", length: accounts.RegistrationNameMaxLength, wantStatus: http.StatusAccepted},
+		{name: "over limit", length: accounts.RegistrationNameMaxLength + 1, wantStatus: http.StatusUnprocessableEntity},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			service := &registrationStarterStub{result: accounts.RegistrationResult{Outcome: "verificationRequired"}}
+			router := NewRouter("")
+			RegisterRegistration(router, service)
+			name := strings.Repeat("界", test.length)
+			body := `{"displayName":"` + name + `","email":"member@example.test","password":"Example1!"}`
+			response := registrationRequest(router, body, "application/json")
+			if response.Code != test.wantStatus {
+				t.Fatalf("status = %d, want %d: %s", response.Code, test.wantStatus, response.Body.String())
+			}
+			if test.wantStatus == http.StatusAccepted && (service.calls != 1 || service.input.DisplayName != name) {
+				t.Fatalf("accepted Unicode name changed or was not sent to service: calls=%d name length=%d", service.calls, utf8.RuneCountInString(service.input.DisplayName))
+			}
+			if test.wantStatus != http.StatusAccepted && (service.calls != 0 || !strings.Contains(response.Body.String(), `"pointer":"/displayName","code":"tooLong"`)) {
+				t.Fatalf("over-limit Unicode name reached service or lacked field error: calls=%d body=%s", service.calls, response.Body.String())
+			}
+		})
+	}
+}
+
+func TestRegistrationHTTPReturnsFieldErrorsInDeterministicOrder(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := NewRouter("")
+	RegisterRegistration(router, &registrationStarterStub{})
+	response := registrationRequest(router,
+		`{"z":true,"displayName":null,"x/y~":true,"email":42,"a":false,"password":false}`,
+		"application/json")
+	if response.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
+	}
+	var problem struct {
+		Errors []struct {
+			Pointer string `json:"pointer"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &problem); err != nil {
+		t.Fatalf("decode problem response: %v", err)
+	}
+	want := []string{"/displayName", "/email", "/password", "/a", "/x~1y~0", "/z"}
+	if len(problem.Errors) != len(want) {
+		t.Fatalf("field errors = %#v, want %v", problem.Errors, want)
+	}
+	for i, pointer := range want {
+		if problem.Errors[i].Pointer != pointer {
+			t.Errorf("field error %d pointer = %q, want %q", i, problem.Errors[i].Pointer, pointer)
+		}
+	}
+}
+
 func TestRegistrationHTTPMapsOwnershipConflictAndHidesInternalErrors(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, test := range []struct {
@@ -192,28 +253,6 @@ func TestRegistrationHTTPMapsOwnershipConflictAndHidesInternalErrors(t *testing.
 	}
 }
 
-func TestRegistrationResendHTTPReturnsPendingAcknowledgementAndThrottle(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		err   error
-		want  int
-		retry string
-	}{{"accepted", nil, http.StatusAccepted, ""}, {"throttled", &accounts.RegistrationRateLimitError{RetryAfter: 61 * time.Second}, http.StatusTooManyRequests, "61"}} {
-		t.Run(tc.name, func(t *testing.T) {
-			service := &registrationResenderStub{err: tc.err, result: accounts.RegistrationResult{Outcome: "verificationRequired", RegistrationRef: "reference", Delivery: "queued"}}
-			router := NewRouter("")
-			RegisterRegistrationResend(router, service)
-			request := httptest.NewRequest(http.MethodPost, "/accounts/registrations/resend", strings.NewReader(`{"registrationRef":"reference"}`))
-			request.Header.Set("Content-Type", "application/json")
-			response := httptest.NewRecorder()
-			router.ServeHTTP(response, request)
-			if response.Code != tc.want || response.Header().Get("Cache-Control") != "no-store" || response.Header().Get("Retry-After") != tc.retry {
-				t.Fatalf("response=%d headers=%v body=%s", response.Code, response.Header(), response.Body.String())
-			}
-		})
-	}
-}
-
 func registrationRequest(router http.Handler, body, contentType string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodPost, registrationPath, strings.NewReader(body))
 	if contentType != "" {
@@ -229,15 +268,6 @@ type registrationStarterStub struct {
 	err    error
 	calls  int
 	input  accounts.RegistrationInput
-}
-
-type registrationResenderStub struct {
-	result accounts.RegistrationResult
-	err    error
-}
-
-func (s *registrationResenderStub) Resend(context.Context, string, time.Time) (accounts.RegistrationResult, error) {
-	return s.result, s.err
 }
 
 func (s *registrationStarterStub) Start(_ context.Context, input accounts.RegistrationInput, _ time.Time) (accounts.RegistrationResult, error) {

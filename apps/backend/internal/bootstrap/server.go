@@ -82,63 +82,72 @@ func NewHandler(ctx context.Context, get config.Settings, webOrigin string) (htt
 	if get("DATABASE_URL") == "" {
 		return router, func() {}, nil
 	}
-	var key []byte
-	var registrationKeys config.RegistrationKeys
-	var delivery accounts.RegistrationDelivery
-	if get("ACCESS_TOKEN_SIGNING_KEY") != "" {
-		var err error
-		key, err = get.AccessTokenSigningKey()
-		if err != nil {
-			return nil, nil, err
-		}
-		if webOrigin == "" {
-			return nil, nil, errors.New("WEB_ORIGIN is required for account sessions")
-		}
-		registrationKeys, err = get.RegistrationKeys()
-		if err != nil {
-			return nil, nil, err
-		}
-		delivery, err = mail.NewActivationDelivery(get, nil)
-		if err != nil {
-			return nil, nil, fmt.Errorf("configure account email delivery: %w", err)
-		}
-		if delivery == nil {
-			return nil, nil, errors.New("email delivery must be configured when account registration is enabled")
-		}
+	accountSettings, accountsEnabled, err := loadAccountSettings(get, webOrigin)
+	if err != nil {
+		return nil, nil, err
 	}
 	pool, err := openServerDatabase(ctx, get)
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(key) > 0 {
-		store := postgres.AccountSessions{Pool: pool}
-		tokens := accounts.NewAccessTokens(key)
-		passwords := accounts.NewPasswords()
-		httpapi.RegisterPasswordSignIn(router, webOrigin, accounts.PasswordSignIn{
-			Store: store, Passwords: passwords, Tokens: tokens,
-		})
-		httpapi.RegisterRefreshSessions(router, webOrigin, accounts.RefreshSessions{Store: store, Tokens: tokens})
-		httpapi.RegisterRegistration(router, accounts.RegistrationStart{
-			Store:      postgres.AccountRegistrations{Pool: pool},
-			References: accounts.NewRegistrationReferences(registrationKeys.ReferenceSigning),
-			Codes:      accounts.NewActivationCodes(registrationKeys.CodeDigest),
-			Delivery:   delivery,
-		})
-		httpapi.RegisterRegistrationResend(router, accounts.RegistrationCodeResend{
-			Store:      postgres.AccountRegistrations{Pool: pool},
-			References: accounts.NewRegistrationReferences(registrationKeys.ReferenceSigning),
-			Codes:      accounts.NewActivationCodes(registrationKeys.CodeDigest),
-			Delivery:   delivery,
-		})
-		httpapi.RegisterRegistrationVerification(router, webOrigin, accounts.RegistrationVerification{
-			Store:      postgres.AccountRegistrations{Pool: pool},
-			References: accounts.NewRegistrationReferences(registrationKeys.ReferenceSigning),
-			Codes:      accounts.NewActivationCodes(registrationKeys.CodeDigest),
-			Passwords:  passwords,
-			Tokens:     tokens,
-		})
+	if accountsEnabled {
+		registerAccountRoutes(router, webOrigin, pool, accountSettings)
 	}
 	return router, pool.Close, nil
+}
+
+type accountSettings struct {
+	accessTokenKey []byte
+	registration   config.RegistrationKeys
+	delivery       accounts.RegistrationDelivery
+}
+
+func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings, bool, error) {
+	if get("ACCESS_TOKEN_SIGNING_KEY") == "" {
+		return accountSettings{}, false, nil
+	}
+	key, err := get.AccessTokenSigningKey()
+	if err != nil {
+		return accountSettings{}, false, err
+	}
+	if webOrigin == "" {
+		return accountSettings{}, false, errors.New("WEB_ORIGIN is required for account sessions")
+	}
+	registrationKeys, err := get.RegistrationKeys()
+	if err != nil {
+		return accountSettings{}, false, err
+	}
+	delivery, err := mail.NewActivationDelivery(get, nil)
+	if err != nil {
+		return accountSettings{}, false, fmt.Errorf("configure account email delivery: %w", err)
+	}
+	if delivery == nil {
+		return accountSettings{}, false, errors.New("email delivery must be configured when account registration is enabled")
+	}
+	return accountSettings{accessTokenKey: key, registration: registrationKeys, delivery: delivery}, true, nil
+}
+
+func registerAccountRoutes(router *gin.Engine, webOrigin string, pool *pgxpool.Pool, settings accountSettings) {
+	sessions := postgres.AccountSessions{Pool: pool}
+	registrations := postgres.AccountRegistrations{Pool: pool}
+	tokens := accounts.NewAccessTokens(settings.accessTokenKey)
+	passwords := accounts.NewPasswords()
+	references := accounts.NewRegistrationReferences(settings.registration.ReferenceSigning)
+	codes := accounts.NewActivationCodes(settings.registration.CodeDigest)
+
+	httpapi.RegisterPasswordSignIn(router, webOrigin, accounts.PasswordSignIn{
+		Store: sessions, Passwords: passwords, Tokens: tokens,
+	})
+	httpapi.RegisterRefreshSessions(router, webOrigin, accounts.RefreshSessions{Store: sessions, Tokens: tokens})
+	httpapi.RegisterRegistration(router, accounts.RegistrationStart{
+		Store: registrations, References: references, Codes: codes, Delivery: settings.delivery,
+	})
+	httpapi.RegisterRegistrationResend(router, accounts.RegistrationCodeResend{
+		Store: registrations, References: references, Codes: codes, Delivery: settings.delivery,
+	})
+	httpapi.RegisterRegistrationVerification(router, webOrigin, accounts.RegistrationVerification{
+		Store: registrations, References: references, Codes: codes, Passwords: passwords, Tokens: tokens,
+	})
 }
 
 func openServerDatabase(ctx context.Context, get config.Settings) (*pgxpool.Pool, error) {

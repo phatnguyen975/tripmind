@@ -4,11 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"mime"
 	"net/http"
-	"sort"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -21,21 +17,28 @@ type registrationVerifier interface {
 }
 
 const registrationVerificationPath = "/accounts/registrations/verification"
+const (
+	registrationMethodPassword = "password"
+	registrationMethodGoogle   = "google"
+)
 
-type registrationVerificationIssue struct {
-	Pointer string
-	Code    string
-	Message string
+type registrationVerificationRequest struct {
+	method string
+	input  accounts.RegistrationVerificationInput
 }
 
 func RegisterRegistrationVerification(router *gin.Engine, origin string, service registrationVerifier) {
 	router.POST(registrationVerificationPath, trustedOrigin(origin), attemptLimit(10), func(c *gin.Context) {
-		input, ok := readRegistrationVerification(c)
+		request, ok := readRegistrationVerification(c)
 		if !ok {
 			return
 		}
+		if request.method == registrationMethodGoogle {
+			accountProblem(c, http.StatusUnprocessableEntity, "verification-rejected", "Verification could not be completed", "Use the latest code and required sign-in proof. Request a new code if it has expired.")
+			return
+		}
 		now := time.Now()
-		session, err := service.Verify(c.Request.Context(), input, now)
+		session, err := service.Verify(c.Request.Context(), request.input, now)
 		switch {
 		case errors.Is(err, accounts.ErrRegistrationVerificationRejected):
 			accountProblem(c, http.StatusUnprocessableEntity, "verification-rejected", "Verification could not be completed", "Use the latest code and required sign-in proof. Request a new code if it has expired.")
@@ -55,100 +58,71 @@ func RegisterRegistrationVerification(router *gin.Engine, origin string, service
 	})
 }
 
-func readRegistrationVerification(c *gin.Context) (accounts.RegistrationVerificationInput, bool) {
-	if !requireJSON(c) {
-		return accounts.RegistrationVerificationInput{}, false
+func readRegistrationVerification(c *gin.Context) (registrationVerificationRequest, bool) {
+	fields, object, ok := readJSONObject(c)
+	if !ok {
+		return registrationVerificationRequest{}, false
 	}
-	body := http.MaxBytesReader(c.Writer, c.Request.Body, registrationBodyLimit)
-	decoder := json.NewDecoder(body)
-	var raw json.RawMessage
-	if decoder.Decode(&raw) != nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
-		accountProblem(c, http.StatusBadRequest, "invalid-json", "Invalid JSON request", "Send a valid JSON request body and try again.")
-		return accounts.RegistrationVerificationInput{}, false
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
-		writeRegistrationVerificationFields(c, []registrationVerificationIssue{{Pointer: "", Code: "invalid", Message: "Send a JSON object."}})
-		return accounts.RegistrationVerificationInput{}, false
+	if !object {
+		writeRegistrationVerificationProblem(c, []requestFieldIssue{{Pointer: "", Code: "invalid", Message: "Send a JSON object."}})
+		return registrationVerificationRequest{}, false
 	}
 
 	methodRaw, exists := fields["method"]
 	var method string
 	if !exists || json.Unmarshal(methodRaw, &method) != nil || string(methodRaw) == "null" ||
-		(method != accounts.RegistrationMethodPassword && method != accounts.RegistrationMethodGoogle) {
-		writeRegistrationVerificationFields(c, []registrationVerificationIssue{{
+		(method != registrationMethodPassword && method != registrationMethodGoogle) {
+		writeRegistrationVerificationProblem(c, []requestFieldIssue{{
 			Pointer: "/method", Code: "invalid", Message: "Choose the verification method used to start registration.",
 		}})
-		return accounts.RegistrationVerificationInput{}, false
+		return registrationVerificationRequest{}, false
 	}
 
-	issues := make([]registrationVerificationIssue, 0)
+	issues := make([]requestFieldIssue, 0)
 	read := func(name string, maximum int, message string) string {
 		value, exists := fields[name]
 		if !exists {
-			issues = append(issues, registrationVerificationIssue{Pointer: "/" + name, Code: "required", Message: message})
+			issues = append(issues, requestFieldIssue{Pointer: "/" + name, Code: "required", Message: message})
 			return ""
 		}
 		var result string
 		if json.Unmarshal(value, &result) != nil || string(value) == "null" {
-			issues = append(issues, registrationVerificationIssue{Pointer: "/" + name, Code: "invalid", Message: message})
+			issues = append(issues, requestFieldIssue{Pointer: "/" + name, Code: "invalid", Message: message})
 			return ""
 		}
 		if utf8.RuneCountInString(result) < 1 || utf8.RuneCountInString(result) > maximum {
-			issues = append(issues, registrationVerificationIssue{Pointer: "/" + name, Code: "invalid", Message: message})
+			issues = append(issues, requestFieldIssue{Pointer: "/" + name, Code: "invalid", Message: message})
 		}
 		return result
 	}
-	input := accounts.RegistrationVerificationInput{
-		Method:          method,
+	request := registrationVerificationRequest{method: method}
+	request.input = accounts.RegistrationVerificationInput{
 		RegistrationRef: read("registrationRef", 512, "Resume registration from the original tab or start again."),
 		Code:            read("code", 32, "Enter the verification code from your email."),
 	}
-	allowed := map[string]bool{"method": true, "registrationRef": true, "code": true}
-	if method == accounts.RegistrationMethodPassword {
-		input.Password = read("password", 128, "Enter a valid password.")
-		allowed["password"] = true
-		if runeCount := utf8.RuneCountInString(input.Password); runeCount > 0 && runeCount <= 128 && !accounts.ValidNewPassword(input.Password) {
-			issues = append(issues, registrationVerificationIssue{Pointer: "/password", Code: "invalid", Message: "Use eight or more characters with uppercase, lowercase, a digit and a special character."})
+	allowedFields := []string{"method", "registrationRef", "code"}
+	if method == registrationMethodPassword {
+		request.input.Password = read("password", 128, "Enter a valid password.")
+		allowedFields = append(allowedFields, "password")
+		if runeCount := utf8.RuneCountInString(request.input.Password); runeCount > 0 && runeCount <= 128 && !accounts.ValidNewPassword(request.input.Password) {
+			issues = append(issues, requestFieldIssue{Pointer: "/password", Code: "invalid", Message: "Use eight or more characters with uppercase, lowercase, a digit and a special character."})
 		}
 	} else {
-		input.ContinuationToken = read("continuationToken", 8192, "Start Google sign-in again to continue.")
-		allowed["continuationToken"] = true
+		read("continuationToken", 8192, "Start Google sign-in again to continue.")
+		allowedFields = append(allowedFields, "continuationToken")
 	}
-	var unknown []string
-	for name := range fields {
-		if !allowed[name] {
-			unknown = append(unknown, name)
-		}
-	}
-	sort.Strings(unknown)
-	for _, name := range unknown {
-		pointer := strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
-		issues = append(issues, registrationVerificationIssue{Pointer: "/" + pointer, Code: "invalid", Message: "Remove this unsupported field."})
-	}
+	issues = append(issues, unknownFieldIssues(fields, allowedFields...)...)
 	if len(issues) > 0 {
-		writeRegistrationVerificationFields(c, issues)
-		return accounts.RegistrationVerificationInput{}, false
+		writeRegistrationVerificationProblem(c, issues)
+		return registrationVerificationRequest{}, false
 	}
-	return input, true
+	return request, true
 }
 
-func writeRegistrationVerificationFields(c *gin.Context, issues []registrationVerificationIssue) {
+func writeRegistrationVerificationProblem(c *gin.Context, issues []requestFieldIssue) {
 	serialized := make([]gin.H, 0, len(issues))
 	for _, issue := range issues {
 		serialized = append(serialized, gin.H{"pointer": issue.Pointer, "code": issue.Code, "message": issue.Message})
 	}
-	writeProblem(c, http.StatusUnprocessableEntity, gin.H{
-		"type": "urn:tripmind:problem:invalid-input", "title": "Invalid request fields",
-		"detail": "Correct the listed fields and try again.", "errors": serialized,
-	})
-}
-
-func requireJSON(c *gin.Context) bool {
-	mediaType, _, err := mime.ParseMediaType(c.GetHeader("Content-Type"))
-	if err == nil && mediaType == "application/json" {
-		return true
-	}
-	accountProblem(c, http.StatusUnsupportedMediaType, "unsupported-media-type", "Unsupported media type", "Send an application/json request body.")
-	return false
+	writeInvalidInputProblem(c, serialized)
 }

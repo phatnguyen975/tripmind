@@ -386,5 +386,5 @@ func registrationVerificationHarness(t *testing.T, email string) (context.Contex
 }
 
 func passwordVerification(reference, code string) accounts.RegistrationVerificationInput {
-	return accounts.RegistrationVerificationInput{Method: accounts.RegistrationMethodPassword, RegistrationRef: reference, Code: code, Password: "Example1!"}
+	return accounts.RegistrationVerificationInput{RegistrationRef: reference, Code: code, Password: "Example1!"}
 }

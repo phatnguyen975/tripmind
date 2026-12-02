@@ -46,7 +46,14 @@ func (s RegistrationCodeResend) Resend(ctx context.Context, rawReference string,
 	var startedAt time.Time
 	err = s.Store.WithRegistrationResendTransaction(ctx, func(tx RegistrationResendTransaction) error {
 		account, err := tx.LockPendingRegistration(ctx, pending.AccountID)
-		if err != nil || account.Status != "pending_activation" || account.Role != "member" || account.StartedAt == nil || !account.StartedAt.Equal(pending.StartedAt) || !now.Before(account.StartedAt.Add(RegistrationLifetime)) {
+		if errors.Is(err, ErrInvalidRegistrationReference) {
+			return ErrInvalidRegistrationReference
+		}
+		if err != nil {
+			return err
+		}
+		if account.Status != "pending_activation" || account.Role != "member" || account.StartedAt == nil ||
+			!account.StartedAt.Equal(pending.StartedAt) || !now.Before(account.StartedAt.Add(RegistrationLifetime)) {
 			return ErrInvalidRegistrationReference
 		}
 		history, err := tx.ActivationIssuanceHistory(ctx, account.ID, now.Add(-30*time.Minute))
