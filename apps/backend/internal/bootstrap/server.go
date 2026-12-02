@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/mail"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
@@ -82,6 +83,8 @@ func NewHandler(ctx context.Context, get config.Settings, webOrigin string) (htt
 		return router, func() {}, nil
 	}
 	var key []byte
+	var registrationKeys config.RegistrationKeys
+	var delivery accounts.RegistrationDelivery
 	if get("ACCESS_TOKEN_SIGNING_KEY") != "" {
 		var err error
 		key, err = get.AccessTokenSigningKey()
@@ -91,6 +94,17 @@ func NewHandler(ctx context.Context, get config.Settings, webOrigin string) (htt
 		if webOrigin == "" {
 			return nil, nil, errors.New("WEB_ORIGIN is required for account sessions")
 		}
+		registrationKeys, err = get.RegistrationKeys()
+		if err != nil {
+			return nil, nil, err
+		}
+		delivery, err = mail.NewActivationDelivery(get, nil)
+		if err != nil {
+			return nil, nil, fmt.Errorf("configure account email delivery: %w", err)
+		}
+		if delivery == nil {
+			return nil, nil, errors.New("email delivery must be configured when account registration is enabled")
+		}
 	}
 	pool, err := openServerDatabase(ctx, get)
 	if err != nil {
@@ -99,10 +113,30 @@ func NewHandler(ctx context.Context, get config.Settings, webOrigin string) (htt
 	if len(key) > 0 {
 		store := postgres.AccountSessions{Pool: pool}
 		tokens := accounts.NewAccessTokens(key)
+		passwords := accounts.NewPasswords()
 		httpapi.RegisterPasswordSignIn(router, webOrigin, accounts.PasswordSignIn{
-			Store: store, Passwords: accounts.NewPasswords(), Tokens: tokens,
+			Store: store, Passwords: passwords, Tokens: tokens,
 		})
 		httpapi.RegisterRefreshSessions(router, webOrigin, accounts.RefreshSessions{Store: store, Tokens: tokens})
+		httpapi.RegisterRegistration(router, accounts.RegistrationStart{
+			Store:      postgres.AccountRegistrations{Pool: pool},
+			References: accounts.NewRegistrationReferences(registrationKeys.ReferenceSigning),
+			Codes:      accounts.NewActivationCodes(registrationKeys.CodeDigest),
+			Delivery:   delivery,
+		})
+		httpapi.RegisterRegistrationResend(router, accounts.RegistrationCodeResend{
+			Store:      postgres.AccountRegistrations{Pool: pool},
+			References: accounts.NewRegistrationReferences(registrationKeys.ReferenceSigning),
+			Codes:      accounts.NewActivationCodes(registrationKeys.CodeDigest),
+			Delivery:   delivery,
+		})
+		httpapi.RegisterRegistrationVerification(router, webOrigin, accounts.RegistrationVerification{
+			Store:      postgres.AccountRegistrations{Pool: pool},
+			References: accounts.NewRegistrationReferences(registrationKeys.ReferenceSigning),
+			Codes:      accounts.NewActivationCodes(registrationKeys.CodeDigest),
+			Passwords:  passwords,
+			Tokens:     tokens,
+		})
 	}
 	return router, pool.Close, nil
 }

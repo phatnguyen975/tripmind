@@ -85,6 +85,8 @@ To run a Postman scenario, replace `<capability>` and `<scenario>` with the name
 npm exec --no -- postman collection run "tests/api/<capability>/<scenario>.postman_collection.json" --env-var baseUrl=http://127.0.0.1:8080
 ```
 
+The account-registration contract scenario needs the isolated backend harness, disposable PostgreSQL, and its test-owned SMTP/OTP capture. Run the live-contract command below for that scenario; it fails if the controlled fixture is missing. Do not point registration tests at a shared or production service.
+
 For the same isolated run used by application CI, install the contracts workspace dependencies and start Docker with Linux containers. From this directory, run:
 
 ```sh

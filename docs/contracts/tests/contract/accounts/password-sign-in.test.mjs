@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertResponse, liveRequest } from "../openapi-response.mjs";
+import {
+  assertResponse,
+  liveRequest as requestAt,
+} from "../openapi-response.mjs";
 
 test("password sign-in implements the session contract", async () => {
   const path = "/accounts/session";
   const renewal = path + "/renewal";
   const origin = "http://127.0.0.1:5173";
   const email = "contract-member@example.test";
+  const liveRequest = (requestPath, options) =>
+    requestAt(requestPath, options, process.env.PASSWORD_SESSION_API_URL);
   const signIn = (password) =>
     liveRequest(path, {
       method: "POST",
