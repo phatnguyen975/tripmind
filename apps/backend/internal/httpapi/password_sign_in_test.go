@@ -74,3 +74,33 @@ func TestPasswordSignInDoesNotDiscloseInternalError(t *testing.T) {
 		t.Fatal("expected a safe internal problem without credentials")
 	}
 }
+
+func TestPasswordSignInRateLimitsAttemptsFromOnePeer(t *testing.T) {
+	const origin = "http://127.0.0.1:5173"
+	serviceCalls := 0
+	router := NewRouter(origin)
+	RegisterPasswordSignIn(router, origin, signInStub(func(context.Context, string, string, time.Time) (accounts.Session, error) {
+		serviceCalls++
+		return accounts.Session{}, accounts.ErrSignInRejected
+	}))
+
+	send := func() *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, sessionPath,
+			strings.NewReader(`{"email":"member@example.test","password":"wrong"}`))
+		request.Header.Set("Origin", origin)
+		request.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		return response
+	}
+	for attempt := 0; attempt < 10; attempt++ {
+		if response := send(); response.Code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d status = %d, want 401", attempt+1, response.Code)
+		}
+	}
+	response := send()
+	if response.Code != http.StatusTooManyRequests || response.Header().Get("Retry-After") == "" ||
+		!strings.Contains(response.Body.String(), "urn:tripmind:problem:rate-limited") || serviceCalls != 10 {
+		t.Fatalf("throttled response status=%d headers=%v body=%s service calls=%d", response.Code, response.Header(), response.Body.String(), serviceCalls)
+	}
+}

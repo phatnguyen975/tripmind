@@ -100,22 +100,18 @@ func readRegistrationVerification(c *gin.Context) (registrationVerificationReque
 		RegistrationRef: read("registrationRef", 512, "Resume registration from the original tab or start again."),
 		Code:            read("code", 32, "Enter the verification code from your email."),
 	}
-	allowed := map[string]bool{"method": true, "registrationRef": true, "code": true}
+	allowedFields := []string{"method", "registrationRef", "code"}
 	if method == registrationMethodPassword {
 		request.input.Password = read("password", 128, "Enter a valid password.")
-		allowed["password"] = true
+		allowedFields = append(allowedFields, "password")
 		if runeCount := utf8.RuneCountInString(request.input.Password); runeCount > 0 && runeCount <= 128 && !accounts.ValidNewPassword(request.input.Password) {
 			issues = append(issues, requestFieldIssue{Pointer: "/password", Code: "invalid", Message: "Use eight or more characters with uppercase, lowercase, a digit and a special character."})
 		}
 	} else {
 		read("continuationToken", 8192, "Start Google sign-in again to continue.")
-		allowed["continuationToken"] = true
+		allowedFields = append(allowedFields, "continuationToken")
 	}
-	allowedNames := make([]string, 0, len(allowed))
-	for name := range allowed {
-		allowedNames = append(allowedNames, name)
-	}
-	issues = append(issues, unknownFieldIssues(fields, allowedNames...)...)
+	issues = append(issues, unknownFieldIssues(fields, allowedFields...)...)
 	if len(issues) > 0 {
 		writeRegistrationVerificationProblem(c, issues)
 		return registrationVerificationRequest{}, false
@@ -128,5 +124,5 @@ func writeRegistrationVerificationProblem(c *gin.Context, issues []requestFieldI
 	for _, issue := range issues {
 		serialized = append(serialized, gin.H{"pointer": issue.Pointer, "code": issue.Code, "message": issue.Message})
 	}
-	writeInvalidInputProblemWithErrors(c, serialized)
+	writeInvalidInputProblem(c, serialized)
 }

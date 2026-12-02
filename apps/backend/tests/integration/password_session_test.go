@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -65,5 +66,85 @@ func TestPasswordSessionStoresOnlyDigest(t *testing.T) {
 	}
 	if _, err := refresh.Renew(ctx, renewed.RefreshToken, expires); !errors.Is(err, accounts.ErrRenewalRejected) {
 		t.Fatal("renewal at the family deadline must be rejected")
+	}
+}
+
+func TestConcurrentRefreshReplayRevokesSessionFamily(t *testing.T) {
+	ctx, db, migrations, dsn := accountMigrationHarness(t)
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	salt := []byte("synthetic-salt12")
+	encoding := base64.RawStdEncoding
+	password := "fixture-password"
+	verifier := "$argon2id$v=19$m=19456,t=2,p=1$" + encoding.EncodeToString(salt) + "$" +
+		encoding.EncodeToString(argon2.IDKey([]byte(password), salt, 2, 19456, 1, 32))
+	if _, err := db.ExecContext(ctx, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at)
+		VALUES (gen_random_uuid(), 'refresh-replay@example.test', 'Refresh Replay', 'member', 'active', $1, now())`, verifier); err != nil {
+		t.Fatal(err)
+	}
+	store := postgres.AccountSessions{Pool: pool}
+	tokens := accounts.NewAccessTokens(bytes.Repeat([]byte{0x42}, 32))
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	session, err := (accounts.PasswordSignIn{Store: store, Passwords: accounts.NewPasswords(), Tokens: tokens}).SignIn(
+		ctx, "refresh-replay@example.test", password, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refresh := accounts.RefreshSessions{Store: store, Tokens: tokens}
+
+	type renewalResult struct {
+		session accounts.Session
+		err     error
+	}
+	start := make(chan struct{})
+	results := make(chan renewalResult, 2)
+	var wait sync.WaitGroup
+	for range 2 {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			<-start
+			rotated, err := refresh.Renew(ctx, session.RefreshToken, now.Add(time.Hour))
+			results <- renewalResult{session: rotated, err: err}
+		}()
+	}
+	close(start)
+	wait.Wait()
+	close(results)
+
+	var winner accounts.Session
+	accepted, rejected := 0, 0
+	for result := range results {
+		switch {
+		case result.err == nil:
+			accepted++
+			winner = result.session
+		case errors.Is(result.err, accounts.ErrRenewalRejected):
+			rejected++
+		default:
+			t.Fatalf("concurrent renewal returned unexpected error: %v", result.err)
+		}
+	}
+	if accepted != 1 || rejected != 1 || winner.RefreshToken == "" {
+		t.Fatalf("concurrent renewal outcomes accepted=%d rejected=%d", accepted, rejected)
+	}
+	if _, err := refresh.Renew(ctx, winner.RefreshToken, now.Add(2*time.Hour)); !errors.Is(err, accounts.ErrRenewalRejected) {
+		t.Fatalf("successor remained usable after replay revoked its family: %v", err)
+	}
+	var revokedGrants int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM refresh_grants g
+		JOIN accounts a ON a.id=g.account_id WHERE a.email=$1 AND g.revoked_at IS NOT NULL`,
+		"refresh-replay@example.test").Scan(&revokedGrants); err != nil {
+		t.Fatal(err)
+	}
+	if revokedGrants != 1 {
+		t.Fatalf("revoked refresh grants = %d, want 1", revokedGrants)
 	}
 }
