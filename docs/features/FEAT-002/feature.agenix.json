@@ -43,7 +43,7 @@
     },
     {
       "target": "docs/features/FEAT-002/api-contract.md",
-      "revision": "d3e91b327e4dec0e0787560222c4ba6df4ff9481"
+      "revision": "df31632861df390ae96a7799e1c0b32d23b8b89b"
     },
     {
       "target": "docs/contracts/README.md",
@@ -56,6 +56,10 @@
     {
       "target": "docs/features/FEAT-002/data-impact.md",
       "revision": "cd3527a35910ddb1df0e610ab593975b2734a16f"
+    },
+    {
+      "target": "docs/features/FEAT-002/ui-prototype/README.md",
+      "revision": "320df95e4f69fd04284b094b3f93f1edc85c9df9"
     }
   ]
 }
