@@ -11,7 +11,13 @@ import { AuthPageLayout } from "@/app/layouts/AuthPageLayout";
 import { AppProviders } from "@/app/providers/AppProviders";
 import { useSession } from "@/app/providers/SessionContext";
 import { RedirectIfAuthenticated, RequireAuth } from "@/app/routes/RouteGuards";
-import { AccountPage, SignInPage, signOutSession } from "@/features/accounts";
+import {
+  AccountPage,
+  RegisterPage,
+  SignInPage,
+  signOutSession,
+  VerifyRegistrationPage,
+} from "@/features/accounts";
 import { useLocale } from "@/shared/i18n";
 
 function HomeRedirect() {
@@ -38,6 +44,47 @@ function SignInRoute() {
       <SignInPage
         httpClient={httpClient}
         notice={notice}
+        onSignedIn={(payload) => {
+          applySignedIn(payload);
+          navigate("/account", { replace: true });
+        }}
+      />
+    </AuthPageLayout>
+  );
+}
+
+function RegisterRoute() {
+  const { locale } = useLocale();
+  const { httpClient } = useSession();
+
+  const title = locale === "vi" ? "Tạo tài khoản" : "Create account";
+  const subtitle =
+    locale === "vi"
+      ? "Đăng ký tài khoản TripMind bằng email của bạn."
+      : "Register a TripMind account with your email.";
+
+  return (
+    <AuthPageLayout title={title} subtitle={subtitle}>
+      <RegisterPage httpClient={httpClient} />
+    </AuthPageLayout>
+  );
+}
+
+function VerifyRegistrationRoute() {
+  const { locale } = useLocale();
+  const { httpClient, applySignedIn } = useSession();
+  const navigate = useNavigate();
+
+  const title = locale === "vi" ? "Xác thực email" : "Verify your email";
+  const subtitle =
+    locale === "vi"
+      ? "Hoàn tất kích hoạt tài khoản TripMind của bạn."
+      : "Complete your TripMind account activation.";
+
+  return (
+    <AuthPageLayout title={title} subtitle={subtitle}>
+      <VerifyRegistrationPage
+        httpClient={httpClient}
         onSignedIn={(payload) => {
           applySignedIn(payload);
           navigate("/account", { replace: true });
@@ -85,6 +132,11 @@ export function AppRoutes() {
 
         <Route element={<RedirectIfAuthenticated />}>
           <Route path="/signin" element={<SignInRoute />} />
+          <Route path="/register" element={<RegisterRoute />} />
+          <Route
+            path="/register/verify"
+            element={<VerifyRegistrationRoute />}
+          />
         </Route>
 
         <Route element={<RequireAuth />}>

@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Toaster } from "react-hot-toast";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../tests/support/server";
 import { createHttpClient, createSessionManager } from "@/shared/api";
@@ -28,8 +29,10 @@ describe("Accounts Sign-In and Account destination", () => {
     render(
       <LocaleProvider>
         <QueryClientProvider client={queryClient}>
-          <SignInPage httpClient={httpClient} onSignedIn={vi.fn()} />
-          <Toaster />
+          <MemoryRouter>
+            <SignInPage httpClient={httpClient} onSignedIn={vi.fn()} />
+            <Toaster />
+          </MemoryRouter>
         </QueryClientProvider>
       </LocaleProvider>,
     );
@@ -66,8 +69,10 @@ describe("Accounts Sign-In and Account destination", () => {
     render(
       <LocaleProvider>
         <QueryClientProvider client={queryClient}>
-          <SignInPage httpClient={httpClient} onSignedIn={vi.fn()} />
-          <Toaster />
+          <MemoryRouter>
+            <SignInPage httpClient={httpClient} onSignedIn={vi.fn()} />
+            <Toaster />
+          </MemoryRouter>
         </QueryClientProvider>
       </LocaleProvider>,
     );
@@ -112,7 +117,9 @@ describe("Accounts Sign-In and Account destination", () => {
     render(
       <LocaleProvider>
         <QueryClientProvider client={queryClient}>
-          <SignInPage httpClient={httpClient} onSignedIn={onSignedIn} />
+          <MemoryRouter>
+            <SignInPage httpClient={httpClient} onSignedIn={onSignedIn} />
+          </MemoryRouter>
         </QueryClientProvider>
       </LocaleProvider>,
     );
@@ -200,8 +207,10 @@ describe("Accounts Sign-In and Account destination", () => {
     render(
       <LocaleProvider>
         <QueryClientProvider client={queryClient}>
-          <SignInPage httpClient={httpClient} onSignedIn={vi.fn()} />
-          <Toaster />
+          <MemoryRouter>
+            <SignInPage httpClient={httpClient} onSignedIn={vi.fn()} />
+            <Toaster />
+          </MemoryRouter>
         </QueryClientProvider>
       </LocaleProvider>,
     );
@@ -240,12 +249,14 @@ describe("Accounts Sign-In and Account destination", () => {
     render(
       <LocaleProvider>
         <QueryClientProvider client={queryClient}>
-          <SignInPage
-            httpClient={httpClient}
-            notice="sessionExpired"
-            onSignedIn={vi.fn()}
-          />
-          <Toaster />
+          <MemoryRouter>
+            <SignInPage
+              httpClient={httpClient}
+              notice="sessionExpired"
+              onSignedIn={vi.fn()}
+            />
+            <Toaster />
+          </MemoryRouter>
         </QueryClientProvider>
       </LocaleProvider>,
     );
