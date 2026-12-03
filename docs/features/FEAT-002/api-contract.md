@@ -28,7 +28,7 @@ All three operations are public (`security: []`) and ignore `Authorization`, so 
 
 ## Open Items for Later Steps
 
-- **Browse collation.** Browse order uses the display name, then `id`. No approved collation exists for Vietnamese names; the data step selects one.
+- **Browse collation.** Resolved by the data step: browse order uses ICU Vietnamese collation for the display name, then `id` in byte order. See D-01 in the [data impact](data-impact.md#ordering-and-pagination).
 - **Abuse limits.** No approved rate limit exists for public reads. The contract defines no `429` response. Adding one later is an additive change.
 
 ## Conformance Map
