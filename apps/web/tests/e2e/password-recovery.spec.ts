@@ -65,6 +65,23 @@ test("requests recovery, retries uniformly, and resets the password", async ({
         status: 204,
       }),
   );
+  await page.route(`${API_URL}/accounts/session`, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    expect(route.request().postDataJSON()).toEqual({
+      email: "linh@example.test",
+      password: "Replacement1!",
+    });
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        outcome: "signedIn",
+        accessToken: "recovered-token",
+        expiresIn: 600,
+        account: sampleAccount,
+      }),
+    });
+  });
 
   await page.goto("/signin");
   await page.getByRole("link", { name: "Quên mật khẩu?" }).click();
@@ -123,6 +140,13 @@ test("requests recovery, retries uniformly, and resets the password", async ({
   ).toBeVisible();
   await expect(page.getByText(/Mật khẩu đã được cập nhật/)).toBeVisible();
   await expect(page).toHaveURL(/\/signin$/);
+
+  await page.getByLabel(/^Email/).fill("linh@example.test");
+  await page.getByLabel(/^Mật khẩu/).fill("Replacement1!");
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Tài khoản" }),
+  ).toBeVisible();
 });
 
 test("localizes recovery request failures and keeps a safe retry", async ({
