@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
+import { Link } from "react-router";
 import { ApiError, type HttpClient, type SessionPayload } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import {
@@ -168,6 +169,16 @@ export function SignInPage({
           )}
         </Button>
       </div>
+
+      <p className="pt-1 text-center text-sm text-[var(--muted)]">
+        {msg.noAccountPrompt}{" "}
+        <Link
+          to="/register"
+          className="font-semibold text-[var(--route)] underline-offset-4 hover:underline"
+        >
+          {msg.createAccountLink}
+        </Link>
+      </p>
     </form>
   );
 }
