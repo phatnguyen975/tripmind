@@ -1,8 +1,11 @@
 import { Navigate, useNavigate } from "react-router";
+import { getAppEnv } from "@/app/config/env";
 import { AuthPageLayout } from "@/app/layouts/AuthPageLayout";
 import { useSession } from "@/app/providers/SessionContext";
 import {
   AccountPage,
+  GoogleContactEmailPage,
+  GoogleLinkPage,
   RegisterPage,
   SignInPage,
   VerifyRegistrationPage,
@@ -33,6 +36,7 @@ export function SignInRoute() {
       <SignInPage
         httpClient={httpClient}
         notice={notice}
+        googleClientId={getAppEnv().googleClientId}
         onSignedIn={(payload) => {
           applySignedIn(payload);
           navigate("/account", { replace: true });
@@ -44,7 +48,8 @@ export function SignInRoute() {
 
 export function RegisterRoute() {
   const { locale } = useLocale();
-  const { httpClient } = useSession();
+  const { httpClient, applySignedIn } = useSession();
+  const navigate = useNavigate();
 
   const title = locale === "vi" ? "Tạo tài khoản" : "Create account";
   const subtitle =
@@ -54,7 +59,14 @@ export function RegisterRoute() {
 
   return (
     <AuthPageLayout title={title} subtitle={subtitle}>
-      <RegisterPage httpClient={httpClient} />
+      <RegisterPage
+        httpClient={httpClient}
+        googleClientId={getAppEnv().googleClientId}
+        onSignedIn={(payload) => {
+          applySignedIn(payload);
+          navigate("/account", { replace: true });
+        }}
+      />
     </AuthPageLayout>
   );
 }
@@ -74,11 +86,48 @@ export function VerifyRegistrationRoute() {
     <AuthPageLayout title={title} subtitle={subtitle}>
       <VerifyRegistrationPage
         httpClient={httpClient}
+        googleClientId={getAppEnv().googleClientId}
         onSignedIn={(payload) => {
           applySignedIn(payload);
           navigate("/account", { replace: true });
         }}
       />
+    </AuthPageLayout>
+  );
+}
+
+export function GoogleContactEmailRoute() {
+  const { locale } = useLocale();
+  const { httpClient } = useSession();
+
+  const title = locale === "vi" ? "Thêm email liên hệ" : "Add a contact email";
+  const subtitle =
+    locale === "vi"
+      ? "Hoàn tất thông tin liên hệ để tiếp tục với Google."
+      : "Complete your contact details to continue with Google.";
+
+  return (
+    <AuthPageLayout title={title} subtitle={subtitle}>
+      <GoogleContactEmailPage httpClient={httpClient} />
+    </AuthPageLayout>
+  );
+}
+
+export function GoogleLinkRoute() {
+  const { locale } = useLocale();
+
+  const title =
+    locale === "vi"
+      ? "Liên kết với tài khoản hiện có"
+      : "Link to existing account";
+  const subtitle =
+    locale === "vi"
+      ? "Xác nhận quyền sở hữu tài khoản TripMind trước khi liên kết Google."
+      : "Verify your TripMind account before linking Google.";
+
+  return (
+    <AuthPageLayout title={title} subtitle={subtitle}>
+      <GoogleLinkPage />
     </AuthPageLayout>
   );
 }

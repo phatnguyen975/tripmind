@@ -5,6 +5,8 @@ import { AppProviders } from "@/app/providers/AppProviders";
 import { useSession } from "@/app/providers/SessionContext";
 import {
   AccountRoute,
+  GoogleContactEmailRoute,
+  GoogleLinkRoute,
   HomeRedirect,
   RegisterRoute,
   SignInRoute,
@@ -38,6 +40,11 @@ export function AppRoutes() {
             path="/register/verify"
             element={<VerifyRegistrationRoute />}
           />
+          <Route
+            path="/google/contact-email"
+            element={<GoogleContactEmailRoute />}
+          />
+          <Route path="/google/link" element={<GoogleLinkRoute />} />
         </Route>
 
         <Route element={<RequireAuth />}>
