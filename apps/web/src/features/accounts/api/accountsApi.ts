@@ -9,6 +9,10 @@ import {
   type GoogleSessionResponse,
 } from "../model/googleSchema";
 import {
+  passwordRecoveryAcknowledgementSchema,
+  type PasswordRecoveryAcknowledgement,
+} from "../model/passwordRecoverySchema";
+import {
   pendingVerificationSchema,
   type PendingVerificationPayload,
   type RegistrationFormValues,
@@ -54,6 +58,52 @@ export function useSignOutMutation(
   return useMutation({
     mutationFn: () => signOutSession(httpClient),
     onSettled,
+  });
+}
+
+export async function requestPasswordRecovery(
+  httpClient: HttpClient,
+  input: { email: string },
+): Promise<PasswordRecoveryAcknowledgement> {
+  const response = await httpClient.request<unknown>(
+    "/accounts/password-recovery",
+    {
+      method: "POST",
+      body: { email: input.email.trim() },
+    },
+  );
+  return passwordRecoveryAcknowledgementSchema.parse(response);
+}
+
+export function completePasswordRecovery(
+  httpClient: HttpClient,
+  input: { resetToken: string; newPassword: string },
+): Promise<void> {
+  return httpClient.request<void>("/accounts/password-recovery/completion", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function usePasswordRecoveryRequestMutation(
+  httpClient: HttpClient,
+  onSuccess: (payload: PasswordRecoveryAcknowledgement) => void,
+) {
+  return useMutation({
+    mutationFn: (values: { email: string }) =>
+      requestPasswordRecovery(httpClient, values),
+    onSuccess,
+  });
+}
+
+export function usePasswordRecoveryCompletionMutation(
+  httpClient: HttpClient,
+  onSuccess: () => void,
+) {
+  return useMutation({
+    mutationFn: (values: { resetToken: string; newPassword: string }) =>
+      completePasswordRecovery(httpClient, values),
+    onSuccess,
   });
 }
 

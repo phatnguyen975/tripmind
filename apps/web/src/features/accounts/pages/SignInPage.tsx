@@ -29,7 +29,7 @@ import { useGoogleSignInFlow } from "../model/useGoogleSignInFlow";
 
 export interface SignInPageProps {
   httpClient: HttpClient;
-  notice?: "signedOut" | "sessionExpired" | null;
+  notice?: "signedOut" | "sessionExpired" | "passwordReset" | null;
   googleClientId?: string;
   googlePrompt?: GooglePromptFn;
   onSignedIn: (payload: SessionPayload) => void;
@@ -54,8 +54,15 @@ export function SignInPage({
       toast.success(msg.signedOutNotice, { id: "session-notice" });
     } else if (notice === "sessionExpired") {
       toast.error(msg.sessionExpiredNotice, { id: "session-notice" });
+    } else if (notice === "passwordReset") {
+      toast.success(msg.passwordResetNotice, { id: "session-notice" });
     }
-  }, [msg.sessionExpiredNotice, msg.signedOutNotice, notice]);
+  }, [
+    msg.passwordResetNotice,
+    msg.sessionExpiredNotice,
+    msg.signedOutNotice,
+    notice,
+  ]);
 
   const schema = useMemo(
     () =>
@@ -204,6 +211,15 @@ export function SignInPage({
         error={errors.password?.message}
         {...register("password")}
       />
+
+      <div className="text-right">
+        <Link
+          to="/forgot-password"
+          className="text-sm font-semibold text-[var(--route)] underline-offset-4 hover:underline"
+        >
+          {msg.forgotPasswordLink}
+        </Link>
+      </div>
 
       <div className="pt-2">
         <Button

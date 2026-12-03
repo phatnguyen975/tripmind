@@ -107,6 +107,33 @@ export const accountMessages = {
     googleRenewHint:
       "Phiên xác thực Google đã hết hạn hoặc bị xóa sau khi tải lại trang. Hãy xác thực lại với Google trước khi nhập mã.",
     googleRenewAction: "Xác thực lại với Google",
+    forgotPasswordLink: "Quên mật khẩu?",
+    recoveryRequestTitle: "Đặt lại mật khẩu",
+    recoveryRequestSubtitle:
+      "Nhập email tài khoản của bạn. Chúng tôi sẽ gửi hướng dẫn nếu tài khoản đủ điều kiện.",
+    recoveryRequestSubmit: "Gửi liên kết",
+    recoveryRequestSubmitting: "Đang gửi…",
+    recoveryBackToSignIn: "Quay lại đăng nhập",
+    recoveryAckTitle: "Kiểm tra hộp thư",
+    recoveryAckMessage:
+      "Nếu email này thuộc tài khoản đủ điều kiện, bạn sẽ nhận được liên kết đặt lại mật khẩu.",
+    recoveryAckNext: "Kiểm tra cả thư rác. Liên kết có hiệu lực trong 30 phút.",
+    recoveryAckSubtitle: "Mở liên kết trong email để chọn mật khẩu mới.",
+    recoverySendAnother: "Gửi lại yêu cầu",
+    recoveryResetTitle: "Tạo mật khẩu mới",
+    recoveryResetSubtitle: "Chọn mật khẩu mới cho tài khoản của bạn.",
+    newPasswordLabel: "Mật khẩu mới",
+    recoveryResetSubmit: "Cập nhật mật khẩu",
+    recoveryResetting: "Đang cập nhật…",
+    passwordResetNotice:
+      "Mật khẩu đã được cập nhật. Bạn có thể đăng nhập bằng mật khẩu mới.",
+    recoveryLinkInvalidTitle: "Liên kết không còn hiệu lực",
+    recoveryLinkInvalidMessage:
+      "Liên kết đã hết hạn hoặc đã được sử dụng. Hãy yêu cầu một liên kết mới.",
+    recoveryRequestNewLink: "Yêu cầu liên kết mới",
+    recoveryRateLimited: "Bạn đã yêu cầu quá nhiều lần.",
+    retryAfterSeconds: "Thử lại sau {seconds} giây.",
+    recoveryServiceError: "Không thể hoàn tất yêu cầu. Vui lòng thử lại sau.",
   },
   en: {
     signInTitle: "Sign in",
@@ -210,6 +237,35 @@ export const accountMessages = {
     googleRenewHint:
       "Your Google proof expired or cleared on reload. Verify with Google again before submitting the code.",
     googleRenewAction: "Verify with Google again",
+    forgotPasswordLink: "Forgot password?",
+    recoveryRequestTitle: "Reset your password",
+    recoveryRequestSubtitle:
+      "Enter your account email. We’ll send instructions if your account is eligible.",
+    recoveryRequestSubmit: "Send link",
+    recoveryRequestSubmitting: "Sending…",
+    recoveryBackToSignIn: "Back to sign in",
+    recoveryAckTitle: "Check your inbox",
+    recoveryAckMessage:
+      "If this email belongs to an eligible account, you’ll receive a password reset link.",
+    recoveryAckNext:
+      "Check your spam folder too. The link is valid for 30 minutes.",
+    recoveryAckSubtitle:
+      "Open the link in your email to choose a new password.",
+    recoverySendAnother: "Send another request",
+    recoveryResetTitle: "Create a new password",
+    recoveryResetSubtitle: "Choose a new password for your account.",
+    newPasswordLabel: "New password",
+    recoveryResetSubmit: "Update password",
+    recoveryResetting: "Updating…",
+    passwordResetNotice:
+      "Password updated. You can now sign in with your new password.",
+    recoveryLinkInvalidTitle: "This link is no longer valid",
+    recoveryLinkInvalidMessage:
+      "The link has expired or has already been used. Request a new one.",
+    recoveryRequestNewLink: "Request a new link",
+    recoveryRateLimited: "Too many requests.",
+    retryAfterSeconds: "Try again in {seconds} seconds.",
+    recoveryServiceError: "We couldn’t complete that. Please try again.",
   },
 } as const;
 
