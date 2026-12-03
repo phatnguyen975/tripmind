@@ -13,10 +13,20 @@ import {
   Spinner,
 } from "@/shared/ui";
 import {
+  signInWithGoogle,
   useResendRegistrationMutation,
   useVerifyRegistrationMutation,
 } from "../api/accountsApi";
 import { getAccountMessages } from "../locales/messages";
+import {
+  clearGoogleContinuation,
+  getGoogleContinuation,
+  setGoogleContinuation,
+} from "../model/googleContinuationStore";
+import {
+  requestGooglePopupCredential,
+  type GooglePromptFn,
+} from "../model/googleIdentityClient";
 import {
   createVerificationSchema,
   type VerificationFormValues,
@@ -31,6 +41,8 @@ import {
 
 export interface VerifyRegistrationPageProps {
   httpClient: HttpClient;
+  googleClientId?: string;
+  googlePrompt?: GooglePromptFn;
   onSignedIn: (payload: SessionPayload) => void;
 }
 
@@ -43,6 +55,8 @@ function computeRemainingSeconds(isoTimestamp: string | undefined): number {
 
 export function VerifyRegistrationPage({
   httpClient,
+  googleClientId,
+  googlePrompt,
   onSignedIn,
 }: VerifyRegistrationPageProps) {
   const { locale, t } = useLocale();
@@ -56,8 +70,13 @@ export function VerifyRegistrationPage({
     computeRemainingSeconds(pendingState?.resendAvailableAt),
   );
   const [expiredRegistration, setExpiredRegistration] = useState(false);
+  const [renewingGoogle, setRenewingGoogle] = useState(false);
+  const [googleProofReady, setGoogleProofReady] = useState(() =>
+    Boolean(getGoogleContinuation("verification")),
+  );
 
-  const requirePassword = !memoryDraft?.password;
+  const isGoogleMethod = pendingState?.method === "google";
+  const requirePassword = !isGoogleMethod && !memoryDraft?.password;
 
   useEffect(() => {
     document.title = `${msg.verifyTitle} · TripMind`;
@@ -113,6 +132,7 @@ export function VerifyRegistrationPage({
     httpClient,
     (payload) => {
       clearPendingRegistration();
+      clearGoogleContinuation();
       onSignedIn(payload);
     },
   );
@@ -121,6 +141,7 @@ export function VerifyRegistrationPage({
     httpClient,
     (payload) => {
       const nextState: StoredRegistrationState = {
+        method: pendingState?.method ?? "password",
         registrationRef: payload.registrationRef,
         expiresAt: payload.expiresAt,
         resendAvailableAt: payload.resendAvailableAt,
@@ -143,7 +164,86 @@ export function VerifyRegistrationPage({
 
   const handleRestartRegistration = () => {
     clearPendingRegistration();
-    navigate("/register", { replace: true });
+    clearGoogleContinuation();
+    navigate(isGoogleMethod ? "/signin" : "/register", { replace: true });
+  };
+
+  const handleRenewGoogleProof = async () => {
+    if (renewingGoogle) return;
+    setRenewingGoogle(true);
+    try {
+      const popupResult = await requestGooglePopupCredential(httpClient, {
+        googleClientId,
+        promptForCredential: googlePrompt,
+      });
+      if (popupResult.status === "unconfigured") {
+        toast.error(msg.googleUnconfigured);
+        return;
+      }
+      if (popupResult.status === "unavailable") {
+        toast.error(msg.googleUnavailable);
+        return;
+      }
+      if (popupResult.status === "dismissed") {
+        toast(msg.googleDismissed);
+        return;
+      }
+
+      const response = await signInWithGoogle(httpClient, {
+        attemptRef: popupResult.attemptRef,
+        idToken: popupResult.idToken,
+      });
+
+      if (response.outcome === "signedIn") {
+        clearPendingRegistration();
+        clearGoogleContinuation();
+        onSignedIn(response);
+        return;
+      }
+      if (response.outcome === "existingSignInRequired") {
+        clearPendingRegistration();
+        setGoogleContinuation({
+          purpose: "linking",
+          continuationToken: response.continuationToken,
+          expiresAt: response.expiresAt,
+        });
+        navigate("/google/link", { replace: true });
+        return;
+      }
+      if (response.outcome === "contactEmailRequired") {
+        clearPendingRegistration();
+        setGoogleContinuation({
+          purpose: "contactEmail",
+          continuationToken: response.continuationToken,
+          expiresAt: response.expiresAt,
+        });
+        navigate("/google/contact-email", { replace: true });
+        return;
+      }
+
+      if (response.outcome === "verificationRequired") {
+        setGoogleContinuation({
+          purpose: "verification",
+          continuationToken: response.continuationToken,
+          expiresAt: response.continuationExpiresAt,
+        });
+        setGoogleProofReady(true);
+        const nextState: StoredRegistrationState = {
+          method: "google",
+          registrationRef: response.registrationRef,
+          expiresAt: response.expiresAt,
+          resendAvailableAt: response.resendAvailableAt,
+          delivery: response.delivery,
+        };
+        savePendingRegistration(nextState);
+        setPendingState(nextState);
+        setFocus("code");
+      }
+    } catch {
+      toast.error(msg.googleProofRejected);
+    } finally {
+      setRenewingGoogle(false);
+    }
   };
 
   const handleResend = async () => {
@@ -172,8 +272,24 @@ export function VerifyRegistrationPage({
   };
 
   const onSubmit = async (values: VerificationFormValues) => {
-    const password = memoryDraft?.password ?? values.password ?? "";
     try {
+      if (isGoogleMethod) {
+        const googleContinuation = getGoogleContinuation("verification");
+        if (!googleContinuation) {
+          setGoogleProofReady(false);
+          toast.error(msg.googleRenewHint);
+          return;
+        }
+        await verifyMutation.mutateAsync({
+          method: "google",
+          registrationRef: pendingState.registrationRef,
+          code: values.code.trim(),
+          continuationToken: googleContinuation.continuationToken,
+        });
+        return;
+      }
+
+      const password = memoryDraft?.password ?? values.password ?? "";
       await verifyMutation.mutateAsync({
         method: "password",
         registrationRef: pendingState.registrationRef,
@@ -245,6 +361,27 @@ export function VerifyRegistrationPage({
         </p>
         <p>{msg.verifyExpiryHint}</p>
       </div>
+
+      {isGoogleMethod && !googleProofReady ? (
+        <div className="grid gap-3 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--soft)] p-3.5 text-sm">
+          <p className="text-[var(--text)]">{msg.googleRenewHint}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={renewingGoogle}
+            onClick={() => {
+              void handleRenewGoogleProof();
+            }}
+            className="w-full"
+          >
+            {renewingGoogle ? (
+              <Spinner label={msg.continuingWithGoogle} />
+            ) : (
+              msg.googleRenewAction
+            )}
+          </Button>
+        </div>
+      ) : null}
 
       <form
         onSubmit={(e) => {
