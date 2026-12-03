@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "phatnguyen975": {
+      "source": {
+        "source": "github",
+        "repo": "phatnguyen975/agenix",
+        "ref": "bbf29218b8b14879cdf0934dfd3a6126695a90b1"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "agenix@phatnguyen975": true
+  }
+}
