@@ -8,6 +8,9 @@ import {
   GoogleContactEmailRoute,
   GoogleLinkRoute,
   HomeRedirect,
+  PasswordRecoveryRequestRoute,
+  PasswordRecoverySentRoute,
+  PasswordResetRoute,
   RegisterRoute,
   SignInRoute,
   VerifyRegistrationRoute,
@@ -32,6 +35,16 @@ export function AppRoutes() {
     <Routes>
       <Route element={<AppShell onSignOut={handleShellSignOut} />}>
         <Route path="/" element={<HomeRedirect />} />
+
+        <Route
+          path="/forgot-password"
+          element={<PasswordRecoveryRequestRoute />}
+        />
+        <Route
+          path="/forgot-password/sent"
+          element={<PasswordRecoverySentRoute />}
+        />
+        <Route path="/reset-password" element={<PasswordResetRoute />} />
 
         <Route element={<RedirectIfAuthenticated />}>
           <Route path="/signin" element={<SignInRoute />} />

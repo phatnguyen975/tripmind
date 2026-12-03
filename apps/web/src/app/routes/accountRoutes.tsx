@@ -6,6 +6,9 @@ import {
   AccountPage,
   GoogleContactEmailPage,
   GoogleLinkPage,
+  PasswordRecoveryRequestPage,
+  PasswordRecoverySentPage,
+  PasswordResetPage,
   RegisterPage,
   SignInPage,
   VerifyRegistrationPage,
@@ -128,6 +131,63 @@ export function GoogleLinkRoute() {
   return (
     <AuthPageLayout title={title} subtitle={subtitle}>
       <GoogleLinkPage />
+    </AuthPageLayout>
+  );
+}
+
+export function PasswordRecoveryRequestRoute() {
+  const { locale } = useLocale();
+  const { httpClient } = useSession();
+
+  const title = locale === "vi" ? "Đặt lại mật khẩu" : "Reset your password";
+  const subtitle =
+    locale === "vi"
+      ? "Nhập email tài khoản của bạn. Chúng tôi sẽ gửi hướng dẫn nếu tài khoản đủ điều kiện."
+      : "Enter your account email. We’ll send instructions if your account is eligible.";
+
+  return (
+    <AuthPageLayout title={title} subtitle={subtitle}>
+      <PasswordRecoveryRequestPage httpClient={httpClient} />
+    </AuthPageLayout>
+  );
+}
+
+export function PasswordRecoverySentRoute() {
+  const { locale } = useLocale();
+
+  const title = locale === "vi" ? "Kiểm tra hộp thư" : "Check your inbox";
+  const subtitle =
+    locale === "vi"
+      ? "Mở liên kết trong email để chọn mật khẩu mới."
+      : "Open the link in your email to choose a new password.";
+
+  return (
+    <AuthPageLayout title={title} subtitle={subtitle}>
+      <PasswordRecoverySentPage />
+    </AuthPageLayout>
+  );
+}
+
+export function PasswordResetRoute() {
+  const { locale } = useLocale();
+  const { httpClient, signOutLocal } = useSession();
+  const navigate = useNavigate();
+
+  const title = locale === "vi" ? "Tạo mật khẩu mới" : "Create a new password";
+  const subtitle =
+    locale === "vi"
+      ? "Chọn mật khẩu mới cho tài khoản của bạn."
+      : "Choose a new password for your account.";
+
+  return (
+    <AuthPageLayout title={title} subtitle={subtitle}>
+      <PasswordResetPage
+        httpClient={httpClient}
+        onResetComplete={() => {
+          signOutLocal("passwordReset");
+          navigate("/signin", { replace: true });
+        }}
+      />
     </AuthPageLayout>
   );
 }
