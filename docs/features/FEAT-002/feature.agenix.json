@@ -39,7 +39,7 @@
   "references": [
     {
       "target": "docs/features/FEAT-002/spec.md",
-      "revision": "6b89e4e9b18a766d65956723af59ae9b9ed3b869"
+      "revision": "4467702ebea2caef05a26ca6e898073926f3d6af"
     },
     {
       "target": "docs/features/FEAT-002/api-contract.md",
