@@ -26,7 +26,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "READY",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -34,6 +34,12 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify place filters, opening periods, pagination, invalid filters, approved image fallback and checked option associations."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-002/spec.md",
+      "revision": "0a2e9a9ce89f72cd96476bef1118a9b97c66c0e8"
     }
   ]
 }
