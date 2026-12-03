@@ -1,0 +1,118 @@
+get:
+  operationId: getPlace
+  tags:
+    - Places
+  summary: Read a checked place
+  description: |-
+    Public. No credential is required, and an `Authorization` header is ignored.
+
+    Returns the place from the currently active release, even when the caller found it on a page of an earlier release. A place that is not in the active release returns `404`.
+  security: []
+  parameters:
+    - name: placeId
+      in: path
+      required: true
+      description: Stable place identifier. A value that matches no place in the active release returns `404`.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: p900
+  responses:
+    "200":
+      description: Place details.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/no-cache.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/places/place-details.yaml
+          example:
+            release:
+              version: hcm-r1
+            id: p900
+            nameVi: Bảo tàng Mỹ thuật Mẫu
+            nameEn: Sample Fine Arts Museum
+            type:
+              code: museum
+              labelVi: Bảo tàng
+            district: Quận 1
+            address: 1 Đường Mẫu, phường Bến Thành, Quận 1, TP.HCM
+            description: Bảo tàng mỹ thuật mẫu dùng cho ví dụ hợp đồng.
+            location:
+              latitude: 10.7700
+              longitude: 106.7000
+              precision: poi
+            weeklyHours:
+              mon:
+                - opens: "08:00"
+                  closes: "17:00"
+              tue:
+                - opens: "08:00"
+                  closes: "17:00"
+              wed:
+                - opens: "08:00"
+                  closes: "17:00"
+              thu:
+                - opens: "08:00"
+                  closes: "17:00"
+              fri:
+                - opens: "08:00"
+                  closes: "17:00"
+              sat:
+                - opens: "08:00"
+                  closes: "17:00"
+              sun:
+                - opens: "08:00"
+                  closes: "17:00"
+            openingHoursNote: null
+            listedVisitPriceVnd: 60000
+            priceLevel: 2
+            images:
+              - url: https://media.tripmind.example/checked-data/hcm-r1/images/p900/1.jpg
+                author: Example Photographer
+                license: CC BY-SA 4.0
+                licenseUrl: https://creativecommons.org/licenses/by-sa/4.0/
+                sourcePageUrl: https://commons.wikimedia.org/wiki/File:Sample.jpg
+            pricedOptions:
+              - id: m901
+                name: Vé tham quan người lớn
+                kind: ticket
+                priceVnd: 60000
+                visitChargeRelation: coversVisit
+              - id: m902
+                name: Nước suối
+                kind: drink
+                priceVnd: 15000
+                visitChargeRelation: addOn
+              - id: m903
+                name: Phí chụp ảnh chuyên nghiệp
+                kind: service
+                priceVnd: 100000
+                visitChargeRelation: unresolved
+            sources:
+              - url: https://example.org/sample-fine-arts-museum
+                covers:
+                  - address
+                  - hours
+                  - menu
+            checkedOn: "2026-11-24"
+    "404":
+      description: The place is not in the active release
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:place-not-found
+            title: Place not found
+            status: 404
+            detail: This place is not in the current checked places.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/places/places-unavailable.yaml

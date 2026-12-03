@@ -1,0 +1,13 @@
+description: No checked release is active, so places are temporarily unavailable. This differs from an empty search result.
+headers:
+  Cache-Control:
+    $ref: ../../headers/places/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:places-unavailable
+      title: Places are temporarily unavailable
+      status: 503
+      detail: Try again later.

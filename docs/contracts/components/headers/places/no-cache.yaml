@@ -1,0 +1,5 @@
+required: true
+description: Public checked place data. A cache may store the response but must revalidate it before reuse, because another checked release can become active at any time.
+schema:
+  type: string
+  const: no-cache

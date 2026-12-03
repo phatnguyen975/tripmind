@@ -1,0 +1,22 @@
+type: object
+additionalProperties: false
+description: Place type. Clients display `labelVi` in Vietnamese and localize `code` for English.
+required:
+  - code
+  - labelVi
+properties:
+  code:
+    type: string
+    description: Machine-readable type code from the active release. The set of codes can change between releases.
+    pattern: "^[a-z][a-z0-9_]{0,63}$"
+    examples:
+      - museum
+  labelVi:
+    type: string
+    description: Vietnamese label supplied by the release.
+    minLength: 1
+    examples:
+      - Bảo tàng
+examples:
+  - code: museum
+    labelVi: Bảo tàng

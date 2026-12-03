@@ -1,0 +1,193 @@
+get:
+  operationId: searchPlaces
+  tags:
+    - Places
+  summary: Search checked places
+  description: |-
+    ### Access
+
+    Public. No credential is required, and an `Authorization` header is ignored: it never changes results and is never rejected here.
+
+    ### Matching
+
+    Results come from the active checked release. Values repeated within `type`, `district` or `priceLevel` are alternatives. All supplied parameters must hold together. `weekday` and `time` can be sent together or alone:
+
+    - both: the place is open at that minute of that weekday;
+    - `weekday` only: the place is open at any minute of that weekday;
+    - `time` only: the place is open at that time on at least one weekday.
+
+    Periods include their opening minute and exclude their closing minute. A period that closes after `24:00` also covers the start of the next weekday, including Sunday into Monday. Only regular weekly hours apply.
+
+    `q` matches names, type, district, address and description by token, ignoring Vietnamese diacritics and letter case. A blank `q` browses. A nonblank `q` without searchable tokens returns no items.
+
+    ### Order and pages
+
+    With `q`, items are ordered by relevance, then `id`. Without `q`, items are ordered by the display name for `lang` (`nameEn`, falling back to `nameVi`, for `en`), then `id`.
+
+    Follow `nextCursor` to read the next page. Send it with exactly the same `q`, filters and `lang`; `limit` may change. A cursor stays bound to the release of the first page, even after another release becomes active, so every matching place of that release appears exactly once. A new search without `cursor` uses the current active release. Each page names its release in `release`.
+  security: []
+  parameters:
+    - name: q
+      in: query
+      description: Keyword. Leading and trailing whitespace is ignored.
+      schema:
+        type: string
+        maxLength: 100
+      example: ben thanh
+    - name: type
+      in: query
+      description: Place type codes from `/place-filter-options`. Repeat for alternatives.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 50
+        uniqueItems: true
+        items:
+          type: string
+          minLength: 1
+      example:
+        - museum
+    - name: district
+      in: query
+      description: Districts exactly as listed by `/place-filter-options`. Repeat for alternatives.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 50
+        uniqueItems: true
+        items:
+          type: string
+          minLength: 1
+      example:
+        - Quận 1
+    - name: priceLevel
+      in: query
+      description: Exact price levels. Repeat for alternatives.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 4
+        uniqueItems: true
+        items:
+          $ref: ../../components/schemas/places/price-level.yaml
+      example:
+        - 1
+        - 2
+    - name: weekday
+      in: query
+      description: Weekday in Ho Chi Minh City local time.
+      schema:
+        type: string
+        enum:
+          - mon
+          - tue
+          - wed
+          - thu
+          - fri
+          - sat
+          - sun
+      example: mon
+    - name: time
+      in: query
+      description: Local time from `00:00` to `23:59`.
+      schema:
+        type: string
+        pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      example: "10:00"
+    - name: lang
+      in: query
+      description: Language whose display name orders browse results. It does not change returned fields.
+      schema:
+        type: string
+        enum:
+          - vi
+          - en
+        default: vi
+      example: en
+    - name: limit
+      in: query
+      description: Page size. Values above the maximum are rejected.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    - name: cursor
+      in: query
+      description: Opaque `nextCursor` from the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+  responses:
+    "200":
+      description: One page of matching places. An empty `items` list is a valid result.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/no-cache.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - release
+              - items
+              - nextCursor
+            properties:
+              release:
+                $ref: ../../components/schemas/places/release.yaml
+              items:
+                type: array
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/places/place-summary.yaml
+                examples:
+                  - []
+              nextCursor:
+                type:
+                  - string
+                  - "null"
+                description: Cursor for the next page, or null on the last page.
+                maxLength: 512
+                examples:
+                  - null
+          examples:
+            filtered:
+              summary: Museums in Quận 1 at price levels 1 and 2, open on Monday at 10:00 (fixture data)
+              value:
+                release:
+                  version: hcm-r1
+                items:
+                  - id: p900
+                    nameVi: Bảo tàng Mỹ thuật Mẫu
+                    nameEn: Sample Fine Arts Museum
+                    type:
+                      code: museum
+                      labelVi: Bảo tàng
+                    district: Quận 1
+                    priceLevel: 2
+                    primaryImage:
+                      url: https://media.tripmind.example/checked-data/hcm-r1/images/p900/1.jpg
+                      author: Example Photographer
+                      license: CC BY-SA 4.0
+                      licenseUrl: https://creativecommons.org/licenses/by-sa/4.0/
+                      sourcePageUrl: https://commons.wikimedia.org/wiki/File:Sample.jpg
+                nextCursor: null
+            empty:
+              summary: No place matches
+              value:
+                release:
+                  version: hcm-r1
+                items: []
+                nextCursor: null
+    "400":
+      $ref: ../../components/responses/places/invalid-query.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/places/places-unavailable.yaml
