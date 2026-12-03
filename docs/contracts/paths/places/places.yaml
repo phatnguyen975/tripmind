@@ -18,13 +18,13 @@ get:
 
     Periods include their opening minute and exclude their closing minute. A period that closes after `24:00` also covers the start of the next weekday, including Sunday into Monday. Only regular weekly hours apply.
 
-    `q` matches names, type, district, address and description by token, ignoring Vietnamese diacritics and letter case. A blank `q` browses. A nonblank `q` without searchable tokens returns no items.
+    `q` matches names, type, district, address and description by token, ignoring Vietnamese diacritics and letter case. A place matches only when every token of `q` matches. A blank `q` browses. A nonblank `q` without searchable tokens returns no items.
 
     ### Order and pages
 
     With `q`, items are ordered by relevance, then `id`. Without `q`, items are ordered by the display name for `lang` (`nameEn`, falling back to `nameVi`, for `en`), then `id`.
 
-    Follow `nextCursor` to read the next page. Send it with exactly the same `q`, filters and `lang`; `limit` may change. A cursor stays bound to the release of the first page, even after another release becomes active, so every matching place of that release appears exactly once. A new search without `cursor` uses the current active release. Each page names its release in `release`.
+    Follow `nextCursor` to read the next page. Send it with exactly the same `q`, filters and `lang`; `limit` may change. Every page reads the active release, and a cursor is valid only while the release of its first page stays active. Following cursors in that time returns each matching place exactly once. After another release becomes active, a cursor is rejected with `stale-place-cursor`; search again without `cursor`. When no release is active, the response is `503 places-unavailable`, with or without a cursor. Each page names its release in `release`.
   security: []
   parameters:
     - name: q
