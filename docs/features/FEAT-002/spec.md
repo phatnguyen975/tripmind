@@ -2,14 +2,14 @@
 
 > **Status:** Approved  
 > **Owner:** TripMind  
-> **Revision:** 2  
+> **Revision:** 3  
 > **Last Updated:** 2026-12-03
 
 ## 1. Context
 
 FEAT-002 lets travelers find and inspect the checked places that both planning modes use. The [feature record](feature.agenix.json) pins PRD FR-02, the [Checked Planning Data](../../PRD.md#checked-planning-data) constraints, CON-05, user journey UJ-01 and the feature's NFR-04 allocation. The [Place Discovery and Activity domain](../../blueprint/domain-model.md#5-place-discovery-and-activity) owns checked place facts. [Database Design](../../blueprint/database-design.md#checked-places-and-public-holidays) owns the stored release, opening-period, image and priced-option model and the [bilingual place search surface](../../blueprint/database-design.md#bilingual-full-text-search).
 
-Operators already publish checked releases with the Planning Data Importer ([Planning Data Operations](../../../data/README.md) and [Release Publication](../../blueprint/database-design.md#release-publication)). This feature reads the active release. It does not change how releases are imported, validated or activated.
+Operators already publish checked releases with the Planning Data Importer ([Planning Data Operations](../../../data/README.md) and [Release Publication](../../blueprint/database-design.md#release-publication)). This feature reads the active release. It adds release validation checks that discovery relies on, recorded in the [data impact](data-impact.md), and does not change how releases are imported or activated.
 
 The opening-time match in BR-003 is the single definition of "open at a selected weekday and time" for checked places. Later planning features can reference it. It uses weekly hours only, because the discovery filter selects a weekday, not a calendar date. Date-specific holiday hours remain a schedule-validation concern under PRD FR-11.
 
@@ -54,11 +54,11 @@ MUST, MUST NOT, SHOULD and MAY follow the PRD glossary. FR, BR, NFR and AC ident
 4. The traveler opens a place. TripMind shows its details, including photos or the default image, its map location, opening hours, priced options, sources and check date.
 5. From any discovery view, the traveler can reach the product credits.
 
-Section 9 covers invalid filters and pagination, empty results, unknown places, missing or failed images, unavailable releases, and pagination that continues across a release change.
+Section 9 covers invalid filters and pagination, empty results, unknown places, missing or failed images, unavailable releases, and pagination across a release change.
 
 ## 4. Business Rules
 
-- **BR-001 (Active release):** A new search and every place details request MUST read places, opening periods, images and priced options only from the checked release that is active when the request is served. A later page of a search MUST read from the release of its first page, as FR-002 defines. One response MUST NOT mix facts from different releases, and it MUST identify that release's version. Places that exist only in inactive releases cannot be found by a new search or opened in details.
+- **BR-001 (Active release):** Every search page, filter-value request and place details request MUST read places, opening periods, images and priced options only from the checked release that is active when the request is served. A later page of a search MUST NOT read from a release that is no longer active, as FR-002 defines. One response MUST NOT mix facts from different releases, and it MUST identify that release's version. Places that exist only in inactive releases cannot be found by a new search or opened in details.
   _(Source: PRD Checked Planning Data, System Design under Inputs and Rules, and Database Design under Checked Releases and Release Publication.)_
 - **BR-002 (Filter combination):** Each structured filter accepts one or more values and matches a place that has any of them. Filters of different kinds, the keyword and the opening-time condition MUST all hold for a place to match. Price level filters select an exact set of levels from 1 to 4, not a maximum. An omitted filter does not restrict the result.
   _(Source: stakeholder filter decision, 2026-12-03, and PRD FR-02.)_
@@ -82,7 +82,7 @@ Section 9 covers invalid filters and pagination, empty results, unknown places, 
 ## 5. Functional Requirements
 
 - **FR-001 (Search places):** The backend MUST return the places of the active release that match the supplied keyword and filters under BR-002, BR-003 and BR-004. Each result MUST include the stable place ID, display name, type, district, price level and the first approved image or an indication that the default image applies. A valid query with no matches MUST return an empty result, not an error. _(Source: PRD FR-02, BR-001 to BR-005.)_
-- **FR-002 (Paginate results):** The backend MUST return search results in pages, in the order defined by BR-004. A continuation MUST stay bound to the release of the first page, including after another release becomes active, so that following it returns each matching place of that release exactly once across pages. Only if that release is no longer retained MUST the continuation be rejected as stale, so the traveler can restart from the first page. The API contract defines page size limits and continuation format. _(Source: PRD FR-20, HTTP Interface Conventions, BR-001.)_
+- **FR-002 (Paginate results):** The backend MUST return search results in pages, in the order defined by BR-004. A continuation MUST be bound to the release of its first page. While that release stays active, following the continuations MUST return each matching place exactly once across pages. After another release becomes active, the continuation MUST be rejected as stale, so the traveler can restart from the first page of the active release. When no release is active, FR-007 applies instead. The API contract defines page size limits and continuation format. _(Source: PRD FR-20, HTTP Interface Conventions, BR-001.)_
 - **FR-003 (Reject invalid input):** The backend MUST reject a search request that contains an unknown type or district, a price level outside 1–4, an unknown weekday, a malformed or out-of-range time, a keyword longer than the contract limit, or invalid pagination input. Each rejection MUST be an RFC 9457 problem that identifies the invalid parameter. _(Source: PRD FR-20, HTTP Interface Conventions.)_
 - **FR-004 (Provide filter values):** TripMind MUST offer the traveler the types and districts present in the active release and the four price levels. Vietnamese type labels come from the release. English type labels come from the web application's localized messages for each type code. Districts are shown as recorded in the release. _(Source: PRD FR-02, BR-001, Checked Planning Data formats.)_
 - **FR-005 (Show place details):** For a place in the active release, TripMind MUST show its display name, type, district, address, description, map location, weekly opening periods for each weekday including breaks and closed days, any opening-hours note, listed visit price, price level, priced options under BR-007, images under BR-006, sources with the topics each supports, and check date. A location recorded at street precision MUST be indicated as approximate. _(Source: PRD FR-02, Checked Planning Data, Database Design under `checked_places`.)_
@@ -103,7 +103,7 @@ Automated suites MUST cover the FEAT-002 NFR-04 allocation:
 
 - each filter, the keyword, and their combinations;
 - opening matches at period starts and ends, inside breaks, on closed days, and in overnight periods, including from Sunday into Monday;
-- pagination order and completeness, continuation bound to its release across a release change, and stale continuation for a release that is no longer retained;
+- pagination order and completeness, stale continuation after a release change, and service unavailability for a continuation when no release is active;
 - every invalid-filter and invalid-pagination case in FR-003;
 - not-found and unavailable-release problems;
 - approved image order, attribution and default-image fallback;
@@ -177,21 +177,20 @@ Feature: Checked Place Discovery
       | a malformed continuation        | continuation |
 
   @AC-004
-  Scenario: Continue pagination in the release of the first page
+  Scenario: Reject a continuation after another release becomes active
     Given the traveler holds a continuation issued under release "hcm-r1"
     And fixture release "hcm-r2" has since become active
-    When the traveler follows every remaining continuation
-    Then each page identifies release "hcm-r1"
-    And every place matching in "hcm-r1" is returned exactly once across all pages
-    And a new search identifies release "hcm-r2"
-
-  @AC-027
-  Scenario: Reject a continuation whose release is no longer retained
-    Given the traveler holds a continuation issued under fixture release "hcm-r0"
-    And release "hcm-r0" is no longer retained
     When the traveler requests the next page with that continuation
     Then the request is rejected as a stale continuation
-    And a new search returns the first page from the active release
+    And a new search returns the first page from release "hcm-r2"
+
+  @AC-027
+  Scenario: Report unavailability for a continuation when no release is active
+    Given the traveler holds a continuation issued under release "hcm-r1"
+    And no checked release is active
+    When the traveler requests the next page with that continuation
+    Then the request is reported as places being temporarily unavailable
+    And it is not rejected as a stale continuation
 
   @AC-005
   Scenario: Offer the filter values of the active release
@@ -400,23 +399,23 @@ Feature: Checked Place Discovery
 
 ### Coverage
 
-| Acceptance ID          | Covers                         | Observable Outcome                                                                                                                               |
-| ---------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| AC-001                 | FR-001, FR-002, BR-001, BR-004 | Public browse of the active release in stable order with complete pagination.                                                                    |
-| AC-002                 | FR-001, BR-002                 | A valid query without matches returns an empty result.                                                                                           |
-| AC-003                 | FR-003                         | Invalid filters, weekday and time values, keyword length and continuation are rejected with RFC 9457 problems.                                   |
-| AC-004, AC-027         | FR-002, BR-001                 | A continuation stays in the first page's release across a release change, and is rejected as stale only when that release is no longer retained. |
-| AC-005                 | FR-004, FR-008                 | Types, districts and price levels come from the active release, with localized labels.                                                           |
-| AC-006, AC-007, AC-010 | FR-005, FR-008                 | Details show the required facts, opening periods with breaks, sources, language fallback and precision.                                          |
-| AC-008, AC-011         | FR-006, BR-001                 | Unknown and inactive-only places are not found and are not searchable.                                                                           |
-| AC-009                 | FR-007                         | A missing active release is reported as unavailable with a retry.                                                                                |
-| AC-012, AC-013         | FR-001, BR-002, BR-003         | Values within a filter are alternatives; different filters and opening time must all hold.                                                       |
-| AC-014–AC-016, AC-028  | FR-001, BR-003                 | Period starts, ends, breaks, closed days, overnight periods, and a weekday or time on its own match as defined.                                  |
-| AC-017–AC-019          | FR-001, BR-004                 | Diacritic-insensitive keyword matching on every token, no-token queries and blank-keyword browsing.                                              |
-| AC-020                 | BR-005                         | Supplied credentials neither change nor are needed for discovery, and no account data is returned.                                               |
-| AC-021–AC-023          | FR-001, FR-005, BR-006         | Approved images in order with attribution, and default-image fallback for missing or failed images.                                              |
-| AC-024                 | FR-005, BR-007                 | Only the place's options are listed, with unresolved options marked unavailable for planning.                                                    |
-| AC-025, AC-026         | FR-009, BR-008                 | Credits are publicly reachable, and maps carry OpenStreetMap attribution.                                                                        |
+| Acceptance ID          | Covers                         | Observable Outcome                                                                                                |
+| ---------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| AC-001                 | FR-001, FR-002, BR-001, BR-004 | Public browse of the active release in stable order with complete pagination.                                     |
+| AC-002                 | FR-001, BR-002                 | A valid query without matches returns an empty result.                                                            |
+| AC-003                 | FR-003                         | Invalid filters, weekday and time values, keyword length and continuation are rejected with RFC 9457 problems.    |
+| AC-004, AC-027         | FR-002, FR-007, BR-001         | A continuation is rejected as stale after a release change, and reports unavailability when no release is active. |
+| AC-005                 | FR-004, FR-008                 | Types, districts and price levels come from the active release, with localized labels.                            |
+| AC-006, AC-007, AC-010 | FR-005, FR-008                 | Details show the required facts, opening periods with breaks, sources, language fallback and precision.           |
+| AC-008, AC-011         | FR-006, BR-001                 | Unknown and inactive-only places are not found and are not searchable.                                            |
+| AC-009                 | FR-007                         | A missing active release is reported as unavailable with a retry.                                                 |
+| AC-012, AC-013         | FR-001, BR-002, BR-003         | Values within a filter are alternatives; different filters and opening time must all hold.                        |
+| AC-014–AC-016, AC-028  | FR-001, BR-003                 | Period starts, ends, breaks, closed days, overnight periods, and a weekday or time on its own match as defined.   |
+| AC-017–AC-019          | FR-001, BR-004                 | Diacritic-insensitive keyword matching on every token, no-token queries and blank-keyword browsing.               |
+| AC-020                 | BR-005                         | Supplied credentials neither change nor are needed for discovery, and no account data is returned.                |
+| AC-021–AC-023          | FR-001, FR-005, BR-006         | Approved images in order with attribution, and default-image fallback for missing or failed images.               |
+| AC-024                 | FR-005, BR-007                 | Only the place's options are listed, with unresolved options marked unavailable for planning.                     |
+| AC-025, AC-026         | FR-009, BR-008                 | Credits are publicly reachable, and maps carry OpenStreetMap attribution.                                         |
 
 ## 10. References
 
