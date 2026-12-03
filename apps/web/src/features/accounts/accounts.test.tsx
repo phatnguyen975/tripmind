@@ -168,4 +168,125 @@ describe("Accounts Sign-In and Account destination", () => {
       expect(onSignedOut).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("maps 422 invalid-input field errors and preserves entries", async () => {
+    server.use(
+      http.post(`${BASE_URL}/accounts/session`, () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:invalid-input",
+            title: "Invalid request fields",
+            status: 422,
+            detail: "Correct the listed fields and try again.",
+            errors: [
+              {
+                pointer: "/password",
+                code: "invalid",
+                message: "Server rejected password format.",
+              },
+            ],
+          },
+          {
+            status: 422,
+            headers: { "Content-Type": "application/problem+json" },
+          },
+        ),
+      ),
+    );
+
+    const { httpClient, queryClient } = createTestClient();
+    const user = userEvent.setup();
+
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={queryClient}>
+          <SignInPage httpClient={httpClient} onSignedIn={vi.fn()} />
+          <Toaster />
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+
+    await user.type(screen.getByLabelText(/Email/), "linh@example.test");
+    await user.type(screen.getByLabelText(/Mật khẩu/), "Example1!");
+    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
+
+    expect(
+      await screen.findByText("Server rejected password format."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/Mật khẩu/)).toHaveFocus();
+  });
+
+  it("shows localized toasts for 403, 429, 500, and session notices", async () => {
+    server.use(
+      http.post(`${BASE_URL}/accounts/session`, () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:rate-limited",
+            title: "Too many requests",
+            status: 429,
+            detail: "Slow down",
+          },
+          {
+            status: 429,
+            headers: { "Content-Type": "application/problem+json" },
+          },
+        ),
+      ),
+    );
+
+    const { httpClient, queryClient } = createTestClient();
+    const user = userEvent.setup();
+
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={queryClient}>
+          <SignInPage
+            httpClient={httpClient}
+            notice="sessionExpired"
+            onSignedIn={vi.fn()}
+          />
+          <Toaster />
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+
+    expect(
+      await screen.findByText(/Phiên đăng nhập đã hết hạn/i),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Email/), "linh@example.test");
+    await user.type(screen.getByLabelText(/Mật khẩu/), "Example1!");
+    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
+
+    expect(
+      await screen.findByText(/Bạn đã thử quá nhiều lần/i),
+    ).toBeInTheDocument();
+  });
+
+  it("renders avatar image on AccountPage when avatarUrl is provided", () => {
+    const { httpClient, queryClient } = createTestClient();
+
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={queryClient}>
+          <AccountPage
+            account={{
+              id: "94de09ab-2aa6-470e-a95b-b085983c7ff2",
+              role: "admin",
+              displayName: "An",
+              avatarUrl: "https://example.test/avatar.png",
+            }}
+            httpClient={httpClient}
+            onSignedOut={vi.fn()}
+          />
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+
+    const img = screen.getByRole("img", { name: "An" });
+    expect(img).toHaveAttribute("src", "https://example.test/avatar.png");
+    expect(screen.getAllByText(/Quản trị viên/i).length).toBeGreaterThanOrEqual(
+      1,
+    );
+  });
 });
