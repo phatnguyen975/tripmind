@@ -1,6 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import type { HttpClient, SessionPayload } from "@/shared/api";
 import {
+  googleAttemptSchema,
+  googleContactEmailResponseSchema,
+  googleSessionResponseSchema,
+  type GoogleAttemptPayload,
+  type GoogleContactEmailResponse,
+  type GoogleSessionResponse,
+} from "../model/googleSchema";
+import {
   pendingVerificationSchema,
   type PendingVerificationPayload,
   type RegistrationFormValues,
@@ -141,6 +149,76 @@ export function useResendRegistrationMutation(
   return useMutation({
     mutationFn: (registrationRef: string) =>
       resendRegistrationCode(httpClient, registrationRef),
+    onSuccess,
+  });
+}
+
+export async function prepareGoogleSignIn(
+  httpClient: HttpClient,
+): Promise<GoogleAttemptPayload> {
+  const response = await httpClient.request<unknown>(
+    "/accounts/google/attempts",
+    {
+      method: "POST",
+    },
+  );
+  return googleAttemptSchema.parse(response);
+}
+
+export async function signInWithGoogle(
+  httpClient: HttpClient,
+  input: { attemptRef: string; idToken: string },
+): Promise<GoogleSessionResponse> {
+  const response = await httpClient.request<unknown>(
+    "/accounts/google/session",
+    {
+      method: "POST",
+      credentials: "include",
+      body: input,
+    },
+  );
+  return googleSessionResponseSchema.parse(response);
+}
+
+export async function submitGoogleContactEmail(
+  httpClient: HttpClient,
+  input: { email: string; continuationToken: string },
+): Promise<GoogleContactEmailResponse> {
+  const response = await httpClient.request<unknown>(
+    "/accounts/google/contact-email",
+    {
+      method: "POST",
+      body: {
+        email: input.email.trim(),
+        continuationToken: input.continuationToken,
+      },
+    },
+  );
+  return googleContactEmailResponseSchema.parse(response);
+}
+
+export function linkMyGoogleIdentity(
+  httpClient: HttpClient,
+  continuationToken: string,
+  accessToken?: string,
+): Promise<void> {
+  return httpClient.request<void>("/accounts/me/google-identity", {
+    method: "PUT",
+    auth: !accessToken,
+    headers: accessToken
+      ? { Authorization: `Bearer ${accessToken}` }
+      : undefined,
+    body: { continuationToken },
+  });
+}
+
+export function useGoogleContactEmailMutation(
+  httpClient: HttpClient,
+  onSuccess: (payload: GoogleContactEmailResponse) => void,
+) {
+  return useMutation({
+    mutationFn: (input: { email: string; continuationToken: string }) =>
+      submitGoogleContactEmail(httpClient, input),
     onSuccess,
   });
 }

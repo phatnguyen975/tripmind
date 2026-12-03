@@ -3,6 +3,7 @@ import { z } from "zod";
 const REGISTRATION_STORAGE_KEY = "tripmind-pending-registration";
 
 const storedRegistrationSchema = z.object({
+  method: z.enum(["password", "google"]).default("password"),
   registrationRef: z.string().min(1).max(512),
   expiresAt: z.string().min(1),
   resendAvailableAt: z.string().min(1),
@@ -23,9 +24,20 @@ let memoryDraft: RegistrationMemoryDraft | null = null;
  * in sessionStorage so the same tab can recover after a reload without storing
  * passwords or email addresses.
  */
-export function savePendingRegistration(state: StoredRegistrationState): void {
+export function savePendingRegistration(
+  state: Omit<StoredRegistrationState, "method"> & {
+    method?: "password" | "google";
+  },
+): void {
   try {
-    sessionStorage.setItem(REGISTRATION_STORAGE_KEY, JSON.stringify(state));
+    const normalized: StoredRegistrationState = {
+      ...state,
+      method: state.method ?? "password",
+    };
+    sessionStorage.setItem(
+      REGISTRATION_STORAGE_KEY,
+      JSON.stringify(normalized),
+    );
   } catch {
     // Ignore storage quota or private-mode errors
   }

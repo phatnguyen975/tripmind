@@ -31,4 +31,26 @@ describe("parseEnv", () => {
       /VITE_API_BASE_URL/,
     );
   });
+
+  it("treats VITE_GOOGLE_CLIENT_ID as optional and trims non-empty values", () => {
+    const omitted = parseEnv({ DEV: true, MODE: "test" });
+    expect(omitted.googleClientId).toBeUndefined();
+
+    const blank = parseEnv({
+      VITE_GOOGLE_CLIENT_ID: "   ",
+      DEV: true,
+      MODE: "test",
+    });
+    expect(blank.googleClientId).toBeUndefined();
+
+    const configured = parseEnv({
+      VITE_GOOGLE_CLIENT_ID: "  123456-abc.apps.googleusercontent.com  ",
+      DEV: false,
+      MODE: "production",
+      VITE_API_BASE_URL: "https://api.tripmind.example",
+    });
+    expect(configured.googleClientId).toBe(
+      "123456-abc.apps.googleusercontent.com",
+    );
+  });
 });
