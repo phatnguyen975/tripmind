@@ -43,15 +43,15 @@
     },
     {
       "target": "docs/features/FEAT-002/api-contract.md",
-      "revision": "89da23ebab568defbe2b7d81860131536a643659"
+      "revision": "d3e91b327e4dec0e0787560222c4ba6df4ff9481"
     },
     {
       "target": "docs/contracts/README.md",
-      "revision": "89da23ebab568defbe2b7d81860131536a643659"
+      "revision": "d3e91b327e4dec0e0787560222c4ba6df4ff9481"
     },
     {
       "target": "docs/contracts/openapi.yaml",
-      "revision": "89da23ebab568defbe2b7d81860131536a643659"
+      "revision": "d3e91b327e4dec0e0787560222c4ba6df4ff9481"
     },
     {
       "target": "docs/features/FEAT-002/data-impact.md",
