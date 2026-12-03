@@ -13,5 +13,9 @@ export default defineConfig({
     command: "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",
     url: baseURL,
     timeout: 60_000,
+    env: {
+      VITE_GOOGLE_CLIENT_ID:
+        process.env.VITE_GOOGLE_CLIENT_ID || "e2e-google-client-id",
+    },
   },
 });
