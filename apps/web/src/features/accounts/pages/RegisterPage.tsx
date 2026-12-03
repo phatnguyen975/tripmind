@@ -3,7 +3,7 @@ import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { Link, useNavigate } from "react-router";
-import { ApiError, type HttpClient } from "@/shared/api";
+import { ApiError, type HttpClient, type SessionPayload } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import {
   Button,
@@ -13,7 +13,9 @@ import {
   Spinner,
 } from "@/shared/ui";
 import { useStartRegistrationMutation } from "../api/accountsApi";
+import { GoogleAuthSection } from "../components/GoogleAuthSection";
 import { getAccountMessages } from "../locales/messages";
+import type { GooglePromptFn } from "../model/googleIdentityClient";
 import {
   createRegistrationSchema,
   type RegistrationFormValues,
@@ -22,12 +24,21 @@ import {
   savePendingRegistration,
   setRegistrationMemoryDraft,
 } from "../model/registrationStorage";
+import { useGoogleSignInFlow } from "../model/useGoogleSignInFlow";
 
 export interface RegisterPageProps {
   httpClient: HttpClient;
+  googleClientId?: string;
+  googlePrompt?: GooglePromptFn;
+  onSignedIn?: (payload: SessionPayload) => void;
 }
 
-export function RegisterPage({ httpClient }: RegisterPageProps) {
+export function RegisterPage({
+  httpClient,
+  googleClientId,
+  googlePrompt,
+  onSignedIn,
+}: RegisterPageProps) {
   const { locale, t } = useLocale();
   const msg = getAccountMessages(locale);
   const navigate = useNavigate();
@@ -84,6 +95,15 @@ export function RegisterPage({ httpClient }: RegisterPageProps) {
       navigate("/register/verify");
     },
   );
+
+  const googleSignIn = useGoogleSignInFlow({
+    httpClient,
+    googleClientId,
+    googlePrompt,
+    onSignedIn: (payload) => {
+      onSignedIn?.(payload);
+    },
+  });
 
   const onSubmit = async (values: RegistrationFormValues) => {
     try {
@@ -195,7 +215,7 @@ export function RegisterPage({ httpClient }: RegisterPageProps) {
           <Button
             type="submit"
             variant="primary"
-            disabled={registerMutation.isPending}
+            disabled={registerMutation.isPending || googleSignIn.isPending}
             className="w-full"
           >
             {registerMutation.isPending ? (
@@ -206,6 +226,17 @@ export function RegisterPage({ httpClient }: RegisterPageProps) {
           </Button>
         </div>
       </form>
+
+      <GoogleAuthSection
+        orLabel={msg.orDivider}
+        buttonLabel={msg.continueWithGoogle}
+        loadingLabel={msg.continuingWithGoogle}
+        isPending={googleSignIn.isPending}
+        disabled={registerMutation.isPending}
+        onContinueWithGoogle={() => {
+          void googleSignIn.startGoogleSignIn();
+        }}
+      />
 
       <p className="text-center text-sm text-[var(--muted)]">
         {msg.hasAccountPrompt}{" "}

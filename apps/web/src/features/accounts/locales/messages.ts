@@ -75,6 +75,38 @@ export const accountMessages = {
       "Đăng ký đã hết hạn hoặc không còn khả dụng. Vui lòng bắt đầu đăng ký mới.",
     restartRegistration: "Bắt đầu đăng ký mới",
     changeEmailLink: "Dùng email khác",
+    orDivider: "hoặc",
+    continueWithGoogle: "Tiếp tục với Google",
+    continuingWithGoogle: "Đang kết nối Google…",
+    googleUnconfigured:
+      "Đăng nhập Google chưa được cấu hình trên môi trường này.",
+    googleUnavailable:
+      "Không thể tải dịch vụ đăng nhập Google. Vui lòng thử lại.",
+    googleDismissed: "Bạn đã hủy đăng nhập Google.",
+    googleProofRejected:
+      "Không thể xác thực Google. Vui lòng mở lại cửa sổ Google và thử lại.",
+    googleAccessDenied:
+      "Tài khoản này không đủ điều kiện đăng nhập bằng Google.",
+    googleContactTitle: "Thêm email liên hệ",
+    googleContactSubtitle:
+      "Google chưa cung cấp email. Nhập email liên hệ để xác minh tài khoản TripMind của bạn.",
+    googleContactSubmit: "Tiếp tục",
+    googleContactSubmitting: "Đang gửi…",
+    googleLinkTitle: "Liên kết với tài khoản hiện có",
+    googleLinkCopy:
+      "Email này đã được sử dụng. Đăng nhập vào tài khoản TripMind của bạn để liên kết Google an toàn.",
+    googleLinkAction: "Đăng nhập để liên kết",
+    googleLinkCancel: "Quay lại đăng nhập",
+    googleLinkingNotice:
+      "Đăng nhập bằng mật khẩu để hoàn tất liên kết tài khoản Google.",
+    googleLinkComplete: "Google đã được liên kết với tài khoản của bạn.",
+    googleLinkConflict:
+      "Tài khoản Google này đã được liên kết với một thành viên khác.",
+    googleLinkFailed:
+      "Không thể hoàn tất liên kết Google. Bạn vẫn đang đăng nhập bằng tài khoản TripMind.",
+    googleRenewHint:
+      "Phiên xác thực Google đã hết hạn hoặc bị xóa sau khi tải lại trang. Hãy xác thực lại với Google trước khi nhập mã.",
+    googleRenewAction: "Xác thực lại với Google",
   },
   en: {
     signInTitle: "Sign in",
@@ -149,6 +181,35 @@ export const accountMessages = {
       "This registration has expired or is no longer available. Start a new registration.",
     restartRegistration: "Start new registration",
     changeEmailLink: "Use another email",
+    orDivider: "or",
+    continueWithGoogle: "Continue with Google",
+    continuingWithGoogle: "Connecting to Google…",
+    googleUnconfigured: "Google sign-in is not configured in this environment.",
+    googleUnavailable: "Unable to load Google sign-in. Please try again.",
+    googleDismissed: "Google sign-in was cancelled.",
+    googleProofRejected:
+      "Google sign-in could not be verified. Open the Google popup again and retry.",
+    googleAccessDenied: "This account is not eligible for Google sign-in.",
+    googleContactTitle: "Add a contact email",
+    googleContactSubtitle:
+      "Google did not provide an email address. Enter a contact email to verify your TripMind account.",
+    googleContactSubmit: "Continue",
+    googleContactSubmitting: "Submitting…",
+    googleLinkTitle: "Link to existing account",
+    googleLinkCopy:
+      "This email is already in use. Sign in to your TripMind account to link Google securely.",
+    googleLinkAction: "Sign in to link",
+    googleLinkCancel: "Back to sign in",
+    googleLinkingNotice:
+      "Sign in with your password to finish linking your Google account.",
+    googleLinkComplete: "Google has been linked to your account.",
+    googleLinkConflict:
+      "This Google identity is already linked to another member.",
+    googleLinkFailed:
+      "Google linking could not be completed. You remain signed in to your TripMind account.",
+    googleRenewHint:
+      "Your Google proof expired or cleared on reload. Verify with Google again before submitting the code.",
+    googleRenewAction: "Verify with Google again",
   },
 } as const;
 

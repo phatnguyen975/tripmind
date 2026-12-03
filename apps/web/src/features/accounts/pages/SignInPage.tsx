@@ -12,22 +12,34 @@ import {
   PasswordField,
   Spinner,
 } from "@/shared/ui";
-import { useSignInMutation } from "../api/accountsApi";
+import { linkMyGoogleIdentity, useSignInMutation } from "../api/accountsApi";
+import { GoogleAuthSection } from "../components/GoogleAuthSection";
 import { getAccountMessages } from "../locales/messages";
+import {
+  clearGoogleContinuation,
+  getGoogleContinuation,
+  isGoogleLinkingActive,
+} from "../model/googleContinuationStore";
+import type { GooglePromptFn } from "../model/googleIdentityClient";
 import {
   createSignInSchema,
   type SignInFormValues,
 } from "../model/signInSchema";
+import { useGoogleSignInFlow } from "../model/useGoogleSignInFlow";
 
 export interface SignInPageProps {
   httpClient: HttpClient;
   notice?: "signedOut" | "sessionExpired" | null;
+  googleClientId?: string;
+  googlePrompt?: GooglePromptFn;
   onSignedIn: (payload: SessionPayload) => void;
 }
 
 export function SignInPage({
   httpClient,
   notice,
+  googleClientId,
+  googlePrompt,
   onSignedIn,
 }: SignInPageProps) {
   const { locale, t } = useLocale();
@@ -67,7 +79,39 @@ export function SignInPage({
     defaultValues: { email: "", password: "" },
   });
 
-  const signInMutation = useSignInMutation(httpClient, onSignedIn);
+  const linkingActive = isGoogleLinkingActive();
+  const signInMutation = useSignInMutation(httpClient, async (payload) => {
+    if (linkingActive) {
+      const linkingContinuation = getGoogleContinuation("linking");
+      if (linkingContinuation) {
+        try {
+          await linkMyGoogleIdentity(
+            httpClient,
+            linkingContinuation.continuationToken,
+            payload.accessToken,
+          );
+          clearGoogleContinuation();
+          toast.success(msg.googleLinkComplete, { id: "google-link-result" });
+        } catch (err) {
+          clearGoogleContinuation();
+          if (err instanceof ApiError && err.status === 409) {
+            toast.error(msg.googleLinkConflict, { id: "google-link-result" });
+          } else {
+            toast.error(msg.googleLinkFailed, { id: "google-link-result" });
+          }
+        }
+      } else {
+        clearGoogleContinuation();
+      }
+    }
+    onSignedIn(payload);
+  });
+  const googleSignIn = useGoogleSignInFlow({
+    httpClient,
+    googleClientId,
+    googlePrompt,
+    onSignedIn,
+  });
 
   const onSubmit = async (values: SignInFormValues) => {
     try {
@@ -126,6 +170,12 @@ export function SignInPage({
       noValidate
       className="grid gap-4"
     >
+      {linkingActive ? (
+        <div className="rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--soft)] p-3.5 text-sm text-[var(--text)]">
+          <p>{msg.googleLinkingNotice}</p>
+        </div>
+      ) : null}
+
       <FormField
         id="signin-email"
         label={msg.emailLabel}
@@ -159,7 +209,7 @@ export function SignInPage({
         <Button
           type="submit"
           variant="primary"
-          disabled={signInMutation.isPending}
+          disabled={signInMutation.isPending || googleSignIn.isPending}
           className="w-full"
         >
           {signInMutation.isPending ? (
@@ -169,6 +219,17 @@ export function SignInPage({
           )}
         </Button>
       </div>
+
+      <GoogleAuthSection
+        orLabel={msg.orDivider}
+        buttonLabel={msg.continueWithGoogle}
+        loadingLabel={msg.continuingWithGoogle}
+        isPending={googleSignIn.isPending}
+        disabled={signInMutation.isPending}
+        onContinueWithGoogle={() => {
+          void googleSignIn.startGoogleSignIn();
+        }}
+      />
 
       <p className="pt-1 text-center text-sm text-[var(--muted)]">
         {msg.noAccountPrompt}{" "}
