@@ -60,6 +60,8 @@ The controls prevent the invalid input of AC-003: the keyword is limited to 100 
 - **UI-AC-008:** Options list name, kind and price, with free prices shown as "Free". An option that cannot be used for planning shows a pending status chip with that text. Options that cover admission or are charged separately show their relation as plain text.
 - **UI-AC-009:** Theme, language, focus, contrast, reflow and reduced-motion behavior follow the [global rules](../../../blueprint/ui-design/README.md#accessibility-and-verification). The language and theme triggers include their current value in their accessible names.
 
+The approved prototype demonstration is recorded at commit `e681322e7dea9e10a3a6cff202060633528145a3`.
+
 ## Demonstration and Replay
 
 From the repository root, run:
