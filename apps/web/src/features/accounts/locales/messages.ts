@@ -41,7 +41,7 @@ export const accountMessages = {
     displayNameRequired: "Vui lòng nhập tên hiển thị.",
     displayNameTooLong: "Tên hiển thị tối đa 120 ký tự.",
     passwordGuidance:
-      "Dùng ít nhất 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt (không tính khoảng trắng).",
+      "Dùng ít nhất 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.",
     passwordWeak:
       "Dùng ít nhất 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.",
     registerSubmit: "Tạo tài khoản",
@@ -146,7 +146,7 @@ export const accountMessages = {
     displayNameRequired: "Enter your display name.",
     displayNameTooLong: "Display name must be 120 characters or fewer.",
     passwordGuidance:
-      "Use eight or more characters with uppercase, lowercase, a digit and a special character (excluding whitespace).",
+      "Use eight or more characters with uppercase, lowercase, a digit and a special character.",
     passwordWeak:
       "Use eight or more characters with uppercase, lowercase, a digit and a special character.",
     registerSubmit: "Create account",
