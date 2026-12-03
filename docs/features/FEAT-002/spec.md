@@ -2,7 +2,7 @@
 
 > **Status:** Approved  
 > **Owner:** TripMind  
-> **Revision:** 1  
+> **Revision:** 2  
 > **Last Updated:** 2026-12-03
 
 ## 1. Context
@@ -68,8 +68,8 @@ Section 9 covers invalid filters and pagination, empty results, unknown places, 
 
   The opening minute is inside the period and the closing minute is outside it, so a break between two periods does not match. A weekday with no periods is closed all day. A weekday without a time matches a place that is open at any minute of that weekday under these cases. A time without a weekday matches a place that is open at that time on at least one weekday. Either value may be supplied without the other. The match uses weekly hours only. It does not apply date-specific holiday hours.
   _(Source: PRD FR-02, Database Design under `place_opening_periods`, and Checked Planning Data format.)_
-- **BR-004 (Search ordering and keyword):** A nonblank keyword MUST match places through the [bilingual place search document](../../blueprint/database-design.md#bilingual-full-text-search). Matching is token-based and ignores Vietnamese diacritics. Keyword results are ordered by relevance, then by stable place ID. Without a keyword, results are ordered by the place's display name in the traveler's language, then by stable place ID. A blank keyword browses. A nonblank keyword without searchable tokens matches no place.
-  _(Source: Database Design under Bilingual Full-Text Search.)_
+- **BR-004 (Search ordering and keyword):** A nonblank keyword MUST match places through the [bilingual place search document](../../blueprint/database-design.md#bilingual-full-text-search). Matching is token-based and ignores Vietnamese diacritics. A place matches only when its search document contains every searchable token of the keyword. Keyword results are ordered by relevance, then by stable place ID. Without a keyword, results are ordered by the place's display name in the traveler's language, then by stable place ID. A blank keyword browses. A nonblank keyword without searchable tokens matches no place.
+  _(Source: Database Design under Bilingual Full-Text Search, and stakeholder keyword decision, 2026-12-03.)_
 - **BR-005 (Public discovery):** Place search, place details and credits MUST be available without sign-in. A supplied session credential MUST NOT be required and MUST NOT change discovery results or details, including when it is invalid, expired or belongs to a suspended account. Discovery responses MUST NOT contain account data.
   _(Source: stakeholder access decision, 2026-12-03, PRD UJ-01 and System Design under Access and Caching.)_
 - **BR-006 (Images and fallback):** A place's details MUST show only the approved images published with the active release, in their recorded order, each with its author, license and source page. A place with no published image MUST show the default image. An image that cannot be loaded MUST also be replaced by the default image.
@@ -315,6 +315,7 @@ Feature: Checked Place Discovery
       Given "hcm-r1" is the active checked release
       When the traveler searches for "ben thanh"
       Then the result includes "p079" Chợ Bến Thành and "p080" Chợ đêm Bến Thành
+      And the result excludes "p043" Công viên Bến Bạch Đằng, which matches "ben" but not "thanh"
       And results are ordered by relevance, then by place ID
 
     @AC-018
@@ -411,7 +412,7 @@ Feature: Checked Place Discovery
 | AC-009                 | FR-007                         | A missing active release is reported as unavailable with a retry.                                                                                |
 | AC-012, AC-013         | FR-001, BR-002, BR-003         | Values within a filter are alternatives; different filters and opening time must all hold.                                                       |
 | AC-014–AC-016, AC-028  | FR-001, BR-003                 | Period starts, ends, breaks, closed days, overnight periods, and a weekday or time on its own match as defined.                                  |
-| AC-017–AC-019          | FR-001, BR-004                 | Diacritic-insensitive keyword matching, no-token queries and blank-keyword browsing.                                                             |
+| AC-017–AC-019          | FR-001, BR-004                 | Diacritic-insensitive keyword matching on every token, no-token queries and blank-keyword browsing.                                              |
 | AC-020                 | BR-005                         | Supplied credentials neither change nor are needed for discovery, and no account data is returned.                                               |
 | AC-021–AC-023          | FR-001, FR-005, BR-006         | Approved images in order with attribution, and default-image fallback for missing or failed images.                                              |
 | AC-024                 | FR-005, BR-007                 | Only the place's options are listed, with unresolved options marked unavailable for planning.                                                    |
