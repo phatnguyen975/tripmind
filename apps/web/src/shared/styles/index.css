@@ -1,1 +1,125 @@
 @import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --gutter: clamp(1rem, 4vw, 3.25rem);
+  --space-small: 0.5rem;
+  --space-medium: 1rem;
+  --space-large: 1.5rem;
+  --radius-control: 0.55rem;
+  --radius-surface: 1rem;
+  --radius-pill: 999px;
+  --font-body:
+    1rem/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-title: clamp(1.75rem, 3.5vw, 2.5rem);
+  --motion: 160ms;
+  --overlay-shadow: 0 0.5rem 1.5rem #0003;
+
+  --bg: light-dark(#f3f5ec, #111c1e);
+  --surface: light-dark(#fffefa, #1b2a2d);
+  --text: light-dark(#172b2a, #f1f8f5);
+  --muted: light-dark(#465b56, #afc5c1);
+  --line: light-dark(#778982, #6e8a86);
+  --route: light-dark(#075c53, #69e2ca);
+  --on-route: light-dark(#fff, #092c27);
+  --soft: light-dark(#dcebe2, #25383a);
+  --action: light-dark(#9f3b19, #ffb26b);
+  --on-action: light-dark(#fff, #331b0c);
+  --pending: light-dark(#603c00, #f5d58a);
+  --pending-surface: light-dark(#fff1ce, #3b3020);
+  --success: light-dark(#10593d, #a5e5ad);
+  --success-surface: light-dark(#dcf7e9, #203a2b);
+  --error: light-dark(#822d22, #ffaa9f);
+  --error-surface: light-dark(#ffe5df, #492a2d);
+  --focus: light-dark(#9f3b19, #9dead9);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"],
+  :root:not([data-theme]) {
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--font-body);
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.tm-skip-link {
+  position: fixed;
+  z-index: 50;
+  inset-block-start: 1rem;
+  inset-inline-start: 1rem;
+  padding: 0.65rem 1rem;
+  border: 2px solid var(--route);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.tm-skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes tm-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.tm-spinner {
+  display: inline-block;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--line);
+  border-inline-start-color: var(--route);
+  border-radius: 50%;
+  animation: tm-spin 850ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-spinner {
+    animation: none;
+  }
+}
