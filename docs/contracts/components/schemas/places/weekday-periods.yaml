@@ -1,0 +1,10 @@
+type: array
+description: Opening periods that start on one weekday, ordered by opening time.
+maxItems: 8
+items:
+  $ref: ./opening-period.yaml
+examples:
+  - - opens: "08:00"
+      closes: "11:30"
+    - opens: "13:00"
+      closes: "17:00"

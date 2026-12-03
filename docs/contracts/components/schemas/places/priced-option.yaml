@@ -1,0 +1,52 @@
+type: object
+additionalProperties: false
+description: Checked menu item, ticket or service offered by one place.
+required:
+  - id
+  - name
+  - kind
+  - priceVnd
+  - visitChargeRelation
+properties:
+  id:
+    type: string
+    description: Stable option identifier, unique within the release.
+    minLength: 1
+    examples:
+      - m901
+  name:
+    type: string
+    description: Display name as checked, usually in Vietnamese.
+    minLength: 1
+    examples:
+      - Vé tham quan người lớn
+  kind:
+    type: string
+    enum:
+      - ticket
+      - food
+      - drink
+      - service
+    examples:
+      - ticket
+  priceVnd:
+    type: integer
+    minimum: 0
+    description: Checked price in whole VND. Zero is a free option.
+    examples:
+      - 60000
+  visitChargeRelation:
+    type: string
+    enum:
+      - coversVisit
+      - addOn
+      - unresolved
+    description: "`coversVisit` replaces the default visit charge. `addOn` is charged separately. `unresolved` cannot be used for planning; display it with that indication."
+    examples:
+      - coversVisit
+examples:
+  - id: m901
+    name: Vé tham quan người lớn
+    kind: ticket
+    priceVnd: 60000
+    visitChargeRelation: coversVisit

@@ -1,0 +1,5 @@
+type: string
+description: Stable checked place identifier, preserved across releases.
+pattern: "^[a-z0-9][a-z0-9_-]{0,31}$"
+examples:
+  - p900

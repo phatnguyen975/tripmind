@@ -1,0 +1,20 @@
+type: object
+description: Place names. Display `nameVi` in Vietnamese. Display `nameEn` in English, or `nameVi` when `nameEn` is null.
+required:
+  - nameVi
+  - nameEn
+properties:
+  nameVi:
+    type: string
+    description: Vietnamese place name, with diacritics preserved.
+    minLength: 1
+    examples:
+      - Bảo tàng Mỹ thuật Mẫu
+  nameEn:
+    type:
+      - string
+      - "null"
+    description: English place name, or null when the release has none.
+    minLength: 1
+    examples:
+      - Sample Fine Arts Museum

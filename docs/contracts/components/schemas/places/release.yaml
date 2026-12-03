@@ -1,0 +1,14 @@
+type: object
+additionalProperties: false
+description: Checked release whose facts the response contains. One response never mixes releases.
+required:
+  - version
+properties:
+  version:
+    type: string
+    description: Release identifier, such as `hcm-r1`.
+    minLength: 1
+    examples:
+      - hcm-r1
+examples:
+  - version: hcm-r1

@@ -1,0 +1,80 @@
+get:
+  operationId: getPlaceFilterOptions
+  tags:
+    - Places
+  summary: Read place filter options
+  description: |-
+    Public. No credential is required, and an `Authorization` header is ignored.
+
+    Lists the types and districts present in the active release and the four price levels. Use these values in `GET /places`; other type or district values are rejected there.
+  security: []
+  responses:
+    "200":
+      description: Filter values of the active release.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/no-cache.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - release
+              - types
+              - districts
+              - priceLevels
+            properties:
+              release:
+                $ref: ../../components/schemas/places/release.yaml
+              types:
+                type: array
+                description: Types ordered by `code`.
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/places/place-type.yaml
+                examples:
+                  - - code: museum
+                      labelVi: Bảo tàng
+              districts:
+                type: array
+                description: Districts ordered by their Vietnamese collation.
+                maxItems: 50
+                uniqueItems: true
+                items:
+                  type: string
+                  minLength: 1
+                examples:
+                  - - Quận 1
+              priceLevels:
+                type: array
+                description: Always `[1, 2, 3, 4]`.
+                minItems: 4
+                maxItems: 4
+                items:
+                  $ref: ../../components/schemas/places/price-level.yaml
+                examples:
+                  - - 1
+                    - 2
+                    - 3
+                    - 4
+          example:
+            release:
+              version: hcm-r1
+            types:
+              - code: market
+                labelVi: Chợ
+              - code: museum
+                labelVi: Bảo tàng
+            districts:
+              - Củ Chi
+              - Quận 1
+            priceLevels:
+              - 1
+              - 2
+              - 3
+              - 4
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/places/places-unavailable.yaml

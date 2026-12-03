@@ -1,0 +1,29 @@
+description: |-
+  The search request could not be accepted
+
+  - `invalid-place-query` lists every rejected query parameter. This covers unknown parameters, unknown type or district values, a price level outside 1–4, an unknown weekday, a malformed time, an over-long keyword, an out-of-range `limit`, a malformed cursor and a cursor sent with a different query.
+  - `stale-place-cursor` means another release has become active since the cursor's first page. Start again from the first page without `cursor`.
+headers:
+  Cache-Control:
+    $ref: ../../headers/places/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/places/query-problem.yaml
+    examples:
+      unknownType:
+        value:
+          type: urn:tripmind:problem:invalid-place-query
+          title: Search filters could not be accepted
+          status: 400
+          detail: Correct the listed filters and try again.
+          invalidParameters:
+            - name: type
+              code: unknownValue
+              message: Choose a place type from the filter options.
+      staleCursor:
+        value:
+          type: urn:tripmind:problem:stale-place-cursor
+          title: These results are no longer available
+          status: 400
+          detail: Search again to see the current places.

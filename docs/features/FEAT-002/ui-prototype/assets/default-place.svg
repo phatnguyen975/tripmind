@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="TripMind">
+  <rect width="400" height="300" fill="#dcebe2"/>
+  <path d="M0 230 C90 200 140 250 220 215 S340 190 400 205 V300 H0Z" fill="#add6d6"/>
+  <path d="M70 90 H250 M250 90 V200 M250 200 H330" fill="none" stroke="#075c53" stroke-width="10" stroke-linecap="round" stroke-dasharray="1 22"/>
+  <circle cx="70" cy="90" r="16" fill="#075c53"/>
+  <circle cx="330" cy="200" r="16" fill="#075c53"/>
+  <rect x="166" y="113" width="68" height="68" rx="17" fill="#075c53"/>
+  <path d="M181 132h38M200 132v36" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="181" cy="132" r="6" fill="#fff"/>
+  <circle cx="200" cy="168" r="6" fill="#fff"/>
+</svg>

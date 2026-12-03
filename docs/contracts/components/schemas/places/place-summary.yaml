@@ -1,0 +1,44 @@
+description: Search result for one checked place.
+allOf:
+  - $ref: ./place-names.yaml
+  - type: object
+    required:
+      - id
+      - type
+      - district
+      - priceLevel
+      - primaryImage
+    properties:
+      id:
+        $ref: ./place-id.yaml
+      type:
+        $ref: ./place-type.yaml
+      district:
+        type: string
+        description: District as recorded in the release. Display it unchanged in both languages.
+        minLength: 1
+        examples:
+          - Quận 1
+      priceLevel:
+        $ref: ./price-level.yaml
+      primaryImage:
+        description: First approved image in display order, or null when the default image applies.
+        oneOf:
+          - $ref: ./place-image.yaml
+          - type: "null"
+unevaluatedProperties: false
+examples:
+  - id: p900
+    nameVi: Bảo tàng Mỹ thuật Mẫu
+    nameEn: Sample Fine Arts Museum
+    type:
+      code: museum
+      labelVi: Bảo tàng
+    district: Quận 1
+    priceLevel: 2
+    primaryImage:
+      url: https://media.tripmind.example/checked-data/hcm-r1/images/p900/1.jpg
+      author: Example Photographer
+      license: CC BY-SA 4.0
+      licenseUrl: https://creativecommons.org/licenses/by-sa/4.0/
+      sourcePageUrl: https://commons.wikimedia.org/wiki/File:Sample.jpg

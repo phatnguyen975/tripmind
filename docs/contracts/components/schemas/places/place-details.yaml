@@ -1,0 +1,164 @@
+description: Checked facts for one place in the active release.
+allOf:
+  - $ref: ./place-names.yaml
+  - type: object
+    required:
+      - release
+      - id
+      - type
+      - district
+      - address
+      - description
+      - location
+      - weeklyHours
+      - openingHoursNote
+      - listedVisitPriceVnd
+      - priceLevel
+      - images
+      - pricedOptions
+      - sources
+      - checkedOn
+    properties:
+      release:
+        $ref: ./release.yaml
+      id:
+        $ref: ./place-id.yaml
+      type:
+        $ref: ./place-type.yaml
+      district:
+        type: string
+        description: District as recorded in the release.
+        minLength: 1
+        examples:
+          - Quận 1
+      address:
+        type: string
+        description: Full address in Vietnamese.
+        minLength: 1
+        examples:
+          - 1 Đường Mẫu, phường Bến Thành, Quận 1, TP.HCM
+      description:
+        type: string
+        description: Place description in Vietnamese, as checked.
+        minLength: 1
+        examples:
+          - Bảo tàng mỹ thuật mẫu dùng cho ví dụ hợp đồng.
+      location:
+        type: object
+        additionalProperties: false
+        description: WGS 84 map location.
+        required:
+          - latitude
+          - longitude
+          - precision
+        properties:
+          latitude:
+            type: number
+            minimum: -90
+            maximum: 90
+            examples:
+              - 10.7700
+          longitude:
+            type: number
+            minimum: -180
+            maximum: 180
+            examples:
+              - 106.7000
+          precision:
+            type: string
+            enum:
+              - poi
+              - street
+            description: "`poi` marks the place itself. `street` is an approximate street location; display it as approximate."
+            examples:
+              - poi
+      weeklyHours:
+        type: object
+        additionalProperties: false
+        description: Regular weekly opening periods. Every weekday is present; an empty list means closed all day. Date-specific holiday hours are not included.
+        required:
+          - mon
+          - tue
+          - wed
+          - thu
+          - fri
+          - sat
+          - sun
+        properties:
+          mon:
+            $ref: ./weekday-periods.yaml
+          tue:
+            $ref: ./weekday-periods.yaml
+          wed:
+            $ref: ./weekday-periods.yaml
+          thu:
+            $ref: ./weekday-periods.yaml
+          fri:
+            $ref: ./weekday-periods.yaml
+          sat:
+            $ref: ./weekday-periods.yaml
+          sun:
+            $ref: ./weekday-periods.yaml
+      openingHoursNote:
+        type:
+          - string
+          - "null"
+        description: Free-text note about opening hours in Vietnamese, or null.
+        examples:
+          - Quầy vé đóng lúc 16:30.
+      listedVisitPriceVnd:
+        type: integer
+        minimum: 0
+        description: Listed visit price in whole VND, for discovery. Spending estimates use separate planning rules.
+        examples:
+          - 60000
+      priceLevel:
+        $ref: ./price-level.yaml
+      images:
+        type: array
+        description: Approved images in display order. Empty when the default image applies.
+        maxItems: 20
+        items:
+          $ref: ./place-image.yaml
+      pricedOptions:
+        type: array
+        description: Every priced option associated with this place in the release, in stable identifier order.
+        maxItems: 200
+        items:
+          $ref: ./priced-option.yaml
+      sources:
+        type: array
+        description: Sources that support the checked facts.
+        minItems: 1
+        maxItems: 20
+        items:
+          type: object
+          additionalProperties: false
+          required:
+            - url
+            - covers
+          properties:
+            url:
+              type: string
+              format: uri
+              examples:
+                - https://example.org/sample-fine-arts-museum
+            covers:
+              type: array
+              description: Facts this source supports. Clients ignore topics they do not recognize.
+              minItems: 1
+              uniqueItems: true
+              items:
+                type: string
+                description: Known topics are `address`, `hours`, `menu`, `prices` and `status`.
+                minLength: 1
+              examples:
+                - - address
+                  - hours
+      checkedOn:
+        type: string
+        format: date
+        description: Date the place facts were checked.
+        examples:
+          - "2026-11-24"
+unevaluatedProperties: false

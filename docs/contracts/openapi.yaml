@@ -11,6 +11,8 @@ tags:
     description: Process-level operational endpoints.
   - name: Accounts
     description: Registration, sign-in, sessions, recovery and member interests.
+  - name: Places
+    description: Public search and details of checked places.
 paths:
   /health:
     $ref: ./paths/system/health.yaml
@@ -38,6 +40,12 @@ paths:
     $ref: ./paths/accounts/my-google-identity.yaml
   /accounts/me/interests:
     $ref: ./paths/accounts/my-interests.yaml
+  /places:
+    $ref: ./paths/places/places.yaml
+  /places/{placeId}:
+    $ref: ./paths/places/place.yaml
+  /place-filter-options:
+    $ref: ./paths/places/filter-options.yaml
 components:
   securitySchemes:
     accessToken:

@@ -1,0 +1,59 @@
+description: Problem for a rejected place search. `invalidParameters` is present for `invalid-place-query`.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    properties:
+      invalidParameters:
+        type: array
+        description: Each rejected query parameter and the reason.
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required:
+            - name
+            - code
+            - message
+          properties:
+            name:
+              type: string
+              description: Query parameter name.
+              examples:
+                - type
+            code:
+              type: string
+              description: Stable reason code.
+              enum:
+                - unknownParameter
+                - unknownValue
+                - invalidFormat
+                - outOfRange
+                - tooLong
+                - repeated
+                - cursorMismatch
+              examples:
+                - unknownValue
+            message:
+              type: string
+              minLength: 1
+              examples:
+                - Choose a place type from the filter options.
+if:
+  required:
+    - type
+  properties:
+    type:
+      const: urn:tripmind:problem:invalid-place-query
+then:
+  type: object
+  required:
+    - invalidParameters
+examples:
+  - type: urn:tripmind:problem:invalid-place-query
+    title: Search filters could not be accepted
+    status: 400
+    detail: Correct the listed filters and try again.
+    invalidParameters:
+      - name: type
+        code: unknownValue
+        message: Choose a place type from the filter options.

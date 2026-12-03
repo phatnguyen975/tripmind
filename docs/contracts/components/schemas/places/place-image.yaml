@@ -1,0 +1,48 @@
+type: object
+additionalProperties: false
+description: Approved image published with the release. Display its attribution with the image. If the image cannot be loaded, show the default image instead.
+required:
+  - url
+  - author
+  - license
+  - licenseUrl
+  - sourcePageUrl
+properties:
+  url:
+    type: string
+    format: uri
+    description: Public HTTPS URL of the published image on the media service. Stable for the release.
+    examples:
+      - https://media.tripmind.example/checked-data/hcm-r1/images/p900/1.jpg
+  author:
+    type: string
+    description: Image creator or attributed author.
+    minLength: 1
+    examples:
+      - Example Photographer
+  license:
+    type: string
+    description: Declared license or rights status, as recorded.
+    minLength: 1
+    examples:
+      - CC BY-SA 4.0
+  licenseUrl:
+    type:
+      - string
+      - "null"
+    format: uri
+    description: License terms, or null when the source supplies none.
+    examples:
+      - https://creativecommons.org/licenses/by-sa/4.0/
+  sourcePageUrl:
+    type: string
+    format: uri
+    description: Original source and attribution page.
+    examples:
+      - https://commons.wikimedia.org/wiki/File:Sample.jpg
+examples:
+  - url: https://media.tripmind.example/checked-data/hcm-r1/images/p900/1.jpg
+    author: Example Photographer
+    license: CC BY-SA 4.0
+    licenseUrl: https://creativecommons.org/licenses/by-sa/4.0/
+    sourcePageUrl: https://commons.wikimedia.org/wiki/File:Sample.jpg

@@ -1,0 +1,5 @@
+required: true
+description: Prevent storage of place problem responses.
+schema:
+  type: string
+  const: no-store
