@@ -1,10 +1,22 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="system">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <title>TripMind</title>
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("tripmind-theme");
+          if (saved === "light" || saved === "dark" || saved === "system") {
+            document.documentElement.dataset.theme = saved;
+          }
+        } catch {
+          // Ignore storage access errors
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
