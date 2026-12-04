@@ -1,5 +1,7 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiError, type HttpClient } from "@/shared/api";
+import type { SupportedLocale } from "@/shared/i18n";
 import {
   toSearchParams,
   type DiscoveryQuery,
@@ -151,4 +153,38 @@ export function getPlaceFilterOptions(
     placeFilterOptionsSchema,
     options.signal,
   );
+}
+
+export const PLACE_PAGE_SIZE = 20;
+
+export const placesQueryKeys = {
+  all: ["places"] as const,
+  search: (query: DiscoveryQuery, lang: SupportedLocale) =>
+    ["places", "search", lang, query] as const,
+};
+
+/**
+ * Pages of search results for one keyword, filter set and language. A page
+ * list is never refetched as a whole: its cursors are only valid while the
+ * release of the first page stays active, so recovery starts a new list.
+ */
+export function usePlaceSearch(
+  httpClient: HttpClient,
+  query: DiscoveryQuery,
+  lang: SupportedLocale,
+) {
+  return useInfiniteQuery({
+    queryKey: placesQueryKeys.search(query, lang),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) =>
+      searchPlaces(httpClient, query, {
+        lang,
+        limit: PLACE_PAGE_SIZE,
+        cursor: pageParam,
+        signal,
+      }),
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
 }

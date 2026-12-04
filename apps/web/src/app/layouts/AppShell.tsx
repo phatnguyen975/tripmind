@@ -1,7 +1,7 @@
 import { Contrast, Globe, LogOut, User } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useMemo } from "react";
-import { Link, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useSession } from "@/app/providers/SessionContext";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
 import { Select, SkipLink, useTheme, type ThemePreference } from "@/shared/ui";
@@ -85,13 +85,30 @@ export function AppShell({ onSignOut }: AppShellProps) {
 
       <header className="border-b border-[var(--line)]/50 bg-[var(--surface)]">
         <div className="mx-auto flex w-full max-w-[94rem] flex-wrap items-center justify-between gap-2 px-[var(--gutter)] py-2.5">
-          <Link
-            to={status === "authenticated" ? "/account" : "/signin"}
-            aria-label={t("common.brand")}
-            className="inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] text-[var(--text)] no-underline"
-          >
-            <BrandWordmark />
-          </Link>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-4">
+            <Link
+              to={status === "authenticated" ? "/account" : "/signin"}
+              aria-label={t("common.brand")}
+              className="inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] text-[var(--text)] no-underline"
+            >
+              <BrandWordmark />
+            </Link>
+
+            <nav aria-label={t("common.mainNav")}>
+              <NavLink
+                to="/places"
+                className={({ isActive }) =>
+                  `inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] px-3 text-sm font-semibold no-underline hover:bg-[var(--soft)] ${
+                    isActive
+                      ? "text-[var(--route)] underline decoration-2 underline-offset-8"
+                      : "text-[var(--text)]"
+                  }`
+                }
+              >
+                {t("common.discover")}
+              </NavLink>
+            </nav>
+          </div>
 
           <nav
             aria-label={t("common.preferences")}

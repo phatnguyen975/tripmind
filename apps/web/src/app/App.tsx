@@ -15,6 +15,7 @@ import {
   SignInRoute,
   VerifyRegistrationRoute,
 } from "@/app/routes/accountRoutes";
+import { DiscoverRoute } from "@/app/routes/placesRoutes";
 import { RedirectIfAuthenticated, RequireAuth } from "@/app/routes/RouteGuards";
 import { signOutSession } from "@/features/accounts";
 
@@ -35,6 +36,8 @@ export function AppRoutes() {
     <Routes>
       <Route element={<AppShell onSignOut={handleShellSignOut} />}>
         <Route path="/" element={<HomeRedirect />} />
+
+        <Route path="/places" element={<DiscoverRoute />} />
 
         <Route
           path="/forgot-password"
