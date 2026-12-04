@@ -46,8 +46,8 @@ func readRegistrationResend(c *gin.Context) (string, bool) {
 		return "", false
 	}
 	if !object {
-		writeInvalidInputProblem(c, []gin.H{{
-			"pointer": "", "code": "invalid", "message": "Send a JSON object.",
+		writeInvalidInputProblem(c, []requestFieldIssue{{
+			Pointer: "", Code: "invalid", Message: "Send a JSON object.",
 		}})
 		return "", false
 	}
@@ -56,9 +56,9 @@ func readRegistrationResend(c *gin.Context) (string, bool) {
 	var reference string
 	if !exists || json.Unmarshal(value, &reference) != nil || string(value) == "null" ||
 		reference == "" || utf8.RuneCountInString(reference) > 512 || len(fields) != 1 {
-		writeInvalidInputProblem(c, []gin.H{{
-			"pointer": "/registrationRef", "code": "invalid",
-			"message": "Resume registration from the original tab or start again.",
+		writeInvalidInputProblem(c, []requestFieldIssue{{
+			Pointer: "/registrationRef", Code: "invalid",
+			Message: "Resume registration from the original tab or start again.",
 		}})
 		return "", false
 	}

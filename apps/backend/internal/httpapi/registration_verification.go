@@ -120,9 +120,5 @@ func readRegistrationVerification(c *gin.Context) (registrationVerificationReque
 }
 
 func writeRegistrationVerificationProblem(c *gin.Context, issues []requestFieldIssue) {
-	serialized := make([]gin.H, 0, len(issues))
-	for _, issue := range issues {
-		serialized = append(serialized, gin.H{"pointer": issue.Pointer, "code": issue.Code, "message": issue.Message})
-	}
-	writeInvalidInputProblem(c, serialized)
+	writeInvalidInputProblem(c, issues)
 }

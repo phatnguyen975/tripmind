@@ -23,7 +23,7 @@ func writeAccountInternalError(c *gin.Context) {
 		"The request could not be completed", "TripMind could not complete the request. Try again later.")
 }
 
-func writeInvalidInputProblem(c *gin.Context, issues any) {
+func writeInvalidInputProblem(c *gin.Context, issues []requestFieldIssue) {
 	writeProblem(c, http.StatusUnprocessableEntity, gin.H{
 		"type": "urn:tripmind:problem:invalid-input", "title": "Invalid request fields",
 		"detail": "Correct the listed fields and try again.", "errors": issues,
