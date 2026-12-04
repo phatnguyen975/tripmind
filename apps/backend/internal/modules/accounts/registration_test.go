@@ -204,7 +204,7 @@ func TestRegistrationStartRejectsInvalidFieldsBeforePersistence(t *testing.T) {
 	}
 }
 
-func registrationService(store RegistrationStore, delivery RegistrationDelivery) RegistrationStart {
+func registrationService(store RegistrationStore, delivery ActivationDelivery) RegistrationStart {
 	return RegistrationStart{
 		Store:      store,
 		References: NewRegistrationReferences([]byte(strings.Repeat("r", 32))),

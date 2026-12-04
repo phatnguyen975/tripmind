@@ -30,6 +30,7 @@ properties:
       - id
       - role
       - displayName
+      - email
       - avatarUrl
     properties:
       id:

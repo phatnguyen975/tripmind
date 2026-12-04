@@ -57,14 +57,14 @@ func (s AccountSessions) CreatePasswordSession(ctx context.Context, verified acc
 		if err != nil {
 			return err
 		}
-		if row.Status != "active" || row.AuthVersion != verified.AuthVersion ||
+		if row.Status != accounts.StatusActive || row.AuthVersion != verified.AuthVersion ||
 			row.PasswordHash == nil || verified.PasswordHash == nil || *row.PasswordHash != *verified.PasswordHash {
 			return accounts.ErrSignInRejected
 		}
 		if err := createRefreshFamily(ctx, q, id, digest, expiry); err != nil {
 			return err
 		}
-		account = accounts.SessionAccount{ID: id.String(), Role: row.Role, DisplayName: row.DisplayName, AvatarURL: row.AvatarUrl}
+		account = accounts.SessionAccount{ID: id.String(), Role: row.Role, DisplayName: row.DisplayName, Email: row.Email, AvatarURL: row.AvatarUrl}
 		return nil
 	})
 	if err != nil {

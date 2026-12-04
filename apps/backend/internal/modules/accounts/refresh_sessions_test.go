@@ -11,7 +11,7 @@ import (
 func TestRefreshSessionsRenewRotatesCredentialAndIssuesAccessToken(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	expiresAt := now.Add(5 * 24 * time.Hour)
-	store := &refreshStoreStub{account: SessionAccount{ID: "account-1", Role: "member"}, version: 2, expiresAt: expiresAt}
+	store := &refreshStoreStub{account: SessionAccount{ID: "account-1", Role: "member", Email: "member@example.test"}, version: 2, expiresAt: expiresAt}
 	tokens := NewAccessTokens(make([]byte, 32))
 	service := RefreshSessions{Store: store, Tokens: tokens}
 	presented := "previous-refresh-credential"
@@ -22,6 +22,9 @@ func TestRefreshSessionsRenewRotatesCredentialAndIssuesAccessToken(t *testing.T)
 	}
 	if store.rotations != 1 || store.presentedDigest != sha256.Sum256([]byte(presented)) {
 		t.Fatal("renewal did not look up the presented credential by digest")
+	}
+	if session.Account.Email != "member@example.test" {
+		t.Fatalf("renewed session email = %q, want the account email", session.Account.Email)
 	}
 	if session.RefreshToken == "" || session.RefreshToken == presented || session.RefreshExpiresAt != expiresAt {
 		t.Fatal("renewal did not return a replacement credential with the original family expiry")

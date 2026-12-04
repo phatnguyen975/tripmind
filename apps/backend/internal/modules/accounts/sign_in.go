@@ -3,7 +3,6 @@ package accounts
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 )
 
@@ -13,20 +12,6 @@ type PasswordAccount struct {
 	ID, Status   string
 	PasswordHash *string
 	AuthVersion  int64
-}
-
-type SessionAccount struct {
-	ID          string
-	Role        string
-	DisplayName string
-	AvatarURL   *string
-}
-
-type Session struct {
-	Account          SessionAccount
-	AccessToken      string
-	RefreshToken     string
-	RefreshExpiresAt time.Time
 }
 
 type SignInStore interface {
@@ -41,14 +26,18 @@ type PasswordSignIn struct {
 }
 
 func (s PasswordSignIn) SignIn(ctx context.Context, email, password string, now time.Time) (Session, error) {
-	account, err := s.Store.FindPasswordAccount(ctx, strings.ToLower(strings.TrimSpace(email)))
+	email = CanonicalEmail(email)
+	if email == "" {
+		return Session{}, ErrSignInRejected
+	}
+	account, err := s.Store.FindPasswordAccount(ctx, email)
 	if err != nil && !errors.Is(err, ErrSignInRejected) {
 		return Session{}, err
 	}
 
 	// Use a synthetic verifier for an ineligible account, so it still incurs verification work.
 	const dummyHash = "$argon2id$v=19$m=19456,t=2,p=1$c3ludGhldGljLXNhbHQxMg$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-	eligible := err == nil && account.Status == "active" && account.PasswordHash != nil
+	eligible := err == nil && account.Status == StatusActive && account.PasswordHash != nil
 	hash := dummyHash
 	if eligible {
 		hash = *account.PasswordHash
@@ -61,7 +50,10 @@ func (s PasswordSignIn) SignIn(ctx context.Context, email, password string, now 
 	if err != nil {
 		return Session{}, err
 	}
-	refresh, digest := newRefreshCredential()
+	refresh, digest, err := newRefreshCredential()
+	if err != nil {
+		return Session{}, err
+	}
 	expiresAt := now.Add(RefreshFamilyLifetime)
 	profile, err := s.Store.CreatePasswordSession(ctx, account, digest, expiresAt)
 	if err != nil {

@@ -36,7 +36,7 @@ UPDATE accounts
 SET status = 'active', password_hash = COALESCE($2, password_hash), activated_at = $3,
     registration_started_at = NULL
 WHERE id = $1 AND role = 'member' AND status = 'pending_activation'
-RETURNING id, role, display_name, avatar_url, auth_version;
+RETURNING id, email, role, display_name, avatar_url, auth_version;
 
 -- name: RevokeCurrentActivationChallenge :exec
 UPDATE member_activation_challenges

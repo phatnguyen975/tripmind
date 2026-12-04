@@ -1,4 +1,4 @@
-package httpapi
+package accountsapi
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 )
 
@@ -22,8 +23,8 @@ func TestRegistrationHTTPAcceptsJSONAndReturnsPendingPayloadWithoutSession(t *te
 		ExpiresAt:         time.Date(2030, 1, 1, 0, 10, 0, 0, time.UTC),
 		ResendAvailableAt: time.Date(2030, 1, 1, 0, 1, 0, 0, time.UTC),
 	}}
-	router := NewRouter("")
-	RegisterRegistration(router, service)
+	router := httpapi.NewRouter("")
+	registerRegistration(router, service)
 	response := registrationRequest(router, `{"displayName":"Member","email":"Member@Example.Test","password":"Example1!"}`, "application/json; charset=utf-8")
 	if response.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
@@ -57,13 +58,13 @@ func TestRegistrationHTTPRejectsTransportErrorsBeforeCallingService(t *testing.T
 		{"other media type", `{"displayName":"Member"}`, "text/plain", http.StatusUnsupportedMediaType, "unsupported-media-type"},
 		{"malformed JSON", `{"displayName":`, "application/json", http.StatusBadRequest, "invalid-json"},
 		{"trailing JSON", `{} {}`, "application/json", http.StatusBadRequest, "invalid-json"},
-		{"oversized JSON", `{"displayName":"` + strings.Repeat("a", accountRequestBodyLimit) + `"}`, "application/json", http.StatusBadRequest, "invalid-json"},
+		{"oversized JSON", `{"displayName":"` + strings.Repeat("a", httpapi.RequestBodyLimit) + `"}`, "application/json", http.StatusBadRequest, "invalid-json"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			service := &registrationStarterStub{}
-			router := NewRouter("")
-			RegisterRegistration(router, service)
+			router := httpapi.NewRouter("")
+			registerRegistration(router, service)
 			response := registrationRequest(router, test.body, test.contentType)
 			if response.Code != test.status || !strings.Contains(response.Body.String(), "urn:tripmind:problem:"+test.problem) {
 				t.Fatalf("response = (%d, %s), want %d/%s", response.Code, response.Body.String(), test.status, test.problem)
@@ -78,8 +79,8 @@ func TestRegistrationHTTPRejectsTransportErrorsBeforeCallingService(t *testing.T
 func TestRegistrationHTTPReportsAllIndependentFieldErrorsAndUnknownPrivilegeFields(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	service := &registrationStarterStub{}
-	router := NewRouter("")
-	RegisterRegistration(router, service)
+	router := httpapi.NewRouter("")
+	registerRegistration(router, service)
 	name := strings.Repeat("n", accounts.RegistrationNameMaxLength+1)
 	response := registrationRequest(router, `{"displayName":"`+name+`","email":"invalid","password":"weak","role":"admin","x/y~":"value"}`, "application/json")
 	if response.Code != http.StatusUnprocessableEntity {
@@ -98,8 +99,8 @@ func TestRegistrationHTTPReportsAllIndependentFieldErrorsAndUnknownPrivilegeFiel
 func TestRegistrationHTTPReportsMissingAndWrongTypedFieldsTogether(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	service := &registrationStarterStub{}
-	router := NewRouter("")
-	RegisterRegistration(router, service)
+	router := httpapi.NewRouter("")
+	registerRegistration(router, service)
 	response := registrationRequest(router, `{"displayName":null,"email":42,"password":false}`, "application/json")
 	if response.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
@@ -123,7 +124,7 @@ func TestRegistrationHTTPEnforcesFieldLengthBoundariesAndNonObjectShape(t *testi
 	}{
 		{
 			name:     "email and password exceed limits",
-			body:     `{"displayName":"Member","email":"` + strings.Repeat("a", accounts.RegistrationEmailMaxLength+1) + `","password":"` + strings.Repeat("A", 128) + `a1!"}`,
+			body:     `{"displayName":"Member","email":"` + strings.Repeat("a", accounts.EmailMaxLength+1) + `","password":"` + strings.Repeat("A", 128) + `a1!"}`,
 			expected: []string{`"pointer":"/email","code":"tooLong"`, `"pointer":"/password","code":"tooLong"`},
 		},
 		{
@@ -144,8 +145,8 @@ func TestRegistrationHTTPEnforcesFieldLengthBoundariesAndNonObjectShape(t *testi
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			service := &registrationStarterStub{}
-			router := NewRouter("")
-			RegisterRegistration(router, service)
+			router := httpapi.NewRouter("")
+			registerRegistration(router, service)
 			response := registrationRequest(router, test.body, "application/json")
 			if response.Code != http.StatusUnprocessableEntity {
 				t.Fatalf("status = %d, body = %s", response.Code, response.Body.String())
@@ -174,8 +175,8 @@ func TestRegistrationHTTPCountsDisplayNameUnicodeCharacters(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			service := &registrationStarterStub{result: accounts.RegistrationResult{Outcome: "verificationRequired"}}
-			router := NewRouter("")
-			RegisterRegistration(router, service)
+			router := httpapi.NewRouter("")
+			registerRegistration(router, service)
 			name := strings.Repeat("界", test.length)
 			body := `{"displayName":"` + name + `","email":"member@example.test","password":"Example1!"}`
 			response := registrationRequest(router, body, "application/json")
@@ -194,8 +195,8 @@ func TestRegistrationHTTPCountsDisplayNameUnicodeCharacters(t *testing.T) {
 
 func TestRegistrationHTTPReturnsFieldErrorsInDeterministicOrder(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter("")
-	RegisterRegistration(router, &registrationStarterStub{})
+	router := httpapi.NewRouter("")
+	registerRegistration(router, &registrationStarterStub{})
 	response := registrationRequest(router,
 		`{"z":true,"displayName":null,"x/y~":true,"email":42,"a":false,"password":false}`,
 		"application/json")
@@ -237,8 +238,8 @@ func TestRegistrationHTTPMapsOwnershipConflictAndHidesInternalErrors(t *testing.
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			service := &registrationStarterStub{err: test.err}
-			router := NewRouter("")
-			RegisterRegistration(router, service)
+			router := httpapi.NewRouter("")
+			registerRegistration(router, service)
 			response := registrationRequest(router, `{"displayName":"Member","email":"member@example.test","password":"Example1!"}`, "application/json")
 			if response.Code != test.status || !strings.Contains(response.Body.String(), "urn:tripmind:problem:"+test.problem) {
 				t.Fatalf("response = (%d, %s), want %d/%s", response.Code, response.Body.String(), test.status, test.problem)

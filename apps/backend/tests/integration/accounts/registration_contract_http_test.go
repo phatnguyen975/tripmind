@@ -1,6 +1,6 @@
 //go:build integration && livecontract
 
-package integration
+package accountintegration
 
 import (
 	"bytes"

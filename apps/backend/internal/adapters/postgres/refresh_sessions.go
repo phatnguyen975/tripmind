@@ -24,7 +24,7 @@ func (s AccountSessions) RotateRefresh(ctx context.Context, presented, successor
 			// Commit replay revocation before returning the generic denial.
 			return q.RevokeRefreshGrant(ctx, accountsql.RevokeRefreshGrantParams{ID: state.GrantID, RevokedAt: stamp})
 		}
-		if row.Status != "active" || !now.Before(state.TokenExpiresAt.Time) {
+		if row.Status != accounts.StatusActive || !now.Before(state.TokenExpiresAt.Time) {
 			return nil
 		}
 		if err := q.ConsumeRefreshToken(ctx, accountsql.ConsumeRefreshTokenParams{TokenDigest: presented[:], ConsumedAt: stamp}); err != nil {
@@ -35,7 +35,7 @@ func (s AccountSessions) RotateRefresh(ctx context.Context, presented, successor
 		}); err != nil {
 			return err
 		}
-		account = accounts.SessionAccount{ID: row.ID.String(), Role: row.Role, DisplayName: row.DisplayName, AvatarURL: row.AvatarUrl}
+		account = accounts.SessionAccount{ID: row.ID.String(), Role: row.Role, DisplayName: row.DisplayName, Email: row.Email, AvatarURL: row.AvatarUrl}
 		version, expiry = row.AuthVersion, state.FamilyExpiresAt.Time
 		return nil
 	})
