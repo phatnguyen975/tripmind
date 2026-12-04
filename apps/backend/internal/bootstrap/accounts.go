@@ -53,6 +53,7 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 // routes. This is the only place that knows their concrete implementations.
 func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string, pool *pgxpool.Pool, settings accountSettings) func() {
 	sessions := postgres.AccountSessions{Pool: pool}
+	interests := postgres.AccountInterests{Pool: pool}
 	registrations := postgres.AccountRegistrations{Pool: pool}
 	recoveries := postgres.PasswordRecoveryRequests{Pool: pool}
 	tokens := accounts.NewAccessTokens(settings.accessTokenKey)
@@ -61,6 +62,8 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 	codes := accounts.NewActivationCodes(settings.registration.CodeDigest)
 
 	accountsapi.RegisterRoutes(router, webOrigin, accountsapi.Services{
+		Authorization: accounts.Authorization{Tokens: tokens, Store: sessions},
+		Interests:     accounts.MemberInterests{Store: interests},
 		SignIn: accounts.PasswordSignIn{
 			Store: sessions, Passwords: passwords, Tokens: tokens,
 		},
