@@ -3,10 +3,15 @@
 // rules.
 package accountsapi
 
-import "github.com/gin-gonic/gin"
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+)
 
 // Services supplies the account operations exposed by this package.
 type Services struct {
+	Authorization      accounts.Authorization
+	Interests          MemberInterestService
 	SignIn             PasswordSigner
 	Refresh            RefreshSessionService
 	Registration       RegistrationStarter
@@ -18,6 +23,7 @@ type Services struct {
 
 // RegisterRoutes composes every account endpoint on the shared router.
 func RegisterRoutes(router *gin.Engine, origin string, services Services) {
+	registerMemberInterests(router, services.Authorization, services.Interests)
 	registerPasswordSignIn(router, origin, services.SignIn)
 	registerRefreshSessions(router, origin, services.Refresh)
 	registerRegistration(router, services.Registration)
