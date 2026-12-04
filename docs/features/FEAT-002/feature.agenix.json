@@ -36,6 +36,68 @@
       "responsibility": "NFR-04. Verify place filters, opening periods, pagination, invalid filters, approved image fallback and checked option associations."
     }
   ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver the Go backend and the React web application as independently verifiable tracks coordinated by the pinned FEAT-002 OpenAPI operations for place search, filter values and place details. One maintainer owns both tracks, so they may run in sequence or interleave; neither waits on the other before integration. The backend track owns the three public operations, active-release resolution, the weekly opening-time predicate, bilingual keyword search with the approved collations, cursor pagination with stale-continuation handling, RFC 9457 problems and the I-01 release checks in the planning data importer. It is verified with in-process HTTP contract tests and integration tests on disposable PostgreSQL 18 seeded with hcm-r1 and controlled fixture releases, without external network calls. The web track owns Discover, Place Details, Credits, Not Found, the shared header link, filter and page state in the address, image fallback, the Leaflet map with OpenStreetMap attribution, localization and accessibility. It is verified with component tests using contract-aligned controlled responses and Chromium checks. A separate integration ticket proves the joined boundary through the browser, the running API and isolated PostgreSQL seeded through the importer, and repeats representative searches over HTTP with Postman CLI. Controlled-response checks do not count as integration evidence. Operations verifies the release-only conditions in an authorized isolated environment before exposure.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-002/spec.md#nfr-003-real-boundary-acceptance-before-exposure",
+        "revision": "4467702ebea2caef05a26ca6e898073926f3d6af"
+      }
+    ],
+    "exposure-boundary": "Confine unfinished discovery behavior, including the Discover header link and the /places and /credits routes, to isolated development, CI or authorized release verification. Before public exposure, demonstrate the UJ-01 discovery journey without sign-in on the release candidate through the browser and HTTP API, using PostgreSQL seeded with hcm-r1 through the Planning Data Importer, real images from the media service and real OpenStreetMap tiles under the tile usage policy. Confirm that the target store lists vi-x-icu in pg_collation and that the application role has SELECT on the checked release tables. Record the deployed revision, environment, checked release version and journey outcomes, and obtain separate release authorization."
+  },
+  "tickets": [
+    {
+      "id": "FEAT-002-T01",
+      "native-ref": {
+        "number": 70,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/70"
+      }
+    },
+    {
+      "id": "FEAT-002-T02",
+      "native-ref": {
+        "number": 71,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/71"
+      }
+    },
+    {
+      "id": "FEAT-002-T03",
+      "native-ref": {
+        "number": 72,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/72"
+      }
+    },
+    {
+      "id": "FEAT-002-T04",
+      "native-ref": {
+        "number": 73,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/73"
+      }
+    },
+    {
+      "id": "FEAT-002-T05",
+      "native-ref": {
+        "number": 74,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/74"
+      }
+    },
+    {
+      "id": "FEAT-002-T06",
+      "native-ref": {
+        "number": 75,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/75"
+      }
+    },
+    {
+      "id": "FEAT-002-T07",
+      "native-ref": {
+        "number": 76,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/76"
+      }
+    }
+  ],
   "references": [
     {
       "target": "docs/features/FEAT-002/spec.md",
