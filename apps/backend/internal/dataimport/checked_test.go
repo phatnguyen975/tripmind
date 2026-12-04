@@ -2,6 +2,8 @@ package dataimport
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -78,5 +80,122 @@ func TestHolidayReviewsRequireSelectedCalendar(t *testing.T) {
 	}
 	if err := r.CheckHolidayDates([]Calendar{c, c}); err == nil {
 		t.Fatal("accepted two releases for one year")
+	}
+}
+
+// withPlaces replaces the fixture places with clones of p001 under the
+// same category code, one per Vietnamese label, and grows the travel
+// matrix to match so that only the label rule can reject the release.
+func withPlaces(t *testing.T, r *Checked, labels ...string) {
+	t.Helper()
+	base := r.Places[0]
+	r.Places = r.Places[:0]
+	ids := make([]string, len(labels))
+	for i, label := range labels {
+		p := base
+		if i > 0 {
+			p.ID = fmt.Sprintf("x%03d", i+1)
+		}
+		p.CategoryVI = label
+		r.Places = append(r.Places, p)
+		ids[i] = p.ID
+	}
+	n := len(ids)
+	r.Travel.IDs = ids
+	r.Travel.Minutes, r.Travel.Metres = make([][]*int32, n), make([][]*int32, n)
+	for i := range n {
+		r.Travel.Minutes[i], r.Travel.Metres[i] = make([]*int32, n), make([]*int32, n)
+		for j := range n {
+			v := int32(0)
+			if i != j {
+				v = 1
+			}
+			r.Travel.Minutes[i][j], r.Travel.Metres[i][j] = new(v), new(v)
+		}
+	}
+}
+
+func TestCheckedRejectsTwoVietnameseLabelsForOneTypeCode(t *testing.T) {
+	// Precomposed (NFC) and decomposed (NFD) spellings of "Bảo tàng".
+	const composed, decomposed = "B\u1ea3o t\u00e0ng", "Ba\u0309o ta\u0300ng"
+	for _, tt := range []struct {
+		name   string
+		labels []string
+	}{
+		{"different labels", []string{composed, "Công viên"}},
+		{"reversed order", []string{"Công viên", composed}},
+		{"letter case", []string{composed, "BẢO TÀNG"}},
+		{"surrounding whitespace", []string{composed, composed + " "}},
+		{"diacritic composition", []string{composed, decomposed}},
+		{"conflict after agreeing places", []string{composed, composed, "Công viên"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := loadFixture(t)
+			withPlaces(t, &r, tt.labels...)
+			err := r.validate()
+			if err == nil {
+				t.Fatal("accepted two Vietnamese labels for one type code")
+			}
+			first, second := tt.labels[0], tt.labels[len(tt.labels)-1]
+			for _, want := range []string{fmt.Sprintf("%q", r.Places[0].Category), fmt.Sprintf("%q", first), fmt.Sprintf("%q", second)} {
+				if !strings.Contains(err.Error(), want) {
+					t.Fatalf("error %q does not name %s", err, want)
+				}
+			}
+		})
+	}
+	t.Run("message does not depend on place order", func(t *testing.T) {
+		a, b := loadFixture(t), loadFixture(t)
+		withPlaces(t, &a, composed, "Công viên")
+		withPlaces(t, &b, "Công viên", composed)
+		errA, errB := a.validate(), b.validate()
+		if errA == nil || errB == nil || errA.Error() != errB.Error() {
+			t.Fatalf("expected the same error for both orders, got %v and %v", errA, errB)
+		}
+	})
+}
+
+func TestCheckedAcceptsOneVietnameseLabelPerTypeCode(t *testing.T) {
+	r := loadFixture(t)
+	label := r.Places[0].CategoryVI
+	withPlaces(t, &r, label, label, label)
+	if err := r.validate(); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Opening) != 3 {
+		t.Fatalf("expected opening periods for 3 places, got %d", len(r.Opening))
+	}
+}
+
+func TestLoadCheckedReturnsLabelErrorWithEmptyRelease(t *testing.T) {
+	r := loadFixture(t)
+	withPlaces(t, &r, "Bảo tàng", "Công viên")
+	root := t.TempDir()
+	dir := filepath.Join(root, r.Version)
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(path string, value any) {
+		raw, err := json.Marshal(value)
+		if err == nil {
+			err = os.WriteFile(path, raw, 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(dir, "places.json"), r.Places)
+	write(filepath.Join(dir, "menu_items.json"), r.Options)
+	write(filepath.Join(dir, "travel_time_matrix.json"), r.Travel)
+	pricePath, holidayPath := filepath.Join(root, "prices.json"), filepath.Join(root, "holidays.json")
+	write(pricePath, r.Prices)
+	write(holidayPath, r.Holidays)
+
+	got, err := LoadChecked(root, r.Version, pricePath, holidayPath)
+	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%q", r.Places[0].Category)) {
+		t.Fatalf("expected the type code label error, got %v", err)
+	}
+	if got.Version != "" || got.Places != nil || got.Options != nil || got.Opening != nil {
+		t.Fatalf("expected an empty release, got %+v", got)
 	}
 }

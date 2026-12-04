@@ -44,6 +44,7 @@ func (r *Checked) validate() error {
 		return fmt.Errorf("checked release and review documents must contain complete matching snapshots")
 	}
 	places := make(map[string]Place, len(r.Places))
+	labels := map[string]string{}
 	r.Opening = make(map[string][]Opening, len(r.Places))
 	for _, p := range r.Places {
 		if _, duplicate := places[p.ID]; duplicate || !placeCode.MatchString(p.ID) ||
@@ -54,6 +55,11 @@ func (r *Checked) validate() error {
 			len(p.Sources) == 0 || p.Interests == nil || p.Images == nil {
 			return fmt.Errorf("invalid or duplicate place %q", p.ID)
 		}
+		if label, seen := labels[p.Category]; seen && label != p.CategoryVI {
+			first, second := min(label, p.CategoryVI), max(label, p.CategoryVI)
+			return fmt.Errorf("type code %q has more than one Vietnamese label: %q and %q", p.Category, first, second)
+		}
+		labels[p.Category] = p.CategoryVI
 		for _, source := range p.Sources {
 			if !webURL(source.URL) || len(source.Covers) == 0 {
 				return fmt.Errorf("invalid source for %s", p.ID)
