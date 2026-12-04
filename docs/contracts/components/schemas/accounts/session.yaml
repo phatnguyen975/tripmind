@@ -52,6 +52,12 @@ properties:
         description: Account display name.
         examples:
           - Linh
+      email:
+        type: string
+        format: email
+        description: Contact email shown in the account menu.
+        examples:
+          - linh@example.test
       avatarUrl:
         type:
           - string
@@ -64,6 +70,7 @@ properties:
       - id: 94de09ab-2aa6-470e-a95b-b085983c7ff2
         role: member
         displayName: Linh
+        email: linh@example.test
         avatarUrl: null
 examples:
   - outcome: signedIn
@@ -73,4 +80,5 @@ examples:
       id: 94de09ab-2aa6-470e-a95b-b085983c7ff2
       role: member
       displayName: Linh
+      email: linh@example.test
       avatarUrl: null

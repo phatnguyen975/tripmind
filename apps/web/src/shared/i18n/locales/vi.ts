@@ -18,6 +18,8 @@ export const viMessages = {
   "common.requiredField": "Bắt buộc",
   "common.restoringSession": "Đang khôi phục phiên đăng nhập…",
   "common.account": "Tài khoản",
+  "common.accountMenu": "Menu tài khoản",
+  "common.navigation": "Điều hướng",
   "common.signOut": "Đăng xuất",
   "auth.eyebrow": "Sẵn sàng cho hành trình của bạn",
   "auth.welcomeTitle": "Chuyến đi tốt bắt đầu từ một kế hoạch tốt.",
