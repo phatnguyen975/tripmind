@@ -47,6 +47,57 @@
     ],
     "exposure-boundary": "Confine unfinished discovery behavior, including the Discover header link and the /places and /credits routes, to isolated development, CI or authorized release verification. Before public exposure, demonstrate the UJ-01 discovery journey without sign-in on the release candidate through the browser and HTTP API, using PostgreSQL seeded with hcm-r1 through the Planning Data Importer, real images from the media service and real OpenStreetMap tiles under the tile usage policy. Confirm that the target store lists vi-x-icu in pg_collation and that the application role has SELECT on the checked release tables. Record the deployed revision, environment, checked release version and journey outcomes, and obtain separate release authorization."
   },
+  "tickets": [
+    {
+      "id": "FEAT-002-T01",
+      "native-ref": {
+        "number": 70,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/70"
+      }
+    },
+    {
+      "id": "FEAT-002-T02",
+      "native-ref": {
+        "number": 71,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/71"
+      }
+    },
+    {
+      "id": "FEAT-002-T03",
+      "native-ref": {
+        "number": 72,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/72"
+      }
+    },
+    {
+      "id": "FEAT-002-T04",
+      "native-ref": {
+        "number": 73,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/73"
+      }
+    },
+    {
+      "id": "FEAT-002-T05",
+      "native-ref": {
+        "number": 74,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/74"
+      }
+    },
+    {
+      "id": "FEAT-002-T06",
+      "native-ref": {
+        "number": 75,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/75"
+      }
+    },
+    {
+      "id": "FEAT-002-T07",
+      "native-ref": {
+        "number": 76,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/76"
+      }
+    }
+  ],
   "references": [
     {
       "target": "docs/features/FEAT-002/spec.md",
