@@ -89,10 +89,19 @@ func NewHandler(ctx context.Context, get config.Settings, webOrigin string) (htt
 	if err != nil {
 		return nil, nil, err
 	}
+	var stopCapabilities []func()
 	for _, register := range groups {
-		register(router, pool)
+		if stop := register(ctx, router, pool); stop != nil {
+			stopCapabilities = append(stopCapabilities, stop)
+		}
 	}
-	return router, pool.Close, nil
+	closeHandler := func() {
+		for index := len(stopCapabilities) - 1; index >= 0; index-- {
+			stopCapabilities[index]()
+		}
+		pool.Close()
+	}
+	return router, closeHandler, nil
 }
 
 func openServerDatabase(ctx context.Context, get config.Settings) (*pgxpool.Pool, error) {

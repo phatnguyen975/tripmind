@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -38,14 +39,22 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 	if delivery == nil {
 		return accountSettings{}, false, errors.New("email delivery must be configured when account registration is enabled")
 	}
-	return accountSettings{accessTokenKey: key, registration: registrationKeys, delivery: delivery}, true, nil
+	recoveryDelivery, err := mail.NewPasswordRecoveryDelivery(get, nil)
+	if err != nil {
+		return accountSettings{}, false, fmt.Errorf("configure password recovery email delivery: %w", err)
+	}
+	if recoveryDelivery == nil {
+		return accountSettings{}, false, errors.New("email delivery must be configured when account recovery is enabled")
+	}
+	return accountSettings{accessTokenKey: key, registration: registrationKeys, delivery: delivery, recoveryDelivery: recoveryDelivery}, true, nil
 }
 
 // registerAccounts binds account adapters and operations to the account HTTP
 // routes. This is the only place that knows their concrete implementations.
-func registerAccounts(router *gin.Engine, webOrigin string, pool *pgxpool.Pool, settings accountSettings) {
+func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string, pool *pgxpool.Pool, settings accountSettings) func() {
 	sessions := postgres.AccountSessions{Pool: pool}
 	registrations := postgres.AccountRegistrations{Pool: pool}
+	recoveries := postgres.PasswordRecoveryRequests{Pool: pool}
 	tokens := accounts.NewAccessTokens(settings.accessTokenKey)
 	passwords := accounts.NewPasswords()
 	references := accounts.NewRegistrationReferences(settings.registration.ReferenceSigning)
@@ -65,11 +74,19 @@ func registerAccounts(router *gin.Engine, webOrigin string, pool *pgxpool.Pool, 
 		Verification: accounts.RegistrationVerification{
 			Store: registrations, References: references, Codes: codes, Passwords: passwords, Tokens: tokens,
 		},
+		Recovery: accounts.PasswordRecoveryRequest{
+			Store: recoveries, Delivery: settings.recoveryDelivery, WebOrigin: webOrigin,
+		},
+		RecoveryCompletion: accounts.PasswordRecoveryCompletion{
+			Store: recoveries, Passwords: passwords,
+		},
 	})
+	return startPasswordRecoveryCleanup(ctx, postgres.PasswordRecoveryChallengeCleaner{Pool: pool})
 }
 
 type accountSettings struct {
-	accessTokenKey []byte
-	registration   config.RegistrationKeys
-	delivery       accounts.ActivationDelivery
+	accessTokenKey   []byte
+	registration     config.RegistrationKeys
+	delivery         accounts.ActivationDelivery
+	recoveryDelivery accounts.PasswordRecoveryDelivery
 }
