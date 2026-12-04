@@ -33,8 +33,8 @@ func (c PlaceCatalog) ActiveRelease(ctx context.Context) (places.Release, error)
 // FilterValues returns the types ordered by code in byte order and the
 // districts ordered by Vietnamese collation for one release.
 func (c PlaceCatalog) FilterValues(ctx context.Context, releaseID string) ([]places.PlaceType, []string, error) {
-	var id pgtype.UUID
-	if err := id.Scan(releaseID); err != nil {
+	id, err := parseUUID(releaseID)
+	if err != nil {
 		return nil, nil, err
 	}
 	queries := placesql.New(c.Pool)
@@ -51,4 +51,48 @@ func (c PlaceCatalog) FilterValues(ctx context.Context, releaseID string) ([]pla
 		types[i] = places.PlaceType{Code: row.Code, LabelVI: row.LabelVi}
 	}
 	return types, districts, nil
+}
+
+// SearchPlaces returns the places of one release in the order the contract
+// defines for the parameters.
+func (c PlaceCatalog) SearchPlaces(ctx context.Context, params places.SearchParams) ([]places.PlaceRecord, error) {
+	id, err := parseUUID(params.ReleaseID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := placesql.New(c.Pool).SearchPlaces(ctx, placesql.SearchPlacesParams{
+		ReleaseID: id, Keyword: params.Keyword, Types: params.Types, Districts: params.Districts, PriceLevels: priceLevels(params.PriceLevels),
+		Weekday: int32(params.Weekday), Minute: int32(params.Minute), Lang: params.Lang, RowOffset: int32(params.Offset), RowLimit: int32(params.Limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	records := make([]places.PlaceRecord, len(rows))
+	for i, row := range rows {
+		records[i] = places.PlaceRecord{
+			ID: row.ID, NameVI: row.NameVi, NameEN: row.NameEn, TypeCode: row.TypeCode, TypeLabelVI: row.TypeLabelVi,
+			District: row.District, PriceLevel: int(row.PriceLevel),
+		}
+		if row.ImageObjectKey != nil && row.ImageAuthor != nil && row.ImageLicense != nil && row.ImageSourcePageUrl != nil {
+			records[i].Image = &places.ImageRecord{
+				ObjectKey: *row.ImageObjectKey, Author: *row.ImageAuthor, License: *row.ImageLicense,
+				LicenseURL: row.ImageLicenseUrl, SourcePageURL: *row.ImageSourcePageUrl,
+			}
+		}
+	}
+	return records, nil
+}
+
+func parseUUID(value string) (pgtype.UUID, error) {
+	var id pgtype.UUID
+	err := id.Scan(value)
+	return id, err
+}
+
+func priceLevels(levels []int) []int16 {
+	out := make([]int16, len(levels))
+	for i, level := range levels {
+		out[i] = int16(level)
+	}
+	return out
 }

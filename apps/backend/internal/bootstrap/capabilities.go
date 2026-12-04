@@ -13,7 +13,7 @@ type routeRegistration func(*gin.Engine, *pgxpool.Pool)
 // DATABASE_URL is unset and the server exposes health only. Accounts are not
 // among them: their configuration is read only once a database is configured.
 func validateWithoutDatabase(get config.Settings) error {
-	_, err := loadPlacesEnabled(get)
+	_, _, err := loadPlaceSettings(get)
 	return err
 }
 
@@ -33,13 +33,13 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 		})
 	}
 
-	placesEnabled, err := loadPlacesEnabled(get)
+	places, placesEnabled, err := loadPlaceSettings(get)
 	if err != nil {
 		return nil, err
 	}
 	if placesEnabled {
 		groups = append(groups, func(router *gin.Engine, pool *pgxpool.Pool) {
-			registerPlaces(router, pool)
+			registerPlaces(router, pool, places)
 		})
 	}
 

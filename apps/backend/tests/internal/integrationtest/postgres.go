@@ -7,6 +7,7 @@ package integrationtest
 import (
 	"context"
 	"database/sql"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -25,6 +26,19 @@ const postgresImage = "postgres:18"
 // connection, the migration provider for the backend history, and its DSN.
 func Postgres(t *testing.T) (context.Context, *sql.DB, *goose.Provider, string) {
 	t.Helper()
+	return start(t, "")
+}
+
+// PostgresWithCollation is Postgres with a database whose default collation
+// is the given libc collation, for proving that queries name every collation
+// they rely on. The database keeps the default character classification.
+func PostgresWithCollation(t *testing.T, collation string) (context.Context, *sql.DB, *goose.Provider, string) {
+	t.Helper()
+	return start(t, collation)
+}
+
+func start(t *testing.T, collation string) (context.Context, *sql.DB, *goose.Provider, string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	t.Cleanup(cancel)
 	container, err := tcpostgres.Run(ctx, postgresImage, tcpostgres.BasicWaitStrategies())
@@ -36,6 +50,9 @@ func Postgres(t *testing.T) (context.Context, *sql.DB, *goose.Provider, string) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	if collation != "" {
+		dsn = collatedDatabase(t, ctx, dsn, collation)
+	}
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -46,6 +63,26 @@ func Postgres(t *testing.T) (context.Context, *sql.DB, *goose.Provider, string) 
 		t.Fatal(err)
 	}
 	return ctx, db, migrations, dsn
+}
+
+// collatedDatabase creates a UTF-8 database with the given default collation
+// beside the container's default database and returns its DSN.
+func collatedDatabase(t *testing.T, ctx context.Context, dsn, collation string) string {
+	t.Helper()
+	admin, err := sql.Open("pgx", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = admin.Close() }()
+	if _, err := admin.ExecContext(ctx, "CREATE DATABASE collated TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE '"+collation+"' LC_CTYPE 'en_US.utf8'"); err != nil {
+		t.Fatal(err)
+	}
+	target, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target.Path = "/collated"
+	return target.String()
 }
 
 func migrationDirectory(t *testing.T) string {

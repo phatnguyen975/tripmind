@@ -4,6 +4,7 @@ package placesintegration
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/media"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap/importer"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
@@ -23,6 +25,7 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi/placesapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
 	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
+	"github.com/pressly/goose/v3"
 )
 
 // hcmR1Districts is the Vietnamese-collation order of the 20 districts in
@@ -52,13 +55,31 @@ type placesStore struct {
 	t        *testing.T
 	ctx      context.Context
 	conn     *pgx.Conn
+	pool     *pgxpool.Pool
 	database config.PostgreSQLConfig
+	services placesapi.Services
 	router   http.Handler
 }
 
+const mediaBaseURL = "https://media.example.test"
+
 func newPlacesStore(t *testing.T) *placesStore {
 	t.Helper()
-	ctx, _, migrations, dsn := integrationtest.Postgres(t)
+	return openPlacesStore(t, func() (context.Context, *sql.DB, *goose.Provider, string) { return integrationtest.Postgres(t) })
+}
+
+// newCollatedPlacesStore is a places store whose database default collation
+// is the given libc collation.
+func newCollatedPlacesStore(t *testing.T, collation string) *placesStore {
+	t.Helper()
+	return openPlacesStore(t, func() (context.Context, *sql.DB, *goose.Provider, string) {
+		return integrationtest.PostgresWithCollation(t, collation)
+	})
+}
+
+func openPlacesStore(t *testing.T, start func() (context.Context, *sql.DB, *goose.Provider, string)) *placesStore {
+	t.Helper()
+	ctx, _, migrations, dsn := start()
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -67,16 +88,29 @@ func newPlacesStore(t *testing.T) *placesStore {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close(ctx) })
+	// Browse order depends on the Vietnamese ICU collation, so confirm that
+	// this database lists it before any result is trusted.
+	var collations int
+	if err := conn.QueryRow(ctx, `SELECT count(*) FROM pg_collation WHERE collname = 'vi-x-icu'`).Scan(&collations); err != nil || collations == 0 {
+		t.Fatalf("the database must list the vi-x-icu collation, got %d (%v)", collations, err)
+	}
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
+	urls, err := media.NewPublicURLs(mediaBaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := postgres.PlaceCatalog{Pool: pool}
+	services := placesapi.Services{
+		FilterOptions: places.FilterOptionsReader{Store: catalog},
+		Search:        places.Searcher{Store: catalog, Media: urls},
+	}
 	router := httpapi.NewRouter("")
-	placesapi.RegisterRoutes(router, placesapi.Services{
-		FilterOptions: places.FilterOptionsReader{Store: postgres.PlaceCatalog{Pool: pool}},
-	})
-	return &placesStore{t: t, ctx: ctx, conn: conn, database: config.PostgreSQLConfig{DSN: dsn}, router: router}
+	placesapi.RegisterRoutes(router, services)
+	return &placesStore{t: t, ctx: ctx, conn: conn, pool: pool, database: config.PostgreSQLConfig{DSN: dsn}, services: services, router: router}
 }
 
 // publish loads the release at root and publishes it through the importer,
@@ -90,7 +124,7 @@ func (s *placesStore) publish(root, version, review string) {
 	if err := r.CheckHolidayDates(nil); err != nil {
 		s.t.Fatalf("check %s: %v", version, err)
 	}
-	if err := importer.Publish(s.ctx, s.database, nil, &r, nil); err != nil {
+	if err := importer.Publish(s.ctx, s.database, nil, &r, dataimport.ImageEntries(r.Version, r.Places)); err != nil {
 		s.t.Fatalf("publish %s: %v", version, err)
 	}
 }
@@ -154,11 +188,6 @@ func typesOf(body filterOptionsBody) [][2]string {
 // release is not, and no active release is reported as unavailable.
 func TestFilterOptionsServeTheActiveRelease(t *testing.T) {
 	store := newPlacesStore(t)
-
-	var collations int
-	if err := store.conn.QueryRow(store.ctx, `SELECT count(*) FROM pg_collation WHERE collname = 'vi-x-icu'`).Scan(&collations); err != nil || collations == 0 {
-		t.Fatalf("the database must list the vi-x-icu collation, got %d (%v)", collations, err)
-	}
 
 	// A database that never published a release is unavailable, not empty.
 	never := store.getFilterOptions("")
