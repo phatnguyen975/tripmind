@@ -3,14 +3,17 @@ import { z } from "zod";
 /**
  * Validates BR-002 password acceptance rules: 8-128 characters with at least
  * one uppercase letter, lowercase letter, digit, and non-whitespace special
- * character. Shared by registration and password recovery.
+ * character. Counts code points and uses Unicode character classes so the
+ * browser accepts the same passwords as the backend policy. Shared by
+ * registration and password recovery.
  */
 export function isCompliantPassword(value: string): boolean {
-  if (value.length < 8 || value.length > 128) return false;
-  if (!/[A-Z]/.test(value)) return false;
-  if (!/[a-z]/.test(value)) return false;
-  if (!/[0-9]/.test(value)) return false;
-  if (!/[^A-Za-z0-9\s]/.test(value)) return false;
+  const length = Array.from(value).length;
+  if (length < 8 || length > 128) return false;
+  if (!/\p{Lu}/u.test(value)) return false;
+  if (!/\p{Ll}/u.test(value)) return false;
+  if (!/\p{Nd}/u.test(value)) return false;
+  if (!/[\p{P}\p{S}]/u.test(value)) return false;
   return true;
 }
 

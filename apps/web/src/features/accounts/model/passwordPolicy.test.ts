@@ -6,12 +6,23 @@ describe("password policy", () => {
     expect(isCompliantPassword("Example1!")).toBe(true);
   });
 
+  it("accepts Unicode letters and symbols that the backend accepts", () => {
+    expect(isCompliantPassword("ẮẮẮắắắ1!")).toBe(true);
+    expect(isCompliantPassword("Abcdef1😀")).toBe(true);
+  });
+
+  it("counts characters by Unicode code point at the length boundary", () => {
+    expect(isCompliantPassword(`${"A".repeat(125)}a1😀`)).toBe(true);
+    expect(isCompliantPassword(`${"A".repeat(126)}a1😀`)).toBe(false);
+  });
+
   it.each([
     ["too short", "Ex1!"],
     ["missing uppercase", "example1!"],
     ["missing lowercase", "EXAMPLE1!"],
     ["missing digit", "Example!"],
     ["missing special character", "Example11"],
+    ["using a Unicode letter where a symbol is required", "Mậtkhẩu1"],
     ["whitespace-only special character", "Example1 "],
     ["too long", `${"A".repeat(126)}a1!`],
   ])("rejects a password that is %s", (_label, value) => {
