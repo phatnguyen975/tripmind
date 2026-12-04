@@ -20,6 +20,8 @@ export const enMessages: Record<MessageKey, string> = {
   "common.restoringSession": "Restoring your session…",
   "common.account": "Account",
   "common.accountMenu": "Account menu",
+  "common.mainNav": "Main navigation",
+  "common.discover": "Discover",
   "common.navigation": "Navigation",
   "common.signOut": "Sign out",
   "auth.eyebrow": "Ready for your journey",

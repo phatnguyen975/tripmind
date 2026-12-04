@@ -8,7 +8,11 @@ export interface SelectOption<T extends string> {
 
 export interface SelectProps<T extends string> {
   id?: string;
-  ariaLabel: string;
+  /** Accessible name. Use `labelledBy` with a visible label instead when there is one. */
+  ariaLabel?: string;
+  /** Id of a visible label. The trigger's name is that label plus the value. */
+  labelledBy?: string;
+  variant?: "ghost" | "field";
   value: T;
   options: readonly SelectOption<T>[];
   onValueChange: (value: T) => void;
@@ -16,12 +20,19 @@ export interface SelectProps<T extends string> {
   hideValueOnMobile?: boolean;
 }
 
+const triggerVariants = {
+  ghost: "justify-center border-transparent bg-transparent",
+  field: "w-full justify-between border-[var(--line)] bg-[var(--surface)]",
+} as const;
+
 /**
  * Accessible styled Select built on Radix UI Select primitives.
  */
 export function Select<T extends string>({
   id,
   ariaLabel,
+  labelledBy,
+  variant = "ghost",
   value,
   options,
   onValueChange,
@@ -36,7 +47,8 @@ export function Select<T extends string>({
       <RadixSelect.Trigger
         id={id}
         aria-label={ariaLabel}
-        className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-transparent bg-transparent px-2.5 py-2 text-sm font-semibold text-[var(--text)] transition-colors duration-[var(--motion)] hover:bg-[var(--soft)] data-[state=open]:bg-[var(--soft)]"
+        aria-labelledby={labelledBy && id ? `${labelledBy} ${id}` : undefined}
+        className={`inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border px-2.5 py-2 text-sm font-semibold text-[var(--text)] transition-colors duration-[var(--motion)] hover:bg-[var(--soft)] data-[state=open]:bg-[var(--soft)] ${triggerVariants[variant]}`}
       >
         {icon ? <span aria-hidden="true">{icon}</span> : null}
         <span className={hideValueOnMobile ? "hidden sm:inline" : ""}>

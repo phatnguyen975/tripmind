@@ -123,3 +123,14 @@ body {
     animation: none;
   }
 }
+
+/* The filter column follows the page while it fits, so a short viewport
+   cannot trap its lower controls out of reach. */
+@media (min-width: 900px) and (min-height: 601px) {
+  .tm-filter-column {
+    position: sticky;
+    inset-block-start: 1rem;
+    max-block-size: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+}
