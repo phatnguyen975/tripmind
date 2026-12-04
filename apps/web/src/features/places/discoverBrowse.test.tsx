@@ -267,7 +267,7 @@ describe("Place cards (T04.2-D)", () => {
     expect(link).toHaveAccessibleDescription(/Bảo tàng/);
     expect(link).toHaveAccessibleDescription(/Quận 1/);
     expect(link).toHaveAccessibleDescription(/Mức 2 trên 4/);
-    expect(link).toHaveTextContent("₫₫");
+    expect(link.closest("li")).toHaveTextContent("₫₫");
   });
 
   it("reserves a 4:3 image area and uses the primary image", async () => {
@@ -276,7 +276,7 @@ describe("Place cards (T04.2-D)", () => {
     renderDiscover();
 
     const link = await screen.findByRole("link", { name: "Địa điểm p001" });
-    const image = link.querySelector("img");
+    const image = link.closest("li")?.querySelector("img");
     expect(image).toHaveAttribute(
       "src",
       "https://media.tripmind.example/checked-data/hcm-r1/images/p001/1.jpg",
@@ -297,7 +297,7 @@ describe("Place cards (T04.2-D)", () => {
     renderDiscover();
 
     const link = await screen.findByRole("link", { name: "Địa điểm p019" });
-    expect(link.querySelector("img")).toHaveAttribute(
+    expect(link.closest("li")?.querySelector("img")).toHaveAttribute(
       "src",
       DEFAULT_PLACE_IMAGE_URL,
     );
@@ -309,12 +309,12 @@ describe("Place cards (T04.2-D)", () => {
     renderDiscover();
 
     const link = await screen.findByRole("link", { name: "Địa điểm p002" });
-    const image = link.querySelector("img");
+    const image = link.closest("li")?.querySelector("img");
     if (!image) throw new Error("Expected the card to have an image");
     fireEvent.error(image);
 
     await waitFor(() =>
-      expect(link.querySelector("img")).toHaveAttribute(
+      expect(link.closest("li")?.querySelector("img")).toHaveAttribute(
         "src",
         DEFAULT_PLACE_IMAGE_URL,
       ),

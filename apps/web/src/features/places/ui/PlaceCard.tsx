@@ -32,49 +32,46 @@ function PlaceCardImage({ place }: { place: PlaceSummary }) {
 }
 
 /**
- * One result: a single link named by the display name and described by the
- * type, district and price level.
+ * One result. The link carries only the display name, so its visible text is
+ * its accessible name; the type, district and price level describe it. The
+ * link stretches over the whole card, so the card is one target.
  */
 export function PlaceCard({ place }: { place: PlaceSummary }) {
   const { locale } = useLocale();
-  const nameId = `${placeCardId(place.id)}-name`;
   const factsId = `${placeCardId(place.id)}-facts`;
   const unused = "₫".repeat(4 - place.priceLevel);
 
   return (
-    <li>
-      <Link
-        id={placeCardId(place.id)}
-        to={`/places/${place.id}`}
-        aria-labelledby={nameId}
-        aria-describedby={factsId}
-        className="flex h-full flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--line)]/60 bg-[var(--surface)] text-[var(--text)] no-underline transition-colors duration-[var(--motion)] hover:border-[var(--route)]"
-      >
-        {/* Keyed by image so a new place starts with its own image. */}
-        <PlaceCardImage
-          key={place.primaryImage?.url ?? "default"}
-          place={place}
-        />
-        <span className="flex flex-col gap-1 p-3.5">
-          <span id={nameId} className="text-base leading-snug font-bold">
-            {placeDisplayName(place, locale)}
+    <li className="relative flex flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--line)]/60 bg-[var(--surface)] text-[var(--text)] transition-colors duration-[var(--motion)] hover:border-[var(--route)] has-[a:focus-visible]:outline-[3px] has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-[color:var(--focus)]">
+      {/* Keyed by image so a new place starts with its own image. */}
+      <PlaceCardImage
+        key={place.primaryImage?.url ?? "default"}
+        place={place}
+      />
+      <div className="flex flex-col gap-1 p-3.5">
+        <Link
+          id={placeCardId(place.id)}
+          to={`/places/${place.id}`}
+          aria-describedby={factsId}
+          className="rounded-[0.25rem] text-base leading-snug font-bold text-[var(--text)] no-underline after:absolute after:inset-0 after:rounded-[var(--radius-surface)] focus-visible:outline-none!"
+        >
+          {placeDisplayName(place, locale)}
+        </Link>
+        <div id={factsId} className="flex flex-col gap-0.5 text-sm">
+          <span className="text-[var(--muted)]">
+            {placeTypeLabel(place.type, locale)} · {place.district}
           </span>
-          <span id={factsId} className="flex flex-col gap-0.5 text-sm">
-            <span className="text-[var(--muted)]">
-              {placeTypeLabel(place.type, locale)} · {place.district}
+          <span className="font-semibold text-[var(--route)]">
+            <span aria-hidden="true">
+              {priceLevelMarks(place.priceLevel)}
+              <span className="opacity-40">{unused}</span>
             </span>
-            <span className="font-semibold text-[var(--route)]">
-              <span aria-hidden="true">
-                {priceLevelMarks(place.priceLevel)}
-                <span className="opacity-40">{unused}</span>
-              </span>
-              <span className="sr-only">
-                {priceLevelText(place.priceLevel, locale)}
-              </span>
+            <span className="sr-only">
+              {priceLevelText(place.priceLevel, locale)}
             </span>
           </span>
-        </span>
-      </Link>
+        </div>
+      </div>
     </li>
   );
 }

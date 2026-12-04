@@ -150,7 +150,7 @@ export function FilterForm({
           {options.priceLevels.map((level) => (
             <label
               key={level}
-              className="relative inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-bold has-[:checked]:border-[var(--route)] has-[:checked]:bg-[var(--route)] has-[:checked]:text-[var(--on-route)] has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)]"
+              className="relative inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-pill)] border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-bold has-[:checked]:border-[var(--route)] has-[:checked]:bg-[var(--route)] has-[:checked]:text-[var(--on-route)] has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[color:var(--focus)]"
             >
               <input
                 type="checkbox"

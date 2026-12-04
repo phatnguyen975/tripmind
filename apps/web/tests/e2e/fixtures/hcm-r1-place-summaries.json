@@ -1,0 +1,2183 @@
+{
+  "release": "hcm-r1",
+  "items": [
+    {
+      "id": "p058",
+      "nameVi": "À Ố Show (Nhà hát Thành phố)",
+      "nameEn": "A O Show – Saigon Opera House",
+      "type": {
+        "code": "art_culture",
+        "labelVi": "Nghệ thuật, workshop & show"
+      },
+      "district": "Quận 1",
+      "priceLevel": 4,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p058/1.jpg",
+        "author": "Bahnfrend",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Municipal_Theatre_of_Ho_Chi_Minh_City,_2023_(01).jpg"
+      }
+    },
+    {
+      "id": "p073",
+      "nameVi": "AEON Mall Bình Tân",
+      "nameEn": "AEON Mall Binh Tan",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Bình Tân",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p072",
+      "nameVi": "AEON Mall Tân Phú Celadon",
+      "nameEn": "AEON Mall Tan Phu Celadon",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Tân Phú",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p105",
+      "nameVi": "Bánh canh cua 87 Trần Khắc Chân",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p092",
+      "nameVi": "Bánh mì Bảy Hổ",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p091",
+      "nameVi": "Bánh mì Huỳnh Hoa",
+      "nameEn": "Huynh Hoa Banh Mi",
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p093",
+      "nameVi": "Bánh xèo 46A Đinh Công Tráng",
+      "nameEn": "Banh Xeo 46A",
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p093/1.jpg",
+        "author": "Martin Lewison from Forest Hills, NY, U.S.A.",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Banh_xeo_restaurant_on_Dinh_Cong_Trang_Street_(49355818807).jpg"
+      }
+    },
+    {
+      "id": "p012",
+      "nameVi": "Bảo tàng Áo Dài",
+      "nameEn": "Ao Dai Museum",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Thủ Đức (Quận 9)",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p012/1.jpg",
+        "author": "Trung tâm Xúc tiến Du lịch TP.HCM (visithcmc.vn)",
+        "license": "chưa rõ — ảnh từ nguồn chính thức, cần xin phép trước khi public",
+        "licenseUrl": null,
+        "sourcePageUrl": "https://visithcmc.vn/top-12-most-famous-museums-in-hcm-for-art-lovers/"
+      }
+    },
+    {
+      "id": "p001",
+      "nameVi": "Bảo tàng Chứng tích Chiến tranh",
+      "nameEn": "War Remnants Museum",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 3",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p001/1.jpg",
+        "author": "Prenn",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:War_Remnants_Museum,_HCMC,_front.JPG"
+      }
+    },
+    {
+      "id": "p009",
+      "nameVi": "Bảo tàng Không quân phía Nam",
+      "nameEn": "Vietnam People's Air Force Museum (Ho Chi Minh City)",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Tân Bình",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p009/1.jpg",
+        "author": "Alec Wilson (Alec BHX/KKC)",
+        "license": "CC BY-SA 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Bell_Helicopters_UH1-H_0372_(40055045255).jpg"
+      }
+    },
+    {
+      "id": "p002",
+      "nameVi": "Bảo tàng Lịch sử Thành phố Hồ Chí Minh",
+      "nameEn": "Museum of Vietnamese History - Ho Chi Minh City",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p002/1.jpg",
+        "author": "Nguyễn Thanh Quang",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Vietnam_History_Museum_HCMC.JPG"
+      }
+    },
+    {
+      "id": "p010",
+      "nameVi": "Bảo tàng Lực lượng Vũ trang miền Đông Nam Bộ",
+      "nameEn": "Museum of the Armed Forces of Eastern South Vietnam",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Tân Bình",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p010/1.jpg",
+        "author": "Tucker Smallwood",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Vietnam-021-3rd-Field-front.jpg"
+      }
+    },
+    {
+      "id": "p003",
+      "nameVi": "Bảo tàng Mỹ thuật Thành phố Hồ Chí Minh",
+      "nameEn": "Ho Chi Minh City Museum of Fine Arts",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p003/1.jpg",
+        "author": "thalling55",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Museum_of_Fine_Arts,_HCMC.jpg"
+      }
+    },
+    {
+      "id": "p064",
+      "nameVi": "Bảo tàng Nghệ thuật Quang San",
+      "nameEn": "Quang San Art Museum (QSAM)",
+      "type": {
+        "code": "art_culture",
+        "labelVi": "Nghệ thuật, workshop & show"
+      },
+      "district": "Thủ Đức (Quận 2)",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p006",
+      "nameVi": "Bảo tàng Phở",
+      "nameEn": "Pho Museum",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 4,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p006/1.jpg",
+        "author": "Phở Museum - Bảo tàng Ẩm thực Việt Nam",
+        "license": "chưa rõ — ảnh từ nguồn chính thức, cần xin phép trước khi public",
+        "licenseUrl": null,
+        "sourcePageUrl": "https://www.phomuseum.com/"
+      }
+    },
+    {
+      "id": "p005",
+      "nameVi": "Bảo tàng Phụ nữ Nam Bộ",
+      "nameEn": "Southern Women's Museum",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 3",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p005/1.jpg",
+        "author": "Dekcuf",
+        "license": "CC BY-SA 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0/",
+        "sourcePageUrl": "https://www.flickr.com/photos/dekcuf/3813569499/"
+      }
+    },
+    {
+      "id": "p004",
+      "nameVi": "Bảo tàng Thành phố Hồ Chí Minh",
+      "nameEn": "Ho Chi Minh City Museum (Gia Long Palace)",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p004/1.jpg",
+        "author": "Bùi Thụy Đào Nguyên",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:B%E1%BA%A3o_t%C3%A0ng_Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh_7.jpg"
+      }
+    },
+    {
+      "id": "p008",
+      "nameVi": "Bảo tàng Tôn Đức Thắng",
+      "nameEn": "Ton Duc Thang Museum",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p008/1.jpg",
+        "author": "Nam pahm",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:B%E1%BA%A3o_t%C3%A0ng_T%C3%B4n_%C4%90%E1%BB%A9c_Th%E1%BA%AFng.jpg"
+      }
+    },
+    {
+      "id": "p011",
+      "nameVi": "Bảo tàng Tranh 3D Artinus",
+      "nameEn": "Artinus 3D Art Museum",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 7",
+      "priceLevel": 3,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p011/1.jpg",
+        "author": "Trung tâm Xúc tiến Du lịch TP.HCM (visithcmc.vn)",
+        "license": "chưa rõ — ảnh từ nguồn chính thức, cần xin phép trước khi public",
+        "licenseUrl": null,
+        "sourcePageUrl": "https://visithcmc.vn/vi/cac-bao-tang-noi-tieng-nhat-o-hcm-danh-cho-nguoi-yeu-nghe-thuat/"
+      }
+    },
+    {
+      "id": "p007",
+      "nameVi": "Bảo tàng Y học cổ truyền Việt Nam (FITO Museum)",
+      "nameEn": "FITO Museum of Traditional Vietnamese Medicine",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 10",
+      "priceLevel": 3,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p007/1.jpg",
+        "author": "Bảo tàng Y học cổ truyền Việt Nam (FITO Museum)",
+        "license": "chưa rõ — ảnh từ nguồn chính thức, cần xin phép trước khi public",
+        "licenseUrl": null,
+        "sourcePageUrl": "https://fitomuseum.com.vn/"
+      }
+    },
+    {
+      "id": "p113",
+      "nameVi": "Bếp Mẹ Ỉn - Lê Thánh Tôn",
+      "nameEn": "Bep Me In",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p123",
+      "nameVi": "Bò Tơ Quán Mộc - Nguyễn Thị Minh Khai",
+      "nameEn": "Bo To Quan Moc",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 3",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p060",
+      "nameVi": "Bopbi House",
+      "nameEn": "Bopbi House Pottery Workshop",
+      "type": {
+        "code": "art_culture",
+        "labelVi": "Nghệ thuật, workshop & show"
+      },
+      "district": "Quận 3",
+      "priceLevel": 4,
+      "primaryImage": null
+    },
+    {
+      "id": "p102",
+      "nameVi": "Bột chiên Đạt Thành",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 3",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p109",
+      "nameVi": "Bún riêu Gánh Bến Thành - Lê Thánh Tôn",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p106",
+      "nameVi": "Bún thịt nướng Chị Tuyền",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p014",
+      "nameVi": "Bưu điện Trung tâm Sài Gòn",
+      "nameEn": "Saigon Central Post Office",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p014/1.jpg",
+        "author": "Steffen Schmitz (more photos)",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Ho_Chi_Minh_City,_Central_Post_Office,_2020-01_CN-01.jpg"
+      }
+    },
+    {
+      "id": "p137",
+      "nameVi": "Cà phê bệt Công viên 30/4",
+      "nameEn": "Sidewalk 'Ca Phe Bet' at 30/4 Park",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p142",
+      "nameVi": "Cà Phê Muối Chú Long - Nguyễn Đình Chiểu",
+      "nameEn": "Chu Long Salt Coffee (Nguyen Dinh Chieu)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 3",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p130",
+      "nameVi": "Cà phê Sài Gòn Ơi",
+      "nameEn": "Saigon Oi Cafe",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p141",
+      "nameVi": "Cà phê vợt Ba Lù",
+      "nameEn": "Ba Lu Sock-Filter Coffee",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 5",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p126",
+      "nameVi": "Cà phê Vợt Cheo Leo",
+      "nameEn": "Cheo Leo Cafe",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 3",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p024",
+      "nameVi": "Cầu Ánh Sao",
+      "nameEn": "Starlight Bridge",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 7",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p024/1.jpg",
+        "author": "Prenn",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:C%E1%BA%A7u_%C3%81nh_Sao_Panorama.JPG"
+      }
+    },
+    {
+      "id": "p052",
+      "nameVi": "CGV Vincom Đồng Khởi",
+      "nameEn": "CGV Vincom Dong Khoi",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p124",
+      "nameVi": "Chay Garden - Nguyễn Thị Minh Khai",
+      "nameEn": "Chay Garden Vegetarian Restaurant",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p107",
+      "nameVi": "Chè Hà Ký",
+      "nameEn": "Ha Ky Sweet Soup",
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 5",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p145",
+      "nameVi": "Chill Skybar",
+      "nameEn": "Chill Skybar & Dining",
+      "type": {
+        "code": "nightlife",
+        "labelVi": "Bar & về đêm"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p083",
+      "nameVi": "Chợ An Đông",
+      "nameEn": "An Dong Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 5",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p083/1.jpg",
+        "author": "Christopher from Shanghai, China",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:An_Dong_market.jpg"
+      }
+    },
+    {
+      "id": "p085",
+      "nameVi": "Chợ Bà Chiểu",
+      "nameEn": "Ba Chieu Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Bình Thạnh",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p085/1.jpg",
+        "author": "trungydang",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Cho_ba_Chieu-quan_binh_thanh_._Hcm_-_panoramio.jpg"
+      }
+    },
+    {
+      "id": "p089",
+      "nameVi": "Chợ Bàn Cờ",
+      "nameEn": "Ban Co Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 3",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p089/1.jpg",
+        "author": "trungydang",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Cho_ban_co-_ph%C6%B0%E1%BB%9Dng_2,_Qu%E1%BA%ADn_3,_TPHCM,_Vi%E1%BB%87t_Nam_-_panoramio.jpg"
+      }
+    },
+    {
+      "id": "p079",
+      "nameVi": "Chợ Bến Thành",
+      "nameEn": "Ben Thanh Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p079/1.jpg",
+        "author": "MrTMan from Jyväskylä, Finland",
+        "license": "CC BY-SA 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Ben_Thanh_market_in_Vietnam_(340932410).jpg"
+      }
+    },
+    {
+      "id": "p081",
+      "nameVi": "Chợ Bình Tây",
+      "nameEn": "Binh Tay Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 6",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p081/1.jpg",
+        "author": "Bgabel",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Vn-hcm-cho-binh-tay-27-07-07.JPG"
+      }
+    },
+    {
+      "id": "p087",
+      "nameVi": "Chợ Dân Sinh",
+      "nameEn": "Dan Sinh Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p087/1.jpg",
+        "author": "Vano111ru",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Dan_Sinh_Market.jpg"
+      }
+    },
+    {
+      "id": "p080",
+      "nameVi": "Chợ đêm Bến Thành",
+      "nameEn": "Ben Thanh Night Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p088",
+      "nameVi": "Chợ Hòa Bình",
+      "nameEn": "Hoa Binh Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 5",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p088/1.jpg",
+        "author": "trungydang",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Cho_Hoa_Binh,_duong_Bui_Huu_Nghia,ph%C6%B0%E1%BB%9Dng_5,_Qu%E1%BA%ADn_5,_TPHCM,_Vi%E1%BB%87t_Nam_-_panoramio.jpg"
+      }
+    },
+    {
+      "id": "p084",
+      "nameVi": "Chợ hoa Hồ Thị Kỷ",
+      "nameEn": "Ho Thi Ky Flower Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 10",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p090",
+      "nameVi": "Chợ Phạm Văn Hai",
+      "nameEn": "Pham Van Hai Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Tân Bình",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p090/1.jpg",
+        "author": "trungydang",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Ch%E1%BB%A3_Ph%E1%BA%A1m_V%C4%83n_Hai-ph%C6%B0%E1%BB%9Dng_3,_T%C3%A2n_B%C3%ACnh,_TPHCM,_Vi%E1%BB%87t_Nam_-_panoramio.jpg"
+      }
+    },
+    {
+      "id": "p082",
+      "nameVi": "Chợ Tân Định",
+      "nameEn": "Tan Dinh Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p082/1.jpg",
+        "author": "trungydang",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Cho_Tan_dinh-_duong_hai_ba_trung-T%C3%A2n_%C4%90%E1%BB%8Bnh,_Qu%E1%BA%ADn_1,_TPHCM,_Vi%E1%BB%87t_Nam_-_panoramio.jpg"
+      }
+    },
+    {
+      "id": "p086",
+      "nameVi": "Chợ Xóm Chiếu",
+      "nameEn": "Xom Chieu Market",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 4",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p030",
+      "nameVi": "Chùa Bà Thiên Hậu (Tuệ Thành Hội Quán)",
+      "nameEn": "Thien Hau Temple",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Quận 5",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p030/1.jpg",
+        "author": "Christopher from Shanghai, China",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:H%E1%BB%99i_qu%C3%A1n_Tu%E1%BB%87_Th%C3%A0nh.jpg"
+      }
+    },
+    {
+      "id": "p035",
+      "nameVi": "Chùa Bửu Long",
+      "nameEn": "Buu Long Pagoda",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Thủ Đức (Quận 9)",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p028",
+      "nameVi": "Chùa Giác Lâm",
+      "nameEn": "Giac Lam Pagoda",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Tân Bình",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p028/1.jpg",
+        "author": "Phan Ba at vi.wikipedia",
+        "license": "Public domain",
+        "licenseUrl": null,
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:ChuaGiacLam02.jpg"
+      }
+    },
+    {
+      "id": "p025",
+      "nameVi": "Chùa Ngọc Hoàng (Phước Hải Tự)",
+      "nameEn": "Jade Emperor Pagoda",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p025/1.jpg",
+        "author": "Ymblanter",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Jade_Emperor_Pagoda_Saigon.jpg"
+      }
+    },
+    {
+      "id": "p027",
+      "nameVi": "Chùa Vĩnh Nghiêm",
+      "nameEn": "Vinh Nghiem Pagoda",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Quận 3",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p027/1.jpg",
+        "author": "trungydang",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Chua_Vinh_nghiem,_tphcm_vietnam_-_panoramio_(1).jpg"
+      }
+    },
+    {
+      "id": "p033",
+      "nameVi": "Chùa Xá Lợi",
+      "nameEn": "Xa Loi Pagoda",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Quận 3",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p033/1.jpg",
+        "author": "Phan Ba",
+        "license": "Public domain",
+        "licenseUrl": null,
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:ChuaXaLoi001.jpg"
+      }
+    },
+    {
+      "id": "p019",
+      "nameVi": "Chung cư 42 Nguyễn Huệ",
+      "nameEn": "The Café Apartments (42 Nguyen Hue)",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p128",
+      "nameVi": "Cộng Cà Phê - Hai Bà Trưng",
+      "nameEn": "Cong Caphe (Hai Ba Trung)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p039",
+      "nameVi": "Công viên 23 tháng 9",
+      "nameEn": "September 23rd Park",
+      "type": {
+        "code": "park_nature",
+        "labelVi": "Công viên & thiên nhiên"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p039/1.jpg",
+        "author": "Daderot",
+        "license": "CC0",
+        "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:C%C3%B4ng_Vi%C3%AAn_23_Th%C3%A1ng_9_-_Ho_Chi_Minh_City,_Vietnam_-_DSC01084.JPG"
+      }
+    },
+    {
+      "id": "p043",
+      "nameVi": "Công viên Bến Bạch Đằng",
+      "nameEn": "Bach Dang Wharf Park",
+      "type": {
+        "code": "park_nature",
+        "labelVi": "Công viên & thiên nhiên"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p043/1.jpg",
+        "author": "Kevin Rutherford from United States",
+        "license": "CC BY-SA 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Bach_Dang_Quay_(52681304130).jpg"
+      }
+    },
+    {
+      "id": "p041",
+      "nameVi": "Công viên Gia Định",
+      "nameEn": "Gia Dinh Park",
+      "type": {
+        "code": "park_nature",
+        "labelVi": "Công viên & thiên nhiên"
+      },
+      "district": "Gò Vấp",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p041/1.jpg",
+        "author": "Karel Bilek",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Gia_Dinh_park_-_1.jpg"
+      }
+    },
+    {
+      "id": "p050",
+      "nameVi": "Công viên Grand Park (VinWonders Grand Park)",
+      "nameEn": "Grand Park (VinWonders Grand Park)",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Thủ Đức (Quận 9)",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p042",
+      "nameVi": "Công viên Hoàng Văn Thụ",
+      "nameEn": "Hoang Van Thu Park",
+      "type": {
+        "code": "park_nature",
+        "labelVi": "Công viên & thiên nhiên"
+      },
+      "district": "Tân Bình",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p040",
+      "nameVi": "Công viên Lê Văn Tám",
+      "nameEn": "Le Van Tam Park",
+      "type": {
+        "code": "park_nature",
+        "labelVi": "Công viên & thiên nhiên"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p040/1.jpg",
+        "author": "TrungLH",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Le_Van_Tam_park.JPG"
+      }
+    },
+    {
+      "id": "p048",
+      "nameVi": "Công viên nước Đầm Sen",
+      "nameEn": "Dam Sen Water Park",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Quận 11",
+      "priceLevel": 3,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p048/1.jpg",
+        "author": "[//commons.wikimedia.org/wiki/User:Trantuonglam Trantuonglam]",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Dam-sen-water-park-tuonglamphotos.jpg"
+      }
+    },
+    {
+      "id": "p038",
+      "nameVi": "Công viên Tao Đàn",
+      "nameEn": "Tao Dan Park",
+      "type": {
+        "code": "park_nature",
+        "labelVi": "Công viên & thiên nhiên"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p038/1.jpg",
+        "author": "Vano111ru",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Tao_Dan_Park.jpg"
+      }
+    },
+    {
+      "id": "p047",
+      "nameVi": "Công viên Văn hóa Đầm Sen",
+      "nameEn": "Dam Sen Cultural Park",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Quận 11",
+      "priceLevel": 3,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p047/1.jpg",
+        "author": "Prenn",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:T%C3%A0u_l%E1%BB%99n_v%C3%B2ng_si%C3%AAu_t%E1%BB%91c,_C%C3%B4ng_vi%C3%AAn_%C4%90%E1%BA%A7m_Sen.JPG"
+      }
+    },
+    {
+      "id": "p044",
+      "nameVi": "Công viên Văn hóa Lê Thị Riêng",
+      "nameEn": "Le Thi Rieng Cultural Park",
+      "type": {
+        "code": "park_nature",
+        "labelVi": "Công viên & thiên nhiên"
+      },
+      "district": "Quận 10",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p044/1.jpg",
+        "author": "Ngô Trung",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:C%C3%B4ng_vi%C3%AAn_L%C3%AA_th%E1%BB%8B_Ri%C3%AAng.JPG"
+      }
+    },
+    {
+      "id": "p110",
+      "nameVi": "Cơm Gà Hải Nam - Trần Hưng Đạo",
+      "nameEn": "Hainanese Chicken Rice - Tran Hung Dao",
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 5",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p094",
+      "nameVi": "Cơm tấm Ba Ghiền",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Phú Nhuận",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p070",
+      "nameVi": "Crescent Mall",
+      "nameEn": "Crescent Mall",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Quận 7",
+      "priceLevel": 3,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p070/1.jpg",
+        "author": "trungydang",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Nguyen_van_Linh_tan_phu,_q7_hcmvn_-_panoramio.jpg"
+      }
+    },
+    {
+      "id": "p112",
+      "nameVi": "Cục Gạch Quán",
+      "nameEn": "Cuc Gach Quan",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p013",
+      "nameVi": "Dinh Độc Lập",
+      "nameEn": "Independence Palace",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p013/1.jpg",
+        "author": "Balon Greyjoy",
+        "license": "CC0",
+        "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:20190923_Independence_Palace-10.jpg"
+      }
+    },
+    {
+      "id": "p056",
+      "nameVi": "Du thuyền Saigon Princess",
+      "nameEn": "Saigon Princess Dinner Cruise",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Quận 4",
+      "priceLevel": 4,
+      "primaryImage": null
+    },
+    {
+      "id": "p117",
+      "nameVi": "Đèn Lồng - Home Cooked Vietnamese Restaurant",
+      "nameEn": "Den Long Restaurant",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p029",
+      "nameVi": "Đền Sri Mariamman (Chùa Bà Mariamman)",
+      "nameEn": "Mariamman Hindu Temple",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p018",
+      "nameVi": "Đường sách Thành phố Hồ Chí Minh (Đường sách Nguyễn Văn Bình)",
+      "nameEn": "Saigon Book Street",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p018/1.jpg",
+        "author": "Khangdora2809",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:%C4%90%E1%BA%A5t_r%E1%BB%ABng_ph%C6%B0%C6%A1ng_Nam_t%E1%BA%A1i_%C4%91%C6%B0%E1%BB%9Dng_S%C3%A1ch,_Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh,_2023.jpg"
+      }
+    },
+    {
+      "id": "p136",
+      "nameVi": "Every Half Coffee Roasters - Hồ Con Rùa",
+      "nameEn": "Every Half Coffee Roasters (Turtle Lake)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 3",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p053",
+      "nameVi": "Galaxy Cinema Nguyễn Du",
+      "nameEn": "Galaxy Cinema Nguyen Du",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p063",
+      "nameVi": "Galerie Quỳnh",
+      "nameEn": "Galerie Quynh",
+      "type": {
+        "code": "art_culture",
+        "labelVi": "Nghệ thuật, workshop & show"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p076",
+      "nameVi": "Gigamall Thủ Đức",
+      "nameEn": "Gigamall",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Thủ Đức",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p125",
+      "nameVi": "Gogi House Cao Thắng",
+      "nameEn": "GoGi House Cao Thang",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 3",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p059",
+      "nameVi": "Haru Craft Ceramic Studio",
+      "nameEn": "Haru Craft Ceramic Studio",
+      "type": {
+        "code": "art_culture",
+        "labelVi": "Nghệ thuật, workshop & show"
+      },
+      "district": "Bình Thạnh",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p148",
+      "nameVi": "Heart of Darkness Saigon Taproom",
+      "nameEn": "Heart of Darkness Brewery Taproom",
+      "type": {
+        "code": "nightlife",
+        "labelVi": "Bar & về đêm"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p108",
+      "nameVi": "Hẻm ẩm thực Hồ Thị Kỷ",
+      "nameEn": "Ho Thi Ky Food Alley",
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 10",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p061",
+      "nameVi": "Hiên Concept",
+      "nameEn": "Hien Concept Pottery & Woodcraft Workshop",
+      "type": {
+        "code": "art_culture",
+        "labelVi": "Nghệ thuật, workshop & show"
+      },
+      "district": "Tân Bình",
+      "priceLevel": 4,
+      "primaryImage": null
+    },
+    {
+      "id": "p020",
+      "nameVi": "Hồ Con Rùa (Công trường Quốc tế)",
+      "nameEn": "Turtle Lake",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 3",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p020/1.jpg",
+        "author": "P4ntt",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Cong_truong_con_rua.jpg"
+      }
+    },
+    {
+      "id": "p031",
+      "nameVi": "Hội quán Nghĩa An (Miếu Quan Đế / Chùa Ông)",
+      "nameEn": "Nghia An Assembly Hall",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Quận 5",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p031/1.jpg",
+        "author": "Gary Todd from Xinzheng, China",
+        "license": "CC0",
+        "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Nghia_An_Hoi_Quan_Pagoda_(10018256906).jpg"
+      }
+    },
+    {
+      "id": "p101",
+      "nameVi": "Hủ tiếu Nam Vang Hồng Phát",
+      "nameEn": "Hong Phat Noodle",
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 3",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p120",
+      "nameVi": "Hum Lounge (Hum Vegetarian)",
+      "nameEn": "Hum Vegetarian Lounge",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 3",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p054",
+      "nameVi": "Inside Xcape Room",
+      "nameEn": "Inside Xcape Room (escape room)",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Phú Nhuận",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p132",
+      "nameVi": "Katinat Saigon Kafe - Đồng Khởi",
+      "nameEn": "Katinat Saigon Kafe (Dong Khoi)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p135",
+      "nameVi": "Kem Bạch Đằng",
+      "nameEn": "Bach Dang Ice Cream",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p135/1.jpg",
+        "author": "trungydang",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Kem_B%E1%BA%A1ch_%C4%90%E1%BA%B1ng_tr%C3%AAn_%C4%91%C6%B0%E1%BB%9Dng_L%C3%AA_l%E1%BB%A3i,_pasteur_q1,hcmvn-dyt_-_panoramio.jpg"
+      }
+    },
+    {
+      "id": "p023",
+      "nameVi": "Khu di tích Địa đạo Củ Chi - Bến Đình",
+      "nameEn": "Cu Chi Tunnels (Ben Dinh)",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Củ Chi",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p045",
+      "nameVi": "Khu du lịch Bình Quới 1 (Làng du lịch Bình Quới)",
+      "nameEn": "Binh Quoi Tourist Village",
+      "type": {
+        "code": "park_nature",
+        "labelVi": "Công viên & thiên nhiên"
+      },
+      "district": "Bình Thạnh",
+      "priceLevel": 4,
+      "primaryImage": null
+    },
+    {
+      "id": "p055",
+      "nameVi": "Khu du lịch sinh thái Vàm Sát",
+      "nameEn": "Vam Sat Eco-tourism Area (Can Gio Mangrove)",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Cần Giờ",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p049",
+      "nameVi": "Khu du lịch Văn hóa Suối Tiên",
+      "nameEn": "Suoi Tien Theme Park",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Thủ Đức (Quận 9)",
+      "priceLevel": 3,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p049/1.jpg",
+        "author": "Syced",
+        "license": "CC0",
+        "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:July_2023_Suoi_Tien_Park.jpg"
+      }
+    },
+    {
+      "id": "p046",
+      "nameVi": "Khu du lịch Văn Thánh",
+      "nameEn": "Van Thanh Tourist Area",
+      "type": {
+        "code": "park_nature",
+        "labelVi": "Công viên & thiên nhiên"
+      },
+      "district": "Bình Thạnh",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p046/1.jpg",
+        "author": "Cenyic",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Van_Thanh_Park,_Saigon_-_panoramio.jpg"
+      }
+    },
+    {
+      "id": "p131",
+      "nameVi": "L'Usine Saigon Centre",
+      "nameEn": "L'Usine (Saigon Centre)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p127",
+      "nameVi": "Là Việt Coffee - Bà Huyện Thanh Quan",
+      "nameEn": "La Viet Coffee (Ba Huyen Thanh Quan)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 3",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p021",
+      "nameVi": "Landmark 81 SkyView",
+      "nameEn": "Landmark 81 SkyView",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Bình Thạnh",
+      "priceLevel": 4,
+      "primaryImage": null
+    },
+    {
+      "id": "p118",
+      "nameVi": "Lẩu cá kèo Bà Huyện",
+      "nameEn": null,
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 3",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p139",
+      "nameVi": "Little HaNoi Egg Coffee",
+      "nameEn": "Little HaNoi Egg Coffee",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p134",
+      "nameVi": "Maison Marou Calmette",
+      "nameEn": "Maison Marou Saigon (Calmette)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p134/1.jpg",
+        "author": "Crcolas",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Maison_Marou_Ho_Chi_Minh_City.jpg"
+      }
+    },
+    {
+      "id": "p062",
+      "nameVi": "Meow Pottery Workshop",
+      "nameEn": "Meow Pottery Workshop",
+      "type": {
+        "code": "art_culture",
+        "labelVi": "Nghệ thuật, workshop & show"
+      },
+      "district": "Quận 3",
+      "priceLevel": 4,
+      "primaryImage": null
+    },
+    {
+      "id": "p116",
+      "nameVi": "Nhà hàng Hoa Túc",
+      "nameEn": "Hoa Tuc Contemporary Vietnamese Cuisine",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p111",
+      "nameVi": "Nhà hàng Ngon (Quán Ăn Ngon) - 160 Pasteur",
+      "nameEn": "Ngon Restaurant",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p057",
+      "nameVi": "Nhà hát Múa rối nước Rồng Vàng",
+      "nameEn": "Golden Dragon Water Puppet Theatre",
+      "type": {
+        "code": "art_culture",
+        "labelVi": "Nghệ thuật, workshop & show"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p057/1.jpg",
+        "author": "Tun Tun Win",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Rong_Vang_Water_Puppet_Theater.jpg"
+      }
+    },
+    {
+      "id": "p016",
+      "nameVi": "Nhà hát Thành phố Hồ Chí Minh",
+      "nameEn": "Saigon Opera House (Municipal Theatre)",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p016/1.jpg",
+        "author": "Kwozyn",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Nh%C3%A0_h%C3%A1t_Th%C3%A0nh_ph%E1%BB%91_H%E1%BB%93_Ch%C3%AD_Minh_n%C4%83m_2019.jpg"
+      }
+    },
+    {
+      "id": "p032",
+      "nameVi": "Nhà thờ Cha Tam (Nhà thờ Thánh Phanxicô Xaviê)",
+      "nameEn": "St. Francis Xavier Church (Cha Tam Church)",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Quận 5",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p032/1.jpg",
+        "author": "Bùi Thụy Đào Nguyên",
+        "license": "CC0",
+        "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Nh%C3%A0_th%E1%BB%9D_Cha_Tam_(Ch%E1%BB%A3_L%E1%BB%9Bn).jpg"
+      }
+    },
+    {
+      "id": "p015",
+      "nameVi": "Nhà thờ Đức Bà Sài Gòn (Vương cung Thánh đường Chính tòa Đức Mẹ Vô nhiễm Nguyên tội)",
+      "nameEn": "Saigon Notre-Dame Cathedral Basilica",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p015/1.jpg",
+        "author": "Diego Delso",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Bas%C3%ADlica_de_Nuestra_Se%C3%B1ora,_Ciudad_Ho_Chi_Minh,_Vietnam,_2013-08-14,_DD_09.JPG"
+      }
+    },
+    {
+      "id": "p034",
+      "nameVi": "Nhà thờ Huyện Sỹ (Nhà thờ Thánh Philipphê)",
+      "nameEn": "Huyen Sy Church",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p034/1.jpg",
+        "author": "Bùi Thụy Đào Nguyên",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Nh%C3%A0_th%E1%BB%9D_huy%E1%BB%87n_S%E1%BB%B9_%E1%BB%9F_HCM.jpg"
+      }
+    },
+    {
+      "id": "p026",
+      "nameVi": "Nhà thờ Tân Định (Giáo xứ Thánh Tâm Chúa Giêsu)",
+      "nameEn": "Tan Dinh Church",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Quận 3",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p026/1.jpg",
+        "author": "Suicasmo",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:T%C3%A2n_%C4%90%E1%BB%8Bnh_Church_20190922.jpg"
+      }
+    },
+    {
+      "id": "p129",
+      "nameVi": "Okkio Caffe - Lê Lợi",
+      "nameEn": "Okkio Caffe (Le Loi)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p100",
+      "nameVi": "Ốc Đào",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p098",
+      "nameVi": "Ốc Oanh",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 4",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p078",
+      "nameVi": "Parc Mall",
+      "nameEn": "Parc Mall",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Quận 8",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p149",
+      "nameVi": "Pasteur Street Brewing Company - Original Taproom",
+      "nameEn": "Pasteur Street Brewing Company (Original Taproom & Restaurant)",
+      "type": {
+        "code": "nightlife",
+        "labelVi": "Bar & về đêm"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p149/1.jpg",
+        "author": "Prince Roy",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+        "sourcePageUrl": "https://www.flickr.com/photos/17352537@N00/25452862600"
+      }
+    },
+    {
+      "id": "p104",
+      "nameVi": "Phá lấu bò Cô Thảo",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 4",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p104/1.jpg",
+        "author": "Policyandinternet",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Ph%C3%A1_l%E1%BA%A5u_as_served_in_Vietnam.jpeg"
+      }
+    },
+    {
+      "id": "p143",
+      "nameVi": "Phê La - Phan Chu Trinh",
+      "nameEn": "Phe La Specialty Tea & Coffee (Phan Chu Trinh)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p099",
+      "nameVi": "Phố ẩm thực Vĩnh Khánh",
+      "nameEn": "Vinh Khanh Food Street",
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 4",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p144",
+      "nameVi": "Phố đi bộ Bùi Viện",
+      "nameEn": "Bui Vien Walking Street",
+      "type": {
+        "code": "nightlife",
+        "labelVi": "Bar & về đêm"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p144/1.jpg",
+        "author": "trungydang",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:B%C3%B9i_vi%E1%BB%87n_street-Ph%E1%BA%A1m_Ng%C5%A9_L%C3%A3o,_Qu%E1%BA%ADn_1,_TPHCM,_Vi%E1%BB%87t_Nam_-_panoramio.jpg"
+      }
+    },
+    {
+      "id": "p017",
+      "nameVi": "Phố đi bộ Nguyễn Huệ",
+      "nameEn": "Nguyen Hue Walking Street",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p017/1.jpg",
+        "author": "Steffen Schmitz (more photos)",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Ho_Chi_Minh_City,_Nguyen_Hue_Street,_2020-01_CN-02.jpg"
+      }
+    },
+    {
+      "id": "p095",
+      "nameVi": "Phở Hòa Pasteur",
+      "nameEn": "Pho Hoa Pasteur",
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 3",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p096",
+      "nameVi": "Phở Lệ",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 5",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p097",
+      "nameVi": "Phở Miến Gà Kỳ Đồng",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 3",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p140",
+      "nameVi": "Phúc Long Coffee & Tea - 26 Huỳnh Thúc Kháng",
+      "nameEn": "Phuc Long Coffee & Tea (26 Huynh Thuc Khang)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p115",
+      "nameVi": "Pizza 4P's Lê Thánh Tôn",
+      "nameEn": "Pizza 4P's Le Thanh Ton",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p121",
+      "nameVi": "Propaganda Vietnamese Bistro",
+      "nameEn": "Propaganda Saigon",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p119",
+      "nameVi": "Quán Bụi Original",
+      "nameEn": "Quan Bui Original",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p122",
+      "nameVi": "Quán Thúy 94 - Miến Cua",
+      "nameEn": "Thuy 94 Crab Glass Noodles",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p066",
+      "nameVi": "Real Escape Sài Gòn (cơ sở Sư Vạn Hạnh)",
+      "nameEn": "Real Escape Saigon",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Quận 10",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p147",
+      "nameVi": "Rooftop Bar - Pullman Saigon Centre",
+      "nameEn": "Rooftop Bar at Pullman Saigon Centre",
+      "type": {
+        "code": "nightlife",
+        "labelVi": "Bar & về đêm"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p133",
+      "nameVi": "RuNam Bistro - Đồng Khởi",
+      "nameEn": "RuNam Bistro (Dong Khoi)",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p067",
+      "nameVi": "Saigon Centre – Takashimaya",
+      "nameEn": "Saigon Centre (Takashimaya Department Store)",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p146",
+      "nameVi": "Saigon Saigon Rooftop Bar",
+      "nameEn": "Saigon Saigon Rooftop Bar",
+      "type": {
+        "code": "nightlife",
+        "labelVi": "Bar & về đêm"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p022",
+      "nameVi": "Saigon Skydeck (Tháp Bitexco)",
+      "nameEn": "Saigon Skydeck - Bitexco Financial Tower",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p022/1.jpg",
+        "author": "Werner  Bayer",
+        "license": "CC0",
+        "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Saigon_Skydeck_(53546400302).jpg"
+      }
+    },
+    {
+      "id": "p077",
+      "nameVi": "Saigon Square",
+      "nameEn": "Saigon Square",
+      "type": {
+        "code": "market",
+        "labelVi": "Chợ"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p077/1.jpg",
+        "author": "Fox Travels",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Saigon_Square_1_-_panoramio_(6).jpg"
+      }
+    },
+    {
+      "id": "p051",
+      "nameVi": "Saigon Waterbus – Ga tàu thủy Bạch Đằng",
+      "nameEn": "Saigon Waterbus (Bach Dang Station)",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p071",
+      "nameVi": "SC VivoCity",
+      "nameEn": "SC VivoCity",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Quận 7",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p071/1.jpg",
+        "author": "trungydang",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Trung_tan_thuong_mai_SCVivo_,_phuong_Tan_phong_,_quan_7,_tp_hcm_vn_-_panoramio.jpg"
+      }
+    },
+    {
+      "id": "p114",
+      "nameVi": "Secret Garden - 158 Pasteur",
+      "nameEn": "Secret Garden Restaurant",
+      "type": {
+        "code": "restaurant",
+        "labelVi": "Nhà hàng"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p103",
+      "nameVi": "Súp Ba Huy - Nguyễn Chí Thanh",
+      "nameEn": "Ba Huy Crab Soup (Nguyen Chi Thanh)",
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 10",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p036",
+      "nameVi": "Thánh đường Hồi giáo Jamia Al-Musulman (Masjid Musulman)",
+      "nameEn": "Saigon Central Mosque",
+      "type": {
+        "code": "religious_site",
+        "labelVi": "Chùa, nhà thờ, đền"
+      },
+      "district": "Quận 1",
+      "priceLevel": 1,
+      "primaryImage": null
+    },
+    {
+      "id": "p037",
+      "nameVi": "Thảo Cầm Viên Sài Gòn",
+      "nameEn": "Saigon Zoo and Botanical Gardens",
+      "type": {
+        "code": "park_nature",
+        "labelVi": "Công viên & thiên nhiên"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p037/1.jpg",
+        "author": "Hoangvantoanajc",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:H%E1%BB%93_n%C6%B0%E1%BB%9Bc_%E1%BB%9F_Th%E1%BA%A3o_C%E1%BA%A7m_Vi%C3%AAn.JPG"
+      }
+    },
+    {
+      "id": "p138",
+      "nameVi": "The Running Bean",
+      "nameEn": "The Running Bean",
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 1",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p074",
+      "nameVi": "Vạn Hạnh Mall",
+      "nameEn": "Van Hanh Mall",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Quận 10",
+      "priceLevel": 2,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p074/1.jpg",
+        "author": "Blueconcorde",
+        "license": "CC0",
+        "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Van_Hanh_Mall_(2).jpg"
+      }
+    },
+    {
+      "id": "p065",
+      "nameVi": "VietCharm Culture & Dining Show",
+      "nameEn": "VietCharm Culture & Dining Show",
+      "type": {
+        "code": "art_culture",
+        "labelVi": "Nghệ thuật, workshop & show"
+      },
+      "district": "Quận 1",
+      "priceLevel": 4,
+      "primaryImage": null
+    },
+    {
+      "id": "p068",
+      "nameVi": "Vincom Center Đồng Khởi",
+      "nameEn": "Vincom Center Dong Khoi",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Quận 1",
+      "priceLevel": 3,
+      "primaryImage": {
+        "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p068/1.jpg",
+        "author": "Edgardo W. Olivera from Montevideo, Uruguay",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+        "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Vincom_Center,_Ciudad_de_Ho_Chi_Minh,_Vietnam_(36608916004).jpg"
+      }
+    },
+    {
+      "id": "p069",
+      "nameVi": "Vincom Center Landmark 81",
+      "nameEn": "Vincom Center Landmark 81",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Bình Thạnh",
+      "priceLevel": 3,
+      "primaryImage": null
+    },
+    {
+      "id": "p075",
+      "nameVi": "Vincom Mega Mall Thảo Điền",
+      "nameEn": "Vincom Mega Mall Thao Dien",
+      "type": {
+        "code": "shopping_mall",
+        "labelVi": "Trung tâm thương mại"
+      },
+      "district": "Thủ Đức (Quận 2)",
+      "priceLevel": 2,
+      "primaryImage": null
+    },
+    {
+      "id": "p150",
+      "nameVi": "Yoko Cafe",
+      "nameEn": "Yoko Cafe (live music bar)",
+      "type": {
+        "code": "nightlife",
+        "labelVi": "Bar & về đêm"
+      },
+      "district": "Quận 3",
+      "priceLevel": 2,
+      "primaryImage": null
+    }
+  ]
+}
