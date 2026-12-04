@@ -41,14 +41,13 @@ func ParsePeriods(raw [][]string) ([][2]int16, error) {
 }
 
 func parseWeek(raw map[string][][]string) ([]Opening, error) {
-	weekdays := []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
-	if len(raw) != len(weekdays) {
+	if len(raw) != len(weekdayNames) {
 		return nil, fmt.Errorf("expected seven weekdays")
 	}
 	var openings []Opening
 	const week = 7 * dayMinutes
 	first, previousEnd := week, 0
-	for i, day := range weekdays {
+	for i, day := range weekdayNames {
 		if raw[day] == nil {
 			return nil, fmt.Errorf("missing intervals array for %s", day)
 		}
