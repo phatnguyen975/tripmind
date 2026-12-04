@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -8,6 +8,7 @@ import { useLocale } from "@/shared/i18n";
 import { Button, PasswordField, Spinner } from "@/shared/ui";
 import { usePasswordRecoveryCompletionMutation } from "../api/accountsApi";
 import { getAccountMessages } from "../locales/messages";
+import { formatRecoveryRateLimit } from "../model/passwordRecoveryFeedback";
 import {
   createPasswordResetSchema,
   type PasswordResetFormValues,
@@ -33,6 +34,7 @@ export function PasswordResetPage({
   const location = useLocation();
   const navigate = useNavigate();
   const [token, setToken] = useState(() => readResetToken(location.search));
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     document.title = `${msg.recoveryResetTitle} · TripMind`;
@@ -75,7 +77,8 @@ export function PasswordResetPage({
   );
 
   const onSubmit = async (values: PasswordResetFormValues) => {
-    if (!token) return;
+    if (!token || submittingRef.current) return;
+    submittingRef.current = true;
     try {
       await completionMutation.mutateAsync({
         resetToken: token,
@@ -105,22 +108,19 @@ export function PasswordResetPage({
               message: fieldErr.message,
             });
           }
-          if (firstField) setFocus(firstField);
-          return;
+          if (firstField) {
+            setFocus(firstField);
+            return;
+          }
         }
         if (err.status === 429) {
-          toast.error(
-            err.retryAfterSeconds
-              ? `${msg.recoveryRateLimited} ${msg.retryAfterSeconds.replace(
-                  "{seconds}",
-                  String(err.retryAfterSeconds),
-                )}`
-              : msg.recoveryRateLimited,
-          );
+          toast.error(formatRecoveryRateLimit(msg, err.retryAfterSeconds));
           return;
         }
       }
       toast.error(msg.recoveryServiceError);
+    } finally {
+      submittingRef.current = false;
     }
   };
 
@@ -172,14 +172,24 @@ export function PasswordResetPage({
 function PasswordResetUnusableLink() {
   const { locale } = useLocale();
   const msg = getAccountMessages(locale);
+  const statusRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    statusRef.current?.focus();
+  }, []);
 
   return (
     <div className="grid gap-5">
       <div
+        ref={statusRef}
         role="status"
+        aria-labelledby="reset-link-invalid-title"
+        tabIndex={-1}
         className="rounded-[var(--radius-control)] border-s-4 border-[var(--error)] bg-[var(--error-surface)] p-3 text-sm font-medium text-[var(--error)]"
       >
-        <p className="font-semibold">{msg.recoveryLinkInvalidTitle}</p>
+        <p id="reset-link-invalid-title" className="font-semibold">
+          {msg.recoveryLinkInvalidTitle}
+        </p>
         <p className="mt-1">{msg.recoveryLinkInvalidMessage}</p>
       </div>
 

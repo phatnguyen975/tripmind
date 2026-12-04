@@ -109,8 +109,6 @@ export const accountMessages = {
     googleRenewAction: "Xác thực lại với Google",
     forgotPasswordLink: "Quên mật khẩu?",
     recoveryRequestTitle: "Đặt lại mật khẩu",
-    recoveryRequestSubtitle:
-      "Nhập email tài khoản của bạn. Chúng tôi sẽ gửi hướng dẫn nếu tài khoản đủ điều kiện.",
     recoveryRequestSubmit: "Gửi liên kết",
     recoveryRequestSubmitting: "Đang gửi…",
     recoveryBackToSignIn: "Quay lại đăng nhập",
@@ -118,10 +116,8 @@ export const accountMessages = {
     recoveryAckMessage:
       "Nếu email này thuộc tài khoản đủ điều kiện, bạn sẽ nhận được liên kết đặt lại mật khẩu.",
     recoveryAckNext: "Kiểm tra cả thư rác. Liên kết có hiệu lực trong 30 phút.",
-    recoveryAckSubtitle: "Mở liên kết trong email để chọn mật khẩu mới.",
     recoverySendAnother: "Gửi lại yêu cầu",
     recoveryResetTitle: "Tạo mật khẩu mới",
-    recoveryResetSubtitle: "Chọn mật khẩu mới cho tài khoản của bạn.",
     newPasswordLabel: "Mật khẩu mới",
     recoveryResetSubmit: "Cập nhật mật khẩu",
     recoveryResetting: "Đang cập nhật…",
@@ -239,8 +235,6 @@ export const accountMessages = {
     googleRenewAction: "Verify with Google again",
     forgotPasswordLink: "Forgot password?",
     recoveryRequestTitle: "Reset your password",
-    recoveryRequestSubtitle:
-      "Enter your account email. We’ll send instructions if your account is eligible.",
     recoveryRequestSubmit: "Send link",
     recoveryRequestSubmitting: "Sending…",
     recoveryBackToSignIn: "Back to sign in",
@@ -249,11 +243,8 @@ export const accountMessages = {
       "If this email belongs to an eligible account, you’ll receive a password reset link.",
     recoveryAckNext:
       "Check your spam folder too. The link is valid for 30 minutes.",
-    recoveryAckSubtitle:
-      "Open the link in your email to choose a new password.",
     recoverySendAnother: "Send another request",
     recoveryResetTitle: "Create a new password",
-    recoveryResetSubtitle: "Choose a new password for your account.",
     newPasswordLabel: "New password",
     recoveryResetSubmit: "Update password",
     recoveryResetting: "Updating…",

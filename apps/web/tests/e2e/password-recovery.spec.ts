@@ -123,6 +123,10 @@ test("requests recovery, retries uniformly, and resets the password", async ({
     page.getByRole("heading", { level: 1, name: "Tạo mật khẩu mới" }),
   ).toBeVisible();
   await expect(page).not.toHaveURL(/token=/);
+  const storedValues = await page.evaluate(() =>
+    JSON.stringify({ ...localStorage, ...sessionStorage }),
+  );
+  expect(storedValues).not.toContain("e2e-reset-token");
 
   await page.getByLabel(/^Mật khẩu mới/).fill("NoDigits!");
   await page.getByRole("button", { name: "Cập nhật mật khẩu" }).click();
@@ -337,6 +341,9 @@ test("recovers from an unusable or consumed reset link", async ({ page }) => {
   await page.getByRole("button", { name: "Cập nhật mật khẩu" }).click();
 
   await expect(page.getByText(/Liên kết không còn hiệu lực/)).toBeVisible();
+  await expect(
+    page.getByRole("status", { name: /Liên kết không còn hiệu lực/i }),
+  ).toBeFocused();
   await expect(page.getByLabel(/^Mật khẩu mới/)).toHaveCount(0);
 
   await page.getByRole("link", { name: "Yêu cầu liên kết mới" }).click();

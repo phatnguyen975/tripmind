@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { Link, useNavigate } from "react-router";
@@ -8,6 +8,7 @@ import { useLocale } from "@/shared/i18n";
 import { Button, FormField, inputBaseClasses, Spinner } from "@/shared/ui";
 import { usePasswordRecoveryRequestMutation } from "../api/accountsApi";
 import { getAccountMessages } from "../locales/messages";
+import { formatRecoveryRateLimit } from "../model/passwordRecoveryFeedback";
 import {
   createPasswordRecoveryRequestSchema,
   type PasswordRecoveryRequestFormValues,
@@ -28,6 +29,7 @@ export function PasswordRecoveryRequestPage({
   const { locale } = useLocale();
   const msg = getAccountMessages(locale);
   const navigate = useNavigate();
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     document.title = `${msg.recoveryRequestTitle} · TripMind`;
@@ -59,6 +61,8 @@ export function PasswordRecoveryRequestPage({
   });
 
   const onSubmit = async (values: PasswordRecoveryRequestFormValues) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     try {
       await requestMutation.mutateAsync(values);
     } catch (err) {
@@ -73,22 +77,19 @@ export function PasswordRecoveryRequestPage({
               message: fieldErr.message,
             });
           }
-          if (firstField) setFocus(firstField);
-          return;
+          if (firstField) {
+            setFocus(firstField);
+            return;
+          }
         }
         if (err.status === 429) {
-          toast.error(
-            err.retryAfterSeconds
-              ? `${msg.recoveryRateLimited} ${msg.retryAfterSeconds.replace(
-                  "{seconds}",
-                  String(err.retryAfterSeconds),
-                )}`
-              : msg.recoveryRateLimited,
-          );
+          toast.error(formatRecoveryRateLimit(msg, err.retryAfterSeconds));
           return;
         }
       }
       toast.error(msg.recoveryServiceError);
+    } finally {
+      submittingRef.current = false;
     }
   };
 

@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { Toaster } from "react-hot-toast";
+import toast, { Toaster } from "react-hot-toast";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHttpClient, createSessionManager } from "@/shared/api";
@@ -62,6 +62,7 @@ function renderSignIn() {
 }
 
 afterEach(() => {
+  toast.remove();
   window.localStorage.clear();
 });
 
@@ -72,6 +73,50 @@ describe("password recovery request", () => {
     const link = screen.getByRole("link", { name: /Quên mật khẩu\?/i });
 
     expect(link).toHaveAttribute("href", "/forgot-password");
+  });
+
+  it("offers a back-to-sign-in link on the request form", () => {
+    renderRecovery();
+
+    expect(
+      screen.getByRole("link", { name: /Quay lại đăng nhập/i }),
+    ).toHaveAttribute("href", "/signin");
+  });
+
+  it("keeps a back-to-sign-in link on the acknowledgement", () => {
+    renderRecovery("/forgot-password/sent");
+
+    expect(
+      screen.getByRole("link", { name: /Quay lại đăng nhập/i }),
+    ).toHaveAttribute("href", "/signin");
+  });
+
+  it("shows a disabled localized progress label while sending", async () => {
+    const user = userEvent.setup();
+    let releaseRequest: () => void = () => {};
+    const requestGate = new Promise<void>((resolve) => {
+      releaseRequest = resolve;
+    });
+    server.use(
+      http.post(`${BASE_URL}/accounts/password-recovery`, async () => {
+        await requestGate;
+        return HttpResponse.json({ outcome: "accepted" }, { status: 202 });
+      }),
+    );
+    renderRecovery();
+
+    await user.type(screen.getByLabelText(/^Email/i), "linh@example.test");
+    await user.click(screen.getByRole("button", { name: /Gửi liên kết/i }));
+
+    const pendingButton = screen.getByRole("button", { name: /Đang gửi/i });
+    expect(pendingButton).toBeDisabled();
+
+    releaseRequest();
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Nếu email này thuộc tài khoản đủ điều kiện/i),
+      ).toBeInTheDocument();
+    });
   });
 
   it("focuses the email field and skips the API for an empty address", async () => {
@@ -161,6 +206,69 @@ describe("password recovery request", () => {
     });
     expect(input).toHaveValue("linh@example.test");
     expect(input).toHaveFocus();
+  });
+
+  it("falls back to the service error for an unmapped 422 field problem", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post(`${BASE_URL}/accounts/password-recovery`, () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:invalid-input",
+            title: "Invalid request fields",
+            status: 422,
+            detail: "Correct the listed fields and try again.",
+            errors: [
+              {
+                pointer: "/other",
+                code: "invalid",
+                message: "Unexpected field.",
+              },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderRecovery();
+
+    const input = screen.getByLabelText(/^Email/i);
+    await user.type(input, "linh@example.test");
+    await user.click(screen.getByRole("button", { name: /Gửi liên kết/i }));
+
+    expect(
+      await screen.findByText(
+        "Không thể hoàn tất yêu cầu. Vui lòng thử lại sau.",
+      ),
+    ).toBeInTheDocument();
+    expect(input).toHaveValue("linh@example.test");
+  });
+
+  it("sends a single request when the form is submitted twice", async () => {
+    const user = userEvent.setup();
+    let requests = 0;
+    server.use(
+      http.post(`${BASE_URL}/accounts/password-recovery`, async () => {
+        requests += 1;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        return HttpResponse.json({ outcome: "accepted" }, { status: 202 });
+      }),
+    );
+    renderRecovery();
+
+    await user.type(screen.getByLabelText(/^Email/i), "linh@example.test");
+    const form = screen
+      .getByRole("button", { name: /Gửi liên kết/i })
+      .closest("form");
+    fireEvent.submit(form!);
+    fireEvent.submit(form!);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Nếu email này thuộc tài khoản đủ điều kiện/i),
+      ).toBeInTheDocument();
+    });
+    expect(requests).toBe(1);
   });
 
   it("shows localized Retry-After guidance for a 429", async () => {

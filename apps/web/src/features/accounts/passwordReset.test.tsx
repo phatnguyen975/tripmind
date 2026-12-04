@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { Toaster } from "react-hot-toast";
+import toast, { Toaster } from "react-hot-toast";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHttpClient, createSessionManager } from "@/shared/api";
 import { LocaleProvider } from "@/shared/i18n";
 import { server } from "../../../tests/support/server";
@@ -58,6 +58,10 @@ function renderReset(initialEntry: string, onResetComplete = vi.fn()) {
   );
   return { httpClient, onResetComplete };
 }
+
+afterEach(() => {
+  toast.remove();
+});
 
 describe("password reset", () => {
   it("removes the token from the visible URL while keeping other parameters", async () => {
@@ -189,6 +193,9 @@ describe("password reset", () => {
       await screen.findByText(/Liên kết không còn hiệu lực/i),
     ).toBeInTheDocument();
     expect(
+      screen.getByRole("status", { name: /Liên kết không còn hiệu lực/i }),
+    ).toHaveFocus();
+    expect(
       screen.getByRole("link", { name: /Yêu cầu liên kết mới/i }),
     ).toHaveAttribute("href", "/forgot-password");
     expect(onResetComplete).not.toHaveBeenCalled();
@@ -231,6 +238,47 @@ describe("password reset", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("keeps the link usable and shows the service error for an unmapped 422", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post(`${BASE_URL}/accounts/password-recovery/completion`, () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:invalid-input",
+            title: "Invalid request fields",
+            status: 422,
+            detail: "Correct the listed fields and try again.",
+            errors: [
+              {
+                pointer: "/other",
+                code: "invalid",
+                message: "Unexpected field.",
+              },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderReset("/reset-password?token=altered-token");
+
+    const input = screen.getByLabelText(/^Mật khẩu mới/i);
+    await user.type(input, "Replacement1!");
+    await user.click(
+      screen.getByRole("button", { name: /Cập nhật mật khẩu/i }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Không thể hoàn tất yêu cầu. Vui lòng thử lại sau.",
+      ),
+    ).toBeInTheDocument();
+    expect(input).toHaveValue("Replacement1!");
+    expect(
+      screen.queryByText(/Liên kết không còn hiệu lực/i),
+    ).not.toBeInTheDocument();
+  });
+
   it("submits once and completes the reset", async () => {
     const user = userEvent.setup();
     let requests = 0;
@@ -255,6 +303,34 @@ describe("password reset", () => {
     await user.click(
       screen.getByRole("button", { name: /Cập nhật mật khẩu/i }),
     );
+
+    await waitFor(() => expect(onResetComplete).toHaveBeenCalledTimes(1));
+    expect(requests).toBe(1);
+  });
+
+  it("sends a single completion when the form is submitted twice", async () => {
+    const user = userEvent.setup();
+    let requests = 0;
+    server.use(
+      http.post(
+        `${BASE_URL}/accounts/password-recovery/completion`,
+        async () => {
+          requests += 1;
+          await new Promise((resolve) => setTimeout(resolve, 25));
+          return new HttpResponse(null, { status: 204 });
+        },
+      ),
+    );
+    const { onResetComplete } = renderReset(
+      "/reset-password?token=example-token",
+    );
+
+    await user.type(screen.getByLabelText(/^Mật khẩu mới/i), "Replacement1!");
+    const form = screen
+      .getByRole("button", { name: /Cập nhật mật khẩu/i })
+      .closest("form");
+    fireEvent.submit(form!);
+    fireEvent.submit(form!);
 
     await waitFor(() => expect(onResetComplete).toHaveBeenCalledTimes(1));
     expect(requests).toBe(1);
