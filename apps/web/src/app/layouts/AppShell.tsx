@@ -121,19 +121,19 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   <button
                     type="button"
                     aria-label={`${t("common.accountMenu")} · ${account.displayName}`}
-                    className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--line)]/60 bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]"
+                    className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-[var(--text)] hover:bg-[var(--soft)]"
                   >
                     {account.avatarUrl ? (
                       <img
                         src={account.avatarUrl}
                         alt=""
                         aria-hidden="true"
-                        className="h-8 w-8 rounded-full object-cover"
+                        className="h-9 w-9 rounded-full border border-[var(--line)] object-cover"
                       />
                     ) : (
                       <span
                         aria-hidden="true"
-                        className="grid h-8 w-8 place-items-center rounded-full bg-[var(--route)] text-xs font-bold text-[var(--on-route)]"
+                        className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--route)] text-xs font-bold text-[var(--on-route)]"
                       >
                         {accountInitial}
                       </span>
@@ -145,14 +145,17 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   <DropdownMenu.Content
                     align="end"
                     sideOffset={6}
-                    className="z-50 w-64 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--text)] shadow-[var(--overlay-shadow)]"
+                    className="z-50 w-60 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--text)] shadow-[var(--overlay-shadow)]"
                   >
                     <div className="px-3 py-2">
                       <p className="truncate text-sm font-semibold text-[var(--text)]">
                         {account.displayName}
                       </p>
                       {account.email ? (
-                        <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                        <p
+                          className="mt-0.5 overflow-hidden text-xs whitespace-nowrap text-[var(--muted)]"
+                          style={{ textOverflow: '"..."' }}
+                        >
                           {account.email}
                         </p>
                       ) : null}
