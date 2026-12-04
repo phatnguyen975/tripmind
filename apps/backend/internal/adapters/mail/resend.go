@@ -18,6 +18,14 @@ type Resend struct {
 }
 
 func (r Resend) SendActivation(ctx context.Context, recipient, code string) error {
+	return r.send(ctx, recipient, "TripMind verification code", "Your TripMind verification code is: "+code)
+}
+
+func (r Resend) SendPasswordRecovery(ctx context.Context, recipient, link string) error {
+	return r.send(ctx, recipient, "Reset your TripMind password", "To reset your TripMind password, open this link: "+link)
+}
+
+func (r Resend) send(ctx context.Context, recipient, subject, text string) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	body, err := json.Marshal(struct {
@@ -25,7 +33,7 @@ func (r Resend) SendActivation(ctx context.Context, recipient, code string) erro
 		To      []string `json:"to"`
 		Subject string   `json:"subject"`
 		Text    string   `json:"text"`
-	}{r.From, []string{recipient}, "TripMind verification code", "Your TripMind verification code is: " + code})
+	}{r.From, []string{recipient}, subject, text})
 	if err != nil {
 		return ErrDeliveryUnavailable
 	}

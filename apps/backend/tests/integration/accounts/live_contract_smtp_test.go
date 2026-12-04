@@ -16,12 +16,13 @@ import (
 var liveContractCode = regexp.MustCompile(`Your TripMind verification code is: ([0-9]{6})`)
 
 type liveContractSMTP struct {
-	listener   net.Listener
-	capture    string
-	done       chan struct{}
-	mu         sync.Mutex
-	rejectNext bool
-	workers    sync.WaitGroup
+	listener        net.Listener
+	capture         string
+	recoveryCapture string
+	done            chan struct{}
+	mu              sync.Mutex
+	rejectRecipient string
+	workers         sync.WaitGroup
 }
 
 func newLiveContractSMTP(t *testing.T, capture string) *liveContractSMTP {
@@ -42,9 +43,15 @@ func newLiveContractSMTP(t *testing.T, capture string) *liveContractSMTP {
 
 func (s *liveContractSMTP) Address() string { return s.listener.Addr().String() }
 
-func (s *liveContractSMTP) RejectNext() {
+func (s *liveContractSMTP) RejectRecipient(recipient string) {
 	s.mu.Lock()
-	s.rejectNext = true
+	s.rejectRecipient = recipient
+	s.mu.Unlock()
+}
+
+func (s *liveContractSMTP) CaptureRecoveryAt(path string) {
+	s.mu.Lock()
+	s.recoveryCapture = path
 	s.mu.Unlock()
 }
 
@@ -100,19 +107,34 @@ func (s *liveContractSMTP) handle(conn net.Conn) {
 				body.WriteString(messageLine)
 			}
 			s.mu.Lock()
-			reject := s.rejectNext
-			s.rejectNext = false
+			reject := s.rejectRecipient == recipient
+			if reject {
+				s.rejectRecipient = ""
+			}
+			recoveryCapture := s.recoveryCapture
 			s.mu.Unlock()
 			if reject {
 				_, _ = fmt.Fprint(conn, "451 synthetic delivery failure\r\n")
 				continue
 			}
-			match := liveContractCode.FindStringSubmatch(body.String())
-			if !strings.HasSuffix(recipient, "@example.test") || len(match) != 2 {
+			message := body.String()
+			match := liveContractCode.FindStringSubmatch(message)
+			if !strings.HasSuffix(recipient, "@example.test") {
 				_, _ = fmt.Fprint(conn, "451 test message was not capturable\r\n")
 				continue
 			}
-			if err := os.WriteFile(s.capture, []byte(match[1]+"\n"), 0o600); err != nil {
+			capturePath := s.capture
+			var captureBody []byte
+			if len(match) != 2 {
+				if recoveryCapture == "" || !strings.Contains(message, "http://127.0.0.1:5173/reset-password?token=") {
+					_, _ = fmt.Fprint(conn, "451 test message was not capturable\r\n")
+					continue
+				}
+				capturePath, captureBody = recoveryCapture, []byte(message)
+			} else {
+				captureBody = []byte(match[1] + "\n")
+			}
+			if err := os.WriteFile(capturePath, captureBody, 0o600); err != nil {
 				_, _ = fmt.Fprint(conn, "451 test capture failed\r\n")
 				continue
 			}
