@@ -24,6 +24,9 @@ func TestAccountSchema(t *testing.T) {
 	if _, err := migrations.Down(ctx); err != nil {
 		t.Fatalf("remove empty registration schema: %v", err)
 	}
+	if _, err := migrations.Down(ctx); err != nil {
+		t.Fatalf("remove empty administrator setup schema: %v", err)
+	}
 	if _, err := migrations.Down(ctx); err == nil {
 		t.Fatal("rollback accepted a populated account schema")
 	}
@@ -56,6 +59,9 @@ func TestPasswordRecoverySchema(t *testing.T) {
 		assertAccountSQLState(t, db, stmt, "23514")
 	}
 	assertAccountSQLState(t, db, "UPDATE member_password_recovery_challenges SET account_id = gen_random_uuid()", "23503")
+	if _, err := migrations.Down(ctx); err != nil {
+		t.Fatalf("remove empty administrator setup schema: %v", err)
+	}
 	if _, err := migrations.Down(ctx); err == nil {
 		t.Fatal("rollback accepted retained password recovery evidence")
 	}
@@ -85,6 +91,9 @@ func TestPendingRegistrationSchema(t *testing.T) {
 	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET email = 'Pending@example.test'", "23514")
 	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET code_digest = 'short'::bytea", "23514")
 	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET account_id = gen_random_uuid()", "23503")
+	if _, err := migrations.Down(ctx); err != nil {
+		t.Fatalf("remove empty administrator setup schema: %v", err)
+	}
 	if _, err := migrations.Down(ctx); err != nil {
 		t.Fatalf("remove empty password recovery schema: %v", err)
 	}

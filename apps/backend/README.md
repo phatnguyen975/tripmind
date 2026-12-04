@@ -30,17 +30,26 @@ Without `DATABASE_URL`, the server exposes health only. Account routes are enabl
 
 Configuration is loaded and validated by [`internal/config`](internal/config/). Do not read environment variables directly from handlers, modules, or adapters.
 
-| Area     | Settings                                                                                     | Notes                                                                                                              |
-| -------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Server   | `PORT`, `GIN_MODE`, `WEB_ORIGIN`                                                             | `PORT` defaults to `8080`; `GIN_MODE` defaults to `release`. `WEB_ORIGIN` is an exact HTTP(S) origin with no path. |
-| Database | `DATABASE_URL`                                                                               | Required for database-backed routes and migrations.                                                                |
-| Accounts | `ACCESS_TOKEN_SIGNING_KEY`, `REGISTRATION_REF_SIGNING_KEY`, `ACTIVATION_CODE_DIGEST_KEY`     | Distinct Base64-encoded random keys of at least 32 bytes. Never commit real keys.                                  |
-| Email    | `EMAIL_PROVIDER`, `EMAIL_FROM`, `MAILPIT_SMTP_ADDR`, `RESEND_API_KEY`                        | Use Mailpit locally and Resend only in an authorized environment. See [`.env.example`](.env.example).              |
-| Storage  | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BASE_URL` | Used by planning-data publication, not by the HTTP server.                                                         |
+| Area                | Settings                                                                                     | Notes                                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server              | `PORT`, `GIN_MODE`, `WEB_ORIGIN`                                                             | `PORT` defaults to `8080`; `GIN_MODE` defaults to `release`. `WEB_ORIGIN` is an exact HTTP(S) origin with no path.                          |
+| Database            | `DATABASE_URL`                                                                               | Required for database-backed routes and migrations.                                                                                         |
+| Accounts            | `ACCESS_TOKEN_SIGNING_KEY`, `REGISTRATION_REF_SIGNING_KEY`, `ACTIVATION_CODE_DIGEST_KEY`     | Distinct Base64-encoded random keys of at least 32 bytes. Never commit real keys.                                                           |
+| Administrator Setup | `INITIAL_ADMINISTRATORS`                                                                     | JSON array of `{email, displayName, password}` objects. Used only by the operator setup command; keep passwords in protected configuration. |
+| Email               | `EMAIL_PROVIDER`, `EMAIL_FROM`, `MAILPIT_SMTP_ADDR`, `RESEND_API_KEY`                        | Use Mailpit locally and Resend only in an authorized environment. See [`.env.example`](.env.example).                                       |
+| Storage             | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BASE_URL` | Used by planning-data publication, not by the HTTP server.                                                                                  |
 
 For local activation email, set `EMAIL_PROVIDER=mailpit`, `EMAIL_FROM`, and `MAILPIT_SMTP_ADDR` (default `127.0.0.1:1025`; Mailpit UI at `http://localhost:8025`). Resend requires a verified `EMAIL_FROM` and `RESEND_API_KEY`.
 
 New passwords follow the policy in OpenAPI. Password hashes use Argon2id; established passwords remain verifiable even if they do not meet the current new-password policy.
+
+Run the one-time operator setup only after the account migrations are applied to the intended database. Review `DATABASE_URL` before invoking it; the command uses that target and does not expose an HTTP endpoint:
+
+```sh
+go run ./cmd/adminsetup
+```
+
+The command provisions the complete `INITIAL_ADMINISTRATORS` list atomically. It skips when an administrator already exists or setup has already completed.
 
 ## Architecture
 
