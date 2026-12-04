@@ -1,50 +1,213 @@
 # TripMind — Backend Application
 
+Go HTTP API for TripMind. It owns account and session operations, exposes
+validated data to the web application, and composes concrete PostgreSQL and
+provider adapters at startup.
+
 Run commands from `apps/backend/` with the Go version in [go.mod](go.mod).
+
+Before changing behavior or structure, read the project foundations:
+
+- [Product Requirements](../../docs/PRD.md)
+- [Domain Model](../../docs/blueprint/domain-model.md)
+- [System Design](../../docs/blueprint/system-design.md)
+- [Backend Conventions](../../docs/blueprint/conventions/backend.convention.md)
+- [HTTP Interface Conventions](../../docs/blueprint/conventions/interfaces.convention.md)
+- [PostgreSQL Data Conventions](../../docs/blueprint/conventions/data.convention.md)
+- [Codebase Design](../../docs/blueprint/codebase-design.md)
+- [API Contracts](../../docs/contracts/README.md)
 
 ## Run Locally
 
-The server loads settings from process environment variables, `.env` in the working directory, then application defaults. Copy [`.env.example`](.env.example) when local settings are needed.
+The server reads process environment variables first, then `.env` in the
+working directory, then application defaults. Copy [`.env.example`](.env.example)
+for local settings.
 
 ```sh
 go mod download
 go run ./cmd/server
 ```
 
-`PORT` defaults to `8080`; `GIN_MODE` defaults to `release`. `GET /health` returns `204 No Content` and checks that the HTTP process responds. It does not check PostgreSQL or object storage.
+`GET /health` returns `204 No Content` when the HTTP process responds. It does
+not check PostgreSQL, email delivery, or object storage.
 
-Without `DATABASE_URL`, the server exposes health only. Account routes also require `WEB_ORIGIN`, the account signing keys, and email delivery settings. Use distinct Base64-encoded random keys of at least 32 bytes for access tokens, registration references, and activation-code digests. Never commit real keys.
+Without `DATABASE_URL`, the server exposes health only. Account routes are
+enabled when `ACCESS_TOKEN_SIGNING_KEY` is set. Enabling them also requires
+`WEB_ORIGIN`, both registration keys, and email delivery settings.
 
-For local activation email, use `EMAIL_PROVIDER=mailpit`, `EMAIL_FROM`, and `MAILPIT_SMTP_ADDR` (default `127.0.0.1:1025`; Mailpit UI at `http://localhost:8025`). Resend uses `EMAIL_PROVIDER=resend`, a verified `EMAIL_FROM`, and `RESEND_API_KEY`. See [`.env.example`](.env.example) for setting names and examples.
+## Configuration
 
-New passwords follow the policy in OpenAPI. Password hashes use Argon2id; established passwords remain verifiable even if they do not meet the current new-password policy.
+Configuration is loaded and validated by [`internal/config`](internal/config/).
+Do not read environment variables directly from handlers, modules, or adapters.
+
+| Area      | Settings                                                                 | Notes                                                                                                                   |
+| --------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Server    | `PORT`, `GIN_MODE`, `WEB_ORIGIN`                                         | `PORT` defaults to `8080`; `GIN_MODE` defaults to `release`. `WEB_ORIGIN` is an exact HTTP(S) origin with no path.        |
+| Database  | `DATABASE_URL`                                                           | Required for database-backed routes and migrations.                                                                      |
+| Accounts  | `ACCESS_TOKEN_SIGNING_KEY`, `REGISTRATION_REF_SIGNING_KEY`, `ACTIVATION_CODE_DIGEST_KEY` | Distinct Base64-encoded random keys of at least 32 bytes. Never commit real keys.                                        |
+| Email     | `EMAIL_PROVIDER`, `EMAIL_FROM`, `MAILPIT_SMTP_ADDR`, `RESEND_API_KEY`     | Use Mailpit locally and Resend only in an authorized environment. See [`.env.example`](.env.example).                    |
+| Storage   | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BASE_URL` | Used by planning-data publication, not by the HTTP server.                                                               |
+
+For local activation email, set `EMAIL_PROVIDER=mailpit`, `EMAIL_FROM`, and
+`MAILPIT_SMTP_ADDR` (default `127.0.0.1:1025`; Mailpit UI at
+`http://localhost:8025`). Resend requires a verified `EMAIL_FROM` and
+`RESEND_API_KEY`.
+
+New passwords follow the policy in OpenAPI. Password hashes use Argon2id;
+established passwords remain verifiable even if they do not meet the current
+new-password policy.
+
+## Architecture
+
+Startup is a composition root: concrete adapters are created in
+[`internal/bootstrap`](internal/bootstrap/) and passed into capability
+operations. Business rules stay independent of Gin, pgx, sqlc, and provider
+SDKs.
+
+```text
+cmd/server
+  -> bootstrap.Run
+     -> config.Environment / config.Server
+     -> httpapi.NewRouter
+     -> prepareRouteGroups        validate capability configuration
+     -> openServerDatabase        connect PostgreSQL
+     -> route registrations       bind adapters and operations to routes
+        -> httpapi/<capability>api
+           -> modules/<capability>
+              -> consumer-owned port
+                 -> adapters/postgres | adapters/mail | adapters/media
+```
+
+### Directory Responsibilities
+
+| Path                                | Owns                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `cmd/server/`                       | HTTP process entry point.                                                                          |
+| `cmd/dataimport/`                   | Planning-data import command entry point.                                                          |
+| `internal/bootstrap/`               | Startup order, configuration validation, and concrete dependency wiring.                          |
+| `internal/config/`                  | Environment parsing and validation.                                                               |
+| `internal/httpapi/`                 | Shared router, middleware, Problem Details, bounded request decoding, origin and rate limits.     |
+| `internal/httpapi/<capability>api/` | Capability routes, wire types, request validation, response mapping, and HTTP tests.               |
+| `internal/modules/`                 | Capability rules, operations, domain types, stable errors, and consumer-owned ports.               |
+| `internal/adapters/postgres/`       | PostgreSQL implementations of persistence ports.                                                  |
+| `internal/adapters/mail/`           | Email delivery implementations.                                                                   |
+| `internal/adapters/media/`          | Object-storage implementations.                                                                   |
+| `internal/dataimport/`              | Planning-data decode, validation, and publication rules, separate from the HTTP server.           |
+| `db/migrations/`                    | One shared PostgreSQL migration history.                                                          |
+| `db/queries/`                       | Authored SQL inputs for sqlc.                                                                     |
+| `tests/integration/<capability>/`   | PostgreSQL integration suites grouped by capability.                                              |
+| `tests/internal/integrationtest/`   | Shared disposable-PostgreSQL and migration helpers.                                               |
+
+Keep dependency direction inward:
+
+- HTTP handlers decode, validate, call one operation, and map its result or
+  error to the documented response.
+- Modules own business rules and declare the ports they need.
+- Adapters translate database, provider, and transport-specific types at their
+  boundary.
+- Shared `httpapi` primitives must not import capability route packages.
+- Bootstrap is the only place that knows concrete adapter choices.
 
 ## Follow an API Through the Code
 
-Use password registration (`POST /accounts/registrations`) as an example. The request starts a pending member registration; it does not activate the account or create a session. Successful verification is a separate operation.
+Use password registration (`POST /accounts/registrations`) as the example. It
+starts a pending member registration; it does not activate the account or create
+a session.
 
-1. **Start and compose:** [`cmd/server/main.go`](cmd/server/main.go) calls `bootstrap.Run` in [`internal/bootstrap/server.go`](internal/bootstrap/server.go). Bootstrap loads settings, creates the router from [`internal/httpapi/router.go`](internal/httpapi/router.go), opens PostgreSQL when configured, and calls `registerAccountRoutes` to wire account operations to their adapters.
-2. **Handle HTTP:** [`internal/httpapi/registration.go`](internal/httpapi/registration.go) registers `POST /accounts/registrations`, decodes and validates the request, calls `RegistrationStart.Start`, and maps its result or error to HTTP.
-3. **Apply account rules:** [`internal/modules/accounts/registration.go`](internal/modules/accounts/registration.go) owns `RegistrationStart`, its input/result, and the store and delivery ports. It creates the pending registration and challenge in a transaction.
-4. **Persist data:** the PostgreSQL adapter in [`account_registrations.go`](internal/adapters/postgres/account_registrations.go) implements the store port. The authored queries are in [`db/queries/accounts/registration.sql`](db/queries/accounts/registration.sql); generated sqlc code stays private to the adapter.
-5. **Send the code:** [`internal/adapters/mail/factory.go`](internal/adapters/mail/factory.go) selects Mailpit or Resend. Their implementations are in [`internal/adapters/mail/mailpit.go`](internal/adapters/mail/mailpit.go) and [`internal/adapters/mail/resend.go`](internal/adapters/mail/resend.go). The operation sends only after its database transaction commits.
+1. **Compose:** [`cmd/server/main.go`](cmd/server/main.go) calls `bootstrap.Run`.
+   [`internal/bootstrap/server.go`](internal/bootstrap/server.go) creates the
+   router and coordinates shared startup.
+   [`internal/bootstrap/capabilities.go`](internal/bootstrap/capabilities.go)
+   validates capability configuration before PostgreSQL connects.
+   [`internal/bootstrap/accounts.go`](internal/bootstrap/accounts.go) creates
+   account adapters and operations and calls `accountsapi.RegisterRoutes`.
+2. **Handle HTTP:**
+   [`internal/httpapi/accountsapi/registration.go`](internal/httpapi/accountsapi/registration.go)
+   registers `POST /accounts/registrations`, decodes the bounded JSON object,
+   collects field errors, calls `RegistrationStart.Start`, and maps the result
+   or error to the documented response.
+3. **Apply account rules:**
+   [`internal/modules/accounts/registration.go`](internal/modules/accounts/registration.go)
+   owns `RegistrationStart`, its input and result, and its store, reference,
+   code, and delivery ports. It creates the pending registration and activation
+   challenge in one transaction.
+4. **Persist:** [`internal/adapters/postgres/account_registrations.go`](internal/adapters/postgres/account_registrations.go)
+   implements the store port. Authored SQL lives in
+   [`db/queries/accounts/registration.sql`](db/queries/accounts/registration.sql);
+   generated sqlc code stays private to the adapter.
+5. **Deliver:** [`internal/adapters/mail/factory.go`](internal/adapters/mail/factory.go)
+   selects Mailpit or Resend. Delivery happens only after the database
+   transaction commits.
+6. **Respond:** the handler returns the documented `202` response with
+   `Cache-Control: no-store` and no session cookie. Verification is a separate
+   operation: follow
+   [`internal/httpapi/accountsapi/registration_verification.go`](internal/httpapi/accountsapi/registration_verification.go)
+   into
+   [`internal/modules/accounts/registration_verify.go`](internal/modules/accounts/registration_verify.go).
+   Successful verification activates the member and issues a session.
 
-The response travels back through the operation result to the HTTP handler, which returns the documented `202` response. For verification, follow `internal/httpapi/registration_verification.go` into `internal/modules/accounts/registration_verify.go`; it uses the registration store and session dependencies to activate the member and issue a session.
+## Add or Change an API
 
-### Starting Another API
+Work in this order. Keep the contract, behavior, persistence, and tests in step.
 
-Use the existing capability structure as a starting point, not a required file checklist:
+1. **Contract first.** Add or update the path item under
+   [`docs/contracts/paths/`](../../docs/contracts/paths/), its components, and
+   the relevant contract tests. Define required fields, nullable fields,
+   accepted values, status codes, headers, error types, and retry behavior.
+2. **Operation and rules.** Add the operation and domain types under
+   `internal/modules/<capability>/`. Define stable application errors. Declare a
+   port when the operation needs persistence or an external service. Keep HTTP,
+   Gin, pgx, sqlc, and provider types out of this package.
+3. **Persistence or provider adapter.** Add migrations and authored SQL only
+   when required. Run `sqlc generate` and `sqlc vet`. Implement the port under
+   `internal/adapters/` and translate adapter-specific failures there.
+4. **HTTP boundary.** Add a handler under
+   `internal/httpapi/<capability>api/`. Use
+   `httpapi.ReadRequestObject` and its field helpers. Bound input, validate the
+   documented shape, call one operation, and map results and errors to HTTP.
+   Add `httptest` cases for success, validation, and error mapping.
+5. **Bootstrap.** For an endpoint in an existing capability, add the operation
+   to the capability's `Services` type and wire it in
+   `internal/bootstrap/<capability>.go`. For a new capability, create
+   `internal/bootstrap/<capability>.go` and add its prepare/register block to
+   [`internal/bootstrap/capabilities.go`](internal/bootstrap/capabilities.go).
+   `server.go` should stay free of capability-specific wiring.
+6. **Tests.** Add unit tests beside module behavior, HTTP tests beside handlers,
+   and PostgreSQL tests under `tests/integration/<capability>/`. Reuse
+   `tests/internal/integrationtest/` for disposable databases. Add live contract
+   coverage when the operation is externally visible.
+7. **Documentation.** Update this README or the relevant convention when a
+   structural rule changes.
 
-- Put HTTP routing, request parsing, response mapping, and HTTP tests in `internal/httpapi/` when the operation has an HTTP boundary.
-- Put the capability rule and operation in `internal/modules/<capability>/`. Define ports there when the operation needs persistence or an external service; keep unit tests with the behavior.
-- Add a PostgreSQL adapter and authored SQL only when the operation needs database access. Keep database integration tests in `tests/integration/`.
-- Add an adapter only for an actual external boundary, such as email or object storage. Wire dependencies in `internal/bootstrap/`.
+Do not create empty or speculative layers. Small capabilities can stay flat;
+extract subpackages only when they have a coherent responsibility and a clear
+import direction.
 
-Small operations can stay flat. A complex capability such as planning may need more cohesive packages and steps; organize it around its responsibilities and follow [Codebase Design](../../docs/blueprint/codebase-design.md) and the [backend conventions](../../docs/blueprint/conventions/backend.convention.md). Do not create empty or speculative layers.
+## HTTP Rules
 
-## Database Migrations
+- Accept `application/json` request bodies with the shared bounded decoder.
+  Unknown fields are rejected unless the operation explicitly allows them.
+- Return errors as `application/problem+json` with a stable `type`, safe
+  `title`/`detail`, and `Cache-Control: no-store`. Use the shared response
+  helpers in `internal/httpapi/problem.go`.
+- Return field validation failures as `invalid-input` with an `errors` array.
+  Each entry identifies a JSON Pointer, a stable code (`required`, `invalid`,
+  `tooLong`, `weakPassword`), and displayable feedback.
+- Never expose SQL, provider, internal error details, secrets, or stack traces.
+  Log the internal failure once; return the generic problem response.
+- Protected operations use the shared bearer authorization middleware and
+  recheck current eligibility in the owning operation.
+- Browser mutations that use the refresh cookie require the configured
+  `WEB_ORIGIN`. Keep CORS, credential, and refresh-cookie scope changes in the
+  shared HTTP layer.
+- Map application errors to documented status codes at the HTTP boundary. Keep
+  stable application errors in the owning module.
 
-Use PostgreSQL 18 and Goose. Set `DATABASE_URL` for the target database; confirm the target before applying migrations to a shared database. Goose uses `GOOSE_DBSTRING`:
+## Database and SQL
+
+Use PostgreSQL 18 and Goose. Set `DATABASE_URL` for the target database and
+confirm the target before applying migrations to a shared database. Goose uses
+`GOOSE_DBSTRING`:
 
 ```powershell
 if (-not $env:DATABASE_URL) { throw 'Set DATABASE_URL first.' }
@@ -54,44 +217,74 @@ goose -env none -dir db/migrations up
 goose -env none -dir db/migrations status
 ```
 
-In Bash or Zsh, set `DATABASE_URL` in the current shell and run:
+In Bash or Zsh:
 
 ```sh
 GOOSE_DRIVER=postgres GOOSE_DBSTRING="$DATABASE_URL" goose -env none -dir db/migrations up
 GOOSE_DRIVER=postgres GOOSE_DBSTRING="$DATABASE_URL" goose -env none -dir db/migrations status
 ```
 
-Use `goose -env none -dir db/migrations validate` to validate migration files without connecting. When changing authored SQL or migrations, run `sqlc generate` and `sqlc vet`. Generated sqlc files are not authored by hand.
+Validate migration files without connecting:
 
-## Deploy
+```sh
+goose -env none -dir db/migrations validate
+```
 
-For Render, set the service root to `apps/backend`, build with `go build -o server ./cmd/server`, start with `./server`, and use `/health` as the health check path. See [Render Web Services](https://render.com/docs/web-services#port-binding).
+When changing authored SQL or migrations, run `sqlc generate` and `sqlc vet`.
+Generated sqlc files are not authored by hand. Keep query ownership with its
+capability and keep generated code private to the adapter.
+
+## Tests
+
+| Layer                  | Location                                   | Purpose                                                                 |
+| ---------------------- | ------------------------------------------ | ----------------------------------------------------------------------- |
+| Go unit/application    | Beside the owning module or package         | Rules, workflows, and operation behavior with controlled dependencies.  |
+| Go HTTP contract       | `internal/httpapi/<capability>api/`         | Router wiring, decoding, validation, response shape, and error mapping. |
+| PostgreSQL integration | `tests/integration/<capability>/`           | Real migrations, transactions, constraints, and concurrency.            |
+| Live OpenAPI contract  | `docs/contracts/tests/contract/<capability>/` | Running HTTP responses against the published contract.                 |
+| Browser/manual         | `apps/web/tests/e2e/` and documented procedures | Acceptance journeys, accessibility, and paired behavior.               |
+
+Database tests use an explicit `integration` build tag so ordinary
+`go test ./...` runs without Docker. Live contract tests use
+`integration` and `livecontract`. Keep test fixtures package-local; share
+database lifecycle helpers only through `tests/internal/`.
 
 ## Checks
+
+Run the checks that cover the change. The CI-equivalent backend commands are:
 
 ```sh
 gofmt -l ./cmd ./internal ./tests
 goimports -l ./cmd ./internal ./tests
-golangci-lint run --build-tags integration ./...
 go vet -tags integration ./...
+golangci-lint run --build-tags integration ./...
 go test -race ./...
 govulncheck ./...
+go test -tags integration -count=1 -v ./tests/integration/...
 ```
 
-Format commands should print no filenames. The race test requires CGO and a compatible C compiler. `go test ./...` runs the default suite without Docker. Run `go mod tidy` after changing dependencies.
+Format commands should print no filenames. The race test requires CGO and a
+compatible C compiler. Run `go mod tidy` after changing dependencies.
 
-### PostgreSQL Integration Tests
+### Live Contracts
 
-Start Docker with Linux containers. Testcontainers creates disposable PostgreSQL 18, applies migrations, runs the database integration tests, and removes its resources afterward.
+Start Docker with Linux containers and install the locked contract tools:
 
 ```sh
-go test -tags integration -count=1 ./tests/integration/...
+cd ../../docs/contracts
+npm ci
+go -C ../../apps/backend test -tags integration,livecontract -count=1 -v ./tests/integration/... -run '^TestLiveContracts$'
 ```
 
-## Code Ownership
+Validate and lint the published OpenAPI description:
 
-- `cmd/` contains process entry points; `internal/bootstrap/` composes them.
-- `internal/config/` loads settings; `internal/httpapi/` owns HTTP routes and wire handling; `internal/modules/` owns capability operations.
-- `internal/adapters/` implements external and persistence ports.
-- `internal/dataimport/` and importer adapters serve planning-data operations, separately from the HTTP server.
-- `db/migrations/` holds the shared migration history. Keep authored queries under `db/queries/` and generated sqlc code private to its adapter.
+```sh
+npm run openapi:validate
+npm run openapi:lint
+```
+
+## Deploy
+
+For Render, set the service root to `apps/backend`, build with
+`go build -o server ./cmd/server`, start with `./server`, and use `/health` as
+the health check path. See [Render Web Services](https://render.com/docs/web-services#port-binding).
