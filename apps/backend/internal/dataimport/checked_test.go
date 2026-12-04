@@ -199,3 +199,127 @@ func TestLoadCheckedReturnsLabelErrorWithEmptyRelease(t *testing.T) {
 		t.Fatalf("expected an empty release, got %+v", got)
 	}
 }
+
+// withListSizes gives p001 the requested number of images, sources and
+// priced options, each valid on its own, and reviews every option so
+// that only a list bound can reject the release.
+func withListSizes(r *Checked, images, sources, options int) {
+	p := &r.Places[0]
+	p.Images = make([]Image, images)
+	for i := range p.Images {
+		// Publication later skips the unsupported licenses; the bound
+		// still counts them.
+		license := "CC BY-SA 4.0"
+		if i%2 == 1 {
+			license = "All rights reserved"
+		}
+		p.Images[i] = Image{File: fmt.Sprintf("images/bound-%02d.jpg", i), Page: "https://commons.wikimedia.org/x", Author: "Test", License: license}
+	}
+	p.Sources = make([]Source, sources)
+	for i := range p.Sources {
+		p.Sources[i] = Source{URL: fmt.Sprintf("https://example.org/%d", i), Covers: []string{"hours"}}
+	}
+	option, review := r.Options[0], r.Prices.Options[0]
+	r.Options, r.Prices.Options = r.Options[:1], r.Prices.Options[:1]
+	for i := 1; i < options; i++ {
+		o := option
+		o.ID = fmt.Sprintf("%s-b%03d", p.ID, i)
+		x := review
+		x.ItemID, x.Effect, x.Evidence.SourceID = o.ID, "add_on", o.ID
+		r.Options, r.Prices.Options = append(r.Options, o), append(r.Prices.Options, x)
+	}
+}
+
+// periods returns n non-overlapping one-hour periods within one day.
+func periods(n int) [][]string {
+	out := make([][]string, n)
+	for i := range out {
+		out[i] = []string{fmt.Sprintf("%02d:00", 2*i), fmt.Sprintf("%02d:00", 2*i+1)}
+	}
+	return out
+}
+
+func TestCheckedRejectsPlaceOverListBound(t *testing.T) {
+	for _, tt := range []struct {
+		name                     string
+		images, sources, options int
+		list                     string
+	}{
+		{"at every bound", 20, 20, 200, ""},
+		{"21 images", 21, 20, 200, "images"},
+		{"21 sources", 20, 21, 200, "sources"},
+		{"201 priced options", 20, 20, 201, "priced options"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := loadFixture(t)
+			withListSizes(&r, tt.images, tt.sources, tt.options)
+			err := r.validate()
+			if tt.list == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want := fmt.Sprintf("place %q has more than", r.Places[0].ID)
+			if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), tt.list) {
+				t.Fatalf("expected an error naming %s and %s, got %v", r.Places[0].ID, tt.list, err)
+			}
+		})
+	}
+}
+
+func TestCheckedCountsPricedOptionsPerPlace(t *testing.T) {
+	r := loadFixture(t)
+	label := r.Places[0].CategoryVI
+	withPlaces(t, &r, label, label)
+	withListSizes(&r, 1, 1, 200)
+	o, x := r.Options[1], r.Prices.Options[1]
+	o.ID, o.PlaceID = "x002-m1", "x002"
+	x.ItemID, x.Evidence.SourceID = o.ID, o.ID
+	r.Options, r.Prices.Options = append(r.Options, o), append(r.Prices.Options, x)
+	if err := r.validate(); err != nil {
+		t.Fatalf("201 options across two places must pass: %v", err)
+	}
+}
+
+func TestCheckedBoundsOpeningPeriodsPerWeekday(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		hours   func() map[string][][]string
+		weekday string
+	}{
+		{"8 on one weekday", func() map[string][][]string { return week(periods(1), "wed", periods(8)) }, ""},
+		{"8 on every weekday", func() map[string][][]string { return week(periods(8), "", nil) }, ""},
+		{"9 on one weekday", func() map[string][][]string { return week(periods(1), "wed", periods(9)) }, "wed"},
+		{"9 on Sunday", func() map[string][][]string { return week(periods(8), "sun", periods(9)) }, "sun"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := loadFixture(t)
+			r.Places[0].Hours = tt.hours()
+			err := r.validate()
+			if tt.weekday == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%q", r.Places[0].ID)) ||
+				!strings.Contains(err.Error(), "opening periods") || !strings.Contains(err.Error(), tt.weekday) {
+				t.Fatalf("expected an error naming %s and %s, got %v", r.Places[0].ID, tt.weekday, err)
+			}
+		})
+	}
+}
+
+// week gives every weekday the base periods and, when day is set, gives
+// that weekday its own periods instead.
+func week(base [][]string, day string, own [][]string) map[string][][]string {
+	hours := map[string][][]string{}
+	for _, d := range []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"} {
+		hours[d] = base
+		if d == day {
+			hours[d] = own
+		}
+	}
+	return hours
+}

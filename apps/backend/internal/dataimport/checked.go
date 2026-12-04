@@ -13,6 +13,16 @@ var versionPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*-r[1-9][0-9]*$
 var imagePath = regexp.MustCompile(`^images/[a-zA-Z0-9][a-zA-Z0-9_.-]*\.(jpg|jpeg|png|webp)$`)
 var placeCode = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
+// List bounds of the public place details contract.
+const (
+	maxPlaceImages    = 20
+	maxPlaceSources   = 20
+	maxPlaceOptions   = 200
+	maxWeekdayPeriods = 8
+)
+
+var weekdayNames = [...]string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
+
 func LoadChecked(root, version, pricePath, holidayPath string) (Checked, error) {
 	r := Checked{Version: version}
 	if !versionPattern.MatchString(version) {
@@ -60,6 +70,12 @@ func (r *Checked) validate() error {
 			return fmt.Errorf("type code %q has more than one Vietnamese label: %q and %q", p.Category, first, second)
 		}
 		labels[p.Category] = p.CategoryVI
+		if len(p.Images) > maxPlaceImages {
+			return fmt.Errorf("place %q has more than %d images", p.ID, maxPlaceImages)
+		}
+		if len(p.Sources) > maxPlaceSources {
+			return fmt.Errorf("place %q has more than %d sources", p.ID, maxPlaceSources)
+		}
 		for _, source := range p.Sources {
 			if !webURL(source.URL) || len(source.Covers) == 0 {
 				return fmt.Errorf("invalid source for %s", p.ID)
@@ -82,16 +98,26 @@ func (r *Checked) validate() error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", p.ID, err)
 		}
+		var perWeekday [len(weekdayNames)]int
+		for _, o := range opening {
+			if perWeekday[o.Weekday-1]++; perWeekday[o.Weekday-1] > maxWeekdayPeriods {
+				return fmt.Errorf("place %q has more than %d opening periods on %s", p.ID, maxWeekdayPeriods, weekdayNames[o.Weekday-1])
+			}
+		}
 		r.Opening[p.ID] = opening
 		places[p.ID] = p
 	}
 	options := make(map[string]Option, len(r.Options))
+	perPlace := map[string]int{}
 	for _, o := range r.Options {
 		if places[o.PlaceID].ID == "" || options[o.ID].ID != "" || !nonblank(o.ID, o.Name) || o.Price == nil || *o.Price < 0 ||
 			(o.Kind != "ticket" && o.Kind != "food" && o.Kind != "drink" && o.Kind != "service") {
 			return fmt.Errorf("invalid or duplicate option %q", o.ID)
 		}
 		options[o.ID] = o
+		if perPlace[o.PlaceID]++; perPlace[o.PlaceID] > maxPlaceOptions {
+			return fmt.Errorf("place %q has more than %d priced options", o.PlaceID, maxPlaceOptions)
+		}
 	}
 	if err := r.validateReviews(places, options); err != nil {
 		return err
