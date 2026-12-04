@@ -6,7 +6,12 @@ export const fieldErrorSchema = z.object({
   message: z.string(),
 });
 
-export const problemDetailsSchema = z.object({
+/**
+ * RFC 9457 problem. Extension members that an operation adds, such as the
+ * search problem's `invalidParameters`, are preserved for the owning feature
+ * to decode.
+ */
+export const problemDetailsSchema = z.looseObject({
   type: z.string(),
   title: z.string(),
   status: z.number().int(),
