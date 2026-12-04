@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -310,5 +310,86 @@ describe("Account interests", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("architecture")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
+  });
+
+  it("keeps edits made while a save is in flight", async () => {
+    let releaseSave!: () => void;
+    const saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    let requestSeen!: () => void;
+    const seen = new Promise<void>((resolve) => {
+      requestSeen = resolve;
+    });
+    server.use(
+      http.get(`${BASE_URL}/accounts/me/interests`, () =>
+        HttpResponse.json({ interestTags: ["architecture"] }),
+      ),
+      http.put(`${BASE_URL}/accounts/me/interests`, async () => {
+        requestSeen();
+        await saveGate;
+        return HttpResponse.json({
+          interestTags: ["architecture", "street food"],
+        });
+      }),
+    );
+    const { user } = renderAccount();
+
+    await user.click(await screen.findByRole("tab", { name: "Sở thích" }));
+    expect(await screen.findByText("architecture")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Thêm sở thích/), "street food");
+    await user.click(screen.getByRole("button", { name: "Thêm" }));
+    await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await seen;
+    await user.type(screen.getByLabelText(/Thêm sở thích/), "coffee");
+    await user.click(screen.getByRole("button", { name: "Thêm" }));
+    expect(screen.getByText("coffee")).toBeInTheDocument();
+
+    releaseSave();
+    await waitFor(() => {
+      expect(screen.queryByText(/Đã lưu sở thích/)).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("street food")).toBeInTheDocument();
+    expect(screen.getByText("coffee")).toBeInTheDocument();
+    expect(screen.getByText(/Bạn có thay đổi chưa lưu/)).toBeInTheDocument();
+  });
+
+  it("preserves the draft when a save is rejected for access", async () => {
+    server.use(
+      http.get(`${BASE_URL}/accounts/me/interests`, () =>
+        HttpResponse.json({ interestTags: ["architecture"] }),
+      ),
+      http.put(`${BASE_URL}/accounts/me/interests`, () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:access-denied",
+            title: "Account is not eligible for this operation",
+            status: 403,
+            detail: "Your account cannot perform this action.",
+          },
+          {
+            status: 403,
+            headers: { "Content-Type": "application/problem+json" },
+          },
+        ),
+      ),
+    );
+    const { user } = renderAccount();
+
+    await user.click(await screen.findByRole("tab", { name: "Sở thích" }));
+    expect(await screen.findByText("architecture")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Thêm sở thích/), "food");
+    await user.click(screen.getByRole("button", { name: "Thêm" }));
+    await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    expect(
+      await screen.findByText(/không thể xem hoặc chỉnh sửa sở thích/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("architecture")).toBeInTheDocument();
+    expect(screen.getByText("food")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Thử lại" }),
+    ).not.toBeInTheDocument();
   });
 });

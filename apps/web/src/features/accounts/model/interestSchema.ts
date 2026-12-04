@@ -3,15 +3,14 @@ import { z } from "zod";
 export const MAX_INTEREST_TAGS = 20;
 export const MAX_INTEREST_TAG_LENGTH = 64;
 
-export const interestTagSchema = z
+const storedInterestTagSchema = z
   .string()
-  .trim()
   .min(1)
   .max(MAX_INTEREST_TAG_LENGTH)
   .regex(/\S/);
 
 export const interestTagsSchema = z
-  .array(interestTagSchema)
+  .array(storedInterestTagSchema)
   .max(MAX_INTEREST_TAGS)
   .refine((tags) => new Set(tags).size === tags.length, {
     message: "Interest tags must be unique.",

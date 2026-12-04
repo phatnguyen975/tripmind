@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, type HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import {
@@ -42,22 +42,18 @@ export function InterestsPanel({ accountId, httpClient }: InterestsPanelProps) {
   const [saved, setSaved] = useState(false);
   const tagInputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
+  const draftRef = useRef<string[] | null>(null);
+
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
 
   const savedTags = interestsQuery.data?.interestTags ?? [];
   const tags = draft ?? savedTags;
   const dirty = draft !== null && !areInterestTagsEqual(draft, savedTags);
   const limitReached = tags.length >= MAX_INTEREST_TAGS;
 
-  const saveMutation = useReplaceMyInterestsMutation(
-    httpClient,
-    accountId,
-    () => {
-      setDraft(null);
-      setSaveError(null);
-      setRetrySave(false);
-      setSaved(true);
-    },
-  );
+  const saveMutation = useReplaceMyInterestsMutation(httpClient, accountId);
 
   const clearStatus = () => {
     setTagError(null);
@@ -92,13 +88,22 @@ export function InterestsPanel({ accountId, httpClient }: InterestsPanelProps) {
 
   const handleSave = async () => {
     if (!dirty || submittingRef.current) return;
+    const submitted = tags;
     submittingRef.current = true;
     setTagError(null);
     setSaveError(null);
     setRetrySave(false);
     setSaved(false);
     try {
-      await saveMutation.mutateAsync(tags);
+      await saveMutation.mutateAsync(submitted);
+      const latestDraft = draftRef.current;
+      if (
+        latestDraft !== null &&
+        areInterestTagsEqual(latestDraft, submitted)
+      ) {
+        setDraft(null);
+        setSaved(true);
+      }
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 401 || error.status === 403) {

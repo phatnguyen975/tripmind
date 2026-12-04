@@ -44,6 +44,15 @@ describe("interest contract schemas", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("preserves stored tag whitespace and only rejects exact duplicates", () => {
+    expect(interestTagsSchema.parse([" architecture "])).toEqual([
+      " architecture ",
+    ]);
+    expect(
+      interestTagsSchema.safeParse(["architecture", " architecture "]).success,
+    ).toBe(true);
+  });
 });
 
 describe("addInterestTag", () => {
