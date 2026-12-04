@@ -7,6 +7,7 @@ const sampleAccount = {
   id: "94de09ab-2aa6-470e-a95b-b085983c7ff2",
   role: "member",
   displayName: "Linh",
+  email: "linh@example.test",
   avatarUrl: null,
 };
 
@@ -94,7 +95,8 @@ test("signs in, restores session on reload, and signs out cleanly", async ({
     page.getByRole("heading", { level: 1, name: "Tài khoản" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await page.getByRole("button", { name: /Menu tài khoản/ }).click();
+  await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Đăng nhập" }),
   ).toBeVisible();
@@ -167,7 +169,8 @@ test("handles denied sign-in and propagates cross-tab sign-out", async ({
     tab2.getByRole("heading", { level: 1, name: "Tài khoản" }),
   ).toBeVisible();
 
-  await tab1.getByRole("button", { name: "Đăng xuất" }).click();
+  await tab1.getByRole("button", { name: /Menu tài khoản/ }).click();
+  await tab1.getByRole("menuitem", { name: "Đăng xuất" }).click();
   await expect(
     tab1.getByRole("heading", { level: 1, name: "Đăng nhập" }),
   ).toBeVisible();

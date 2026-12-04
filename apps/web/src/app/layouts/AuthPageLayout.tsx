@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { useLocale } from "@/shared/i18n";
 import { Panel } from "@/shared/ui";
 
@@ -17,6 +18,12 @@ export function AuthPageLayout({
   children,
 }: AuthPageLayoutProps) {
   const { t } = useLocale();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const location = useLocation();
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [location.pathname]);
 
   return (
     <div className="mx-auto grid w-full max-w-[76rem] items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12">
@@ -44,6 +51,7 @@ export function AuthPageLayout({
         className="w-full max-w-[34rem] border-[var(--line)] p-5 sm:p-8"
       >
         <h1
+          ref={headingRef}
           id="screen-title"
           tabIndex={-1}
           className="text-2xl leading-snug font-bold tracking-tight text-[var(--text)]"

@@ -19,6 +19,8 @@ export const enMessages: Record<MessageKey, string> = {
   "common.requiredField": "Required",
   "common.restoringSession": "Restoring your session…",
   "common.account": "Account",
+  "common.accountMenu": "Account menu",
+  "common.navigation": "Navigation",
   "common.signOut": "Sign out",
   "auth.eyebrow": "Ready for your journey",
   "auth.welcomeTitle": "Good trips start with a good plan.",

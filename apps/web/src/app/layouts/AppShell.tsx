@@ -1,4 +1,4 @@
-import { ChevronDown, Contrast, Globe, LogOut, User } from "lucide-react";
+import { Contrast, Globe, LogOut, User } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useMemo } from "react";
 import { Link, Outlet, useNavigate } from "react-router";
@@ -76,6 +76,9 @@ export function AppShell({ onSignOut }: AppShellProps) {
     }
   };
 
+  const accountInitial =
+    account?.displayName.trim().charAt(0).toUpperCase() || "T";
+
   return (
     <>
       <SkipLink href="#main" label={t("common.skipToContent")} />
@@ -117,13 +120,24 @@ export function AppShell({ onSignOut }: AppShellProps) {
                 <DropdownMenu.Trigger asChild>
                   <button
                     type="button"
-                    className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--line)]/60 bg-[var(--surface)] px-3 py-2 text-sm font-semibold text-[var(--text)] hover:bg-[var(--soft)]"
+                    aria-label={`${t("common.accountMenu")} · ${account.displayName}`}
+                    className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-[var(--text)] hover:bg-[var(--soft)]"
                   >
-                    <User size={18} aria-hidden="true" />
-                    <span className="max-w-[9rem] truncate">
-                      {account.displayName}
-                    </span>
-                    <ChevronDown size={16} aria-hidden="true" />
+                    {account.avatarUrl ? (
+                      <img
+                        src={account.avatarUrl}
+                        alt=""
+                        aria-hidden="true"
+                        className="h-9 w-9 rounded-full border border-[var(--line)] object-cover"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--route)] text-xs font-bold text-[var(--on-route)]"
+                      >
+                        {accountInitial}
+                      </span>
+                    )}
                   </button>
                 </DropdownMenu.Trigger>
 
@@ -131,17 +145,41 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   <DropdownMenu.Content
                     align="end"
                     sideOffset={6}
-                    className="z-50 min-w-[11rem] rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--text)] shadow-[var(--overlay-shadow)]"
+                    className="z-50 w-60 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--text)] shadow-[var(--overlay-shadow)]"
                   >
-                    <DropdownMenu.Item asChild>
-                      <Link
-                        to="/account"
-                        className="flex min-h-[44px] items-center gap-2 rounded-[0.35rem] px-3 py-2 text-sm font-medium text-[var(--text)] no-underline outline-none data-[highlighted]:bg-[var(--soft)]"
-                      >
-                        <User size={16} aria-hidden="true" />
-                        <span>{t("common.account")}</span>
-                      </Link>
-                    </DropdownMenu.Item>
+                    <div className="px-3 py-2">
+                      <p className="truncate text-sm font-semibold text-[var(--text)]">
+                        {account.displayName}
+                      </p>
+                      {account.email ? (
+                        <p
+                          className="mt-0.5 overflow-hidden text-xs whitespace-nowrap text-[var(--muted)]"
+                          style={{ textOverflow: '"..."' }}
+                        >
+                          {account.email}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <DropdownMenu.Separator className="my-1 h-px bg-[var(--line)]/60" />
+
+                    <DropdownMenu.Group>
+                      <DropdownMenu.Label className="px-3 py-1 text-xs font-medium text-[var(--muted)]">
+                        {t("common.navigation")}
+                      </DropdownMenu.Label>
+                      <DropdownMenu.Item asChild>
+                        <Link
+                          to="/account"
+                          className="flex min-h-[44px] items-center gap-2 rounded-[0.35rem] px-3 py-2 text-sm font-medium text-[var(--text)] no-underline outline-none data-[highlighted]:bg-[var(--soft)]"
+                        >
+                          <User size={16} aria-hidden="true" />
+                          <span>{t("common.account")}</span>
+                        </Link>
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Group>
+
+                    <DropdownMenu.Separator className="my-1 h-px bg-[var(--line)]/60" />
+
                     <DropdownMenu.Item
                       onSelect={() => {
                         void handleSignOut();

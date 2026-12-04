@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -61,6 +62,7 @@ describe("App shell and session restoration", () => {
             id: "94de09ab-2aa6-470e-a95b-b085983c7ff2",
             role: "member",
             displayName: "Linh",
+            email: "linh@example.test",
             avatarUrl: null,
           },
         }),
@@ -75,5 +77,50 @@ describe("App shell and session restoration", () => {
       ).toBeVisible();
     });
     expect(screen.getAllByText("Linh").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("opens the account menu from the avatar with the profile and navigation", async () => {
+    server.use(
+      http.post(`${BASE_URL}/accounts/session/renewal`, () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "restored-token",
+          expiresIn: 600,
+          account: {
+            id: "94de09ab-2aa6-470e-a95b-b085983c7ff2",
+            role: "member",
+            displayName: "Linh",
+            email: "linh@example.test",
+            avatarUrl: null,
+          },
+        }),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderAppAt("/account");
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { level: 1, name: /Tài khoản/i }),
+      ).toBeVisible();
+    });
+
+    const trigger = screen.getByRole("button", {
+      name: /Menu tài khoản · Linh/i,
+    });
+    expect(trigger).not.toHaveTextContent("Linh");
+
+    await user.click(trigger);
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Linh")).toBeVisible();
+    expect(within(menu).getByText("linh@example.test")).toBeVisible();
+    expect(
+      within(menu).getByRole("menuitem", { name: "Tài khoản" }),
+    ).toHaveAttribute("href", "/account");
+    expect(
+      within(menu).getByRole("menuitem", { name: "Đăng xuất" }),
+    ).toBeVisible();
   });
 });

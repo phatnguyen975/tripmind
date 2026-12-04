@@ -2,7 +2,8 @@ import { createContext, useContext } from "react";
 import type { HttpClient, SessionAccount, SessionPayload } from "@/shared/api";
 
 export type SessionStatus = "restoring" | "authenticated" | "unauthenticated";
-export type SessionNotice = "signedOut" | "sessionExpired" | null;
+export type SessionNotice =
+  "signedOut" | "sessionExpired" | "passwordReset" | null;
 
 export interface SessionContextValue {
   status: SessionStatus;

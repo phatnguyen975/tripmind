@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isCompliantPassword } from "./passwordPolicy";
 
 export const pendingVerificationSchema = z.object({
   outcome: z.literal("verificationRequired"),
@@ -19,19 +20,6 @@ export interface RegistrationValidationMessages {
   emailInvalid: string;
   passwordRequired: string;
   passwordWeak: string;
-}
-
-/**
- * Validates BR-002 password acceptance rules: 8-128 characters with at least
- * one uppercase letter, lowercase letter, digit, and non-whitespace special character.
- */
-export function isCompliantPassword(value: string): boolean {
-  if (value.length < 8 || value.length > 128) return false;
-  if (!/[A-Z]/.test(value)) return false;
-  if (!/[a-z]/.test(value)) return false;
-  if (!/[0-9]/.test(value)) return false;
-  if (!/[^A-Za-z0-9\s]/.test(value)) return false;
-  return true;
 }
 
 export function createRegistrationSchema(

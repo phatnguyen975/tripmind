@@ -7,6 +7,7 @@ export const sessionAccountSchema = z.object({
   id: z.string(),
   role: accountRoleSchema,
   displayName: z.string(),
+  email: z.string().email().optional(),
   avatarUrl: z.string().nullable(),
 });
 
