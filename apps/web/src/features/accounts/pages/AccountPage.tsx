@@ -3,6 +3,7 @@ import type { HttpClient, SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel, Spinner, StatusChip } from "@/shared/ui";
 import { useSignOutMutation } from "../api/accountsApi";
+import { InterestsPanel } from "../components/InterestsPanel";
 import { getAccountMessages } from "../locales/messages";
 
 export interface AccountPageProps {
@@ -11,7 +12,7 @@ export interface AccountPageProps {
   onSignedOut: () => void;
 }
 
-type AccountTabId = "account";
+type AccountTabId = "account" | "interests";
 
 export function AccountPage({
   account,
@@ -29,9 +30,13 @@ export function AccountPage({
 
   const signOutMutation = useSignOutMutation(httpClient, onSignedOut);
 
-  const tabs: readonly { id: AccountTabId; label: string }[] = [
-    { id: "account", label: msg.accountInfoTab },
-  ];
+  const tabs: readonly { id: AccountTabId; label: string }[] =
+    account.role === "member"
+      ? [
+          { id: "account", label: msg.accountInfoTab },
+          { id: "interests", label: msg.interestsTab },
+        ]
+      : [{ id: "account", label: msg.accountInfoTab }];
 
   const handleTabKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -109,6 +114,7 @@ export function AccountPage({
           role="tabpanel"
           id="panel-account"
           aria-labelledby="tab-account"
+          hidden={activeTab !== "account"}
           className="space-y-6"
         >
           <div className="flex flex-wrap items-center gap-4">
@@ -168,6 +174,17 @@ export function AccountPage({
             </Button>
           </div>
         </Panel>
+
+        {account.role === "member" ? (
+          <Panel
+            role="tabpanel"
+            id="panel-interests"
+            aria-labelledby="tab-interests"
+            hidden={activeTab !== "interests"}
+          >
+            <InterestsPanel accountId={account.id} httpClient={httpClient} />
+          </Panel>
+        ) : null}
       </div>
     </section>
   );
