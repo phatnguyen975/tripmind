@@ -7,8 +7,10 @@ import (
 	"encoding/base64"
 	"flag"
 	"net/http/httptest"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -30,13 +32,16 @@ func TestLiveContracts(t *testing.T) {
 	hash := "$argon2id$v=19$m=19456,t=2,p=1$" + encoding.EncodeToString(salt) + "$" +
 		encoding.EncodeToString(argon2.IDKey([]byte("contract-fixture"), salt, 2, 19456, 1, 32))
 	if _, err := db.ExecContext(ctx, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at)
-		VALUES (gen_random_uuid(), 'contract-member@example.test', 'Contract Member', 'member', 'active', $1, now())`, hash); err != nil {
+		VALUES (gen_random_uuid(), 'contract-member@example.test', 'Contract Member', 'member', 'active', $1, now()),
+		       (gen_random_uuid(), 'recovery-member@example.test', 'Recovery Member', 'member', 'active', $1, now())`, hash); err != nil {
 		t.Fatalf("prepare synthetic contract fixture: %v", err)
 	}
 	codeFile := filepath.Join(t.TempDir(), "registration-code")
+	recoveryFile := filepath.Join(t.TempDir(), "password-recovery-email")
 	mail := newLiveContractSMTP(t, codeFile)
+	mail.CaptureRecoveryAt(recoveryFile)
 	if !*runPostman {
-		mail.RejectNext()
+		mail.RejectRecipient("contract-registration@example.test")
 	}
 
 	var signingKey [32]byte
@@ -97,12 +102,16 @@ func TestLiveContracts(t *testing.T) {
 	}
 	contracts := exec.CommandContext(ctx, npm, args...)
 	contracts.Dir = "../../../../../docs/contracts"
-	contracts.Env = append(contracts.Environ(), "API_BASE_URL="+baseURL, "PASSWORD_SESSION_API_URL="+sessionServer.URL, "REGISTRATION_CODE_FILE="+codeFile)
+	contracts.Env = append(contracts.Environ(), "API_BASE_URL="+baseURL, "PASSWORD_SESSION_API_URL="+sessionServer.URL,
+		"REGISTRATION_CODE_FILE="+codeFile, "PASSWORD_RECOVERY_EMAIL_FILE="+recoveryFile)
 	output, err := contracts.CombinedOutput()
 	if err != nil {
 		t.Fatalf("live contracts: %v\n%s", err, output)
 	}
 	t.Log(strings.TrimSpace(string(output)))
+	if !*runPostman {
+		assertLivePasswordRecoveryLink(t, recoveryFile)
+	}
 	if !*runPostman {
 		assertRegistrationJourneyPersistence(t, ctx, db)
 	}
@@ -116,4 +125,16 @@ func TestLiveContracts(t *testing.T) {
 	boundaryServer := httptest.NewServer(boundaryHandler)
 	defer boundaryServer.Close()
 	runRegistrationHTTPBoundaries(t, ctx, db, boundaryServer.URL, codeFile, referenceKey[:])
+}
+
+func assertLivePasswordRecoveryLink(t *testing.T, path string) {
+	t.Helper()
+	message, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("capture password recovery email: %v", err)
+	}
+	link := regexp.MustCompile(`http://127\.0\.0\.1:5173/reset-password\?token=([A-Za-z0-9_-]{43})`)
+	if !link.Match(message) {
+		t.Fatalf("recovery email did not contain the expected web reset route: %s", message)
+	}
 }

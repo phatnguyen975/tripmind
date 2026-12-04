@@ -35,6 +35,30 @@ func TestResendSendsActivation(t *testing.T) {
 	}
 }
 
+func TestResendSendsPasswordRecoveryLink(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var message struct {
+			To      []string `json:"to"`
+			Subject string   `json:"subject"`
+			Text    string   `json:"text"`
+		}
+		if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&message) != nil ||
+			len(message.To) != 1 || message.To[0] != "member@example.test" ||
+			message.Subject != "Reset your TripMind password" ||
+			!strings.Contains(message.Text, "https://tripmind.example/reset-password?token=synthetic-token") {
+			t.Errorf("unexpected recovery message: %#v", message)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":"synthetic-id"}`))
+	}))
+	defer server.Close()
+	sender := Resend{Client: server.Client(), Endpoint: server.URL, APIKey: "synthetic-key", From: "sender@example.test"}
+	if err := sender.SendPasswordRecovery(t.Context(), "member@example.test", "https://tripmind.example/reset-password?token=synthetic-token"); err != nil {
+		t.Fatal("provider acceptance was not acknowledged")
+	}
+}
+
 func TestResendHandlesFailuresWithoutDisclosingDetails(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

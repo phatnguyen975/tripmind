@@ -7,11 +7,13 @@ import "github.com/gin-gonic/gin"
 
 // Services supplies the account operations exposed by this package.
 type Services struct {
-	SignIn       PasswordSigner
-	Refresh      RefreshSessionService
-	Registration RegistrationStarter
-	Resend       RegistrationResender
-	Verification RegistrationVerifier
+	SignIn             PasswordSigner
+	Refresh            RefreshSessionService
+	Registration       RegistrationStarter
+	Resend             RegistrationResender
+	Verification       RegistrationVerifier
+	Recovery           PasswordRecoveryRequester
+	RecoveryCompletion PasswordRecoveryCompleter
 }
 
 // RegisterRoutes composes every account endpoint on the shared router.
@@ -21,4 +23,6 @@ func RegisterRoutes(router *gin.Engine, origin string, services Services) {
 	registerRegistration(router, services.Registration)
 	registerRegistrationResend(router, services.Resend)
 	registerRegistrationVerification(router, origin, services.Verification)
+	registerPasswordRecoveryRequest(router, services.Recovery)
+	registerPasswordRecoveryCompletion(router, services.RecoveryCompletion)
 }
