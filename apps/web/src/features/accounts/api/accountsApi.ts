@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { HttpClient, SessionPayload } from "@/shared/api";
 import {
   googleAttemptSchema,
@@ -8,6 +8,10 @@ import {
   type GoogleContactEmailResponse,
   type GoogleSessionResponse,
 } from "../model/googleSchema";
+import {
+  myInterestsResponseSchema,
+  type MyInterests,
+} from "../model/interestSchema";
 import {
   passwordRecoveryAcknowledgementSchema,
   type PasswordRecoveryAcknowledgement,
@@ -58,6 +62,56 @@ export function useSignOutMutation(
   return useMutation({
     mutationFn: () => signOutSession(httpClient),
     onSettled,
+  });
+}
+
+export function myInterestsQueryKey(accountId: string) {
+  return ["accounts", accountId, "interests"] as const;
+}
+
+export async function getMyInterests(
+  httpClient: HttpClient,
+  signal?: AbortSignal,
+): Promise<MyInterests> {
+  const response = await httpClient.request<unknown>("/accounts/me/interests", {
+    auth: true,
+    signal,
+  });
+  return myInterestsResponseSchema.parse(response);
+}
+
+export async function replaceMyInterests(
+  httpClient: HttpClient,
+  interestTags: readonly string[],
+): Promise<MyInterests> {
+  const response = await httpClient.request<unknown>("/accounts/me/interests", {
+    method: "PUT",
+    auth: true,
+    body: { interestTags },
+  });
+  return myInterestsResponseSchema.parse(response);
+}
+
+export function useMyInterestsQuery(httpClient: HttpClient, accountId: string) {
+  return useQuery({
+    queryKey: myInterestsQueryKey(accountId),
+    queryFn: ({ signal }) => getMyInterests(httpClient, signal),
+  });
+}
+
+export function useReplaceMyInterestsMutation(
+  httpClient: HttpClient,
+  accountId: string,
+  onSuccess?: (payload: MyInterests) => void,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (interestTags: readonly string[]) =>
+      replaceMyInterests(httpClient, interestTags),
+    onSuccess: (payload) => {
+      queryClient.setQueryData(myInterestsQueryKey(accountId), payload);
+      onSuccess?.(payload);
+    },
   });
 }
 
