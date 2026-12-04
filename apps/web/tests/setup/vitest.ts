@@ -19,6 +19,19 @@ beforeAll(() => {
       }),
     });
   }
+  if (typeof window !== "undefined") {
+    // jsdom lacks the pointer and layout APIs that Radix popper layers use.
+    const proto = window.HTMLElement.prototype;
+    proto.hasPointerCapture ??= () => false;
+    proto.setPointerCapture ??= () => {};
+    proto.releasePointerCapture ??= () => {};
+    proto.scrollIntoView ??= () => {};
+    window.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
   server.listen({ onUnhandledFrame: "error" });
 });
 afterEach(() => {

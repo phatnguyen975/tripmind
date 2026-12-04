@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { ApiError, type HttpClient } from "@/shared/api";
 import type { SupportedLocale } from "@/shared/i18n";
@@ -159,6 +159,7 @@ export const PLACE_PAGE_SIZE = 20;
 
 export const placesQueryKeys = {
   all: ["places"] as const,
+  filterOptions: ["places", "filter-options"] as const,
   search: (query: DiscoveryQuery, lang: SupportedLocale) =>
     ["places", "search", lang, query] as const,
 };
@@ -186,5 +187,14 @@ export function usePlaceSearch(
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     staleTime: Infinity,
     gcTime: 0,
+  });
+}
+
+/** Filter values of the active release. */
+export function usePlaceFilterOptions(httpClient: HttpClient) {
+  return useQuery({
+    queryKey: placesQueryKeys.filterOptions,
+    queryFn: ({ signal }) => getPlaceFilterOptions(httpClient, { signal }),
+    staleTime: Infinity,
   });
 }

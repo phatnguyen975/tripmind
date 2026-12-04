@@ -105,3 +105,19 @@ export function toSearchParams(
   if (options.cursor) params.append("cursor", options.cursor);
   return params;
 }
+
+/** Number of selected filter values, not counting the keyword. */
+export function activeFilterCount(query: DiscoveryQuery): number {
+  return (
+    query.types.length +
+    query.districts.length +
+    query.priceLevels.length +
+    (query.weekday ? 1 : 0) +
+    (query.time ? 1 : 0)
+  );
+}
+
+/** The query with every filter removed. The keyword stays. */
+export function withoutFilters(query: DiscoveryQuery): DiscoveryQuery {
+  return { ...EMPTY_DISCOVERY_QUERY, q: query.q };
+}
