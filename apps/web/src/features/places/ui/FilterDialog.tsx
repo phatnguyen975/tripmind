@@ -1,6 +1,6 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import type { SupportedLocale } from "@/shared/i18n";
 import { Button } from "@/shared/ui";
 import { formatMessage, type PlaceMessages } from "../locales/messages";
@@ -15,6 +15,8 @@ import { FilterForm } from "./FilterForm";
 export interface FilterDialogProps {
   query: DiscoveryQuery;
   options: PlaceFilterOptions | undefined;
+  /** Shown in place of the controls while the options are not available. */
+  fallback: ReactNode;
   messages: PlaceMessages;
   locale: SupportedLocale;
   onApply: (next: DiscoveryQuery) => void;
@@ -27,6 +29,7 @@ export interface FilterDialogProps {
 export function FilterDialog({
   query,
   options,
+  fallback,
   messages,
   locale,
   onApply,
@@ -49,7 +52,7 @@ export function FilterDialog({
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Trigger asChild>
-        <Button disabled={!options}>
+        <Button>
           <SlidersHorizontal size={18} aria-hidden="true" />
           <span>
             {count > 0
@@ -95,7 +98,9 @@ export function FilterDialog({
                   commitTimeOn="change"
                   onChange={setDraft}
                 />
-              ) : null}
+              ) : (
+                fallback
+              )}
             </div>
 
             <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--line)]/50 px-4 py-3">

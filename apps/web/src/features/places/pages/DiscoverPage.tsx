@@ -1,10 +1,17 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Spinner, StatusChip, useMediaQuery } from "@/shared/ui";
-import { usePlaceFilterOptions, usePlaceSearch } from "../api/placesApi";
-import { getPlaceMessages } from "../locales/messages";
+import {
+  describePlacesFailure,
+  placesQueryKeys,
+  type PlacesFailureKind,
+  usePlaceFilterOptions,
+  usePlaceSearch,
+} from "../api/placesApi";
+import { getPlaceMessages, type PlaceMessages } from "../locales/messages";
 import {
   activeFilterCount,
   parseDiscoveryQuery,
@@ -19,6 +26,7 @@ import { FilterDialog } from "../ui/FilterDialog";
 import { FilterForm } from "../ui/FilterForm";
 import { KeywordSearch } from "../ui/KeywordSearch";
 import { NoResults } from "../ui/NoResults";
+import { StateNotice } from "../ui/StateNotice";
 import { PlaceCard, PlaceCardSkeletons } from "../ui/PlaceCard";
 import { placeCardId, placeGridClasses } from "../ui/placeGrid";
 
@@ -36,7 +44,9 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
     [searchParams],
   );
   const search = usePlaceSearch(httpClient, query, locale);
-  const filterOptions = usePlaceFilterOptions(httpClient).data;
+  const queryClient = useQueryClient();
+  const optionsQuery = usePlaceFilterOptions(httpClient);
+  const filterOptions = optionsQuery.data;
   const isDesktop = useMediaQuery("(min-width: 900px)");
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -94,6 +104,48 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
     applyQuery(next);
   };
 
+  // Start again: the cursors of the loaded pages belong to an earlier release.
+  const handleStartAgain = () => {
+    resultsHeadingRef.current?.focus();
+    void queryClient.resetQueries({
+      queryKey: placesQueryKeys.search(query, locale),
+      exact: true,
+    });
+  };
+
+  const failure =
+    search.isError && !isFetchingNextPage
+      ? describePlacesFailure(search.error)
+      : null;
+  const firstPageFailure = search.data ? null : failure;
+  const continuationFailure = search.data ? failure : null;
+
+  const announcement = (() => {
+    if (failure) return failureTitle(failure, messages);
+    if (!search.isSuccess || search.isFetching || !pages) return "";
+    const lastPage = pages.at(-1);
+    if (pages.length > 1 && lastPage) {
+      return formatMessage(messages.loadedMore, { n: lastPage.items.length });
+    }
+    return items.length > 0
+      ? formatMessage(messages.resultsUpdated, { n: items.length })
+      : messages.emptyTitle;
+  })();
+
+  const optionsFallback = optionsQuery.isError ? (
+    <StateNotice
+      kind={
+        describePlacesFailure(optionsQuery.error) === "unavailable"
+          ? "unavailable"
+          : "error"
+      }
+      messages={messages}
+      onAction={() => void optionsQuery.refetch()}
+    />
+  ) : (
+    <Spinner label={messages.loading} />
+  );
+
   const hasKeywordOrFilters = query.q !== "" || activeFilterCount(query) > 0;
 
   const handleShowMore = () => {
@@ -118,8 +170,7 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
       </div>
 
       <KeywordSearch
-        key={query.q}
-        initialValue={query.q}
+        value={query.q}
         messages={messages}
         onSearch={handleKeyword}
       />
@@ -144,7 +195,7 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
                 onChange={applyQuery}
               />
             ) : (
-              <Spinner label={messages.loading} />
+              optionsFallback
             )}
           </aside>
         ) : null}
@@ -172,6 +223,7 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
                 <FilterDialog
                   query={query}
                   options={filterOptions}
+                  fallback={optionsFallback}
                   messages={messages}
                   locale={locale}
                   onApply={applyQuery}
@@ -199,6 +251,14 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
               </div>
             ) : null}
 
+            {firstPageFailure ? (
+              <StateNotice
+                kind={firstPageFailure === "stale" ? "error" : firstPageFailure}
+                messages={messages}
+                onAction={() => void search.refetch()}
+              />
+            ) : null}
+
             {search.isSuccess && items.length === 0 ? (
               <NoResults
                 messages={messages}
@@ -219,7 +279,18 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
 
             {items.length > 0 ? (
               <div className="mt-6 flex justify-center">
-                {hasNextPage ? (
+                {continuationFailure ? (
+                  <StateNotice
+                    kind={continuationFailure}
+                    messages={messages}
+                    focusOnMount
+                    onAction={
+                      continuationFailure === "stale"
+                        ? handleStartAgain
+                        : handleShowMore
+                    }
+                  />
+                ) : hasNextPage ? (
                   <Button
                     onClick={handleShowMore}
                     aria-busy={isFetchingNextPage}
@@ -235,6 +306,21 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
           </div>
         </section>
       </div>
+      <div
+        data-testid="place-announcer"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {announcement}
+      </div>
     </div>
   );
+}
+
+function failureTitle(kind: PlacesFailureKind, messages: PlaceMessages) {
+  if (kind === "stale") return messages.staleTitle;
+  if (kind === "unavailable") return messages.unavailableTitle;
+  return messages.errorTitle;
 }

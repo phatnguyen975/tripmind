@@ -198,3 +198,14 @@ export function usePlaceFilterOptions(httpClient: HttpClient) {
     staleTime: Infinity,
   });
 }
+
+export type PlacesFailureKind = "stale" | "unavailable" | "error";
+
+/** Which notice a failed request calls for. Cancellation is not a failure. */
+export function describePlacesFailure(error: unknown): PlacesFailureKind {
+  if (error instanceof PlacesApiError) {
+    if (error.kind === "staleCursor") return "stale";
+    if (error.kind === "unavailable") return "unavailable";
+  }
+  return "error";
+}

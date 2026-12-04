@@ -6,18 +6,25 @@ import type { PlaceMessages } from "../locales/messages";
 import { MAX_KEYWORD_LENGTH } from "../model/discoveryQuery";
 
 export interface KeywordSearchProps {
-  /** Keyword in the page address. Remount with a new key when it changes. */
-  initialValue: string;
+  /** Keyword in the page address. The field follows it when it changes. */
+  value: string;
   messages: PlaceMessages;
   onSearch: (keyword: string) => void;
 }
 
 export function KeywordSearch({
-  initialValue,
+  value: addressValue,
   messages,
   onSearch,
 }: KeywordSearchProps) {
-  const [value, setValue] = useState(initialValue);
+  const [value, setValue] = useState(addressValue);
+  const [syncedValue, setSyncedValue] = useState(addressValue);
+  // Follow the address (back, reload, clear) without remounting, so the
+  // submit button keeps focus after a search.
+  if (addressValue !== syncedValue) {
+    setSyncedValue(addressValue);
+    setValue(addressValue);
+  }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
