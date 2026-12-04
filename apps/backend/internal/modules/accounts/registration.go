@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/mail"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -20,10 +19,10 @@ var (
 )
 
 const (
-	RegistrationNameMaxLength  = 120
-	RegistrationEmailMaxLength = 254
-	ActivationCodeLifetime     = 10 * time.Minute
-	ActivationResendCooldown   = time.Minute
+	RegistrationNameMaxLength     = 120
+	RegistrationPasswordMaxLength = 128
+	ActivationCodeLifetime        = 10 * time.Minute
+	ActivationResendCooldown      = time.Minute
 )
 
 type RegistrationAccount struct {
@@ -73,15 +72,11 @@ type RegistrationInput struct {
 }
 
 type RegistrationResult struct {
-	Outcome           string    `json:"outcome"`
-	RegistrationRef   string    `json:"registrationRef"`
-	Delivery          string    `json:"delivery"`
-	ExpiresAt         time.Time `json:"expiresAt"`
-	ResendAvailableAt time.Time `json:"resendAvailableAt"`
-}
-
-type RegistrationDelivery interface {
-	SendActivation(context.Context, string, string) error
+	Outcome           string
+	RegistrationRef   string
+	Delivery          string
+	ExpiresAt         time.Time
+	ResendAvailableAt time.Time
 }
 
 type RegistrationRateLimitError struct {
@@ -105,12 +100,12 @@ type RegistrationStart struct {
 	Store      RegistrationStore
 	References RegistrationReferences
 	Codes      ActivationCodes
-	Delivery   RegistrationDelivery
+	Delivery   ActivationDelivery
 }
 
 func (s RegistrationStart) Start(ctx context.Context, input RegistrationInput, now time.Time) (RegistrationResult, error) {
 	name := strings.TrimSpace(input.DisplayName)
-	email := CanonicalRegistrationEmail(input.Email)
+	email := CanonicalEmail(input.Email)
 	if !ValidRegistrationDisplayName(name) || email == "" || !ValidNewPassword(input.Password) {
 		return RegistrationResult{}, ErrInvalidRegistrationInput
 	}
@@ -138,7 +133,7 @@ func (s RegistrationStart) Start(ctx context.Context, input RegistrationInput, n
 		switch {
 		case errors.Is(findErr, ErrRegistrationAccountNotFound):
 			startedAt = now
-			account = RegistrationAccount{ID: accountID, DisplayName: name, Email: email, Role: "member", Status: "pending_activation", StartedAt: &now}
+			account = RegistrationAccount{ID: accountID, DisplayName: name, Email: email, Role: RoleMember, Status: StatusPendingActivation, StartedAt: &now}
 			storedStart, createErr := tx.CreatePendingMember(ctx, account, name, now)
 			if createErr != nil {
 				return createErr
@@ -147,7 +142,7 @@ func (s RegistrationStart) Start(ctx context.Context, input RegistrationInput, n
 		case findErr != nil:
 			return findErr
 		default:
-			if account.Role != "member" || account.Status != "pending_activation" || account.StartedAt == nil ||
+			if account.Role != RoleMember || account.Status != StatusPendingActivation || account.StartedAt == nil ||
 				now.Before(account.StartedAt.Add(RegistrationLifetime)) {
 				return ErrRegistrationUnavailable
 			}
@@ -217,15 +212,6 @@ func registrationIssuanceRetry(history ActivationIssuanceHistory, now time.Time)
 
 func ValidRegistrationDisplayName(name string) bool {
 	return utf8.ValidString(name) && strings.TrimSpace(name) != "" && utf8.RuneCountInString(name) <= RegistrationNameMaxLength
-}
-
-func CanonicalRegistrationEmail(raw string) string {
-	address, err := mail.ParseAddress(raw)
-	if err != nil || address.Name != "" || address.Address != strings.TrimSpace(raw) ||
-		utf8.RuneCountInString(address.Address) > RegistrationEmailMaxLength {
-		return ""
-	}
-	return strings.ToLower(strings.TrimSpace(address.Address))
 }
 
 func newRegistrationID() (string, error) {

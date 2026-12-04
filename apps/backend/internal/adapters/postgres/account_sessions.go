@@ -57,7 +57,7 @@ func (s AccountSessions) CreatePasswordSession(ctx context.Context, verified acc
 		if err != nil {
 			return err
 		}
-		if row.Status != "active" || row.AuthVersion != verified.AuthVersion ||
+		if row.Status != accounts.StatusActive || row.AuthVersion != verified.AuthVersion ||
 			row.PasswordHash == nil || verified.PasswordHash == nil || *row.PasswordHash != *verified.PasswordHash {
 			return accounts.ErrSignInRejected
 		}

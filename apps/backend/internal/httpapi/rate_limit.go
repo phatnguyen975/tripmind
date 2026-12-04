@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// attemptLimit applies an in-memory per-peer budget over a rolling one-minute window.
-func attemptLimit(maxAttempts int) gin.HandlerFunc {
+// AttemptLimit applies an in-memory per-peer budget over a rolling one-minute window.
+func AttemptLimit(maxAttempts int) gin.HandlerFunc {
 	var mu sync.Mutex
 	attempts := make(map[string]int)
 	var reset time.Time
@@ -35,7 +35,7 @@ func attemptLimit(maxAttempts int) gin.HandlerFunc {
 
 		if !allowed {
 			c.Header("Retry-After", strconv.Itoa(retryAfter))
-			accountProblem(c, http.StatusTooManyRequests, "rate-limited", "Try again later", "Wait before trying again.")
+			WriteProblemKind(c, http.StatusTooManyRequests, "rate-limited", "Try again later", "Wait before trying again.")
 			return
 		}
 
@@ -43,11 +43,11 @@ func attemptLimit(maxAttempts int) gin.HandlerFunc {
 	}
 }
 
-// writeRetryAfter adds the Retry-After header when the rate-limit error supplies one.
-func writeRetryAfter(c *gin.Context, err error) {
+// WriteRetryAfter adds the Retry-After header when the rate-limit error supplies one.
+func WriteRetryAfter(c *gin.Context, err error) {
 	var retry interface{ RetryAfterSeconds() int }
 	if errors.As(err, &retry) {
 		c.Header("Retry-After", strconv.Itoa(retry.RetryAfterSeconds()))
 	}
-	accountProblem(c, http.StatusTooManyRequests, "rate-limited", "Try again later", "Wait before trying again.")
+	WriteProblemKind(c, http.StatusTooManyRequests, "rate-limited", "Try again later", "Wait before trying again.")
 }

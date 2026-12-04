@@ -10,7 +10,7 @@ import (
 
 func TestTrustedOriginRejectsAbsentOrigin(t *testing.T) {
 	router := gin.New()
-	router.POST("/session", trustedOrigin("https://app.example.test"), func(c *gin.Context) {
+	router.POST("/session", TrustedOrigin("https://app.example.test"), func(c *gin.Context) {
 		c.Status(http.StatusNoContent)
 	})
 	response := httptest.NewRecorder()
@@ -23,7 +23,7 @@ func TestTrustedOriginRejectsAbsentOrigin(t *testing.T) {
 func TestRouterCORS(t *testing.T) {
 	const origin = "http://127.0.0.1:5173"
 	router := NewRouter(origin)
-	router.POST("/session", trustedOrigin(origin), func(c *gin.Context) {
+	router.POST("/session", TrustedOrigin(origin), func(c *gin.Context) {
 		c.Status(http.StatusNoContent)
 	})
 	for _, method := range []string{http.MethodPost, http.MethodOptions} {

@@ -2,9 +2,7 @@ package accounts
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"time"
 )
@@ -19,15 +17,6 @@ type RefreshStore interface {
 type RefreshSessions struct {
 	Store  RefreshStore
 	Tokens AccessTokens
-}
-
-func newRefreshCredential() (string, [32]byte, error) {
-	var secret [32]byte
-	if _, err := rand.Read(secret[:]); err != nil {
-		return "", [32]byte{}, err
-	}
-	raw := base64.RawURLEncoding.EncodeToString(secret[:])
-	return raw, sha256.Sum256([]byte(raw)), nil
 }
 
 func (s RefreshSessions) Renew(ctx context.Context, presented string, now time.Time) (Session, error) {

@@ -94,7 +94,7 @@ func (s RegistrationVerification) verifyPendingRegistration(ctx context.Context,
 		if err != nil {
 			return err
 		}
-		if account.Role != "member" || account.Status != "pending_activation" || account.StartedAt == nil ||
+		if account.Role != RoleMember || account.Status != StatusPendingActivation || account.StartedAt == nil ||
 			!account.StartedAt.Equal(pending.StartedAt) || !now.Before(account.StartedAt.Add(RegistrationLifetime)) {
 			rejected = true
 			return nil

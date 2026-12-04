@@ -1,4 +1,4 @@
-package httpapi
+package accountsapi
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 )
 
@@ -20,8 +21,8 @@ func TestRefreshSessionsHTTPReturnsSessionAndScopedCookie(t *testing.T) {
 		version:   2,
 		expiresAt: time.Now().Add(6 * 24 * time.Hour),
 	}
-	router := NewRouter(origin)
-	RegisterRefreshSessions(router, origin, accounts.RefreshSessions{
+	router := httpapi.NewRouter(origin)
+	registerRefreshSessions(router, origin, accounts.RefreshSessions{
 		Store: store, Tokens: accounts.NewAccessTokens([]byte(strings.Repeat("k", 32))),
 	})
 	request := httptest.NewRequest(http.MethodPost, sessionPath+"/renewal", nil)
@@ -68,8 +69,8 @@ func TestRefreshSessionsHTTPReturnsSessionAndScopedCookie(t *testing.T) {
 func TestRefreshSessionsHTTPRejectsRenewalAndClearsCookieOnSignOut(t *testing.T) {
 	const origin = "http://127.0.0.1:5173"
 	store := &httpRefreshStoreStub{rotateErr: accounts.ErrRenewalRejected}
-	router := NewRouter(origin)
-	RegisterRefreshSessions(router, origin, accounts.RefreshSessions{Store: store})
+	router := httpapi.NewRouter(origin)
+	registerRefreshSessions(router, origin, accounts.RefreshSessions{Store: store})
 
 	request := httptest.NewRequest(http.MethodPost, sessionPath+"/renewal", nil)
 	request.Header.Set("Origin", origin)
@@ -101,8 +102,8 @@ func TestRefreshSessionsHTTPRejectsRenewalAndClearsCookieOnSignOut(t *testing.T)
 func TestRefreshSessionsHTTPRejectsUntrustedOriginBeforeRenewal(t *testing.T) {
 	const origin = "http://127.0.0.1:5173"
 	store := &httpRefreshStoreStub{}
-	router := NewRouter(origin)
-	RegisterRefreshSessions(router, origin, accounts.RefreshSessions{Store: store})
+	router := httpapi.NewRouter(origin)
+	registerRefreshSessions(router, origin, accounts.RefreshSessions{Store: store})
 	request := httptest.NewRequest(http.MethodPost, sessionPath+"/renewal", nil)
 	request.AddCookie(&http.Cookie{Name: refreshCookie, Value: "refresh-token"})
 	response := httptest.NewRecorder()
@@ -126,8 +127,8 @@ func TestRefreshSessionsHTTPHidesStoreFailures(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			store := &httpRefreshStoreStub{rotateErr: privateDetail, revokeErr: privateDetail}
-			router := NewRouter(origin)
-			RegisterRefreshSessions(router, origin, accounts.RefreshSessions{Store: store})
+			router := httpapi.NewRouter(origin)
+			registerRefreshSessions(router, origin, accounts.RefreshSessions{Store: store})
 			request := httptest.NewRequest(test.method, test.path, nil)
 			request.Header.Set("Origin", origin)
 			request.AddCookie(&http.Cookie{Name: refreshCookie, Value: "refresh-token"})
@@ -146,8 +147,8 @@ func TestRefreshSessionsHTTPHidesStoreFailures(t *testing.T) {
 func TestRefreshSessionsHTTPRateLimitsRenewalAttemptsFromOnePeer(t *testing.T) {
 	const origin = "http://127.0.0.1:5173"
 	store := &httpRefreshStoreStub{rotateErr: accounts.ErrRenewalRejected}
-	router := NewRouter(origin)
-	RegisterRefreshSessions(router, origin, accounts.RefreshSessions{Store: store})
+	router := httpapi.NewRouter(origin)
+	registerRefreshSessions(router, origin, accounts.RefreshSessions{Store: store})
 
 	send := func() *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodPost, sessionPath+"/renewal", nil)

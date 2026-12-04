@@ -22,5 +22,6 @@ func NewRouter(webOrigin string) *gin.Engine {
 
 func recoverRequest(c *gin.Context, _ any) {
 	slog.Error("HTTP handler panicked")
-	c.AbortWithStatus(http.StatusInternalServerError)
+	WriteProblemKind(c, http.StatusInternalServerError, "internal-error",
+		"The request could not be completed", "TripMind could not complete the request. Try again later.")
 }

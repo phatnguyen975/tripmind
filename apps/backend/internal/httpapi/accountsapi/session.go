@@ -1,4 +1,4 @@
-package httpapi
+package accountsapi
 
 import (
 	"net/http"
@@ -58,4 +58,25 @@ func writeSession(c *gin.Context, session accounts.Session, now time.Time) {
 	})
 
 	c.JSON(http.StatusOK, newSessionResponse(session))
+}
+
+// clearSessionCookie expires the scoped refresh cookie after sign-out.
+func clearSessionCookie(c *gin.Context) {
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     refreshCookie,
+		Path:     sessionPath,
+		MaxAge:   -1,
+		Expires:  time.Unix(0, 0).UTC(),
+		Secure:   true,
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+	})
+}
+
+func refreshValue(c *gin.Context) string {
+	cookie, _ := c.Request.Cookie(refreshCookie)
+	if cookie == nil {
+		return ""
+	}
+	return cookie.Value
 }

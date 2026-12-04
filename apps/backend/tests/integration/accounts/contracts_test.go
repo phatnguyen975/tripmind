@@ -1,6 +1,6 @@
 //go:build integration && livecontract
 
-package integration
+package accountintegration
 
 import (
 	"crypto/rand"
@@ -14,13 +14,14 @@ import (
 	"testing"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap"
+	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
 	"golang.org/x/crypto/argon2"
 )
 
 var runPostman = flag.Bool("postman", false, "run the isolated Postman session scenario")
 
 func TestLiveContracts(t *testing.T) {
-	ctx, db, migrations, dsn := accountMigrationHarness(t)
+	ctx, db, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestLiveContracts(t *testing.T) {
 			"tests/api/accounts/password-session.postman_collection.json", "--env-var", "baseUrl=" + baseURL}
 	}
 	contracts := exec.CommandContext(ctx, npm, args...)
-	contracts.Dir = "../../../../docs/contracts"
+	contracts.Dir = "../../../../../docs/contracts"
 	contracts.Env = append(contracts.Environ(), "API_BASE_URL="+baseURL, "PASSWORD_SESSION_API_URL="+sessionServer.URL, "REGISTRATION_CODE_FILE="+codeFile)
 	output, err := contracts.CombinedOutput()
 	if err != nil {

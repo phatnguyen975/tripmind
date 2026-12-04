@@ -1,0 +1,75 @@
+package bootstrap
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/mail"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
+	"github.com/phatnguyen975/tripmind/backend/internal/config"
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi/accountsapi"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+)
+
+// loadAccountSettings validates the account configuration before the server
+// opens PostgreSQL. Returning enabled=false keeps health-only startup working
+// when account sessions are not configured.
+func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings, bool, error) {
+	if get("ACCESS_TOKEN_SIGNING_KEY") == "" {
+		return accountSettings{}, false, nil
+	}
+	key, err := get.AccessTokenSigningKey()
+	if err != nil {
+		return accountSettings{}, false, err
+	}
+	if webOrigin == "" {
+		return accountSettings{}, false, errors.New("WEB_ORIGIN is required for account sessions")
+	}
+	registrationKeys, err := get.RegistrationKeys()
+	if err != nil {
+		return accountSettings{}, false, err
+	}
+	delivery, err := mail.NewActivationDelivery(get, nil)
+	if err != nil {
+		return accountSettings{}, false, fmt.Errorf("configure account email delivery: %w", err)
+	}
+	if delivery == nil {
+		return accountSettings{}, false, errors.New("email delivery must be configured when account registration is enabled")
+	}
+	return accountSettings{accessTokenKey: key, registration: registrationKeys, delivery: delivery}, true, nil
+}
+
+// registerAccounts binds account adapters and operations to the account HTTP
+// routes. This is the only place that knows their concrete implementations.
+func registerAccounts(router *gin.Engine, webOrigin string, pool *pgxpool.Pool, settings accountSettings) {
+	sessions := postgres.AccountSessions{Pool: pool}
+	registrations := postgres.AccountRegistrations{Pool: pool}
+	tokens := accounts.NewAccessTokens(settings.accessTokenKey)
+	passwords := accounts.NewPasswords()
+	references := accounts.NewRegistrationReferences(settings.registration.ReferenceSigning)
+	codes := accounts.NewActivationCodes(settings.registration.CodeDigest)
+
+	accountsapi.RegisterRoutes(router, webOrigin, accountsapi.Services{
+		SignIn: accounts.PasswordSignIn{
+			Store: sessions, Passwords: passwords, Tokens: tokens,
+		},
+		Refresh: accounts.RefreshSessions{Store: sessions, Tokens: tokens},
+		Registration: accounts.RegistrationStart{
+			Store: registrations, References: references, Codes: codes, Delivery: settings.delivery,
+		},
+		Resend: accounts.RegistrationCodeResend{
+			Store: registrations, References: references, Codes: codes, Delivery: settings.delivery,
+		},
+		Verification: accounts.RegistrationVerification{
+			Store: registrations, References: references, Codes: codes, Passwords: passwords, Tokens: tokens,
+		},
+	})
+}
+
+type accountSettings struct {
+	accessTokenKey []byte
+	registration   config.RegistrationKeys
+	delivery       accounts.ActivationDelivery
+}

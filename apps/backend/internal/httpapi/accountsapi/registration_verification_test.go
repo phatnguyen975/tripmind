@@ -1,4 +1,4 @@
-package httpapi
+package accountsapi
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 )
 
@@ -21,8 +22,8 @@ func TestRegistrationVerificationHTTPReturnsSessionAndScopedRefreshCookie(t *tes
 		RefreshExpiresAt: time.Date(2030, 1, 8, 12, 0, 0, 0, time.UTC),
 	}
 	service := &registrationVerifierStub{session: session}
-	router := NewRouter("https://app.example.test")
-	RegisterRegistrationVerification(router, "https://app.example.test", service)
+	router := httpapi.NewRouter("https://app.example.test")
+	registerRegistrationVerification(router, "https://app.example.test", service)
 	request := httptest.NewRequest(http.MethodPost, registrationVerificationPath,
 		strings.NewReader(`{"method":"password","registrationRef":"ref","code":"012345","password":"Example1!"}`))
 	request.Header.Set("Content-Type", "application/json")
@@ -66,8 +67,8 @@ func TestRegistrationVerificationHTTPValidatesMethodShapeAndOrigin(t *testing.T)
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			service := &registrationVerifierStub{err: accounts.ErrRegistrationVerificationRejected}
-			router := NewRouter("https://app.example.test")
-			RegisterRegistrationVerification(router, "https://app.example.test", service)
+			router := httpapi.NewRouter("https://app.example.test")
+			registerRegistrationVerification(router, "https://app.example.test", service)
 			request := httptest.NewRequest(http.MethodPost, registrationVerificationPath, strings.NewReader(test.body))
 			request.Header.Set("Content-Type", "application/json")
 			if test.origin != "" {
@@ -117,8 +118,8 @@ func TestRegistrationVerificationHTTPRejectsMalformedAndOutOfContractFields(t *t
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			service := &registrationVerifierStub{}
-			router := NewRouter("https://app.example.test")
-			RegisterRegistrationVerification(router, "https://app.example.test", service)
+			router := httpapi.NewRouter("https://app.example.test")
+			registerRegistrationVerification(router, "https://app.example.test", service)
 			request := httptest.NewRequest(http.MethodPost, registrationVerificationPath, strings.NewReader(test.body))
 			request.Header.Set("Content-Type", test.content)
 			request.Header.Set("Origin", "https://app.example.test")
@@ -142,8 +143,8 @@ func TestRegistrationVerificationHTTPRejectsMalformedAndOutOfContractFields(t *t
 func TestRegistrationVerificationHTTPReportsOnePasswordIssueWhenCredentialExceedsLimit(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	service := &registrationVerifierStub{}
-	router := NewRouter("https://app.example.test")
-	RegisterRegistrationVerification(router, "https://app.example.test", service)
+	router := httpapi.NewRouter("https://app.example.test")
+	registerRegistrationVerification(router, "https://app.example.test", service)
 	password := strings.Repeat("A", 126) + "a1!!"
 	request := httptest.NewRequest(http.MethodPost, registrationVerificationPath,
 		strings.NewReader(`{"method":"password","registrationRef":"r","code":"012345","password":"`+password+`"}`))
