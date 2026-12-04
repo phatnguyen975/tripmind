@@ -16,7 +16,7 @@ UPDATE accounts
 SET status = 'active', password_hash = COALESCE($2, password_hash), activated_at = $3,
     registration_started_at = NULL
 WHERE id = $1 AND role = 'member' AND status = 'pending_activation'
-RETURNING id, role, display_name, avatar_url, auth_version
+RETURNING id, email, role, display_name, avatar_url, auth_version
 `
 
 type ActivatePendingMemberParams struct {
@@ -27,6 +27,7 @@ type ActivatePendingMemberParams struct {
 
 type ActivatePendingMemberRow struct {
 	ID          pgtype.UUID
+	Email       string
 	Role        string
 	DisplayName string
 	AvatarUrl   *string
@@ -38,6 +39,7 @@ func (q *Queries) ActivatePendingMember(ctx context.Context, arg ActivatePending
 	var i ActivatePendingMemberRow
 	err := row.Scan(
 		&i.ID,
+		&i.Email,
 		&i.Role,
 		&i.DisplayName,
 		&i.AvatarUrl,

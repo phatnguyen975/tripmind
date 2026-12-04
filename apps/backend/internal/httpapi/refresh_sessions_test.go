@@ -16,7 +16,7 @@ import (
 func TestRefreshSessionsHTTPReturnsSessionAndScopedCookie(t *testing.T) {
 	const origin = "http://127.0.0.1:5173"
 	store := &httpRefreshStoreStub{
-		account:   accounts.SessionAccount{ID: "account-1", Role: "member", DisplayName: "Member"},
+		account:   accounts.SessionAccount{ID: "account-1", Role: "member", DisplayName: "Member", Email: "member@example.test"},
 		version:   2,
 		expiresAt: time.Now().Add(6 * 24 * time.Hour),
 	}
@@ -51,15 +51,16 @@ func TestRefreshSessionsHTTPReturnsSessionAndScopedCookie(t *testing.T) {
 		AccessToken string `json:"accessToken"`
 		ExpiresIn   int    `json:"expiresIn"`
 		Account     struct {
-			ID   string `json:"id"`
-			Role string `json:"role"`
+			ID    string `json:"id"`
+			Role  string `json:"role"`
+			Email string `json:"email"`
 		} `json:"account"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
 		t.Fatal(err)
 	}
 	if payload.Outcome != "signedIn" || payload.AccessToken == "" || payload.ExpiresIn != 600 ||
-		payload.Account.ID != "account-1" || payload.Account.Role != "member" {
+		payload.Account.ID != "account-1" || payload.Account.Role != "member" || payload.Account.Email != "member@example.test" {
 		t.Fatalf("renewal payload = %#v", payload)
 	}
 }

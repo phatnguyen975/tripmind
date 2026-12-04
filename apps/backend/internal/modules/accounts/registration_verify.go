@@ -55,7 +55,10 @@ func (s RegistrationVerification) Verify(ctx context.Context, input Registration
 		return Session{}, ErrInvalidNewPassword
 	}
 
-	refreshToken, refreshDigest := newRefreshCredential()
+	refreshToken, refreshDigest, err := newRefreshCredential()
+	if err != nil {
+		return Session{}, err
+	}
 	refreshExpiresAt := now.Add(RefreshFamilyLifetime)
 	_, verified, err := s.verifyPendingRegistration(ctx, pending, input, now, "", false, refreshDigest, refreshExpiresAt, refreshToken)
 	if err != nil {

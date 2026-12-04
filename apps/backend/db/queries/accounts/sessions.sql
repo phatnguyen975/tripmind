@@ -4,7 +4,7 @@ FROM accounts
 WHERE email = $1;
 
 -- name: LockSessionAccount :one
-SELECT id, display_name, avatar_url, role, status, password_hash, auth_version
+SELECT id, email, display_name, avatar_url, role, status, password_hash, auth_version
 FROM accounts
 WHERE id = $1
 FOR UPDATE;

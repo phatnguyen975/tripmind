@@ -15,7 +15,7 @@ import (
 func TestRegistrationVerificationHTTPReturnsSessionAndScopedRefreshCookie(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	session := accounts.Session{
-		Account:          accounts.SessionAccount{ID: "member-id", Role: "member", DisplayName: "Member"},
+		Account:          accounts.SessionAccount{ID: "member-id", Role: "member", DisplayName: "Member", Email: "member@example.test"},
 		AccessToken:      "synthetic-access-token",
 		RefreshToken:     "synthetic-refresh-token",
 		RefreshExpiresAt: time.Date(2030, 1, 8, 12, 0, 0, 0, time.UTC),
@@ -31,7 +31,8 @@ func TestRegistrationVerificationHTTPReturnsSessionAndScopedRefreshCookie(t *tes
 	router.ServeHTTP(response, request)
 
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"outcome":"signedIn"`) ||
-		!strings.Contains(response.Body.String(), `"accessToken":"synthetic-access-token"`) {
+		!strings.Contains(response.Body.String(), `"accessToken":"synthetic-access-token"`) ||
+		!strings.Contains(response.Body.String(), `"email":"member@example.test"`) {
 		t.Fatalf("response = (%d, %s)", response.Code, response.Body.String())
 	}
 	if response.Header().Get("Cache-Control") != "no-store" || response.Header().Get("Access-Control-Allow-Origin") != "https://app.example.test" {

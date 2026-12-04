@@ -46,6 +46,9 @@ func TestPasswordSessionStoresOnlyDigest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if session.Account.Email != "member@example.test" {
+		t.Fatalf("session email = %q, want the canonical account email", session.Account.Email)
+	}
 	var stored []byte
 	var expires time.Time
 	if err := db.QueryRowContext(ctx, `SELECT token_digest, expires_at FROM refresh_tokens`).Scan(&stored, &expires); err != nil {

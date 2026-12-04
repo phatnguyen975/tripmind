@@ -6,18 +6,11 @@ import (
 	"errors"
 	"net/http"
 	"net/mail"
-	"strconv"
-	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
-)
-
-const (
-	sessionPath   = "/accounts/session"
-	refreshCookie = "tripmind_refresh"
 )
 
 type passwordSigner interface {
@@ -41,15 +34,6 @@ func RegisterPasswordSignIn(router *gin.Engine, origin string, service passwordS
 			writeSession(c, session, now)
 		}
 	})
-}
-
-func accountProblem(c *gin.Context, status int, kind, title, detail string) {
-	writeProblem(c, status, gin.H{"type": "urn:tripmind:problem:" + kind, "title": title, "detail": detail})
-}
-
-func writeAccountInternalError(c *gin.Context) {
-	accountProblem(c, http.StatusInternalServerError, "internal-error",
-		"The request could not be completed", "TripMind could not complete the request. Try again later.")
 }
 
 func readSignIn(c *gin.Context) (string, string, bool) {
@@ -95,62 +79,4 @@ func readSignIn(c *gin.Context) (string, string, bool) {
 func validContactEmail(raw string) bool {
 	address, err := mail.ParseAddress(raw)
 	return err == nil && address.Name == "" && address.Address == raw
-}
-
-func writeSession(c *gin.Context, session accounts.Session, now time.Time) {
-	c.Header("Cache-Control", "no-store")
-	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     refreshCookie,
-		Value:    session.RefreshToken,
-		Path:     sessionPath,
-		Expires:  session.RefreshExpiresAt.UTC(),
-		MaxAge:   max(1, int(session.RefreshExpiresAt.Sub(now).Seconds())),
-		Secure:   true,
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-	})
-
-	c.JSON(http.StatusOK, gin.H{
-		"outcome":     "signedIn",
-		"accessToken": session.AccessToken,
-		"expiresIn":   int(accounts.AccessTokenLifetime.Seconds()),
-		"account": gin.H{
-			"id":          session.Account.ID,
-			"role":        session.Account.Role,
-			"displayName": session.Account.DisplayName,
-			"avatarUrl":   session.Account.AvatarURL,
-		},
-	})
-}
-
-func attemptLimit(maxAttempts int) gin.HandlerFunc {
-	var mu sync.Mutex
-	attempts := make(map[string]int)
-	var reset time.Time
-	return func(c *gin.Context) {
-		now := time.Now()
-		peer := c.RemoteIP()
-
-		mu.Lock()
-		if !now.Before(reset) {
-			clear(attempts)
-			reset = now.Add(time.Minute)
-		}
-		// Bound memory even when the peer population is large.
-		used, exists := attempts[peer]
-		allowed := used < maxAttempts && (exists || len(attempts) < 10000)
-		if allowed {
-			attempts[peer]++
-		}
-		retryAfter := 1 + int(reset.Sub(now)/time.Second)
-		mu.Unlock()
-
-		if !allowed {
-			c.Header("Retry-After", strconv.Itoa(retryAfter))
-			accountProblem(c, http.StatusTooManyRequests, "rate-limited", "Try again later", "Wait before trying again.")
-			return
-		}
-
-		c.Next()
-	}
 }

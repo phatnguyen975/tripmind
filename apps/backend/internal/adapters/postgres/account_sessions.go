@@ -64,7 +64,7 @@ func (s AccountSessions) CreatePasswordSession(ctx context.Context, verified acc
 		if err := createRefreshFamily(ctx, q, id, digest, expiry); err != nil {
 			return err
 		}
-		account = accounts.SessionAccount{ID: id.String(), Role: row.Role, DisplayName: row.DisplayName, AvatarURL: row.AvatarUrl}
+		account = accounts.SessionAccount{ID: id.String(), Role: row.Role, DisplayName: row.DisplayName, Email: row.Email, AvatarURL: row.AvatarUrl}
 		return nil
 	})
 	if err != nil {

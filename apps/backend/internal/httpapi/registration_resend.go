@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 	"time"
 	"unicode/utf8"
 
@@ -31,11 +30,7 @@ func RegisterRegistrationResend(router *gin.Engine, service registrationResender
 		case errors.Is(err, accounts.ErrInvalidRegistrationReference):
 			accountProblem(c, http.StatusUnprocessableEntity, "registration-unavailable", "Registration cannot be resumed", "Use sign-in for an existing account or resume verification from the original tab.")
 		case errors.Is(err, accounts.ErrRegistrationRateLimited):
-			var retry interface{ RetryAfterSeconds() int }
-			if errors.As(err, &retry) {
-				c.Header("Retry-After", strconv.Itoa(retry.RetryAfterSeconds()))
-			}
-			accountProblem(c, http.StatusTooManyRequests, "rate-limited", "Try again later", "Wait before trying again.")
+			writeRetryAfter(c, err)
 		case err != nil:
 			writeAccountInternalError(c)
 		default:

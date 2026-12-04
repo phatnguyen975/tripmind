@@ -35,7 +35,7 @@ func (s AccountSessions) RotateRefresh(ctx context.Context, presented, successor
 		}); err != nil {
 			return err
 		}
-		account = accounts.SessionAccount{ID: row.ID.String(), Role: row.Role, DisplayName: row.DisplayName, AvatarURL: row.AvatarUrl}
+		account = accounts.SessionAccount{ID: row.ID.String(), Role: row.Role, DisplayName: row.DisplayName, Email: row.Email, AvatarURL: row.AvatarUrl}
 		version, expiry = row.AuthVersion, state.FamilyExpiresAt.Time
 		return nil
 	})

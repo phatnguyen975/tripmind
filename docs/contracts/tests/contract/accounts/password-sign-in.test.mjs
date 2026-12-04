@@ -69,6 +69,7 @@ test("password sign-in returns the documented session response", async () => {
   assert.deepEqual(Object.keys(session.account).sort(), [
     "avatarUrl",
     "displayName",
+    "email",
     "id",
     "role",
   ]);
@@ -80,6 +81,7 @@ test("password sign-in returns the documented session response", async () => {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
   );
   assert.equal(typeof session.account.displayName, "string");
+  assert.equal(session.account.email, email);
   assert.ok(
     session.account.avatarUrl === null ||
       typeof session.account.avatarUrl === "string",

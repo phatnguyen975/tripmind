@@ -121,5 +121,5 @@ func (tx registrationVerificationTransaction) ActivateMember(ctx context.Context
 	if err := createRefreshFamily(ctx, tx.queries, accountID, refreshDigest, refreshExpiresAt); err != nil {
 		return accounts.SessionAccount{}, err
 	}
-	return accounts.SessionAccount{ID: row.ID.String(), Role: row.Role, DisplayName: row.DisplayName, AvatarURL: row.AvatarUrl}, nil
+	return accounts.SessionAccount{ID: row.ID.String(), Role: row.Role, DisplayName: row.DisplayName, Email: row.Email, AvatarURL: row.AvatarUrl}, nil
 }

@@ -63,6 +63,7 @@ post:
               id: 94de09ab-2aa6-470e-a95b-b085983c7ff2
               role: member
               displayName: Linh
+              email: linh@example.test
               avatarUrl: null
     "400":
       $ref: ../../components/responses/accounts/invalid-json.yaml

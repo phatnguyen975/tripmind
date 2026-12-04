@@ -19,6 +19,7 @@ type SessionAccount struct {
 	ID          string
 	Role        string
 	DisplayName string
+	Email       string
 	AvatarURL   *string
 }
 
@@ -61,7 +62,10 @@ func (s PasswordSignIn) SignIn(ctx context.Context, email, password string, now 
 	if err != nil {
 		return Session{}, err
 	}
-	refresh, digest := newRefreshCredential()
+	refresh, digest, err := newRefreshCredential()
+	if err != nil {
+		return Session{}, err
+	}
 	expiresAt := now.Add(RefreshFamilyLifetime)
 	profile, err := s.Store.CreatePasswordSession(ctx, account, digest, expiresAt)
 	if err != nil {

@@ -20,13 +20,6 @@ func trustedOrigin(origin string) gin.HandlerFunc {
 	}
 }
 
-func writeProblem(c *gin.Context, status int, body gin.H) {
-	c.Header("Content-Type", "application/problem+json")
-	c.Header("Cache-Control", "no-store")
-	body["status"] = status
-	c.AbortWithStatusJSON(status, body)
-}
-
 func browserCORS(origin string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Writer.Header().Add("Vary", "Origin")

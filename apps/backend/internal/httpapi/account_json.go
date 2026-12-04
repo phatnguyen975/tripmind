@@ -69,10 +69,3 @@ func unknownFieldIssues(fields map[string]json.RawMessage, allowed ...string) []
 	}
 	return issues
 }
-
-func writeInvalidInputProblem(c *gin.Context, issues any) {
-	writeProblem(c, http.StatusUnprocessableEntity, gin.H{
-		"type": "urn:tripmind:problem:invalid-input", "title": "Invalid request fields",
-		"detail": "Correct the listed fields and try again.", "errors": issues,
-	})
-}

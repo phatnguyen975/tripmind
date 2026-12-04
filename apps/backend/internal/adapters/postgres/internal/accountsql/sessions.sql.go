@@ -145,7 +145,7 @@ func (q *Queries) InsertRefreshToken(ctx context.Context, arg InsertRefreshToken
 }
 
 const lockSessionAccount = `-- name: LockSessionAccount :one
-SELECT id, display_name, avatar_url, role, status, password_hash, auth_version
+SELECT id, email, display_name, avatar_url, role, status, password_hash, auth_version
 FROM accounts
 WHERE id = $1
 FOR UPDATE
@@ -153,6 +153,7 @@ FOR UPDATE
 
 type LockSessionAccountRow struct {
 	ID           pgtype.UUID
+	Email        string
 	DisplayName  string
 	AvatarUrl    *string
 	Role         string
@@ -166,6 +167,7 @@ func (q *Queries) LockSessionAccount(ctx context.Context, id pgtype.UUID) (LockS
 	var i LockSessionAccountRow
 	err := row.Scan(
 		&i.ID,
+		&i.Email,
 		&i.DisplayName,
 		&i.AvatarUrl,
 		&i.Role,

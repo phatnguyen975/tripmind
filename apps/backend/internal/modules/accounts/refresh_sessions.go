@@ -21,18 +21,23 @@ type RefreshSessions struct {
 	Tokens AccessTokens
 }
 
-func newRefreshCredential() (string, [32]byte) {
+func newRefreshCredential() (string, [32]byte, error) {
 	var secret [32]byte
-	rand.Read(secret[:])
+	if _, err := rand.Read(secret[:]); err != nil {
+		return "", [32]byte{}, err
+	}
 	raw := base64.RawURLEncoding.EncodeToString(secret[:])
-	return raw, sha256.Sum256([]byte(raw))
+	return raw, sha256.Sum256([]byte(raw)), nil
 }
 
 func (s RefreshSessions) Renew(ctx context.Context, presented string, now time.Time) (Session, error) {
 	if presented == "" {
 		return Session{}, ErrRenewalRejected
 	}
-	raw, digest := newRefreshCredential()
+	raw, digest, err := newRefreshCredential()
+	if err != nil {
+		return Session{}, err
+	}
 	account, version, expiry, err := s.Store.RotateRefresh(ctx, sha256.Sum256([]byte(presented)), digest, now)
 	if err != nil {
 		return Session{}, err

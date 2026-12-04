@@ -17,7 +17,7 @@ func TestPasswordSignInCreatesSessionForCanonicalEmail(t *testing.T) {
 	hash := signInTestHash(password)
 	store := &passwordSignInStoreStub{
 		account: PasswordAccount{ID: "account-1", Status: "active", PasswordHash: &hash, AuthVersion: 4},
-		profile: SessionAccount{ID: "account-1", Role: "member", DisplayName: "Member"},
+		profile: SessionAccount{ID: "account-1", Role: "member", DisplayName: "Member", Email: "member@example.test"},
 	}
 	tokens := NewAccessTokens([]byte(strings.Repeat("k", 32)))
 	service := PasswordSignIn{Store: store, Passwords: NewPasswords(), Tokens: tokens}
@@ -31,6 +31,9 @@ func TestPasswordSignInCreatesSessionForCanonicalEmail(t *testing.T) {
 	}
 	if store.created == 0 || store.createdAccount.ID != "account-1" {
 		t.Fatal("successful authentication did not persist a session for the account")
+	}
+	if session.Account.Email != "member@example.test" {
+		t.Fatalf("session email = %q, want the account email", session.Account.Email)
 	}
 	if session.RefreshToken == "" || session.RefreshExpiresAt != now.Add(RefreshFamilyLifetime) {
 		t.Fatal("session is missing its refresh credential or family deadline")

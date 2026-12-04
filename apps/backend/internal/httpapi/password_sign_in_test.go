@@ -58,6 +58,32 @@ func TestPasswordSignInRejectsInvalidRequests(t *testing.T) {
 	}
 }
 
+func TestPasswordSignInHTTPReturnsSessionWithEmail(t *testing.T) {
+	const origin = "http://127.0.0.1:5173"
+	router := NewRouter(origin)
+	RegisterPasswordSignIn(router, origin, signInStub(func(context.Context, string, string, time.Time) (accounts.Session, error) {
+		return accounts.Session{
+			Account:          accounts.SessionAccount{ID: "account-1", Role: "member", DisplayName: "Member", Email: "member@example.test"},
+			AccessToken:      "synthetic-access-token",
+			RefreshToken:     "synthetic-refresh-token",
+			RefreshExpiresAt: time.Date(2030, 1, 8, 12, 0, 0, 0, time.UTC),
+		}, nil
+	}))
+	request := httptest.NewRequest(http.MethodPost, sessionPath,
+		strings.NewReader(`{"email":"member@example.test","password":"Example1!"}`))
+	request.Header.Set("Origin", origin)
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("response status/headers = %d/%v", response.Code, response.Header())
+	}
+	if !strings.Contains(response.Body.String(), `"email":"member@example.test"`) {
+		t.Fatalf("session response does not include the account email: %s", response.Body.String())
+	}
+}
+
 func TestPasswordSignInDoesNotDiscloseInternalError(t *testing.T) {
 	const origin = "http://127.0.0.1:5173"
 	router := NewRouter(origin)
