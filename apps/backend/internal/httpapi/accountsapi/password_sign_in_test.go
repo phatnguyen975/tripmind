@@ -1,4 +1,4 @@
-package httpapi
+package accountsapi
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 )
 
@@ -32,8 +33,8 @@ func TestPasswordSignInRejectsInvalidRequests(t *testing.T) {
 		{"invalid fields", origin, "application/json", `{"email":17,"other/field":true}`, "invalid-input", 422},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			router := NewRouter(origin)
-			RegisterPasswordSignIn(router, origin, signInStub(func(context.Context, string, string, time.Time) (accounts.Session, error) {
+			router := httpapi.NewRouter(origin)
+			registerPasswordSignIn(router, origin, signInStub(func(context.Context, string, string, time.Time) (accounts.Session, error) {
 				t.Fatal("request reached the sign-in service")
 				return accounts.Session{}, nil
 			}))
@@ -58,10 +59,36 @@ func TestPasswordSignInRejectsInvalidRequests(t *testing.T) {
 	}
 }
 
+func TestPasswordSignInHTTPReturnsSessionWithEmail(t *testing.T) {
+	const origin = "http://127.0.0.1:5173"
+	router := httpapi.NewRouter(origin)
+	registerPasswordSignIn(router, origin, signInStub(func(context.Context, string, string, time.Time) (accounts.Session, error) {
+		return accounts.Session{
+			Account:          accounts.SessionAccount{ID: "account-1", Role: "member", DisplayName: "Member", Email: "member@example.test"},
+			AccessToken:      "synthetic-access-token",
+			RefreshToken:     "synthetic-refresh-token",
+			RefreshExpiresAt: time.Date(2030, 1, 8, 12, 0, 0, 0, time.UTC),
+		}, nil
+	}))
+	request := httptest.NewRequest(http.MethodPost, sessionPath,
+		strings.NewReader(`{"email":"member@example.test","password":"Example1!"}`))
+	request.Header.Set("Origin", origin)
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("response status/headers = %d/%v", response.Code, response.Header())
+	}
+	if !strings.Contains(response.Body.String(), `"email":"member@example.test"`) {
+		t.Fatalf("session response does not include the account email: %s", response.Body.String())
+	}
+}
+
 func TestPasswordSignInDoesNotDiscloseInternalError(t *testing.T) {
 	const origin = "http://127.0.0.1:5173"
-	router := NewRouter(origin)
-	RegisterPasswordSignIn(router, origin, signInStub(func(context.Context, string, string, time.Time) (accounts.Session, error) {
+	router := httpapi.NewRouter(origin)
+	registerPasswordSignIn(router, origin, signInStub(func(context.Context, string, string, time.Time) (accounts.Session, error) {
 		return accounts.Session{}, errors.New("private-database-detail")
 	}))
 	request := httptest.NewRequest(http.MethodPost, sessionPath,
@@ -78,8 +105,8 @@ func TestPasswordSignInDoesNotDiscloseInternalError(t *testing.T) {
 func TestPasswordSignInRateLimitsAttemptsFromOnePeer(t *testing.T) {
 	const origin = "http://127.0.0.1:5173"
 	serviceCalls := 0
-	router := NewRouter(origin)
-	RegisterPasswordSignIn(router, origin, signInStub(func(context.Context, string, string, time.Time) (accounts.Session, error) {
+	router := httpapi.NewRouter(origin)
+	registerPasswordSignIn(router, origin, signInStub(func(context.Context, string, string, time.Time) (accounts.Session, error) {
 		serviceCalls++
 		return accounts.Session{}, accounts.ErrSignInRejected
 	}))

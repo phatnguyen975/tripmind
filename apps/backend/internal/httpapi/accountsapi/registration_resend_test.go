@@ -1,4 +1,4 @@
-package httpapi
+package accountsapi
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 )
 
@@ -30,8 +31,8 @@ func TestRegistrationResendHTTPReturnsPendingAcknowledgementAndThrottle(t *testi
 					Outcome: "verificationRequired", RegistrationRef: "reference", Delivery: "queued",
 				},
 			}
-			router := NewRouter("")
-			RegisterRegistrationResend(router, service)
+			router := httpapi.NewRouter("")
+			registerRegistrationResend(router, service)
 			request := httptest.NewRequest(http.MethodPost, registrationResendPath, strings.NewReader(`{"registrationRef":"reference"}`))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
@@ -65,8 +66,8 @@ func TestRegistrationResendHTTPValidatesJSONObjectAndReferenceLength(t *testing.
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			service := &registrationResenderStub{result: accounts.RegistrationResult{Outcome: "verificationRequired"}}
-			router := NewRouter("")
-			RegisterRegistrationResend(router, service)
+			router := httpapi.NewRouter("")
+			registerRegistrationResend(router, service)
 			request := httptest.NewRequest(http.MethodPost, registrationResendPath, strings.NewReader(test.body))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()

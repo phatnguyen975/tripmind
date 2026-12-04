@@ -55,7 +55,10 @@ func (s RegistrationVerification) Verify(ctx context.Context, input Registration
 		return Session{}, ErrInvalidNewPassword
 	}
 
-	refreshToken, refreshDigest := newRefreshCredential()
+	refreshToken, refreshDigest, err := newRefreshCredential()
+	if err != nil {
+		return Session{}, err
+	}
 	refreshExpiresAt := now.Add(RefreshFamilyLifetime)
 	_, verified, err := s.verifyPendingRegistration(ctx, pending, input, now, "", false, refreshDigest, refreshExpiresAt, refreshToken)
 	if err != nil {
@@ -91,7 +94,7 @@ func (s RegistrationVerification) verifyPendingRegistration(ctx context.Context,
 		if err != nil {
 			return err
 		}
-		if account.Role != "member" || account.Status != "pending_activation" || account.StartedAt == nil ||
+		if account.Role != RoleMember || account.Status != StatusPendingActivation || account.StartedAt == nil ||
 			!account.StartedAt.Equal(pending.StartedAt) || !now.Before(account.StartedAt.Add(RegistrationLifetime)) {
 			rejected = true
 			return nil

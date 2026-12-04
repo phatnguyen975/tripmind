@@ -1,6 +1,6 @@
 //go:build integration
 
-package integration
+package accountintegration
 
 import (
 	"context"
@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
 )
 
 func TestRegistrationVerificationPostgresActivatesCreatesOneFamilyAndSignsInWithResuppliedPassword(t *testing.T) {
@@ -94,7 +95,7 @@ func TestRegistrationVerificationPostgresDurablyCountsWrongCodeAcrossChallengesA
 }
 
 func TestRegistrationVerificationPostgresResendCannotExtendRegistrationDeadline(t *testing.T) {
-	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	ctx, database, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +352,7 @@ func TestRegistrationVerificationPostgresCompetitionWithResendPreservesOneOutcom
 
 func registrationVerificationHarness(t *testing.T, email string) (context.Context, *sql.DB, *pgxpool.Pool, accounts.RegistrationVerification, *accounts.Passwords, accounts.AccessTokens, accounts.RegistrationResult, string, string, time.Time) {
 	t.Helper()
-	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	ctx, database, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}

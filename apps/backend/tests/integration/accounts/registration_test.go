@@ -1,6 +1,6 @@
 //go:build integration
 
-package integration
+package accountintegration
 
 import (
 	"context"
@@ -12,10 +12,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
 )
 
 func TestRegistrationPostgresTransactions(t *testing.T) {
-	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	ctx, database, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +100,7 @@ func TestRegistrationPostgresTransactions(t *testing.T) {
 }
 
 func TestRegistrationPostgresConcurrentFreshAddressHasOneWinner(t *testing.T) {
-	ctx, _, migrations, dsn := accountMigrationHarness(t)
+	ctx, _, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +156,7 @@ func TestRegistrationPostgresConcurrentFreshAddressHasOneWinner(t *testing.T) {
 }
 
 func TestRegistrationPostgresRestartAtDeadlineRevokesPriorProofAndRetainsHistory(t *testing.T) {
-	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	ctx, database, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +221,7 @@ func TestRegistrationPostgresRestartAtDeadlineRevokesPriorProofAndRetainsHistory
 }
 
 func TestRegistrationPostgresRestartHonorsFourIssuancesInRecentWindow(t *testing.T) {
-	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	ctx, database, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +283,7 @@ func TestRegistrationPostgresRestartHonorsFourIssuancesInRecentWindow(t *testing
 }
 
 func TestRegistrationPostgresChallengeFailureRollsBackAndDoesNotDeliver(t *testing.T) {
-	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	ctx, database, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +323,7 @@ func TestRegistrationPostgresChallengeFailureRollsBackAndDoesNotDeliver(t *testi
 }
 
 func TestRegistrationPostgresDeliveryFailureKeepsPendingState(t *testing.T) {
-	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	ctx, database, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +354,7 @@ func TestRegistrationPostgresDeliveryFailureKeepsPendingState(t *testing.T) {
 }
 
 func TestRegistrationPostgresResendReplacesChallengeAndDeliversAfterCommit(t *testing.T) {
-	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	ctx, database, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -399,7 +400,7 @@ func TestRegistrationPostgresResendReplacesChallengeAndDeliversAfterCommit(t *te
 }
 
 func TestRegistrationPostgresConcurrentResendsCannotExceedIssuanceBudget(t *testing.T) {
-	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	ctx, database, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +462,7 @@ func TestRegistrationPostgresConcurrentResendsCannotExceedIssuanceBudget(t *test
 }
 
 func TestRegistrationPostgresResendDeliveryFailureKeepsReplacementAndAllowsRetry(t *testing.T) {
-	ctx, database, migrations, dsn := accountMigrationHarness(t)
+	ctx, database, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -499,7 +500,7 @@ func TestRegistrationPostgresResendDeliveryFailureKeepsReplacementAndAllowsRetry
 
 const RegistrationTestRecentChallengeAge = 20 * time.Minute
 
-func integrationRegistrationStart(store accounts.RegistrationStore, delivery accounts.RegistrationDelivery) accounts.RegistrationStart {
+func integrationRegistrationStart(store accounts.RegistrationStore, delivery accounts.ActivationDelivery) accounts.RegistrationStart {
 	return accounts.RegistrationStart{
 		Store:      store,
 		References: accounts.NewRegistrationReferences([]byte("0123456789abcdef0123456789abcdef")),

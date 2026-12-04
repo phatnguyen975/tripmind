@@ -22,7 +22,7 @@ type RegistrationCodeResend struct {
 	Store      RegistrationResendStore
 	References RegistrationReferences
 	Codes      ActivationCodes
-	Delivery   RegistrationDelivery
+	Delivery   ActivationDelivery
 }
 
 func (s RegistrationCodeResend) Resend(ctx context.Context, rawReference string, now time.Time) (RegistrationResult, error) {
@@ -52,7 +52,7 @@ func (s RegistrationCodeResend) Resend(ctx context.Context, rawReference string,
 		if err != nil {
 			return err
 		}
-		if account.Status != "pending_activation" || account.Role != "member" || account.StartedAt == nil ||
+		if account.Status != StatusPendingActivation || account.Role != RoleMember || account.StartedAt == nil ||
 			!account.StartedAt.Equal(pending.StartedAt) || !now.Before(account.StartedAt.Add(RegistrationLifetime)) {
 			return ErrInvalidRegistrationReference
 		}

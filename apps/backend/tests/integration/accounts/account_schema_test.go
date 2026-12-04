@@ -1,24 +1,19 @@
 //go:build integration
 
-package integration
+package accountintegration
 
 import (
 	"context"
 	"database/sql"
 	"errors"
-	"os"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/pressly/goose/v3"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
+	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
 )
 
 func TestAccountSchema(t *testing.T) {
-	ctx, db, migrations, _ := accountMigrationHarness(t)
+	ctx, db, migrations, _ := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +31,7 @@ func TestAccountSchema(t *testing.T) {
 }
 
 func TestPendingRegistrationSchema(t *testing.T) {
-	ctx, db, migrations, _ := accountMigrationHarness(t)
+	ctx, db, migrations, _ := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +70,7 @@ func TestPendingRegistrationSchema(t *testing.T) {
 }
 
 func TestPendingRegistrationUpgradePreservesSessions(t *testing.T) {
-	ctx, db, migrations, _ := accountMigrationHarness(t)
+	ctx, db, migrations, _ := integrationtest.Postgres(t)
 	if _, err := migrations.UpTo(ctx, 2); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +95,7 @@ func TestPendingRegistrationUpgradePreservesSessions(t *testing.T) {
 }
 
 func TestAccountSchemaUpgradePreservesActivePlanningRelease(t *testing.T) {
-	ctx, db, migrations, _ := accountMigrationHarness(t)
+	ctx, db, migrations, _ := integrationtest.Postgres(t)
 	if _, err := migrations.UpTo(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -119,31 +114,6 @@ func TestAccountSchemaUpgradePreservesActivePlanningRelease(t *testing.T) {
 		t.Fatalf("active planning release after upgrade = %q, err = %v", version, err)
 	}
 	verifyAccountConstraints(t, ctx, db)
-}
-
-func accountMigrationHarness(t *testing.T) (context.Context, *sql.DB, *goose.Provider, string) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
-	t.Cleanup(cancel)
-	container, err := tcpostgres.Run(ctx, "postgres:18", tcpostgres.BasicWaitStrategies())
-	testcontainers.CleanupContainer(t, container)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	migrations, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("../../db/migrations"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return ctx, db, migrations, dsn
 }
 
 func verifyAccountConstraints(t *testing.T, ctx context.Context, db *sql.DB) {

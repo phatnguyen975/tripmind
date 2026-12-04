@@ -2,9 +2,7 @@ package accounts
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"time"
 )
@@ -21,18 +19,14 @@ type RefreshSessions struct {
 	Tokens AccessTokens
 }
 
-func newRefreshCredential() (string, [32]byte) {
-	var secret [32]byte
-	rand.Read(secret[:])
-	raw := base64.RawURLEncoding.EncodeToString(secret[:])
-	return raw, sha256.Sum256([]byte(raw))
-}
-
 func (s RefreshSessions) Renew(ctx context.Context, presented string, now time.Time) (Session, error) {
 	if presented == "" {
 		return Session{}, ErrRenewalRejected
 	}
-	raw, digest := newRefreshCredential()
+	raw, digest, err := newRefreshCredential()
+	if err != nil {
+		return Session{}, err
+	}
 	account, version, expiry, err := s.Store.RotateRefresh(ctx, sha256.Sum256([]byte(presented)), digest, now)
 	if err != nil {
 		return Session{}, err

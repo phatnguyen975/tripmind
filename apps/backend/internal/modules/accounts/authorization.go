@@ -36,7 +36,7 @@ func (a Authorization) Authenticate(ctx context.Context, raw string, now time.Ti
 	if current.AuthVersion != version {
 		return Authority{}, ErrInvalidAccessToken
 	}
-	if current.Status != "active" {
+	if current.Status != StatusActive {
 		return Authority{}, ErrAccessDenied
 	}
 	return current, nil

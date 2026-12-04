@@ -1,6 +1,6 @@
 //go:build integration
 
-package integration
+package accountintegration
 
 import (
 	"bytes"
@@ -14,11 +14,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
 	"golang.org/x/crypto/argon2"
 )
 
 func TestPasswordSessionStoresOnlyDigest(t *testing.T) {
-	ctx, db, migrations, dsn := accountMigrationHarness(t)
+	ctx, db, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -46,6 +47,9 @@ func TestPasswordSessionStoresOnlyDigest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if session.Account.Email != "member@example.test" {
+		t.Fatalf("session email = %q, want the canonical account email", session.Account.Email)
+	}
 	var stored []byte
 	var expires time.Time
 	if err := db.QueryRowContext(ctx, `SELECT token_digest, expires_at FROM refresh_tokens`).Scan(&stored, &expires); err != nil {
@@ -70,7 +74,7 @@ func TestPasswordSessionStoresOnlyDigest(t *testing.T) {
 }
 
 func TestConcurrentRefreshReplayRevokesSessionFamily(t *testing.T) {
-	ctx, db, migrations, dsn := accountMigrationHarness(t)
+	ctx, db, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}

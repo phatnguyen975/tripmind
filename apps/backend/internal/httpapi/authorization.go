@@ -22,13 +22,13 @@ func RequireAuthority(auth accounts.Authorization, allow func(*gin.Context, acco
 		switch {
 		case errors.Is(err, accounts.ErrInvalidAccessToken):
 			c.Header("WWW-Authenticate", "Bearer")
-			accountProblem(c, http.StatusUnauthorized, "invalid-access-token", "Sign in again", "A valid access token is required.")
+			WriteProblemKind(c, http.StatusUnauthorized, "invalid-access-token", "Sign in again", "A valid access token is required.")
 		case errors.Is(err, accounts.ErrAccessDenied):
-			accountProblem(c, http.StatusForbidden, "access-denied", "Access denied", "You cannot access this resource.")
+			WriteProblemKind(c, http.StatusForbidden, "access-denied", "Access denied", "You cannot access this resource.")
 		case err != nil:
-			writeAccountInternalError(c)
+			WriteInternalError(c)
 		case !allow(c, authority):
-			accountProblem(c, http.StatusForbidden, "access-denied", "Access denied", "You cannot access this resource.")
+			WriteProblemKind(c, http.StatusForbidden, "access-denied", "Access denied", "You cannot access this resource.")
 		default:
 			c.Next()
 		}

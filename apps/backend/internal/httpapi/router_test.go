@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -33,7 +34,9 @@ func TestRouterRecoversHandlerPanic(t *testing.T) {
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 
-	if response.Code != http.StatusInternalServerError || response.Body.Len() != 0 {
-		t.Errorf("response = (%d, %q), want 500 and an empty body", response.Code, response.Body.String())
+	if response.Code != http.StatusInternalServerError ||
+		!strings.Contains(response.Body.String(), "urn:tripmind:problem:internal-error") ||
+		strings.Contains(response.Body.String(), "handler failure") {
+		t.Errorf("response = (%d, %q), want a safe problem response", response.Code, response.Body.String())
 	}
 }
