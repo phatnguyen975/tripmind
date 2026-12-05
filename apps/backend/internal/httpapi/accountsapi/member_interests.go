@@ -14,7 +14,10 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 )
 
-const memberInterestsPath = "/accounts/me/interests"
+const (
+	memberInterestsPath    = "/accounts/me/interests"
+	memberInterestActorKey = "memberInterestActor"
+)
 
 type MemberInterestService interface {
 	Get(context.Context, accounts.Authority) ([]string, error)
@@ -26,16 +29,10 @@ type memberInterestsResponse struct {
 }
 
 func registerMemberInterests(router *gin.Engine, auth accounts.Authorization, service MemberInterestService) {
-	member := httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
-		if authority.Role != accounts.RoleMember {
-			return false
-		}
-		c.Set("memberInterestActor", authority)
-		return true
-	})
+	member := requireMember(auth, memberInterestActorKey)
 
 	router.GET(memberInterestsPath, member, func(c *gin.Context) {
-		actor, ok := memberInterestActor(c)
+		actor, ok := memberActorFromContext(c, memberInterestActorKey)
 		if !ok {
 			httpapi.WriteInternalError(c)
 			return
@@ -49,7 +46,7 @@ func registerMemberInterests(router *gin.Engine, auth accounts.Authorization, se
 	})
 
 	router.PUT(memberInterestsPath, member, func(c *gin.Context) {
-		actor, ok := memberInterestActor(c)
+		actor, ok := memberActorFromContext(c, memberInterestActorKey)
 		if !ok {
 			httpapi.WriteInternalError(c)
 			return
@@ -72,15 +69,6 @@ func nonNilInterestTags(tags []string) []string {
 		return []string{}
 	}
 	return tags
-}
-
-func memberInterestActor(c *gin.Context) (accounts.Authority, bool) {
-	value, ok := c.Get("memberInterestActor")
-	if !ok {
-		return accounts.Authority{}, false
-	}
-	actor, ok := value.(accounts.Authority)
-	return actor, ok
 }
 
 func readInterestTags(c *gin.Context) ([]string, bool) {
