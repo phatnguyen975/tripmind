@@ -2,7 +2,10 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -81,6 +84,40 @@ func (c PlaceCatalog) SearchPlaces(ctx context.Context, params places.SearchPara
 		}
 	}
 	return records, nil
+}
+
+// PlaceFacts returns the checked facts of one place of one release.
+func (c PlaceCatalog) PlaceFacts(ctx context.Context, releaseID, placeID string) (places.PlaceDetails, error) {
+	id, err := parseUUID(releaseID)
+	if err != nil {
+		return places.PlaceDetails{}, err
+	}
+	row, err := placesql.New(c.Pool).FindPlaceFacts(ctx, placesql.FindPlaceFactsParams{ReleaseID: id, PlaceID: placeID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return places.PlaceDetails{}, places.ErrPlaceNotFound
+	}
+	if err != nil {
+		return places.PlaceDetails{}, err
+	}
+	var stored []struct {
+		URL    string   `json:"url"`
+		Covers []string `json:"covers"`
+	}
+	if err := json.Unmarshal(row.Sources, &stored); err != nil {
+		return places.PlaceDetails{}, fmt.Errorf("decode sources of place %s: %w", placeID, err)
+	}
+	sources := make([]places.Source, len(stored))
+	for i, source := range stored {
+		sources[i] = places.Source{URL: source.URL, Covers: source.Covers}
+	}
+	return places.PlaceDetails{
+		ID: row.ID, NameVI: row.NameVi, NameEN: row.NameEn,
+		Type: places.PlaceType{Code: row.TypeCode, LabelVI: row.TypeLabelVi}, District: row.District,
+		Address: row.Address, Description: row.Description,
+		Location:         places.Location{Latitude: row.Latitude, Longitude: row.Longitude, Precision: row.CoordPrecision},
+		OpeningHoursNote: row.OpeningHoursNote, ListedVisitPriceVND: row.ListedVisitPriceVnd, PriceLevel: int(row.PriceLevel),
+		Sources: sources, CheckedOn: row.CheckedAt.Time.Format(time.DateOnly),
+	}, nil
 }
 
 func parseUUID(value string) (pgtype.UUID, error) {

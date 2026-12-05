@@ -1,0 +1,205 @@
+package placesapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
+)
+
+// detailsStub stands in for the places operation and records the identifiers
+// it is asked for.
+type detailsStub struct {
+	details places.PlaceDetails
+	err     error
+	reads   []string
+}
+
+func (s *detailsStub) Read(_ context.Context, placeID string) (places.PlaceDetails, error) {
+	s.reads = append(s.reads, placeID)
+	return s.details, s.err
+}
+
+func newDetailsRouter(service DetailsService) http.Handler {
+	router := httpapi.NewRouter("http://127.0.0.1:5173")
+	RegisterRoutes(router, Services{Details: service})
+	return router
+}
+
+func getPlace(handler http.Handler, target string, authorization *string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(http.MethodGet, target, nil)
+	if authorization != nil {
+		request.Header.Set("Authorization", *authorization)
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	return response
+}
+
+func sampleDetails() places.PlaceDetails {
+	english, note := "Sample Fine Arts Museum", "Quầy vé đóng lúc 16:30."
+	return places.PlaceDetails{
+		Release: places.Release{ID: "release-1", Version: "hcm-r1"},
+		ID:      "p900", NameVI: "Bảo tàng Mỹ thuật Mẫu", NameEN: &english,
+		Type: places.PlaceType{Code: "museum", LabelVI: "Bảo tàng"}, District: "Quận 1",
+		Address: "1 Đường Mẫu, phường Bến Thành, Quận 1, TP.HCM", Description: "Bảo tàng mỹ thuật mẫu dùng cho ví dụ hợp đồng.",
+		Location:         places.Location{Latitude: 10.77, Longitude: 106.7, Precision: "poi"},
+		OpeningHoursNote: &note, ListedVisitPriceVND: 60000, PriceLevel: 2,
+		Sources:   []places.Source{{URL: "https://example.org/sample-fine-arts-museum", Covers: []string{"address", "hours", "menu"}}},
+		CheckedOn: "2026-11-24",
+	}
+}
+
+func TestDetailsReturnsTheCheckedFactsInTheDocumentedShape(t *testing.T) {
+	stub := &detailsStub{details: sampleDetails()}
+
+	response := getPlace(newDetailsRouter(stub), "/places/p900", nil)
+
+	if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "no-cache" ||
+		!strings.HasPrefix(response.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("status=%d headers=%v body=%s", response.Code, response.Header(), response.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"release": map[string]any{"version": "hcm-r1"}, "id": "p900",
+		"nameVi": "Bảo tàng Mỹ thuật Mẫu", "nameEn": "Sample Fine Arts Museum",
+		"type": map[string]any{"code": "museum", "labelVi": "Bảo tàng"}, "district": "Quận 1",
+		"address": "1 Đường Mẫu, phường Bến Thành, Quận 1, TP.HCM", "description": "Bảo tàng mỹ thuật mẫu dùng cho ví dụ hợp đồng.",
+		"location":         map[string]any{"latitude": 10.77, "longitude": 106.7, "precision": "poi"},
+		"openingHoursNote": "Quầy vé đóng lúc 16:30.", "listedVisitPriceVnd": 60000.0, "priceLevel": 2.0,
+		"sources":   []any{map[string]any{"url": "https://example.org/sample-fine-arts-museum", "covers": []any{"address", "hours", "menu"}}},
+		"checkedOn": "2026-11-24",
+	}
+	if !reflect.DeepEqual(body, want) {
+		t.Fatalf("body = %s\nwant %v", response.Body.String(), want)
+	}
+	if !reflect.DeepEqual(stub.reads, []string{"p900"}) {
+		t.Fatalf("reads = %v, want p900", stub.reads)
+	}
+}
+
+func TestDetailsWritesAbsentOptionalFactsAsNull(t *testing.T) {
+	details := sampleDetails()
+	details.NameEN, details.OpeningHoursNote = nil, nil
+
+	response := getPlace(newDetailsRouter(&detailsStub{details: details}), "/places/p900", nil)
+
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if string(body["nameEn"]) != "null" || string(body["openingHoursNote"]) != "null" {
+		t.Fatalf("nameEn = %s and openingHoursNote = %s, want null for both", body["nameEn"], body["openingHoursNote"])
+	}
+}
+
+func TestDetailsMarksAStreetLocationAsStreet(t *testing.T) {
+	details := sampleDetails()
+	details.Location.Precision = "street"
+
+	response := getPlace(newDetailsRouter(&detailsStub{details: details}), "/places/p054", nil)
+
+	var body struct{ Location struct{ Precision string } }
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || body.Location.Precision != "street" {
+		t.Fatalf("precision = %q (%v), want street; body=%s", body.Location.Precision, err, response.Body.String())
+	}
+}
+
+func assertProblem(t *testing.T, response *httptest.ResponseRecorder, status int, kind string) {
+	t.Helper()
+	var problem struct {
+		Type   string
+		Title  string
+		Status int
+		Detail string
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &problem); err != nil || response.Code != status ||
+		problem.Type != "urn:tripmind:problem:"+kind || problem.Status != status || problem.Title == "" || problem.Detail == "" ||
+		!strings.HasPrefix(response.Header().Get("Content-Type"), "application/problem+json") ||
+		response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("status=%d headers=%v body=%s; want %d %s", response.Code, response.Header(), response.Body.String(), status, kind)
+	}
+}
+
+func TestDetailsMapsAnUnknownPlaceToNotFound(t *testing.T) {
+	response := getPlace(newDetailsRouter(&detailsStub{err: places.ErrPlaceNotFound}), "/places/p999", nil)
+
+	assertProblem(t, response, http.StatusNotFound, "place-not-found")
+	if strings.Contains(response.Body.String(), "p999") {
+		t.Fatalf("the problem echoes the requested identifier: %s", response.Body.String())
+	}
+}
+
+func TestDetailsMapsNoActiveReleaseToUnavailable(t *testing.T) {
+	response := getPlace(newDetailsRouter(&detailsStub{err: places.ErrUnavailable}), "/places/p002", nil)
+
+	assertProblem(t, response, http.StatusServiceUnavailable, "places-unavailable")
+}
+
+func TestDetailsHidesAnUnexpectedFailure(t *testing.T) {
+	response := getPlace(newDetailsRouter(&detailsStub{err: errors.New("pq: connection refused at 10.0.0.5")}), "/places/p002", nil)
+
+	assertProblem(t, response, http.StatusInternalServerError, "internal-error")
+	if strings.Contains(response.Body.String(), "10.0.0.5") {
+		t.Fatalf("the problem exposes the internal failure: %s", response.Body.String())
+	}
+}
+
+// The identifier reaches the operation exactly as the path decodes it, so
+// the operation alone decides that it names no place.
+func TestDetailsPassesTheDecodedIdentifierToTheOperation(t *testing.T) {
+	for target, want := range map[string]string{
+		"/places/p002":                       "p002",
+		"/places/%00":                        "\x00",
+		"/places/a%00b":                      "a\x00b",
+		"/places/%FF":                        "\xff",
+		"/places/%20%20%20":                  "   ",
+		"/places/Qu%E1%BA%ADn%201":           "Quận 1",
+		"/places/" + strings.Repeat("a", 65): strings.Repeat("a", 65),
+	} {
+		stub := &detailsStub{err: places.ErrPlaceNotFound}
+
+		response := getPlace(newDetailsRouter(stub), target, nil)
+
+		assertProblem(t, response, http.StatusNotFound, "place-not-found")
+		if !reflect.DeepEqual(stub.reads, []string{want}) {
+			t.Fatalf("GET %s read %q, want %q", target, stub.reads, want)
+		}
+	}
+}
+
+func TestDetailsIgnoresTheAuthorizationHeader(t *testing.T) {
+	router := newDetailsRouter(&detailsStub{details: sampleDetails()})
+	anonymous := getPlace(router, "/places/p900", nil)
+
+	for _, credential := range []string{"Bearer valid", "Bearer expired.token.value", "Bearer ", "Basic Zm9vOmJhcg==", "garbage"} {
+		response := getPlace(router, "/places/p900", &credential)
+		if response.Code != http.StatusOK || response.Body.String() != anonymous.Body.String() {
+			t.Fatalf("Authorization %q changed the result: status=%d body=%s", credential, response.Code, response.Body.String())
+		}
+	}
+}
+
+func TestDetailsDoesNotShadowSearch(t *testing.T) {
+	router := httpapi.NewRouter("http://127.0.0.1:5173")
+	RegisterRoutes(router, Services{
+		Search:  &searchStub{page: places.SearchPage{Release: places.Release{ID: "r", Version: "hcm-r1"}}},
+		Details: &detailsStub{details: sampleDetails()},
+	})
+
+	response := getPlaces(router, "", nil)
+
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"items"`) {
+		t.Fatalf("GET /places = %d %s, want the search page", response.Code, response.Body.String())
+	}
+}
