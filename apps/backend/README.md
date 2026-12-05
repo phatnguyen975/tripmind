@@ -26,6 +26,8 @@ go run ./cmd/server
 
 Without `DATABASE_URL`, the server exposes health only. Account routes are enabled when `ACCESS_TOKEN_SIGNING_KEY` is set. Enabling them also requires `WEB_ORIGIN`, both registration keys, and email delivery settings.
 
+Public place discovery (`GET /place-filter-options` and `GET /places`) is enabled when both `R2_PUBLIC_BASE_URL` and `DATABASE_URL` are set. An invalid `R2_PUBLIC_BASE_URL` stops startup with an error that names the setting, with or without `DATABASE_URL`; when it is unset the server starts and the place routes are absent. Place routes need no account settings, ignore any `Authorization` header, and read only the active checked release. `GET /places` builds image URLs from `R2_PUBLIC_BASE_URL` and orders results with the `vi-x-icu` collation, so the database must list it in `pg_collation`.
+
 ## Configuration
 
 Configuration is loaded and validated by [`internal/config`](internal/config/). Do not read environment variables directly from handlers, modules, or adapters.
@@ -37,7 +39,7 @@ Configuration is loaded and validated by [`internal/config`](internal/config/). 
 | Accounts            | `ACCESS_TOKEN_SIGNING_KEY`, `REGISTRATION_REF_SIGNING_KEY`, `ACTIVATION_CODE_DIGEST_KEY`     | Distinct Base64-encoded random keys of at least 32 bytes. Never commit real keys.                                                           |
 | Administrator Setup | `INITIAL_ADMINISTRATORS`                                                                     | JSON array of `{email, displayName, password}` objects. Used only by the operator setup command; keep passwords in protected configuration. |
 | Email               | `EMAIL_PROVIDER`, `EMAIL_FROM`, `MAILPIT_SMTP_ADDR`, `RESEND_API_KEY`                        | Use Mailpit locally and Resend only in an authorized environment. See [`.env.example`](.env.example).                                       |
-| Storage             | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BASE_URL` | Used by planning-data publication, not by the HTTP server.                                                                                  |
+| Storage             | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BASE_URL` | Planning-data publication uses all five. The HTTP server reads only `R2_PUBLIC_BASE_URL`, which enables place routes.                       |
 
 For local activation email, set `EMAIL_PROVIDER=mailpit`, `EMAIL_FROM`, and `MAILPIT_SMTP_ADDR` (default `127.0.0.1:1025`; Mailpit UI at `http://localhost:8025`). Resend requires a verified `EMAIL_FROM` and `RESEND_API_KEY`.
 

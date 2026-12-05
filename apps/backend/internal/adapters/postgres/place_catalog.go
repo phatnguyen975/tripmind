@@ -1,0 +1,98 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/placesql"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
+)
+
+// PlaceCatalog reads checked places of the active release from PostgreSQL.
+// Every read after ActiveRelease is scoped by the release it returned.
+type PlaceCatalog struct {
+	Pool *pgxpool.Pool
+}
+
+// ActiveRelease returns the active checked release, or places.ErrUnavailable
+// when no release is active.
+func (c PlaceCatalog) ActiveRelease(ctx context.Context) (places.Release, error) {
+	row, err := placesql.New(c.Pool).FindActiveRelease(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return places.Release{}, places.ErrUnavailable
+	}
+	if err != nil {
+		return places.Release{}, err
+	}
+	return places.Release{ID: row.ID.String(), Version: row.Version}, nil
+}
+
+// FilterValues returns the types ordered by code in byte order and the
+// districts ordered by Vietnamese collation for one release.
+func (c PlaceCatalog) FilterValues(ctx context.Context, releaseID string) ([]places.PlaceType, []string, error) {
+	id, err := parseUUID(releaseID)
+	if err != nil {
+		return nil, nil, err
+	}
+	queries := placesql.New(c.Pool)
+	typeRows, err := queries.ListReleaseTypes(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	districts, err := queries.ListReleaseDistricts(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	types := make([]places.PlaceType, len(typeRows))
+	for i, row := range typeRows {
+		types[i] = places.PlaceType{Code: row.Code, LabelVI: row.LabelVi}
+	}
+	return types, districts, nil
+}
+
+// SearchPlaces returns the places of one release in the order the contract
+// defines for the parameters.
+func (c PlaceCatalog) SearchPlaces(ctx context.Context, params places.SearchParams) ([]places.PlaceRecord, error) {
+	id, err := parseUUID(params.ReleaseID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := placesql.New(c.Pool).SearchPlaces(ctx, placesql.SearchPlacesParams{
+		ReleaseID: id, Keyword: params.Keyword, Types: params.Types, Districts: params.Districts, PriceLevels: priceLevels(params.PriceLevels),
+		Weekday: int32(params.Weekday), Minute: int32(params.Minute), Lang: params.Lang, RowOffset: int32(params.Offset), RowLimit: int32(params.Limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	records := make([]places.PlaceRecord, len(rows))
+	for i, row := range rows {
+		records[i] = places.PlaceRecord{
+			ID: row.ID, NameVI: row.NameVi, NameEN: row.NameEn, TypeCode: row.TypeCode, TypeLabelVI: row.TypeLabelVi,
+			District: row.District, PriceLevel: int(row.PriceLevel),
+		}
+		if row.ImageObjectKey != nil && row.ImageAuthor != nil && row.ImageLicense != nil && row.ImageSourcePageUrl != nil {
+			records[i].Image = &places.ImageRecord{
+				ObjectKey: *row.ImageObjectKey, Author: *row.ImageAuthor, License: *row.ImageLicense,
+				LicenseURL: row.ImageLicenseUrl, SourcePageURL: *row.ImageSourcePageUrl,
+			}
+		}
+	}
+	return records, nil
+}
+
+func parseUUID(value string) (pgtype.UUID, error) {
+	var id pgtype.UUID
+	err := id.Scan(value)
+	return id, err
+}
+
+func priceLevels(levels []int) []int16 {
+	out := make([]int16, len(levels))
+	for i, level := range levels {
+		out[i] = int16(level)
+	}
+	return out
+}

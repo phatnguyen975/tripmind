@@ -22,3 +22,13 @@ sql:
         sql_package: *driver
         emit_pointers_for_null_types: true
         omit_unused_structs: true
+  - engine: *engine
+    schema: *schema
+    queries: db/queries/places
+    gen:
+      go:
+        package: placesql
+        out: internal/adapters/postgres/internal/placesql
+        sql_package: *driver
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true

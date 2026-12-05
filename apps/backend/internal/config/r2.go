@@ -45,3 +45,19 @@ func validR2URL(value string, allowLocalPath bool) bool {
 	return u.Scheme == "https" && origin ||
 		u.Scheme == "http" && net.ParseIP(u.Hostname()).IsLoopback() && (origin || allowLocalPath)
 }
+
+// PublicMediaBaseURL returns the public origin that serves published place
+// images. It validates only R2_PUBLIC_BASE_URL, so a server that reads media
+// does not need the upload credentials the planning-data importer uses. An
+// empty value means place discovery is not configured and returns "" without
+// an error.
+func (get Settings) PublicMediaBaseURL() (string, error) {
+	value := get("R2_PUBLIC_BASE_URL")
+	if value == "" {
+		return "", nil
+	}
+	if !validR2URL(value, true) {
+		return "", errors.New("R2_PUBLIC_BASE_URL must be an HTTPS origin or a loopback HTTP bucket URL")
+	}
+	return value, nil
+}
