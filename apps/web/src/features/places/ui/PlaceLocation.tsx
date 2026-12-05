@@ -45,6 +45,11 @@ export function PlaceLocation({
           osm: OSM_ATTRIBUTION_LINK,
         })}
         label={formatMessage(messages.mapLabel, { name: placeName })}
+        controls={{
+          zoomIn: messages.mapZoomIn,
+          zoomOut: messages.mapZoomOut,
+          libraryTitle: messages.mapLibraryTitle,
+        }}
       />
       <dl className="space-y-2">
         <div>

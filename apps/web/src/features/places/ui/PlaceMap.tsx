@@ -4,7 +4,15 @@ import markerIconUrl from "leaflet/dist/images/marker-icon.png";
 import markerShadowUrl from "leaflet/dist/images/marker-shadow.png";
 import "leaflet/dist/leaflet.css";
 import { useEffect } from "react";
-import { Circle, MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
+import {
+  AttributionControl,
+  Circle,
+  MapContainer,
+  Marker,
+  TileLayer,
+  useMap,
+  ZoomControl,
+} from "react-leaflet";
 
 /** Leaflet finds its default icon by a relative path the bundler does not serve. */
 const markerIcon = L.icon({
@@ -29,6 +37,24 @@ export interface PlaceMapProps {
   attribution: string;
   /** Accessible name of the map. */
   label: string;
+  /** Names of the map controls, in the language of the page. */
+  controls: {
+    zoomIn: string;
+    zoomOut: string;
+    /** Title of the link to Leaflet in the attribution. */
+    libraryTitle: string;
+  };
+}
+
+/** Leaflet's own prefix, with the title of its link in the page language. */
+const LEAFLET_TITLE = "A JavaScript library for interactive maps";
+const defaultPrefix = String(L.Control.Attribution.prototype.options.prefix);
+
+function localizedPrefix(libraryTitle: string): string {
+  return defaultPrefix.replace(
+    `title="${LEAFLET_TITLE}"`,
+    `title="${libraryTitle}"`,
+  );
 }
 
 function MapLabel({ label }: { label: string }) {
@@ -52,6 +78,7 @@ export function PlaceMap({
   tileUrl,
   attribution,
   label,
+  controls,
 }: PlaceMapProps) {
   const center: [number, number] = [latitude, longitude];
 
@@ -60,9 +87,16 @@ export function PlaceMap({
       center={center}
       zoom={MAP_ZOOM}
       scrollWheelZoom={false}
+      zoomControl={false}
+      attributionControl={false}
       className="place-map z-0 h-64 w-full rounded-[var(--radius-surface)] border border-[var(--line)]/40"
     >
       <MapLabel label={label} />
+      <ZoomControl
+        zoomInTitle={controls.zoomIn}
+        zoomOutTitle={controls.zoomOut}
+      />
+      <AttributionControl prefix={localizedPrefix(controls.libraryTitle)} />
       <TileLayer url={tileUrl} attribution={attribution} />
       {approximate ? (
         <Circle

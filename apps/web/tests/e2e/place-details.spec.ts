@@ -501,6 +501,33 @@ test.describe("map controls", () => {
     });
   }
 
+  test("names no control of the map in English in the Vietnamese interface", async ({
+    page,
+  }) => {
+    await useApi(page);
+    await openDetails(page, "p002", { locale: "vi" });
+    const map = mapOf(page);
+    await expect(map).toBeVisible();
+    await expect(map).toHaveAttribute(
+      "aria-label",
+      `Bản đồ vị trí ${text(DETAILS.p002.nameVi)}`,
+    );
+
+    await expect(map.getByRole("button", { name: "Phóng to" })).toBeVisible();
+    await expect(map.getByRole("button", { name: "Thu nhỏ" })).toBeVisible();
+    const named = await map
+      .locator("[title], [aria-label]")
+      .evaluateAll((elements) =>
+        elements.flatMap((element) => [
+          element.getAttribute("title"),
+          element.getAttribute("aria-label"),
+        ]),
+      );
+    const english = /zoom|javascript library|interactive maps/i;
+    expect(named.filter((value) => value && english.test(value))).toEqual([]);
+    expect(await map.ariaSnapshot()).not.toMatch(english);
+  });
+
   test.describe("with touch at 390 px", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
