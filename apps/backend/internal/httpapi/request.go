@@ -37,6 +37,12 @@ type RequestObject struct {
 	issues []RequestFieldIssue
 }
 
+// Raw returns an object's original JSON value for a caller-specific decoder.
+func (r *RequestObject) Raw(name string) (json.RawMessage, bool) {
+	value, ok := r.values[name]
+	return value, ok
+}
+
 // ReadRequestObject decodes one bounded JSON object. Transport failures are
 // written immediately; field-shape failures are collected for the caller.
 func ReadRequestObject(c *gin.Context) (*RequestObject, bool) {

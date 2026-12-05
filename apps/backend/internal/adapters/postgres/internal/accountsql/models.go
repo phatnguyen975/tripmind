@@ -3,3 +3,16 @@
 //   sqlc v1.31.1
 
 package accountsql
+
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type MemberPasswordRecoveryChallenge struct {
+	TokenDigest []byte
+	AccountID   pgtype.UUID
+	CreatedAt   pgtype.Timestamptz
+	ExpiresAt   pgtype.Timestamptz
+	ConsumedAt  pgtype.Timestamptz
+	RevokedAt   pgtype.Timestamptz
+}

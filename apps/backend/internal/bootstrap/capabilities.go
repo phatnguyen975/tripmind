@@ -1,13 +1,15 @@
 package bootstrap
 
 import (
+	"context"
+
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
 )
 
 // routeRegistration registers one capability after shared startup resources exist.
-type routeRegistration func(*gin.Engine, *pgxpool.Pool)
+type routeRegistration func(context.Context, *gin.Engine, *pgxpool.Pool) func()
 
 // validateWithoutDatabase checks the settings that must stop startup even when
 // DATABASE_URL is unset and the server exposes health only. Accounts are not
@@ -28,8 +30,8 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 		return nil, err
 	}
 	if accountsEnabled {
-		groups = append(groups, func(router *gin.Engine, pool *pgxpool.Pool) {
-			registerAccounts(router, webOrigin, pool, accounts)
+		groups = append(groups, func(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
+			return registerAccounts(ctx, router, webOrigin, pool, accounts)
 		})
 	}
 
@@ -38,8 +40,9 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 		return nil, err
 	}
 	if placesEnabled {
-		groups = append(groups, func(router *gin.Engine, pool *pgxpool.Pool) {
+		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
 			registerPlaces(router, pool, places)
+			return nil // places owns no background work to stop
 		})
 	}
 

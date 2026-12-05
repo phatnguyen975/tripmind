@@ -13,7 +13,15 @@ import (
 type Mailpit struct{ Address, From string }
 
 func (m Mailpit) SendActivation(ctx context.Context, recipient, code string) error {
-	if strings.ContainsAny(m.From+recipient+code, "\r\n") {
+	return m.send(ctx, recipient, "TripMind verification code", "Your TripMind verification code is: "+code)
+}
+
+func (m Mailpit) SendPasswordRecovery(ctx context.Context, recipient, link string) error {
+	return m.send(ctx, recipient, "Reset your TripMind password", "To reset your TripMind password, open this link: "+link)
+}
+
+func (m Mailpit) send(ctx context.Context, recipient, subject, body string) error {
+	if strings.ContainsAny(m.From+recipient+subject+body, "\r\n") {
 		return ErrDeliveryUnavailable
 	}
 	from, err := mail.ParseAddress(m.From)
@@ -53,7 +61,7 @@ func (m Mailpit) SendActivation(ctx context.Context, recipient, code string) err
 	if err != nil {
 		return ErrDeliveryUnavailable
 	}
-	_, err = fmt.Fprintf(w, "From: %s\r\nTo: %s\r\nSubject: TripMind verification code\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nYour TripMind verification code is: %s\r\n", from.String(), to.String(), code)
+	_, err = fmt.Fprintf(w, "From: %s\r\nTo: %s\r\nSubject: %s\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n", from.String(), to.String(), subject, body)
 	if err != nil {
 		_ = w.Close()
 		return ErrDeliveryUnavailable
