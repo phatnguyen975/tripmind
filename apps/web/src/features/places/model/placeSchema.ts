@@ -53,6 +53,80 @@ export const placeFilterOptionsSchema = z.strictObject({
   ]),
 });
 
+const OPENS_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+const CLOSES_PATTERN = /^(([0-3][0-9]|4[0-7]):[0-5][0-9]|48:00)$/;
+const MAX_PERIODS_PER_DAY = 8;
+const MAX_IMAGES = 20;
+const MAX_PRICED_OPTIONS = 200;
+const MAX_SOURCES = 20;
+
+export const openingPeriodSchema = z.strictObject({
+  opens: z.string().regex(OPENS_PATTERN),
+  closes: z.string().regex(CLOSES_PATTERN),
+});
+
+const weekdayPeriodsSchema = z
+  .array(openingPeriodSchema)
+  .max(MAX_PERIODS_PER_DAY);
+
+export const weeklyHoursSchema = z.strictObject({
+  mon: weekdayPeriodsSchema,
+  tue: weekdayPeriodsSchema,
+  wed: weekdayPeriodsSchema,
+  thu: weekdayPeriodsSchema,
+  fri: weekdayPeriodsSchema,
+  sat: weekdayPeriodsSchema,
+  sun: weekdayPeriodsSchema,
+});
+
+export const pricedOptionSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  kind: z.enum(["ticket", "food", "drink", "service"]),
+  priceVnd: z.number().int().min(0),
+  visitChargeRelation: z.enum(["coversVisit", "addOn", "unresolved"]),
+});
+
+/** `covers` keeps topics the client does not know: the contract tells it to ignore them. */
+export const placeSourceSchema = z.strictObject({
+  url: z.url(),
+  covers: z
+    .array(z.string().min(1))
+    .min(1)
+    .refine((topics) => new Set(topics).size === topics.length),
+});
+
+export const placeLocationSchema = z.strictObject({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  precision: z.enum(["poi", "street"]),
+});
+
+export const placeDetailsSchema = z.strictObject({
+  release: releaseSchema,
+  id: z.string().regex(PLACE_ID_PATTERN),
+  nameVi: z.string().min(1),
+  nameEn: z.string().min(1).nullable(),
+  type: placeTypeSchema,
+  district: z.string().min(1),
+  address: z.string().min(1),
+  description: z.string().min(1),
+  location: placeLocationSchema,
+  weeklyHours: weeklyHoursSchema,
+  openingHoursNote: z.string().nullable(),
+  listedVisitPriceVnd: z.number().int().min(0),
+  priceLevel: priceLevelSchema,
+  images: z.array(placeImageSchema).max(MAX_IMAGES),
+  pricedOptions: z.array(pricedOptionSchema).max(MAX_PRICED_OPTIONS),
+  sources: z.array(placeSourceSchema).min(1).max(MAX_SOURCES),
+  checkedOn: z.iso.date(),
+});
+
+export type PlaceDetails = z.infer<typeof placeDetailsSchema>;
+export type OpeningPeriod = z.infer<typeof openingPeriodSchema>;
+export type PricedOption = z.infer<typeof pricedOptionSchema>;
+export type PlaceLocation = z.infer<typeof placeLocationSchema>;
+
 export type PlaceImage = z.infer<typeof placeImageSchema>;
 export type PlaceType = z.infer<typeof placeTypeSchema>;
 export type PlaceSummary = z.infer<typeof placeSummarySchema>;

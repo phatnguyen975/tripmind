@@ -10,17 +10,21 @@ import {
 import {
   placeFilterOptionsSchema,
   searchPlacesResponseSchema,
+  placeDetailsSchema,
+  type PlaceDetails,
   type PlaceFilterOptions,
   type SearchPlacesResponse,
 } from "../model/placeSchema";
 
 const PROBLEM_INVALID_QUERY = "urn:tripmind:problem:invalid-place-query";
 const PROBLEM_STALE_CURSOR = "urn:tripmind:problem:stale-place-cursor";
+const PROBLEM_NOT_FOUND = "urn:tripmind:problem:place-not-found";
 const PROBLEM_UNAVAILABLE = "urn:tripmind:problem:places-unavailable";
 
 export type PlacesErrorKind =
   | "invalidQuery"
   | "staleCursor"
+  | "notFound"
   | "unavailable"
   | "server"
   | "network"
@@ -70,6 +74,12 @@ function decodeApiError(error: ApiError): PlacesApiError {
   }
   if (status === 400 && problem.type === PROBLEM_STALE_CURSOR) {
     return new PlacesApiError("staleCursor", problem.detail, {
+      status,
+      cause: error,
+    });
+  }
+  if (status === 404 && problem.type === PROBLEM_NOT_FOUND) {
+    return new PlacesApiError("notFound", problem.detail, {
       status,
       cause: error,
     });
@@ -151,6 +161,20 @@ export function getPlaceFilterOptions(
     httpClient,
     "/place-filter-options",
     placeFilterOptionsSchema,
+    options.signal,
+  );
+}
+
+/** One place of the active release. The ID is encoded, so `/` is sent as `%2F`. */
+export function getPlace(
+  httpClient: HttpClient,
+  placeId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<PlaceDetails> {
+  return requestPublic(
+    httpClient,
+    `/places/${encodeURIComponent(placeId)}`,
+    placeDetailsSchema,
     options.signal,
   );
 }
