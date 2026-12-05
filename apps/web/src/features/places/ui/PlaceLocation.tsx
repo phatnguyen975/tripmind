@@ -61,7 +61,11 @@ export function PlaceLocation({
           {messages.approximateLocation}
         </p>
       ) : null}
-      <a href={osmUrl} rel="noopener noreferrer">
+      <a
+        href={osmUrl}
+        rel="noopener noreferrer"
+        className="inline-flex min-h-[44px] min-w-[44px] items-center"
+      >
         {messages.openInOsm} <span className="sr-only">– {placeName}</span>
       </a>
     </section>

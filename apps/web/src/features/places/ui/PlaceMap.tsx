@@ -60,7 +60,7 @@ export function PlaceMap({
       center={center}
       zoom={MAP_ZOOM}
       scrollWheelZoom={false}
-      className="z-0 h-64 w-full rounded-[var(--radius-surface)] border border-[var(--line)]/40"
+      className="place-map z-0 h-64 w-full rounded-[var(--radius-surface)] border border-[var(--line)]/40"
     >
       <MapLabel label={label} />
       <TileLayer url={tileUrl} attribution={attribution} />

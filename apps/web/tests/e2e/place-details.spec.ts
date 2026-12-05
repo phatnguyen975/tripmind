@@ -434,6 +434,85 @@ test.describe("states and return", () => {
   });
 });
 
+test.describe("map controls", () => {
+  const mapOf = (page: Page) =>
+    page.getByRole("group", { name: /^(Map of|Bản đồ vị trí) / });
+
+  async function expectTarget(control: Locator, label: string) {
+    await expect(control, label).toBeVisible();
+    const box = await control.boundingBox();
+    expect(box, label).not.toBeNull();
+    expect(box!.width, `${label} width`).toBeGreaterThanOrEqual(44);
+    expect(box!.height, `${label} height`).toBeGreaterThanOrEqual(44);
+  }
+
+  async function expectUsableControls(page: Page, locale: Locale) {
+    const api = await useApi(page);
+    await openDetails(page, "p002", { locale });
+    const map = mapOf(page);
+    await expect(map).toBeVisible();
+    await expectImagesLoaded(map.locator("img.leaflet-tile"));
+
+    const zoomIn = map.locator("a.leaflet-control-zoom-in");
+    const zoomOut = map.locator("a.leaflet-control-zoom-out");
+    await expectTarget(zoomIn, "zoom in");
+    await expectTarget(zoomOut, "zoom out");
+    await expectTarget(
+      page.getByRole("link", {
+        name: /^(Open in OpenStreetMap|Mở trong OpenStreetMap)/,
+      }),
+      "Open in OpenStreetMap",
+    );
+
+    // The zoom buttons stay clear of the attribution.
+    const attribution = await map
+      .locator(".leaflet-control-attribution")
+      .boundingBox();
+    for (const control of [zoomIn, zoomOut]) {
+      const box = await control.boundingBox();
+      const overlaps =
+        box!.x < attribution!.x + attribution!.width &&
+        box!.x + box!.width > attribution!.x &&
+        box!.y < attribution!.y + attribution!.height &&
+        box!.y + box!.height > attribution!.y;
+      expect(overlaps).toBe(false);
+    }
+
+    // A zoom button still zooms: the tiles of the next level are requested.
+    const zoomOf = () =>
+      map
+        .locator("img.leaflet-tile")
+        .first()
+        .getAttribute("src")
+        .then((src) => Number(new URL(text(src)).pathname.split("/")[1]));
+    const before = await zoomOf();
+    await zoomIn.click();
+    await expect.poll(zoomOf).toBe(before + 1);
+    await zoomOut.click();
+    await expect.poll(zoomOf).toBe(before);
+    expect(api.unservedExternalRequests).toEqual([]);
+  }
+
+  for (const locale of ["en", "vi"] as const) {
+    test(`sizes the zoom buttons and the OpenStreetMap link to 44 by 44 px in ${locale}`, async ({
+      page,
+    }) => {
+      await expectUsableControls(page, locale);
+    });
+  }
+
+  test.describe("with touch at 390 px", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test("sizes the zoom buttons and the OpenStreetMap link to 44 by 44 px", async ({
+      page,
+    }) => {
+      await expectUsableControls(page, "en");
+      await expectNoOverflow(page);
+    });
+  });
+});
+
 const SCREENS = [
   { name: "p002", id: "p002" },
   { name: "p054", id: "p054" },
