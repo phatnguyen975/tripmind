@@ -709,6 +709,66 @@ test.describe("map loaded on demand", () => {
     await expect(page).toHaveURL(/\/places$/);
     await expect(heading(page, "Discover places")).toBeFocused();
   });
+
+  test("mounts the map with Try again after a failed load, and keeps the notice when the retry fails", async ({
+    page,
+  }) => {
+    await useApi(page);
+    let available = false;
+    await page.route(/PlaceMap\.tsx/, (route) =>
+      available ? route.continue() : route.abort(),
+    );
+    await openDetails(page, "p002");
+
+    const unavailable = page.getByText("The map could not be loaded.");
+    await expect(unavailable).toBeVisible();
+    const retry = page
+      .getByRole("region", { name: "Location" })
+      .getByRole("button", { name: "Try again" });
+    await retry.click();
+    // The retry fails too: the notice and the text equivalent stay.
+    await expect(unavailable).toBeVisible();
+    await expect(page.getByText(text(DETAILS.p002.address))).toBeVisible();
+    await expect(mapOf(page)).toHaveCount(0);
+
+    available = true;
+    await retry.click();
+
+    await expect(mapOf(page)).toBeVisible();
+    await expect(
+      mapOf(page).locator(
+        '.leaflet-control-attribution a[href="https://www.openstreetmap.org/copyright"]',
+      ),
+    ).toBeVisible();
+    await expectImagesLoaded(mapOf(page).locator("img.leaflet-tile"));
+    await expect(unavailable).toHaveCount(0);
+    await expect(retry).toHaveCount(0);
+  });
+
+  test("mounts the map when a place is opened again after a failed load", async ({
+    page,
+  }) => {
+    const api = await useApi(page);
+    api.onSearch(() => searchReply([summary("p002")], null));
+    let available = false;
+    await page.route(/PlaceMap\.tsx/, (route) =>
+      available ? route.continue() : route.abort(),
+    );
+    await setPreferences(page, "vi", "light");
+    await page.goto("/places");
+    await card(page, "p002").click();
+    await expect(page.getByText("Không tải được bản đồ.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Thử lại" })).toBeVisible();
+
+    available = true;
+    await page.getByRole("link", { name: /Quay lại/ }).click();
+    await card(page, "p002").click();
+
+    await expect(
+      page.getByRole("group", { name: /^Bản đồ vị trí / }),
+    ).toBeVisible();
+    await expect(page.getByText("Không tải được bản đồ.")).toHaveCount(0);
+  });
 });
 
 test.describe("details page code that cannot be loaded", () => {

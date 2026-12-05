@@ -1,14 +1,16 @@
-import { lazy, Suspense, useId } from "react";
+import { Suspense, useId, useState } from "react";
 import { useLocale } from "@/shared/i18n";
-import { Spinner } from "@/shared/ui";
+import { Button, Spinner } from "@/shared/ui";
 import { formatMessage, type PlaceMessages } from "../locales/messages";
 import { isApproximateLocation } from "../model/placeDetailsPresentation";
 import type { PlaceLocation as Location } from "../model/placeSchema";
+import type { PlaceMapProps } from "./PlaceMap";
 import { LoadBoundary } from "./LoadBoundary";
+import { createReloadableLazy } from "./reloadableLazy";
 
 // Leaflet, its stylesheet and its marker icons load with the map, so they are
 // requested only when a place is opened.
-const PlaceMap = lazy(() =>
+const acquireMap = createReloadableLazy<PlaceMapProps>(() =>
   import("./PlaceMap").then((module) => ({ default: module.PlaceMap })),
 );
 
@@ -33,6 +35,16 @@ export function PlaceLocation({
 }: PlaceLocationProps) {
   const { locale } = useLocale();
   const headingId = useId();
+  // Try again starts the boundary again with a map component that loads its
+  // code again. Opening a place after a failed load gets such a component too.
+  const [{ PlaceMap, attempt }, setLoad] = useState(() => ({
+    PlaceMap: acquireMap(),
+    attempt: 0,
+  }));
+  const retryMap = () => {
+    const next = acquireMap();
+    setLoad((load) => ({ PlaceMap: next, attempt: load.attempt + 1 }));
+  };
   const { latitude, longitude } = location;
   const approximate = isApproximateLocation(location);
   const osmUrl = `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`;
@@ -43,10 +55,12 @@ export function PlaceLocation({
         {messages.location}
       </h2>
       <LoadBoundary
+        key={attempt}
         fallback={
-          <p className="rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--soft)] p-3 text-sm">
-            {messages.mapUnavailable}
-          </p>
+          <div className="space-y-2 rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--soft)] p-3 text-sm">
+            <p>{messages.mapUnavailable}</p>
+            <Button onClick={retryMap}>{messages.retry}</Button>
+          </div>
         }
       >
         <Suspense
