@@ -1,9 +1,16 @@
-import { useId } from "react";
+import { lazy, Suspense, useId } from "react";
 import { useLocale } from "@/shared/i18n";
+import { Spinner } from "@/shared/ui";
 import { formatMessage, type PlaceMessages } from "../locales/messages";
 import { isApproximateLocation } from "../model/placeDetailsPresentation";
 import type { PlaceLocation as Location } from "../model/placeSchema";
-import { PlaceMap } from "./PlaceMap";
+import { MapLoadBoundary } from "./MapLoadBoundary";
+
+// Leaflet, its stylesheet and its marker icons load with the map, so they are
+// requested only when a place is opened.
+const PlaceMap = lazy(() =>
+  import("./PlaceMap").then((module) => ({ default: module.PlaceMap })),
+);
 
 export interface PlaceLocationProps {
   location: Location;
@@ -35,22 +42,41 @@ export function PlaceLocation({
       <h2 id={headingId} className="text-xl font-bold">
         {messages.location}
       </h2>
-      <PlaceMap
-        key={`${locale}:${latitude}:${longitude}:${tileUrl}`}
-        latitude={latitude}
-        longitude={longitude}
-        approximate={approximate}
-        tileUrl={tileUrl}
-        attribution={formatMessage(messages.mapAttribution, {
-          osm: OSM_ATTRIBUTION_LINK,
-        })}
-        label={formatMessage(messages.mapLabel, { name: placeName })}
-        controls={{
-          zoomIn: messages.mapZoomIn,
-          zoomOut: messages.mapZoomOut,
-          libraryTitle: messages.mapLibraryTitle,
-        }}
-      />
+      <MapLoadBoundary
+        fallback={
+          <p className="rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--soft)] p-3 text-sm">
+            {messages.mapUnavailable}
+          </p>
+        }
+      >
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="flex h-64 w-full items-center justify-center rounded-[var(--radius-surface)] border border-[var(--line)]/40 bg-[var(--soft)]"
+            >
+              <Spinner label={messages.mapLoading} />
+            </div>
+          }
+        >
+          <PlaceMap
+            key={`${locale}:${latitude}:${longitude}:${tileUrl}`}
+            latitude={latitude}
+            longitude={longitude}
+            approximate={approximate}
+            tileUrl={tileUrl}
+            attribution={formatMessage(messages.mapAttribution, {
+              osm: OSM_ATTRIBUTION_LINK,
+            })}
+            label={formatMessage(messages.mapLabel, { name: placeName })}
+            controls={{
+              zoomIn: messages.mapZoomIn,
+              zoomOut: messages.mapZoomOut,
+              libraryTitle: messages.mapLibraryTitle,
+            }}
+          />
+        </Suspense>
+      </MapLoadBoundary>
       <dl className="space-y-2">
         <div>
           <dt className="font-semibold">{messages.address}</dt>

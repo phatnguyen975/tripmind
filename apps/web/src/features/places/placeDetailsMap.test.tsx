@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -60,7 +60,20 @@ const p054 = () =>
 
 async function locationSection() {
   await screen.findByRole("heading", { level: 1 });
-  return screen.getByRole("region", { name: "Location" });
+  const section = screen.getByRole("region", { name: "Location" });
+  // The map code loads on demand.
+  await waitFor(() =>
+    expect(section.querySelector(".leaflet-container")).not.toBeNull(),
+  );
+  return section;
+}
+
+/** Waits for the map of a page that is shown in another language. */
+async function mapLoaded() {
+  await screen.findByRole("heading", { level: 1 });
+  await waitFor(() =>
+    expect(document.querySelector(".leaflet-container")).not.toBeNull(),
+  );
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -102,7 +115,7 @@ describe("map tiles and attribution (T05.4-A)", () => {
     serve(p002());
 
     renderDetails("p002", "vi");
-    await screen.findByRole("heading", { level: 1 });
+    await mapLoaded();
 
     const attribution = document.querySelector(
       ".leaflet-control-attribution",
@@ -153,7 +166,7 @@ describe("text equivalent (T05.4-C)", () => {
 
     serve(p002());
     renderDetails("p002", "vi");
-    await screen.findByRole("heading", { level: 1 });
+    await mapLoaded();
     expect(
       screen.getByRole("group", { name: /^Bản đồ vị trí / }),
     ).toBeInTheDocument();

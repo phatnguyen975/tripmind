@@ -1,0 +1,13 @@
+/* Leaflet sizes its zoom buttons at 30 px, under the 44 px target size. */
+.leaflet-container.place-map .leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+
+/* Marks a street-precision place location as approximate on the map. */
+.place-map-ring {
+  stroke: var(--route);
+  fill: var(--route);
+  fill-opacity: 0.15;
+}

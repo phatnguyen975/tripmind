@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -61,6 +61,9 @@ function renderDetails(locale: "vi" | "en") {
 
 async function mapOf() {
   await screen.findByRole("heading", { level: 1 });
+  await waitFor(() =>
+    expect(document.querySelector(".leaflet-container")).not.toBeNull(),
+  );
   return document.querySelector(".leaflet-container") as HTMLElement;
 }
 
@@ -130,7 +133,7 @@ describe("localized names of the map controls (T05.11-A, T05.11-B)", () => {
     await act(async () => {
       await user.click(screen.getByRole("button", { name: "to-vi" }));
     });
-    let map = document.querySelector(".leaflet-container") as HTMLElement;
+    let map = await mapOf();
     expect(
       within(map).getByRole("button", { name: placeMessages.vi.mapZoomIn }),
     ).toBeInTheDocument();
@@ -142,7 +145,7 @@ describe("localized names of the map controls (T05.11-A, T05.11-B)", () => {
     await act(async () => {
       await user.click(screen.getByRole("button", { name: "to-en" }));
     });
-    map = document.querySelector(".leaflet-container") as HTMLElement;
+    map = await mapOf();
     expect(
       within(map).getByRole("button", { name: "Zoom in" }),
     ).toBeInTheDocument();

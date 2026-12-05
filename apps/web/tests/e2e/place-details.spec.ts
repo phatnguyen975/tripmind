@@ -540,6 +540,101 @@ test.describe("map controls", () => {
   });
 });
 
+test.describe("map loaded on demand", () => {
+  const MAP_CODE = /PlaceMap|leaflet/i;
+  const mapOf = (page: Page) => page.getByRole("group", { name: /^Map of / });
+
+  function recordRequests(page: Page) {
+    const urls: string[] = [];
+    page.on("request", (request) => urls.push(request.url()));
+    return () => urls.filter((url) => MAP_CODE.test(url));
+  }
+
+  for (const path of ["/places", "/signin"]) {
+    test(`requests no map module or stylesheet on ${path}`, async ({
+      page,
+    }) => {
+      await useApi(page);
+      const mapRequests = recordRequests(page);
+      await setPreferences(page, "en", "light");
+
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+
+      expect(mapRequests()).toEqual([]);
+    });
+  }
+
+  test("requests the map module and stylesheet when a place is opened", async ({
+    page,
+  }) => {
+    await useApi(page);
+    const mapRequests = recordRequests(page);
+    await openDetails(page, "p002");
+
+    await expect(mapOf(page)).toBeVisible();
+    const requested = mapRequests();
+    expect(requested.some((url) => /PlaceMap/.test(url))).toBe(true);
+    expect(requested.some((url) => /leaflet.*\.css/i.test(url))).toBe(true);
+    await expectImagesLoaded(mapOf(page).locator("img.leaflet-tile"));
+  });
+
+  test("shows the text equivalent at once and does not shift when the map appears", async ({
+    page,
+  }) => {
+    await useApi(page);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/PlaceMap\.tsx/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await openDetails(page, "p002");
+
+    const address = page.getByText(text(DETAILS.p002.address));
+    const link = page.getByRole("link", { name: /^Open in OpenStreetMap/ });
+    await expect(address).toBeVisible();
+    await expect(link).toBeVisible();
+    const placeholder = page
+      .getByRole("region", { name: "Location" })
+      .getByRole("status");
+    await expect(placeholder).toHaveText("Loading map…");
+    expect((await placeholder.boundingBox())!.height).toBe(256);
+    const before = [await address.boundingBox(), await link.boundingBox()];
+
+    release();
+
+    await expect(mapOf(page)).toBeVisible();
+    await expect(placeholder).toHaveCount(0);
+    expect((await mapOf(page).boundingBox())!.height).toBe(256);
+    expect([await address.boundingBox(), await link.boundingBox()]).toEqual(
+      before,
+    );
+    await expect(heading(page, text(DETAILS.p002.nameEn))).toBeFocused();
+  });
+
+  test("keeps a usable page with a notice when the map code cannot be loaded", async ({
+    page,
+  }) => {
+    await useApi(page);
+    await page.route(/PlaceMap\.tsx/, (route) => route.abort());
+    await openDetails(page, "p002");
+
+    await expect(page.getByText("The map could not be loaded.")).toBeVisible();
+    await expect(page.getByText(text(DETAILS.p002.address))).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /^Open in OpenStreetMap/ }),
+    ).toBeVisible();
+    await expect(mapOf(page)).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Back to results" }).click();
+    await expect(page).toHaveURL(/\/places$/);
+    await expect(heading(page, "Discover places")).toBeFocused();
+  });
+});
+
 const SCREENS = [
   { name: "p002", id: "p002" },
   { name: "p054", id: "p054" },

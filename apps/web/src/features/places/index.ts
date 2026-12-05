@@ -1,5 +1,3 @@
 export { DiscoverPage, type DiscoverPageProps } from "./pages/DiscoverPage";
-export {
-  PlaceDetailsPage,
-  type PlaceDetailsPageProps,
-} from "./pages/PlaceDetailsPage";
+export { PlaceDetailsEntry as PlaceDetailsPage } from "./pages/PlaceDetailsEntry";
+export type { PlaceDetailsPageProps } from "./pages/PlaceDetailsPage";
