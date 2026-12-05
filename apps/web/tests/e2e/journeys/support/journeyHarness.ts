@@ -33,6 +33,7 @@ export async function seedMember(input: {
   email: string;
   displayName: string;
   password?: string;
+  role?: "member" | "admin";
   avatarUrl?: string | null;
   googleSub?: string;
 }): Promise<{ accountId: string; email: string }> {

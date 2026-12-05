@@ -179,7 +179,13 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	}
 	defer closeHandler()
 
-	_, apiURL, closeAPI, err := serveHTTP(apiHandler)
+	wrappedAPI := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ip := r.Header.Get("X-Journey-Client-IP"); ip != "" {
+			r.RemoteAddr = ip + ":12345"
+		}
+		apiHandler.ServeHTTP(w, r)
+	})
+	_, apiURL, closeAPI, err := serveHTTP(wrappedAPI)
 	if err != nil {
 		return fmt.Errorf("start api server: %w", err)
 	}

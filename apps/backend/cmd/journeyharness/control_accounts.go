@@ -67,6 +67,7 @@ func (c *accountControl) handleSeedMember(w http.ResponseWriter, r *http.Request
 		Email       string  `json:"email"`
 		DisplayName string  `json:"displayName"`
 		Password    string  `json:"password"`
+		Role        string  `json:"role"`
 		AvatarURL   *string `json:"avatarUrl"`
 		GoogleSub   string  `json:"googleSub"`
 	}
@@ -78,6 +79,10 @@ func (c *accountControl) handleSeedMember(w http.ResponseWriter, r *http.Request
 	if email == "" || strings.TrimSpace(req.DisplayName) == "" {
 		http.Error(w, "email and displayName required", http.StatusBadRequest)
 		return
+	}
+	role := accounts.RoleMember
+	if req.Role == accounts.RoleAdmin {
+		role = accounts.RoleAdmin
 	}
 	var passwordHash *string
 	if req.Password != "" {
@@ -91,9 +96,9 @@ func (c *accountControl) handleSeedMember(w http.ResponseWriter, r *http.Request
 	var accountID string
 	err := c.pool.QueryRow(r.Context(), `
 		INSERT INTO accounts (id, email, display_name, role, status, password_hash, avatar_url, activated_at)
-		VALUES (gen_random_uuid(), $1, $2, 'member', 'active', $3, $4, now())
+		VALUES (gen_random_uuid(), $1, $2, $3, 'active', $4, $5, now())
 		RETURNING id::text
-	`, email, strings.TrimSpace(req.DisplayName), passwordHash, req.AvatarURL).Scan(&accountID)
+	`, email, strings.TrimSpace(req.DisplayName), role, passwordHash, req.AvatarURL).Scan(&accountID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

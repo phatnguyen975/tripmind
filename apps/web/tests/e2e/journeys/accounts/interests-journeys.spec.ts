@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import {
   checkDbAccount,
   getJourneyEnv,
-  runAdminSetup,
   seedMember,
   uniqueEmail,
   uniquePassword,
@@ -32,13 +31,12 @@ test.describe("Private interests and direct API denial journeys (FEAT-001-T12.7)
 
     const adminEmail = uniqueEmail("admin-interests");
     const adminPassword = uniquePassword();
-    await runAdminSetup([
-      {
-        email: adminEmail,
-        displayName: "Admin Actor",
-        password: adminPassword,
-      },
-    ]);
+    await seedMember({
+      email: adminEmail,
+      displayName: "Admin Actor",
+      password: adminPassword,
+      role: "admin",
+    });
 
     // T12.7-AC1 (part 1): Linh signs in and saves "architecture"
     await page.goto("/signin");
