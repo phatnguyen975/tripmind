@@ -19,6 +19,15 @@ type detailsStore struct {
 	periods     []OpeningPeriod
 	periodsErr  error
 	periodReads []string // "releaseID/placeID" of each OpeningPeriods call
+
+	images     []ImageRecord
+	imagesErr  error
+	imageReads []string // "releaseID/placeID" of each PlaceImages call
+}
+
+func (s *detailsStore) PlaceImages(_ context.Context, releaseID, placeID string) ([]ImageRecord, error) {
+	s.imageReads = append(s.imageReads, releaseID+"/"+placeID)
+	return s.images, s.imagesErr
 }
 
 func (s *detailsStore) OpeningPeriods(_ context.Context, releaseID, placeID string) ([]OpeningPeriod, error) {
@@ -64,12 +73,13 @@ func samplePlace(id string) PlaceDetails {
 func TestDetailsReadReturnsThePlaceOfTheActiveRelease(t *testing.T) {
 	store := activeStore(samplePlace("p900"))
 
-	got, err := DetailsReader{Store: store}.Read(context.Background(), "p900")
+	got, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), "p900")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := samplePlace("p900")
 	want.Release = Release{ID: "release-1", Version: "hcm-r1"}
+	want.Images = []PlaceImage{} // a place without images lists none, not nil
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Read = %+v, want %+v", got, want)
 	}
@@ -95,13 +105,13 @@ func TestDetailsReadTreatsAnUnstorableIdentifierAsNotFound(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			store := activeStore(samplePlace("p900"))
 
-			_, err := DetailsReader{Store: store}.Read(context.Background(), id)
+			_, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), id)
 
 			if !errors.Is(err, ErrPlaceNotFound) {
 				t.Fatalf("Read(%q) error = %v, want ErrPlaceNotFound", id, err)
 			}
-			if len(store.reads) != 0 || len(store.periodReads) != 0 {
-				t.Fatalf("Read(%q) reached storage with %v and %v", id, store.reads, store.periodReads)
+			if len(store.reads) != 0 || len(store.periodReads) != 0 || len(store.imageReads) != 0 {
+				t.Fatalf("Read(%q) reached storage with %v, %v and %v", id, store.reads, store.periodReads, store.imageReads)
 			}
 		})
 	}
@@ -111,7 +121,7 @@ func TestDetailsReadAcceptsAnIdentifierOfExactlyTheMaximumLength(t *testing.T) {
 	id := strings.Repeat("a", 64)
 	store := activeStore(samplePlace(id))
 
-	if _, err := (DetailsReader{Store: store}).Read(context.Background(), id); err != nil {
+	if _, err := (DetailsReader{Store: store, Media: mediaStub{}}).Read(context.Background(), id); err != nil {
 		t.Fatalf("Read of a 64-character identifier: %v", err)
 	}
 }
@@ -119,7 +129,7 @@ func TestDetailsReadAcceptsAnIdentifierOfExactlyTheMaximumLength(t *testing.T) {
 func TestDetailsReadReportsAPlaceOutsideTheActiveRelease(t *testing.T) {
 	store := activeStore(samplePlace("p900"))
 
-	_, err := DetailsReader{Store: store}.Read(context.Background(), "p999")
+	_, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), "p999")
 
 	if !errors.Is(err, ErrPlaceNotFound) {
 		t.Fatalf("error = %v, want ErrPlaceNotFound", err)
@@ -136,7 +146,7 @@ func TestDetailsReadWithoutAnActiveReleaseIsUnavailableForAnyIdentifier(t *testi
 		store := activeStore(samplePlace("p002"))
 		store.releaseErr = ErrUnavailable
 
-		_, err := DetailsReader{Store: store}.Read(context.Background(), id)
+		_, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), id)
 
 		if !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("Read(%q) error = %v, want ErrUnavailable", id, err)
@@ -152,7 +162,7 @@ func TestDetailsReadReportsAStorageFailureWithoutMakingItNotFound(t *testing.T) 
 	store := activeStore(samplePlace("p900"))
 	store.readErr = boom
 
-	_, err := DetailsReader{Store: store}.Read(context.Background(), "p900")
+	_, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), "p900")
 
 	if !errors.Is(err, boom) || errors.Is(err, ErrPlaceNotFound) || errors.Is(err, ErrUnavailable) {
 		t.Fatalf("error = %v, want the storage failure wrapped", err)
@@ -171,7 +181,7 @@ func TestDetailsReadGroupsPeriodsByTheirStartingWeekdayInOpeningOrder(t *testing
 		{Weekday: 1, OpensAt: 6 * 60, ClosesAt: 9 * 60},
 	}
 
-	got, err := DetailsReader{Store: store}.Read(context.Background(), "p900")
+	got, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), "p900")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +203,7 @@ func TestDetailsReadGroupsPeriodsByTheirStartingWeekdayInOpeningOrder(t *testing
 }
 
 func TestDetailsReadReportsAPlaceWithoutPeriodsAsClosedEveryDay(t *testing.T) {
-	got, err := DetailsReader{Store: activeStore(samplePlace("p900"))}.Read(context.Background(), "p900")
+	got, err := DetailsReader{Store: activeStore(samplePlace("p900")), Media: mediaStub{}}.Read(context.Background(), "p900")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +218,7 @@ func TestDetailsReadFailsOnAStoredWeekdayOutsideTheWeek(t *testing.T) {
 	store := activeStore(samplePlace("p900"))
 	store.periods = []OpeningPeriod{{Weekday: 0, OpensAt: 0, ClosesAt: 60}, {Weekday: 8, OpensAt: 0, ClosesAt: 60}}
 
-	_, err := DetailsReader{Store: store}.Read(context.Background(), "p900")
+	_, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), "p900")
 
 	if err == nil || errors.Is(err, ErrPlaceNotFound) {
 		t.Fatalf("error = %v, want a failure for a stored weekday outside 1 to 7", err)
@@ -220,9 +230,59 @@ func TestDetailsReadReportsAPeriodReadFailure(t *testing.T) {
 	store := activeStore(samplePlace("p900"))
 	store.periodsErr = boom
 
-	_, err := DetailsReader{Store: store}.Read(context.Background(), "p900")
+	_, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), "p900")
 
 	if !errors.Is(err, boom) {
 		t.Fatalf("error = %v, want the period read failure wrapped", err)
+	}
+}
+
+func TestDetailsReadBuildsImageURLsInRecordedOrder(t *testing.T) {
+	licenseURL := "https://creativecommons.org/licenses/by-sa/4.0/"
+	store := activeStore(samplePlace("p900"))
+	store.images = []ImageRecord{
+		{ObjectKey: "checked-data/hcm-r1/images/p900/2.jpg", Author: "A", License: "CC BY-SA 4.0", LicenseURL: &licenseURL, SourcePageURL: "https://commons.example/2"},
+		{ObjectKey: "checked-data/hcm-r1/images/p900/10.jpg", Author: "B", License: "Public domain", SourcePageURL: "https://commons.example/10"},
+	}
+
+	got, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), "p900")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []PlaceImage{
+		{URL: "https://media.example.test/checked-data/hcm-r1/images/p900/2.jpg", Author: "A", License: "CC BY-SA 4.0", LicenseURL: &licenseURL, SourcePageURL: "https://commons.example/2"},
+		{URL: "https://media.example.test/checked-data/hcm-r1/images/p900/10.jpg", Author: "B", License: "Public domain", SourcePageURL: "https://commons.example/10"},
+	}
+	if !reflect.DeepEqual(got.Images, want) {
+		t.Fatalf("Images = %+v, want %+v", got.Images, want)
+	}
+	if !reflect.DeepEqual(store.imageReads, []string{"release-1/p900"}) {
+		t.Fatalf("image reads = %v, want one read scoped by the resolved release and the place", store.imageReads)
+	}
+}
+
+func TestDetailsReadReportsAPlaceWithoutImagesAsAnEmptyList(t *testing.T) {
+	got, err := DetailsReader{Store: activeStore(samplePlace("p900")), Media: mediaStub{}}.Read(context.Background(), "p900")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Images == nil || len(got.Images) != 0 {
+		t.Fatalf("Images = %#v, want an empty non-nil list", got.Images)
+	}
+	if got.ID != "p900" {
+		t.Fatalf("the other facts are lost: %+v", got)
+	}
+}
+
+func TestDetailsReadReportsAnImageReadFailure(t *testing.T) {
+	boom := errors.New("connection reset")
+	store := activeStore(samplePlace("p900"))
+	store.imagesErr = boom
+
+	_, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), "p900")
+
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want the image read failure wrapped", err)
 	}
 }

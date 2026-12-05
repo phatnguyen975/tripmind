@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -36,6 +37,7 @@ type placeFacts struct {
 		Precision string  `json:"precision"`
 	} `json:"location"`
 	WeeklyHours         map[string][]hoursPeriod `json:"weeklyHours"`
+	Images              []detailsImage           `json:"images"`
 	OpeningHoursNote    *string                  `json:"openingHoursNote"`
 	ListedVisitPriceVnd int64                    `json:"listedVisitPriceVnd"`
 	PriceLevel          int                      `json:"priceLevel"`
@@ -49,6 +51,14 @@ type placeFacts struct {
 type hoursPeriod struct {
 	Opens  string `json:"opens"`
 	Closes string `json:"closes"`
+}
+
+type detailsImage struct {
+	URL           string  `json:"url"`
+	Author        string  `json:"author"`
+	License       string  `json:"license"`
+	LicenseURL    *string `json:"licenseUrl"`
+	SourcePageURL string  `json:"sourcePageUrl"`
 }
 
 // getPlace requests the details of one place. The path is used as written,
@@ -368,5 +378,132 @@ func TestDetailsReadPeriodsOnlyFromTheActiveRelease(t *testing.T) {
 	store.activate(secondRelease)
 	if got, want := store.facts("p002").WeeklyHours["tue"], []hoursPeriod{{"09:00", "10:00"}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("p002 Tuesday once hcm-r2 is active = %v, want %v", got, want)
+	}
+}
+
+// releaseImages is what the contract lists for a release place: its images
+// in recorded order, each at the public media URL of its object key.
+func releaseImages(place dataimport.Place) []detailsImage {
+	images := []detailsImage{}
+	for _, image := range place.Images {
+		images = append(images, detailsImage{
+			URL:    mediaBaseURL + "/" + path.Join("checked-data", "hcm-r1", "images", place.ID, path.Base(image.File)),
+			Author: image.Author, License: image.License, LicenseURL: image.LicenseURL, SourcePageURL: image.Page,
+		})
+	}
+	return images
+}
+
+// TestDetailsListApprovedImagesInRecordedOrder covers T03.3-A and the
+// image facts of T03.3-C for every hcm-r1 place.
+func TestDetailsListApprovedImagesInRecordedOrder(t *testing.T) {
+	store := newPlacesStore(t)
+	base := store.seedHcmR1()
+
+	for _, place := range base.Places {
+		got := store.facts(place.ID).Images
+		if got == nil {
+			t.Fatalf("%s images = null, want a list", place.ID)
+		}
+		if want := releaseImages(place); !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s images differ from the release:\n got %+v\nwant %+v", place.ID, got, want)
+		}
+	}
+	if got := store.facts("p002").Images; len(got) != 2 {
+		t.Fatalf("p002 lists %d images, want 2", len(got))
+	}
+}
+
+// TestDetailsOrderImagesByNumericPosition covers T03.3-B: the images are
+// stored out of order, and position 10 follows position 2.
+func TestDetailsOrderImagesByNumericPosition(t *testing.T) {
+	store := newPlacesStore(t)
+	store.seedHcmR1()
+	if _, err := store.conn.Exec(store.ctx, `
+		DELETE FROM place_images WHERE place_id = 'p002' AND release_id = (SELECT id FROM checked_releases WHERE is_active);
+		INSERT INTO place_images (release_id, place_id, position, object_key, source_page_url, author, license, license_url)
+		SELECT id, 'p002', v.position, 'checked-data/hcm-r1/images/p002/' || v.position || '.jpg',
+			'https://commons.example.test/' || v.position, 'Author ' || v.position, 'CC BY 4.0', v.license_url
+		FROM checked_releases,
+			(VALUES (10::smallint, 'https://creativecommons.org/licenses/by/4.0/'), (2::smallint, NULL::text), (1::smallint, 'https://creativecommons.org/licenses/by/4.0/')) AS v(position, license_url)
+		WHERE is_active`); err != nil {
+		t.Fatal(err)
+	}
+
+	got := store.facts("p002").Images
+	var authors []string
+	for _, image := range got {
+		authors = append(authors, image.Author)
+	}
+	if want := []string{"Author 1", "Author 2", "Author 10"}; !reflect.DeepEqual(authors, want) {
+		t.Fatalf("p002 image order = %v, want %v", authors, want)
+	}
+	if got[1].LicenseURL != nil {
+		t.Fatalf("an image without a license URL lists %q, want null", *got[1].LicenseURL)
+	}
+	if got[2].URL != mediaBaseURL+"/checked-data/hcm-r1/images/p002/10.jpg" {
+		t.Fatalf("image URL = %q", got[2].URL)
+	}
+}
+
+// TestDetailsListNoImagesForAPlaceWithoutThem covers T03.3-C.
+func TestDetailsListNoImagesForAPlaceWithoutThem(t *testing.T) {
+	store := newPlacesStore(t)
+	base := store.seedHcmR1()
+	if n := len(placeNamed(t, base, "p019").Images); n != 0 {
+		t.Fatalf("p019 has %d images in the release, want none", n)
+	}
+
+	response := store.getPlace("p019", "")
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(response.Body.Bytes(), &raw); err != nil || response.Code != http.StatusOK {
+		t.Fatalf("status=%d (%v) body=%s", response.Code, err, response.Body.String())
+	}
+	if string(raw["images"]) != "[]" {
+		t.Fatalf("p019 images = %s, want []", raw["images"])
+	}
+	if got := store.facts("p019"); got.ID != "p019" || got.Address == "" || got.District == "" {
+		t.Fatalf("p019 lost its other facts: %+v", got)
+	}
+}
+
+// withChangedImages is hcm-r1 as hcm-r2 where p002 has one different image.
+func withChangedImages(t *testing.T, base dataimport.Checked) dataimport.Checked {
+	t.Helper()
+	release := cloneRelease(t, base)
+	release.Version = secondRelease
+	release.Prices.Version, release.Holidays.Version = secondRelease, secondRelease
+	for i := range release.Places {
+		if release.Places[i].ID == "p002" {
+			release.Places[i].Images = release.Places[i].Images[:1]
+			release.Places[i].Images[0].Author = "Second release author"
+		}
+	}
+	return release
+}
+
+// TestDetailsImagesMatchSearchAndComeFromTheActiveRelease covers T03.3-D.
+func TestDetailsImagesMatchSearchAndComeFromTheActiveRelease(t *testing.T) {
+	store := newPlacesStore(t)
+	base := store.seedHcmR1()
+
+	for _, item := range store.traverse("", 50) {
+		images := store.facts(item.ID).Images
+		switch {
+		case item.PrimaryImage == nil && len(images) != 0:
+			t.Fatalf("%s lists images %+v but search has no primary image", item.ID, images)
+		case item.PrimaryImage != nil && (len(images) == 0 || images[0].URL != item.PrimaryImage.URL):
+			t.Fatalf("%s: details images %+v do not start with the search primary image %+v", item.ID, images, item.PrimaryImage)
+		}
+	}
+
+	store.publishRelease(withChangedImages(t, base))
+	store.activate(releaseVersion1)
+	if got := store.facts("p002").Images; len(got) != 2 || got[0].Author == "Second release author" {
+		t.Fatalf("p002 images while hcm-r2 is inactive = %+v, want the two hcm-r1 images", got)
+	}
+	store.activate(secondRelease)
+	if got := store.facts("p002").Images; len(got) != 1 || got[0].Author != "Second release author" {
+		t.Fatalf("p002 images once hcm-r2 is active = %+v, want the single hcm-r2 image", got)
 	}
 }

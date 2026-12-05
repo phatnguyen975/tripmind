@@ -45,6 +45,7 @@ func getPlace(handler http.Handler, target string, authorization *string) *httpt
 
 func sampleDetails() places.PlaceDetails {
 	english, note := "Sample Fine Arts Museum", "Quầy vé đóng lúc 16:30."
+	licenseURL := "https://creativecommons.org/licenses/by-sa/4.0/"
 	return places.PlaceDetails{
 		Release: places.Release{ID: "release-1", Version: "hcm-r1"},
 		ID:      "p900", NameVI: "Bảo tàng Mỹ thuật Mẫu", NameEN: &english,
@@ -54,6 +55,12 @@ func sampleDetails() places.PlaceDetails {
 		WeeklyHours: [7][]places.Period{
 			1: {{OpensAt: 8*60 + 5, ClosesAt: 11*60 + 30}, {OpensAt: 13 * 60, ClosesAt: 24 * 60}},
 			6: {{OpensAt: 19 * 60, ClosesAt: 26 * 60}, {OpensAt: 0, ClosesAt: 48 * 60}},
+		},
+		Images: []places.PlaceImage{
+			{URL: "https://media.tripmind.example/checked-data/hcm-r1/images/p900/1.jpg", Author: "Example Photographer", License: "CC BY-SA 4.0",
+				LicenseURL: &licenseURL, SourcePageURL: "https://commons.wikimedia.org/wiki/File:Sample.jpg"},
+			{URL: "https://media.tripmind.example/checked-data/hcm-r1/images/p900/2.jpg", Author: "Other", License: "Public domain",
+				SourcePageURL: "https://commons.wikimedia.org/wiki/File:Other.jpg"},
 		},
 		OpeningHoursNote: &note, ListedVisitPriceVND: 60000, PriceLevel: 2,
 		Sources:   []places.Source{{URL: "https://example.org/sample-fine-arts-museum", Covers: []string{"address", "hours", "menu"}}},
@@ -85,6 +92,16 @@ func TestDetailsReturnsTheCheckedFactsInTheDocumentedShape(t *testing.T) {
 			"tue": []any{map[string]any{"opens": "08:05", "closes": "11:30"}, map[string]any{"opens": "13:00", "closes": "24:00"}},
 			"wed": []any{}, "thu": []any{}, "fri": []any{}, "sat": []any{},
 			"sun": []any{map[string]any{"opens": "19:00", "closes": "26:00"}, map[string]any{"opens": "00:00", "closes": "48:00"}},
+		},
+		"images": []any{
+			map[string]any{
+				"url": "https://media.tripmind.example/checked-data/hcm-r1/images/p900/1.jpg", "author": "Example Photographer", "license": "CC BY-SA 4.0",
+				"licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Sample.jpg",
+			},
+			map[string]any{
+				"url": "https://media.tripmind.example/checked-data/hcm-r1/images/p900/2.jpg", "author": "Other", "license": "Public domain",
+				"licenseUrl": nil, "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Other.jpg",
+			},
 		},
 		"openingHoursNote": "Quầy vé đóng lúc 16:30.", "listedVisitPriceVnd": 60000.0, "priceLevel": 2.0,
 		"sources":   []any{map[string]any{"url": "https://example.org/sample-fine-arts-museum", "covers": []any{"address", "hours", "menu"}}},
@@ -235,5 +252,22 @@ func TestDetailsWritesEveryWeekdayEvenWhenThePlaceNeverOpens(t *testing.T) {
 		if string(body.WeeklyHours[day]) != "[]" {
 			t.Fatalf("%s = %s, want []", day, body.WeeklyHours[day])
 		}
+	}
+}
+
+// A place without approved images lists none; the field is an empty list,
+// never null or absent, and the other facts remain.
+func TestDetailsWritesNoImagesAsAnEmptyList(t *testing.T) {
+	details := sampleDetails()
+	details.Images = nil
+
+	response := getPlace(newDetailsRouter(&detailsStub{details: details}), "/places/p019", nil)
+
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if string(body["images"]) != "[]" || string(body["id"]) != `"p900"` {
+		t.Fatalf("images = %s and id = %s, want [] and the place facts", body["images"], body["id"])
 	}
 }

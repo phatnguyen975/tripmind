@@ -60,6 +60,7 @@ type PlaceDetails struct {
 	Description         string
 	Location            Location
 	WeeklyHours         [weekdayCount][]Period // Monday first; an empty day is closed
+	Images              []PlaceImage           // approved images in recorded order
 	OpeningHoursNote    *string
 	ListedVisitPriceVND int64
 	PriceLevel          int
@@ -77,11 +78,15 @@ type DetailsStore interface {
 	// OpeningPeriods returns every regular opening period of the place in the
 	// release, in no particular order.
 	OpeningPeriods(ctx context.Context, releaseID, placeID string) ([]OpeningPeriod, error)
+	// PlaceImages returns the approved images of the place in the release in
+	// recorded order, the lowest position first.
+	PlaceImages(ctx context.Context, releaseID, placeID string) ([]ImageRecord, error)
 }
 
 // DetailsReader serves public place details.
 type DetailsReader struct {
 	Store DetailsStore
+	Media MediaURLs
 }
 
 // Read returns one place of the active release. It resolves the release
@@ -107,12 +112,29 @@ func (r DetailsReader) Read(ctx context.Context, placeID string) (PlaceDetails, 
 	if err != nil {
 		return PlaceDetails{}, fmt.Errorf("read opening periods of place %q of release %s: %w", placeID, release.Version, err)
 	}
+	images, err := r.Store.PlaceImages(ctx, release.ID, placeID)
+	if err != nil {
+		return PlaceDetails{}, fmt.Errorf("read images of place %q of release %s: %w", placeID, release.Version, err)
+	}
 	details.Release = release
+	details.Images = make([]PlaceImage, len(images))
+	for i, image := range images {
+		details.Images[i] = publishedImage(r.Media, image)
+	}
 	details.WeeklyHours, err = weeklyHours(periods)
 	if err != nil {
 		return PlaceDetails{}, fmt.Errorf("place %q of release %s: %w", placeID, release.Version, err)
 	}
 	return details, nil
+}
+
+// publishedImage gives a stored image its public URL, built from its object
+// key by the same builder search uses.
+func publishedImage(media MediaURLs, image ImageRecord) PlaceImage {
+	return PlaceImage{
+		URL: media.ImageURL(image.ObjectKey), Author: image.Author, License: image.License,
+		LicenseURL: image.LicenseURL, SourcePageURL: image.SourcePageURL,
+	}
 }
 
 // weeklyHours lists each period only on the weekday where it starts, ordered

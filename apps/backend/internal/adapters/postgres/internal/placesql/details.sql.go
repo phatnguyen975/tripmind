@@ -72,6 +72,54 @@ func (q *Queries) FindPlaceFacts(ctx context.Context, arg FindPlaceFactsParams) 
 	return i, err
 }
 
+const listPlaceImages = `-- name: ListPlaceImages :many
+SELECT object_key, author, license, license_url, source_page_url
+FROM place_images
+WHERE release_id = $1 AND place_id = $2::text
+ORDER BY position
+`
+
+type ListPlaceImagesParams struct {
+	ReleaseID pgtype.UUID
+	PlaceID   string
+}
+
+type ListPlaceImagesRow struct {
+	ObjectKey     string
+	Author        string
+	License       string
+	LicenseUrl    *string
+	SourcePageUrl string
+}
+
+// Approved images of one place of one release in recorded order, by numeric
+// position. Both keys come from the caller.
+func (q *Queries) ListPlaceImages(ctx context.Context, arg ListPlaceImagesParams) ([]ListPlaceImagesRow, error) {
+	rows, err := q.db.Query(ctx, listPlaceImages, arg.ReleaseID, arg.PlaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPlaceImagesRow
+	for rows.Next() {
+		var i ListPlaceImagesRow
+		if err := rows.Scan(
+			&i.ObjectKey,
+			&i.Author,
+			&i.License,
+			&i.LicenseUrl,
+			&i.SourcePageUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlaceOpeningPeriods = `-- name: ListPlaceOpeningPeriods :many
 SELECT weekday, opens_at_minute, closes_at_minute
 FROM place_opening_periods

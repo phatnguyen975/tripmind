@@ -138,6 +138,26 @@ func (c PlaceCatalog) OpeningPeriods(ctx context.Context, releaseID, placeID str
 	return periods, nil
 }
 
+// PlaceImages returns the approved images of one place of one release in
+// recorded order.
+func (c PlaceCatalog) PlaceImages(ctx context.Context, releaseID, placeID string) ([]places.ImageRecord, error) {
+	id, err := parseUUID(releaseID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := placesql.New(c.Pool).ListPlaceImages(ctx, placesql.ListPlaceImagesParams{ReleaseID: id, PlaceID: placeID})
+	if err != nil {
+		return nil, err
+	}
+	images := make([]places.ImageRecord, len(rows))
+	for i, row := range rows {
+		images[i] = places.ImageRecord{
+			ObjectKey: row.ObjectKey, Author: row.Author, License: row.License, LicenseURL: row.LicenseUrl, SourcePageURL: row.SourcePageUrl,
+		}
+	}
+	return images, nil
+}
+
 func parseUUID(value string) (pgtype.UUID, error) {
 	var id pgtype.UUID
 	err := id.Scan(value)

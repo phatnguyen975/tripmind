@@ -16,3 +16,11 @@ WHERE cp.release_id = sqlc.arg(release_id) AND cp.place_id = sqlc.arg(place_id):
 SELECT weekday, opens_at_minute, closes_at_minute
 FROM place_opening_periods
 WHERE release_id = sqlc.arg(release_id) AND place_id = sqlc.arg(place_id)::text;
+
+-- name: ListPlaceImages :many
+-- Approved images of one place of one release in recorded order, by numeric
+-- position. Both keys come from the caller.
+SELECT object_key, author, license, license_url, source_page_url
+FROM place_images
+WHERE release_id = sqlc.arg(release_id) AND place_id = sqlc.arg(place_id)::text
+ORDER BY position;

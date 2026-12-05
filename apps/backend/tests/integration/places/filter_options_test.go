@@ -107,7 +107,7 @@ func openPlacesStore(t *testing.T, start func() (context.Context, *sql.DB, *goos
 	services := placesapi.Services{
 		FilterOptions: places.FilterOptionsReader{Store: catalog},
 		Search:        places.Searcher{Store: catalog, Media: urls},
-		Details:       places.DetailsReader{Store: catalog},
+		Details:       places.DetailsReader{Store: catalog, Media: urls},
 	}
 	router := httpapi.NewRouter("")
 	placesapi.RegisterRoutes(router, services)
