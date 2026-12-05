@@ -158,3 +158,51 @@ func (q *Queries) ListPlaceOpeningPeriods(ctx context.Context, arg ListPlaceOpen
 	}
 	return items, nil
 }
+
+const listPlacePricedOptions = `-- name: ListPlacePricedOptions :many
+SELECT option_id, name, kind, price_vnd, visit_price_effect
+FROM priced_options
+WHERE release_id = $1 AND place_id = $2::text
+ORDER BY option_id COLLATE "C"
+`
+
+type ListPlacePricedOptionsParams struct {
+	ReleaseID pgtype.UUID
+	PlaceID   string
+}
+
+type ListPlacePricedOptionsRow struct {
+	OptionID         string
+	Name             string
+	Kind             string
+	PriceVnd         int64
+	VisitPriceEffect string
+}
+
+// Priced options of one place of one release, by option id in byte order.
+// Both keys come from the caller, so no option of another place is listed.
+func (q *Queries) ListPlacePricedOptions(ctx context.Context, arg ListPlacePricedOptionsParams) ([]ListPlacePricedOptionsRow, error) {
+	rows, err := q.db.Query(ctx, listPlacePricedOptions, arg.ReleaseID, arg.PlaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPlacePricedOptionsRow
+	for rows.Next() {
+		var i ListPlacePricedOptionsRow
+		if err := rows.Scan(
+			&i.OptionID,
+			&i.Name,
+			&i.Kind,
+			&i.PriceVnd,
+			&i.VisitPriceEffect,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

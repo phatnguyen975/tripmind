@@ -62,6 +62,11 @@ func sampleDetails() places.PlaceDetails {
 			{URL: "https://media.tripmind.example/checked-data/hcm-r1/images/p900/2.jpg", Author: "Other", License: "Public domain",
 				SourcePageURL: "https://commons.wikimedia.org/wiki/File:Other.jpg"},
 		},
+		PricedOptions: []places.PricedOption{
+			{ID: "m901", Name: "Vé tham quan người lớn", Kind: "ticket", PriceVND: 60000, VisitChargeRelation: places.CoversVisit},
+			{ID: "m902", Name: "Nước suối", Kind: "drink", PriceVND: 15000, VisitChargeRelation: places.AddOn},
+			{ID: "m903", Name: "Phí chụp ảnh chuyên nghiệp", Kind: "service", PriceVND: 100000, VisitChargeRelation: places.Unresolved},
+		},
 		OpeningHoursNote: &note, ListedVisitPriceVND: 60000, PriceLevel: 2,
 		Sources:   []places.Source{{URL: "https://example.org/sample-fine-arts-museum", Covers: []string{"address", "hours", "menu"}}},
 		CheckedOn: "2026-11-24",
@@ -102,6 +107,11 @@ func TestDetailsReturnsTheCheckedFactsInTheDocumentedShape(t *testing.T) {
 				"url": "https://media.tripmind.example/checked-data/hcm-r1/images/p900/2.jpg", "author": "Other", "license": "Public domain",
 				"licenseUrl": nil, "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Other.jpg",
 			},
+		},
+		"pricedOptions": []any{
+			map[string]any{"id": "m901", "name": "Vé tham quan người lớn", "kind": "ticket", "priceVnd": 60000.0, "visitChargeRelation": "coversVisit"},
+			map[string]any{"id": "m902", "name": "Nước suối", "kind": "drink", "priceVnd": 15000.0, "visitChargeRelation": "addOn"},
+			map[string]any{"id": "m903", "name": "Phí chụp ảnh chuyên nghiệp", "kind": "service", "priceVnd": 100000.0, "visitChargeRelation": "unresolved"},
 		},
 		"openingHoursNote": "Quầy vé đóng lúc 16:30.", "listedVisitPriceVnd": 60000.0, "priceLevel": 2.0,
 		"sources":   []any{map[string]any{"url": "https://example.org/sample-fine-arts-museum", "covers": []any{"address", "hours", "menu"}}},
@@ -269,5 +279,22 @@ func TestDetailsWritesNoImagesAsAnEmptyList(t *testing.T) {
 	}
 	if string(body["images"]) != "[]" || string(body["id"]) != `"p900"` {
 		t.Fatalf("images = %s and id = %s, want [] and the place facts", body["images"], body["id"])
+	}
+}
+
+// A place without priced options lists none; the field is an empty list,
+// never null or absent.
+func TestDetailsWritesNoOptionsAsAnEmptyList(t *testing.T) {
+	details := sampleDetails()
+	details.PricedOptions = nil
+
+	response := getPlace(newDetailsRouter(&detailsStub{details: details}), "/places/p902", nil)
+
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if string(body["pricedOptions"]) != "[]" {
+		t.Fatalf("pricedOptions = %s, want []", body["pricedOptions"])
 	}
 }

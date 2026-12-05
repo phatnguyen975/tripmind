@@ -23,6 +23,15 @@ type detailsStore struct {
 	images     []ImageRecord
 	imagesErr  error
 	imageReads []string // "releaseID/placeID" of each PlaceImages call
+
+	options     []PricedOption
+	optionsErr  error
+	optionReads []string // "releaseID/placeID" of each PricedOptions call
+}
+
+func (s *detailsStore) PricedOptions(_ context.Context, releaseID, placeID string) ([]PricedOption, error) {
+	s.optionReads = append(s.optionReads, releaseID+"/"+placeID)
+	return s.options, s.optionsErr
 }
 
 func (s *detailsStore) PlaceImages(_ context.Context, releaseID, placeID string) ([]ImageRecord, error) {
@@ -80,6 +89,7 @@ func TestDetailsReadReturnsThePlaceOfTheActiveRelease(t *testing.T) {
 	want := samplePlace("p900")
 	want.Release = Release{ID: "release-1", Version: "hcm-r1"}
 	want.Images = []PlaceImage{} // a place without images lists none, not nil
+	want.PricedOptions = []PricedOption{}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Read = %+v, want %+v", got, want)
 	}
@@ -110,8 +120,8 @@ func TestDetailsReadTreatsAnUnstorableIdentifierAsNotFound(t *testing.T) {
 			if !errors.Is(err, ErrPlaceNotFound) {
 				t.Fatalf("Read(%q) error = %v, want ErrPlaceNotFound", id, err)
 			}
-			if len(store.reads) != 0 || len(store.periodReads) != 0 || len(store.imageReads) != 0 {
-				t.Fatalf("Read(%q) reached storage with %v, %v and %v", id, store.reads, store.periodReads, store.imageReads)
+			if len(store.reads)+len(store.periodReads)+len(store.imageReads)+len(store.optionReads) != 0 {
+				t.Fatalf("Read(%q) reached storage with %v, %v, %v and %v", id, store.reads, store.periodReads, store.imageReads, store.optionReads)
 			}
 		})
 	}
@@ -284,5 +294,48 @@ func TestDetailsReadReportsAnImageReadFailure(t *testing.T) {
 
 	if !errors.Is(err, boom) {
 		t.Fatalf("error = %v, want the image read failure wrapped", err)
+	}
+}
+
+func TestDetailsReadListsTheOptionsOfThePlaceInTheOrderTheStoreGives(t *testing.T) {
+	store := activeStore(samplePlace("p900"))
+	store.options = []PricedOption{
+		{ID: "m10", Name: "Vé trẻ em", Kind: "ticket", PriceVND: 0, VisitChargeRelation: CoversVisit},
+		{ID: "m9", Name: "Nước suối", Kind: "drink", PriceVND: 15000, VisitChargeRelation: AddOn},
+		{ID: "m903", Name: "Chụp ảnh", Kind: "service", PriceVND: 120000, VisitChargeRelation: Unresolved},
+	}
+
+	got, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), "p900")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !reflect.DeepEqual(got.PricedOptions, store.options) {
+		t.Fatalf("PricedOptions = %+v, want %+v", got.PricedOptions, store.options)
+	}
+	if !reflect.DeepEqual(store.optionReads, []string{"release-1/p900"}) {
+		t.Fatalf("option reads = %v, want one read scoped by the resolved release and the place", store.optionReads)
+	}
+}
+
+func TestDetailsReadReportsAPlaceWithoutOptionsAsAnEmptyList(t *testing.T) {
+	got, err := DetailsReader{Store: activeStore(samplePlace("p900")), Media: mediaStub{}}.Read(context.Background(), "p900")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PricedOptions == nil || len(got.PricedOptions) != 0 {
+		t.Fatalf("PricedOptions = %#v, want an empty non-nil list", got.PricedOptions)
+	}
+}
+
+func TestDetailsReadReportsAnOptionReadFailure(t *testing.T) {
+	boom := errors.New("connection reset")
+	store := activeStore(samplePlace("p900"))
+	store.optionsErr = boom
+
+	_, err := DetailsReader{Store: store, Media: mediaStub{}}.Read(context.Background(), "p900")
+
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want the option read failure wrapped", err)
 	}
 }

@@ -24,3 +24,11 @@ SELECT object_key, author, license, license_url, source_page_url
 FROM place_images
 WHERE release_id = sqlc.arg(release_id) AND place_id = sqlc.arg(place_id)::text
 ORDER BY position;
+
+-- name: ListPlacePricedOptions :many
+-- Priced options of one place of one release, by option id in byte order.
+-- Both keys come from the caller, so no option of another place is listed.
+SELECT option_id, name, kind, price_vnd, visit_price_effect
+FROM priced_options
+WHERE release_id = sqlc.arg(release_id) AND place_id = sqlc.arg(place_id)::text
+ORDER BY option_id COLLATE "C";

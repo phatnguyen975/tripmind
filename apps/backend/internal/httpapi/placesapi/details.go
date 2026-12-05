@@ -22,6 +22,14 @@ type locationBody struct {
 	Precision string  `json:"precision"`
 }
 
+type pricedOptionBody struct {
+	ID                  string `json:"id"`
+	Name                string `json:"name"`
+	Kind                string `json:"kind"`
+	PriceVND            int64  `json:"priceVnd"`
+	VisitChargeRelation string `json:"visitChargeRelation"`
+}
+
 type periodBody struct {
 	Opens  string `json:"opens"`
 	Closes string `json:"closes"`
@@ -43,22 +51,23 @@ type sourceBody struct {
 }
 
 type detailsBody struct {
-	Release             releaseBody      `json:"release"`
-	ID                  string           `json:"id"`
-	NameVI              string           `json:"nameVi"`
-	NameEN              *string          `json:"nameEn"`
-	Type                placeTypeBody    `json:"type"`
-	District            string           `json:"district"`
-	Address             string           `json:"address"`
-	Description         string           `json:"description"`
-	Location            locationBody     `json:"location"`
-	WeeklyHours         weeklyHoursBody  `json:"weeklyHours"`
-	Images              []placeImageBody `json:"images"`
-	OpeningHoursNote    *string          `json:"openingHoursNote"`
-	ListedVisitPriceVND int64            `json:"listedVisitPriceVnd"`
-	PriceLevel          int              `json:"priceLevel"`
-	Sources             []sourceBody     `json:"sources"`
-	CheckedOn           string           `json:"checkedOn"`
+	Release             releaseBody        `json:"release"`
+	ID                  string             `json:"id"`
+	NameVI              string             `json:"nameVi"`
+	NameEN              *string            `json:"nameEn"`
+	Type                placeTypeBody      `json:"type"`
+	District            string             `json:"district"`
+	Address             string             `json:"address"`
+	Description         string             `json:"description"`
+	Location            locationBody       `json:"location"`
+	WeeklyHours         weeklyHoursBody    `json:"weeklyHours"`
+	Images              []placeImageBody   `json:"images"`
+	PricedOptions       []pricedOptionBody `json:"pricedOptions"`
+	OpeningHoursNote    *string            `json:"openingHoursNote"`
+	ListedVisitPriceVND int64              `json:"listedVisitPriceVnd"`
+	PriceLevel          int                `json:"priceLevel"`
+	Sources             []sourceBody       `json:"sources"`
+	CheckedOn           string             `json:"checkedOn"`
 }
 
 // registerDetails serves GET /places/{placeId}. Like every places route it
@@ -87,6 +96,7 @@ func detailsResponse(details places.PlaceDetails) detailsBody {
 		},
 		WeeklyHours:      weeklyHoursResponse(details.WeeklyHours),
 		Images:           imagesResponse(details.Images),
+		PricedOptions:    pricedOptionsResponse(details.PricedOptions),
 		OpeningHoursNote: details.OpeningHoursNote, ListedVisitPriceVND: details.ListedVisitPriceVND, PriceLevel: details.PriceLevel,
 		Sources: make([]sourceBody, 0, len(details.Sources)), CheckedOn: details.CheckedOn,
 	}
@@ -94,6 +104,18 @@ func detailsResponse(details places.PlaceDetails) detailsBody {
 		body.Sources = append(body.Sources, sourceBody{URL: source.URL, Covers: append(make([]string, 0, len(source.Covers)), source.Covers...)})
 	}
 	return body
+}
+
+// pricedOptionsResponse writes the options in the order given; a place
+// without any lists an empty array.
+func pricedOptionsResponse(options []places.PricedOption) []pricedOptionBody {
+	out := make([]pricedOptionBody, 0, len(options))
+	for _, option := range options {
+		out = append(out, pricedOptionBody{
+			ID: option.ID, Name: option.Name, Kind: option.Kind, PriceVND: option.PriceVND, VisitChargeRelation: option.VisitChargeRelation,
+		})
+	}
+	return out
 }
 
 // imagesResponse writes the images in the order given; a place without any

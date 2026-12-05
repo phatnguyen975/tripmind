@@ -8,8 +8,10 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path"
+	"path/filepath"
 	"reflect"
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 
@@ -38,6 +40,7 @@ type placeFacts struct {
 	} `json:"location"`
 	WeeklyHours         map[string][]hoursPeriod `json:"weeklyHours"`
 	Images              []detailsImage           `json:"images"`
+	PricedOptions       []detailsOption          `json:"pricedOptions"`
 	OpeningHoursNote    *string                  `json:"openingHoursNote"`
 	ListedVisitPriceVnd int64                    `json:"listedVisitPriceVnd"`
 	PriceLevel          int                      `json:"priceLevel"`
@@ -59,6 +62,14 @@ type detailsImage struct {
 	License       string  `json:"license"`
 	LicenseURL    *string `json:"licenseUrl"`
 	SourcePageURL string  `json:"sourcePageUrl"`
+}
+
+type detailsOption struct {
+	ID                  string `json:"id"`
+	Name                string `json:"name"`
+	Kind                string `json:"kind"`
+	PriceVnd            int64  `json:"priceVnd"`
+	VisitChargeRelation string `json:"visitChargeRelation"`
 }
 
 // getPlace requests the details of one place. The path is used as written,
@@ -505,5 +516,208 @@ func TestDetailsImagesMatchSearchAndComeFromTheActiveRelease(t *testing.T) {
 	store.activate(secondRelease)
 	if got := store.facts("p002").Images; len(got) != 1 || got[0].Author != "Second release author" {
 		t.Fatalf("p002 images once hcm-r2 is active = %+v, want the single hcm-r2 image", got)
+	}
+}
+
+// releaseOptions is what the contract lists for a release place when every
+// option is reviewed as unresolved: the options of that place only, by
+// identifier in byte order.
+func releaseOptions(base dataimport.Checked, placeID string) []detailsOption {
+	options := []detailsOption{}
+	for _, option := range base.Options {
+		if option.PlaceID == placeID {
+			options = append(options, detailsOption{
+				ID: option.ID, Name: option.Name, Kind: option.Kind, PriceVnd: *option.Price, VisitChargeRelation: "unresolved",
+			})
+		}
+	}
+	sort.Slice(options, func(i, j int) bool { return options[i].ID < options[j].ID })
+	return options
+}
+
+// TestDetailsListEveryOptionOfEveryPlace checks the options of all 150
+// hcm-r1 places against the release data.
+func TestDetailsListEveryOptionOfEveryPlace(t *testing.T) {
+	store := newPlacesStore(t)
+	base := store.seedHcmR1()
+
+	withoutOptions := 0
+	for _, place := range base.Places {
+		got := store.facts(place.ID).PricedOptions
+		if got == nil {
+			t.Fatalf("%s pricedOptions = null, want a list", place.ID)
+		}
+		want := releaseOptions(base, place.ID)
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s options differ from the release:\n got %+v\nwant %+v", place.ID, got, want)
+		}
+		if len(want) == 0 {
+			withoutOptions++
+		}
+	}
+	t.Logf("%d of %d hcm-r1 places have no priced options", withoutOptions, len(base.Places))
+}
+
+// optionFixture is hcm-r1 as hcm-r2 plus three fixture places: p900 with
+// m901 (ticket, covers the visit), m902 (drink, add-on) and m903 (service,
+// unresolved); p901 with m904 and the options m10 and m9, whose byte order
+// differs from their natural order; and p902 with none. It also changes the
+// price of one existing option, so the two releases differ.
+func optionFixture(t *testing.T, base dataimport.Checked) (dataimport.Checked, map[string]string, map[string]int64) {
+	t.Helper()
+	release := cloneRelease(t, base)
+	release.Version = secondRelease
+	release.Prices.Version, release.Holidays.Version = secondRelease, secondRelease
+
+	ids := []string{"p900", "p901", "p902"}
+	five := func() *int32 { v := int32(5); return &v }
+	zero := func() *int32 { v := int32(0); return &v }
+	for _, id := range ids {
+		place := release.Places[0]
+		place.ID, place.NameVI, place.NameEN, place.District = id, "Địa điểm mẫu "+id, nil, "Quận Mẫu"
+		place.Images = []dataimport.Image{}
+		price := int64(50000)
+		place.Price = &price
+		release.Places = append(release.Places, place)
+		matrix := &release.Travel
+		matrix.IDs = append(matrix.IDs, id)
+		for i := range matrix.Minutes {
+			matrix.Minutes[i] = append(matrix.Minutes[i], five())
+			matrix.Metres[i] = append(matrix.Metres[i], five())
+		}
+		n := len(matrix.IDs)
+		minutes, metres := make([]*int32, n), make([]*int32, n)
+		for i := range n - 1 {
+			minutes[i], metres[i] = five(), five()
+		}
+		minutes[n-1], metres[n-1] = zero(), zero()
+		matrix.Minutes, matrix.Metres = append(matrix.Minutes, minutes), append(matrix.Metres, metres)
+	}
+
+	price := func(v int64) *int64 { return &v }
+	release.Options = append(release.Options,
+		dataimport.Option{ID: "m901", PlaceID: "p900", Name: "Vé tham quan", Kind: "ticket", Price: price(50000)},
+		dataimport.Option{ID: "m902", PlaceID: "p900", Name: "Nước suối", Kind: "drink", Price: price(30000)},
+		dataimport.Option{ID: "m903", PlaceID: "p900", Name: "Phí chụp ảnh", Kind: "service", Price: price(120000)},
+		dataimport.Option{ID: "m904", PlaceID: "p901", Name: "Cà phê", Kind: "drink", Price: price(45000)},
+		dataimport.Option{ID: "m9", PlaceID: "p901", Name: "Bánh", Kind: "food", Price: price(20000)},
+		dataimport.Option{ID: "m10", PlaceID: "p901", Name: "Trà", Kind: "drink", Price: price(25000)},
+	)
+	for i := range release.Options {
+		if release.Options[i].PlaceID == "p002" {
+			bumped := *release.Options[i].Price + 1000
+			release.Options[i].Price = &bumped
+			break
+		}
+	}
+	effects := map[string]string{"m901": "covers_visit", "m902": "add_on", "m9": "add_on", "m10": "add_on"}
+	return release, effects, map[string]int64{"p900": 50000}
+}
+
+// writeReviewsWith is writeReviews with chosen visit-charge effects: an
+// option without an entry is unresolved. defaults gives default visit prices.
+func writeReviewsWith(t *testing.T, dir string, r dataimport.Checked, effects map[string]string, defaults map[string]int64) {
+	t.Helper()
+	evidence := func(optionID string) map[string]string {
+		return map[string]string{"source_file": "menu_items.json", "source_id": optionID, "reason": "Derived for the place details test"}
+	}
+	options := make([]map[string]any, 0, len(r.Options))
+	for _, option := range r.Options {
+		effect := effects[option.ID]
+		if effect == "" {
+			effect = "unresolved"
+		}
+		options = append(options, map[string]any{"item_id": option.ID, "visit_price_effect": effect, "evidence": evidence(option.ID)})
+	}
+	visits := []map[string]any{}
+	for placeID, price := range defaults {
+		for _, option := range r.Options {
+			if option.PlaceID == placeID && effects[option.ID] == "covers_visit" {
+				visits = append(visits, map[string]any{"place_id": placeID, "price_vnd": price, "evidence": evidence(option.ID)})
+				break
+			}
+		}
+	}
+	writeJSON(t, filepath.Join(dir, "price-evidence.json"), map[string]any{"version": r.Version, "default_visits": visits, "options": options})
+	writeJSON(t, filepath.Join(dir, "holiday-hours.json"), map[string]any{"version": r.Version, "overrides": []any{}})
+}
+
+// publishWithEffects publishes a fixture release, which becomes active.
+func (s *placesStore) publishWithEffects(r dataimport.Checked, effects map[string]string, defaults map[string]int64) {
+	s.t.Helper()
+	root, review := s.t.TempDir(), s.t.TempDir()
+	writeRelease(s.t, root, r)
+	writeReviewsWith(s.t, review, r, effects, defaults)
+	s.publish(root, r.Version, review)
+}
+
+// TestDetailsListOnlyTheOptionsOfThePlace covers T03.4-A.
+func TestDetailsListOnlyTheOptionsOfThePlace(t *testing.T) {
+	store := newPlacesStore(t)
+	release, effects, defaults := optionFixture(t, store.seedHcmR1())
+	store.publishWithEffects(release, effects, defaults) // hcm-r2 is now active
+
+	want := []detailsOption{
+		{ID: "m901", Name: "Vé tham quan", Kind: "ticket", PriceVnd: 50000, VisitChargeRelation: "coversVisit"},
+		{ID: "m902", Name: "Nước suối", Kind: "drink", PriceVnd: 30000, VisitChargeRelation: "addOn"},
+		{ID: "m903", Name: "Phí chụp ảnh", Kind: "service", PriceVnd: 120000, VisitChargeRelation: "unresolved"},
+	}
+	got := store.facts("p900").PricedOptions
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("p900 options = %+v, want %+v", got, want)
+	}
+	for _, option := range got {
+		if option.ID == "m904" {
+			t.Fatalf("p900 lists m904, which belongs to p901")
+		}
+	}
+	if got := store.facts("p901").PricedOptions; !slices.ContainsFunc(got, func(o detailsOption) bool { return o.ID == "m904" }) {
+		t.Fatalf("p901 options = %+v, want m904 among them", got)
+	}
+}
+
+// TestDetailsOrderOptionsByIdentifierInByteOrder covers T03.4-B.
+func TestDetailsOrderOptionsByIdentifierInByteOrder(t *testing.T) {
+	store := newPlacesStore(t)
+	release, effects, defaults := optionFixture(t, store.seedHcmR1())
+	store.publishWithEffects(release, effects, defaults)
+
+	var ids []string
+	for _, option := range store.facts("p901").PricedOptions {
+		ids = append(ids, option.ID)
+	}
+	if want := []string{"m10", "m9", "m904"}; !reflect.DeepEqual(ids, want) {
+		t.Fatalf("p901 option order = %v, want %v", ids, want)
+	}
+}
+
+// TestDetailsListNoOptionsAndReadOnlyTheActiveRelease covers T03.4-C.
+func TestDetailsListNoOptionsAndReadOnlyTheActiveRelease(t *testing.T) {
+	store := newPlacesStore(t)
+	base := store.seedHcmR1()
+	release, effects, defaults := optionFixture(t, base)
+	store.publishWithEffects(release, effects, defaults)
+
+	response := store.getPlace("p902", "")
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(response.Body.Bytes(), &raw); err != nil || response.Code != http.StatusOK {
+		t.Fatalf("status=%d (%v) body=%s", response.Code, err, response.Body.String())
+	}
+	if string(raw["pricedOptions"]) != "[]" {
+		t.Fatalf("p902 pricedOptions = %s, want []", raw["pricedOptions"])
+	}
+	if got := store.facts("p902"); got.ID != "p902" || got.Address == "" {
+		t.Fatalf("p902 lost its other facts: %+v", got)
+	}
+
+	// While hcm-r2 is inactive its options neither appear nor change prices.
+	store.activate(releaseVersion1)
+	store.expectDetailsProblem("p900", http.StatusNotFound, "place-not-found")
+	if got, want := store.facts("p002").PricedOptions, releaseOptions(base, "p002"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("p002 options while hcm-r2 is inactive = %+v, want the hcm-r1 options %+v", got, want)
+	}
+	store.activate(secondRelease)
+	if got, want := store.facts("p002").PricedOptions, releaseOptions(release, "p002"); !reflect.DeepEqual(got, want) || reflect.DeepEqual(got, releaseOptions(base, "p002")) {
+		t.Fatalf("p002 options once hcm-r2 is active = %+v, want the changed hcm-r2 options %+v", got, want)
 	}
 }

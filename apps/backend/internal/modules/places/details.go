@@ -49,6 +49,21 @@ type Period struct {
 	OpensAt, ClosesAt int // minutes after midnight; ClosesAt can pass 1440
 }
 
+// Visit-charge relations of a priced option, as the contract names them.
+const (
+	CoversVisit = "coversVisit"
+	AddOn       = "addOn"
+	Unresolved  = "unresolved"
+)
+
+// PricedOption is a checked menu item, ticket or service of one place.
+type PricedOption struct {
+	ID, Name            string
+	Kind                string // ticket, food, drink or service
+	PriceVND            int64
+	VisitChargeRelation string // CoversVisit, AddOn or Unresolved
+}
+
 // PlaceDetails is the checked facts of one place in one release.
 type PlaceDetails struct {
 	Release             Release
@@ -61,6 +76,7 @@ type PlaceDetails struct {
 	Location            Location
 	WeeklyHours         [weekdayCount][]Period // Monday first; an empty day is closed
 	Images              []PlaceImage           // approved images in recorded order
+	PricedOptions       []PricedOption         // options of this place by ID in byte order
 	OpeningHoursNote    *string
 	ListedVisitPriceVND int64
 	PriceLevel          int
@@ -81,6 +97,9 @@ type DetailsStore interface {
 	// PlaceImages returns the approved images of the place in the release in
 	// recorded order, the lowest position first.
 	PlaceImages(ctx context.Context, releaseID, placeID string) ([]ImageRecord, error)
+	// PricedOptions returns every priced option of the place in the release,
+	// ordered by identifier in byte order.
+	PricedOptions(ctx context.Context, releaseID, placeID string) ([]PricedOption, error)
 }
 
 // DetailsReader serves public place details.
@@ -116,7 +135,12 @@ func (r DetailsReader) Read(ctx context.Context, placeID string) (PlaceDetails, 
 	if err != nil {
 		return PlaceDetails{}, fmt.Errorf("read images of place %q of release %s: %w", placeID, release.Version, err)
 	}
+	options, err := r.Store.PricedOptions(ctx, release.ID, placeID)
+	if err != nil {
+		return PlaceDetails{}, fmt.Errorf("read priced options of place %q of release %s: %w", placeID, release.Version, err)
+	}
 	details.Release = release
+	details.PricedOptions = append(make([]PricedOption, 0, len(options)), options...)
 	details.Images = make([]PlaceImage, len(images))
 	for i, image := range images {
 		details.Images[i] = publishedImage(r.Media, image)

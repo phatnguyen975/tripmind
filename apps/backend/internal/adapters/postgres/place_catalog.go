@@ -158,6 +158,36 @@ func (c PlaceCatalog) PlaceImages(ctx context.Context, releaseID, placeID string
 	return images, nil
 }
 
+// PricedOptions returns the priced options of one place of one release
+// ordered by identifier in byte order.
+func (c PlaceCatalog) PricedOptions(ctx context.Context, releaseID, placeID string) ([]places.PricedOption, error) {
+	id, err := parseUUID(releaseID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := placesql.New(c.Pool).ListPlacePricedOptions(ctx, placesql.ListPlacePricedOptionsParams{ReleaseID: id, PlaceID: placeID})
+	if err != nil {
+		return nil, err
+	}
+	options := make([]places.PricedOption, len(rows))
+	for i, row := range rows {
+		relation, ok := visitChargeRelations[row.VisitPriceEffect]
+		if !ok {
+			return nil, fmt.Errorf("option %s of place %s has visit price effect %q", row.OptionID, placeID, row.VisitPriceEffect)
+		}
+		options[i] = places.PricedOption{ID: row.OptionID, Name: row.Name, Kind: row.Kind, PriceVND: row.PriceVnd, VisitChargeRelation: relation}
+	}
+	return options, nil
+}
+
+// visitChargeRelations maps the stored visit price effect to the relation the
+// contract names.
+var visitChargeRelations = map[string]string{
+	"covers_visit": places.CoversVisit,
+	"add_on":       places.AddOn,
+	"unresolved":   places.Unresolved,
+}
+
 func parseUUID(value string) (pgtype.UUID, error) {
 	var id pgtype.UUID
 	err := id.Scan(value)
