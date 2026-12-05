@@ -52,6 +52,10 @@ func (tx signInTransactionStub) FindGoogleIdentity(context.Context, string) (Goo
 	return GoogleIdentity{}, ErrGoogleIdentityNotFound
 }
 
+func (tx signInTransactionStub) FindGoogleIdentityByAccount(context.Context, string) (GoogleIdentity, error) {
+	return GoogleIdentity{}, ErrGoogleIdentityNotFound
+}
+
 func (tx signInTransactionStub) BindGoogleIdentity(context.Context, string, string, time.Time) (bool, error) {
 	return true, nil
 }

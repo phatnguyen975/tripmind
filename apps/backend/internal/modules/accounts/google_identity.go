@@ -13,6 +13,8 @@ var (
 	ErrGoogleIdentityNotFound = errors.New("google identity not found")
 	ErrGoogleAccountNotFound  = errors.New("google account not found")
 	ErrGoogleAttemptRejected  = errors.New("google attempt rejected")
+	ErrGoogleLinkRejected     = errors.New("google link rejected")
+	ErrGoogleLinkConflict     = errors.New("google link conflict")
 )
 
 // GoogleIdentity is a verified external identity linked to one member account.
@@ -75,6 +77,7 @@ type GoogleTransaction interface {
 	LockGoogleIdentity(context.Context, string) error
 	ConsumeGoogleAttempt(context.Context, [32]byte, [32]byte, time.Time) (bool, error)
 	FindGoogleIdentity(context.Context, string) (GoogleIdentity, error)
+	FindGoogleIdentityByAccount(context.Context, string) (GoogleIdentity, error)
 	BindGoogleIdentity(context.Context, string, string, time.Time) (bool, error)
 	LockGoogleAccount(context.Context, string) (GoogleAccount, error)
 	FindGoogleAccountByEmail(context.Context, string) (GoogleAccount, error)

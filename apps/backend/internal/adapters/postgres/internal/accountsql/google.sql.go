@@ -210,6 +210,24 @@ func (q *Queries) FindGoogleIdentity(ctx context.Context, providerSubject string
 	return i, err
 }
 
+const findGoogleIdentityByAccount = `-- name: FindGoogleIdentityByAccount :one
+SELECT provider_key, provider_subject, account_id, linked_at
+FROM account_identities
+WHERE account_id = $1 AND provider_key = 'google'
+`
+
+func (q *Queries) FindGoogleIdentityByAccount(ctx context.Context, accountID pgtype.UUID) (AccountIdentity, error) {
+	row := q.db.QueryRow(ctx, findGoogleIdentityByAccount, accountID)
+	var i AccountIdentity
+	err := row.Scan(
+		&i.ProviderKey,
+		&i.ProviderSubject,
+		&i.AccountID,
+		&i.LinkedAt,
+	)
+	return i, err
+}
+
 const insertGoogleAttempt = `-- name: InsertGoogleAttempt :exec
 INSERT INTO google_sign_in_attempts (attempt_digest, nonce_digest, created_at, expires_at)
 VALUES ($1, $2, $3, $4)

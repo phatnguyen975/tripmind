@@ -90,6 +90,24 @@ func (tx googleTransaction) FindGoogleIdentity(ctx context.Context, subject stri
 	}, nil
 }
 
+func (tx googleTransaction) FindGoogleIdentityByAccount(ctx context.Context, accountID string) (accounts.GoogleIdentity, error) {
+	var id pgtype.UUID
+	if err := id.Scan(accountID); err != nil {
+		return accounts.GoogleIdentity{}, accounts.ErrGoogleIdentityNotFound
+	}
+	row, err := tx.queries.FindGoogleIdentityByAccount(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return accounts.GoogleIdentity{}, accounts.ErrGoogleIdentityNotFound
+	}
+	if err != nil {
+		return accounts.GoogleIdentity{}, err
+	}
+	return accounts.GoogleIdentity{
+		ProviderKey: row.ProviderKey, Subject: row.ProviderSubject,
+		AccountID: row.AccountID.String(), LinkedAt: row.LinkedAt.Time.UTC(),
+	}, nil
+}
+
 func (tx googleTransaction) BindGoogleIdentity(ctx context.Context, subject, accountID string, now time.Time) (bool, error) {
 	var id pgtype.UUID
 	if err := id.Scan(accountID); err != nil {

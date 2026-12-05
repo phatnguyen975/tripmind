@@ -85,3 +85,8 @@ UPDATE accounts
 SET status = 'active', activated_at = $2, registration_started_at = NULL
 WHERE id = $1 AND role = 'member' AND status = 'pending_activation'
 RETURNING id, email, role, display_name, avatar_url, auth_version;
+
+-- name: FindGoogleIdentityByAccount :one
+SELECT provider_key, provider_subject, account_id, linked_at
+FROM account_identities
+WHERE account_id = $1 AND provider_key = 'google';
