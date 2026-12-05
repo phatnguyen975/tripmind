@@ -137,3 +137,24 @@ export function isApproximateLocation(
 ): boolean {
   return location.precision === "street";
 }
+
+const LOCALE_TAGS: Record<SupportedLocale, string> = {
+  vi: "vi-VN",
+  en: "en-US",
+};
+
+/** A `YYYY-MM-DD` check date as a long date, independent of the browser's zone. */
+export function formatCheckedDate(
+  isoDate: string,
+  locale: SupportedLocale,
+): string {
+  return new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+/** The host of a source link, without a leading `www.`. */
+export function sourceHostname(url: string): string {
+  return new URL(url).hostname.replace(/^www\./, "");
+}

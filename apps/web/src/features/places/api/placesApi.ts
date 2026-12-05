@@ -184,6 +184,7 @@ export const PLACE_PAGE_SIZE = 20;
 export const placesQueryKeys = {
   all: ["places"] as const,
   filterOptions: ["places", "filter-options"] as const,
+  detail: (placeId: string) => ["places", "detail", placeId] as const,
   search: (query: DiscoveryQuery, lang: SupportedLocale) =>
     ["places", "search", lang, query] as const,
 };
@@ -211,6 +212,14 @@ export function usePlaceSearch(
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     staleTime: Infinity,
     gcTime: 0,
+  });
+}
+
+/** One place of the active release. Its facts do not depend on the language. */
+export function usePlace(httpClient: HttpClient, placeId: string) {
+  return useQuery({
+    queryKey: placesQueryKeys.detail(placeId),
+    queryFn: ({ signal }) => getPlace(httpClient, placeId, { signal }),
   });
 }
 

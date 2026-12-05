@@ -4,11 +4,13 @@ import {
   weeklyHours,
 } from "../../../../tests/support/places";
 import {
+  formatCheckedDate,
   formatPeriod,
   formatVnd,
   isApproximateLocation,
   listedPriceText,
   presentPricedOption,
+  sourceHostname,
   sourceTopicLabels,
   weeklyHoursRows,
 } from "./placeDetailsPresentation";
@@ -216,5 +218,22 @@ describe("sources and location (T05.1-D)", () => {
   it("flags only a street-precision location as approximate", () => {
     expect(isApproximateLocation({ precision: "street" })).toBe(true);
     expect(isApproximateLocation({ precision: "poi" })).toBe(false);
+  });
+});
+
+describe("check date and source host (T05.2-A)", () => {
+  it("formats a check date as a long date in each language", () => {
+    expect(formatCheckedDate("2026-11-24", "en")).toBe("November 24, 2026");
+    expect(formatCheckedDate("2026-11-24", "vi")).toBe("24 tháng 11, 2026");
+    expect(formatCheckedDate("2026-01-01", "en")).toBe("January 1, 2026");
+  });
+
+  it("shows a source host without a leading www", () => {
+    expect(sourceHostname("https://www.example.org/a/b?c=1")).toBe(
+      "example.org",
+    );
+    expect(sourceHostname("https://commons.wikimedia.org/wiki/X")).toBe(
+      "commons.wikimedia.org",
+    );
   });
 });
