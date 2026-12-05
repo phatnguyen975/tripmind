@@ -66,7 +66,7 @@ test("signs in immediately with Google and handles popup dismissal", async ({
   await installGoogleStub(page, "dismissed");
   await mockUnauthenticatedBoot(page);
 
-  await page.route("**/accounts/google/attempts", (route) =>
+  await page.route("**/accounts/session/google/attempts", (route) =>
     route.fulfill({
       status: 201,
       contentType: "application/json",
@@ -84,7 +84,7 @@ test("signs in immediately with Google and handles popup dismissal", async ({
   await expect(page).toHaveURL(/\/signin$/);
 
   await installGoogleStub(page, "credential");
-  await page.route("**/accounts/google/session", (route) =>
+  await page.route("**/accounts/session/google", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -133,7 +133,7 @@ test("handles Google contactEmailRequired, reload proof renewal, and OTP activat
     });
   });
 
-  await page.route("**/accounts/google/attempts", (route) =>
+  await page.route("**/accounts/session/google/attempts", (route) =>
     route.fulfill({
       status: 201,
       contentType: "application/json",
@@ -146,7 +146,7 @@ test("handles Google contactEmailRequired, reload proof renewal, and OTP activat
   );
 
   let sessionCalls = 0;
-  await page.route("**/accounts/google/session", (route) => {
+  await page.route("**/accounts/session/google", (route) => {
     sessionCalls += 1;
     if (sessionCalls === 1) {
       return route.fulfill({
@@ -174,7 +174,7 @@ test("handles Google contactEmailRequired, reload proof renewal, and OTP activat
     });
   });
 
-  await page.route("**/accounts/google/contact-email", (route) =>
+  await page.route("**/accounts/session/google/contact-email", (route) =>
     route.fulfill({
       status: 202,
       contentType: "application/json",
@@ -230,7 +230,7 @@ test("handles Google existingSignInRequired linking flow and passes axe checks",
   await installGoogleStub(page, "credential");
   await mockUnauthenticatedBoot(page);
 
-  await page.route("**/accounts/google/attempts", (route) =>
+  await page.route("**/accounts/session/google/attempts", (route) =>
     route.fulfill({
       status: 201,
       contentType: "application/json",
@@ -242,7 +242,7 @@ test("handles Google existingSignInRequired linking flow and passes axe checks",
     }),
   );
 
-  await page.route("**/accounts/google/session", (route) =>
+  await page.route("**/accounts/session/google", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",

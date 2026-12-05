@@ -26,7 +26,7 @@ go run ./cmd/server
 
 Without `DATABASE_URL`, the server exposes health only. Account routes are enabled when `ACCESS_TOKEN_SIGNING_KEY` is set. Enabling them also requires `WEB_ORIGIN`, both registration keys, and email delivery settings.
 
-Public place discovery (`GET /place-filter-options` and `GET /places`) is enabled when both `R2_PUBLIC_BASE_URL` and `DATABASE_URL` are set. An invalid `R2_PUBLIC_BASE_URL` stops startup with an error that names the setting, with or without `DATABASE_URL`; when it is unset the server starts and the place routes are absent. Place routes need no account settings, ignore any `Authorization` header, and read only the active checked release. `GET /places` builds image URLs from `R2_PUBLIC_BASE_URL` and orders results with the `vi-x-icu` collation, so the database must list it in `pg_collation`.
+Public place discovery (`GET /place-filter-options`, `GET /places` and `GET /places/{placeId}`) is enabled when both `R2_PUBLIC_BASE_URL` and `DATABASE_URL` are set. An invalid `R2_PUBLIC_BASE_URL` stops startup with an error that names the setting, with or without `DATABASE_URL`; when it is unset the server starts and the place routes are absent. Place routes need no account settings, ignore any `Authorization` header, and read only the active checked release. `GET /places` and `GET /places/{placeId}` build image URLs from `R2_PUBLIC_BASE_URL`, and `GET /places` orders results with the `vi-x-icu` collation, so the database must list it in `pg_collation`.
 
 ## Configuration
 

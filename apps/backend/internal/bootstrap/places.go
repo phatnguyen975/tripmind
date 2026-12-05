@@ -43,5 +43,6 @@ func registerPlaces(router *gin.Engine, pool *pgxpool.Pool, settings placeSettin
 	placesapi.RegisterRoutes(router, placesapi.Services{
 		FilterOptions: places.FilterOptionsReader{Store: catalog},
 		Search:        places.Searcher{Store: catalog, Media: settings.media},
+		Details:       places.DetailsReader{Store: catalog, Media: settings.media},
 	})
 }

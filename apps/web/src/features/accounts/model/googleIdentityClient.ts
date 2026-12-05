@@ -124,7 +124,7 @@ export interface RequestGooglePopupOptions {
 }
 
 /**
- * Coordinates `POST /accounts/google/attempts` with the GIS popup callback to
+ * Coordinates `POST /accounts/session/google/attempts` with the GIS popup callback to
  * obtain a nonce-bound Google ID token without creating a session prematurely.
  */
 export async function requestGooglePopupCredential(

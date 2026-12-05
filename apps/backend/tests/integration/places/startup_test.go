@@ -20,7 +20,7 @@ func TestPlacesRoutesFollowPublicMediaConfiguration(t *testing.T) {
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
-	status := func(values map[string]string) int {
+	statusOf := func(path string, values map[string]string) int {
 		t.Helper()
 		values["DATABASE_URL"] = dsn
 		handler, closeHandler, err := bootstrap.NewHandler(context.Background(), func(name string) string { return values[name] }, "")
@@ -29,8 +29,12 @@ func TestPlacesRoutesFollowPublicMediaConfiguration(t *testing.T) {
 		}
 		defer closeHandler()
 		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/place-filter-options", nil))
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		return response.Code
+	}
+	status := func(values map[string]string) int {
+		t.Helper()
+		return statusOf("/place-filter-options", values)
 	}
 
 	if got := status(map[string]string{}); got != http.StatusNotFound {
@@ -43,5 +47,18 @@ func TestPlacesRoutesFollowPublicMediaConfiguration(t *testing.T) {
 	// Configured, the route answers from the empty database as unavailable.
 	if got := status(map[string]string{"R2_PUBLIC_BASE_URL": "https://media.example.test"}); got != http.StatusServiceUnavailable {
 		t.Fatalf("with R2_PUBLIC_BASE_URL the route returned %d, want 503 from the empty store", got)
+	}
+
+	// The details route follows the same gate (T03.1-G).
+	for _, path := range []string{"/places/p002", "/places/%00"} {
+		if got := statusOf(path, map[string]string{}); got != http.StatusNotFound {
+			t.Fatalf("without R2_PUBLIC_BASE_URL GET %s returned %d, want it absent (404)", path, got)
+		}
+		if got := statusOf(path, map[string]string{"R2_ENDPOINT": "https://storage.example.test"}); got != http.StatusNotFound {
+			t.Fatalf("with only R2_ENDPOINT GET %s returned %d, want it absent (404)", path, got)
+		}
+		if got := statusOf(path, map[string]string{"R2_PUBLIC_BASE_URL": "https://media.example.test"}); got != http.StatusServiceUnavailable {
+			t.Fatalf("with R2_PUBLIC_BASE_URL GET %s returned %d, want 503 from the empty store", path, got)
+		}
 	}
 }

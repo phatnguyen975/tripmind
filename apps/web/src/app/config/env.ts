@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const DEFAULT_DEV_API_BASE_URL = "http://127.0.0.1:8080";
+const DEFAULT_MAP_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 const envSchema = z.object({
   apiBaseUrl: z
@@ -8,16 +9,30 @@ const envSchema = z.object({
     .url("VITE_API_BASE_URL must be a valid URL.")
     .transform((value) => value.replace(/\/+$/, "")),
   googleClientId: z.string().min(1).optional(),
+  mapTileUrl: z
+    .string()
+    .refine(
+      (value) =>
+        URL.canParse(value) &&
+        /^https?:$/.test(new URL(value).protocol) &&
+        ["{z}", "{x}", "{y}"].every((placeholder) =>
+          value.includes(placeholder),
+        ),
+      "VITE_MAP_TILE_URL must be an http(s) URL containing {z}, {x} and {y}.",
+    ),
 });
 
 export interface AppEnv {
   apiBaseUrl: string;
   googleClientId?: string;
+  /** Tile URL template of the base map. OpenStreetMap standard tiles by default. */
+  mapTileUrl: string;
 }
 
 export interface RawViteEnv {
   VITE_API_BASE_URL?: string;
   VITE_GOOGLE_CLIENT_ID?: string;
+  VITE_MAP_TILE_URL?: string;
   DEV?: boolean;
   MODE?: string;
 }
@@ -39,10 +54,11 @@ export function parseEnv(raw: RawViteEnv): AppEnv {
   const parsed = envSchema.safeParse({
     apiBaseUrl: candidate,
     googleClientId: rawGoogleClientId || undefined,
+    mapTileUrl: raw.VITE_MAP_TILE_URL?.trim() || DEFAULT_MAP_TILE_URL,
   });
   if (!parsed.success) {
     throw new Error(
-      `Invalid VITE_API_BASE_URL: ${parsed.error.issues[0]?.message ?? "invalid URL"}`,
+      `Invalid environment: ${parsed.error.issues[0]?.message ?? "invalid value"}`,
     );
   }
 
@@ -59,6 +75,7 @@ export function getAppEnv(): AppEnv {
     cachedEnv = parseEnv({
       VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
       VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+      VITE_MAP_TILE_URL: import.meta.env.VITE_MAP_TILE_URL,
       DEV: import.meta.env.DEV,
       MODE: import.meta.env.MODE,
     });

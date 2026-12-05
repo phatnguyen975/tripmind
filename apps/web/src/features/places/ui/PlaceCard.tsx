@@ -9,6 +9,7 @@ import {
   priceLevelMarks,
   priceLevelText,
 } from "../model/placePresentation";
+import type { DiscoverOrigin } from "../model/discoverOrigin";
 import type { PlaceSummary } from "../model/placeSchema";
 import { placeCardId, placeGridClasses } from "./placeGrid";
 
@@ -36,7 +37,14 @@ function PlaceCardImage({ place }: { place: PlaceSummary }) {
  * its accessible name; the type, district and price level describe it. The
  * link stretches over the whole card, so the card is one target.
  */
-export function PlaceCard({ place }: { place: PlaceSummary }) {
+export function PlaceCard({
+  place,
+  origin,
+}: {
+  place: PlaceSummary;
+  /** Handed to the place this card opens, for Back to results. */
+  origin: DiscoverOrigin;
+}) {
   const { locale } = useLocale();
   const factsId = `${placeCardId(place.id)}-facts`;
   const unused = "₫".repeat(4 - place.priceLevel);
@@ -52,6 +60,7 @@ export function PlaceCard({ place }: { place: PlaceSummary }) {
         <Link
           id={placeCardId(place.id)}
           to={`/places/${place.id}`}
+          state={origin}
           aria-describedby={factsId}
           className="rounded-[0.25rem] text-base leading-snug font-bold text-[var(--text)] no-underline after:absolute after:inset-0 after:rounded-[var(--radius-surface)] focus-visible:outline-none!"
         >

@@ -1,0 +1,679 @@
+{
+  "release": "hcm-r1",
+  "items": {
+    "p002": {
+      "release": {
+        "version": "hcm-r1"
+      },
+      "id": "p002",
+      "nameVi": "Bảo tàng Lịch sử Thành phố Hồ Chí Minh",
+      "nameEn": "Museum of Vietnamese History - Ho Chi Minh City",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 1",
+      "address": "2 Nguyễn Bỉnh Khiêm, phường Sài Gòn (Bến Nghé cũ), Quận 1, TP.HCM",
+      "description": "Bảo tàng lịch sử Việt Nam đặt trong tòa nhà kiến trúc Đông Dương cạnh Thảo Cầm Viên, trưng bày hiện vật từ thời tiền sử đến triều Nguyễn và văn hóa phương Nam.",
+      "location": {
+        "latitude": 10.78484,
+        "longitude": 106.70759,
+        "precision": "poi"
+      },
+      "weeklyHours": {
+        "mon": [],
+        "tue": [
+          {
+            "opens": "08:00",
+            "closes": "11:30"
+          },
+          {
+            "opens": "13:00",
+            "closes": "17:00"
+          }
+        ],
+        "wed": [
+          {
+            "opens": "08:00",
+            "closes": "11:30"
+          },
+          {
+            "opens": "13:00",
+            "closes": "17:00"
+          }
+        ],
+        "thu": [
+          {
+            "opens": "08:00",
+            "closes": "11:30"
+          },
+          {
+            "opens": "13:00",
+            "closes": "17:00"
+          }
+        ],
+        "fri": [
+          {
+            "opens": "08:00",
+            "closes": "11:30"
+          },
+          {
+            "opens": "13:00",
+            "closes": "17:00"
+          }
+        ],
+        "sat": [
+          {
+            "opens": "08:00",
+            "closes": "11:30"
+          },
+          {
+            "opens": "13:00",
+            "closes": "17:00"
+          }
+        ],
+        "sun": [
+          {
+            "opens": "08:00",
+            "closes": "11:30"
+          },
+          {
+            "opens": "13:00",
+            "closes": "17:00"
+          }
+        ]
+      },
+      "openingHoursNote": "Thứ Hai đóng cửa; nghỉ trưa 11:30–13:00.",
+      "listedVisitPriceVnd": 60000,
+      "priceLevel": 2,
+      "images": [
+        {
+          "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p002/1.jpg",
+          "author": "Nguyễn Thanh Quang",
+          "license": "CC BY-SA 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+          "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Vietnam_History_Museum_HCMC.JPG"
+        },
+        {
+          "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p002/2.jpg",
+          "author": "Daderot",
+          "license": "CC0 1.0",
+          "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Main_entrance_-_Museum_of_Vietnamese_History_-_Ho_Chi_Minh_City_-_DSC05765.JPG"
+        }
+      ],
+      "pricedOptions": [
+        {
+          "id": "p002-m1",
+          "name": "Vé tham quan (người lớn)",
+          "kind": "ticket",
+          "priceVnd": 60000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p002-m2",
+          "name": "Vé giảm 50% (người từ 60 tuổi, đối tượng chính sách)",
+          "kind": "ticket",
+          "priceVnd": 30000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p002-m3",
+          "name": "Vé trẻ em 6–16 tuổi, học sinh, sinh viên (miễn phí)",
+          "kind": "ticket",
+          "priceVnd": 0,
+          "visitChargeRelation": "unresolved"
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://baotanglichsutphcm.com.vn/",
+          "covers": ["hours", "address", "status"]
+        },
+        {
+          "url": "https://www.baotanglichsutphcm.com.vn/tham-quan/chinh-sach",
+          "covers": ["prices", "menu", "hours"]
+        },
+        {
+          "url": "https://tuoitre.vn/tphcm-mien-ve-tham-quan-bao-tang-cho-hoc-sinh-sinh-vien-tu-1-10-10026092923520327.htm",
+          "covers": ["prices", "status"]
+        }
+      ],
+      "checkedOn": "2026-11-24"
+    },
+    "p019": {
+      "release": {
+        "version": "hcm-r1"
+      },
+      "id": "p019",
+      "nameVi": "Chung cư 42 Nguyễn Huệ",
+      "nameEn": "The Café Apartments (42 Nguyen Hue)",
+      "type": {
+        "code": "landmark",
+        "labelVi": "Địa danh & công trình"
+      },
+      "district": "Quận 1",
+      "address": "42 Nguyễn Huệ, phường Sài Gòn (Bến Nghé cũ), Quận 1, TP.HCM",
+      "description": "Chung cư cũ 9 tầng trên phố đi bộ Nguyễn Huệ được chuyển thành tổ hợp quán cà phê, cửa hàng; ban công các quán nhìn thẳng xuống phố đi bộ.",
+      "location": {
+        "latitude": 10.77411,
+        "longitude": 106.70422,
+        "precision": "poi"
+      },
+      "weeklyHours": {
+        "mon": [
+          {
+            "opens": "08:00",
+            "closes": "22:00"
+          }
+        ],
+        "tue": [
+          {
+            "opens": "08:00",
+            "closes": "22:00"
+          }
+        ],
+        "wed": [
+          {
+            "opens": "08:00",
+            "closes": "22:00"
+          }
+        ],
+        "thu": [
+          {
+            "opens": "08:00",
+            "closes": "22:00"
+          }
+        ],
+        "fri": [
+          {
+            "opens": "08:00",
+            "closes": "22:00"
+          }
+        ],
+        "sat": [
+          {
+            "opens": "08:00",
+            "closes": "22:00"
+          }
+        ],
+        "sun": [
+          {
+            "opens": "08:00",
+            "closes": "22:00"
+          }
+        ]
+      },
+      "openingHoursNote": "Không có giờ chung của tòa nhà; dùng giờ bãi giữ xe tầng trệt 8:00–22:00 (mia.vn), trùng khung giờ phần lớn các quán: % Arabica (tầng 4) 7:00–23:00, Sài Gòn Ơi (tầng 5) 8:30–21:00, The Letter (tầng 6) 8:00–22:00, Buihaus (tầng 7) 8:30–22:30.",
+      "listedVisitPriceVnd": 0,
+      "priceLevel": 2,
+      "images": [],
+      "pricedOptions": [
+        {
+          "id": "p019-m1",
+          "name": "Phí thang máy (được quán hoàn lại)",
+          "kind": "service",
+          "priceVnd": 5000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p019-m2",
+          "name": "Gửi xe máy tầng trệt",
+          "kind": "service",
+          "priceVnd": 3000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p019-m3",
+          "name": "Đồ uống The Letter Cafe (tầng 6)",
+          "kind": "drink",
+          "priceVnd": 30000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p019-m4",
+          "name": "Đồ uống Sài Gòn Ơi Cafe (tầng 5)",
+          "kind": "drink",
+          "priceVnd": 40000,
+          "visitChargeRelation": "unresolved"
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://mia.vn/cam-nang-du-lich/chung-cu-42-nguyen-hue-12503",
+          "covers": ["address", "prices", "menu", "hours"]
+        },
+        {
+          "url": "https://vinwonders.com/vi/wonderpedia/news/pho-di-bo-nguyen-hue/",
+          "covers": ["status"]
+        }
+      ],
+      "checkedOn": "2026-11-24"
+    },
+    "p054": {
+      "release": {
+        "version": "hcm-r1"
+      },
+      "id": "p054",
+      "nameVi": "Inside Xcape Room",
+      "nameEn": "Inside Xcape Room (escape room)",
+      "type": {
+        "code": "entertainment",
+        "labelVi": "Vui chơi giải trí"
+      },
+      "district": "Phú Nhuận",
+      "address": "240 Nguyễn Đình Chính, Phường 11, Phú Nhuận, TP.HCM",
+      "description": "Trò chơi thoát khỏi phòng (escape room) cho nhóm bạn: giải đố, tìm manh mối để thoát ra trong 1–2 giờ; hoạt động trong nhà, mở đến gần nửa đêm.",
+      "location": {
+        "latitude": 10.795884,
+        "longitude": 106.676734,
+        "precision": "street"
+      },
+      "weeklyHours": {
+        "mon": [
+          {
+            "opens": "09:00",
+            "closes": "23:45"
+          }
+        ],
+        "tue": [
+          {
+            "opens": "09:00",
+            "closes": "23:45"
+          }
+        ],
+        "wed": [
+          {
+            "opens": "09:00",
+            "closes": "23:45"
+          }
+        ],
+        "thu": [
+          {
+            "opens": "09:00",
+            "closes": "23:45"
+          }
+        ],
+        "fri": [
+          {
+            "opens": "09:00",
+            "closes": "23:45"
+          }
+        ],
+        "sat": [
+          {
+            "opens": "09:00",
+            "closes": "23:45"
+          }
+        ],
+        "sun": [
+          {
+            "opens": "09:00",
+            "closes": "23:45"
+          }
+        ]
+      },
+      "openingHoursNote": "09:00–23:45 hằng ngày (Xanh SM 05/2025). Giá rẻ hơn trước 19:00 từ thứ Hai đến thứ Sáu.",
+      "listedVisitPriceVnd": 169000,
+      "priceLevel": 3,
+      "images": [],
+      "pricedOptions": [
+        {
+          "id": "p054-m1",
+          "name": "Vé 1 tiếng (trước 19:00, T2–T6)",
+          "kind": "ticket",
+          "priceVnd": 169000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p054-m2",
+          "name": "Vé 1 tiếng (sau 19:00 & cuối tuần)",
+          "kind": "ticket",
+          "priceVnd": 189000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p054-m3",
+          "name": "Vé 1 tiếng (ngày lễ)",
+          "kind": "ticket",
+          "priceVnd": 199000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p054-m4",
+          "name": "Combo 2 tiếng, nhóm từ 4 người (trước 19:00, T2–T6)",
+          "kind": "ticket",
+          "priceVnd": 249000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p054-m5",
+          "name": "Combo 2 tiếng, nhóm từ 4 người (sau 19:00 & cuối tuần)",
+          "kind": "ticket",
+          "priceVnd": 269000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p054-m6",
+          "name": "Combo 2 tiếng, nhóm từ 4 người (ngày lễ)",
+          "kind": "ticket",
+          "priceVnd": 289000,
+          "visitChargeRelation": "unresolved"
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://www.greensm.com/vn-vi/news/escape-room-sai-gon",
+          "covers": ["address", "hours", "prices", "menu", "status"]
+        }
+      ],
+      "checkedOn": "2026-11-24"
+    },
+    "p109": {
+      "release": {
+        "version": "hcm-r1"
+      },
+      "id": "p109",
+      "nameVi": "Bún riêu Gánh Bến Thành - Lê Thánh Tôn",
+      "nameEn": null,
+      "type": {
+        "code": "street_food",
+        "labelVi": "Ăn vặt & quán bình dân"
+      },
+      "district": "Quận 1",
+      "address": "163 Lê Thánh Tôn, Phường Bến Thành, Quận 1, TP.HCM",
+      "description": "Quán bún riêu cua bán vỉa hè gần chợ Bến Thành, phục vụ bún riêu cua với huyết, đậu hũ, chả cây; là điểm ăn sáng – trưa quen thuộc của khách tham quan khu chợ.",
+      "location": {
+        "latitude": 10.773839,
+        "longitude": 106.698975,
+        "precision": "poi"
+      },
+      "weeklyHours": {
+        "mon": [
+          {
+            "opens": "06:59",
+            "closes": "18:30"
+          }
+        ],
+        "tue": [
+          {
+            "opens": "06:59",
+            "closes": "18:30"
+          }
+        ],
+        "wed": [
+          {
+            "opens": "06:59",
+            "closes": "18:30"
+          }
+        ],
+        "thu": [
+          {
+            "opens": "06:59",
+            "closes": "18:30"
+          }
+        ],
+        "fri": [
+          {
+            "opens": "06:59",
+            "closes": "18:30"
+          }
+        ],
+        "sat": [
+          {
+            "opens": "06:59",
+            "closes": "18:30"
+          }
+        ],
+        "sun": [
+          {
+            "opens": "06:59",
+            "closes": "18:30"
+          }
+        ]
+      },
+      "openingHoursNote": "Giờ 06:59–18:30 theo ShopeeFood (đọc 24/11/2026); Foody ghi 07:30–23:59.",
+      "listedVisitPriceVnd": 0,
+      "priceLevel": 1,
+      "images": [],
+      "pricedOptions": [
+        {
+          "id": "p109-m1",
+          "name": "Bún riêu đầy đủ (cua, huyết, đậu hũ)",
+          "kind": "food",
+          "priceVnd": 72000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p109-m2",
+          "name": "Chả cây thêm",
+          "kind": "food",
+          "priceVnd": 10000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p109-m3",
+          "name": "Combo 2 cuốn",
+          "kind": "food",
+          "priceVnd": 30000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p109-m4",
+          "name": "Đậu hũ ăn thêm (nhỏ)",
+          "kind": "food",
+          "priceVnd": 35000,
+          "visitChargeRelation": "unresolved"
+        },
+        {
+          "id": "p109-m5",
+          "name": "Rau thêm",
+          "kind": "food",
+          "priceVnd": 10000,
+          "visitChargeRelation": "unresolved"
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://shopeefood.vn/ho-chi-minh/bun-rieu-ganh-ben-thanh-le-thanh-ton",
+          "covers": ["menu", "prices", "hours", "address"]
+        },
+        {
+          "url": "https://www.foody.vn/ho-chi-minh/bun-rieu-ganh-ben-thanh-le-thanh-ton",
+          "covers": ["address", "hours", "prices"]
+        }
+      ],
+      "checkedOn": "2026-11-24"
+    },
+    "p900": {
+      "release": {
+        "version": "hcm-r1"
+      },
+      "id": "p900",
+      "nameVi": "Bảo tàng Mỹ thuật Mẫu",
+      "nameEn": "Sample Fine Arts Museum",
+      "type": {
+        "code": "museum",
+        "labelVi": "Bảo tàng"
+      },
+      "district": "Quận 1",
+      "address": "1 Đường Mẫu, phường Bến Thành, Quận 1, TP.HCM",
+      "description": "Bảo tàng mỹ thuật mẫu dùng cho ví dụ hợp đồng.",
+      "location": {
+        "latitude": 10.77,
+        "longitude": 106.7,
+        "precision": "poi"
+      },
+      "weeklyHours": {
+        "mon": [
+          {
+            "opens": "08:00",
+            "closes": "17:00"
+          }
+        ],
+        "tue": [
+          {
+            "opens": "08:00",
+            "closes": "17:00"
+          }
+        ],
+        "wed": [
+          {
+            "opens": "08:00",
+            "closes": "17:00"
+          }
+        ],
+        "thu": [
+          {
+            "opens": "08:00",
+            "closes": "17:00"
+          }
+        ],
+        "fri": [
+          {
+            "opens": "08:00",
+            "closes": "17:00"
+          }
+        ],
+        "sat": [
+          {
+            "opens": "08:00",
+            "closes": "17:00"
+          }
+        ],
+        "sun": [
+          {
+            "opens": "08:00",
+            "closes": "17:00"
+          }
+        ]
+      },
+      "openingHoursNote": null,
+      "listedVisitPriceVnd": 60000,
+      "priceLevel": 2,
+      "images": [
+        {
+          "url": "https://media.tripmind.example/checked-data/hcm-r1/images/p900/1.jpg",
+          "author": "Example Photographer",
+          "license": "CC BY-SA 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Sample.jpg"
+        }
+      ],
+      "pricedOptions": [
+        {
+          "id": "m901",
+          "name": "Vé tham quan người lớn",
+          "kind": "ticket",
+          "priceVnd": 60000,
+          "visitChargeRelation": "coversVisit"
+        },
+        {
+          "id": "m902",
+          "name": "Nước suối",
+          "kind": "drink",
+          "priceVnd": 15000,
+          "visitChargeRelation": "addOn"
+        },
+        {
+          "id": "m903",
+          "name": "Phí chụp ảnh chuyên nghiệp",
+          "kind": "service",
+          "priceVnd": 100000,
+          "visitChargeRelation": "unresolved"
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://example.org/sample-fine-arts-museum",
+          "covers": ["address", "hours", "menu"]
+        }
+      ],
+      "checkedOn": "2026-11-24"
+    },
+    "p901": {
+      "release": {
+        "version": "hcm-r1"
+      },
+      "id": "p901",
+      "nameVi": "Quán Cà phê Mẫu",
+      "nameEn": null,
+      "type": {
+        "code": "cafe",
+        "labelVi": "Cà phê & trà"
+      },
+      "district": "Quận 3",
+      "address": "2 Đường Mẫu, Quận 3, TP.HCM",
+      "description": "Quán cà phê mẫu sở hữu option m904.",
+      "location": {
+        "latitude": 10.78,
+        "longitude": 106.69,
+        "precision": "street"
+      },
+      "weeklyHours": {
+        "mon": [
+          {
+            "opens": "07:00",
+            "closes": "22:00"
+          }
+        ],
+        "tue": [
+          {
+            "opens": "07:00",
+            "closes": "22:00"
+          }
+        ],
+        "wed": [
+          {
+            "opens": "07:00",
+            "closes": "22:00"
+          }
+        ],
+        "thu": [
+          {
+            "opens": "07:00",
+            "closes": "22:00"
+          }
+        ],
+        "fri": [
+          {
+            "opens": "07:00",
+            "closes": "22:00"
+          }
+        ],
+        "sat": [
+          {
+            "opens": "07:00",
+            "closes": "22:00"
+          }
+        ],
+        "sun": [
+          {
+            "opens": "07:00",
+            "closes": "22:00"
+          }
+        ]
+      },
+      "openingHoursNote": null,
+      "listedVisitPriceVnd": 0,
+      "priceLevel": 1,
+      "images": [],
+      "pricedOptions": [
+        {
+          "id": "m904",
+          "name": "Cà phê sữa đá",
+          "kind": "drink",
+          "priceVnd": 29000,
+          "visitChargeRelation": "addOn"
+        }
+      ],
+      "sources": [
+        {
+          "url": "https://example.org/sample-cafe",
+          "covers": ["menu"]
+        }
+      ],
+      "checkedOn": "2026-11-24"
+    }
+  }
+}

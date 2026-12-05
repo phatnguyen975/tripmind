@@ -2,7 +2,10 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -81,6 +84,108 @@ func (c PlaceCatalog) SearchPlaces(ctx context.Context, params places.SearchPara
 		}
 	}
 	return records, nil
+}
+
+// PlaceFacts returns the checked facts of one place of one release.
+func (c PlaceCatalog) PlaceFacts(ctx context.Context, releaseID, placeID string) (places.PlaceDetails, error) {
+	id, err := parseUUID(releaseID)
+	if err != nil {
+		return places.PlaceDetails{}, err
+	}
+	row, err := placesql.New(c.Pool).FindPlaceFacts(ctx, placesql.FindPlaceFactsParams{ReleaseID: id, PlaceID: placeID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return places.PlaceDetails{}, places.ErrPlaceNotFound
+	}
+	if err != nil {
+		return places.PlaceDetails{}, err
+	}
+	var stored []struct {
+		URL    string   `json:"url"`
+		Covers []string `json:"covers"`
+	}
+	if err := json.Unmarshal(row.Sources, &stored); err != nil {
+		return places.PlaceDetails{}, fmt.Errorf("decode sources of place %s: %w", placeID, err)
+	}
+	sources := make([]places.Source, len(stored))
+	for i, source := range stored {
+		sources[i] = places.Source{URL: source.URL, Covers: source.Covers}
+	}
+	return places.PlaceDetails{
+		ID: row.ID, NameVI: row.NameVi, NameEN: row.NameEn,
+		Type: places.PlaceType{Code: row.TypeCode, LabelVI: row.TypeLabelVi}, District: row.District,
+		Address: row.Address, Description: row.Description,
+		Location:         places.Location{Latitude: row.Latitude, Longitude: row.Longitude, Precision: row.CoordPrecision},
+		OpeningHoursNote: row.OpeningHoursNote, ListedVisitPriceVND: row.ListedVisitPriceVnd, PriceLevel: int(row.PriceLevel),
+		Sources: sources, CheckedOn: row.CheckedAt.Time.Format(time.DateOnly),
+	}, nil
+}
+
+// OpeningPeriods returns the regular opening periods of one place of one
+// release.
+func (c PlaceCatalog) OpeningPeriods(ctx context.Context, releaseID, placeID string) ([]places.OpeningPeriod, error) {
+	id, err := parseUUID(releaseID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := placesql.New(c.Pool).ListPlaceOpeningPeriods(ctx, placesql.ListPlaceOpeningPeriodsParams{ReleaseID: id, PlaceID: placeID})
+	if err != nil {
+		return nil, err
+	}
+	periods := make([]places.OpeningPeriod, len(rows))
+	for i, row := range rows {
+		periods[i] = places.OpeningPeriod{Weekday: int(row.Weekday), OpensAt: int(row.OpensAtMinute), ClosesAt: int(row.ClosesAtMinute)}
+	}
+	return periods, nil
+}
+
+// PlaceImages returns the approved images of one place of one release in
+// recorded order.
+func (c PlaceCatalog) PlaceImages(ctx context.Context, releaseID, placeID string) ([]places.ImageRecord, error) {
+	id, err := parseUUID(releaseID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := placesql.New(c.Pool).ListPlaceImages(ctx, placesql.ListPlaceImagesParams{ReleaseID: id, PlaceID: placeID})
+	if err != nil {
+		return nil, err
+	}
+	images := make([]places.ImageRecord, len(rows))
+	for i, row := range rows {
+		images[i] = places.ImageRecord{
+			ObjectKey: row.ObjectKey, Author: row.Author, License: row.License, LicenseURL: row.LicenseUrl, SourcePageURL: row.SourcePageUrl,
+		}
+	}
+	return images, nil
+}
+
+// PricedOptions returns the priced options of one place of one release
+// ordered by identifier in byte order.
+func (c PlaceCatalog) PricedOptions(ctx context.Context, releaseID, placeID string) ([]places.PricedOption, error) {
+	id, err := parseUUID(releaseID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := placesql.New(c.Pool).ListPlacePricedOptions(ctx, placesql.ListPlacePricedOptionsParams{ReleaseID: id, PlaceID: placeID})
+	if err != nil {
+		return nil, err
+	}
+	options := make([]places.PricedOption, len(rows))
+	for i, row := range rows {
+		relation, ok := visitChargeRelations[row.VisitPriceEffect]
+		if !ok {
+			return nil, fmt.Errorf("option %s of place %s has visit price effect %q", row.OptionID, placeID, row.VisitPriceEffect)
+		}
+		options[i] = places.PricedOption{ID: row.OptionID, Name: row.Name, Kind: row.Kind, PriceVND: row.PriceVnd, VisitChargeRelation: relation}
+	}
+	return options, nil
+}
+
+// visitChargeRelations maps the stored visit price effect to the relation the
+// contract names.
+var visitChargeRelations = map[string]string{
+	"covers_visit": places.CoversVisit,
+	"add_on":       places.AddOn,
+	"unresolved":   places.Unresolved,
 }
 
 func parseUUID(value string) (pgtype.UUID, error) {

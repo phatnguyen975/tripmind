@@ -2,10 +2,14 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import {
   filterOptions,
+  placeDetails,
   PLACES_BASE_URL,
+  placeImage,
   placeSummary,
+  pricedOption,
   problemBody,
   searchPage,
+  weeklyHours,
 } from "../../../../tests/support/places";
 import { server } from "../../../../tests/support/server";
 import { createHttpClient, createSessionManager } from "@/shared/api";
@@ -14,6 +18,7 @@ import {
   type DiscoveryQuery,
 } from "../model/discoveryQuery";
 import {
+  getPlace,
   getPlaceFilterOptions,
   PlacesApiError,
   searchPlaces,
@@ -336,5 +341,316 @@ describe("problem decoding (T04.1-C)", () => {
     controller.abort();
 
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+const day = [{ opens: "08:00", closes: "17:00" }];
+
+describe("getPlace request (T05.1-A)", () => {
+  it("reads one place publicly, without credentials", async () => {
+    let captured: Request | undefined;
+    server.use(
+      http.get(`${PLACES_BASE_URL}/places/:placeId`, ({ request }) => {
+        captured = request;
+        return HttpResponse.json(placeDetails("p900"));
+      }),
+    );
+
+    const place = await getPlace(createClient(), "p900");
+
+    expect(new URL(captured!.url).pathname).toBe("/places/p900");
+    expect(captured!.headers.get("Authorization")).toBeNull();
+    expect(captured!.credentials).not.toBe("include");
+    expect(place).toEqual(placeDetails("p900"));
+  });
+
+  it("sends an ID containing a slash as %2F", async () => {
+    let captured: Request | undefined;
+    server.use(
+      http.get(`${PLACES_BASE_URL}/places/*`, ({ request }) => {
+        captured = request;
+        return HttpResponse.json(placeDetails("p900"));
+      }),
+    );
+
+    await getPlace(createClient(), "a/b");
+
+    expect(new URL(captured!.url).pathname).toBe("/places/a%2Fb");
+  });
+
+  it("lets a cancelled request surface as an abort", async () => {
+    server.use(
+      http.get(`${PLACES_BASE_URL}/places/:placeId`, async () => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return HttpResponse.json(placeDetails("p900"));
+      }),
+    );
+    const controller = new AbortController();
+
+    const pending = getPlace(createClient(), "p900", {
+      signal: controller.signal,
+    });
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("place details schema (T05.1-A)", () => {
+  async function read(body: Record<string, unknown>) {
+    server.use(
+      http.get(`${PLACES_BASE_URL}/places/:placeId`, () =>
+        HttpResponse.json(body),
+      ),
+    );
+    return getPlace(createClient(), "p900");
+  }
+
+  it.each([
+    ["an unknown top-level member", placeDetails("p900", { rating: 4.5 })],
+    ["a missing address", placeDetails("p900", { address: undefined })],
+    ["a missing release", placeDetails("p900", { release: undefined })],
+    ["an empty description", placeDetails("p900", { description: "" })],
+    ["a price level of 5", placeDetails("p900", { priceLevel: 5 })],
+    [
+      "a negative visit price",
+      placeDetails("p900", { listedVisitPriceVnd: -1 }),
+    ],
+    [
+      "a fractional visit price",
+      placeDetails("p900", { listedVisitPriceVnd: 1.5 }),
+    ],
+    [
+      "a check date that is not a date",
+      placeDetails("p900", { checkedOn: "24/11/2026" }),
+    ],
+    [
+      "an unknown location member",
+      placeDetails("p900", {
+        location: { latitude: 10, longitude: 106, precision: "poi", zoom: 3 },
+      }),
+    ],
+    [
+      "an unknown location precision",
+      placeDetails("p900", {
+        location: { latitude: 10, longitude: 106, precision: "area" },
+      }),
+    ],
+    [
+      "a latitude out of range",
+      placeDetails("p900", {
+        location: { latitude: 91, longitude: 106, precision: "poi" },
+      }),
+    ],
+    [
+      "a missing weekday",
+      placeDetails("p900", { weeklyHours: weeklyHours({ sun: undefined }) }),
+    ],
+    [
+      "an unknown weekday",
+      placeDetails("p900", { weeklyHours: weeklyHours({ holiday: day }) }),
+    ],
+    [
+      "an opening time without two digits",
+      placeDetails("p900", {
+        weeklyHours: weeklyHours({ mon: [{ opens: "8:00", closes: "17:00" }] }),
+      }),
+    ],
+    [
+      "an opening time of 24:00",
+      placeDetails("p900", {
+        weeklyHours: weeklyHours({
+          mon: [{ opens: "24:00", closes: "26:00" }],
+        }),
+      }),
+    ],
+    [
+      "a closing time after 48:00",
+      placeDetails("p900", {
+        weeklyHours: weeklyHours({
+          mon: [{ opens: "08:00", closes: "48:01" }],
+        }),
+      }),
+    ],
+    [
+      "an unknown period member",
+      placeDetails("p900", {
+        weeklyHours: weeklyHours({
+          mon: [{ opens: "08:00", closes: "17:00", note: "x" }],
+        }),
+      }),
+    ],
+    [
+      "more than eight periods in a day",
+      placeDetails("p900", {
+        weeklyHours: weeklyHours({
+          mon: Array.from({ length: 9 }, () => ({
+            opens: "08:00",
+            closes: "09:00",
+          })),
+        }),
+      }),
+    ],
+    [
+      "an unknown option kind",
+      placeDetails("p900", {
+        pricedOptions: [pricedOption("m1", { kind: "gift" })],
+      }),
+    ],
+    [
+      "an unknown visit charge relation",
+      placeDetails("p900", {
+        pricedOptions: [pricedOption("m1", { visitChargeRelation: "maybe" })],
+      }),
+    ],
+    [
+      "a negative option price",
+      placeDetails("p900", {
+        pricedOptions: [pricedOption("m1", { priceVnd: -5 })],
+      }),
+    ],
+    [
+      "an unknown option member",
+      placeDetails("p900", {
+        pricedOptions: [pricedOption("m1", { discount: 10 })],
+      }),
+    ],
+    ["no sources", placeDetails("p900", { sources: [] })],
+    [
+      "a source without topics",
+      placeDetails("p900", {
+        sources: [{ url: "https://example.org/a", covers: [] }],
+      }),
+    ],
+    [
+      "a source repeating a topic",
+      placeDetails("p900", {
+        sources: [{ url: "https://example.org/a", covers: ["hours", "hours"] }],
+      }),
+    ],
+    [
+      "a source with an unknown member",
+      placeDetails("p900", {
+        sources: [{ url: "https://example.org/a", covers: ["hours"], note: 1 }],
+      }),
+    ],
+    [
+      "an image with an unknown member",
+      placeDetails("p900", { images: [placeImage("p900", { width: 400 })] }),
+    ],
+    [
+      "more than 20 images",
+      placeDetails("p900", {
+        images: Array.from({ length: 21 }, () => placeImage("p900")),
+      }),
+    ],
+  ])("rejects a response with %s", async (_name, body) => {
+    const error = await failure(read(body));
+
+    expect(error.kind).toBe("invalidResponse");
+  });
+
+  it("accepts topics it does not recognize in sources[].covers", async () => {
+    const place = await read(
+      placeDetails("p900", {
+        sources: [
+          { url: "https://example.org/a", covers: ["hours", "parking"] },
+        ],
+      }),
+    );
+
+    expect(place.sources[0].covers).toEqual(["hours", "parking"]);
+  });
+
+  it("accepts a place with no English name, image, option or note", async () => {
+    const place = await read(
+      placeDetails("p019", {
+        nameEn: null,
+        images: [],
+        pricedOptions: [],
+        openingHoursNote: null,
+      }),
+    );
+
+    expect(place.nameEn).toBeNull();
+    expect(place.images).toEqual([]);
+    expect(place.pricedOptions).toEqual([]);
+  });
+
+  it("accepts a closed day and closing times past midnight", async () => {
+    const place = await read(
+      placeDetails("p054", {
+        weeklyHours: weeklyHours({
+          mon: [],
+          fri: [{ opens: "18:00", closes: "26:00" }],
+          sat: [{ opens: "00:00", closes: "48:00" }],
+        }),
+      }),
+    );
+
+    expect(place.weeklyHours.mon).toEqual([]);
+    expect(place.weeklyHours.fri[0].closes).toBe("26:00");
+    expect(place.weeklyHours.sat[0].closes).toBe("48:00");
+  });
+});
+
+describe("place details problem decoding (T05.1-B)", () => {
+  function respondWith(response: () => Response) {
+    server.use(http.get(`${PLACES_BASE_URL}/places/:placeId`, response));
+    return failure(getPlace(createClient(), "p900"));
+  }
+
+  it("decodes place-not-found as notFound", async () => {
+    const error = await respondWith(() =>
+      HttpResponse.json(problemBody("place-not-found", 404), { status: 404 }),
+    );
+
+    expect(error.kind).toBe("notFound");
+    expect(error.status).toBe(404);
+  });
+
+  it("decodes places-unavailable as unavailable", async () => {
+    const error = await respondWith(() =>
+      HttpResponse.json(problemBody("places-unavailable", 503), {
+        status: 503,
+      }),
+    );
+
+    expect(error.kind).toBe("unavailable");
+    expect(error.status).toBe(503);
+  });
+
+  it("decodes a 500 problem and an unreadable 500 as server errors", async () => {
+    const problem = await respondWith(() =>
+      HttpResponse.json(problemBody("internal-error", 500), { status: 500 }),
+    );
+    const bare = await respondWith(
+      () => new HttpResponse("oops", { status: 500 }),
+    );
+
+    expect(problem.kind).toBe("server");
+    expect(bare.kind).toBe("server");
+  });
+
+  it("decodes any other problem, including a 404 of another type, as a server error", async () => {
+    const other404 = await respondWith(() =>
+      HttpResponse.json(problemBody("something-else", 404), { status: 404 }),
+    );
+    const bare404 = await respondWith(
+      () => new HttpResponse("missing", { status: 404 }),
+    );
+    const wrongStatus = await respondWith(() =>
+      HttpResponse.json(problemBody("place-not-found", 400), { status: 400 }),
+    );
+
+    expect(other404.kind).toBe("server");
+    expect(bare404.kind).toBe("server");
+    expect(wrongStatus.kind).toBe("server");
+  });
+
+  it("decodes a failed send as a network error", async () => {
+    const error = await respondWith(() => HttpResponse.error());
+
+    expect(error.kind).toBe("network");
   });
 });
