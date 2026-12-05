@@ -10,6 +10,7 @@ import {
   priceLevelMarks,
   priceLevelText,
 } from "../model/placePresentation";
+import { PlaceGallery } from "../ui/PlaceGallery";
 import { HoursTable } from "../ui/HoursTable";
 import { PricesSection } from "../ui/PricesSection";
 import { SourcesSection } from "../ui/SourcesSection";
@@ -102,6 +103,12 @@ export function PlaceDetailsPage({
 
       <div className="grid gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_22rem] min-[900px]:items-start">
         <div className="min-w-0 space-y-8">
+          <PlaceGallery
+            key={details.id}
+            images={details.images}
+            placeName={name}
+            messages={messages}
+          />
           <section aria-labelledby={aboutId} className="space-y-3">
             <h2 id={aboutId} className="text-xl font-bold">
               {messages.about}
