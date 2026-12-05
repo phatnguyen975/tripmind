@@ -38,6 +38,7 @@ func registerAccountControlRoutes(
 	mux.HandleFunc("POST /google/sign-token", c.handleSignGoogleToken)
 	mux.HandleFunc("POST /accounts/seed-member", c.handleSeedMember)
 	mux.HandleFunc("POST /accounts/seed-backdated-failures", c.handleSeedBackdatedFailures)
+	mux.HandleFunc("POST /accounts/backdate-latest-challenge", c.handleBackdateLatestChallenge)
 	mux.HandleFunc("GET /accounts/db-check", c.handleDBCheck)
 	mux.HandleFunc("POST /admin/run-setup", c.handleRunAdminSetup)
 }
@@ -132,40 +133,60 @@ func (c *accountControl) handleSeedBackdatedFailures(w http.ResponseWriter, r *h
 	}
 	createdAt := time.Now().UTC().Add(-time.Duration(req.MinutesAgo) * time.Minute)
 	expiresAt := createdAt.Add(10 * time.Minute)
-	failedAt := createdAt.Add(time.Minute)
 
 	var accountID string
 	err := c.pool.QueryRow(r.Context(), `
-		UPDATE accounts
-		SET registration_started_at = LEAST(COALESCE(registration_started_at, $2), $2)
+		SELECT id::text FROM accounts
 		WHERE email = $1 AND status = 'pending_activation'
-		RETURNING id::text
-	`, email, createdAt).Scan(&accountID)
+	`, email).Scan(&accountID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	var challengeID string
-	err = c.pool.QueryRow(r.Context(), `
-		INSERT INTO member_activation_challenges (id, account_id, email, code_digest, created_at, expires_at, revoked_at)
-		VALUES (gen_random_uuid(), $1::uuid, $2, decode(repeat('00', 32), 'hex'), $3, $4, $4)
-		RETURNING id::text
-	`, accountID, email, createdAt, expiresAt).Scan(&challengeID)
+	_, err = c.pool.Exec(r.Context(), `
+		INSERT INTO member_activation_challenges (id, account_id, email, code_digest, failed_attempts, created_at, expires_at, revoked_at)
+		VALUES (gen_random_uuid(), $1::uuid, $2, decode(repeat('00', 32), 'hex'), $3, $4, $5, $5)
+	`, accountID, email, req.FailureCount, createdAt, expiresAt)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	for range req.FailureCount {
-		if _, err := c.pool.Exec(r.Context(), `
-			INSERT INTO member_activation_failures (id, challenge_id, failed_at)
-			VALUES (gen_random_uuid(), $1::uuid, $2)
-		`, challengeID, failedAt); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-	}
 	writeJSON(w, http.StatusOK, map[string]any{"accountId": accountID, "failuresSeeded": req.FailureCount})
+}
+
+func (c *accountControl) handleBackdateLatestChallenge(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email      string `json:"email"`
+		SecondsAgo int    `json:"secondsAgo"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	email := accounts.CanonicalEmail(req.Email)
+	if email == "" {
+		http.Error(w, "email required", http.StatusBadRequest)
+		return
+	}
+	if req.SecondsAgo <= 0 {
+		req.SecondsAgo = 90
+	}
+	_, err := c.pool.Exec(r.Context(), `
+		UPDATE member_activation_challenges
+		SET created_at = created_at - ($2 * interval '1 second')
+		WHERE id = (
+			SELECT id FROM member_activation_challenges
+			WHERE email = $1 AND consumed_at IS NULL AND revoked_at IS NULL
+			ORDER BY created_at DESC
+			LIMIT 1
+		)
+	`, email, req.SecondsAgo)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"updated": true})
 }
 
 func (c *accountControl) handleDBCheck(w http.ResponseWriter, r *http.Request) {

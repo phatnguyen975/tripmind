@@ -64,6 +64,21 @@ export async function seedBackdatedFailures(
   }
 }
 
+export async function backdateLatestChallenge(
+  email: string,
+  secondsAgo = 90,
+): Promise<void> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}/accounts/backdate-latest-challenge`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, secondsAgo }),
+  });
+  if (!res.ok) {
+    throw new Error(`backdateLatestChallenge failed with status ${res.status}`);
+  }
+}
+
 export interface CapturedEmail {
   code?: string;
   recoveryLink?: string;
