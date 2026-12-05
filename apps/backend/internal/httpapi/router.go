@@ -11,6 +11,9 @@ import (
 func NewRouter(webOrigin string) *gin.Engine {
 	router := gin.New()
 	router.ForwardedByClientIP = false
+	// Match routes on the escaped path so a percent-encoded slash stays inside
+	// one path value instead of splitting it. Gin still unescapes each value.
+	router.UseRawPath = true
 	router.Use(
 		gin.LoggerWithConfig(gin.LoggerConfig{SkipQueryString: true}),
 		gin.CustomRecoveryWithWriter(nil, recoverRequest),

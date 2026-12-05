@@ -235,10 +235,8 @@ func (s Searcher) summarize(record PlaceRecord) PlaceSummary {
 		Type: PlaceType{Code: record.TypeCode, LabelVI: record.TypeLabelVI}, District: record.District, PriceLevel: record.PriceLevel,
 	}
 	if image := record.Image; image != nil {
-		summary.PrimaryImage = &PlaceImage{
-			URL: s.Media.ImageURL(image.ObjectKey), Author: image.Author, License: image.License,
-			LicenseURL: image.LicenseURL, SourcePageURL: image.SourcePageURL,
-		}
+		primary := publishedImage(s.Media, *image)
+		summary.PrimaryImage = &primary
 	}
 	return summary
 }

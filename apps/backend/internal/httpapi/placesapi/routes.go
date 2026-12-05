@@ -9,10 +9,12 @@ import "github.com/gin-gonic/gin"
 type Services struct {
 	FilterOptions FilterOptionsService
 	Search        SearchService
+	Details       DetailsService
 }
 
 // RegisterRoutes composes every places endpoint on the shared router.
 func RegisterRoutes(router *gin.Engine, services Services) {
 	registerFilterOptions(router, services.FilterOptions)
 	registerSearch(router, services.Search)
+	registerDetails(router, services.Details)
 }

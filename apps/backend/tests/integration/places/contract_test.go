@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -194,16 +195,21 @@ type credentialCase struct {
 	probe         int // status of a route guarded by the real middleware
 }
 
-// TestCredentialsNeverChangeDiscovery covers T02.7-C. The tokens are real:
-// a probe route guarded by the production bearer middleware, in the same
-// router as the places routes and backed by the PostgreSQL account store,
-// accepts the valid token and rejects the others. The places routes return
-// the same status and body for every one of them, and the same holds for the
-// production composition root with accounts enabled.
-func TestCredentialsNeverChangeDiscovery(t *testing.T) {
-	store := newPlacesStore(t)
-	store.seedHcmR1()
+// credentialFixture is the set of credentials every discovery operation must
+// ignore, with a router that carries the places routes next to a probe that
+// the production bearer middleware guards.
+type credentialFixture struct {
+	cases   []credentialCase
+	secrets []string // account data no discovery response may contain
+	router  http.Handler
+}
 
+// newCredentialFixture builds the credentials. The tokens are real: a probe
+// route guarded by the production bearer middleware, in the same router as
+// the places routes and backed by the PostgreSQL account store, accepts the
+// valid token and rejects the others.
+func newCredentialFixture(t *testing.T, store *placesStore) credentialFixture {
+	t.Helper()
 	serverKey := []byte(strings.Repeat("a", 32))
 	tokens := accounts.NewAccessTokens(serverKey)
 	account := func(status, email, name string) string {
@@ -258,9 +264,15 @@ func TestCredentialsNeverChangeDiscovery(t *testing.T) {
 			t.Fatalf("the guarded probe answered %d to the %s credential, want %d: the credential fixtures are not what they claim", response.Code, c.name, c.probe)
 		}
 	}
-	assertCredentialsIgnored(t, router, cases, []string{activeID, suspendedID, "active.member@example.test", "suspended.member@example.test", "Active Member", "Suspended Member"})
+	return credentialFixture{
+		cases: cases, router: router,
+		secrets: []string{activeID, suspendedID, "active.member@example.test", "suspended.member@example.test", "Active Member", "Suspended Member"},
+	}
+}
 
-	// The production composition root, with accounts enabled.
+// productionHandler is the production composition root with accounts enabled.
+func productionHandler(t *testing.T, store *placesStore) http.Handler {
+	t.Helper()
 	key := func(b byte) string { return base64.StdEncoding.EncodeToString([]byte(strings.Repeat(string(b), 32))) }
 	settings := map[string]string{
 		"DATABASE_URL": store.database.DSN, "R2_PUBLIC_BASE_URL": mediaBaseURL, "WEB_ORIGIN": "https://tripmind.example.test",
@@ -271,14 +283,27 @@ func TestCredentialsNeverChangeDiscovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeHandler()
-	assertCredentialsIgnored(t, production, cases, []string{activeID, suspendedID, "Active Member", "Suspended Member"})
+	t.Cleanup(closeHandler)
+	return production
 }
 
-// assertCredentialsIgnored requires browse, a filtered search and the filter
-// options to answer every credential case with the status, body and caching
-// headers of the unauthenticated request, and to expose no account data.
-func assertCredentialsIgnored(t *testing.T, handler http.Handler, cases []credentialCase, secrets []string) {
+// TestCredentialsNeverChangeDiscovery covers T02.7-C. The places routes
+// return the same status and body for every credential, and the same holds
+// for the production composition root with accounts enabled.
+func TestCredentialsNeverChangeDiscovery(t *testing.T) {
+	store := newPlacesStore(t)
+	store.seedHcmR1()
+	fixture := newCredentialFixture(t, store)
+	targets := []string{"/places?limit=20", "/places?type=museum&weekday=mon&q=b%E1%BA%A3o", "/place-filter-options"}
+
+	assertCredentialsIgnored(t, fixture.router, fixture.cases, fixture.secrets, targets)
+	assertCredentialsIgnored(t, productionHandler(t, store), fixture.cases, fixture.secrets, targets)
+}
+
+// assertCredentialsIgnored requires each target to answer every credential
+// case with the status, body and caching headers of the unauthenticated
+// request, and to expose no account data.
+func assertCredentialsIgnored(t *testing.T, handler http.Handler, cases []credentialCase, secrets, targets []string) {
 	t.Helper()
 	get := func(target, authorization string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodGet, target, nil)
@@ -289,7 +314,7 @@ func assertCredentialsIgnored(t *testing.T, handler http.Handler, cases []creden
 		handler.ServeHTTP(response, request)
 		return response
 	}
-	for _, target := range []string{"/places?limit=20", "/places?type=museum&weekday=mon&q=b%E1%BA%A3o", "/place-filter-options"} {
+	for _, target := range targets {
 		reference := get(target, "")
 		if reference.Code != http.StatusOK {
 			t.Fatalf("%s: status = %d: %s", target, reference.Code, reference.Body.String())
@@ -302,7 +327,7 @@ func assertCredentialsIgnored(t *testing.T, handler http.Handler, cases []creden
 				t.Fatalf("%s: the %s credential changed the response: status=%d headers=%v", target, c.name, got.Code, got.Header())
 			}
 		}
-		for _, secret := range append(secrets, "accessToken", `"account"`, `"email"`) {
+		for _, secret := range append(slices.Clone(secrets), "accessToken", `"account"`, `"email"`) {
 			if strings.Contains(reference.Body.String(), secret) {
 				t.Fatalf("%s: the response exposes account data %q", target, secret)
 			}
