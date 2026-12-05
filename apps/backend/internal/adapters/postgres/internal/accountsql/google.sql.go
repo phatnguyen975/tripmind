@@ -13,17 +13,19 @@ import (
 
 const consumeGoogleAttempt = `-- name: ConsumeGoogleAttempt :execrows
 UPDATE google_sign_in_attempts
-SET consumed_at = $2
-WHERE attempt_digest = $1 AND consumed_at IS NULL AND expires_at > $2
+SET consumed_at = $3
+WHERE attempt_digest = $1 AND nonce_digest = $2
+  AND consumed_at IS NULL AND expires_at > $3
 `
 
 type ConsumeGoogleAttemptParams struct {
 	AttemptDigest []byte
+	NonceDigest   []byte
 	ConsumedAt    pgtype.Timestamptz
 }
 
 func (q *Queries) ConsumeGoogleAttempt(ctx context.Context, arg ConsumeGoogleAttemptParams) (int64, error) {
-	result, err := q.db.Exec(ctx, consumeGoogleAttempt, arg.AttemptDigest, arg.ConsumedAt)
+	result, err := q.db.Exec(ctx, consumeGoogleAttempt, arg.AttemptDigest, arg.NonceDigest, arg.ConsumedAt)
 	if err != nil {
 		return 0, err
 	}
@@ -52,6 +54,25 @@ func (q *Queries) DeleteExpiredGoogleAttempts(ctx context.Context, arg DeleteExp
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const findGoogleAttempt = `-- name: FindGoogleAttempt :one
+SELECT attempt_digest, nonce_digest, created_at, expires_at, consumed_at
+FROM google_sign_in_attempts
+WHERE attempt_digest = $1
+`
+
+func (q *Queries) FindGoogleAttempt(ctx context.Context, attemptDigest []byte) (GoogleSignInAttempt, error) {
+	row := q.db.QueryRow(ctx, findGoogleAttempt, attemptDigest)
+	var i GoogleSignInAttempt
+	err := row.Scan(
+		&i.AttemptDigest,
+		&i.NonceDigest,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+	)
+	return i, err
 }
 
 const findGoogleIdentity = `-- name: FindGoogleIdentity :one

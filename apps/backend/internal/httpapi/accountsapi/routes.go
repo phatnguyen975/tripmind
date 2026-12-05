@@ -19,6 +19,7 @@ type Services struct {
 	Verification       RegistrationVerifier
 	Recovery           PasswordRecoveryRequester
 	RecoveryCompletion PasswordRecoveryCompleter
+	GoogleAttempts     GoogleAttemptPreparer
 }
 
 // RegisterRoutes composes every account endpoint on the shared router.
@@ -31,4 +32,5 @@ func RegisterRoutes(router *gin.Engine, origin string, services Services) {
 	registerRegistrationVerification(router, origin, services.Verification)
 	registerPasswordRecoveryRequest(router, services.Recovery)
 	registerPasswordRecoveryCompletion(router, services.RecoveryCompletion)
+	registerGoogleAttempts(router, origin, services.GoogleAttempts)
 }

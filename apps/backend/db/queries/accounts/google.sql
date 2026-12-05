@@ -4,8 +4,9 @@ VALUES ($1, $2, $3, $4);
 
 -- name: ConsumeGoogleAttempt :execrows
 UPDATE google_sign_in_attempts
-SET consumed_at = $2
-WHERE attempt_digest = $1 AND consumed_at IS NULL AND expires_at > $2;
+SET consumed_at = $3
+WHERE attempt_digest = $1 AND nonce_digest = $2
+  AND consumed_at IS NULL AND expires_at > $3;
 
 -- name: DeleteExpiredGoogleAttempts :execrows
 DELETE FROM google_sign_in_attempts AS target
@@ -26,3 +27,8 @@ WHERE provider_key = 'google' AND provider_subject = $1;
 INSERT INTO account_identities (provider_key, provider_subject, account_id, linked_at)
 VALUES ('google', $1, $2, $3)
 ON CONFLICT DO NOTHING;
+
+-- name: FindGoogleAttempt :one
+SELECT attempt_digest, nonce_digest, created_at, expires_at, consumed_at
+FROM google_sign_in_attempts
+WHERE attempt_digest = $1;

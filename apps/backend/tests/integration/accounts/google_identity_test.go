@@ -106,10 +106,31 @@ func TestGooglePersistence(t *testing.T) {
 	if err := store.IssueGoogleAttempt(ctx, expired); err != nil {
 		t.Fatalf("issue expired attempt: %v", err)
 	}
+	found, ok, err := store.FindGoogleAttempt(ctx, live.AttemptDigest)
+	if err != nil || !ok || found.NonceDigest != live.NonceDigest || found.ConsumedAt != nil ||
+		!found.CreatedAt.Equal(now) || !found.ExpiresAt.Equal(live.ExpiresAt) {
+		t.Fatalf("found attempt = %#v, ok=%t, err=%v", found, ok, err)
+	}
+	if _, ok, err := store.FindGoogleAttempt(ctx, testDigest(0x2f)); err != nil || ok {
+		t.Fatalf("unknown attempt ok=%t err=%v", ok, err)
+	}
+	err = store.WithGoogleTransaction(ctx, func(tx accounts.GoogleTransaction) error {
+		consumed, err := tx.ConsumeGoogleAttempt(ctx, live.AttemptDigest, testDigest(0x30), now)
+		if err != nil {
+			return err
+		}
+		if consumed {
+			t.Error("attempt was consumed with a different nonce")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	consumed := 0
 	err = store.WithGoogleTransaction(ctx, func(tx accounts.GoogleTransaction) error {
-		ok, err := tx.ConsumeGoogleAttempt(ctx, live.AttemptDigest, now)
+		ok, err := tx.ConsumeGoogleAttempt(ctx, live.AttemptDigest, live.NonceDigest, now)
 		if err != nil {
 			return err
 		}
@@ -117,14 +138,14 @@ func TestGooglePersistence(t *testing.T) {
 			t.Error("live attempt was not consumed")
 		}
 		consumed++
-		ok, err = tx.ConsumeGoogleAttempt(ctx, live.AttemptDigest, now)
+		ok, err = tx.ConsumeGoogleAttempt(ctx, live.AttemptDigest, live.NonceDigest, now)
 		if err != nil {
 			return err
 		}
 		if ok {
 			t.Error("attempt was consumed twice")
 		}
-		ok, err = tx.ConsumeGoogleAttempt(ctx, expired.AttemptDigest, now)
+		ok, err = tx.ConsumeGoogleAttempt(ctx, expired.AttemptDigest, expired.NonceDigest, now)
 		if err != nil {
 			return err
 		}
@@ -200,7 +221,7 @@ func TestGooglePersistence(t *testing.T) {
 			var ok bool
 			err := store.WithGoogleTransaction(ctx, func(tx accounts.GoogleTransaction) error {
 				var err error
-				ok, err = tx.ConsumeGoogleAttempt(ctx, concurrent, now)
+				ok, err = tx.ConsumeGoogleAttempt(ctx, concurrent, concurrentAttempt.NonceDigest, now)
 				return err
 			})
 			if err != nil {

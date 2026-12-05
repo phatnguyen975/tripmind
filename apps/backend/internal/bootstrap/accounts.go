@@ -32,6 +32,9 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 	if err != nil {
 		return accountSettings{}, false, err
 	}
+	if _, err := get.Google(); err != nil {
+		return accountSettings{}, false, fmt.Errorf("configure Google sign-in: %w", err)
+	}
 	delivery, err := mail.NewActivationDelivery(get, nil)
 	if err != nil {
 		return accountSettings{}, false, fmt.Errorf("configure account email delivery: %w", err)
@@ -46,7 +49,10 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 	if recoveryDelivery == nil {
 		return accountSettings{}, false, errors.New("email delivery must be configured when account recovery is enabled")
 	}
-	return accountSettings{accessTokenKey: key, registration: registrationKeys, delivery: delivery, recoveryDelivery: recoveryDelivery}, true, nil
+	return accountSettings{
+		accessTokenKey: key, registration: registrationKeys,
+		delivery: delivery, recoveryDelivery: recoveryDelivery,
+	}, true, nil
 }
 
 // registerAccounts binds account adapters and operations to the account HTTP
@@ -56,6 +62,7 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 	interests := postgres.AccountInterests{Pool: pool}
 	registrations := postgres.AccountRegistrations{Pool: pool}
 	recoveries := postgres.PasswordRecoveryRequests{Pool: pool}
+	googleAccounts := postgres.AccountGoogle{Pool: pool}
 	tokens := accounts.NewAccessTokens(settings.accessTokenKey)
 	passwords := accounts.NewPasswords()
 	references := accounts.NewRegistrationReferences(settings.registration.ReferenceSigning)
@@ -83,8 +90,14 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 		RecoveryCompletion: accounts.PasswordRecoveryCompletion{
 			Store: recoveries, Passwords: passwords,
 		},
+		GoogleAttempts: accounts.GoogleAttemptIssuer{Store: googleAccounts},
 	})
-	return startPasswordRecoveryCleanup(ctx, postgres.PasswordRecoveryChallengeCleaner{Pool: pool})
+	stopRecovery := startPasswordRecoveryCleanup(ctx, postgres.PasswordRecoveryChallengeCleaner{Pool: pool})
+	stopGoogle := startGoogleAttemptCleanup(ctx, googleAccounts)
+	return func() {
+		stopRecovery()
+		stopGoogle()
+	}
 }
 
 type accountSettings struct {

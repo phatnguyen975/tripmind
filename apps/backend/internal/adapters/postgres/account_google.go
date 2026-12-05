@@ -27,6 +27,24 @@ func (s AccountGoogle) IssueGoogleAttempt(ctx context.Context, attempt accounts.
 	})
 }
 
+func (s AccountGoogle) FindGoogleAttempt(ctx context.Context, digest [32]byte) (accounts.GoogleAttempt, bool, error) {
+	row, err := accountsql.New(s.Pool).FindGoogleAttempt(ctx, digest[:])
+	if errors.Is(err, pgx.ErrNoRows) {
+		return accounts.GoogleAttempt{}, false, nil
+	}
+	if err != nil {
+		return accounts.GoogleAttempt{}, false, err
+	}
+	attempt := accounts.GoogleAttempt{
+		CreatedAt:  row.CreatedAt.Time.UTC(),
+		ExpiresAt:  row.ExpiresAt.Time.UTC(),
+		ConsumedAt: optionalTimestamp(row.ConsumedAt),
+	}
+	copy(attempt.AttemptDigest[:], row.AttemptDigest)
+	copy(attempt.NonceDigest[:], row.NonceDigest)
+	return attempt, true, nil
+}
+
 func (s AccountGoogle) PurgeExpiredGoogleAttempts(ctx context.Context, now time.Time, limit int) (int, error) {
 	if limit < 1 || limit > 1000 {
 		return 0, errors.New("google attempt cleanup batch is out of range")
@@ -45,9 +63,9 @@ func (s AccountGoogle) WithGoogleTransaction(ctx context.Context, run func(accou
 
 type googleTransaction struct{ queries *accountsql.Queries }
 
-func (tx googleTransaction) ConsumeGoogleAttempt(ctx context.Context, digest [32]byte, now time.Time) (bool, error) {
+func (tx googleTransaction) ConsumeGoogleAttempt(ctx context.Context, digest, nonce [32]byte, now time.Time) (bool, error) {
 	consumed, err := tx.queries.ConsumeGoogleAttempt(ctx, accountsql.ConsumeGoogleAttemptParams{
-		AttemptDigest: digest[:], ConsumedAt: timestamp(now),
+		AttemptDigest: digest[:], NonceDigest: nonce[:], ConsumedAt: timestamp(now),
 	})
 	return consumed == 1, err
 }
@@ -81,4 +99,12 @@ func (tx googleTransaction) BindGoogleIdentity(ctx context.Context, subject, acc
 
 func timestamp(value time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: value.UTC(), Valid: true}
+}
+
+func optionalTimestamp(value pgtype.Timestamptz) *time.Time {
+	if !value.Valid {
+		return nil
+	}
+	utc := value.Time.UTC()
+	return &utc
 }

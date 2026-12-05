@@ -15,6 +15,14 @@ type AccountIdentity struct {
 	LinkedAt        pgtype.Timestamptz
 }
 
+type GoogleSignInAttempt struct {
+	AttemptDigest []byte
+	NonceDigest   []byte
+	CreatedAt     pgtype.Timestamptz
+	ExpiresAt     pgtype.Timestamptz
+	ConsumedAt    pgtype.Timestamptz
+}
+
 type MemberPasswordRecoveryChallenge struct {
 	TokenDigest []byte
 	AccountID   pgtype.UUID

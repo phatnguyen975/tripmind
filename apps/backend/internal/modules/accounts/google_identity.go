@@ -29,13 +29,14 @@ type GoogleAttempt struct {
 	NonceDigest   [32]byte
 	CreatedAt     time.Time
 	ExpiresAt     time.Time
+	ConsumedAt    *time.Time
 }
 
 // GoogleTransaction is the persistence surface shared by Google sign-in,
 // fallback registration and authenticated linking. Each method runs inside the
 // caller's transaction so identity ownership and local writes commit together.
 type GoogleTransaction interface {
-	ConsumeGoogleAttempt(context.Context, [32]byte, time.Time) (bool, error)
+	ConsumeGoogleAttempt(context.Context, [32]byte, [32]byte, time.Time) (bool, error)
 	FindGoogleIdentity(context.Context, string) (GoogleIdentity, error)
 	BindGoogleIdentity(context.Context, string, string, time.Time) (bool, error)
 }
@@ -44,6 +45,7 @@ type GoogleTransaction interface {
 // work.
 type GoogleStore interface {
 	IssueGoogleAttempt(context.Context, GoogleAttempt) error
+	FindGoogleAttempt(context.Context, [32]byte) (GoogleAttempt, bool, error)
 	PurgeExpiredGoogleAttempts(context.Context, time.Time, int) (int, error)
 	WithGoogleTransaction(context.Context, func(GoogleTransaction) error) error
 }

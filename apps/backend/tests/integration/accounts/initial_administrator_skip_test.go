@@ -78,6 +78,7 @@ func TestInitialAdministratorSkipsAndPublicBoundary(t *testing.T) {
 			"ACCESS_TOKEN_SIGNING_KEY":     key('a'),
 			"REGISTRATION_REF_SIGNING_KEY": key('b'),
 			"ACTIVATION_CODE_DIGEST_KEY":   key('c'),
+			"GOOGLE_CLIENT_ID":             "contract-client.apps.googleusercontent.com",
 			"WEB_ORIGIN":                   "https://app.example.test",
 			"EMAIL_PROVIDER":               "mailpit",
 			"EMAIL_FROM":                   "TripMind <noreply@example.test>",
