@@ -5,7 +5,11 @@ import { useLocale } from "@/shared/i18n";
 import { Spinner, StatusChip } from "@/shared/ui";
 import { describeDetailsFailure, usePlace } from "../api/placesApi";
 import { getPlaceMessages } from "../locales/messages";
-import { readDiscoverSearch } from "../model/discoverOrigin";
+import {
+  readDiscoverSearch,
+  readOriginSnapshot,
+  type DiscoverReturn,
+} from "../model/discoverOrigin";
 import {
   placeDisplayName,
   placeTypeLabel,
@@ -41,7 +45,10 @@ export function PlaceDetailsPage({
     pathname: "/places",
     search: readDiscoverSearch(locationState),
   };
-  const backState = { focusPlaceId: placeId };
+  const backState: DiscoverReturn = {
+    focusPlaceId: placeId,
+    restore: readOriginSnapshot(locationState) ?? undefined,
+  };
   const headingRef = useRef<HTMLHeadingElement>(null);
   const aboutId = useId();
   const details = place.data;

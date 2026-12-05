@@ -1,9 +1,10 @@
 import { Link } from "react-router";
 import type { PlaceMessages } from "../locales/messages";
+import type { DiscoverReturn } from "../model/discoverOrigin";
 
 export interface BackToResultsProps {
   to: { pathname: string; search: string };
-  state: { focusPlaceId: string };
+  state: DiscoverReturn;
   messages: PlaceMessages;
 }
 

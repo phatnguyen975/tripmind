@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
-import { useLocation, useSearchParams } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Spinner, StatusChip, useMediaQuery } from "@/shared/ui";
@@ -19,7 +19,12 @@ import {
   withoutFilters,
   type DiscoveryQuery,
 } from "../model/discoveryQuery";
-import { readFocusPlaceId } from "../model/discoverOrigin";
+import {
+  MAX_SNAPSHOT_PAGES,
+  readFocusPlaceId,
+  readReturnSnapshot,
+  type DiscoverOrigin,
+} from "../model/discoverOrigin";
 import type { PlaceSummary } from "../model/placeSchema";
 import { formatMessage } from "../locales/messages";
 import { ActiveFilterChips } from "../ui/ActiveFilterChips";
@@ -44,7 +49,24 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
     () => parseDiscoveryQuery(searchParams),
     [searchParams],
   );
-  const search = usePlaceSearch(httpClient, query, locale);
+  const {
+    state: locationState,
+    pathname,
+    search: addressSearch,
+  } = useLocation();
+  const navigate = useNavigate();
+  // Pages restored by Back to results belong to the address they were loaded
+  // for. They seed that query once; changing the query ends their use.
+  const [restored, setRestored] = useState(() =>
+    readReturnSnapshot(locationState, { search: addressSearch, lang: locale }),
+  );
+  const restoredPages =
+    restored && restored.search === addressSearch && restored.lang === locale
+      ? restored.pages
+      : undefined;
+  // Adjusted during render, so the old pages never seed a later visit.
+  if (restored && !restoredPages) setRestored(null);
+  const search = usePlaceSearch(httpClient, query, locale, restoredPages);
   const queryClient = useQueryClient();
   const optionsQuery = usePlaceFilterOptions(httpClient);
   const filterOptions = optionsQuery.data;
@@ -53,7 +75,6 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const pendingFocusIndex = useRef<number | null>(null);
 
-  const { state: locationState } = useLocation();
   // Back to results from a place focuses that place's card if the restored
   // list still has it. Any other arrival starts at the page heading.
   useEffect(() => {
@@ -62,6 +83,9 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
       ? document.getElementById(placeCardId(focusPlaceId))
       : null;
     (card ?? headingRef.current)?.focus();
+    // The history entry keeps no pages after use, so a reload loads normally.
+    if (restored)
+      navigate({ pathname, search: addressSearch }, { replace: true });
     // Only the arrival decides where focus starts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -85,6 +109,19 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
     return unique;
   }, [pages]);
   const release = pages?.at(-1)?.release.version;
+  // What a card hands to the place it opens, so Back to results can restore
+  // the pages that are loaded now.
+  const origin = useMemo<DiscoverOrigin>(
+    () => ({
+      discoverSearch: addressSearch,
+      discoverSnapshot: pages && {
+        search: addressSearch,
+        lang: locale,
+        pages: pages.slice(0, MAX_SNAPSHOT_PAGES),
+      },
+    }),
+    [addressSearch, locale, pages],
+  );
   const hasNextPage = search.hasNextPage;
   const isFetchingNextPage = search.isFetchingNextPage;
 
@@ -282,7 +319,7 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
             {items.length > 0 ? (
               <ul className={placeGridClasses}>
                 {items.map((place) => (
-                  <PlaceCard key={place.id} place={place} />
+                  <PlaceCard key={place.id} place={place} origin={origin} />
                 ))}
               </ul>
             ) : null}

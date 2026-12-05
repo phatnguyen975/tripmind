@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Button } from "@/shared/ui";
 import type { PlaceDetailsFailureKind } from "../api/placesApi";
 import type { PlaceMessages } from "../locales/messages";
+import type { DiscoverReturn } from "../model/discoverOrigin";
 import { BackToResults } from "./BackToResults";
 
 export interface PlaceStateScreenProps {
@@ -10,7 +11,7 @@ export interface PlaceStateScreenProps {
   messages: PlaceMessages;
   /** Where Back to results goes; Not Found links to Discover instead. */
   backTo: { pathname: string; search: string };
-  backState: { focusPlaceId: string };
+  backState: DiscoverReturn;
   retrying: boolean;
   onRetry: () => void;
 }

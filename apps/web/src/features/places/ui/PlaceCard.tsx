@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 import { useLocale } from "@/shared/i18n";
 import {
   DEFAULT_PLACE_IMAGE_URL,
@@ -37,10 +37,15 @@ function PlaceCardImage({ place }: { place: PlaceSummary }) {
  * its accessible name; the type, district and price level describe it. The
  * link stretches over the whole card, so the card is one target.
  */
-export function PlaceCard({ place }: { place: PlaceSummary }) {
+export function PlaceCard({
+  place,
+  origin,
+}: {
+  place: PlaceSummary;
+  /** Handed to the place this card opens, for Back to results. */
+  origin: DiscoverOrigin;
+}) {
   const { locale } = useLocale();
-  const { search } = useLocation();
-  const origin: DiscoverOrigin = { discoverSearch: search };
   const factsId = `${placeCardId(place.id)}-facts`;
   const unused = "₫".repeat(4 - place.priceLevel);
 
