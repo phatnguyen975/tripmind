@@ -456,7 +456,7 @@ export function VerifyRegistrationPage({
         </div>
       </form>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
         {expiredRegistration ? (
           <Button
             type="button"
