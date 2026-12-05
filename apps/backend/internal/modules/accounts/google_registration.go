@@ -151,7 +151,8 @@ func (s GoogleContactEmail) resumePending(ctx context.Context, tx GoogleRegistra
 		return ErrGoogleAccessDenied
 	}
 	current, err := tx.LockCurrentActivationChallenge(ctx, existing.ID)
-	if err == nil && current.Email == existing.Email && current.ConsumedAt == nil && current.RevokedAt == nil && now.Before(current.ExpiresAt) {
+	if err == nil && current.Email == existing.Email && current.ConsumedAt == nil && current.RevokedAt == nil &&
+		!current.CreatedAt.Before(existing.StartedAt.UTC()) && !now.Before(current.CreatedAt) && now.Before(current.ExpiresAt) {
 		*challenge, *startedAt = current, existing.StartedAt.UTC()
 		*result = GoogleContactEmailResult{Outcome: GoogleOutcomeVerificationRequired, Delivery: "queued"}
 		return nil

@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,23 +22,26 @@ import (
 )
 
 const (
-	maxTokenLength  = 8192
-	maxKeysResponse = 1 << 20
-	maxPictureURL   = 2048
-	jwksHTTPTimeout = 5 * time.Second
-	clockLeeway     = 30 * time.Second
+	maxTokenLength           = 8192
+	maxKeysResponse          = 1 << 20
+	maxPictureURL            = 2048
+	jwksHTTPTimeout          = 5 * time.Second
+	clockLeeway              = 30 * time.Second
+	defaultJWKSCacheLifetime = 5 * time.Minute
 )
 
 var ErrInvalidIDToken = errors.New("invalid google id token")
 
-// Identity is the verified Google identity used by account operations. Email is
-// empty unless Google proves current control of the address.
+// Identity is the verified Google identity used by account operations. Email
+// is populated only when Google verifies it; EmailAuthoritative indicates that
+// Google is authoritative for current control of that address.
 type Identity struct {
-	Subject       string
-	Name          string
-	Email         string
-	EmailVerified bool
-	PictureURL    *string
+	Subject            string
+	Name               string
+	Email              string
+	EmailVerified      bool
+	EmailAuthoritative bool
+	PictureURL         *string
 }
 
 // IDTokenVerifier validates Google ID tokens against a cached certificate set.
@@ -49,7 +53,7 @@ type IDTokenVerifier struct {
 
 	mu        sync.Mutex
 	keys      map[string]*rsa.PublicKey
-	fetchedAt time.Time
+	expiresAt time.Time
 }
 
 func NewIDTokenVerifier(clientID, jwksURL string, client *http.Client) *IDTokenVerifier {
@@ -75,7 +79,9 @@ func (v *IDTokenVerifier) Verify(ctx context.Context, raw string, nonce [32]byte
 		jwt.WithTimeFunc(func() time.Time { return now }),
 	)
 	if err != nil || !token.Valid || !googleIssuer(claims.Issuer) ||
-		claims.Subject == "" || !nonceMatches(claims.Nonce, nonce) {
+		claims.Subject == "" || !nonceMatches(claims.Nonce, nonce) ||
+		(claims.AuthorizedParty != "" && claims.AuthorizedParty != v.clientID) ||
+		(len(claims.Audience) > 1 && claims.AuthorizedParty == "") {
 		return Identity{}, ErrInvalidIDToken
 	}
 
@@ -83,8 +89,17 @@ func (v *IDTokenVerifier) Verify(ctx context.Context, raw string, nonce [32]byte
 	if email, ok := claims.Email.(string); ok && claims.EmailVerified == true {
 		identity.Email = email
 		identity.EmailVerified = email != ""
+		identity.EmailAuthoritative = email != "" && googleControlsEmail(email, claims.HostedDomain)
 	}
 	return identity, nil
+}
+
+func googleControlsEmail(email, hostedDomain string) bool {
+	if strings.TrimSpace(hostedDomain) != "" {
+		return true
+	}
+	_, domain, ok := strings.Cut(email, "@")
+	return ok && strings.EqualFold(domain, "gmail.com")
 }
 
 func googleIssuer(issuer string) bool {
@@ -112,11 +127,13 @@ func safePicture(raw string) *string {
 
 type idTokenClaims struct {
 	jwt.RegisteredClaims
-	Nonce         string `json:"nonce"`
-	Email         any    `json:"email"`
-	EmailVerified any    `json:"email_verified"`
-	Name          string `json:"name"`
-	Picture       string `json:"picture"`
+	AuthorizedParty string `json:"azp"`
+	Nonce           string `json:"nonce"`
+	Email           any    `json:"email"`
+	EmailVerified   any    `json:"email_verified"`
+	HostedDomain    string `json:"hd"`
+	Name            string `json:"name"`
+	Picture         string `json:"picture"`
 }
 
 func (v *IDTokenVerifier) signingKey(ctx context.Context, token *jwt.Token, now time.Time) (*rsa.PublicKey, error) {
@@ -124,51 +141,94 @@ func (v *IDTokenVerifier) signingKey(ctx context.Context, token *jwt.Token, now 
 	if kid == "" {
 		return nil, ErrInvalidIDToken
 	}
-	if key := v.cachedKey(kid); key != nil {
+	if key := v.cachedKey(kid, now); key != nil {
 		return key, nil
 	}
-	if err := v.refresh(ctx, now); err != nil {
+	key, err := v.refresh(ctx, now, kid)
+	if err != nil {
 		return nil, ErrInvalidIDToken
 	}
-	if key := v.cachedKey(kid); key != nil {
+	if key != nil {
 		return key, nil
 	}
 	return nil, ErrInvalidIDToken
 }
 
-func (v *IDTokenVerifier) cachedKey(kid string) *rsa.PublicKey {
+func (v *IDTokenVerifier) cachedKey(kid string, now time.Time) *rsa.PublicKey {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if v.keys == nil || !now.Before(v.expiresAt) {
+		return nil
+	}
 	return v.keys[kid]
 }
 
-func (v *IDTokenVerifier) refresh(ctx context.Context, now time.Time) error {
+func (v *IDTokenVerifier) refresh(ctx context.Context, now time.Time, kid string) (*rsa.PublicKey, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if v.keys != nil && now.Before(v.expiresAt) && v.keys[kid] != nil {
+		return v.keys[kid], nil
+	}
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, v.jwksURL, nil)
 	if err != nil {
-		return ErrInvalidIDToken
+		return nil, ErrInvalidIDToken
 	}
 	response, err := v.client.Do(request)
 	if err != nil {
-		return ErrInvalidIDToken
+		return nil, ErrInvalidIDToken
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return ErrInvalidIDToken
+		return nil, ErrInvalidIDToken
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxKeysResponse+1))
 	if err != nil || len(body) > maxKeysResponse {
-		return ErrInvalidIDToken
+		return nil, ErrInvalidIDToken
 	}
 	keys, err := parseCertificates(body)
 	if err != nil {
-		return ErrInvalidIDToken
+		return nil, ErrInvalidIDToken
 	}
-	v.keys = keys
-	v.fetchedAt = now
-	return nil
+	key := keys[kid]
+	lifetime := jwksCacheLifetime(response.Header)
+	if lifetime > 0 {
+		v.keys = keys
+		v.expiresAt = now.Add(lifetime)
+	} else {
+		v.keys = nil
+		v.expiresAt = time.Time{}
+	}
+	return key, nil
+}
+
+func jwksCacheLifetime(header http.Header) time.Duration {
+	var maxAge time.Duration
+	hasMaxAge := false
+	for _, directive := range strings.Split(strings.Join(header.Values("Cache-Control"), ","), ",") {
+		name, value, found := strings.Cut(strings.TrimSpace(directive), "=")
+		name = strings.TrimSpace(name)
+		if strings.EqualFold(name, "no-store") || strings.EqualFold(name, "no-cache") {
+			return 0
+		}
+		if !found || !strings.EqualFold(name, "max-age") {
+			continue
+		}
+		if hasMaxAge {
+			return 0
+		}
+		value = strings.Trim(value, "\"")
+		seconds, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || seconds < 0 || seconds > int64((1<<63-1)/int64(time.Second)) {
+			return 0
+		}
+		maxAge = time.Duration(seconds) * time.Second
+		hasMaxAge = true
+	}
+	if hasMaxAge {
+		return maxAge
+	}
+	return defaultJWKSCacheLifetime
 }
 
 type certificateSet struct {

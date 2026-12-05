@@ -23,7 +23,7 @@ func TestRegistrationVerificationHTTPReturnsSessionAndScopedRefreshCookie(t *tes
 	}
 	service := &registrationVerifierStub{session: session}
 	router := httpapi.NewRouter("https://app.example.test")
-	registerRegistrationVerification(router, "https://app.example.test", service)
+	registerRegistrationVerification(router, "https://app.example.test", service, nil)
 	request := httptest.NewRequest(http.MethodPost, registrationVerificationPath,
 		strings.NewReader(`{"method":"password","registrationRef":"ref","code":"012345","password":"Example1!"}`))
 	request.Header.Set("Content-Type", "application/json")
@@ -49,6 +49,35 @@ func TestRegistrationVerificationHTTPReturnsSessionAndScopedRefreshCookie(t *tes
 	}
 }
 
+func TestGoogleRegistrationVerificationHTTPCallsGoogleOperation(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	session := accounts.Session{
+		Account:     accounts.SessionAccount{ID: "member-id", Role: "member", Email: "member@example.test"},
+		AccessToken: "synthetic-access-token", RefreshToken: "synthetic-refresh-token",
+		RefreshExpiresAt: time.Date(2030, 1, 8, 12, 0, 0, 0, time.UTC),
+	}
+	googleService := &googleRegistrationVerifierStub{session: session}
+	router := httpapi.NewRouter("https://app.example.test")
+	registerRegistrationVerification(router, "https://app.example.test", &registrationVerifierStub{}, googleService)
+	request := httptest.NewRequest(http.MethodPost, registrationVerificationPath,
+		strings.NewReader(`{"method":"google","registrationRef":"ref","code":"012345","continuationToken":"proof"}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", "https://app.example.test")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"outcome":"signedIn"`) || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("response = (%d, %v, %s)", response.Code, response.Header(), response.Body.String())
+	}
+	if googleService.calls != 1 || googleService.input != (accounts.GoogleRegistrationVerificationInput{
+		RegistrationRef: "ref", Code: "012345", ContinuationToken: "proof",
+	}) {
+		t.Fatalf("Google operation calls/input = %d/%#v", googleService.calls, googleService.input)
+	}
+	if len(response.Result().Cookies()) != 1 || response.Result().Cookies()[0].Value != "synthetic-refresh-token" {
+		t.Fatalf("Google verification cookies = %#v", response.Result().Cookies())
+	}
+}
+
 func TestRegistrationVerificationHTTPValidatesMethodShapeAndOrigin(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, test := range []struct {
@@ -68,7 +97,8 @@ func TestRegistrationVerificationHTTPValidatesMethodShapeAndOrigin(t *testing.T)
 		t.Run(test.name, func(t *testing.T) {
 			service := &registrationVerifierStub{err: accounts.ErrRegistrationVerificationRejected}
 			router := httpapi.NewRouter("https://app.example.test")
-			registerRegistrationVerification(router, "https://app.example.test", service)
+			registerRegistrationVerification(router, "https://app.example.test", service,
+				&googleRegistrationVerifierStub{err: accounts.ErrRegistrationVerificationRejected})
 			request := httptest.NewRequest(http.MethodPost, registrationVerificationPath, strings.NewReader(test.body))
 			request.Header.Set("Content-Type", "application/json")
 			if test.origin != "" {
@@ -119,7 +149,7 @@ func TestRegistrationVerificationHTTPRejectsMalformedAndOutOfContractFields(t *t
 		t.Run(test.name, func(t *testing.T) {
 			service := &registrationVerifierStub{}
 			router := httpapi.NewRouter("https://app.example.test")
-			registerRegistrationVerification(router, "https://app.example.test", service)
+			registerRegistrationVerification(router, "https://app.example.test", service, nil)
 			request := httptest.NewRequest(http.MethodPost, registrationVerificationPath, strings.NewReader(test.body))
 			request.Header.Set("Content-Type", test.content)
 			request.Header.Set("Origin", "https://app.example.test")
@@ -144,7 +174,7 @@ func TestRegistrationVerificationHTTPReportsOnePasswordIssueWhenCredentialExceed
 	gin.SetMode(gin.TestMode)
 	service := &registrationVerifierStub{}
 	router := httpapi.NewRouter("https://app.example.test")
-	registerRegistrationVerification(router, "https://app.example.test", service)
+	registerRegistrationVerification(router, "https://app.example.test", service, nil)
 	password := strings.Repeat("A", 126) + "a1!!"
 	request := httptest.NewRequest(http.MethodPost, registrationVerificationPath,
 		strings.NewReader(`{"method":"password","registrationRef":"r","code":"012345","password":"`+password+`"}`))
@@ -165,6 +195,19 @@ type registrationVerifierStub struct {
 	err     error
 	calls   int
 	input   accounts.RegistrationVerificationInput
+}
+
+type googleRegistrationVerifierStub struct {
+	session accounts.Session
+	err     error
+	calls   int
+	input   accounts.GoogleRegistrationVerificationInput
+}
+
+func (s *googleRegistrationVerifierStub) Verify(_ context.Context, input accounts.GoogleRegistrationVerificationInput, _ time.Time) (accounts.Session, error) {
+	s.calls++
+	s.input = input
+	return s.session, s.err
 }
 
 func (s *registrationVerifierStub) Verify(_ context.Context, input accounts.RegistrationVerificationInput, _ time.Time) (accounts.Session, error) {

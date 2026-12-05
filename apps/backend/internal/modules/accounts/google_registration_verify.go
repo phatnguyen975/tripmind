@@ -44,13 +44,15 @@ func (s GoogleRegistrationVerification) Verify(ctx context.Context, input Google
 	}
 	refreshExpiresAt := now.Add(RefreshFamilyLifetime)
 	var session Session
+	rejected := false
 	err = s.Store.WithGoogleRegistrationTransaction(ctx, func(tx GoogleRegistrationTransaction) error {
 		if err := tx.LockGoogleIdentity(ctx, continuation.Subject); err != nil {
 			return err
 		}
 		identity, err := tx.FindGoogleIdentity(ctx, continuation.Subject)
 		if errors.Is(err, ErrGoogleIdentityNotFound) || (err == nil && identity.AccountID != pending.AccountID) {
-			return ErrRegistrationVerificationRejected
+			rejected = true
+			return nil
 		}
 		if err != nil {
 			return err
@@ -58,19 +60,22 @@ func (s GoogleRegistrationVerification) Verify(ctx context.Context, input Google
 
 		account, err := tx.LockGoogleRegistration(ctx, pending.AccountID)
 		if errors.Is(err, ErrRegistrationAccountNotFound) {
-			return ErrRegistrationVerificationRejected
+			rejected = true
+			return nil
 		}
 		if err != nil {
 			return err
 		}
 		if account.Role != RoleMember || account.Status != StatusPendingActivation || account.StartedAt == nil ||
 			!account.StartedAt.Equal(pending.StartedAt) || !now.Before(account.StartedAt.Add(RegistrationLifetime)) {
-			return ErrRegistrationVerificationRejected
+			rejected = true
+			return nil
 		}
 
 		challenge, err := tx.LockCurrentActivationChallenge(ctx, account.ID)
 		if errors.Is(err, ErrActivationChallengeUnavailable) {
-			return ErrRegistrationVerificationRejected
+			rejected = true
+			return nil
 		}
 		if err != nil {
 			return err
@@ -78,7 +83,8 @@ func (s GoogleRegistrationVerification) Verify(ctx context.Context, input Google
 		if challenge.AccountID != account.ID || challenge.Email != account.Email ||
 			challenge.CreatedAt.Before(account.StartedAt.UTC()) || challenge.ConsumedAt != nil || challenge.RevokedAt != nil ||
 			now.Before(challenge.CreatedAt) || !now.Before(challenge.ExpiresAt) {
-			return ErrRegistrationVerificationRejected
+			rejected = true
+			return nil
 		}
 
 		failures, err := tx.RecentActivationFailures(ctx, account.ID, now.Add(-30*time.Minute))
@@ -86,13 +92,15 @@ func (s GoogleRegistrationVerification) Verify(ctx context.Context, input Google
 			return err
 		}
 		if failures >= 5 {
-			return ErrRegistrationVerificationRejected
+			rejected = true
+			return nil
 		}
 		if !s.Codes.Verify(challenge.Digest, challenge.ID, account.ID, account.Email, input.Code) {
 			if err := tx.RecordActivationFailure(ctx, challenge.ID, now); err != nil {
 				return err
 			}
-			return ErrRegistrationVerificationRejected
+			rejected = true
+			return nil
 		}
 
 		access, err := s.Tokens.Issue(account.ID, account.AuthVersion, now)
@@ -111,6 +119,9 @@ func (s GoogleRegistrationVerification) Verify(ctx context.Context, input Google
 			return Session{}, ErrRegistrationVerificationRejected
 		}
 		return Session{}, err
+	}
+	if rejected {
+		return Session{}, ErrRegistrationVerificationRejected
 	}
 	return session, nil
 }

@@ -74,7 +74,7 @@ describe("Google Contact Email & Proof Renewal (FEAT-001-T09.3)", () => {
     });
 
     server.use(
-      http.post(`${API_BASE}/accounts/google/contact-email`, () =>
+      http.post(`${API_BASE}/accounts/session/google/contact-email`, () =>
         HttpResponse.json(
           {
             outcome: "verificationRequired",
@@ -123,7 +123,7 @@ describe("Google Contact Email & Proof Renewal (FEAT-001-T09.3)", () => {
     // Simulate reload: no in-memory continuationToken!
 
     server.use(
-      http.post(`${API_BASE}/accounts/google/attempts`, () =>
+      http.post(`${API_BASE}/accounts/session/google/attempts`, () =>
         HttpResponse.json(
           {
             attemptRef: "att-renew",
@@ -133,7 +133,7 @@ describe("Google Contact Email & Proof Renewal (FEAT-001-T09.3)", () => {
           { status: 201 },
         ),
       ),
-      http.post(`${API_BASE}/accounts/google/session`, () =>
+      http.post(`${API_BASE}/accounts/session/google`, () =>
         HttpResponse.json(
           {
             outcome: "verificationRequired",

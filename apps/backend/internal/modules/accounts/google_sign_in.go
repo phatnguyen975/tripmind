@@ -27,14 +27,23 @@ type GoogleSignInInput struct {
 type GoogleSignInResult struct {
 	Outcome               string
 	Session               *Session
+	RegistrationRef       string
+	Delivery              string
+	ExpiresAt             time.Time
+	ResendAvailableAt     time.Time
 	ContinuationToken     string
 	ContinuationExpiresAt time.Time
+}
+
+type GoogleContactEmailSubmitter interface {
+	Submit(context.Context, GoogleContactEmailInput, time.Time) (GoogleContactEmailResult, error)
 }
 
 type GoogleSignIn struct {
 	Store         GoogleStore
 	Verifier      GoogleProofVerifier
 	Continuations GoogleContinuations
+	ContactEmail  GoogleContactEmailSubmitter
 	Tokens        AccessTokens
 }
 
@@ -59,21 +68,20 @@ func (s GoogleSignIn) Exchange(ctx context.Context, input GoogleSignInInput, now
 		return GoogleSignInResult{}, ErrGoogleSignInRejected
 	}
 	proof, err := s.Verifier.Verify(ctx, input.IDToken, attempt.NonceDigest, now)
-	if err != nil || proof.Subject == "" {
+	if err != nil || proof.Subject == "" || len(proof.Subject) > 256 || strings.TrimSpace(proof.Subject) != proof.Subject {
 		return GoogleSignInResult{}, ErrGoogleSignInRejected
 	}
 
 	var (
-		account         GoogleAccount
-		signIn          bool
-		continuation    GoogleContinuation
-		hasContinuation bool
+		account          GoogleAccount
+		refreshToken     string
+		refreshExpiresAt time.Time
+		signIn           bool
+		continuation     GoogleContinuation
+		hasContinuation  bool
+		fallbackEmail    string
+		operationErr     error
 	)
-	refreshToken, refreshDigest, err := newRefreshCredential()
-	if err != nil {
-		return GoogleSignInResult{}, err
-	}
-	refreshExpiresAt := now.Add(RefreshFamilyLifetime)
 
 	err = s.Store.WithGoogleTransaction(ctx, func(tx GoogleTransaction) error {
 		if err := tx.LockGoogleIdentity(ctx, proof.Subject); err != nil {
@@ -93,9 +101,23 @@ func (s GoogleSignIn) Exchange(ctx context.Context, input GoogleSignInInput, now
 			if err != nil {
 				return err
 			}
-			if !googleEligible(linked) {
-				return ErrGoogleAccessDenied
+			if googlePending(linked) {
+				continuation = GoogleContinuation{
+					Purpose: GoogleContactContinuationPurpose, Subject: proof.Subject,
+				}
+				hasContinuation = true
+				return nil
 			}
+			if !googleEligible(linked) {
+				operationErr = ErrGoogleAccessDenied
+				return nil
+			}
+			var refreshDigest [32]byte
+			refreshToken, refreshDigest, err = newRefreshCredential()
+			if err != nil {
+				return err
+			}
+			refreshExpiresAt = now.Add(RefreshFamilyLifetime)
 			if err := tx.CreateGoogleRefreshFamily(ctx, linked.ID, refreshDigest, refreshExpiresAt); err != nil {
 				return err
 			}
@@ -117,12 +139,27 @@ func (s GoogleSignIn) Exchange(ctx context.Context, input GoogleSignInInput, now
 			hasContinuation = true
 			return nil
 		}
+		if !proof.EmailAuthoritative {
+			if s.ContactEmail == nil {
+				return errors.New("google contact email is not configured")
+			}
+			fallbackEmail = email
+			return nil
+		}
 
 		existing, err := tx.FindGoogleAccountByEmail(ctx, email)
 		switch {
 		case err == nil:
+			if googlePending(existing) {
+				continuation = GoogleContinuation{
+					Purpose: GoogleContactContinuationPurpose, Subject: proof.Subject,
+				}
+				hasContinuation = true
+				return nil
+			}
 			if !googleEligible(existing) {
-				return ErrGoogleAccessDenied
+				operationErr = ErrGoogleAccessDenied
+				return nil
 			}
 			continuation = GoogleContinuation{
 				Purpose: GoogleLinkContinuationPurpose, Subject: proof.Subject, AccountID: existing.ID,
@@ -151,6 +188,12 @@ func (s GoogleSignIn) Exchange(ctx context.Context, input GoogleSignInInput, now
 		if !bound {
 			return ErrGoogleAccessDenied
 		}
+		var refreshDigest [32]byte
+		refreshToken, refreshDigest, err = newRefreshCredential()
+		if err != nil {
+			return err
+		}
+		refreshExpiresAt = now.Add(RefreshFamilyLifetime)
 		if err := tx.CreateGoogleRefreshFamily(ctx, created.ID, refreshDigest, refreshExpiresAt); err != nil {
 			return err
 		}
@@ -160,13 +203,48 @@ func (s GoogleSignIn) Exchange(ctx context.Context, input GoogleSignInInput, now
 	if err != nil {
 		return GoogleSignInResult{}, err
 	}
+	if operationErr != nil {
+		return GoogleSignInResult{}, operationErr
+	}
+	if fallbackEmail != "" {
+		expiresAt := now.Add(GoogleContinuationLifetime)
+		contactProof, err := s.Continuations.IssueProfile(
+			GoogleContactContinuationPurpose, proof.Subject, "", nil, expiresAt,
+			googleContinuationName(proof.Name), proof.PictureURL,
+		)
+		if err != nil {
+			return GoogleSignInResult{}, err
+		}
+		pending, err := s.ContactEmail.Submit(ctx, GoogleContactEmailInput{
+			Email: fallbackEmail, ContinuationToken: contactProof,
+		}, now)
+		if err != nil {
+			return GoogleSignInResult{}, err
+		}
+		if pending.Outcome == GoogleOutcomeExistingSignIn {
+			return GoogleSignInResult{
+				Outcome: GoogleOutcomeExistingSignIn, ContinuationToken: pending.ContinuationToken,
+				ContinuationExpiresAt: pending.ContinuationExpiresAt,
+			}, nil
+		}
+		if pending.Outcome != GoogleOutcomeVerificationRequired {
+			return GoogleSignInResult{}, ErrGoogleSignInRejected
+		}
+		return GoogleSignInResult{
+			Outcome:         GoogleOutcomeVerificationRequired,
+			RegistrationRef: pending.RegistrationRef, Delivery: pending.Delivery,
+			ExpiresAt: pending.ExpiresAt, ResendAvailableAt: pending.ResendAvailableAt,
+			ContinuationToken:     pending.ContinuationToken,
+			ContinuationExpiresAt: pending.ContinuationExpiresAt,
+		}, nil
+	}
 
 	if hasContinuation {
 		expiresAt := now.Add(GoogleContinuationLifetime)
 		var token string
 		var err error
 		if continuation.Purpose == GoogleContactContinuationPurpose {
-			token, err = s.Continuations.IssueProfile(continuation.Purpose, continuation.Subject, continuation.AccountID, nil, expiresAt, proof.Name, proof.PictureURL)
+			token, err = s.Continuations.IssueProfile(continuation.Purpose, continuation.Subject, continuation.AccountID, nil, expiresAt, googleContinuationName(proof.Name), proof.PictureURL)
 		} else {
 			token, err = s.Continuations.Issue(continuation.Purpose, continuation.Subject, continuation.AccountID, nil, expiresAt)
 		}
@@ -199,6 +277,13 @@ func (s GoogleSignIn) Exchange(ctx context.Context, input GoogleSignInInput, now
 	}, nil
 }
 
+func googleContinuationName(name string) string {
+	if len(name) > 512 {
+		return ""
+	}
+	return name
+}
+
 func (c GoogleContinuation) Outcome() string {
 	switch c.Purpose {
 	case GoogleLinkContinuationPurpose:
@@ -212,6 +297,10 @@ func (c GoogleContinuation) Outcome() string {
 
 func googleEligible(account GoogleAccount) bool {
 	return account.Role == RoleMember && account.Status == StatusActive
+}
+
+func googlePending(account GoogleAccount) bool {
+	return account.Role == RoleMember && account.Status == StatusPendingActivation
 }
 
 // googleDisplayName prefers the verified Google name and falls back to the

@@ -1,6 +1,7 @@
 package google
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -8,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +26,27 @@ const testClientID = "test-client.apps.googleusercontent.com"
 type testSigner struct {
 	key *rsa.PrivateKey
 	kid string
+}
+
+type jwksRoundTripper func(*http.Request) (*http.Response, error)
+
+func (f jwksRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
+	return f(request)
+}
+
+func staticJWKSClient(keys func() []map[string]any) *http.Client {
+	return &http.Client{Transport: jwksRoundTripper(func(request *http.Request) (*http.Response, error) {
+		body, err := json.Marshal(map[string]any{"keys": keys()})
+		if err != nil {
+			return nil, err
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Cache-Control": []string{"public, max-age=3600"}},
+			Body:       io.NopCloser(bytes.NewReader(body)),
+			Request:    request,
+		}, nil
+	})}
 }
 
 func newTestSigner(t *testing.T, kid string) testSigner {
@@ -94,10 +117,79 @@ func TestIDTokenVerifierAcceptsVerifiedIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("verify valid token: %v", err)
 	}
-	if identity.Subject != "google-subject" || identity.Name != "Linh Google" || !identity.EmailVerified ||
+	if identity.Subject != "google-subject" || identity.Name != "Linh Google" || !identity.EmailVerified || identity.EmailAuthoritative ||
 		identity.Email != "Linh@Example.Test" || identity.PictureURL == nil ||
 		*identity.PictureURL != "https://lh3.googleusercontent.com/avatar" {
 		t.Fatalf("verified identity = %#v", identity)
+	}
+}
+
+func TestIDTokenVerifierIdentifiesAuthoritativeGoogleEmails(t *testing.T) {
+	now := time.Date(2030, 6, 7, 8, 9, 10, 0, time.UTC)
+	signer := newTestSigner(t, "key-1")
+	verifier := NewIDTokenVerifier(testClientID, "https://keys.example.test/jwks", staticJWKSClient(func() []map[string]any {
+		return []map[string]any{signer.jwk()}
+	}))
+	for _, test := range []struct {
+		name         string
+		email        string
+		hostedDomain string
+		verified     bool
+		want         bool
+	}{
+		{"gmail", "linh@gmail.com", "", true, true},
+		{"workspace", "linh@example.test", "example.test", true, true},
+		{"unverified workspace", "linh@example.test", "example.test", false, false},
+		{"consumer third-party email", "linh@example.test", "", true, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			claims := testClaims(now, "nonce")
+			claims["email"] = test.email
+			claims["email_verified"] = test.verified
+			if test.hostedDomain != "" {
+				claims["hd"] = test.hostedDomain
+			}
+			identity, err := verifier.Verify(context.Background(), signer.token(t, claims), nonceDigest("nonce"), now)
+			if err != nil {
+				t.Fatalf("verify token: %v", err)
+			}
+			if identity.EmailAuthoritative != test.want {
+				t.Fatalf("email authority = %t, want %t: %#v", identity.EmailAuthoritative, test.want, identity)
+			}
+		})
+	}
+}
+
+func TestIDTokenVerifierValidatesAuthorizedParty(t *testing.T) {
+	now := time.Date(2030, 6, 7, 8, 9, 10, 0, time.UTC)
+	signer := newTestSigner(t, "key-1")
+	verifier := NewIDTokenVerifier(testClientID, "https://keys.example.test/jwks", staticJWKSClient(func() []map[string]any {
+		return []map[string]any{signer.jwk()}
+	}))
+	for _, test := range []struct {
+		name string
+		azp  string
+		aud  any
+		want bool
+	}{
+		{"single audience", "", testClientID, true},
+		{"single audience with matching party", testClientID, testClientID, true},
+		{"multiple audiences with matching party", testClientID, []string{testClientID, "other-client"}, true},
+		{"multiple audiences without party", "", []string{testClientID, "other-client"}, false},
+		{"multiple audiences with other party", "other-client", []string{testClientID, "other-client"}, false},
+		{"single audience with other party", "other-client", testClientID, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			claims := testClaims(now, "nonce")
+			claims["aud"] = test.aud
+			if test.azp != "" {
+				claims["azp"] = test.azp
+			}
+			_, err := verifier.Verify(context.Background(), signer.token(t, claims), nonceDigest("nonce"), now)
+			if (err == nil) != test.want {
+				t.Fatalf("verify err = %v, want acceptance %t", err, test.want)
+			}
+		})
 	}
 }
 
@@ -201,6 +293,22 @@ func TestIDTokenVerifierRejectsInvalidProof(t *testing.T) {
 			return signer.token(t, claims)
 		}, nonceDigest("nonce")},
 		{"nonce mismatch", func() string { return signer.token(t, valid()) }, nonceDigest("other-nonce")},
+		{"multiple audiences without authorized party", func() string {
+			claims := valid()
+			claims["aud"] = []string{testClientID, "other-client"}
+			return signer.token(t, claims)
+		}, nonceDigest("nonce")},
+		{"multiple audiences with another authorized party", func() string {
+			claims := valid()
+			claims["aud"] = []string{testClientID, "other-client"}
+			claims["azp"] = "other-client"
+			return signer.token(t, claims)
+		}, nonceDigest("nonce")},
+		{"wrong authorized party", func() string {
+			claims := valid()
+			claims["azp"] = "other-client"
+			return signer.token(t, claims)
+		}, nonceDigest("nonce")},
 		{"unknown signing key", func() string { return other.token(t, valid()) }, nonceDigest("nonce")},
 		{"malformed token", func() string { return "not-a-jwt" }, nonceDigest("nonce")},
 		{"oversized token", func() string {
@@ -214,6 +322,39 @@ func TestIDTokenVerifierRejectsInvalidProof(t *testing.T) {
 				t.Fatalf("verify error = %v, want rejected proof", err)
 			}
 		})
+	}
+}
+
+func TestIDTokenVerifierRefreshesExpiredCertificateCache(t *testing.T) {
+	now := time.Date(2030, 6, 7, 8, 9, 10, 0, time.UTC)
+	first := newTestSigner(t, "key-1")
+	second := newTestSigner(t, "key-2")
+	current := first
+	var calls atomic.Int32
+	client := &http.Client{Transport: jwksRoundTripper(func(request *http.Request) (*http.Response, error) {
+		calls.Add(1)
+		body, err := json.Marshal(map[string]any{"keys": []map[string]any{current.jwk()}})
+		if err != nil {
+			return nil, err
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Cache-Control": []string{"public, max-age=60"}},
+			Body:       io.NopCloser(bytes.NewReader(body)),
+			Request:    request,
+		}, nil
+	})}
+	verifier := NewIDTokenVerifier(testClientID, "https://keys.example.test/jwks", client)
+	oldToken := first.token(t, testClaims(now, "nonce"))
+	if _, err := verifier.Verify(context.Background(), oldToken, nonceDigest("nonce"), now); err != nil {
+		t.Fatalf("verify with first key: %v", err)
+	}
+	current = second
+	if _, err := verifier.Verify(context.Background(), oldToken, nonceDigest("nonce"), now.Add(2*time.Minute)); !errors.Is(err, ErrInvalidIDToken) {
+		t.Fatalf("verification with a rotated-out key = %v, want rejected proof", err)
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("JWKS fetches = %d, want a refresh after max-age", calls.Load())
 	}
 }
 
@@ -264,5 +405,31 @@ func TestIDTokenVerifierAcceptsBothGoogleIssuers(t *testing.T) {
 		if _, err := verifier.Verify(context.Background(), signer.token(t, claims), nonceDigest("nonce"), now); err != nil {
 			t.Fatalf("issuer %q rejected: %v", issuer, err)
 		}
+	}
+	claims := testClaims(now, "nonce")
+	claims["aud"] = []string{testClientID, "another-client.apps.googleusercontent.com"}
+	claims["azp"] = testClientID
+	if _, err := verifier.Verify(context.Background(), signer.token(t, claims), nonceDigest("nonce"), now); err != nil {
+		t.Fatalf("valid multiple-audience token rejected: %v", err)
+	}
+}
+
+func TestJWKSCacheLifetimeUsesCacheControl(t *testing.T) {
+	for _, test := range []struct {
+		cacheControl string
+		want         time.Duration
+	}{
+		{"public, max-age=60", time.Minute},
+		{"max-age=\"120\"", 2 * time.Minute},
+		{"no-cache, max-age=60", 0},
+		{"max-age=60, no-store", 0},
+		{"max-age=invalid", 0},
+		{"", defaultJWKSCacheLifetime},
+	} {
+		t.Run(test.cacheControl, func(t *testing.T) {
+			if got := jwksCacheLifetime(http.Header{"Cache-Control": []string{test.cacheControl}}); got != test.want {
+				t.Fatalf("cache lifetime = %s, want %s", got, test.want)
+			}
+		})
 	}
 }

@@ -37,6 +37,7 @@ type googleSignInFixture struct {
 	tokens     accounts.AccessTokens
 	proofs     *googleVerifierFixture
 	references accounts.GoogleContinuations
+	delivery   *googleRegistrationDelivery
 	now        time.Time
 }
 
@@ -62,19 +63,27 @@ func newGoogleSignInFixture(t *testing.T) *googleSignInFixture {
 		t.Fatal(err)
 	}
 	tokens := accounts.NewAccessTokens(signingKey[:])
+	store := postgres.AccountGoogle{Pool: pool}
+	continuations := accounts.NewGoogleContinuations(referenceKey[:])
+	delivery := &googleRegistrationDelivery{}
+	contactEmail := accounts.GoogleContactEmail{
+		Store:      store,
+		References: accounts.NewRegistrationReferences(referenceKey[:]),
+		Codes:      accounts.NewActivationCodes(signingKey[:]),
+		Delivery:   delivery, Continuations: continuations,
+	}
 	proofs := &googleVerifierFixture{
 		proofs: map[string]accounts.GoogleProof{},
 		nonces: map[string][32]byte{},
 	}
 	return &googleSignInFixture{
-		ctx: ctx, store: postgres.AccountGoogle{Pool: pool},
+		ctx: ctx, store: store,
 		signIn: accounts.GoogleSignIn{
-			Store: postgres.AccountGoogle{Pool: pool}, Verifier: proofs,
-			Continuations: accounts.NewGoogleContinuations(referenceKey[:]), Tokens: tokens,
+			Store: store, Verifier: proofs, Continuations: continuations,
+			ContactEmail: contactEmail, Tokens: tokens,
 		},
-		tokens: tokens, proofs: proofs,
-		references: accounts.NewGoogleContinuations(referenceKey[:]),
-		now:        time.Date(2030, 9, 10, 11, 12, 13, 0, time.UTC),
+		tokens: tokens, proofs: proofs, references: continuations, delivery: delivery,
+		now: time.Date(2030, 9, 10, 11, 12, 13, 0, time.UTC),
 	}
 }
 
@@ -101,7 +110,7 @@ func TestGoogleSignInProvisionsAndResolvesIdentity(t *testing.T) {
 	picture := "https://lh3.googleusercontent.com/first"
 	f.attempt(t, "attempt-provision", "nonce-provision", "token-provision", accounts.GoogleProof{
 		Subject: "subject-provision", Name: "Linh Google", Email: "google-linh@example.test",
-		EmailVerified: true, PictureURL: &picture,
+		EmailVerified: true, EmailAuthoritative: true, PictureURL: &picture,
 	})
 
 	result, err := f.exchange("attempt-provision", "token-provision")
@@ -140,7 +149,7 @@ func TestGoogleSignInProvisionsAndResolvesIdentity(t *testing.T) {
 	returnedPicture := "https://lh3.googleusercontent.com/changed"
 	f.attempt(t, "attempt-returning", "nonce-returning", "token-returning", accounts.GoogleProof{
 		Subject: "subject-provision", Name: "Renamed", Email: "different@example.test",
-		EmailVerified: true, PictureURL: &returnedPicture,
+		EmailVerified: true, EmailAuthoritative: true, PictureURL: &returnedPicture,
 	})
 	returned, err := f.exchange("attempt-returning", "token-returning")
 	if err != nil || returned.Outcome != accounts.GoogleOutcomeSignedIn || returned.Session == nil ||
@@ -160,7 +169,7 @@ func TestGoogleSignInRequiresAccountAuthorityForOwnedEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.attempt(t, "attempt-owner", "nonce-owner", "token-owner", accounts.GoogleProof{
-		Subject: "subject-owner", Name: "Owner Google", Email: "owner@example.test", EmailVerified: true,
+		Subject: "subject-owner", Name: "Owner Google", Email: "owner@example.test", EmailVerified: true, EmailAuthoritative: true,
 	})
 	result, err := f.exchange("attempt-owner", "token-owner")
 	if err != nil || result.Outcome != accounts.GoogleOutcomeExistingSignIn || result.Session != nil {
@@ -184,20 +193,36 @@ func TestGoogleSignInRequiresAccountAuthorityForOwnedEmail(t *testing.T) {
 func TestGoogleSignInRequiresContactEmailWithoutAuthority(t *testing.T) {
 	f := newGoogleSignInFixture(t)
 	f.attempt(t, "attempt-contact", "nonce-contact", "token-contact", accounts.GoogleProof{
-		Subject: "subject-contact", Name: "Contact Google", Email: "unverified@example.test", EmailVerified: false,
+		Subject: "subject-contact", Name: "Contact Google", Email: "unverified@example.test",
 	})
-	result, err := f.exchange("attempt-contact", "token-contact")
-	if err != nil || result.Outcome != accounts.GoogleOutcomeContactEmail || result.Session != nil {
-		t.Fatalf("contact exchange = %#v, %v", result, err)
+	contact, err := f.exchange("attempt-contact", "token-contact")
+	if err != nil || contact.Outcome != accounts.GoogleOutcomeContactEmail || contact.Session != nil {
+		t.Fatalf("contact exchange = %#v, %v", contact, err)
 	}
-	continuation, err := f.references.Parse(result.ContinuationToken, f.now)
+	continuation, err := f.references.Parse(contact.ContinuationToken, f.now)
 	if err != nil || continuation.Purpose != accounts.GoogleContactContinuationPurpose ||
 		continuation.Subject != "subject-contact" || continuation.AccountID != "" {
 		t.Fatalf("contact continuation = %#v, %v", continuation, err)
 	}
-	var identities int
-	if err := f.store.Pool.QueryRow(f.ctx, `SELECT count(*) FROM account_identities WHERE provider_subject = 'subject-contact'`).Scan(&identities); err != nil || identities != 0 {
-		t.Fatalf("identity rows = %d, err = %v", identities, err)
+
+	f.attempt(t, "attempt-third-party", "nonce-third-party", "token-third-party", accounts.GoogleProof{
+		Subject: "subject-third-party", Name: "Third Party Google", Email: "external@example.test", EmailVerified: true,
+	})
+	verified, err := f.exchange("attempt-third-party", "token-third-party")
+	if err != nil || verified.Outcome != accounts.GoogleOutcomeVerificationRequired || verified.Session != nil ||
+		verified.RegistrationRef == "" || verified.Delivery != "queued" || verified.ContinuationToken == "" ||
+		verified.ExpiresAt.IsZero() || verified.ResendAvailableAt.IsZero() || verified.ContinuationExpiresAt.IsZero() {
+		t.Fatalf("verified third-party email exchange = %#v, %v", verified, err)
+	}
+	if code := f.delivery.code("external@example.test"); code == "" {
+		t.Fatal("activation code was not delivered for verified third-party email")
+	}
+	var status, linkedSubject string
+	if err := f.store.Pool.QueryRow(f.ctx, `SELECT a.status, i.provider_subject
+		FROM accounts a JOIN account_identities i ON i.account_id = a.id
+		WHERE a.email = 'external@example.test'`).Scan(&status, &linkedSubject); err != nil ||
+		status != accounts.StatusPendingActivation || linkedSubject != "subject-third-party" {
+		t.Fatalf("verified third-party registration = %q/%q, err = %v", status, linkedSubject, err)
 	}
 }
 
@@ -216,16 +241,27 @@ func TestGoogleSignInRejectsIneligibleAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.attempt(t, "attempt-suspended", "nonce-suspended", "token-suspended", accounts.GoogleProof{
-		Subject: "subject-suspended", Name: "Suspended", Email: "suspended@example.test", EmailVerified: true,
+		Subject: "subject-suspended", Name: "Suspended", Email: "suspended@example.test", EmailVerified: true, EmailAuthoritative: true,
 	})
 	if _, err := f.exchange("attempt-suspended", "token-suspended"); !errors.Is(err, accounts.ErrGoogleAccessDenied) {
 		t.Fatalf("suspended exchange error = %v", err)
 	}
+	var consumed bool
+	suspendedDigest := accounts.GoogleSecretDigest("attempt-suspended")
+	if err := f.store.Pool.QueryRow(f.ctx, `SELECT consumed_at IS NOT NULL FROM google_sign_in_attempts WHERE attempt_digest = $1`,
+		suspendedDigest[:]).Scan(&consumed); err != nil || !consumed {
+		t.Fatalf("suspended sign-in attempt consumed = %v, err = %v", consumed, err)
+	}
 	f.attempt(t, "attempt-admin", "nonce-admin", "token-admin", accounts.GoogleProof{
-		Subject: "subject-admin", Name: "Admin", Email: "admin@example.test", EmailVerified: true,
+		Subject: "subject-admin", Name: "Admin", Email: "admin@example.test", EmailVerified: true, EmailAuthoritative: true,
 	})
 	if _, err := f.exchange("attempt-admin", "token-admin"); !errors.Is(err, accounts.ErrGoogleAccessDenied) {
 		t.Fatalf("administrator address exchange error = %v", err)
+	}
+	adminDigest := accounts.GoogleSecretDigest("attempt-admin")
+	if err := f.store.Pool.QueryRow(f.ctx, `SELECT consumed_at IS NOT NULL FROM google_sign_in_attempts WHERE attempt_digest = $1`,
+		adminDigest[:]).Scan(&consumed); err != nil || !consumed {
+		t.Fatalf("administrator sign-in attempt consumed = %v, err = %v", consumed, err)
 	}
 	var identities int
 	if err := f.store.Pool.QueryRow(f.ctx, `SELECT count(*) FROM account_identities WHERE provider_subject = 'subject-admin'`).Scan(&identities); err != nil || identities != 0 {
@@ -249,7 +285,7 @@ func TestGoogleSignInRejectsExpiredAndReplayedAttempts(t *testing.T) {
 	}
 
 	f.attempt(t, "attempt-replay", "nonce-replay", "token-replay", accounts.GoogleProof{
-		Subject: "subject-replay", Email: "replay@example.test", EmailVerified: true,
+		Subject: "subject-replay", Email: "replay@example.test", EmailVerified: true, EmailAuthoritative: true,
 	})
 	if _, err := f.exchange("attempt-replay", "token-replay"); err != nil {
 		t.Fatal(err)
@@ -262,10 +298,10 @@ func TestGoogleSignInRejectsExpiredAndReplayedAttempts(t *testing.T) {
 func TestGoogleSignInConcurrentFirstSignInsShareOneMember(t *testing.T) {
 	f := newGoogleSignInFixture(t)
 	f.attempt(t, "attempt-concurrent-a", "nonce-concurrent-a", "token-concurrent-a", accounts.GoogleProof{
-		Subject: "subject-concurrent", Name: "Concurrent", Email: "concurrent@example.test", EmailVerified: true,
+		Subject: "subject-concurrent", Name: "Concurrent", Email: "concurrent@example.test", EmailVerified: true, EmailAuthoritative: true,
 	})
 	f.attempt(t, "attempt-concurrent-b", "nonce-concurrent-b", "token-concurrent-b", accounts.GoogleProof{
-		Subject: "subject-concurrent", Name: "Concurrent", Email: "concurrent@example.test", EmailVerified: true,
+		Subject: "subject-concurrent", Name: "Concurrent", Email: "concurrent@example.test", EmailVerified: true, EmailAuthoritative: true,
 	})
 	var wg sync.WaitGroup
 	results := make(chan accounts.GoogleSignInResult, 2)

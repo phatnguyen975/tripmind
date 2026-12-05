@@ -37,11 +37,12 @@ type GoogleAttempt struct {
 
 // GoogleProof is the verified provider result used by account operations.
 type GoogleProof struct {
-	Subject       string
-	Name          string
-	Email         string
-	EmailVerified bool
-	PictureURL    *string
+	Subject            string
+	Name               string
+	Email              string
+	EmailVerified      bool
+	EmailAuthoritative bool
+	PictureURL         *string
 }
 
 // GoogleProofVerifier validates an ID token against the attempt's nonce.

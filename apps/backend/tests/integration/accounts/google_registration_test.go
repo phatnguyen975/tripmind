@@ -295,6 +295,11 @@ func TestGoogleRegistrationVerificationRequiresSameIdentityAndGeneration(t *test
 	if err := f.pool.QueryRow(f.ctx, `SELECT status FROM accounts WHERE email = 'proof-google@example.test'`).Scan(&status); err != nil || status != accounts.StatusPendingActivation {
 		t.Fatalf("status = %s, err = %v", status, err)
 	}
+	var failures int
+	if err := f.pool.QueryRow(f.ctx, `SELECT failed_attempts FROM member_activation_challenges WHERE account_id = (
+		SELECT id FROM accounts WHERE email = 'proof-google@example.test')`).Scan(&failures); err != nil || failures != 1 {
+		t.Fatalf("persisted failed attempts = %d, err = %v", failures, err)
+	}
 	if _, err := f.verification.Verify(f.ctx, accounts.GoogleRegistrationVerificationInput{
 		RegistrationRef: result.RegistrationRef, Code: code, ContinuationToken: result.ContinuationToken,
 	}, f.now.Add(time.Second)); err != nil {
@@ -309,7 +314,31 @@ func TestGoogleContactEmailRestartsExpiredPendingRegistration(t *testing.T) {
 		t.Fatal(err)
 	}
 	later := f.now.Add(accounts.RegistrationLifetime)
-	second, err := f.submit(t, "restart-google@example.test", "subject-restart", "Restart Google", later)
+	proofs := &googleVerifierFixture{
+		proofs: map[string]accounts.GoogleProof{
+			"restart-token": {Subject: "subject-restart", Name: "Restarted Google", Email: "restart-google@example.test", EmailVerified: true},
+		},
+		nonces: map[string][32]byte{"restart-token": accounts.GoogleSecretDigest("restart-nonce")},
+	}
+	if err := f.store.IssueGoogleAttempt(f.ctx, accounts.GoogleAttempt{
+		AttemptDigest: accounts.GoogleSecretDigest("restart-attempt"),
+		NonceDigest:   accounts.GoogleSecretDigest("restart-nonce"),
+		CreatedAt:     later, ExpiresAt: later.Add(accounts.GoogleAttemptLifetime),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	googleSignIn := accounts.GoogleSignIn{
+		Store: f.store, Verifier: proofs, Continuations: f.continuations, Tokens: f.tokens,
+	}
+	popup, err := googleSignIn.Exchange(f.ctx, accounts.GoogleSignInInput{
+		AttemptRef: "restart-attempt", IDToken: "restart-token",
+	}, later)
+	if err != nil || popup.Outcome != accounts.GoogleOutcomeContactEmail || popup.Session != nil || popup.ContinuationToken == "" {
+		t.Fatalf("fresh Google popup for expired pending member = %#v, %v", popup, err)
+	}
+	second, err := f.contact.Submit(f.ctx, accounts.GoogleContactEmailInput{
+		Email: "restart-google@example.test", ContinuationToken: popup.ContinuationToken,
+	}, later)
 	if err != nil {
 		t.Fatalf("restart expired registration: %v", err)
 	}

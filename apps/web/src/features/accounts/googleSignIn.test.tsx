@@ -66,7 +66,7 @@ function makeClient() {
 describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
   it("renders Continue with Google on both SignInPage and RegisterPage and signs in immediately", async () => {
     server.use(
-      http.post(`${API_BASE}/accounts/google/attempts`, () =>
+      http.post(`${API_BASE}/accounts/session/google/attempts`, () =>
         HttpResponse.json(
           {
             attemptRef: "att-1",
@@ -76,7 +76,7 @@ describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
           { status: 201 },
         ),
       ),
-      http.post(`${API_BASE}/accounts/google/session`, () =>
+      http.post(`${API_BASE}/accounts/session/google`, () =>
         HttpResponse.json(
           {
             outcome: "signedIn",
@@ -127,7 +127,7 @@ describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
 
   it("navigates to /google/contact-email, /register/verify, and /google/link for non-signedIn outcomes", async () => {
     server.use(
-      http.post(`${API_BASE}/accounts/google/attempts`, () =>
+      http.post(`${API_BASE}/accounts/session/google/attempts`, () =>
         HttpResponse.json(
           {
             attemptRef: "att-2",
@@ -137,7 +137,7 @@ describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
           { status: 201 },
         ),
       ),
-      http.post(`${API_BASE}/accounts/google/session`, () =>
+      http.post(`${API_BASE}/accounts/session/google`, () =>
         HttpResponse.json(
           {
             outcome: "contactEmailRequired",
@@ -187,7 +187,7 @@ describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
 
   it("handles popup dismissal and 401/403 rejections without creating a session", async () => {
     server.use(
-      http.post(`${API_BASE}/accounts/google/attempts`, () =>
+      http.post(`${API_BASE}/accounts/session/google/attempts`, () =>
         HttpResponse.json(
           {
             attemptRef: "att-3",
@@ -197,7 +197,7 @@ describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
           { status: 201 },
         ),
       ),
-      http.post(`${API_BASE}/accounts/google/session`, () =>
+      http.post(`${API_BASE}/accounts/session/google`, () =>
         HttpResponse.json(
           {
             type: "urn:tripmind:problem:google-proof-rejected",
