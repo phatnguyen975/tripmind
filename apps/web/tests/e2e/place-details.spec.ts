@@ -348,6 +348,37 @@ test.describe("states and return", () => {
     });
   }
 
+  for (const [status, slug, title] of [
+    [404, "place-not-found", "Place not found"],
+    [503, "places-unavailable", "Places are temporarily unavailable"],
+  ] as const) {
+    test(`shows ${title} when a place that was shown answers ${status} on the next read`, async ({
+      page,
+    }) => {
+      const api = await useApi(page);
+      await openDetails(page, "p002");
+      await expect(heading(page, text(DETAILS.p002.nameEn))).toBeFocused();
+      await page.getByRole("link", { name: "Back to results" }).click();
+      await expect(card(page, "p002")).toBeVisible();
+
+      // The place is no longer served. Its earlier read is still cached.
+      api.onDetails(() => problem(status, slug));
+      await card(page, "p002").click();
+
+      await expect(heading(page, title)).toBeFocused();
+      await expect(page).toHaveTitle(`${title} · TripMind`);
+      await expect(page.getByText(text(DETAILS.p002.nameEn))).toHaveCount(0);
+      await expect(page.getByText(text(DETAILS.p002.address))).toHaveCount(0);
+
+      // Opening it again does not bring the earlier facts back.
+      await page.goBack();
+      await expect(card(page, "p002")).toBeVisible();
+      await card(page, "p002").click();
+      await expect(heading(page, title)).toBeVisible();
+      await expect(page.getByText(text(DETAILS.p002.nameEn))).toHaveCount(0);
+    });
+  }
+
   test("returns to the same results without a new search and focuses the opened card", async ({
     page,
   }) => {
