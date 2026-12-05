@@ -60,6 +60,9 @@ func TestInitialAdministratorSkipsAndPublicBoundary(t *testing.T) {
 			t.Fatalf("setup with completion marker = %t, %v; want skipped", provisioned, err)
 		}
 		assertInitialAdministratorCounts(t, ctx, db, 0, 1)
+		if _, err := migrations.Down(ctx); err != nil {
+			t.Fatalf("remove empty Google identity schema: %v", err)
+		}
 		if _, err := migrations.Down(ctx); err == nil {
 			t.Fatal("migration rollback removed a recorded administrator setup marker")
 		}
@@ -75,6 +78,7 @@ func TestInitialAdministratorSkipsAndPublicBoundary(t *testing.T) {
 			"ACCESS_TOKEN_SIGNING_KEY":     key('a'),
 			"REGISTRATION_REF_SIGNING_KEY": key('b'),
 			"ACTIVATION_CODE_DIGEST_KEY":   key('c'),
+			"GOOGLE_CLIENT_ID":             "contract-client.apps.googleusercontent.com",
 			"WEB_ORIGIN":                   "https://app.example.test",
 			"EMAIL_PROVIDER":               "mailpit",
 			"EMAIL_FROM":                   "TripMind <noreply@example.test>",

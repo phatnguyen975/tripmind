@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	googleadapter "github.com/phatnguyen975/tripmind/backend/internal/adapters/google"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/mail"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
@@ -32,6 +33,10 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 	if err != nil {
 		return accountSettings{}, false, err
 	}
+	googleSettings, err := get.Google()
+	if err != nil {
+		return accountSettings{}, false, fmt.Errorf("configure Google sign-in: %w", err)
+	}
 	delivery, err := mail.NewActivationDelivery(get, nil)
 	if err != nil {
 		return accountSettings{}, false, fmt.Errorf("configure account email delivery: %w", err)
@@ -46,7 +51,11 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 	if recoveryDelivery == nil {
 		return accountSettings{}, false, errors.New("email delivery must be configured when account recovery is enabled")
 	}
-	return accountSettings{accessTokenKey: key, registration: registrationKeys, delivery: delivery, recoveryDelivery: recoveryDelivery}, true, nil
+	return accountSettings{
+		accessTokenKey: key, registration: registrationKeys,
+		google:   googleSettings,
+		delivery: delivery, recoveryDelivery: recoveryDelivery,
+	}, true, nil
 }
 
 // registerAccounts binds account adapters and operations to the account HTTP
@@ -56,10 +65,17 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 	interests := postgres.AccountInterests{Pool: pool}
 	registrations := postgres.AccountRegistrations{Pool: pool}
 	recoveries := postgres.PasswordRecoveryRequests{Pool: pool}
+	googleAccounts := postgres.AccountGoogle{Pool: pool}
 	tokens := accounts.NewAccessTokens(settings.accessTokenKey)
 	passwords := accounts.NewPasswords()
 	references := accounts.NewRegistrationReferences(settings.registration.ReferenceSigning)
 	codes := accounts.NewActivationCodes(settings.registration.CodeDigest)
+	continuations := accounts.NewGoogleContinuations(settings.registration.ReferenceSigning)
+	googleProofs := googleadapter.ProofVerifier{Tokens: googleadapter.NewIDTokenVerifier(settings.google.ClientID, settings.google.JWKSURL, nil)}
+	googleContactEmail := accounts.GoogleContactEmail{
+		Store: googleAccounts, References: references, Codes: codes,
+		Delivery: settings.delivery, Continuations: continuations,
+	}
 
 	accountsapi.RegisterRoutes(router, webOrigin, accountsapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: sessions},
@@ -77,19 +93,36 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 		Verification: accounts.RegistrationVerification{
 			Store: registrations, References: references, Codes: codes, Passwords: passwords, Tokens: tokens,
 		},
+		GoogleVerification: accounts.GoogleRegistrationVerification{
+			Store: googleAccounts, References: references, Codes: codes,
+			Continuations: continuations, Tokens: tokens,
+		},
 		Recovery: accounts.PasswordRecoveryRequest{
 			Store: recoveries, Delivery: settings.recoveryDelivery, WebOrigin: webOrigin,
 		},
 		RecoveryCompletion: accounts.PasswordRecoveryCompletion{
 			Store: recoveries, Passwords: passwords,
 		},
+		GoogleAttempts: accounts.GoogleAttemptIssuer{Store: googleAccounts},
+		GoogleSignIn: accounts.GoogleSignIn{
+			Store: googleAccounts, Verifier: googleProofs, Continuations: continuations,
+			ContactEmail: googleContactEmail, Tokens: tokens,
+		},
+		GoogleContactEmail: googleContactEmail,
+		GoogleLink:         accounts.GoogleLink{Store: googleAccounts, Continuations: continuations},
 	})
-	return startPasswordRecoveryCleanup(ctx, postgres.PasswordRecoveryChallengeCleaner{Pool: pool})
+	stopRecovery := startPasswordRecoveryCleanup(ctx, postgres.PasswordRecoveryChallengeCleaner{Pool: pool})
+	stopGoogle := startGoogleAttemptCleanup(ctx, googleAccounts)
+	return func() {
+		stopRecovery()
+		stopGoogle()
+	}
 }
 
 type accountSettings struct {
 	accessTokenKey   []byte
 	registration     config.RegistrationKeys
+	google           config.GoogleSettings
 	delivery         accounts.ActivationDelivery
 	recoveryDelivery accounts.PasswordRecoveryDelivery
 }
