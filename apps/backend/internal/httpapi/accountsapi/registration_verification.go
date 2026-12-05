@@ -23,18 +23,35 @@ const (
 )
 
 type registrationVerificationRequest struct {
-	method string
-	input  accounts.RegistrationVerificationInput
+	method      string
+	input       accounts.RegistrationVerificationInput
+	googleInput accounts.GoogleRegistrationVerificationInput
 }
 
-func registerRegistrationVerification(router *gin.Engine, origin string, service RegistrationVerifier) {
+type GoogleRegistrationVerifier interface {
+	Verify(context.Context, accounts.GoogleRegistrationVerificationInput, time.Time) (accounts.Session, error)
+}
+
+func registerRegistrationVerification(router *gin.Engine, origin string, service RegistrationVerifier, googleService GoogleRegistrationVerifier) {
 	router.POST(registrationVerificationPath, httpapi.TrustedOrigin(origin), httpapi.AttemptLimit(10), func(c *gin.Context) {
 		request, ok := readRegistrationVerification(c)
 		if !ok {
 			return
 		}
 		if request.method == registrationMethodGoogle {
-			httpapi.WriteProblemKind(c, http.StatusUnprocessableEntity, "verification-rejected", "Verification could not be completed", "Use the latest code and required sign-in proof. Request a new code if it has expired.")
+			if googleService == nil {
+				httpapi.WriteInternalError(c)
+				return
+			}
+			now := time.Now()
+			session, err := googleService.Verify(c.Request.Context(), request.googleInput, now)
+			if errors.Is(err, accounts.ErrRegistrationVerificationRejected) {
+				httpapi.WriteProblemKind(c, http.StatusUnprocessableEntity, "verification-rejected", "Verification could not be completed", "Use the latest code and required sign-in proof. Request a new code if it has expired.")
+			} else if err != nil {
+				httpapi.WriteInternalError(c)
+			} else {
+				writeSession(c, session, now)
+			}
 			return
 		}
 		now := time.Now()
@@ -73,6 +90,7 @@ func readRegistrationVerification(c *gin.Context) (registrationVerificationReque
 		RegistrationRef: mustString(request, "registrationRef", 512, "Resume registration from the original tab or start again."),
 		Code:            mustString(request, "code", 32, "Enter the verification code from your email."),
 	}
+	var googleInput accounts.GoogleRegistrationVerificationInput
 	allowedFields := []string{"method", "registrationRef", "code"}
 	if method == registrationMethodPassword {
 		password, passwordOK := request.InvalidString("password", accounts.RegistrationPasswordMaxLength, "Enter a valid password.")
@@ -82,14 +100,19 @@ func readRegistrationVerification(c *gin.Context) (registrationVerificationReque
 		}
 		allowedFields = append(allowedFields, "password")
 	} else {
-		mustString(request, "continuationToken", 8192, "Start Google sign-in again to continue.")
+		continuation := mustString(request, "continuationToken", 8192, "Start Google sign-in again to continue.")
+		googleInput = accounts.GoogleRegistrationVerificationInput{
+			RegistrationRef:   input.RegistrationRef,
+			Code:              input.Code,
+			ContinuationToken: continuation,
+		}
 		allowedFields = append(allowedFields, "continuationToken")
 	}
 	request.RejectUnknown(allowedFields...)
 	if request.WriteInvalidIfAny(c) {
 		return registrationVerificationRequest{}, false
 	}
-	return registrationVerificationRequest{method: method, input: input}, true
+	return registrationVerificationRequest{method: method, input: input, googleInput: googleInput}, true
 }
 
 func mustString(request *httpapi.RequestObject, name string, maxChars int, message string) string {

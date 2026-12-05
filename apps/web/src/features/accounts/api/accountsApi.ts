@@ -261,7 +261,7 @@ export async function prepareGoogleSignIn(
   httpClient: HttpClient,
 ): Promise<GoogleAttemptPayload> {
   const response = await httpClient.request<unknown>(
-    "/accounts/google/attempts",
+    "/accounts/session/google/attempts",
     {
       method: "POST",
     },
@@ -274,7 +274,7 @@ export async function signInWithGoogle(
   input: { attemptRef: string; idToken: string },
 ): Promise<GoogleSessionResponse> {
   const response = await httpClient.request<unknown>(
-    "/accounts/google/session",
+    "/accounts/session/google",
     {
       method: "POST",
       credentials: "include",
@@ -289,7 +289,7 @@ export async function submitGoogleContactEmail(
   input: { email: string; continuationToken: string },
 ): Promise<GoogleContactEmailResponse> {
   const response = await httpClient.request<unknown>(
-    "/accounts/google/contact-email",
+    "/accounts/session/google/contact-email",
     {
       method: "POST",
       body: {

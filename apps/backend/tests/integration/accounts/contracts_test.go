@@ -61,6 +61,7 @@ func TestLiveContracts(t *testing.T) {
 		"ACCESS_TOKEN_SIGNING_KEY":     base64.StdEncoding.EncodeToString(signingKey[:]),
 		"REGISTRATION_REF_SIGNING_KEY": base64.StdEncoding.EncodeToString(referenceKey[:]),
 		"ACTIVATION_CODE_DIGEST_KEY":   base64.StdEncoding.EncodeToString(digestKey[:]),
+		"GOOGLE_CLIENT_ID":             "contract-client.apps.googleusercontent.com",
 		"EMAIL_PROVIDER":               "mailpit",
 		"EMAIL_FROM":                   "TripMind <noreply@example.test>",
 		"MAILPIT_SMTP_ADDR":            mail.Address(),

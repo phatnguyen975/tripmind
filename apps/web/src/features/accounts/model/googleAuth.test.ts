@@ -103,7 +103,7 @@ describe("registrationStorage method metadata", () => {
 describe("googleIdentityClient", () => {
   it("requests attempt nonce, invokes GIS popup adapter, and returns credential", async () => {
     server.use(
-      http.post(`${API_BASE}/accounts/google/attempts`, () =>
+      http.post(`${API_BASE}/accounts/session/google/attempts`, () =>
         HttpResponse.json(
           {
             attemptRef: "attempt-123",
@@ -137,7 +137,7 @@ describe("googleIdentityClient", () => {
 
   it("handles popup dismissal without creating a session", async () => {
     server.use(
-      http.post(`${API_BASE}/accounts/google/attempts`, () =>
+      http.post(`${API_BASE}/accounts/session/google/attempts`, () =>
         HttpResponse.json(
           {
             attemptRef: "attempt-123",
@@ -171,7 +171,7 @@ describe("googleIdentityClient", () => {
 describe("Google accountsApi contracts", () => {
   it("validates prepareGoogleSignIn, signInWithGoogle outcomes, contact email, verification, and linking", async () => {
     server.use(
-      http.post(`${API_BASE}/accounts/google/attempts`, () =>
+      http.post(`${API_BASE}/accounts/session/google/attempts`, () =>
         HttpResponse.json(
           {
             attemptRef: "att-1",
@@ -181,7 +181,7 @@ describe("Google accountsApi contracts", () => {
           { status: 201 },
         ),
       ),
-      http.post(`${API_BASE}/accounts/google/session`, () =>
+      http.post(`${API_BASE}/accounts/session/google`, () =>
         HttpResponse.json(
           {
             outcome: "contactEmailRequired",
@@ -191,7 +191,7 @@ describe("Google accountsApi contracts", () => {
           { status: 200 },
         ),
       ),
-      http.post(`${API_BASE}/accounts/google/contact-email`, () =>
+      http.post(`${API_BASE}/accounts/session/google/contact-email`, () =>
         HttpResponse.json(
           {
             outcome: "verificationRequired",

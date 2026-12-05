@@ -36,6 +36,7 @@ func TestNewHandlerRejectsRegistrationConfigurationBeforeOpeningDatabase(t *test
 		"DATABASE_URL":             "postgres://invalid:invalid@127.0.0.1:1/tripmind?sslmode=disable",
 		"ACCESS_TOKEN_SIGNING_KEY": key('a'),
 		"WEB_ORIGIN":               "https://tripmind.example.test",
+		"GOOGLE_CLIENT_ID":         "contract-client.apps.googleusercontent.com",
 	}
 	for _, test := range []struct {
 		name    string
@@ -43,9 +44,15 @@ func TestNewHandlerRejectsRegistrationConfigurationBeforeOpeningDatabase(t *test
 		message string
 	}{
 		{name: "missing registration keys", values: map[string]string{}, message: "REGISTRATION_REF_SIGNING_KEY"},
+		{name: "missing Google client", values: map[string]string{
+			"REGISTRATION_REF_SIGNING_KEY": key('b'),
+			"ACTIVATION_CODE_DIGEST_KEY":   key('c'),
+			"GOOGLE_CLIENT_ID":             "",
+		}, message: "GOOGLE_CLIENT_ID"},
 		{name: "disabled email delivery", values: map[string]string{
 			"REGISTRATION_REF_SIGNING_KEY": key('b'),
 			"ACTIVATION_CODE_DIGEST_KEY":   key('c'),
+			"GOOGLE_CLIENT_ID":             "contract-client.apps.googleusercontent.com",
 		}, message: "email delivery must be configured"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

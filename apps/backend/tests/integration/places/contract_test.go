@@ -277,7 +277,8 @@ func productionHandler(t *testing.T, store *placesStore) http.Handler {
 	settings := map[string]string{
 		"DATABASE_URL": store.database.DSN, "R2_PUBLIC_BASE_URL": mediaBaseURL, "WEB_ORIGIN": "https://tripmind.example.test",
 		"ACCESS_TOKEN_SIGNING_KEY": key('a'), "REGISTRATION_REF_SIGNING_KEY": key('b'), "ACTIVATION_CODE_DIGEST_KEY": key('c'),
-		"EMAIL_PROVIDER": "mailpit", "EMAIL_FROM": "TripMind <noreply@example.test>", "MAILPIT_SMTP_ADDR": "127.0.0.1:1025",
+		"GOOGLE_CLIENT_ID": "contract-client.apps.googleusercontent.com",
+		"EMAIL_PROVIDER":   "mailpit", "EMAIL_FROM": "TripMind <noreply@example.test>", "MAILPIT_SMTP_ADDR": "127.0.0.1:1025",
 	}
 	production, closeHandler, err := bootstrap.NewHandler(store.ctx, func(name string) string { return settings[name] }, settings["WEB_ORIGIN"])
 	if err != nil {
