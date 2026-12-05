@@ -1,0 +1,84 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/accountsql"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+)
+
+// AccountGoogle owns Google attempt and identity persistence.
+type AccountGoogle struct {
+	Pool *pgxpool.Pool
+}
+
+func (s AccountGoogle) IssueGoogleAttempt(ctx context.Context, attempt accounts.GoogleAttempt) error {
+	return accountsql.New(s.Pool).InsertGoogleAttempt(ctx, accountsql.InsertGoogleAttemptParams{
+		AttemptDigest: attempt.AttemptDigest[:],
+		NonceDigest:   attempt.NonceDigest[:],
+		CreatedAt:     timestamp(attempt.CreatedAt),
+		ExpiresAt:     timestamp(attempt.ExpiresAt),
+	})
+}
+
+func (s AccountGoogle) PurgeExpiredGoogleAttempts(ctx context.Context, now time.Time, limit int) (int, error) {
+	if limit < 1 || limit > 1000 {
+		return 0, errors.New("google attempt cleanup batch is out of range")
+	}
+	deleted, err := accountsql.New(s.Pool).DeleteExpiredGoogleAttempts(ctx, accountsql.DeleteExpiredGoogleAttemptsParams{
+		ExpiresAt: timestamp(now), Limit: int32(limit),
+	})
+	return int(deleted), err
+}
+
+func (s AccountGoogle) WithGoogleTransaction(ctx context.Context, run func(accounts.GoogleTransaction) error) error {
+	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		return run(googleTransaction{queries: accountsql.New(tx)})
+	})
+}
+
+type googleTransaction struct{ queries *accountsql.Queries }
+
+func (tx googleTransaction) ConsumeGoogleAttempt(ctx context.Context, digest [32]byte, now time.Time) (bool, error) {
+	consumed, err := tx.queries.ConsumeGoogleAttempt(ctx, accountsql.ConsumeGoogleAttemptParams{
+		AttemptDigest: digest[:], ConsumedAt: timestamp(now),
+	})
+	return consumed == 1, err
+}
+
+func (tx googleTransaction) FindGoogleIdentity(ctx context.Context, subject string) (accounts.GoogleIdentity, error) {
+	row, err := tx.queries.FindGoogleIdentity(ctx, subject)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return accounts.GoogleIdentity{}, accounts.ErrGoogleIdentityNotFound
+	}
+	if err != nil {
+		return accounts.GoogleIdentity{}, err
+	}
+	return accounts.GoogleIdentity{
+		ProviderKey: row.ProviderKey,
+		Subject:     row.ProviderSubject,
+		AccountID:   row.AccountID.String(),
+		LinkedAt:    row.LinkedAt.Time.UTC(),
+	}, nil
+}
+
+func (tx googleTransaction) BindGoogleIdentity(ctx context.Context, subject, accountID string, now time.Time) (bool, error) {
+	var id pgtype.UUID
+	if err := id.Scan(accountID); err != nil {
+		return false, fmt.Errorf("parse google identity account: %w", err)
+	}
+	inserted, err := tx.queries.InsertGoogleIdentity(ctx, accountsql.InsertGoogleIdentityParams{
+		ProviderSubject: subject, AccountID: id, LinkedAt: timestamp(now),
+	})
+	return inserted == 1, err
+}
+
+func timestamp(value time.Time) pgtype.Timestamptz {
+	return pgtype.Timestamptz{Time: value.UTC(), Valid: true}
+}

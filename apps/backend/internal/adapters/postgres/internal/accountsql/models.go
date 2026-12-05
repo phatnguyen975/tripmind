@@ -8,6 +8,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AccountIdentity struct {
+	ProviderKey     string
+	ProviderSubject string
+	AccountID       pgtype.UUID
+	LinkedAt        pgtype.Timestamptz
+}
+
 type MemberPasswordRecoveryChallenge struct {
 	TokenDigest []byte
 	AccountID   pgtype.UUID
