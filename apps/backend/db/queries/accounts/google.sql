@@ -32,3 +32,23 @@ ON CONFLICT DO NOTHING;
 SELECT attempt_digest, nonce_digest, created_at, expires_at, consumed_at
 FROM google_sign_in_attempts
 WHERE attempt_digest = $1;
+
+-- name: LockGoogleIdentity :exec
+SELECT pg_advisory_xact_lock(hashtextextended('google:' || $1::text, 0));
+
+-- name: LockGoogleAccountByEmail :one
+SELECT id, email, display_name, avatar_url, role, status, auth_version
+FROM accounts
+WHERE email = $1
+FOR UPDATE;
+
+-- name: LockGoogleAccountByID :one
+SELECT id, email, display_name, avatar_url, role, status, auth_version
+FROM accounts
+WHERE id = $1
+FOR UPDATE;
+
+-- name: CreateGoogleMember :one
+INSERT INTO accounts (id, email, display_name, avatar_url, role, status, activated_at)
+VALUES ($1, $2, $3, $4, 'member', 'active', $5)
+RETURNING id, email, display_name, avatar_url, role, status, auth_version;

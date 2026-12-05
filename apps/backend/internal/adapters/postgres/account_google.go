@@ -70,6 +70,10 @@ func (tx googleTransaction) ConsumeGoogleAttempt(ctx context.Context, digest, no
 	return consumed == 1, err
 }
 
+func (tx googleTransaction) LockGoogleIdentity(ctx context.Context, subject string) error {
+	return tx.queries.LockGoogleIdentity(ctx, subject)
+}
+
 func (tx googleTransaction) FindGoogleIdentity(ctx context.Context, subject string) (accounts.GoogleIdentity, error) {
 	row, err := tx.queries.FindGoogleIdentity(ctx, subject)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -95,6 +99,62 @@ func (tx googleTransaction) BindGoogleIdentity(ctx context.Context, subject, acc
 		ProviderSubject: subject, AccountID: id, LinkedAt: timestamp(now),
 	})
 	return inserted == 1, err
+}
+
+func (tx googleTransaction) LockGoogleAccount(ctx context.Context, accountID string) (accounts.GoogleAccount, error) {
+	var id pgtype.UUID
+	if err := id.Scan(accountID); err != nil {
+		return accounts.GoogleAccount{}, accounts.ErrGoogleAccountNotFound
+	}
+	row, err := tx.queries.LockGoogleAccountByID(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return accounts.GoogleAccount{}, accounts.ErrGoogleAccountNotFound
+	}
+	if err != nil {
+		return accounts.GoogleAccount{}, err
+	}
+	return mapGoogleAccount(row.ID, row.Email, row.DisplayName, row.AvatarUrl, row.Role, row.Status, row.AuthVersion), nil
+}
+
+func (tx googleTransaction) FindGoogleAccountByEmail(ctx context.Context, email string) (accounts.GoogleAccount, error) {
+	row, err := tx.queries.LockGoogleAccountByEmail(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return accounts.GoogleAccount{}, accounts.ErrGoogleAccountNotFound
+	}
+	if err != nil {
+		return accounts.GoogleAccount{}, err
+	}
+	return mapGoogleAccount(row.ID, row.Email, row.DisplayName, row.AvatarUrl, row.Role, row.Status, row.AuthVersion), nil
+}
+
+func (tx googleTransaction) CreateGoogleMember(ctx context.Context, member accounts.GoogleMember) (accounts.GoogleAccount, error) {
+	var id pgtype.UUID
+	if err := id.Scan(member.ID); err != nil {
+		return accounts.GoogleAccount{}, fmt.Errorf("parse google member identity: %w", err)
+	}
+	row, err := tx.queries.CreateGoogleMember(ctx, accountsql.CreateGoogleMemberParams{
+		ID: id, Email: member.Email, DisplayName: member.DisplayName,
+		AvatarUrl: member.AvatarURL, ActivatedAt: timestamp(member.ActivatedAt),
+	})
+	if err != nil {
+		return accounts.GoogleAccount{}, err
+	}
+	return mapGoogleAccount(row.ID, row.Email, row.DisplayName, row.AvatarUrl, row.Role, row.Status, row.AuthVersion), nil
+}
+
+func (tx googleTransaction) CreateGoogleRefreshFamily(ctx context.Context, accountID string, digest [32]byte, expiresAt time.Time) error {
+	var id pgtype.UUID
+	if err := id.Scan(accountID); err != nil {
+		return fmt.Errorf("parse google session account: %w", err)
+	}
+	return createRefreshFamily(ctx, tx.queries, id, digest, expiresAt)
+}
+
+func mapGoogleAccount(id pgtype.UUID, email, displayName string, avatarURL *string, role, status string, authVersion int64) accounts.GoogleAccount {
+	return accounts.GoogleAccount{
+		ID: id.String(), Email: email, DisplayName: displayName, AvatarURL: avatarURL,
+		Role: role, Status: status, AuthVersion: authVersion,
+	}
 }
 
 func timestamp(value time.Time) pgtype.Timestamptz {

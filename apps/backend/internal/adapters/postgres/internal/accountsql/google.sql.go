@@ -32,6 +32,51 @@ func (q *Queries) ConsumeGoogleAttempt(ctx context.Context, arg ConsumeGoogleAtt
 	return result.RowsAffected(), nil
 }
 
+const createGoogleMember = `-- name: CreateGoogleMember :one
+INSERT INTO accounts (id, email, display_name, avatar_url, role, status, activated_at)
+VALUES ($1, $2, $3, $4, 'member', 'active', $5)
+RETURNING id, email, display_name, avatar_url, role, status, auth_version
+`
+
+type CreateGoogleMemberParams struct {
+	ID          pgtype.UUID
+	Email       string
+	DisplayName string
+	AvatarUrl   *string
+	ActivatedAt pgtype.Timestamptz
+}
+
+type CreateGoogleMemberRow struct {
+	ID          pgtype.UUID
+	Email       string
+	DisplayName string
+	AvatarUrl   *string
+	Role        string
+	Status      string
+	AuthVersion int64
+}
+
+func (q *Queries) CreateGoogleMember(ctx context.Context, arg CreateGoogleMemberParams) (CreateGoogleMemberRow, error) {
+	row := q.db.QueryRow(ctx, createGoogleMember,
+		arg.ID,
+		arg.Email,
+		arg.DisplayName,
+		arg.AvatarUrl,
+		arg.ActivatedAt,
+	)
+	var i CreateGoogleMemberRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.Role,
+		&i.Status,
+		&i.AuthVersion,
+	)
+	return i, err
+}
+
 const deleteExpiredGoogleAttempts = `-- name: DeleteExpiredGoogleAttempts :execrows
 DELETE FROM google_sign_in_attempts AS target
 WHERE target.attempt_digest IN (
@@ -133,4 +178,77 @@ func (q *Queries) InsertGoogleIdentity(ctx context.Context, arg InsertGoogleIden
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const lockGoogleAccountByEmail = `-- name: LockGoogleAccountByEmail :one
+SELECT id, email, display_name, avatar_url, role, status, auth_version
+FROM accounts
+WHERE email = $1
+FOR UPDATE
+`
+
+type LockGoogleAccountByEmailRow struct {
+	ID          pgtype.UUID
+	Email       string
+	DisplayName string
+	AvatarUrl   *string
+	Role        string
+	Status      string
+	AuthVersion int64
+}
+
+func (q *Queries) LockGoogleAccountByEmail(ctx context.Context, email string) (LockGoogleAccountByEmailRow, error) {
+	row := q.db.QueryRow(ctx, lockGoogleAccountByEmail, email)
+	var i LockGoogleAccountByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.Role,
+		&i.Status,
+		&i.AuthVersion,
+	)
+	return i, err
+}
+
+const lockGoogleAccountByID = `-- name: LockGoogleAccountByID :one
+SELECT id, email, display_name, avatar_url, role, status, auth_version
+FROM accounts
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockGoogleAccountByIDRow struct {
+	ID          pgtype.UUID
+	Email       string
+	DisplayName string
+	AvatarUrl   *string
+	Role        string
+	Status      string
+	AuthVersion int64
+}
+
+func (q *Queries) LockGoogleAccountByID(ctx context.Context, id pgtype.UUID) (LockGoogleAccountByIDRow, error) {
+	row := q.db.QueryRow(ctx, lockGoogleAccountByID, id)
+	var i LockGoogleAccountByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.Role,
+		&i.Status,
+		&i.AuthVersion,
+	)
+	return i, err
+}
+
+const lockGoogleIdentity = `-- name: LockGoogleIdentity :exec
+SELECT pg_advisory_xact_lock(hashtextextended('google:' || $1::text, 0))
+`
+
+func (q *Queries) LockGoogleIdentity(ctx context.Context, dollar_1 string) error {
+	_, err := q.db.Exec(ctx, lockGoogleIdentity, dollar_1)
+	return err
 }

@@ -86,6 +86,7 @@ func TestIDTokenVerifierAcceptsVerifiedIdentity(t *testing.T) {
 
 	const nonce = "synthetic-nonce"
 	claims := testClaims(now, nonce)
+	claims["name"] = "Linh Google"
 	claims["email"] = "Linh@Example.Test"
 	claims["email_verified"] = true
 	claims["picture"] = "https://lh3.googleusercontent.com/avatar"
@@ -93,7 +94,7 @@ func TestIDTokenVerifierAcceptsVerifiedIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("verify valid token: %v", err)
 	}
-	if identity.Subject != "google-subject" || !identity.EmailVerified ||
+	if identity.Subject != "google-subject" || identity.Name != "Linh Google" || !identity.EmailVerified ||
 		identity.Email != "Linh@Example.Test" || identity.PictureURL == nil ||
 		*identity.PictureURL != "https://lh3.googleusercontent.com/avatar" {
 		t.Fatalf("verified identity = %#v", identity)

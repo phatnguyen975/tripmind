@@ -34,6 +34,7 @@ var ErrInvalidIDToken = errors.New("invalid google id token")
 // empty unless Google proves current control of the address.
 type Identity struct {
 	Subject       string
+	Name          string
 	Email         string
 	EmailVerified bool
 	PictureURL    *string
@@ -78,7 +79,7 @@ func (v *IDTokenVerifier) Verify(ctx context.Context, raw string, nonce [32]byte
 		return Identity{}, ErrInvalidIDToken
 	}
 
-	identity := Identity{Subject: claims.Subject, PictureURL: safePicture(claims.Picture)}
+	identity := Identity{Subject: claims.Subject, Name: claims.Name, PictureURL: safePicture(claims.Picture)}
 	if email, ok := claims.Email.(string); ok && claims.EmailVerified == true {
 		identity.Email = email
 		identity.EmailVerified = email != ""
@@ -114,6 +115,7 @@ type idTokenClaims struct {
 	Nonce         string `json:"nonce"`
 	Email         any    `json:"email"`
 	EmailVerified any    `json:"email_verified"`
+	Name          string `json:"name"`
 	Picture       string `json:"picture"`
 }
 
