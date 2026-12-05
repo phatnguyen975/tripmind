@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   expectNoOverflow,
@@ -13,6 +14,7 @@ import {
   PLACES,
   problem,
   searchReply,
+  TILE_HOST,
 } from "./support/placeApi.ts";
 
 // These journeys run against contract-shaped details generated from the
@@ -537,6 +539,80 @@ test.describe("map controls", () => {
       await expectUsableControls(page, "en");
       await expectNoOverflow(page);
     });
+  });
+});
+
+test.describe("map attribution links", () => {
+  const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+  const mapOf = (page: Page) =>
+    page.getByRole("group", { name: /^(Map of|Bản đồ vị trí) / });
+
+  /** The underline of a link: it must not depend on perceiving colour. */
+  const underlined = (link: Locator) =>
+    link.evaluate((element) =>
+      getComputedStyle(element).textDecorationLine.includes("underline"),
+    );
+
+  for (const id of ["p002", "p054"]) {
+    for (const locale of ["vi", "en"] as const) {
+      for (const theme of ["light", "dark"] as const) {
+        for (const tiles of ["held back", "loaded"] as const) {
+          test(`underlines the attribution links of ${id} in ${locale} with the ${theme} theme while tiles are ${tiles}`, async ({
+            page,
+          }) => {
+            await useApi(page);
+            if (tiles === "held back") {
+              // Never answered, so no tile loads while the page is analysed.
+              await page.route(`${TILE_HOST}/**`, () => {});
+            }
+            await openDetails(page, id, { locale, theme });
+            const map = mapOf(page);
+            await expect(map).toBeVisible();
+            if (tiles === "loaded") {
+              await expectImagesLoaded(map.locator("img.leaflet-tile"));
+            }
+
+            const links = map.locator(".leaflet-control-attribution a");
+            await expect(links).toHaveCount(2);
+            const results = await new AxeBuilder({ page })
+              .withTags(AXE_TAGS)
+              .analyze();
+            const rule = "link-in-text-block";
+            expect(
+              results.violations.filter((entry) => entry.id === rule),
+            ).toEqual([]);
+            expect(
+              results.incomplete.filter((entry) => entry.id === rule),
+            ).toEqual([]);
+
+            for (const index of [0, 1]) {
+              const link = links.nth(index);
+              expect(await underlined(link), `link ${index}`).toBe(true);
+              await link.focus();
+              await expect(link).toBeFocused();
+              expect(await underlined(link), `focused link ${index}`).toBe(
+                true,
+              );
+            }
+          });
+        }
+      }
+    }
+  }
+
+  test("keeps the attribution wording, targets and title of the links", async ({
+    page,
+  }) => {
+    await useApi(page);
+    await openDetails(page, "p002");
+    const attribution = mapOf(page).locator(".leaflet-control-attribution");
+    await expect(attribution).toContainText("© OpenStreetMap contributors");
+    await expect(
+      attribution.getByRole("link", { name: "OpenStreetMap" }),
+    ).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+    await expect(
+      attribution.getByRole("link", { name: "Leaflet" }),
+    ).toHaveAttribute("title", "A JavaScript library for interactive maps");
   });
 });
 

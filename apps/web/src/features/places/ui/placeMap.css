@@ -11,3 +11,12 @@
   fill: var(--route);
   fill-opacity: 0.15;
 }
+
+/*
+ * Leaflet colours the attribution links #0078A8 on #333 (about 2.6:1) and
+ * removes their underline, so a reader who cannot perceive colour cannot tell
+ * them from the caption. The underline stays in every state.
+ */
+.leaflet-container.place-map .leaflet-control-attribution a {
+  text-decoration: underline;
+}
