@@ -17,7 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "e2e:test": "playwright test",
+    "e2e:test": "playwright test --project=chromium",
+    "e2e:journeys": "node tests/e2e/journeys/run-journeys.mjs",
     "e2e:install": "playwright install chromium",
     "browser": "playwright-cli",
     "browser:install": "playwright-cli install-browser"

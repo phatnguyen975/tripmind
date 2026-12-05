@@ -1,0 +1,222 @@
+import { randomUUID } from "node:crypto";
+import type { Page } from "@playwright/test";
+
+export interface JourneyEnv {
+  apiUrl: string;
+  controlUrl: string;
+  googleClientId: string;
+  logFile: string;
+}
+
+export function getJourneyEnv(): JourneyEnv {
+  const apiUrl = process.env.JOURNEY_API_URL;
+  const controlUrl = process.env.JOURNEY_CONTROL_URL;
+  const googleClientId = process.env.JOURNEY_GOOGLE_CLIENT_ID;
+  const logFile = process.env.JOURNEY_LOG_FILE ?? "";
+  if (!apiUrl || !controlUrl || !googleClientId) {
+    throw new Error(
+      "Journey environment variables are not set. Run via `npm run e2e:journeys`.",
+    );
+  }
+  return { apiUrl, controlUrl, googleClientId, logFile };
+}
+
+export function uniqueEmail(prefix: string): string {
+  return `${prefix}-${randomUUID().slice(0, 8)}@example.test`;
+}
+
+export function uniquePassword(): string {
+  return `Tp!${randomUUID().slice(0, 10)}a1`;
+}
+
+export async function seedMember(input: {
+  email: string;
+  displayName: string;
+  password?: string;
+  role?: "member" | "admin";
+  avatarUrl?: string | null;
+  googleSub?: string;
+}): Promise<{ accountId: string; email: string }> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}/accounts/seed-member`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(`seedMember failed with status ${res.status}`);
+  }
+  return (await res.json()) as { accountId: string; email: string };
+}
+
+export async function seedBackdatedFailures(
+  email: string,
+  minutesAgo = 40,
+  failureCount = 5,
+): Promise<void> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}/accounts/seed-backdated-failures`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, minutesAgo, failureCount }),
+  });
+  if (!res.ok) {
+    throw new Error(`seedBackdatedFailures failed with status ${res.status}`);
+  }
+}
+
+export async function backdateLatestChallenge(
+  email: string,
+  secondsAgo = 90,
+): Promise<void> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}/accounts/backdate-latest-challenge`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, secondsAgo }),
+  });
+  if (!res.ok) {
+    throw new Error(`backdateLatestChallenge failed with status ${res.status}`);
+  }
+}
+
+export interface CapturedEmail {
+  code?: string;
+  recoveryLink?: string;
+}
+
+export async function waitForLatestEmail(
+  email: string,
+  expectField: "code" | "recoveryLink",
+  timeoutMs = 10_000,
+): Promise<CapturedEmail> {
+  const { controlUrl } = getJourneyEnv();
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const res = await fetch(
+      `${controlUrl}/emails/latest?email=${encodeURIComponent(email)}`,
+    );
+    if (res.ok) {
+      const data = (await res.json()) as CapturedEmail;
+      if (data[expectField]) {
+        return data;
+      }
+    }
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error(`Timed out waiting for ${expectField} email`);
+}
+
+export interface DbAccountCheck {
+  exists: boolean;
+  id?: string;
+  role?: string;
+  status?: string;
+  avatarUrl?: string | null;
+  interestTags?: string[];
+  googleLinked?: boolean;
+}
+
+export async function checkDbAccount(email: string): Promise<DbAccountCheck> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(
+    `${controlUrl}/accounts/db-check?email=${encodeURIComponent(email)}`,
+  );
+  if (!res.ok) {
+    throw new Error(`checkDbAccount failed with status ${res.status}`);
+  }
+  return (await res.json()) as DbAccountCheck;
+}
+
+export async function runAdminSetup(
+  administrators: Array<{
+    email: string;
+    displayName: string;
+    password: string;
+  }>,
+): Promise<{ provisioned: boolean }> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}/admin/run-setup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ administrators }),
+  });
+  if (!res.ok) {
+    throw new Error(`runAdminSetup failed with status ${res.status}`);
+  }
+  return (await res.json()) as { provisioned: boolean };
+}
+
+export async function readBackendLogs(): Promise<string> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}/logs`);
+  if (!res.ok) {
+    throw new Error(`readBackendLogs failed with status ${res.status}`);
+  }
+  return await res.text();
+}
+
+export interface GoogleTokenSpec {
+  profile: "verified" | "no-picture" | "no-email" | "unverified";
+  subject?: string;
+  email?: string;
+  name?: string;
+  picture?: string;
+}
+
+/**
+ * Intercepts Google's GIS script and replaces it with a controlled stand-in
+ * that obtains RS256 ID tokens signed by the harness's loopback JWKS server.
+ */
+export async function installGoogleScriptStub(
+  page: Page,
+  getSpec: () => GoogleTokenSpec,
+): Promise<void> {
+  const { controlUrl } = getJourneyEnv();
+
+  await page.exposeFunction(
+    "__tripmindJourneySignGoogleToken",
+    async (nonce: string) => {
+      const spec = getSpec();
+      const res = await fetch(`${controlUrl}/google/sign-token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...spec, nonce }),
+      });
+      if (!res.ok) {
+        throw new Error(`sign-token failed with status ${res.status}`);
+      }
+      const data = (await res.json()) as { idToken: string };
+      return data.idToken;
+    },
+  );
+
+  await page.route("https://accounts.google.com/gsi/client", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: `
+        window.google = {
+          accounts: {
+            id: {
+              _config: null,
+              initialize(config) {
+                this._config = config;
+              },
+              prompt(listener) {
+                const cfg = this._config;
+                if (!cfg || typeof cfg.callback !== "function") {
+                  listener?.({ isNotDisplayed: () => true });
+                  return;
+                }
+                window.__tripmindJourneySignGoogleToken(cfg.nonce || "")
+                  .then((idToken) => cfg.callback({ credential: idToken }))
+                  .catch(() => listener?.({ isDismissedMoment: () => true }));
+              }
+            }
+          }
+        };
+      `,
+    });
+  });
+}

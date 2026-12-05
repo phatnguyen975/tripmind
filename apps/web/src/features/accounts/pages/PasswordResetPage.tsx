@@ -7,6 +7,7 @@ import { ApiError, type HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, PasswordField, Spinner } from "@/shared/ui";
 import { usePasswordRecoveryCompletionMutation } from "../api/accountsApi";
+import { applyProblemFieldErrors } from "../model/formErrors";
 import { getAccountMessages } from "../locales/messages";
 import { formatRecoveryRateLimit } from "../model/passwordRecoveryFeedback";
 import {
@@ -98,20 +99,16 @@ export function PasswordResetPage({
           setToken(null);
           return;
         }
-        if (err.status === 422 && fieldErrors.length) {
-          let firstField: keyof PasswordResetFormValues | null = null;
-          for (const fieldErr of fieldErrors) {
-            if (fieldErr.pointer !== "/newPassword") continue;
-            if (!firstField) firstField = "newPassword";
-            setError("newPassword", {
-              type: "server",
-              message: fieldErr.message,
-            });
-          }
-          if (firstField) {
-            setFocus(firstField);
-            return;
-          }
+        if (
+          err.status === 422 &&
+          applyProblemFieldErrors(
+            fieldErrors,
+            { "/newPassword": "newPassword" },
+            setError,
+            setFocus,
+          )
+        ) {
+          return;
         }
         if (err.status === 429) {
           toast.error(formatRecoveryRateLimit(msg, err.retryAfterSeconds));

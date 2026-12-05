@@ -73,23 +73,24 @@ cmd/server
 
 ### Directory Responsibilities
 
-| Path                                | Owns                                                                                          |
-| ----------------------------------- | --------------------------------------------------------------------------------------------- |
-| `cmd/server/`                       | HTTP process entry point.                                                                     |
-| `cmd/dataimport/`                   | Planning-data import command entry point.                                                     |
-| `internal/bootstrap/`               | Startup order, configuration validation, and concrete dependency wiring.                      |
-| `internal/config/`                  | Environment parsing and validation.                                                           |
-| `internal/httpapi/`                 | Shared router, middleware, Problem Details, bounded request decoding, origin and rate limits. |
-| `internal/httpapi/<capability>api/` | Capability routes, wire types, request validation, response mapping, and HTTP tests.          |
-| `internal/modules/`                 | Capability rules, operations, domain types, stable errors, and consumer-owned ports.          |
-| `internal/adapters/postgres/`       | PostgreSQL implementations of persistence ports.                                              |
-| `internal/adapters/mail/`           | Email delivery implementations.                                                               |
-| `internal/adapters/media/`          | Object-storage implementations.                                                               |
-| `internal/dataimport/`              | Planning-data decode, validation, and publication rules, separate from the HTTP server.       |
-| `db/migrations/`                    | One shared PostgreSQL migration history.                                                      |
-| `db/queries/`                       | Authored SQL inputs for sqlc.                                                                 |
-| `tests/integration/<capability>/`   | PostgreSQL integration suites grouped by capability.                                          |
-| `tests/internal/integrationtest/`   | Shared disposable-PostgreSQL and migration helpers.                                           |
+| Path                                | Owns                                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `cmd/server/`                       | HTTP process entry point.                                                                        |
+| `cmd/journeyharness/`               | Isolated full-stack journey stack (disposable PostgreSQL 18, Go API, SMTP capture, Google JWKS). |
+| `cmd/dataimport/`                   | Planning-data import command entry point.                                                        |
+| `internal/bootstrap/`               | Startup order, configuration validation, and concrete dependency wiring.                         |
+| `internal/config/`                  | Environment parsing and validation.                                                              |
+| `internal/httpapi/`                 | Shared router, middleware, Problem Details, bounded request decoding, origin and rate limits.    |
+| `internal/httpapi/<capability>api/` | Capability routes, wire types, request validation, response mapping, and HTTP tests.             |
+| `internal/modules/`                 | Capability rules, operations, domain types, stable errors, and consumer-owned ports.             |
+| `internal/adapters/postgres/`       | PostgreSQL implementations of persistence ports.                                                 |
+| `internal/adapters/mail/`           | Email delivery implementations.                                                                  |
+| `internal/adapters/media/`          | Object-storage implementations.                                                                  |
+| `internal/dataimport/`              | Planning-data decode, validation, and publication rules, separate from the HTTP server.          |
+| `db/migrations/`                    | One shared PostgreSQL migration history.                                                         |
+| `db/queries/`                       | Authored SQL inputs for sqlc.                                                                    |
+| `tests/integration/<capability>/`   | PostgreSQL integration suites grouped by capability.                                             |
+| `tests/internal/integrationtest/`   | Shared disposable-PostgreSQL and migration helpers.                                              |
 
 Keep dependency direction inward:
 
@@ -163,13 +164,16 @@ When changing authored SQL or migrations, run `sqlc generate` and `sqlc vet`. Ge
 
 ## Tests
 
-| Layer                  | Location                                        | Purpose                                                                 |
-| ---------------------- | ----------------------------------------------- | ----------------------------------------------------------------------- |
-| Go unit/application    | Beside the owning module or package             | Rules, workflows, and operation behavior with controlled dependencies.  |
-| Go HTTP contract       | `internal/httpapi/<capability>api/`             | Router wiring, decoding, validation, response shape, and error mapping. |
-| PostgreSQL integration | `tests/integration/<capability>/`               | Real migrations, transactions, constraints, and concurrency.            |
-| Live OpenAPI contract  | `docs/contracts/tests/contract/<capability>/`   | Running HTTP responses against the published contract.                  |
-| Browser/manual         | `apps/web/tests/e2e/` and documented procedures | Acceptance journeys, accessibility, and paired behavior.                |
+| Layer                  | Location                                                 | Purpose                                                                                           |
+| ---------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Go unit/application    | Beside the owning module or package                      | Rules, workflows, and operation behavior with controlled dependencies.                            |
+| Go HTTP contract       | `internal/httpapi/<capability>api/`                      | Router wiring, decoding, validation, response shape, and error mapping.                           |
+| PostgreSQL integration | `tests/integration/<capability>/`                        | Real migrations, transactions, constraints, and concurrency.                                      |
+| Live OpenAPI contract  | `docs/contracts/tests/contract/<capability>/`            | Running HTTP responses against the published contract.                                            |
+| Browser/manual         | `apps/web/tests/e2e/` and documented procedures          | Acceptance journeys, accessibility, and paired behavior.                                          |
+| Full-stack journeys    | `apps/web/tests/e2e/journeys/` via `cmd/journeyharness/` | Chromium + Vite + real Go API + disposable PostgreSQL 18 (`npm run e2e:journeys` in `apps/web/`). |
+
+To extend the harness for a new capability, add `cmd/journeyharness/control_<capability>.go` with a `register<Capability>ControlRoutes` function and register it in `cmd/journeyharness/main.go`.
 
 Database tests use an explicit `integration` build tag so ordinary `go test ./...` runs without Docker. Live contract tests use `integration` and `livecontract`. Keep test fixtures package-local; share database lifecycle helpers only through `tests/internal/`.
 

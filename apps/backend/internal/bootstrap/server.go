@@ -20,6 +20,7 @@ import (
 
 const (
 	readHeaderTimeout = 5 * time.Second
+	dbConnectTimeout  = 5 * time.Second
 	idleTimeout       = 60 * time.Second
 	shutdownTimeout   = 10 * time.Second
 )
@@ -112,7 +113,7 @@ func openServerDatabase(ctx context.Context, get config.Settings) (*pgxpool.Pool
 	if err != nil {
 		return nil, err
 	}
-	connectCtx, cancel := context.WithTimeout(ctx, readHeaderTimeout)
+	connectCtx, cancel := context.WithTimeout(ctx, dbConnectTimeout)
 	defer cancel()
 	pool, err := pgxpool.New(connectCtx, settings.DSN)
 	if err != nil {
@@ -120,7 +121,7 @@ func openServerDatabase(ctx context.Context, get config.Settings) (*pgxpool.Pool
 	}
 	if err := pool.Ping(connectCtx); err != nil {
 		pool.Close()
-		return nil, errors.New("cannot connect to PostgreSQL using DATABASE_URL")
+		return nil, fmt.Errorf("cannot connect to PostgreSQL using DATABASE_URL: %w", err)
 	}
 	return pool, nil
 }

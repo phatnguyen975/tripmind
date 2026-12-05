@@ -94,39 +94,16 @@ func (s RegistrationVerification) verifyPendingRegistration(ctx context.Context,
 		if err != nil {
 			return err
 		}
-		if account.Role != RoleMember || account.Status != StatusPendingActivation || account.StartedAt == nil ||
-			!account.StartedAt.Equal(pending.StartedAt) || !now.Before(account.StartedAt.Add(RegistrationLifetime)) {
+		if !pendingRegistrationMatches(account, pending, now) {
 			rejected = true
 			return nil
 		}
 
-		challenge, err := tx.LockCurrentActivationChallenge(ctx, account.ID)
-		if errors.Is(err, ErrActivationChallengeUnavailable) {
-			rejected = true
-			return nil
-		}
+		challenge, ok, err := verifyPendingActivationChallenge(ctx, tx, s.Codes, account, input.Code, now)
 		if err != nil {
 			return err
 		}
-		if challenge.AccountID != account.ID || challenge.Email != account.Email ||
-			challenge.CreatedAt.Before(account.StartedAt.UTC()) || challenge.ConsumedAt != nil || challenge.RevokedAt != nil ||
-			now.Before(challenge.CreatedAt) || !now.Before(challenge.ExpiresAt) {
-			rejected = true
-			return nil
-		}
-
-		failures, err := tx.RecentActivationFailures(ctx, account.ID, now.Add(-30*time.Minute))
-		if err != nil {
-			return err
-		}
-		if failures >= 5 {
-			rejected = true
-			return nil
-		}
-		if !s.Codes.Verify(challenge.Digest, challenge.ID, account.ID, account.Email, input.Code) {
-			if err := tx.RecordActivationFailure(ctx, challenge.ID, now); err != nil {
-				return err
-			}
+		if !ok {
 			rejected = true
 			return nil
 		}
@@ -157,4 +134,54 @@ func (s RegistrationVerification) verifyPendingRegistration(ctx context.Context,
 		return Session{}, false, nil
 	}
 	return session, verified, nil
+}
+
+type pendingChallengeVerifier interface {
+	LockCurrentActivationChallenge(context.Context, string) (ActivationChallenge, error)
+	RecentActivationFailures(context.Context, string, time.Time) (int, error)
+	RecordActivationFailure(context.Context, string, time.Time) error
+}
+
+func pendingRegistrationMatches(account RegistrationAccount, pending PendingRegistration, now time.Time) bool {
+	return account.Role == RoleMember &&
+		account.Status == StatusPendingActivation &&
+		account.StartedAt != nil &&
+		account.StartedAt.Equal(pending.StartedAt) &&
+		now.Before(account.StartedAt.Add(RegistrationLifetime))
+}
+
+func verifyPendingActivationChallenge(
+	ctx context.Context,
+	tx pendingChallengeVerifier,
+	codes ActivationCodes,
+	account RegistrationAccount,
+	code string,
+	now time.Time,
+) (ActivationChallenge, bool, error) {
+	challenge, err := tx.LockCurrentActivationChallenge(ctx, account.ID)
+	if errors.Is(err, ErrActivationChallengeUnavailable) {
+		return ActivationChallenge{}, false, nil
+	}
+	if err != nil {
+		return ActivationChallenge{}, false, err
+	}
+	if challenge.AccountID != account.ID || challenge.Email != account.Email ||
+		challenge.CreatedAt.Before(account.StartedAt.UTC()) || challenge.ConsumedAt != nil || challenge.RevokedAt != nil ||
+		now.Before(challenge.CreatedAt) || !now.Before(challenge.ExpiresAt) {
+		return ActivationChallenge{}, false, nil
+	}
+	failures, err := tx.RecentActivationFailures(ctx, account.ID, now.Add(-30*time.Minute))
+	if err != nil {
+		return ActivationChallenge{}, false, err
+	}
+	if failures >= 5 {
+		return ActivationChallenge{}, false, nil
+	}
+	if !codes.Verify(challenge.Digest, challenge.ID, account.ID, account.Email, code) {
+		if err := tx.RecordActivationFailure(ctx, challenge.ID, now); err != nil {
+			return ActivationChallenge{}, false, err
+		}
+		return ActivationChallenge{}, false, nil
+	}
+	return challenge, true, nil
 }

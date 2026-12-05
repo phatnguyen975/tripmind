@@ -14,6 +14,7 @@ import {
 } from "@/shared/ui";
 import { linkMyGoogleIdentity, useSignInMutation } from "../api/accountsApi";
 import { GoogleAuthSection } from "../components/GoogleAuthSection";
+import { applyProblemFieldErrors } from "../model/formErrors";
 import { getAccountMessages } from "../locales/messages";
 import {
   clearGoogleContinuation,
@@ -125,24 +126,15 @@ export function SignInPage({
       await signInMutation.mutateAsync(values);
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 422 && err.problem.errors?.length) {
-          let firstField: keyof SignInFormValues | null = null;
-          for (const fieldErr of err.problem.errors) {
-            const fieldName =
-              fieldErr.pointer === "/email"
-                ? "email"
-                : fieldErr.pointer === "/password"
-                  ? "password"
-                  : null;
-            if (fieldName) {
-              if (!firstField) firstField = fieldName;
-              setError(fieldName, {
-                type: "server",
-                message: fieldErr.message,
-              });
-            }
-          }
-          if (firstField) setFocus(firstField);
+        if (
+          err.status === 422 &&
+          applyProblemFieldErrors(
+            err.problem.errors,
+            { "/email": "email", "/password": "password" },
+            setError,
+            setFocus,
+          )
+        ) {
           return;
         }
         if (err.status === 401) {

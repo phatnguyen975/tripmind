@@ -17,6 +17,7 @@ import {
   useResendRegistrationMutation,
   useVerifyRegistrationMutation,
 } from "../api/accountsApi";
+import { applyProblemFieldErrors } from "../model/formErrors";
 import { getAccountMessages } from "../locales/messages";
 import {
   clearGoogleContinuation,
@@ -298,24 +299,15 @@ export function VerifyRegistrationPage({
       });
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 422 && err.problem.errors?.length) {
-          let firstField: keyof VerificationFormValues | null = null;
-          for (const fieldErr of err.problem.errors) {
-            const fieldName =
-              fieldErr.pointer === "/code"
-                ? "code"
-                : fieldErr.pointer === "/password"
-                  ? "password"
-                  : null;
-            if (fieldName) {
-              if (!firstField) firstField = fieldName;
-              setError(fieldName, {
-                type: "server",
-                message: fieldErr.message,
-              });
-            }
-          }
-          if (firstField) setFocus(firstField);
+        if (
+          err.status === 422 &&
+          applyProblemFieldErrors(
+            err.problem.errors,
+            { "/code": "code", "/password": "password" },
+            setError,
+            setFocus,
+          )
+        ) {
           return;
         }
         if (
@@ -464,7 +456,7 @@ export function VerifyRegistrationPage({
         </div>
       </form>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
         {expiredRegistration ? (
           <Button
             type="button"

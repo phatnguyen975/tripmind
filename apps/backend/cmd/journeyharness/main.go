@@ -1,0 +1,250 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+)
+
+const (
+	journeyPostgresImage  = "postgres:18"
+	journeyGoogleClientID = "journey-google-client.apps.googleusercontent.com"
+)
+
+type logBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+	f   *os.File
+}
+
+func newLogBuffer(path string) (*logBuffer, error) {
+	lb := &logBuffer{}
+	if path != "" {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return nil, err
+		}
+		f, err := os.Create(path)
+		if err != nil {
+			return nil, err
+		}
+		lb.f = f
+	}
+	return lb, nil
+}
+
+func (l *logBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.f != nil {
+		_, _ = l.f.Write(p)
+	}
+	return l.buf.Write(p)
+}
+
+func (l *logBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
+}
+
+func (l *logBuffer) Close() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.f != nil {
+		_ = l.f.Close()
+		l.f = nil
+	}
+}
+
+func main() {
+	webOrigin := flag.String("web-origin", "http://127.0.0.1:4173", "configured web origin for CORS")
+	migrationsDir := flag.String("migrations-dir", "db/migrations", "path to Goose migrations")
+	logFile := flag.String("log-file", "", "optional path to write captured backend logs")
+	flag.Parse()
+
+	if err := run(*webOrigin, *migrationsDir, *logFile); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(webOrigin, migrationsDir, logFile string) error {
+	logs, err := newLogBuffer(logFile)
+	if err != nil {
+		return fmt.Errorf("open log file: %w", err)
+	}
+	defer logs.Close()
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	gin.SetMode(gin.ReleaseMode)
+	gin.DefaultWriter = logs
+	gin.DefaultErrorWriter = logs
+
+	startCtx, cancelStart := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancelStart()
+
+	container, err := tcpostgres.Run(startCtx, journeyPostgresImage, tcpostgres.BasicWaitStrategies())
+	if err != nil {
+		return fmt.Errorf("start postgres container: %w", err)
+	}
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		_ = container.Terminate(stopCtx)
+	}()
+
+	dsn, err := container.ConnectionString(startCtx, "sslmode=disable")
+	if err != nil {
+		return fmt.Errorf("postgres dsn: %w", err)
+	}
+	sqlDB, err := sql.Open("pgx", dsn)
+	if err != nil {
+		return fmt.Errorf("open sql db: %w", err)
+	}
+	migrations, err := goose.NewProvider(goose.DialectPostgres, sqlDB, os.DirFS(migrationsDir))
+	if err != nil {
+		_ = sqlDB.Close()
+		return fmt.Errorf("create migration provider: %w", err)
+	}
+	if _, err := migrations.Up(startCtx); err != nil {
+		_ = sqlDB.Close()
+		return fmt.Errorf("apply migrations: %w", err)
+	}
+	_ = sqlDB.Close()
+
+	pool, err := pgxpool.New(startCtx, dsn)
+	if err != nil {
+		return fmt.Errorf("connect pgxpool: %w", err)
+	}
+	defer pool.Close()
+
+	smtp, err := startSMTPCapture()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = smtp.Close() }()
+
+	gStub, err := newGoogleStub(journeyGoogleClientID)
+	if err != nil {
+		return err
+	}
+	jwksListener, jwksURL, closeJWKS, err := serveHTTP(gStub.JWKSHandler())
+	if err != nil {
+		return fmt.Errorf("start jwks server: %w", err)
+	}
+	defer closeJWKS()
+	_ = jwksListener
+
+	envValues := map[string]string{
+		"GIN_MODE":                     "release",
+		"DATABASE_URL":                 dsn,
+		"ACCESS_TOKEN_SIGNING_KEY":     randomBase64Key(),
+		"REGISTRATION_REF_SIGNING_KEY": randomBase64Key(),
+		"ACTIVATION_CODE_DIGEST_KEY":   randomBase64Key(),
+		"GOOGLE_CLIENT_ID":             journeyGoogleClientID,
+		"GOOGLE_JWKS_URL":              jwksURL + "/certs",
+		"EMAIL_PROVIDER":               "mailpit",
+		"EMAIL_FROM":                   "TripMind <noreply@example.test>",
+		"MAILPIT_SMTP_ADDR":            smtp.Address(),
+	}
+
+	apiHandler, closeHandler, err := bootstrap.NewHandler(startCtx, func(key string) string {
+		return envValues[key]
+	}, webOrigin)
+	if err != nil {
+		return fmt.Errorf("bootstrap api handler: %w", err)
+	}
+	defer closeHandler()
+
+	wrappedAPI := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ip := r.Header.Get("X-Journey-Client-IP"); ip != "" {
+			r.RemoteAddr = ip + ":12345"
+		}
+		apiHandler.ServeHTTP(w, r)
+	})
+	_, apiURL, closeAPI, err := serveHTTP(wrappedAPI)
+	if err != nil {
+		return fmt.Errorf("start api server: %w", err)
+	}
+	defer closeAPI()
+
+	controlMux := http.NewServeMux()
+	registerSystemControlRoutes(controlMux, logs)
+	registerAccountControlRoutes(controlMux, pool, smtp, gStub, accounts.NewPasswords())
+	_, controlURL, closeControl, err := serveHTTP(controlMux)
+	if err != nil {
+		return fmt.Errorf("start control server: %w", err)
+	}
+	defer closeControl()
+
+	ready, err := json.Marshal(map[string]string{
+		"apiUrl":         apiURL,
+		"controlUrl":     controlURL,
+		"googleClientId": journeyGoogleClientID,
+		"logFile":        logFile,
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Println(string(ready))
+
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+	stdinClosed := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		close(stdinClosed)
+	}()
+
+	select {
+	case <-sigCh:
+	case <-stdinClosed:
+	}
+	return nil
+}
+
+func serveHTTP(handler http.Handler) (net.Listener, string, func(), error) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, "", nil, err
+	}
+	srv := &http.Server{Handler: handler}
+	go func() {
+		_ = srv.Serve(listener)
+	}()
+	closeFn := func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	}
+	return listener, "http://" + listener.Addr().String(), closeFn, nil
+}
+
+func randomBase64Key() string {
+	var b [32]byte
+	_, _ = rand.Read(b[:])
+	return base64.StdEncoding.EncodeToString(b[:])
+}

@@ -7,6 +7,7 @@ import { ApiError, type HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, FormField, inputBaseClasses, Spinner } from "@/shared/ui";
 import { usePasswordRecoveryRequestMutation } from "../api/accountsApi";
+import { applyProblemFieldErrors } from "../model/formErrors";
 import { getAccountMessages } from "../locales/messages";
 import { formatRecoveryRateLimit } from "../model/passwordRecoveryFeedback";
 import {
@@ -67,20 +68,16 @@ export function PasswordRecoveryRequestPage({
       await requestMutation.mutateAsync(values);
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 422 && err.problem.errors?.length) {
-          let firstField: keyof PasswordRecoveryRequestFormValues | null = null;
-          for (const fieldErr of err.problem.errors) {
-            if (fieldErr.pointer !== "/email") continue;
-            if (!firstField) firstField = "email";
-            setError("email", {
-              type: "server",
-              message: fieldErr.message,
-            });
-          }
-          if (firstField) {
-            setFocus(firstField);
-            return;
-          }
+        if (
+          err.status === 422 &&
+          applyProblemFieldErrors(
+            err.problem.errors,
+            { "/email": "email" },
+            setError,
+            setFocus,
+          )
+        ) {
+          return;
         }
         if (err.status === 429) {
           toast.error(formatRecoveryRateLimit(msg, err.retryAfterSeconds));

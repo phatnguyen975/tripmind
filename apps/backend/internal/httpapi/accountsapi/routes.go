@@ -5,8 +5,28 @@ package accountsapi
 
 import (
 	"github.com/gin-gonic/gin"
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 )
+
+func requireMember(auth accounts.Authorization, contextKey string) gin.HandlerFunc {
+	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
+		if authority.Role != accounts.RoleMember {
+			return false
+		}
+		c.Set(contextKey, authority)
+		return true
+	})
+}
+
+func memberActorFromContext(c *gin.Context, contextKey string) (accounts.Authority, bool) {
+	value, ok := c.Get(contextKey)
+	if !ok {
+		return accounts.Authority{}, false
+	}
+	actor, ok := value.(accounts.Authority)
+	return actor, ok
+}
 
 // Services supplies the account operations exposed by this package.
 type Services struct {

@@ -51,13 +51,10 @@ func registerGoogleSignIn(router *gin.Engine, origin string, service GoogleSignI
 		if !ok {
 			return
 		}
-		attemptRef, attemptOK := request.NonEmptyString("attemptRef", 512, "Start Google sign-in again and complete the popup.")
+		attemptRef, _ := request.NonEmptyString("attemptRef", 512, "Start Google sign-in again and complete the popup.")
 		idToken, _ := request.NonEmptyString("idToken", 8192, "Complete the Google popup again.")
 		request.RejectUnknown("attemptRef", "idToken")
 		if request.WriteInvalidIfAny(c) {
-			return
-		}
-		if !attemptOK {
 			return
 		}
 		if service == nil {
@@ -112,10 +109,8 @@ func registerGoogleContactEmail(router *gin.Engine, origin string, service Googl
 		if request.WriteInvalidIfAny(c) {
 			return
 		}
-		if !emailOK || service == nil {
-			if service == nil {
-				httpapi.WriteInternalError(c)
-			}
+		if service == nil {
+			httpapi.WriteInternalError(c)
 			return
 		}
 
@@ -155,18 +150,13 @@ func registerGoogleContactEmail(router *gin.Engine, origin string, service Googl
 	})
 }
 
+const googleIdentityLinkActorKey = "googleIdentityLinkActor"
+
 func registerGoogleIdentityLink(router *gin.Engine, auth accounts.Authorization, service GoogleIdentityLinker) {
-	member := httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
-		if authority.Role != accounts.RoleMember {
-			return false
-		}
-		c.Set("googleIdentityLinkActor", authority)
-		return true
-	})
+	member := requireMember(auth, googleIdentityLinkActorKey)
 	router.PUT(googleIdentityPath, member, httpapi.AttemptLimit(10), func(c *gin.Context) {
-		actorValue, exists := c.Get("googleIdentityLinkActor")
-		actor, valid := actorValue.(accounts.Authority)
-		if !exists || !valid || service == nil {
+		actor, valid := memberActorFromContext(c, googleIdentityLinkActorKey)
+		if !valid || service == nil {
 			httpapi.WriteInternalError(c)
 			return
 		}
