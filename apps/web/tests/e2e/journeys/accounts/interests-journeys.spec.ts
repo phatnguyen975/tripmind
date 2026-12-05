@@ -70,7 +70,10 @@ test.describe("Private interests and direct API denial journeys (FEAT-001-T12.7)
 
     // 2. Another active member reads their own (empty) interests, never Linh's
     const otherSignIn = await request.post(`${apiUrl}/accounts/session`, {
-      headers: { Origin: "http://127.0.0.1:4173" },
+      headers: {
+        Origin: "http://127.0.0.1:4173",
+        "X-Journey-Client-IP": "127.0.2.1",
+      },
       data: { email: otherEmail, password: otherPassword },
     });
     expect(otherSignIn.status()).toBe(200);
@@ -95,7 +98,10 @@ test.describe("Private interests and direct API denial journeys (FEAT-001-T12.7)
 
     // 4. Active administrator
     const adminSignIn = await request.post(`${apiUrl}/accounts/session`, {
-      headers: { Origin: "http://127.0.0.1:4173" },
+      headers: {
+        Origin: "http://127.0.0.1:4173",
+        "X-Journey-Client-IP": "127.0.2.2",
+      },
       data: { email: adminEmail, password: adminPassword },
     });
     expect(adminSignIn.status()).toBe(200);

@@ -37,7 +37,10 @@ test.describe("Password recovery and session revocation journeys (FEAT-001-T12.6
 
     // Obtain a separate API session to capture an old access token for AC2
     const oldApiSignIn = await request.post(`${apiUrl}/accounts/session`, {
-      headers: { Origin: "http://127.0.0.1:4173" },
+      headers: {
+        Origin: "http://127.0.0.1:4173",
+        "X-Journey-Client-IP": "127.0.3.1",
+      },
       data: { email, password: oldPassword },
     });
     expect(oldApiSignIn.status()).toBe(200);
