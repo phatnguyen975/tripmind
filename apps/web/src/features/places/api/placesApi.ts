@@ -1,4 +1,9 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { z } from "zod";
 import { ApiError, type HttpClient } from "@/shared/api";
 import type { SupportedLocale } from "@/shared/i18n";
@@ -10,17 +15,21 @@ import {
 import {
   placeFilterOptionsSchema,
   searchPlacesResponseSchema,
+  placeDetailsSchema,
+  type PlaceDetails,
   type PlaceFilterOptions,
   type SearchPlacesResponse,
 } from "../model/placeSchema";
 
 const PROBLEM_INVALID_QUERY = "urn:tripmind:problem:invalid-place-query";
 const PROBLEM_STALE_CURSOR = "urn:tripmind:problem:stale-place-cursor";
+const PROBLEM_NOT_FOUND = "urn:tripmind:problem:place-not-found";
 const PROBLEM_UNAVAILABLE = "urn:tripmind:problem:places-unavailable";
 
 export type PlacesErrorKind =
   | "invalidQuery"
   | "staleCursor"
+  | "notFound"
   | "unavailable"
   | "server"
   | "network"
@@ -70,6 +79,12 @@ function decodeApiError(error: ApiError): PlacesApiError {
   }
   if (status === 400 && problem.type === PROBLEM_STALE_CURSOR) {
     return new PlacesApiError("staleCursor", problem.detail, {
+      status,
+      cause: error,
+    });
+  }
+  if (status === 404 && problem.type === PROBLEM_NOT_FOUND) {
+    return new PlacesApiError("notFound", problem.detail, {
       status,
       cause: error,
     });
@@ -155,11 +170,26 @@ export function getPlaceFilterOptions(
   );
 }
 
+/** One place of the active release. The ID is encoded, so `/` is sent as `%2F`. */
+export function getPlace(
+  httpClient: HttpClient,
+  placeId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<PlaceDetails> {
+  return requestPublic(
+    httpClient,
+    `/places/${encodeURIComponent(placeId)}`,
+    placeDetailsSchema,
+    options.signal,
+  );
+}
+
 export const PLACE_PAGE_SIZE = 20;
 
 export const placesQueryKeys = {
   all: ["places"] as const,
   filterOptions: ["places", "filter-options"] as const,
+  detail: (placeId: string) => ["places", "detail", placeId] as const,
   search: (query: DiscoveryQuery, lang: SupportedLocale) =>
     ["places", "search", lang, query] as const,
 };
@@ -173,6 +203,8 @@ export function usePlaceSearch(
   httpClient: HttpClient,
   query: DiscoveryQuery,
   lang: SupportedLocale,
+  /** Pages restored by Back to results, used only for the query they belong to. */
+  restoredPages?: readonly SearchPlacesResponse[],
 ) {
   return useInfiniteQuery({
     queryKey: placesQueryKeys.search(query, lang),
@@ -185,9 +217,79 @@ export function usePlaceSearch(
         signal,
       }),
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    initialData: restoredPages && {
+      pages: [...restoredPages],
+      pageParams: [
+        null,
+        ...restoredPages.slice(0, -1).map((page) => page.nextCursor),
+      ],
+    },
     staleTime: Infinity,
     gcTime: 0,
   });
+}
+
+/** The answers that say the place is no longer served. */
+function isUnserved(error: unknown): boolean {
+  return (
+    error instanceof PlacesApiError &&
+    (error.kind === "notFound" || error.kind === "unavailable")
+  );
+}
+
+/**
+ * One place of the active release. Its facts do not depend on the language.
+ *
+ * The latest read decides. A `404` or `503` means the place is no longer
+ * served, so `data` is empty from then until a read succeeds. A `500`, a
+ * network failure or an invalid response is transient and keeps the last
+ * checked facts. Once a place was answered as not served, a transient failure
+ * of the next read does not bring the facts back. The answered read is dropped
+ * when the page closes, so opening the place again starts from loading.
+ */
+export function usePlace(httpClient: HttpClient, placeId: string) {
+  const queryClient = useQueryClient();
+  const queryKey = placesQueryKeys.detail(placeId);
+  const query = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => {
+      try {
+        return await getPlace(httpClient, placeId, { signal });
+      } catch (error) {
+        // A failed read keeps the error of the read before it only while facts
+        // exist, so a transient failure cannot hide a not served answer.
+        const before = queryClient.getQueryState(queryKey);
+        if (
+          before?.data !== undefined &&
+          isUnserved(before.error) &&
+          !isUnserved(error) &&
+          !isAbort(error, signal)
+        ) {
+          throw before.error;
+        }
+        throw error;
+      }
+    },
+  });
+
+  const unserved = query.isError && isUnserved(query.error);
+  const unservedRef = useRef(unserved);
+  useEffect(() => {
+    unservedRef.current = unserved;
+  }, [unserved]);
+  useEffect(
+    () => () => {
+      if (unservedRef.current) {
+        queryClient.removeQueries({
+          queryKey: placesQueryKeys.detail(placeId),
+          exact: true,
+        });
+      }
+    },
+    [queryClient, placeId],
+  );
+
+  return unserved ? { ...query, data: undefined } : query;
 }
 
 /** Filter values of the active release. */
@@ -205,6 +307,19 @@ export type PlacesFailureKind = "stale" | "unavailable" | "error";
 export function describePlacesFailure(error: unknown): PlacesFailureKind {
   if (error instanceof PlacesApiError) {
     if (error.kind === "staleCursor") return "stale";
+    if (error.kind === "unavailable") return "unavailable";
+  }
+  return "error";
+}
+
+export type PlaceDetailsFailureKind = "notFound" | "unavailable" | "error";
+
+/** Which screen a failed place details request calls for. */
+export function describeDetailsFailure(
+  error: unknown,
+): PlaceDetailsFailureKind {
+  if (error instanceof PlacesApiError) {
+    if (error.kind === "notFound") return "notFound";
     if (error.kind === "unavailable") return "unavailable";
   }
   return "error";

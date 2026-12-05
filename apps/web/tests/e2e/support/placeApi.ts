@@ -25,6 +25,24 @@ const fixture = JSON.parse(
 /** The 150 places of release hcm-r1 in browse order (Vietnamese name, then id). */
 export const PLACES: readonly PlaceSummary[] = fixture.items;
 
+export interface PlaceDetails {
+  id: string;
+  nameVi: string;
+  nameEn: string | null;
+  [member: string]: unknown;
+}
+
+const detailsFixture = JSON.parse(
+  readFileSync(
+    new URL("../fixtures/hcm-r1-place-details.json", import.meta.url),
+    "utf8",
+  ),
+) as { release: string; items: Record<string, PlaceDetails> };
+
+/** Details of the six places the details suite opens, by place ID. */
+export const DETAILS: Readonly<Record<string, PlaceDetails>> =
+  detailsFixture.items;
+
 export interface Reply {
   status: number;
   body: unknown;
@@ -77,9 +95,21 @@ export type SearchHandler = (
   call: number,
 ) => Reply | "network-error";
 
+export type DetailsHandler = (
+  placeId: string,
+  call: number,
+) => Reply | "network-error";
+
 export interface PlaceApi {
   /** Every search request, in order. */
   searches: URLSearchParams[];
+  /** The raw path of every place details request, in order. */
+  detailRequests: string[];
+  /** Authorization headers seen on place requests, to prove they are public. */
+  authorizationHeaders: (string | undefined)[];
+  /** URLs that were neither loopback nor served by this suite. */
+  unservedExternalRequests: string[];
+  onDetails: (handler: DetailsHandler) => void;
   /** Number of filter-options requests. */
   optionRequests: () => number;
   onSearch: (handler: SearchHandler) => void;
@@ -122,6 +152,15 @@ function fulfill(route: Route, reply: Reply) {
   });
 }
 
+const defaultDetails: DetailsHandler = (placeId) => {
+  const details = DETAILS[placeId];
+  return details ? json(details) : problem(404, "place-not-found");
+};
+
+export const TILE_HOST = "https://tile.openstreetmap.org";
+const STAND_IN_TILE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#e8e0d0"/><path d="M0 128H256M128 0V256" stroke="#fff" stroke-width="8"/></svg>';
+
 const STAND_IN_IMAGE =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#8fb8b0"/></svg>';
 
@@ -132,9 +171,23 @@ const STAND_IN_IMAGE =
  */
 export async function installPlaceApi(
   page: Page,
-  { failingImageIds = [] as string[] } = {},
+  { failingImageIds = [] as string[], failingImageUrls = [] as string[] } = {},
 ): Promise<PlaceApi> {
   const searches: URLSearchParams[] = [];
+  const detailRequests: string[] = [];
+  const authorizationHeaders: (string | undefined)[] = [];
+  const unservedExternalRequests: string[] = [];
+  let detailsHandler: DetailsHandler = defaultDetails;
+
+  // Registered first, so it applies last: any non-loopback request that no
+  // later route serves is refused and recorded.
+  await page.route(
+    (url) => !/^(127\.0\.0\.1|localhost)$/.test(url.hostname),
+    (route) => {
+      unservedExternalRequests.push(route.request().url());
+      return route.abort("blockedbyclient");
+    },
+  );
   let optionCount = 0;
   let searchHandler: SearchHandler = defaultSearch;
   let optionsHandler = () => json(options());
@@ -154,10 +207,28 @@ export async function installPlaceApi(
       ? route.abort("connectionfailed")
       : fulfill(route, reply);
   });
+  await page.route(
+    /^http:\/\/127\.0\.0\.1:8080\/places\/[^?]+(\?.*)?$/,
+    (route) => {
+      const request = route.request();
+      const rawPath = new URL(request.url()).pathname;
+      detailRequests.push(rawPath);
+      authorizationHeaders.push(request.headers()["authorization"]);
+      const placeId = decodeURIComponent(rawPath.slice("/places/".length));
+      const reply = detailsHandler(placeId, detailRequests.length);
+      return reply === "network-error"
+        ? route.abort("connectionfailed")
+        : fulfill(route, reply);
+    },
+  );
+  await page.route(`${TILE_HOST}/**`, (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: STAND_IN_TILE }),
+  );
   await page.route(`${MEDIA_URL}/**`, (route) => {
-    const failing = failingImageIds.some((id) =>
-      route.request().url().includes(`/images/${id}/`),
-    );
+    const url = route.request().url();
+    const failing =
+      failingImageIds.some((id) => url.includes(`/images/${id}/`)) ||
+      failingImageUrls.some((fragment) => url.includes(fragment));
     return failing
       ? route.abort("failed")
       : route.fulfill({ contentType: "image/svg+xml", body: STAND_IN_IMAGE });
@@ -165,6 +236,12 @@ export async function installPlaceApi(
 
   return {
     searches,
+    detailRequests,
+    authorizationHeaders,
+    unservedExternalRequests,
+    onDetails: (handler) => {
+      detailsHandler = handler;
+    },
     optionRequests: () => optionCount,
     onSearch: (handler) => {
       searchHandler = handler;

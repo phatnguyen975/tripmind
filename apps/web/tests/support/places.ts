@@ -69,3 +69,63 @@ export function problemBody(
     ...extra,
   };
 }
+
+export function weeklyHours(overrides: Record<string, unknown> = {}) {
+  const day = [{ opens: "08:00", closes: "17:00" }];
+  return {
+    mon: day,
+    tue: day,
+    wed: day,
+    thu: day,
+    fri: day,
+    sat: day,
+    sun: day,
+    ...overrides,
+  };
+}
+
+export function pricedOption(
+  id: string,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    id,
+    name: `Vé ${id}`,
+    kind: "ticket",
+    priceVnd: 60000,
+    visitChargeRelation: "coversVisit",
+    ...overrides,
+  };
+}
+
+/** One contract-shaped place details response. */
+export function placeDetails(
+  id: string,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    release: { version: "hcm-r1" },
+    id,
+    nameVi: `Địa điểm ${id}`,
+    nameEn: `Place ${id}`,
+    type: { code: "museum", labelVi: "Bảo tàng" },
+    district: "Quận 1",
+    address: "1 Đường Mẫu, phường Bến Thành, Quận 1, TP.HCM",
+    description: "Bảo tàng mỹ thuật mẫu dùng cho ví dụ hợp đồng.",
+    location: { latitude: 10.77, longitude: 106.7, precision: "poi" },
+    weeklyHours: weeklyHours(),
+    openingHoursNote: null,
+    listedVisitPriceVnd: 60000,
+    priceLevel: 2,
+    images: [placeImage(id)],
+    pricedOptions: [pricedOption("m901")],
+    sources: [
+      {
+        url: "https://example.org/sample-fine-arts-museum",
+        covers: ["address", "hours", "menu"],
+      },
+    ],
+    checkedOn: "2026-11-24",
+    ...overrides,
+  };
+}

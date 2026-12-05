@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 export type StatusTone = "neutral" | "pending" | "success" | "error";
 
 const toneClasses: Record<StatusTone, string> = {
@@ -13,7 +15,7 @@ export function StatusChip({
   label,
   tone = "neutral",
 }: {
-  label: string;
+  label: ReactNode;
   tone?: StatusTone;
 }) {
   return (
