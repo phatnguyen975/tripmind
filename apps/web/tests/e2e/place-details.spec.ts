@@ -770,14 +770,15 @@ test.describe("details page code that cannot be loaded", () => {
   });
 });
 
+// `map` marks the screens that show a map, which the checks wait for.
 const SCREENS = [
-  { name: "p002", id: "p002" },
-  { name: "p054", id: "p054" },
-  { name: "p900", id: "p900" },
-  { name: "p019", id: "p019" },
-  { name: "Not Found", id: "p999" },
-  { name: "the unavailable notice", id: "p002", unavailable: true },
-  { name: "the page-load notice", id: "p002", codeFails: true },
+  { name: "p002", id: "p002", map: true },
+  { name: "p054", id: "p054", map: true },
+  { name: "p900", id: "p900", map: true },
+  { name: "p019", id: "p019", map: true },
+  { name: "Not Found", id: "p999", map: false },
+  { name: "the unavailable notice", id: "p002", map: false, unavailable: true },
+  { name: "the page-load notice", id: "p002", map: false, codeFails: true },
 ] as const;
 
 async function openScreen(
@@ -794,10 +795,68 @@ async function openScreen(
   }
   await openDetails(page, screen.id, preferences);
   await expect(heading(page)).toBeFocused();
-  // Photos and tiles have loaded, so the checks see the finished page.
+  if (screen.map) {
+    // The map code loads on demand, so the page is not finished until the map
+    // and its first tiles are mounted.
+    const map = page.getByRole("group", { name: /^(Map of|Bản đồ vị trí) / });
+    await expect(map).toBeVisible();
+    await expect(map.locator("img.leaflet-tile").first()).toBeAttached();
+  }
+  // Photos, marker and tiles have loaded, so the checks see the finished page.
   const images = page.locator("main img");
   if ((await images.count()) > 0) await expectImagesLoaded(images);
 }
+
+test.describe("screen checks and the map", () => {
+  const MAP_NAME = /^(Map of|Bản đồ vị trí) /;
+  const screenNamed = (name: string) => {
+    const found = SCREENS.find((screen) => screen.name === name);
+    if (!found) throw new Error(`No screen named ${name}`);
+    return found;
+  };
+
+  for (const name of ["p002", "p054"]) {
+    test(`starts the checks of ${name} only after the map and its tiles are mounted`, async ({
+      page,
+    }) => {
+      // The map code arrives two seconds late, so a page analysed too early
+      // would have no map and no tiles.
+      await page.route(/PlaceMap\.tsx/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await route.continue();
+      });
+
+      await openScreen(page, screenNamed(name));
+
+      // Nothing is awaited from here on: the helper has already waited.
+      const map = page.getByRole("group", { name: MAP_NAME });
+      expect(await map.isVisible()).toBe(true);
+      const tiles = map.locator("img.leaflet-tile");
+      expect(await tiles.count()).toBeGreaterThan(0);
+      expect(
+        await tiles.evaluateAll((elements) =>
+          elements.every(
+            (element) =>
+              (element as HTMLImageElement).complete &&
+              (element as HTMLImageElement).naturalWidth > 0,
+          ),
+        ),
+      ).toBe(true);
+    });
+  }
+
+  for (const name of ["Not Found", "the unavailable notice"]) {
+    test(`does not wait for a map on ${name}`, async ({ page }) => {
+      const requested: string[] = [];
+      page.on("request", (request) => requested.push(request.url()));
+
+      await openScreen(page, screenNamed(name));
+
+      expect(await page.getByRole("group", { name: MAP_NAME }).count()).toBe(0);
+      expect(requested.filter((url) => /PlaceMap/.test(url))).toEqual([]);
+    });
+  }
+});
 
 for (const screen of SCREENS) {
   for (const locale of ["vi", "en"] as const) {
