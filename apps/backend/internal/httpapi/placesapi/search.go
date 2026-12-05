@@ -43,7 +43,7 @@ type searchBody struct {
 // authentication and never reads the Authorization header.
 func registerSearch(router *gin.Engine, service SearchService) {
 	router.GET("/places", func(c *gin.Context) {
-		page, err := service.Search(c.Request.Context(), readSearchQuery(c.Request.URL.Query()))
+		page, err := service.Search(c.Request.Context(), readSearchQuery(c.Request.URL.RawQuery))
 		if err != nil {
 			writeSearchError(c, err)
 			return

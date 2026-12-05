@@ -1,6 +1,7 @@
 package placesapi
 
 import (
+	"fmt"
 	"net/url"
 	"regexp"
 	"slices"
@@ -19,10 +20,68 @@ const maxCursorLength = 512
 // surrounding whitespace is removed.
 const maxKeywordLength = 100
 
-// readSearchQuery reads the documented query parameters. It never fails:
-// everything it cannot accept goes to Rejected, where the operation adds its
-// own checks and rejects all of them together.
-func readSearchQuery(values url.Values) places.SearchQuery {
+// The documented maxItems of the filter lists in the contract.
+const (
+	maxTypeValues       = 50
+	maxDistrictValues   = 50
+	maxPriceLevelValues = 4
+)
+
+// maxQueryPairs bounds how many name=value pairs of one query string are read.
+// A request carries at most 110 documented values, so a longer query is
+// rejected instead of read. The bound also keeps the work and the problem
+// response proportional to the cap and not to the length of the request.
+const maxQueryPairs = 1000
+
+// storableText reports whether PostgreSQL can hold the value as text. It
+// rejects a NUL byte and invalid UTF-8, which the database refuses.
+func storableText(value string) bool {
+	return utf8.ValidString(value) && !strings.ContainsRune(value, 0)
+}
+
+// splitRawQuery decodes the raw query string pair by pair. Unlike
+// url.URL.Query it never drops a pair silently: a pair with invalid
+// percent-encoding, a `;`, a NUL byte or invalid UTF-8 is reported as
+// unreadable under the name of its key, decoded when possible and otherwise
+// as sent. The first pair past maxQueryPairs is reported once as out of range
+// and the rest are not read.
+func splitRawQuery(raw string) (url.Values, []places.InvalidParameter) {
+	values := url.Values{}
+	var unreadable []places.InvalidParameter
+	for pairs := 0; raw != ""; {
+		var pair string
+		pair, raw, _ = strings.Cut(raw, "&")
+		if pair == "" {
+			continue
+		}
+		key, value, _ := strings.Cut(pair, "=")
+		name, nameErr := url.QueryUnescape(key)
+		if nameErr != nil {
+			name = key
+		}
+		if pairs++; pairs > maxQueryPairs {
+			unreadable = append(unreadable, places.InvalidParameter{
+				Name: name, Code: places.CodeOutOfRange,
+				Message: fmt.Sprintf("The query has too many parameters. Send at most %d.", maxQueryPairs),
+			})
+			break
+		}
+		decoded, valueErr := url.QueryUnescape(value)
+		if nameErr != nil || valueErr != nil || strings.Contains(pair, ";") || !storableText(decoded) {
+			unreadable = append(unreadable, places.InvalidParameter{
+				Name: name, Code: places.CodeInvalidFormat, Message: "This parameter could not be read. Check its encoding.",
+			})
+			continue
+		}
+		values.Add(name, decoded)
+	}
+	return values, unreadable
+}
+
+// readSearchQuery reads the documented query parameters from the raw query
+// string. It never fails: everything it cannot accept goes to Rejected, where
+// the operation adds its own checks and rejects all of them together.
+func readSearchQuery(raw string) places.SearchQuery {
 	query := places.SearchQuery{Lang: places.LangVI, Limit: places.DefaultLimit}
 	rejected := map[string]places.InvalidParameter{}
 	reject := func(name, code, message string) {
@@ -31,6 +90,10 @@ func readSearchQuery(values url.Values) places.SearchQuery {
 		}
 	}
 
+	values, unreadable := splitRawQuery(raw)
+	for _, parameter := range unreadable {
+		reject(parameter.Name, parameter.Code, parameter.Message)
+	}
 	for name := range values {
 		if !knownParameters[name] {
 			reject(name, places.CodeUnknownParameter, "This parameter is not supported.")
@@ -51,8 +114,14 @@ func readSearchQuery(values url.Values) places.SearchQuery {
 	}
 
 	// alternatives reads a filter whose repeated values are alternatives. A
-	// blank value or a value sent twice rejects the whole parameter.
-	alternatives := func(name string) []string {
+	// list longer than its documented bound, a blank value or a value sent
+	// twice rejects the whole parameter. The bound is checked first, so an
+	// over-long list is neither kept nor scanned for duplicates.
+	alternatives := func(name string, bound int) []string {
+		if len(values[name]) > bound {
+			reject(name, places.CodeOutOfRange, fmt.Sprintf("Send at most %d values.", bound))
+			return nil
+		}
 		var read []string
 		for _, value := range values[name] {
 			switch {
@@ -66,9 +135,9 @@ func readSearchQuery(values url.Values) places.SearchQuery {
 		}
 		return read
 	}
-	query.Types = alternatives("type")
-	query.Districts = alternatives("district")
-	for _, value := range alternatives("priceLevel") {
+	query.Types = alternatives("type", maxTypeValues)
+	query.Districts = alternatives("district", maxDistrictValues)
+	for _, value := range alternatives("priceLevel", maxPriceLevelValues) {
 		level, err := strconv.Atoi(value)
 		switch {
 		case err != nil:
