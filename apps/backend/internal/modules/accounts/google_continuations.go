@@ -23,12 +23,16 @@ const (
 var ErrInvalidGoogleContinuation = errors.New("invalid google continuation")
 
 // GoogleContinuation is a verified short-lived proof for one Google follow-up.
+// Name and PictureURL are only carried by the contact-email proof so fresh
+// pending registration can initialize the Google profile.
 type GoogleContinuation struct {
-	Purpose   string
-	Subject   string
-	AccountID string
-	StartedAt *time.Time
-	ExpiresAt time.Time
+	Purpose    string
+	Subject    string
+	AccountID  string
+	StartedAt  *time.Time
+	ExpiresAt  time.Time
+	Name       string
+	PictureURL *string
 }
 
 // GoogleContinuations signs purpose-bound Google follow-up proofs with the
@@ -40,12 +44,20 @@ func NewGoogleContinuations(key []byte) GoogleContinuations {
 }
 
 func (c GoogleContinuations) Issue(purpose, subject, accountID string, startedAt *time.Time, expiresAt time.Time) (string, error) {
+	return c.IssueProfile(purpose, subject, accountID, startedAt, expiresAt, "", nil)
+}
+
+// IssueProfile issues a continuation that also carries the verified Google
+// profile for pending registration.
+func (c GoogleContinuations) IssueProfile(purpose, subject, accountID string, startedAt *time.Time, expiresAt time.Time, name string, pictureURL *string) (string, error) {
 	if !validGoogleContinuationShape(purpose, subject, accountID, startedAt) || len(c.key) < 32 ||
-		expiresAt.IsZero() || (startedAt != nil && expiresAt.After(startedAt.Add(RegistrationLifetime))) {
+		expiresAt.IsZero() || (startedAt != nil && expiresAt.After(startedAt.Add(RegistrationLifetime))) ||
+		len(name) > 512 || !safeContinuationPicture(pictureURL) {
 		return "", ErrInvalidGoogleContinuation
 	}
 	payload := googleContinuationPayload{
 		Purpose: purpose, Subject: subject, AccountID: accountID, ExpiresAt: expiresAt.UTC(),
+		Name: name, PictureURL: pictureURL,
 	}
 	if startedAt != nil {
 		utc := startedAt.UTC()
@@ -82,12 +94,14 @@ func (c GoogleContinuations) Parse(raw string, now time.Time) (GoogleContinuatio
 	var payload googleContinuationPayload
 	if json.Unmarshal(decoded, &payload) != nil ||
 		!validGoogleContinuationShape(payload.Purpose, payload.Subject, payload.AccountID, payload.StartedAt) ||
+		len(payload.Name) > 512 || !safeContinuationPicture(payload.PictureURL) ||
 		payload.ExpiresAt.IsZero() || !now.Before(payload.ExpiresAt) {
 		return GoogleContinuation{}, ErrInvalidGoogleContinuation
 	}
 	return GoogleContinuation{
 		Purpose: payload.Purpose, Subject: payload.Subject, AccountID: payload.AccountID,
 		StartedAt: payload.StartedAt, ExpiresAt: payload.ExpiresAt.UTC(),
+		Name: payload.Name, PictureURL: payload.PictureURL,
 	}, nil
 }
 
@@ -98,11 +112,21 @@ func (c GoogleContinuations) sign(body string) []byte {
 }
 
 type googleContinuationPayload struct {
-	Purpose   string     `json:"p"`
-	Subject   string     `json:"s"`
-	AccountID string     `json:"a,omitempty"`
-	StartedAt *time.Time `json:"g,omitempty"`
-	ExpiresAt time.Time  `json:"e"`
+	Purpose    string     `json:"p"`
+	Subject    string     `json:"s"`
+	AccountID  string     `json:"a,omitempty"`
+	StartedAt  *time.Time `json:"g,omitempty"`
+	ExpiresAt  time.Time  `json:"e"`
+	Name       string     `json:"n,omitempty"`
+	PictureURL *string    `json:"u,omitempty"`
+}
+
+func safeContinuationPicture(pictureURL *string) bool {
+	if pictureURL == nil {
+		return true
+	}
+	raw := *pictureURL
+	return len(raw) <= 2048 && strings.HasPrefix(raw, "https://") && !strings.ContainsAny(raw, " \t\r\n")
 }
 
 func validGoogleContinuationShape(purpose, subject, accountID string, startedAt *time.Time) bool {

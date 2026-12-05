@@ -52,3 +52,36 @@ FOR UPDATE;
 INSERT INTO accounts (id, email, display_name, avatar_url, role, status, activated_at)
 VALUES ($1, $2, $3, $4, 'member', 'active', $5)
 RETURNING id, email, display_name, avatar_url, role, status, auth_version;
+
+-- name: LockGoogleRegistrationByEmail :one
+SELECT id, email, display_name, avatar_url, role, status, auth_version, registration_started_at
+FROM accounts
+WHERE email = $1
+FOR UPDATE;
+
+-- name: LockGoogleRegistrationByID :one
+SELECT id, email, display_name, avatar_url, role, status, auth_version, registration_started_at
+FROM accounts
+WHERE id = $1
+FOR UPDATE;
+
+-- name: CreateGooglePendingMember :one
+INSERT INTO accounts (id, email, display_name, avatar_url, role, status, registration_started_at)
+VALUES ($1, $2, $3, $4, 'member', 'pending_activation', $5)
+RETURNING registration_started_at;
+
+-- name: RestartGooglePendingMember :one
+UPDATE accounts
+SET display_name = $2, avatar_url = $3, registration_started_at = $4
+WHERE id = $1 AND role = 'member' AND status = 'pending_activation'
+RETURNING registration_started_at;
+
+-- name: DeleteGoogleIdentityByAccount :exec
+DELETE FROM account_identities
+WHERE account_id = $1 AND provider_key = 'google';
+
+-- name: ActivateGooglePendingMember :one
+UPDATE accounts
+SET status = 'active', activated_at = $2, registration_started_at = NULL
+WHERE id = $1 AND role = 'member' AND status = 'pending_activation'
+RETURNING id, email, role, display_name, avatar_url, auth_version;

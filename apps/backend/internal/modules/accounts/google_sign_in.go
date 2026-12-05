@@ -163,7 +163,13 @@ func (s GoogleSignIn) Exchange(ctx context.Context, input GoogleSignInInput, now
 
 	if hasContinuation {
 		expiresAt := now.Add(GoogleContinuationLifetime)
-		token, err := s.Continuations.Issue(continuation.Purpose, continuation.Subject, continuation.AccountID, nil, expiresAt)
+		var token string
+		var err error
+		if continuation.Purpose == GoogleContactContinuationPurpose {
+			token, err = s.Continuations.IssueProfile(continuation.Purpose, continuation.Subject, continuation.AccountID, nil, expiresAt, proof.Name, proof.PictureURL)
+		} else {
+			token, err = s.Continuations.Issue(continuation.Purpose, continuation.Subject, continuation.AccountID, nil, expiresAt)
+		}
 		if err != nil {
 			return GoogleSignInResult{}, err
 		}

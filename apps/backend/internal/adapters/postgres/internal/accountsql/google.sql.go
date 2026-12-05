@@ -11,6 +11,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activateGooglePendingMember = `-- name: ActivateGooglePendingMember :one
+UPDATE accounts
+SET status = 'active', activated_at = $2, registration_started_at = NULL
+WHERE id = $1 AND role = 'member' AND status = 'pending_activation'
+RETURNING id, email, role, display_name, avatar_url, auth_version
+`
+
+type ActivateGooglePendingMemberParams struct {
+	ID          pgtype.UUID
+	ActivatedAt pgtype.Timestamptz
+}
+
+type ActivateGooglePendingMemberRow struct {
+	ID          pgtype.UUID
+	Email       string
+	Role        string
+	DisplayName string
+	AvatarUrl   *string
+	AuthVersion int64
+}
+
+func (q *Queries) ActivateGooglePendingMember(ctx context.Context, arg ActivateGooglePendingMemberParams) (ActivateGooglePendingMemberRow, error) {
+	row := q.db.QueryRow(ctx, activateGooglePendingMember, arg.ID, arg.ActivatedAt)
+	var i ActivateGooglePendingMemberRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Role,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.AuthVersion,
+	)
+	return i, err
+}
+
 const consumeGoogleAttempt = `-- name: ConsumeGoogleAttempt :execrows
 UPDATE google_sign_in_attempts
 SET consumed_at = $3
@@ -77,6 +112,33 @@ func (q *Queries) CreateGoogleMember(ctx context.Context, arg CreateGoogleMember
 	return i, err
 }
 
+const createGooglePendingMember = `-- name: CreateGooglePendingMember :one
+INSERT INTO accounts (id, email, display_name, avatar_url, role, status, registration_started_at)
+VALUES ($1, $2, $3, $4, 'member', 'pending_activation', $5)
+RETURNING registration_started_at
+`
+
+type CreateGooglePendingMemberParams struct {
+	ID                    pgtype.UUID
+	Email                 string
+	DisplayName           string
+	AvatarUrl             *string
+	RegistrationStartedAt pgtype.Timestamptz
+}
+
+func (q *Queries) CreateGooglePendingMember(ctx context.Context, arg CreateGooglePendingMemberParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, createGooglePendingMember,
+		arg.ID,
+		arg.Email,
+		arg.DisplayName,
+		arg.AvatarUrl,
+		arg.RegistrationStartedAt,
+	)
+	var registration_started_at pgtype.Timestamptz
+	err := row.Scan(&registration_started_at)
+	return registration_started_at, err
+}
+
 const deleteExpiredGoogleAttempts = `-- name: DeleteExpiredGoogleAttempts :execrows
 DELETE FROM google_sign_in_attempts AS target
 WHERE target.attempt_digest IN (
@@ -99,6 +161,16 @@ func (q *Queries) DeleteExpiredGoogleAttempts(ctx context.Context, arg DeleteExp
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteGoogleIdentityByAccount = `-- name: DeleteGoogleIdentityByAccount :exec
+DELETE FROM account_identities
+WHERE account_id = $1 AND provider_key = 'google'
+`
+
+func (q *Queries) DeleteGoogleIdentityByAccount(ctx context.Context, accountID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteGoogleIdentityByAccount, accountID)
+	return err
 }
 
 const findGoogleAttempt = `-- name: FindGoogleAttempt :one
@@ -251,4 +323,98 @@ SELECT pg_advisory_xact_lock(hashtextextended('google:' || $1::text, 0))
 func (q *Queries) LockGoogleIdentity(ctx context.Context, dollar_1 string) error {
 	_, err := q.db.Exec(ctx, lockGoogleIdentity, dollar_1)
 	return err
+}
+
+const lockGoogleRegistrationByEmail = `-- name: LockGoogleRegistrationByEmail :one
+SELECT id, email, display_name, avatar_url, role, status, auth_version, registration_started_at
+FROM accounts
+WHERE email = $1
+FOR UPDATE
+`
+
+type LockGoogleRegistrationByEmailRow struct {
+	ID                    pgtype.UUID
+	Email                 string
+	DisplayName           string
+	AvatarUrl             *string
+	Role                  string
+	Status                string
+	AuthVersion           int64
+	RegistrationStartedAt pgtype.Timestamptz
+}
+
+func (q *Queries) LockGoogleRegistrationByEmail(ctx context.Context, email string) (LockGoogleRegistrationByEmailRow, error) {
+	row := q.db.QueryRow(ctx, lockGoogleRegistrationByEmail, email)
+	var i LockGoogleRegistrationByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.Role,
+		&i.Status,
+		&i.AuthVersion,
+		&i.RegistrationStartedAt,
+	)
+	return i, err
+}
+
+const lockGoogleRegistrationByID = `-- name: LockGoogleRegistrationByID :one
+SELECT id, email, display_name, avatar_url, role, status, auth_version, registration_started_at
+FROM accounts
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockGoogleRegistrationByIDRow struct {
+	ID                    pgtype.UUID
+	Email                 string
+	DisplayName           string
+	AvatarUrl             *string
+	Role                  string
+	Status                string
+	AuthVersion           int64
+	RegistrationStartedAt pgtype.Timestamptz
+}
+
+func (q *Queries) LockGoogleRegistrationByID(ctx context.Context, id pgtype.UUID) (LockGoogleRegistrationByIDRow, error) {
+	row := q.db.QueryRow(ctx, lockGoogleRegistrationByID, id)
+	var i LockGoogleRegistrationByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.Role,
+		&i.Status,
+		&i.AuthVersion,
+		&i.RegistrationStartedAt,
+	)
+	return i, err
+}
+
+const restartGooglePendingMember = `-- name: RestartGooglePendingMember :one
+UPDATE accounts
+SET display_name = $2, avatar_url = $3, registration_started_at = $4
+WHERE id = $1 AND role = 'member' AND status = 'pending_activation'
+RETURNING registration_started_at
+`
+
+type RestartGooglePendingMemberParams struct {
+	ID                    pgtype.UUID
+	DisplayName           string
+	AvatarUrl             *string
+	RegistrationStartedAt pgtype.Timestamptz
+}
+
+func (q *Queries) RestartGooglePendingMember(ctx context.Context, arg RestartGooglePendingMemberParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, restartGooglePendingMember,
+		arg.ID,
+		arg.DisplayName,
+		arg.AvatarUrl,
+		arg.RegistrationStartedAt,
+	)
+	var registration_started_at pgtype.Timestamptz
+	err := row.Scan(&registration_started_at)
+	return registration_started_at, err
 }
