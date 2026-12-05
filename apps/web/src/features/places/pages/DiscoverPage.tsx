@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Spinner, StatusChip, useMediaQuery } from "@/shared/ui";
@@ -19,6 +19,7 @@ import {
   withoutFilters,
   type DiscoveryQuery,
 } from "../model/discoveryQuery";
+import { readFocusPlaceId } from "../model/discoverOrigin";
 import type { PlaceSummary } from "../model/placeSchema";
 import { formatMessage } from "../locales/messages";
 import { ActiveFilterChips } from "../ui/ActiveFilterChips";
@@ -52,8 +53,17 @@ export function DiscoverPage({ httpClient }: DiscoverPageProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const pendingFocusIndex = useRef<number | null>(null);
 
+  const { state: locationState } = useLocation();
+  // Back to results from a place focuses that place's card if the restored
+  // list still has it. Any other arrival starts at the page heading.
   useEffect(() => {
-    headingRef.current?.focus();
+    const focusPlaceId = readFocusPlaceId(locationState);
+    const card = focusPlaceId
+      ? document.getElementById(placeCardId(focusPlaceId))
+      : null;
+    (card ?? headingRef.current)?.focus();
+    // Only the arrival decides where focus starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

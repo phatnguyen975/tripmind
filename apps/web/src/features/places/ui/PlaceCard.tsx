@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useLocale } from "@/shared/i18n";
 import {
   DEFAULT_PLACE_IMAGE_URL,
@@ -9,6 +9,7 @@ import {
   priceLevelMarks,
   priceLevelText,
 } from "../model/placePresentation";
+import type { DiscoverOrigin } from "../model/discoverOrigin";
 import type { PlaceSummary } from "../model/placeSchema";
 import { placeCardId, placeGridClasses } from "./placeGrid";
 
@@ -38,6 +39,8 @@ function PlaceCardImage({ place }: { place: PlaceSummary }) {
  */
 export function PlaceCard({ place }: { place: PlaceSummary }) {
   const { locale } = useLocale();
+  const { search } = useLocation();
+  const origin: DiscoverOrigin = { discoverSearch: search };
   const factsId = `${placeCardId(place.id)}-facts`;
   const unused = "₫".repeat(4 - place.priceLevel);
 
@@ -52,6 +55,7 @@ export function PlaceCard({ place }: { place: PlaceSummary }) {
         <Link
           id={placeCardId(place.id)}
           to={`/places/${place.id}`}
+          state={origin}
           aria-describedby={factsId}
           className="rounded-[0.25rem] text-base leading-snug font-bold text-[var(--text)] no-underline after:absolute after:inset-0 after:rounded-[var(--radius-surface)] focus-visible:outline-none!"
         >

@@ -1,15 +1,19 @@
 import { useEffect, useId, useRef } from "react";
+import { useLocation } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Spinner, StatusChip } from "@/shared/ui";
-import { usePlace } from "../api/placesApi";
+import { describeDetailsFailure, usePlace } from "../api/placesApi";
 import { getPlaceMessages } from "../locales/messages";
+import { readDiscoverSearch } from "../model/discoverOrigin";
 import {
   placeDisplayName,
   placeTypeLabel,
   priceLevelMarks,
   priceLevelText,
 } from "../model/placePresentation";
+import { BackToResults } from "../ui/BackToResults";
+import { PlaceStateScreen } from "../ui/PlaceStateScreen";
 import { PlaceLocation } from "../ui/PlaceLocation";
 import { PlaceGallery } from "../ui/PlaceGallery";
 import { HoursTable } from "../ui/HoursTable";
@@ -32,6 +36,12 @@ export function PlaceDetailsPage({
   const { locale } = useLocale();
   const messages = getPlaceMessages(locale);
   const place = usePlace(httpClient, placeId);
+  const { state: locationState } = useLocation();
+  const backTo = {
+    pathname: "/places",
+    search: readDiscoverSearch(locationState),
+  };
+  const backState = { focusPlaceId: placeId };
   const headingRef = useRef<HTMLHeadingElement>(null);
   const aboutId = useId();
   const details = place.data;
@@ -58,12 +68,24 @@ export function PlaceDetailsPage({
       </div>
     );
   }
-  if (!details || !name) return null;
+  if (!details || !name) {
+    return (
+      <PlaceStateScreen
+        kind={describeDetailsFailure(place.error)}
+        messages={messages}
+        backTo={backTo}
+        backState={backState}
+        retrying={place.isFetching}
+        onRetry={() => void place.refetch()}
+      />
+    );
+  }
 
   const otherName = locale === "en" ? details.nameVi : details.nameEn;
 
   return (
     <article className="mx-auto w-full max-w-[94rem] flex-1 space-y-6 self-start">
+      <BackToResults to={backTo} state={backState} messages={messages} />
       <header className="space-y-2">
         <h1
           ref={headingRef}

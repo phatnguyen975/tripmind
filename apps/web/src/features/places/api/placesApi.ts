@@ -190,6 +190,12 @@ export const placesQueryKeys = {
 };
 
 /**
+ * How long a loaded page list outlives its page, so Back to results from a
+ * place restores it. Pages are never refetched, only dropped or restarted.
+ */
+const SEARCH_CACHE_MS = 10 * 60 * 1000;
+
+/**
  * Pages of search results for one keyword, filter set and language. A page
  * list is never refetched as a whole: its cursors are only valid while the
  * release of the first page stays active, so recovery starts a new list.
@@ -211,7 +217,7 @@ export function usePlaceSearch(
       }),
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     staleTime: Infinity,
-    gcTime: 0,
+    gcTime: SEARCH_CACHE_MS,
   });
 }
 
@@ -238,6 +244,19 @@ export type PlacesFailureKind = "stale" | "unavailable" | "error";
 export function describePlacesFailure(error: unknown): PlacesFailureKind {
   if (error instanceof PlacesApiError) {
     if (error.kind === "staleCursor") return "stale";
+    if (error.kind === "unavailable") return "unavailable";
+  }
+  return "error";
+}
+
+export type PlaceDetailsFailureKind = "notFound" | "unavailable" | "error";
+
+/** Which screen a failed place details request calls for. */
+export function describeDetailsFailure(
+  error: unknown,
+): PlaceDetailsFailureKind {
+  if (error instanceof PlacesApiError) {
+    if (error.kind === "notFound") return "notFound";
     if (error.kind === "unavailable") return "unavailable";
   }
   return "error";
