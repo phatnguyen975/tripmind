@@ -38,15 +38,18 @@ export function HoursTable({
               aria-current={row.isToday ? "date" : undefined}
               className={`border-b border-[var(--line)]/40 ${row.isToday ? "bg-[var(--soft)] font-semibold" : ""}`}
             >
-              <th scope="row" className="py-2 pe-3 text-start font-semibold">
+              <th
+                scope="row"
+                className="py-2 pe-3 text-start font-semibold [overflow-wrap:anywhere]"
+              >
                 {row.dayLabel}
               </th>
-              <td className="py-2">
+              <td className="py-2 [overflow-wrap:anywhere]">
                 <span className={row.closed ? "text-[var(--muted)]" : ""}>
                   {row.text}
                 </span>
                 {row.isToday ? (
-                  <span className="ms-2 text-sm text-[var(--route)]">
+                  <span className="block text-sm text-[var(--route)]">
                     {messages.today}
                   </span>
                 ) : null}

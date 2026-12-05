@@ -47,7 +47,7 @@ export function PricesSection({
                 className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-[var(--radius-control)] border border-[var(--line)]/40 p-3"
               >
                 <span className="font-semibold">{view.name}</span>
-                <span className="flex items-baseline gap-3">
+                <span className="flex flex-wrap items-baseline gap-x-3">
                   <span className="text-[var(--muted)]">{view.kindLabel}</span>
                   <strong>{view.priceText}</strong>
                 </span>

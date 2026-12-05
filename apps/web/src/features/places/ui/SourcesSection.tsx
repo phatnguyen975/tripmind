@@ -37,7 +37,11 @@ export function SourcesSection({
           const topics = sourceTopicLabels(source.covers, locale).join(", ");
           return (
             <li key={source.url} className="flex flex-wrap gap-x-3">
-              <a href={source.url} rel="noopener noreferrer">
+              <a
+                href={source.url}
+                rel="noopener noreferrer"
+                className="[overflow-wrap:anywhere]"
+              >
                 {sourceHostname(source.url)}
               </a>
               {topics ? (

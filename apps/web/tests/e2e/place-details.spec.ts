@@ -1,0 +1,486 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  expectNoOverflow,
+  expectNoSeriousViolations,
+  setPreferences,
+  type Locale,
+  type Theme,
+} from "./support/browserChecks.ts";
+import {
+  DETAILS,
+  installPlaceApi,
+  json,
+  PLACES,
+  problem,
+  searchReply,
+} from "./support/placeApi.ts";
+
+// These journeys run against contract-shaped details generated from the
+// FEAT-002 display fixtures and served in the browser. Media and map tiles are
+// served by the suite too, so nothing here calls the backend, the media
+// service or the tile service, and none of it establishes real integration.
+
+const summary = (id: string) => {
+  const place = PLACES.find((candidate) => candidate.id === id);
+  if (!place) throw new Error(`No summary for ${id}`);
+  return place;
+};
+const card = (page: Page, id: string) =>
+  page.locator(`a[href="/places/${id}"]`);
+const cards = (page: Page) => page.locator('a[href^="/places/"]');
+const text = (value: unknown) => String(value);
+/** The default image is bundled, so it is a data URI, never a media URL. */
+const DEFAULT_IMAGE = /^data:image\/svg\+xml.*TripMind/;
+
+const heading = (page: Page, name?: string | RegExp) =>
+  page.getByRole("heading", { level: 1, name });
+const gallery = (page: Page) =>
+  page.getByRole("region", { name: /^(Photos|Hình ảnh)$/ });
+const section = (page: Page, name: string) =>
+  page.getByRole("region", { name, exact: true });
+
+async function openDetails(
+  page: Page,
+  id: string,
+  { locale = "en" as Locale, theme = "light" as Theme } = {},
+) {
+  await setPreferences(page, locale, theme);
+  await page.goto(`/places/${id}`);
+}
+
+async function useApi(
+  page: Page,
+  options?: Parameters<typeof installPlaceApi>[1],
+) {
+  return installPlaceApi(page, options);
+}
+
+/** Waits until every image of a locator has finished loading successfully. */
+async function expectImagesLoaded(images: Locator) {
+  await expect
+    .poll(() =>
+      images.evaluateAll((elements) =>
+        elements.every(
+          (element) =>
+            (element as HTMLImageElement).complete &&
+            (element as HTMLImageElement).naturalWidth > 0,
+        ),
+      ),
+    )
+    .toBe(true);
+}
+
+test.describe("place facts", () => {
+  test("opens p002 from a Discover card without sign-in and shows its checked facts", async ({
+    page,
+  }) => {
+    const p002 = DETAILS.p002;
+    await setPreferences(page, "en", "light");
+    const api = await useApi(page);
+    api.onSearch(() => searchReply([summary("p002")], null));
+
+    await page.goto("/places");
+    await card(page, "p002").click();
+
+    await expect(page).toHaveURL(/\/places\/p002$/);
+    await expect(heading(page, text(p002.nameEn))).toBeFocused();
+    await expect(page.getByText(text(p002.nameVi))).toBeVisible();
+    await expect(page.getByText("Museums", { exact: true })).toBeVisible();
+    await expect(page.getByText("Quận 1", { exact: true })).toBeVisible();
+    await expect(page.getByText("Level 2 of 4")).toBeAttached();
+    await expect(page.getByText(text(p002.description))).toBeVisible();
+    await expect(page.getByText(text(p002.address))).toBeVisible();
+    await expect(
+      section(page, "Prices").getByText("₫60,000", { exact: true }).first(),
+    ).toBeVisible();
+
+    const hours = section(page, "Opening hours");
+    await expect(hours.getByRole("row", { name: /Monday/ })).toContainText(
+      "Closed",
+    );
+    await expect(hours.getByRole("row", { name: /Tuesday/ })).toContainText(
+      "08:00–11:30, 13:00–17:00",
+    );
+    await expect(
+      hours.getByText("Gaps between periods are breaks."),
+    ).toBeVisible();
+    await expect(hours.getByText(text(p002.openingHoursNote))).toBeVisible();
+
+    const sources = section(page, "Sources");
+    await expect(sources.getByRole("link")).toHaveCount(3);
+    await expect(sources.getByText("November 24, 2026")).toBeVisible();
+
+    expect(api.authorizationHeaders.every((value) => value === undefined)).toBe(
+      true,
+    );
+    expect(api.unservedExternalRequests).toEqual([]);
+  });
+
+  test("shows both attributed photos in order and the OpenStreetMap attribution on the map", async ({
+    page,
+  }) => {
+    const api = await useApi(page);
+    await openDetails(page, "p002");
+    await expect(heading(page)).toBeFocused();
+
+    const photos = gallery(page);
+    const figures = photos.getByRole("figure");
+    await expect(figures).toHaveCount(2);
+    await expect(figures.nth(0).locator("img")).toHaveAttribute(
+      "src",
+      /\/images\/p002\/1\.jpg$/,
+    );
+    await expect(figures.nth(1).locator("img")).toHaveAttribute(
+      "src",
+      /\/images\/p002\/2\.jpg$/,
+    );
+    await expect(figures.nth(0)).toContainText("Photo by Nguyễn Thanh Quang");
+    await expect(
+      figures.nth(0).getByRole("link", { name: "CC BY-SA 3.0" }),
+    ).toBeVisible();
+    await expect(figures.nth(1)).toContainText("Photo by Daderot");
+    await expect(
+      figures.nth(1).getByRole("link", { name: "CC0 1.0" }),
+    ).toBeVisible();
+    await expect(photos.getByRole("link", { name: "Source page" })).toHaveCount(
+      2,
+    );
+    await expectImagesLoaded(photos.locator("img"));
+
+    const map = page.getByRole("group", {
+      name: `Map of ${text(DETAILS.p002.nameEn)}`,
+    });
+    await expect(map).toBeVisible();
+    await expect(
+      map.locator(
+        '.leaflet-control-attribution a[href="https://www.openstreetmap.org/copyright"]',
+      ),
+    ).toBeVisible();
+    await expect(map.locator("img.leaflet-tile").first()).toBeVisible();
+    await expectImagesLoaded(map.locator("img.leaflet-tile"));
+    await expect(
+      page.getByRole("link", { name: /^Open in OpenStreetMap/ }),
+    ).toHaveAttribute("href", /mlat=10\.78484&mlon=106\.70759/);
+    expect(api.unservedExternalRequests).toEqual([]);
+  });
+
+  test("shows the Vietnamese name in English when a place has no English name", async ({
+    page,
+  }) => {
+    await useApi(page);
+    await openDetails(page, "p109");
+
+    await expect(heading(page, text(DETAILS.p109.nameVi))).toBeFocused();
+    await expect(page.getByText("Street food", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(text(DETAILS.p109.nameVi), { exact: true }),
+    ).toHaveCount(1);
+  });
+
+  test("marks a street-precision location as approximate and a poi location not", async ({
+    page,
+  }) => {
+    await useApi(page);
+
+    await openDetails(page, "p054");
+    await expect(heading(page)).toBeFocused();
+    await expect(page.locator("path.place-map-ring")).toHaveCount(1);
+    await expect(
+      page.getByText("Approximate location based on the street."),
+    ).toBeVisible();
+
+    await openDetails(page, "p900");
+    await expect(heading(page, "Sample Fine Arts Museum")).toBeFocused();
+    await expect(page.locator("path.place-map-ring")).toHaveCount(0);
+    await expect(
+      page.getByText("Approximate location based on the street."),
+    ).toHaveCount(0);
+  });
+
+  test("lists the priced options of the response and marks an unresolved one", async ({
+    page,
+  }) => {
+    await useApi(page);
+
+    await openDetails(page, "p900");
+    await expect(heading(page)).toBeFocused();
+    const options = page.getByRole("list", {
+      name: "Tickets, items and services",
+    });
+    await expect(options.getByRole("listitem")).toHaveCount(3);
+    const unresolved = options
+      .getByRole("listitem")
+      .filter({ hasText: "Phí chụp ảnh chuyên nghiệp" });
+    await expect(unresolved).toContainText("Not available for planning");
+    await expect(unresolved).toContainText("₫100,000");
+    await expect(
+      options
+        .getByRole("listitem")
+        .filter({ hasText: "Vé tham quan người lớn" }),
+    ).not.toContainText("Not available for planning");
+    await expect(page.getByText("Cà phê sữa đá")).toHaveCount(0);
+
+    await openDetails(page, "p901");
+    await expect(heading(page)).toBeFocused();
+    await expect(page.getByText("Cà phê sữa đá")).toBeVisible();
+    await expect(page.getByText("Free", { exact: true }).first()).toBeVisible();
+  });
+});
+
+test.describe("images", () => {
+  test("shows the default image without attribution on the card and on the details of p019", async ({
+    page,
+  }) => {
+    await setPreferences(page, "en", "light");
+    const api = await useApi(page);
+    api.onSearch(() => searchReply([summary("p019")], null));
+
+    await page.goto("/places");
+    await expect(card(page, "p019")).toBeVisible();
+    await expect(
+      page.locator("li", { has: card(page, "p019") }).locator("img"),
+    ).toHaveAttribute("src", DEFAULT_IMAGE);
+
+    await card(page, "p019").click();
+    await expect(heading(page)).toBeFocused();
+    const photos = gallery(page);
+    await expect(photos.locator("img")).toHaveAttribute("src", DEFAULT_IMAGE);
+    await expect(photos.getByText("No approved photo yet")).toBeVisible();
+    await expect(photos.getByText(/Photo by/)).toHaveCount(0);
+    await expect(photos.getByRole("link")).toHaveCount(0);
+  });
+
+  test("replaces a failed image with the default image and keeps the page usable", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(String(error)));
+    const requested: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/images/p002/1.jpg"))
+        requested.push(request.url());
+    });
+    await useApi(page, { failingImageUrls: ["/images/p002/1.jpg"] });
+
+    await openDetails(page, "p002");
+    await expect(heading(page)).toBeFocused();
+    const figures = gallery(page).getByRole("figure");
+
+    await expect(figures.nth(0).locator("img")).toHaveAttribute(
+      "src",
+      DEFAULT_IMAGE,
+    );
+    await expect(figures.nth(0)).toContainText("No approved photo yet");
+    await expect(figures.nth(0)).not.toContainText("Nguyễn Thanh Quang");
+    await expect(figures.nth(0).getByRole("link")).toHaveCount(0);
+    await expect(figures.nth(1).locator("img")).toHaveAttribute(
+      "src",
+      /\/images\/p002\/2\.jpg$/,
+    );
+    await expect(figures.nth(1)).toContainText("Photo by Daderot");
+
+    await expect(
+      section(page, "Opening hours").getByRole("row", { name: /Tuesday/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Tickets, items and services" }),
+    ).toBeVisible();
+    const zoomIn = page.getByRole("button", { name: "Zoom in" });
+    await zoomIn.click();
+    await expect(zoomIn).toBeEnabled();
+    await expect(
+      page.getByRole("link", { name: /^Open in OpenStreetMap/ }),
+    ).toBeEnabled();
+    expect(requested).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("states and return", () => {
+  test("shows Not Found for p999 with a link back to Discover", async ({
+    page,
+  }) => {
+    const api = await useApi(page);
+    await openDetails(page, "p999");
+
+    await expect(heading(page, "Place not found")).toBeFocused();
+    await expect(page).toHaveTitle("Place not found · TripMind");
+    const link = page.getByRole("link", { name: "Back to Discover" });
+    await expect(link).toHaveAttribute("href", "/places");
+    expect(new Set(api.detailRequests)).toEqual(new Set(["/places/p999"]));
+
+    await link.click();
+    await expect(page).toHaveURL(/\/places$/);
+    await expect(heading(page, "Discover places")).toBeFocused();
+  });
+
+  test("requests an ID containing a slash encoded and shows Not Found", async ({
+    page,
+  }) => {
+    const api = await useApi(page);
+    await openDetails(page, "a%2Fb");
+
+    await expect(heading(page, "Place not found")).toBeFocused();
+    expect(new Set(api.detailRequests)).toEqual(new Set(["/places/a%2Fb"]));
+  });
+
+  for (const [status, slug, title] of [
+    [503, "places-unavailable", "Places are temporarily unavailable"],
+    [500, "internal-error", "Place could not be loaded"],
+  ] as const) {
+    test(`recovers from a ${status} with Try again`, async ({ page }) => {
+      const api = await useApi(page);
+      let failing = true;
+      api.onDetails((id) =>
+        failing ? problem(status, slug) : json(DETAILS[id]),
+      );
+      await openDetails(page, "p002");
+
+      await expect(heading(page, title)).toBeFocused();
+      await expect(
+        page.getByRole("heading", { name: "Place not found" }),
+      ).toHaveCount(0);
+      failing = false;
+      await page.getByRole("button", { name: "Try again" }).click();
+
+      await expect(heading(page, text(DETAILS.p002.nameEn))).toBeFocused();
+      expect(api.detailRequests.length).toBeGreaterThanOrEqual(2);
+    });
+  }
+
+  test("returns to the same results without a new search and focuses the opened card", async ({
+    page,
+  }) => {
+    await setPreferences(page, "en", "light");
+    const api = await useApi(page);
+    api.onDetails((id) => {
+      const place = summary(id);
+      return json({
+        ...DETAILS.p002,
+        id,
+        nameVi: place.nameVi,
+        nameEn: place.nameEn,
+      });
+    });
+
+    await page.goto("/places?q=bao&district=Qu%E1%BA%ADn+1");
+    await expect(heading(page, "Discover places")).toBeFocused();
+    await expect(cards(page)).toHaveCount(20);
+    await page.getByRole("button", { name: "Show more" }).click();
+    await expect(cards(page)).toHaveCount(40);
+    await page.getByRole("button", { name: "Show more" }).click();
+    await expect(cards(page)).toHaveCount(60);
+    // The development server repeats a first request under React StrictMode,
+    // so the suite compares counts before and after instead of fixing a number.
+    const searchesBeforeOpening = api.searches.length;
+
+    const opened = cards(page).nth(44);
+    const href = await opened.getAttribute("href");
+    const id = text(href).split("/").pop()!;
+    await opened.click();
+    await expect(
+      heading(page, text(summary(id).nameEn ?? summary(id).nameVi)),
+    ).toBeFocused();
+    await page.getByRole("link", { name: "Back to results" }).click();
+
+    await expect(page).toHaveURL(/\/places\?q=bao&district=Qu%E1%BA%ADn\+1$/);
+    await expect(cards(page)).toHaveCount(60);
+    await expect(card(page, id)).toBeFocused();
+    expect(api.searches).toHaveLength(searchesBeforeOpening);
+  });
+
+  test("sends Back to results to /places when the place is opened directly", async ({
+    page,
+  }) => {
+    await useApi(page);
+    await openDetails(page, "p002");
+    await expect(heading(page)).toBeFocused();
+
+    await page.getByRole("link", { name: "Back to results" }).click();
+
+    await expect(page).toHaveURL(/\/places$/);
+    await expect(heading(page, "Discover places")).toBeFocused();
+  });
+});
+
+const SCREENS = [
+  { name: "p002", id: "p002" },
+  { name: "p054", id: "p054" },
+  { name: "p900", id: "p900" },
+  { name: "p019", id: "p019" },
+  { name: "Not Found", id: "p999" },
+  { name: "the unavailable notice", id: "p002", unavailable: true },
+] as const;
+
+async function openScreen(
+  page: Page,
+  screen: (typeof SCREENS)[number],
+  preferences?: { locale?: Locale; theme?: Theme },
+) {
+  const api = await useApi(page);
+  if ("unavailable" in screen) {
+    api.onDetails(() => problem(503, "places-unavailable"));
+  }
+  await openDetails(page, screen.id, preferences);
+  await expect(heading(page)).toBeFocused();
+  // Photos and tiles have loaded, so the checks see the finished page.
+  const images = page.locator("main img");
+  if ((await images.count()) > 0) await expectImagesLoaded(images);
+}
+
+for (const screen of SCREENS) {
+  for (const locale of ["vi", "en"] as const) {
+    for (const theme of ["light", "dark"] as const) {
+      test(`passes axe on ${screen.name} in ${locale} with the ${theme} theme`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await openScreen(page, screen, { locale, theme });
+
+        await expectNoSeriousViolations(page);
+      });
+    }
+  }
+
+  test(`has no horizontal overflow on ${screen.name} at the Test Strategy widths`, async ({
+    page,
+  }) => {
+    await openScreen(page, screen);
+
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectNoOverflow(page);
+    }
+  });
+
+  test(`has no horizontal overflow on ${screen.name} at 320 px with text enlarged to 200%`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await openScreen(page, screen);
+    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+
+    await expectNoOverflow(page);
+  });
+}
+
+test("stacks the side column after the main column below 900 px", async ({
+  page,
+}) => {
+  await useApi(page);
+  await openDetails(page, "p002");
+  await expect(heading(page)).toBeFocused();
+  const main = gallery(page);
+  const side = page.locator("main aside");
+
+  await page.setViewportSize({ width: 899, height: 900 });
+  const mainBelow = (await main.boundingBox())!;
+  const sideBelow = (await side.boundingBox())!;
+  expect(sideBelow.y).toBeGreaterThanOrEqual(mainBelow.y + mainBelow.height);
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  const mainBeside = (await main.boundingBox())!;
+  const sideBeside = (await side.boundingBox())!;
+  expect(sideBeside.x).toBeGreaterThanOrEqual(mainBeside.x + mainBeside.width);
+  expect(sideBeside.y).toBeLessThan(mainBeside.y + mainBeside.height);
+});

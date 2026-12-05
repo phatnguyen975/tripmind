@@ -90,7 +90,7 @@ export function PlaceDetailsPage({
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="text-[length:var(--font-title)] leading-tight font-bold tracking-tight"
+          className="text-[length:var(--font-title)] leading-tight font-bold tracking-tight break-words"
         >
           {name}
         </h1>

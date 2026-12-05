@@ -59,7 +59,7 @@ export function PlaceStateScreen({
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="text-[length:var(--font-title)] leading-tight font-bold tracking-tight"
+        className="text-[length:var(--font-title)] leading-tight font-bold tracking-tight break-words"
       >
         {title}
       </h1>
