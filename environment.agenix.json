@@ -256,6 +256,18 @@
       "permission-ids": ["local-repository", "github-actions-read"]
     },
     {
+      "id": "e2e-journey-tests",
+      "operation": "Start disposable PostgreSQL 18, the Go API, SMTP capture, Google JWKS stub, and Vite on port 4173, then run the Chromium journeys project.",
+      "unit-id": "web-client",
+      "argv": ["npm", "run", "e2e:journeys"],
+      "cwd": "apps/web",
+      "target": "Local Chromium",
+      "mode": "Isolated full-stack journey harness",
+      "check-level": "User Journeys",
+      "service-ids": ["postgres-test", "http-test"],
+      "permission-ids": ["local-repository", "github-actions-read"]
+    },
+    {
       "id": "backend-server",
       "operation": "Start the HTTP process. The default port is 8080.",
       "unit-id": "backend-api",
@@ -795,6 +807,7 @@
         "web-build",
         "e2e-local-install",
         "e2e-tests",
+        "e2e-journey-tests",
         "backend-server",
         "backend-format-check",
         "backend-import-format-check",
@@ -851,6 +864,7 @@
         "web-build",
         "e2e-browser-install",
         "e2e-tests",
+        "e2e-journey-tests",
         "backend-ci-live-contracts",
         "backend-format-check",
         "backend-import-format-check",

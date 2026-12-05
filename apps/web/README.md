@@ -35,9 +35,10 @@ Use `@/` for imports rooted in `src/`. Vite and Vitest read the alias from `tsco
 ```sh
 npm run e2e:install
 npm run e2e:test
+npm run e2e:journeys
 ```
 
-Playwright starts a local Vite server at `http://127.0.0.1:4173`. The Chromium suite in `tests/e2e/` uses axe for automated accessibility checks. Application CI runs this suite on affected web changes.
+Playwright starts a local Vite server at `http://127.0.0.1:4173`. `npm run e2e:test` runs the `chromium` project (mocked browser suite in `tests/e2e/`, ignoring `tests/e2e/journeys/`) with axe for automated accessibility checks. `npm run e2e:journeys` requires Docker and Go: it starts a disposable PostgreSQL 18 container, the real Go API on loopback, an in-memory SMTP capture, and a controlled Google JWKS endpoint via `apps/backend/cmd/journeyharness`, runs the `journeys` Playwright project, captures backend logs under `test-results/journeys/`, and removes every resource on exit. Add new full-stack journey specs under `tests/e2e/journeys/` using the helpers in `tests/e2e/journeys/support/journeyHarness.ts`.
 
 For interactive browsing, run `npm run browser:install` and see `npm run browser -- --help` for Playwright CLI commands.
 
