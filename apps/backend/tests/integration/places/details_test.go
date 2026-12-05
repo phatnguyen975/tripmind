@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,14 +35,20 @@ type placeFacts struct {
 		Longitude float64 `json:"longitude"`
 		Precision string  `json:"precision"`
 	} `json:"location"`
-	OpeningHoursNote    *string `json:"openingHoursNote"`
-	ListedVisitPriceVnd int64   `json:"listedVisitPriceVnd"`
-	PriceLevel          int     `json:"priceLevel"`
+	WeeklyHours         map[string][]hoursPeriod `json:"weeklyHours"`
+	OpeningHoursNote    *string                  `json:"openingHoursNote"`
+	ListedVisitPriceVnd int64                    `json:"listedVisitPriceVnd"`
+	PriceLevel          int                      `json:"priceLevel"`
 	Sources             []struct {
 		URL    string   `json:"url"`
 		Covers []string `json:"covers"`
 	} `json:"sources"`
 	CheckedOn string `json:"checkedOn"`
+}
+
+type hoursPeriod struct {
+	Opens  string `json:"opens"`
+	Closes string `json:"closes"`
 }
 
 // getPlace requests the details of one place. The path is used as written,
@@ -240,5 +247,126 @@ func TestDetailsIgnoreCredentials(t *testing.T) {
 		if missing.Code != http.StatusNotFound {
 			t.Fatalf("Authorization %q changed a missing place to %d", credential, missing.Code)
 		}
+	}
+}
+
+// expectedWeek is the contract's weekly hours of a release place: every
+// weekday present, each period only on the weekday it starts, ordered by
+// opening time.
+func expectedWeek(place dataimport.Place) map[string][]hoursPeriod {
+	week := map[string][]hoursPeriod{}
+	for _, day := range weekdayNames {
+		periods := []hoursPeriod{}
+		for _, period := range place.Hours[day] {
+			periods = append(periods, hoursPeriod{Opens: period[0], Closes: period[1]})
+		}
+		slices.SortFunc(periods, func(a, b hoursPeriod) int { return strings.Compare(a.Opens, b.Opens) })
+		week[day] = periods
+	}
+	return week
+}
+
+func placeNamed(t *testing.T, base dataimport.Checked, id string) dataimport.Place {
+	t.Helper()
+	for _, place := range base.Places {
+		if place.ID == id {
+			return place
+		}
+	}
+	t.Fatalf("hcm-r1 has no place %s", id)
+	return dataimport.Place{}
+}
+
+// TestDetailsListWeeklyHoursOnTheStartingWeekday covers T03.2-A and T03.2-B.
+func TestDetailsListWeeklyHoursOnTheStartingWeekday(t *testing.T) {
+	store := newPlacesStore(t)
+	base := store.seedHcmR1()
+
+	for _, place := range base.Places {
+		got := store.facts(place.ID).WeeklyHours
+		if len(got) != 7 {
+			t.Fatalf("%s has %d weekday keys, want seven: %v", place.ID, len(got), got)
+		}
+		if want := expectedWeek(place); !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s weekly hours differ from the release:\n got %v\nwant %v", place.ID, got, want)
+		}
+	}
+
+	p002 := store.facts("p002").WeeklyHours
+	if want := []hoursPeriod{{"08:00", "11:30"}, {"13:00", "17:00"}}; !reflect.DeepEqual(p002["tue"], want) {
+		t.Fatalf("p002 Tuesday = %v, want %v", p002["tue"], want)
+	}
+	if len(p002["mon"]) != 0 || p002["mon"] == nil {
+		t.Fatalf("p002 Monday = %#v, want an empty list", p002["mon"])
+	}
+
+	p144 := store.facts("p144").WeeklyHours
+	if !slices.Contains(p144["sun"], hoursPeriod{"19:00", "26:00"}) {
+		t.Fatalf("p144 Sunday = %v, want 19:00-26:00 kept on Sunday", p144["sun"])
+	}
+	// Monday lists only what starts on Monday, never Sunday's overnight tail.
+	if want := expectedWeek(placeNamed(t, base, "p144"))["mon"]; !reflect.DeepEqual(p144["mon"], want) {
+		t.Fatalf("p144 Monday = %v, want %v", p144["mon"], want)
+	}
+}
+
+// TestDetailsOrderPeriodsByOpeningTimeWhateverTheStorageOrder covers T03.2-C.
+func TestDetailsOrderPeriodsByOpeningTimeWhateverTheStorageOrder(t *testing.T) {
+	store := newPlacesStore(t)
+	store.seedHcmR1()
+	// Rewrite p002's periods, inserting later periods first: Monday gets a
+	// period closing exactly at 24:00 and an early one (05:07 checks
+	// padding), Thursday one that closes at 48:00 and two others.
+	if _, err := store.conn.Exec(store.ctx, `
+		DELETE FROM place_opening_periods WHERE place_id = 'p002' AND release_id = (SELECT id FROM checked_releases WHERE is_active);
+		INSERT INTO place_opening_periods (release_id, place_id, weekday, opens_at_minute, closes_at_minute)
+		SELECT id, 'p002', v.weekday, v.opens, v.closes FROM checked_releases,
+			(VALUES (4, 1080, 1440), (1, 1080, 1440), (4, 0, 2880), (1, 307, 540), (4, 600, 700)) AS v(weekday, opens, closes)
+		WHERE is_active`); err != nil {
+		t.Fatal(err)
+	}
+
+	got := store.facts("p002").WeeklyHours
+	if want := []hoursPeriod{{"05:07", "09:00"}, {"18:00", "24:00"}}; !reflect.DeepEqual(got["mon"], want) {
+		t.Fatalf("Monday = %v, want %v", got["mon"], want)
+	}
+	if want := []hoursPeriod{{"00:00", "48:00"}, {"10:00", "11:40"}, {"18:00", "24:00"}}; !reflect.DeepEqual(got["thu"], want) {
+		t.Fatalf("Thursday = %v, want %v", got["thu"], want)
+	}
+	for _, day := range []string{"tue", "wed", "fri", "sat", "sun"} {
+		if got[day] == nil || len(got[day]) != 0 {
+			t.Fatalf("%s = %#v, want an empty list", day, got[day])
+		}
+	}
+}
+
+// withChangedHours is hcm-r1 as hcm-r2 where p002 opens on Tuesday only from
+// 09:00 to 10:00.
+func withChangedHours(t *testing.T, base dataimport.Checked) dataimport.Checked {
+	t.Helper()
+	release := cloneRelease(t, base)
+	release.Version = secondRelease
+	release.Prices.Version, release.Holidays.Version = secondRelease, secondRelease
+	for i := range release.Places {
+		if release.Places[i].ID == "p002" {
+			release.Places[i].Hours["tue"] = [][]string{{"09:00", "10:00"}}
+		}
+	}
+	return release
+}
+
+// TestDetailsReadPeriodsOnlyFromTheActiveRelease covers T03.2-D.
+func TestDetailsReadPeriodsOnlyFromTheActiveRelease(t *testing.T) {
+	store := newPlacesStore(t)
+	base := store.seedHcmR1()
+	store.publishRelease(withChangedHours(t, base))
+	store.activate(releaseVersion1)
+
+	if got, want := store.facts("p002").WeeklyHours["tue"], []hoursPeriod{{"08:00", "11:30"}, {"13:00", "17:00"}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("p002 Tuesday while hcm-r2 is inactive = %v, want %v", got, want)
+	}
+	store.activate(secondRelease)
+	if got, want := store.facts("p002").WeeklyHours["tue"], []hoursPeriod{{"09:00", "10:00"}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("p002 Tuesday once hcm-r2 is active = %v, want %v", got, want)
 	}
 }

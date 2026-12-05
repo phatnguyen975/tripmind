@@ -71,3 +71,42 @@ func (q *Queries) FindPlaceFacts(ctx context.Context, arg FindPlaceFactsParams) 
 	)
 	return i, err
 }
+
+const listPlaceOpeningPeriods = `-- name: ListPlaceOpeningPeriods :many
+SELECT weekday, opens_at_minute, closes_at_minute
+FROM place_opening_periods
+WHERE release_id = $1 AND place_id = $2::text
+`
+
+type ListPlaceOpeningPeriodsParams struct {
+	ReleaseID pgtype.UUID
+	PlaceID   string
+}
+
+type ListPlaceOpeningPeriodsRow struct {
+	Weekday        int16
+	OpensAtMinute  int16
+	ClosesAtMinute int16
+}
+
+// Regular opening periods of one place of one release. The caller groups and
+// orders them; both keys come from the caller.
+func (q *Queries) ListPlaceOpeningPeriods(ctx context.Context, arg ListPlaceOpeningPeriodsParams) ([]ListPlaceOpeningPeriodsRow, error) {
+	rows, err := q.db.Query(ctx, listPlaceOpeningPeriods, arg.ReleaseID, arg.PlaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPlaceOpeningPeriodsRow
+	for rows.Next() {
+		var i ListPlaceOpeningPeriodsRow
+		if err := rows.Scan(&i.Weekday, &i.OpensAtMinute, &i.ClosesAtMinute); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

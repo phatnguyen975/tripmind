@@ -15,6 +15,15 @@ type detailsStore struct {
 	found      map[string]PlaceDetails // by place ID
 	readErr    error
 	reads      []string // "releaseID/placeID" of each PlaceFacts call
+
+	periods     []OpeningPeriod
+	periodsErr  error
+	periodReads []string // "releaseID/placeID" of each OpeningPeriods call
+}
+
+func (s *detailsStore) OpeningPeriods(_ context.Context, releaseID, placeID string) ([]OpeningPeriod, error) {
+	s.periodReads = append(s.periodReads, releaseID+"/"+placeID)
+	return s.periods, s.periodsErr
 }
 
 func (s *detailsStore) ActiveRelease(context.Context) (Release, error) {
@@ -91,8 +100,8 @@ func TestDetailsReadTreatsAnUnstorableIdentifierAsNotFound(t *testing.T) {
 			if !errors.Is(err, ErrPlaceNotFound) {
 				t.Fatalf("Read(%q) error = %v, want ErrPlaceNotFound", id, err)
 			}
-			if len(store.reads) != 0 {
-				t.Fatalf("Read(%q) reached storage with %v", id, store.reads)
+			if len(store.reads) != 0 || len(store.periodReads) != 0 {
+				t.Fatalf("Read(%q) reached storage with %v and %v", id, store.reads, store.periodReads)
 			}
 		})
 	}
@@ -147,5 +156,73 @@ func TestDetailsReadReportsAStorageFailureWithoutMakingItNotFound(t *testing.T) 
 
 	if !errors.Is(err, boom) || errors.Is(err, ErrPlaceNotFound) || errors.Is(err, ErrUnavailable) {
 		t.Fatalf("error = %v, want the storage failure wrapped", err)
+	}
+}
+
+func TestDetailsReadGroupsPeriodsByTheirStartingWeekdayInOpeningOrder(t *testing.T) {
+	store := activeStore(samplePlace("p900"))
+	// Stored in no useful order: later periods first, Sunday before Monday.
+	store.periods = []OpeningPeriod{
+		{Weekday: 2, OpensAt: 13 * 60, ClosesAt: 17 * 60},
+		{Weekday: 7, OpensAt: 19 * 60, ClosesAt: 26 * 60},
+		{Weekday: 2, OpensAt: 8 * 60, ClosesAt: 11*60 + 30},
+		{Weekday: 4, OpensAt: 18 * 60, ClosesAt: 1440},
+		{Weekday: 4, OpensAt: 0, ClosesAt: 2880},
+		{Weekday: 1, OpensAt: 6 * 60, ClosesAt: 9 * 60},
+	}
+
+	got, err := DetailsReader{Store: store}.Read(context.Background(), "p900")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := [weekdayCount][]Period{
+		{{OpensAt: 6 * 60, ClosesAt: 9 * 60}},                                            // Monday
+		{{OpensAt: 8 * 60, ClosesAt: 11*60 + 30}, {OpensAt: 13 * 60, ClosesAt: 17 * 60}}, // Tuesday
+		nil, // Wednesday: nothing starts here
+		{{OpensAt: 0, ClosesAt: 2880}, {OpensAt: 18 * 60, ClosesAt: 1440}}, // Thursday
+		nil, nil,
+		{{OpensAt: 19 * 60, ClosesAt: 26 * 60}}, // Sunday stays on Sunday
+	}
+	if !reflect.DeepEqual(got.WeeklyHours, want) {
+		t.Fatalf("WeeklyHours = %v\nwant %v", got.WeeklyHours, want)
+	}
+	if !reflect.DeepEqual(store.periodReads, []string{"release-1/p900"}) {
+		t.Fatalf("period reads = %v, want one read scoped by the resolved release and the place", store.periodReads)
+	}
+}
+
+func TestDetailsReadReportsAPlaceWithoutPeriodsAsClosedEveryDay(t *testing.T) {
+	got, err := DetailsReader{Store: activeStore(samplePlace("p900"))}.Read(context.Background(), "p900")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for day, periods := range got.WeeklyHours {
+		if len(periods) != 0 {
+			t.Fatalf("weekday %d lists %v, want none", day+1, periods)
+		}
+	}
+}
+
+func TestDetailsReadFailsOnAStoredWeekdayOutsideTheWeek(t *testing.T) {
+	store := activeStore(samplePlace("p900"))
+	store.periods = []OpeningPeriod{{Weekday: 0, OpensAt: 0, ClosesAt: 60}, {Weekday: 8, OpensAt: 0, ClosesAt: 60}}
+
+	_, err := DetailsReader{Store: store}.Read(context.Background(), "p900")
+
+	if err == nil || errors.Is(err, ErrPlaceNotFound) {
+		t.Fatalf("error = %v, want a failure for a stored weekday outside 1 to 7", err)
+	}
+}
+
+func TestDetailsReadReportsAPeriodReadFailure(t *testing.T) {
+	boom := errors.New("connection reset")
+	store := activeStore(samplePlace("p900"))
+	store.periodsErr = boom
+
+	_, err := DetailsReader{Store: store}.Read(context.Background(), "p900")
+
+	if !errors.Is(err, boom) {
+		t.Fatalf("error = %v, want the period read failure wrapped", err)
 	}
 }

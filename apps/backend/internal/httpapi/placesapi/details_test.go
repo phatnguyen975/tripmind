@@ -50,7 +50,11 @@ func sampleDetails() places.PlaceDetails {
 		ID:      "p900", NameVI: "Bảo tàng Mỹ thuật Mẫu", NameEN: &english,
 		Type: places.PlaceType{Code: "museum", LabelVI: "Bảo tàng"}, District: "Quận 1",
 		Address: "1 Đường Mẫu, phường Bến Thành, Quận 1, TP.HCM", Description: "Bảo tàng mỹ thuật mẫu dùng cho ví dụ hợp đồng.",
-		Location:         places.Location{Latitude: 10.77, Longitude: 106.7, Precision: "poi"},
+		Location: places.Location{Latitude: 10.77, Longitude: 106.7, Precision: "poi"},
+		WeeklyHours: [7][]places.Period{
+			1: {{OpensAt: 8*60 + 5, ClosesAt: 11*60 + 30}, {OpensAt: 13 * 60, ClosesAt: 24 * 60}},
+			6: {{OpensAt: 19 * 60, ClosesAt: 26 * 60}, {OpensAt: 0, ClosesAt: 48 * 60}},
+		},
 		OpeningHoursNote: &note, ListedVisitPriceVND: 60000, PriceLevel: 2,
 		Sources:   []places.Source{{URL: "https://example.org/sample-fine-arts-museum", Covers: []string{"address", "hours", "menu"}}},
 		CheckedOn: "2026-11-24",
@@ -75,7 +79,13 @@ func TestDetailsReturnsTheCheckedFactsInTheDocumentedShape(t *testing.T) {
 		"nameVi": "Bảo tàng Mỹ thuật Mẫu", "nameEn": "Sample Fine Arts Museum",
 		"type": map[string]any{"code": "museum", "labelVi": "Bảo tàng"}, "district": "Quận 1",
 		"address": "1 Đường Mẫu, phường Bến Thành, Quận 1, TP.HCM", "description": "Bảo tàng mỹ thuật mẫu dùng cho ví dụ hợp đồng.",
-		"location":         map[string]any{"latitude": 10.77, "longitude": 106.7, "precision": "poi"},
+		"location": map[string]any{"latitude": 10.77, "longitude": 106.7, "precision": "poi"},
+		"weeklyHours": map[string]any{
+			"mon": []any{},
+			"tue": []any{map[string]any{"opens": "08:05", "closes": "11:30"}, map[string]any{"opens": "13:00", "closes": "24:00"}},
+			"wed": []any{}, "thu": []any{}, "fri": []any{}, "sat": []any{},
+			"sun": []any{map[string]any{"opens": "19:00", "closes": "26:00"}, map[string]any{"opens": "00:00", "closes": "48:00"}},
+		},
 		"openingHoursNote": "Quầy vé đóng lúc 16:30.", "listedVisitPriceVnd": 60000.0, "priceLevel": 2.0,
 		"sources":   []any{map[string]any{"url": "https://example.org/sample-fine-arts-museum", "covers": []any{"address", "hours", "menu"}}},
 		"checkedOn": "2026-11-24",
@@ -201,5 +211,29 @@ func TestDetailsDoesNotShadowSearch(t *testing.T) {
 
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"items"`) {
 		t.Fatalf("GET /places = %d %s, want the search page", response.Code, response.Body.String())
+	}
+}
+
+// Every weekday is present, and a place with no periods is closed all week:
+// each day is an empty list, never null or absent.
+func TestDetailsWritesEveryWeekdayEvenWhenThePlaceNeverOpens(t *testing.T) {
+	details := sampleDetails()
+	details.WeeklyHours = [7][]places.Period{}
+
+	response := getPlace(newDetailsRouter(&detailsStub{details: details}), "/places/p900", nil)
+
+	var body struct {
+		WeeklyHours map[string]json.RawMessage `json:"weeklyHours"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.WeeklyHours) != 7 {
+		t.Fatalf("weeklyHours = %v, want seven weekdays", body.WeeklyHours)
+	}
+	for _, day := range []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"} {
+		if string(body.WeeklyHours[day]) != "[]" {
+			t.Fatalf("%s = %s, want []", day, body.WeeklyHours[day])
+		}
 	}
 }

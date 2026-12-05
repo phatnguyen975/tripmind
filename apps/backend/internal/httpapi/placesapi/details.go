@@ -3,6 +3,7 @@ package placesapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -21,26 +22,42 @@ type locationBody struct {
 	Precision string  `json:"precision"`
 }
 
+type periodBody struct {
+	Opens  string `json:"opens"`
+	Closes string `json:"closes"`
+}
+
+type weeklyHoursBody struct {
+	Mon []periodBody `json:"mon"`
+	Tue []periodBody `json:"tue"`
+	Wed []periodBody `json:"wed"`
+	Thu []periodBody `json:"thu"`
+	Fri []periodBody `json:"fri"`
+	Sat []periodBody `json:"sat"`
+	Sun []periodBody `json:"sun"`
+}
+
 type sourceBody struct {
 	URL    string   `json:"url"`
 	Covers []string `json:"covers"`
 }
 
 type detailsBody struct {
-	Release             releaseBody   `json:"release"`
-	ID                  string        `json:"id"`
-	NameVI              string        `json:"nameVi"`
-	NameEN              *string       `json:"nameEn"`
-	Type                placeTypeBody `json:"type"`
-	District            string        `json:"district"`
-	Address             string        `json:"address"`
-	Description         string        `json:"description"`
-	Location            locationBody  `json:"location"`
-	OpeningHoursNote    *string       `json:"openingHoursNote"`
-	ListedVisitPriceVND int64         `json:"listedVisitPriceVnd"`
-	PriceLevel          int           `json:"priceLevel"`
-	Sources             []sourceBody  `json:"sources"`
-	CheckedOn           string        `json:"checkedOn"`
+	Release             releaseBody     `json:"release"`
+	ID                  string          `json:"id"`
+	NameVI              string          `json:"nameVi"`
+	NameEN              *string         `json:"nameEn"`
+	Type                placeTypeBody   `json:"type"`
+	District            string          `json:"district"`
+	Address             string          `json:"address"`
+	Description         string          `json:"description"`
+	Location            locationBody    `json:"location"`
+	WeeklyHours         weeklyHoursBody `json:"weeklyHours"`
+	OpeningHoursNote    *string         `json:"openingHoursNote"`
+	ListedVisitPriceVND int64           `json:"listedVisitPriceVnd"`
+	PriceLevel          int             `json:"priceLevel"`
+	Sources             []sourceBody    `json:"sources"`
+	CheckedOn           string          `json:"checkedOn"`
 }
 
 // registerDetails serves GET /places/{placeId}. Like every places route it
@@ -67,6 +84,7 @@ func detailsResponse(details places.PlaceDetails) detailsBody {
 		Location: locationBody{
 			Latitude: details.Location.Latitude, Longitude: details.Location.Longitude, Precision: details.Location.Precision,
 		},
+		WeeklyHours:      weeklyHoursResponse(details.WeeklyHours),
 		OpeningHoursNote: details.OpeningHoursNote, ListedVisitPriceVND: details.ListedVisitPriceVND, PriceLevel: details.PriceLevel,
 		Sources: make([]sourceBody, 0, len(details.Sources)), CheckedOn: details.CheckedOn,
 	}
@@ -75,6 +93,24 @@ func detailsResponse(details places.PlaceDetails) detailsBody {
 	}
 	return body
 }
+
+// weeklyHoursResponse writes every weekday as a list, empty when closed. An
+// overnight period keeps its closing time after 24:00.
+func weeklyHoursResponse(week [7][]places.Period) weeklyHoursBody {
+	day := func(periods []places.Period) []periodBody {
+		out := make([]periodBody, 0, len(periods))
+		for _, period := range periods {
+			out = append(out, periodBody{Opens: clock(period.OpensAt), Closes: clock(period.ClosesAt)})
+		}
+		return out
+	}
+	return weeklyHoursBody{
+		Mon: day(week[0]), Tue: day(week[1]), Wed: day(week[2]), Thu: day(week[3]), Fri: day(week[4]), Sat: day(week[5]), Sun: day(week[6]),
+	}
+}
+
+// clock formats minutes after midnight as zero-padded HH:MM; hours can pass 24.
+func clock(minute int) string { return fmt.Sprintf("%02d:%02d", minute/60, minute%60) }
 
 // writeDetailsError maps a details error to its documented problem response.
 func writeDetailsError(c *gin.Context, err error) {

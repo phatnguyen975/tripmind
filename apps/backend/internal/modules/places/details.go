@@ -1,9 +1,11 @@
 package places
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -30,6 +32,23 @@ type Source struct {
 	Covers []string
 }
 
+// weekdayCount is the number of weekdays. WeeklyHours is indexed from zero,
+// so Monday is index 0 and Sunday index 6.
+const weekdayCount = 7
+
+// OpeningPeriod is one regular opening period. It belongs to the weekday it
+// starts on, numbered from Monday (1) to Sunday (7); ClosesAt can pass 1440
+// (24:00) for an overnight period.
+type OpeningPeriod struct {
+	Weekday           int
+	OpensAt, ClosesAt int // minutes after midnight of Weekday
+}
+
+// Period is an opening period within one weekday's list.
+type Period struct {
+	OpensAt, ClosesAt int // minutes after midnight; ClosesAt can pass 1440
+}
+
 // PlaceDetails is the checked facts of one place in one release.
 type PlaceDetails struct {
 	Release             Release
@@ -40,6 +59,7 @@ type PlaceDetails struct {
 	Address             string
 	Description         string
 	Location            Location
+	WeeklyHours         [weekdayCount][]Period // Monday first; an empty day is closed
 	OpeningHoursNote    *string
 	ListedVisitPriceVND int64
 	PriceLevel          int
@@ -54,6 +74,9 @@ type DetailsStore interface {
 	// ErrPlaceNotFound when the release holds no such place. The Release field
 	// of the result is not filled.
 	PlaceFacts(ctx context.Context, releaseID, placeID string) (PlaceDetails, error)
+	// OpeningPeriods returns every regular opening period of the place in the
+	// release, in no particular order.
+	OpeningPeriods(ctx context.Context, releaseID, placeID string) ([]OpeningPeriod, error)
 }
 
 // DetailsReader serves public place details.
@@ -80,8 +103,34 @@ func (r DetailsReader) Read(ctx context.Context, placeID string) (PlaceDetails, 
 		}
 		return PlaceDetails{}, fmt.Errorf("read place %q of release %s: %w", placeID, release.Version, err)
 	}
+	periods, err := r.Store.OpeningPeriods(ctx, release.ID, placeID)
+	if err != nil {
+		return PlaceDetails{}, fmt.Errorf("read opening periods of place %q of release %s: %w", placeID, release.Version, err)
+	}
 	details.Release = release
+	details.WeeklyHours, err = weeklyHours(periods)
+	if err != nil {
+		return PlaceDetails{}, fmt.Errorf("place %q of release %s: %w", placeID, release.Version, err)
+	}
 	return details, nil
+}
+
+// weeklyHours lists each period only on the weekday where it starts, ordered
+// by opening time. An overnight period keeps its closing time after 24:00
+// and is not repeated on the next weekday.
+func weeklyHours(periods []OpeningPeriod) ([weekdayCount][]Period, error) {
+	var week [weekdayCount][]Period
+	for _, period := range periods {
+		if period.Weekday < 1 || period.Weekday > weekdayCount {
+			return week, fmt.Errorf("opening period on weekday %d", period.Weekday)
+		}
+		day := period.Weekday - 1
+		week[day] = append(week[day], Period{OpensAt: period.OpensAt, ClosesAt: period.ClosesAt})
+	}
+	for _, day := range week {
+		slices.SortFunc(day, func(a, b Period) int { return cmp.Compare(a.OpensAt, b.OpensAt) })
+	}
+	return week, nil
 }
 
 // storablePlaceID reports whether a place identifier could exist. PostgreSQL

@@ -9,3 +9,10 @@ SELECT cp.place_id AS id, cp.name_vi, cp.name AS name_en,
     cp.sources, cp.checked_at
 FROM checked_places cp
 WHERE cp.release_id = sqlc.arg(release_id) AND cp.place_id = sqlc.arg(place_id)::text;
+
+-- name: ListPlaceOpeningPeriods :many
+-- Regular opening periods of one place of one release. The caller groups and
+-- orders them; both keys come from the caller.
+SELECT weekday, opens_at_minute, closes_at_minute
+FROM place_opening_periods
+WHERE release_id = sqlc.arg(release_id) AND place_id = sqlc.arg(place_id)::text;

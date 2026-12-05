@@ -120,6 +120,24 @@ func (c PlaceCatalog) PlaceFacts(ctx context.Context, releaseID, placeID string)
 	}, nil
 }
 
+// OpeningPeriods returns the regular opening periods of one place of one
+// release.
+func (c PlaceCatalog) OpeningPeriods(ctx context.Context, releaseID, placeID string) ([]places.OpeningPeriod, error) {
+	id, err := parseUUID(releaseID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := placesql.New(c.Pool).ListPlaceOpeningPeriods(ctx, placesql.ListPlaceOpeningPeriodsParams{ReleaseID: id, PlaceID: placeID})
+	if err != nil {
+		return nil, err
+	}
+	periods := make([]places.OpeningPeriod, len(rows))
+	for i, row := range rows {
+		periods[i] = places.OpeningPeriod{Weekday: int(row.Weekday), OpensAt: int(row.OpensAtMinute), ClosesAt: int(row.ClosesAtMinute)}
+	}
+	return periods, nil
+}
+
 func parseUUID(value string) (pgtype.UUID, error) {
 	var id pgtype.UUID
 	err := id.Scan(value)
