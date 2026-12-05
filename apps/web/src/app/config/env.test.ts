@@ -54,3 +54,35 @@ describe("parseEnv", () => {
     );
   });
 });
+
+describe("parseEnv map tile endpoint (T05.4-A)", () => {
+  const OSM = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+  it("defaults VITE_MAP_TILE_URL to the OpenStreetMap standard tiles", () => {
+    expect(parseEnv({ DEV: true, MODE: "test" }).mapTileUrl).toBe(OSM);
+    expect(
+      parseEnv({ VITE_MAP_TILE_URL: "   ", DEV: true, MODE: "test" })
+        .mapTileUrl,
+    ).toBe(OSM);
+  });
+
+  it("accepts and trims a configured tile endpoint", () => {
+    const env = parseEnv({
+      VITE_MAP_TILE_URL: "  https://tiles.example.org/{z}/{x}/{y}.png  ",
+      DEV: true,
+      MODE: "test",
+    });
+    expect(env.mapTileUrl).toBe("https://tiles.example.org/{z}/{x}/{y}.png");
+  });
+
+  it.each([
+    ["a value that is not a URL", "tiles"],
+    ["a URL without the tile placeholders", "https://tiles.example.org/a.png"],
+    ["a URL missing one placeholder", "https://tiles.example.org/{z}/{x}.png"],
+    ["a non-HTTP URL", "ftp://tiles.example.org/{z}/{x}/{y}.png"],
+  ])("rejects %s", (_name, value) => {
+    expect(() =>
+      parseEnv({ VITE_MAP_TILE_URL: value, DEV: true, MODE: "test" }),
+    ).toThrow(/VITE_MAP_TILE_URL/);
+  });
+});

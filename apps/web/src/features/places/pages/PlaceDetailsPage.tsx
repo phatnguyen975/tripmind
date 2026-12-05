@@ -10,6 +10,7 @@ import {
   priceLevelMarks,
   priceLevelText,
 } from "../model/placePresentation";
+import { PlaceLocation } from "../ui/PlaceLocation";
 import { PlaceGallery } from "../ui/PlaceGallery";
 import { HoursTable } from "../ui/HoursTable";
 import { PricesSection } from "../ui/PricesSection";
@@ -18,19 +19,21 @@ import { SourcesSection } from "../ui/SourcesSection";
 export interface PlaceDetailsPageProps {
   httpClient: HttpClient;
   placeId: string;
+  /** Tile URL template for the map, with `{z}`, `{x}` and `{y}`. */
+  mapTileUrl: string;
 }
 
 /** All checked facts of one place of the active release. */
 export function PlaceDetailsPage({
   httpClient,
   placeId,
+  mapTileUrl,
 }: PlaceDetailsPageProps) {
   const { locale } = useLocale();
   const messages = getPlaceMessages(locale);
   const place = usePlace(httpClient, placeId);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const aboutId = useId();
-  const locationId = useId();
   const details = place.data;
   const name = details ? placeDisplayName(details, locale) : null;
 
@@ -138,15 +141,13 @@ export function PlaceDetailsPage({
             messages={messages}
             locale={locale}
           />
-          <section aria-labelledby={locationId} className="space-y-3">
-            <h2 id={locationId} className="text-xl font-bold">
-              {messages.location}
-            </h2>
-            <dl className="space-y-1">
-              <dt className="font-semibold">{messages.address}</dt>
-              <dd lang="vi">{details.address}</dd>
-            </dl>
-          </section>
+          <PlaceLocation
+            location={details.location}
+            address={details.address}
+            placeName={name}
+            tileUrl={mapTileUrl}
+            messages={messages}
+          />
         </aside>
       </div>
     </article>

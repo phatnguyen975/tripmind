@@ -134,3 +134,10 @@ body {
     overflow-y: auto;
   }
 }
+
+/* Marks a street-precision place location as approximate on the map. */
+.place-map-ring {
+  stroke: var(--route);
+  fill: var(--route);
+  fill-opacity: 0.15;
+}

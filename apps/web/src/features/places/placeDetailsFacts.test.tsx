@@ -28,7 +28,11 @@ function renderDetails(placeId: string, locale: "vi" | "en" = "vi") {
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>
         <MemoryRouter>
-          <PlaceDetailsPage httpClient={httpClient} placeId={placeId} />
+          <PlaceDetailsPage
+            httpClient={httpClient}
+            placeId={placeId}
+            mapTileUrl="https://tiles.test/{z}/{x}/{y}.png"
+          />
         </MemoryRouter>
       </LocaleProvider>
     </QueryClientProvider>,
