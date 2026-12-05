@@ -178,7 +178,7 @@ func (v *IDTokenVerifier) refresh(ctx context.Context, now time.Time, kid string
 	if err != nil {
 		return nil, ErrInvalidIDToken
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		return nil, ErrInvalidIDToken
 	}

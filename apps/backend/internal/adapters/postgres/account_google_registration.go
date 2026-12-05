@@ -127,25 +127,25 @@ func mapGoogleRegistration(id pgtype.UUID, email, displayName, role, status stri
 }
 
 func (tx googleTransaction) ActivationIssuanceHistory(ctx context.Context, accountID string, since time.Time) (accounts.ActivationIssuanceHistory, error) {
-	return registrationTransaction{queries: tx.queries}.ActivationIssuanceHistory(ctx, accountID, since)
+	return registrationTransaction(tx).ActivationIssuanceHistory(ctx, accountID, since)
 }
 
 func (tx googleTransaction) RevokeOpenActivationChallenges(ctx context.Context, accountID string, at time.Time) error {
-	return registrationTransaction{queries: tx.queries}.RevokeOpenActivationChallenges(ctx, accountID, at)
+	return registrationTransaction(tx).RevokeOpenActivationChallenges(ctx, accountID, at)
 }
 
 func (tx googleTransaction) InsertActivationChallenge(ctx context.Context, challenge accounts.ActivationChallenge) error {
-	return registrationTransaction{queries: tx.queries}.InsertActivationChallenge(ctx, challenge)
+	return registrationTransaction(tx).InsertActivationChallenge(ctx, challenge)
 }
 
 func (tx googleTransaction) LockCurrentActivationChallenge(ctx context.Context, accountID string) (accounts.ActivationChallenge, error) {
-	return registrationVerificationTransaction{queries: tx.queries}.LockCurrentActivationChallenge(ctx, accountID)
+	return registrationVerificationTransaction(tx).LockCurrentActivationChallenge(ctx, accountID)
 }
 
 func (tx googleTransaction) RecentActivationFailures(ctx context.Context, accountID string, since time.Time) (int, error) {
-	return registrationVerificationTransaction{queries: tx.queries}.RecentActivationFailures(ctx, accountID, since)
+	return registrationVerificationTransaction(tx).RecentActivationFailures(ctx, accountID, since)
 }
 
 func (tx googleTransaction) RecordActivationFailure(ctx context.Context, challengeID string, at time.Time) error {
-	return registrationVerificationTransaction{queries: tx.queries}.RecordActivationFailure(ctx, challengeID, at)
+	return registrationVerificationTransaction(tx).RecordActivationFailure(ctx, challengeID, at)
 }
