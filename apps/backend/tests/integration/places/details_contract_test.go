@@ -155,7 +155,7 @@ func TestPlaceDetailsProblemsConformToTheirSchemas(t *testing.T) {
 
 	// 503 places-unavailable: no release has been published, for a place that
 	// exists elsewhere and for an identifier no place can have.
-	for _, id := range []string{"p002", "p999", "%00"} {
+	for _, id := range []string{"p002", "p999", "%00", "a%2Fb", "p002%2F", "%2F"} {
 		response := store.getPlace(id, "")
 		documented(t, contracts, detailsPath, "503", response)
 		if !strings.Contains(response.Body.String(), "places-unavailable") {
@@ -166,7 +166,7 @@ func TestPlaceDetailsProblemsConformToTheirSchemas(t *testing.T) {
 	// 404 place-not-found: a place outside the active release and every
 	// identifier that names no place.
 	store.seedHcmR1()
-	for _, id := range []string{"p999", "%00", "a%00b", "%FF", strings.Repeat("a", 65), "%20%20%20"} {
+	for _, id := range []string{"p999", "%00", "a%00b", "%FF", strings.Repeat("a", 65), "%20%20%20", "a%2Fb", "p002%2F", "%2F"} {
 		response := store.getPlace(id, "")
 		documented(t, contracts, detailsPath, "404", response)
 		if !strings.Contains(response.Body.String(), "place-not-found") {

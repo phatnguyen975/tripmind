@@ -215,6 +215,50 @@ func TestDetailsPassesTheDecodedIdentifierToTheOperation(t *testing.T) {
 	}
 }
 
+// A percent-encoded slash belongs to the identifier. It reaches the operation
+// and is answered like any other identifier, never by the router with a
+// plain-text 404 or a redirect (T03.6-A and T03.6-B).
+func TestDetailsTreatsAnEncodedSlashAsPartOfTheIdentifier(t *testing.T) {
+	cases := map[string]string{
+		"/places/a%2Fb":   "a/b",
+		"/places/p002%2F": "p002/",
+		"/places/%2F":     "/",
+		"/places/a%2fb":   "a/b",
+	}
+	for name, outcome := range map[string]struct {
+		err    error
+		status int
+		kind   string
+	}{
+		"release active":    {places.ErrPlaceNotFound, http.StatusNotFound, "place-not-found"},
+		"no active release": {places.ErrUnavailable, http.StatusServiceUnavailable, "places-unavailable"},
+	} {
+		for target, want := range cases {
+			t.Run(name+" "+target, func(t *testing.T) {
+				stub := &detailsStub{err: outcome.err}
+
+				response := getPlace(newDetailsRouter(stub), target, nil)
+
+				assertProblem(t, response, outcome.status, outcome.kind)
+				if !reflect.DeepEqual(stub.reads, []string{want}) {
+					t.Fatalf("GET %s read %q, want %q", target, stub.reads, want)
+				}
+			})
+		}
+	}
+}
+
+// A path with a real second segment still names no details route.
+func TestDetailsDoesNotAcceptASecondPathSegment(t *testing.T) {
+	stub := &detailsStub{err: places.ErrPlaceNotFound}
+
+	response := getPlace(newDetailsRouter(stub), "/places/a/b", nil)
+
+	if response.Code != http.StatusNotFound || len(stub.reads) != 0 {
+		t.Fatalf("GET /places/a/b = %d with reads %q, want a router 404 that reads nothing", response.Code, stub.reads)
+	}
+}
+
 func TestDetailsIgnoresTheAuthorizationHeader(t *testing.T) {
 	router := newDetailsRouter(&detailsStub{details: sampleDetails()})
 	anonymous := getPlace(router, "/places/p900", nil)

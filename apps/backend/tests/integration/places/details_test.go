@@ -222,6 +222,10 @@ func TestDetailsTreatAnImpossibleIdentifierAsNotFound(t *testing.T) {
 		"trailing space":       "p002%20",
 		"different case":       "P002",
 		"over-long Vietnamese": strings.Repeat("%E1%BA%BF", 65),
+		// T03.6-A: a percent-encoded slash is part of the identifier.
+		"encoded slash inside":   "a%2Fb",
+		"encoded slash trailing": "p002%2F",
+		"encoded slash only":     "%2F",
 	} {
 		t.Run(name, func(t *testing.T) {
 			store.expectDetailsProblem(path, http.StatusNotFound, "place-not-found")
@@ -235,7 +239,7 @@ func TestDetailsTreatAnImpossibleIdentifierAsNotFound(t *testing.T) {
 // TestDetailsAreUnavailableWithoutAnActiveRelease covers T03.1-F.
 func TestDetailsAreUnavailableWithoutAnActiveRelease(t *testing.T) {
 	store := newPlacesStore(t)
-	for _, id := range []string{"p002", "p999", "%00", "%FF", strings.Repeat("a", 65), "%20"} {
+	for _, id := range []string{"p002", "p999", "%00", "%FF", strings.Repeat("a", 65), "%20", "a%2Fb", "p002%2F", "%2F"} {
 		store.expectDetailsProblem(id, http.StatusServiceUnavailable, "places-unavailable")
 	}
 
