@@ -635,6 +635,65 @@ test.describe("map loaded on demand", () => {
   });
 });
 
+test.describe("details page code that cannot be loaded", () => {
+  const CODE = /PlaceDetailsPage\.tsx/;
+  const notice = (page: Page) =>
+    page.getByRole("alert").filter({ hasText: "while loading this place" });
+
+  test("keeps the shell and offers a reload and a link to Discover, then brings p002 back", async ({
+    page,
+  }) => {
+    const api = await useApi(page);
+    api.onSearch(() => searchReply([summary("p002")], null));
+    let available = false;
+    await page.route(CODE, (route) =>
+      available ? route.continue() : route.abort(),
+    );
+    await setPreferences(page, "en", "light");
+    await page.goto("/places");
+    await card(page, "p002").click();
+
+    await expect(page).toHaveURL(/\/places\/p002$/);
+    await expect(notice(page)).toBeVisible();
+    await expect(heading(page, "Place could not be loaded")).toBeFocused();
+    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(page.getByRole("navigation").first()).toBeVisible();
+    expect(await page.locator("#root").innerHTML()).not.toBe("");
+    await expect(
+      page.getByRole("link", { name: "Back to Discover" }),
+    ).toHaveAttribute("href", "/places");
+
+    // A reload that fails again keeps the notice.
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(notice(page)).toBeVisible();
+    await expect(heading(page, "Place could not be loaded")).toBeFocused();
+
+    available = true;
+    await page.getByRole("button", { name: "Try again" }).click();
+
+    await expect(heading(page, text(DETAILS.p002.nameEn))).toBeFocused();
+    await expect(notice(page)).toHaveCount(0);
+    await expect(page.getByRole("banner")).toBeVisible();
+  });
+
+  test("opens Discover with the link of the notice in Vietnamese", async ({
+    page,
+  }) => {
+    await useApi(page);
+    await page.route(CODE, (route) => route.abort());
+    await openDetails(page, "p002", { locale: "vi" });
+
+    await expect(
+      page.getByRole("alert").filter({ hasText: "khi tải địa điểm" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Thử lại" })).toBeVisible();
+    await page.getByRole("link", { name: "Về trang khám phá" }).click();
+
+    await expect(page).toHaveURL(/\/places$/);
+    await expect(heading(page, "Khám phá địa điểm")).toBeFocused();
+  });
+});
+
 const SCREENS = [
   { name: "p002", id: "p002" },
   { name: "p054", id: "p054" },
@@ -642,6 +701,7 @@ const SCREENS = [
   { name: "p019", id: "p019" },
   { name: "Not Found", id: "p999" },
   { name: "the unavailable notice", id: "p002", unavailable: true },
+  { name: "the page-load notice", id: "p002", codeFails: true },
 ] as const;
 
 async function openScreen(
@@ -652,6 +712,9 @@ async function openScreen(
   const api = await useApi(page);
   if ("unavailable" in screen) {
     api.onDetails(() => problem(503, "places-unavailable"));
+  }
+  if ("codeFails" in screen) {
+    await page.route(/PlaceDetailsPage\.tsx/, (route) => route.abort());
   }
   await openDetails(page, screen.id, preferences);
   await expect(heading(page)).toBeFocused();

@@ -182,3 +182,6 @@ export function PlaceDetailsPage({
     </article>
   );
 }
+
+// Lets the entry load the page without naming its export.
+export default PlaceDetailsPage;

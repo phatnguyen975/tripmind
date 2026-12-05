@@ -4,7 +4,7 @@ import { Spinner } from "@/shared/ui";
 import { formatMessage, type PlaceMessages } from "../locales/messages";
 import { isApproximateLocation } from "../model/placeDetailsPresentation";
 import type { PlaceLocation as Location } from "../model/placeSchema";
-import { MapLoadBoundary } from "./MapLoadBoundary";
+import { LoadBoundary } from "./LoadBoundary";
 
 // Leaflet, its stylesheet and its marker icons load with the map, so they are
 // requested only when a place is opened.
@@ -42,7 +42,7 @@ export function PlaceLocation({
       <h2 id={headingId} className="text-xl font-bold">
         {messages.location}
       </h2>
-      <MapLoadBoundary
+      <LoadBoundary
         fallback={
           <p className="rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--soft)] p-3 text-sm">
             {messages.mapUnavailable}
@@ -76,7 +76,7 @@ export function PlaceLocation({
             }}
           />
         </Suspense>
-      </MapLoadBoundary>
+      </LoadBoundary>
       <dl className="space-y-2">
         <div>
           <dt className="font-semibold">{messages.address}</dt>
