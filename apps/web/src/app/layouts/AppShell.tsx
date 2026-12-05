@@ -223,9 +223,17 @@ export function AppShell({ onSignOut }: AppShellProps) {
       </main>
 
       <footer className="border-t border-[var(--line)]/50 bg-[var(--surface)] text-sm text-[var(--muted)]">
-        <div className="mx-auto flex w-full max-w-[94rem] flex-wrap items-center justify-between gap-2 px-[var(--gutter)] py-5">
+        <div className="mx-auto flex w-full max-w-[94rem] flex-wrap items-center justify-between gap-2 px-[var(--gutter)] py-3">
           <span>{t("common.footer")}</span>
-          <span>© {new Date().getFullYear()} TripMind</span>
+          <div className="flex flex-wrap items-center gap-x-4">
+            <Link
+              to="/credits"
+              className="inline-flex min-h-11 items-center rounded-[var(--radius-control)] font-semibold text-[var(--route)] underline underline-offset-4"
+            >
+              {t("common.credits")}
+            </Link>
+            <span>© {new Date().getFullYear()} TripMind</span>
+          </div>
         </div>
       </footer>
     </>

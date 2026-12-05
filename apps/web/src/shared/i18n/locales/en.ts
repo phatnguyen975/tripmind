@@ -22,6 +22,7 @@ export const enMessages: Record<MessageKey, string> = {
   "common.accountMenu": "Account menu",
   "common.mainNav": "Main navigation",
   "common.discover": "Discover",
+  "common.credits": "Credits",
   "common.navigation": "Navigation",
   "common.signOut": "Sign out",
   "auth.eyebrow": "Ready for your journey",

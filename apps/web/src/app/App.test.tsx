@@ -19,6 +19,14 @@ function renderAppAt(initialPath = "/") {
   );
 }
 
+function expectCreditsFooter() {
+  const footer = within(screen.getByRole("contentinfo"));
+  expect(footer.getByRole("link", { name: "Ghi công" })).toHaveAttribute(
+    "href",
+    "/credits",
+  );
+}
+
 describe("App shell and session restoration", () => {
   it("restores session on load and directs unauthenticated users to /signin", async () => {
     server.use(
@@ -37,6 +45,9 @@ describe("App shell and session restoration", () => {
 
     renderAppAt("/account");
 
+    expect(screen.getByText("Đang khôi phục phiên đăng nhập…")).toBeVisible();
+    expectCreditsFooter();
+
     await waitFor(() => {
       expect(
         screen.getByRole("heading", { level: 1, name: /Đăng nhập/i }),
@@ -45,7 +56,7 @@ describe("App shell and session restoration", () => {
 
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
-    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+    expectCreditsFooter();
     expect(
       screen.getByRole("link", { name: "Đến nội dung chính" }),
     ).toHaveAttribute("href", "#main");
@@ -77,6 +88,7 @@ describe("App shell and session restoration", () => {
       ).toBeVisible();
     });
     expect(screen.getAllByText("Linh").length).toBeGreaterThanOrEqual(1);
+    expectCreditsFooter();
   });
 
   it("opens the account menu from the avatar with the profile and navigation", async () => {
