@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw";
 import { createElement } from "react";
 import { useLocation } from "react-router";
 import { server } from "./server.ts";
-import { api } from "./groups.ts";
+import { api, groupDetails, groupId, tripParticipants } from "./groups.ts";
 
 export const joinToken = "example-invitation-token-000000000000000000";
 export const otherJoinToken = "second-invitation-token-111111111111111111";
@@ -53,4 +53,78 @@ export function LocationProbe() {
     { "data-testid": "location" },
     `${location.pathname}${location.search}${location.hash}`,
   );
+}
+
+export const previewBody = { groupName: "Saigon Weekend", memberCount: 3 };
+
+export function joinedGroup(myCapVnd: number | null = null) {
+  const details = groupDetails({
+    isOrganizer: false,
+    limits: {
+      groupBudgetVnd: 4000000,
+      myCapVnd,
+      effectiveCapVnd: myCapVnd,
+    },
+  });
+  return { ...details, name: "Saigon Weekend", memberCount: 3 };
+}
+
+/**
+ * A stand-in for the invitation operations and the pages that follow a join.
+ * `previews` and `accepts` hold each request body exactly as it was sent.
+ */
+export function serveInvitationJoin(
+  options: {
+    preview?: () => Response | Promise<Response>;
+    accept?: () => Response | Promise<Response>;
+    group?: ReturnType<typeof joinedGroup>;
+  } = {},
+) {
+  const group = options.group ?? joinedGroup();
+  const state = {
+    previews: [] as unknown[],
+    accepts: [] as unknown[],
+    lists: 0,
+    joined: false,
+  };
+  server.use(
+    http.post(`${api}/group-invitations/preview`, async ({ request }) => {
+      state.previews.push(await request.json());
+      return options.preview
+        ? options.preview()
+        : HttpResponse.json(previewBody);
+    }),
+    http.post(`${api}/group-invitations/acceptance`, async ({ request }) => {
+      state.accepts.push(await request.json());
+      const response = options.accept
+        ? await options.accept()
+        : HttpResponse.json(group, {
+            status: 201,
+            headers: { Location: `/groups/${groupId}` },
+          });
+      if (response.status < 300) state.joined = true;
+      return response;
+    }),
+    http.get(`${api}/groups/:id`, () => HttpResponse.json(group)),
+    http.get(`${api}/groups/:id/trip-participants`, () =>
+      HttpResponse.json(tripParticipants()),
+    ),
+    http.get(`${api}/groups`, () => {
+      state.lists++;
+      return HttpResponse.json({
+        items: state.joined
+          ? [
+              {
+                groupId,
+                name: group.name,
+                isOrganizer: false,
+                memberCount: group.memberCount,
+              },
+            ]
+          : [],
+        nextCursor: null,
+      });
+    }),
+  );
+  return state;
 }

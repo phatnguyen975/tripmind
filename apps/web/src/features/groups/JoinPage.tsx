@@ -1,9 +1,11 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useLocale } from "@/shared/i18n";
-import { Panel, Spinner } from "@/shared/ui";
+import { Button, Panel, Spinner } from "@/shared/ui";
+import { acceptInvitation, previewInvitation } from "./api";
 import type { GroupsPageProps } from "./GroupsPage";
-import { groupMessages } from "./messages";
+import { formatMemberCount, groupMessages } from "./messages";
 import {
   captureInvitationFragment,
   clearPendingInvitation,
@@ -25,12 +27,21 @@ function readFragment(hash: string) {
   };
 }
 
-export function JoinPage({ status, account, denied }: GroupsPageProps) {
+export function JoinPage({
+  status,
+  account,
+  client,
+  denied,
+  isCurrent,
+}: GroupsPageProps) {
   const { locale } = useLocale();
   const copy = groupMessages[locale];
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const heading = useRef<HTMLHeadingElement>(null);
+  const joining = useRef(false);
+  const [joinPending, setJoinPending] = useState(false);
   // The fragment is read in the first render, so the outcome is known before
   // the session is restored; the address is cleaned up in the effect below.
   const [invitation, setInvitation] = useState<{
@@ -62,6 +73,55 @@ export function JoinPage({ status, account, denied }: GroupsPageProps) {
     if (nonMember && token) clearPendingInvitation();
   }, [nonMember, token]);
 
+  const id = account?.id ?? "";
+  const eligible = status === "authenticated" && !nonMember;
+  // The query key carries no token; the token is read from this tab's storage
+  // when the request is made, and the result is neither cached nor retried.
+  const preview = useQuery({
+    queryKey: ["groups", id, "join-preview"],
+    queryFn: ({ signal }) => {
+      const pending = readPendingInvitation();
+      if (pending === null) throw new Error("No pending invitation");
+      return previewInvitation(client, pending, signal);
+    },
+    enabled: eligible && token !== null && showing === null,
+    retry: false,
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnReconnect: false,
+  });
+
+  const join = async () => {
+    const pending = readPendingInvitation();
+    if (pending === null || joining.current) return;
+    joining.current = true;
+    setJoinPending(true);
+    try {
+      const { alreadyMember, group } = await acceptInvitation(client, pending);
+      if (!isCurrent()) return;
+      clearPendingInvitation();
+      queryClient.setQueryData(["groups", id, "detail", group.groupId], group);
+      void queryClient.invalidateQueries({ queryKey: ["groups", id, "list"] });
+      navigate(`/groups/${encodeURIComponent(group.groupId)}`, {
+        state: {
+          joined: {
+            kind: alreadyMember ? "already" : "joined",
+            name: group.name,
+          },
+        },
+      });
+    } catch {
+      // Failure states are shown by the handling of preview and join errors.
+    } finally {
+      joining.current = false;
+      setJoinPending(false);
+    }
+  };
+  const decline = () => {
+    clearPendingInvitation();
+    navigate("/groups");
+  };
+
   let title: string = copy.joinTitle;
   let body: ReactNode;
   if (showing === "unusable") {
@@ -86,7 +146,11 @@ export function JoinPage({ status, account, denied }: GroupsPageProps) {
       </StateBody>
     );
   } else if (status === "restoring") {
-    body = <Spinner label={copy.joinLoading} />;
+    body = (
+      <p role="status">
+        <Spinner label={copy.joinLoading} />
+      </p>
+    );
   } else if (status === "unauthenticated") {
     title = copy.joinSignedOut;
     body = (
@@ -99,13 +163,38 @@ export function JoinPage({ status, account, denied }: GroupsPageProps) {
         </Link>
       </StateBody>
     );
-  } else {
-    body = <Spinner label={copy.joinLoading} />;
+  } else if (preview.data) {
+    const { groupName, memberCount } = preview.data;
+    title = copy.joinPrompt.replace("{name}", () => groupName);
+    body = (
+      <Panel className="space-y-4">
+        <p>
+          {copy.joinMembers.replace("{members}", () =>
+            formatMemberCount(memberCount, locale),
+          )}
+        </p>
+        <p>{copy.joinNote}</p>
+        <div className="flex flex-wrap gap-3">
+          <Button variant="primary" disabled={joinPending} onClick={join}>
+            {copy.joinSubmit}
+          </Button>
+          <Button onClick={decline}>{copy.notNow}</Button>
+        </div>
+      </Panel>
+    );
+  } else if (!preview.isError) {
+    body = (
+      <p role="status">
+        <Spinner label={copy.joinLoading} />
+      </p>
+    );
   }
 
+  const view =
+    showing ?? (token === null ? "none" : preview.data ? "preview" : status);
   useEffect(() => {
     heading.current?.focus();
-  }, []);
+  }, [view]);
   useEffect(() => {
     document.title = `${title} · TripMind`;
   }, [title]);

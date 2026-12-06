@@ -56,6 +56,10 @@ const tripParticipants = z.strictObject({
     .max(20),
   limits,
 });
+const invitationPreview = z.strictObject({
+  groupName: groupSummary.shape.name,
+  memberCount: groupSummary.shape.memberCount,
+});
 const invitationStatus = z
   .strictObject({
     live: z.boolean(),
@@ -184,4 +188,30 @@ export async function revokeInvitation(client: HttpClient, groupId: string) {
     `/groups/${encodeURIComponent(groupId)}/invitation`,
     { method: "DELETE", auth: true },
   );
+}
+
+export async function previewInvitation(
+  client: HttpClient,
+  token: string,
+  signal: AbortSignal,
+) {
+  return invitationPreview.parse(
+    await client.request<unknown>("/group-invitations/preview", {
+      method: "POST",
+      auth: true,
+      body: { token },
+      signal,
+    }),
+  );
+}
+
+export async function acceptInvitation(client: HttpClient, token: string) {
+  const { status, body } = await client.requestWithStatus<unknown>(
+    "/group-invitations/acceptance",
+    { method: "POST", auth: true, body: { token } },
+  );
+  if (status !== 200 && status !== 201) {
+    throw new Error("Unexpected acceptance status");
+  }
+  return { alreadyMember: status === 200, group: groupDetails.parse(body) };
 }

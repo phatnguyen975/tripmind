@@ -136,6 +136,14 @@ export const groupMessages = {
     ineligibleCopy:
       "Chỉ tài khoản thành viên đang hoạt động mới có thể tạo hoặc tham gia nhóm.",
     joinGoGroups: "Đến danh sách nhóm",
+    joinPrompt: "Tham gia {name}?",
+    joinMembers: "Nhóm hiện có {members}.",
+    joinNote:
+      "Khi tham gia, các thành viên sẽ thấy tên hiển thị của bạn. Bạn có thể đặt giới hạn chi tiêu riêng sau đó.",
+    joinSubmit: "Tham gia nhóm",
+    notNow: "Để sau",
+    joined: "Bạn đã tham gia {name}.",
+    alreadyMember: "Bạn đã ở trong {name}.",
   },
   en: {
     title: "Your Groups",
@@ -270,6 +278,14 @@ export const groupMessages = {
     ineligibleTitle: "This account can't use groups",
     ineligibleCopy: "Only active member accounts can create or join groups.",
     joinGoGroups: "Go to your groups",
+    joinPrompt: "Join {name}?",
+    joinMembers: "The group has {members}.",
+    joinNote:
+      "Members will see your display name. You can set your own spending cap after joining.",
+    joinSubmit: "Join group",
+    notNow: "Not now",
+    joined: "You joined {name}.",
+    alreadyMember: "You're already in {name}.",
   },
 } as const;
 

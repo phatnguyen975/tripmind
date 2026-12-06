@@ -6,7 +6,11 @@ import {
 } from "./support/browserChecks.js";
 import {
   groupApiUrls,
+  groupDetails,
+  groupId,
   joinToken,
+  mockGroupDetails,
+  mockTripParticipants,
   mockSignedInMember,
   mockSignedOut,
   recordRequestUrls,
@@ -130,3 +134,85 @@ test("a business account sees that only active members can use groups and no Gro
   ).toBeNull();
   expect(groupApiUrls(urls)).toEqual([]);
 });
+
+const preview = { groupName: "Saigon Weekend", memberCount: 3 };
+
+for (const [locale, theme, prompt, join, joined] of [
+  [
+    "vi",
+    "light",
+    "Tham gia Saigon Weekend?",
+    "Tham gia nhóm",
+    "Bạn đã tham gia Saigon Weekend.",
+  ],
+  [
+    "en",
+    "dark",
+    "Join Saigon Weekend?",
+    "Join group",
+    "You joined Saigon Weekend.",
+  ],
+] as const) {
+  test(`an invitee previews the group, joins with the keyboard and leaves no invitation behind in ${locale} ${theme}`, async ({
+    page,
+  }) => {
+    await setPreferences(page, locale, theme);
+    await mockSignedInMember(page);
+    const urls = recordRequestUrls(page);
+    const previews: unknown[] = [];
+    const accepts: unknown[] = [];
+    await page.route("**/group-invitations/preview", (route) => {
+      previews.push(route.request().postDataJSON());
+      return route.fulfill({ json: preview });
+    });
+    await page.route("**/group-invitations/acceptance", (route) => {
+      accepts.push(route.request().postDataJSON());
+      return route.fulfill({
+        status: 201,
+        headers: { Location: `/groups/${groupId}` },
+        json: {
+          ...groupDetails(
+            { groupBudgetVnd: 4000000, myCapVnd: null, effectiveCapVnd: null },
+            false,
+          ),
+          name: "Saigon Weekend",
+        },
+      });
+    });
+    await mockGroupDetails(page, () => ({
+      ...groupDetails(
+        { groupBudgetVnd: 4000000, myCapVnd: null, effectiveCapVnd: null },
+        false,
+      ),
+      name: "Saigon Weekend",
+    }));
+    await mockTripParticipants(page);
+    await page.goto(`/join#${joinToken}`);
+    const title = page.getByRole("heading", { level: 1, name: prompt });
+    await expect(title).toBeVisible();
+    await expect(title).toBeFocused();
+    expect(previews).toEqual([{ token: joinToken }]);
+    expect(accepts).toEqual([]);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectNoOverflow(page);
+    }
+    await expectNoSeriousViolations(page);
+    const button = page.getByRole("button", { name: join });
+    await page.keyboard.press("Tab");
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/groups/${groupId}$`));
+    await expect(page.getByText(joined).first()).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Saigon Weekend" }),
+    ).toBeFocused();
+    expect(accepts).toEqual([{ token: joinToken }]);
+    expect(
+      await page.evaluate(() =>
+        sessionStorage.getItem("tripmind-pending-invitation"),
+      ),
+    ).toBeNull();
+    expect(urls.filter((url) => url.includes(joinToken))).toEqual([]);
+  });
+}

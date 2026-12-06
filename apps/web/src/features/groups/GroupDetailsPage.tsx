@@ -44,6 +44,11 @@ type Notice =
   | { kind: "linkRevokeError" }
   | { kind: "linkOrganizerRequired" };
 
+interface ArrivalState {
+  created?: boolean;
+  joined?: { kind: "joined" | "already"; name: string };
+}
+
 export function GroupDetailsPage({
   groupId,
   status,
@@ -60,10 +65,20 @@ export function GroupDetailsPage({
   const [created] = useState(
     () => (location.state as { created?: boolean } | null)?.created === true,
   );
+  const [joinedText] = useState(() => {
+    const joined = (location.state as ArrivalState | null)?.joined;
+    if (!joined) return null;
+    const template =
+      joined.kind === "already"
+        ? groupMessages[locale].alreadyMember
+        : groupMessages[locale].joined;
+    return template.replace("{name}", () => joined.name);
+  });
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [announcement, setAnnouncement] = useState<Announcement | null>(() =>
-    created ? { id: 1, message: groupMessages[locale].created } : null,
-  );
+  const [announcement, setAnnouncement] = useState<Announcement | null>(() => {
+    const message = created ? groupMessages[locale].created : joinedText;
+    return message ? { id: 1, message } : null;
+  });
   const [forcedNotFound, setForcedNotFound] = useState(false);
   const queryClient = useQueryClient();
   const copy = groupMessages[locale];
@@ -197,7 +212,8 @@ export function GroupDetailsPage({
       heading.current?.focus();
   }, [notice, details]);
   useEffect(() => {
-    if ((location.state as { created?: boolean } | null)?.created)
+    const arrival = location.state as ArrivalState | null;
+    if (arrival?.created || arrival?.joined)
       navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, location.state, navigate]);
   return (
@@ -214,6 +230,7 @@ export function GroupDetailsPage({
       </h1>
       <LiveAnnouncer announcement={announcement} />
       {created && <p>{copy.created}</p>}
+      {joinedText && <p>{joinedText}</p>}
       {notice && <p>{noticeText(notice)}</p>}
       {status === "restoring" && <p role="status">{copy.loading}</p>}
       {status === "unauthenticated" && (
