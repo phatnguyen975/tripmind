@@ -54,6 +54,9 @@ func TestGoogleIdentitySchema(t *testing.T) {
 	assertAccountSQLState(t, db, `UPDATE google_sign_in_attempts SET nonce_digest = 'short'::bytea`, "23514")
 	assertAccountSQLState(t, db, `UPDATE google_sign_in_attempts SET attempt_digest = 'short'::bytea`, "23514")
 
+	if _, err := migrations.Down(ctx); err != nil {
+		t.Fatalf("remove empty travel group schema: %v", err)
+	}
 	if _, err := migrations.Down(ctx); err == nil {
 		t.Fatal("rollback accepted retained Google identity data")
 	}
