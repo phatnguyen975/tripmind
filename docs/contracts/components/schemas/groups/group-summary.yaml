@@ -1,0 +1,28 @@
+type: object
+description: A group in the requester's group list.
+additionalProperties: false
+required:
+  - groupId
+  - name
+  - isOrganizer
+  - memberCount
+properties:
+  groupId:
+    $ref: ./group-id.yaml
+  name:
+    $ref: ./group-name.yaml
+  isOrganizer:
+    type: boolean
+    description: True when the requester is the group's organizer.
+  memberCount:
+    type: integer
+    description: Number of members, including the organizer and members whose accounts are not currently active.
+    minimum: 1
+    maximum: 20
+    examples:
+      - 3
+examples:
+  - groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+    name: Saigon Weekend
+    isOrganizer: true
+    memberCount: 3

@@ -1,0 +1,113 @@
+parameters:
+  - name: groupId
+    in: path
+    required: true
+    description: Group identifier from the group list or a join response.
+    schema:
+      $ref: ../../components/schemas/groups/group-id.yaml
+get:
+  operationId: getGroupTripParticipants
+  tags:
+    - Groups
+  summary: Read the eligible trip participants and current limits
+  description: |-
+    Returns the inputs a group trip starts from. `eligibleParticipants` contains exactly the members whose accounts are currently active, and all of them are selected by default. Members whose accounts are not currently active are listed in `unavailableMembers` without a reason. They return to `eligibleParticipants` when their accounts become active again.
+
+    Values are read when requested and are not a reservation; group planning rechecks eligibility and limits when it uses them. Other members' personal caps are never returned.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Eligible participants, unavailable members and current limits.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - eligibleParticipants
+              - unavailableMembers
+              - limits
+            properties:
+              eligibleParticipants:
+                type: array
+                description: Members who can take part in a group trip, with the organizer first when eligible and the rest in the order they joined.
+                examples:
+                  - - memberId: a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13
+                      displayName: Minh
+                      isOrganizer: false
+                      selectedByDefault: true
+                maxItems: 20
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - memberId
+                    - displayName
+                    - isOrganizer
+                    - selectedByDefault
+                  properties:
+                    memberId:
+                      $ref: ../../components/schemas/groups/member-id.yaml
+                    displayName:
+                      type: string
+                      minLength: 1
+                      examples:
+                        - Minh
+                    isOrganizer:
+                      type: boolean
+                    selectedByDefault:
+                      type: boolean
+                      const: true
+                      description: Every eligible participant starts selected.
+              unavailableMembers:
+                type: array
+                description: Members whose accounts are not currently active, in the order they joined.
+                examples:
+                  - - memberId: c7e9a1b3-5d7f-4a2c-9e4b-6f8a0c2e4d57
+                      displayName: An
+                maxItems: 20
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - memberId
+                    - displayName
+                  properties:
+                    memberId:
+                      $ref: ../../components/schemas/groups/member-id.yaml
+                    displayName:
+                      type: string
+                      minLength: 1
+                      examples:
+                        - An
+              limits:
+                $ref: ../../components/schemas/groups/limits.yaml
+          example:
+            eligibleParticipants:
+              - memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                displayName: Linh
+                isOrganizer: true
+                selectedByDefault: true
+              - memberId: a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13
+                displayName: Minh
+                isOrganizer: false
+                selectedByDefault: true
+            unavailableMembers:
+              - memberId: c7e9a1b3-5d7f-4a2c-9e4b-6f8a0c2e4d57
+                displayName: An
+            limits:
+              groupBudgetVnd: 3000000
+              myCapVnd: 800000
+              effectiveCapVnd: 800000
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/groups/group-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

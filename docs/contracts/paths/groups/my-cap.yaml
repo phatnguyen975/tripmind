@@ -1,0 +1,101 @@
+parameters:
+  - name: groupId
+    in: path
+    required: true
+    description: Group identifier from the group list or a join response.
+    schema:
+      $ref: ../../components/schemas/groups/group-id.yaml
+put:
+  operationId: replaceMyGroupCap
+  tags:
+    - Groups
+  summary: Set, change or clear the signed-in member's personal cap
+  description: |-
+    ### Access
+
+    The backend derives the cap owner from the current session. No operation accepts another member's identifier, so neither the organizer, other members nor administrators can change a member's cap.
+
+    ### Effect
+
+    Send an amount to set or change the cap, or `null` to clear it. The cap may exceed the group budget. Changes to the same group apply one at a time, and changes by different members are all kept. Repeating the same request has the same effect.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: The requester's new personal cap.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - personalCapVnd
+          properties:
+            personalCapVnd:
+              description: New personal cap, or null to clear it.
+              examples:
+                - 800000
+              oneOf:
+                - $ref: ../../components/schemas/groups/vnd-amount.yaml
+                - type: "null"
+        examples:
+          setCap:
+            value:
+              personalCapVnd: 800000
+          clearCap:
+            value:
+              personalCapVnd: null
+  responses:
+    "200":
+      description: Cap saved. Returns the requester's current limits.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - limits
+            properties:
+              limits:
+                $ref: ../../components/schemas/groups/limits.yaml
+          example:
+            limits:
+              groupBudgetVnd: 4000000
+              myCapVnd: 800000
+              effectiveCapVnd: 600000
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/groups/group-not-found.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The cap could not be accepted
+
+        `invalid-input` lists each field error: a missing field, an unknown field such as a member identifier, or an amount that is not a whole number from 1,000 to 1,000,000,000. The existing cap is unchanged.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Invalid request fields
+            status: 422
+            detail: Correct the listed fields and try again.
+            errors:
+              - pointer: /personalCapVnd
+                code: invalid
+                message: Enter a whole amount from 1,000 to 1,000,000,000 VND.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

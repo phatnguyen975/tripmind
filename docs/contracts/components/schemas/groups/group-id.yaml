@@ -1,0 +1,5 @@
+type: string
+format: uuid
+description: Opaque group identifier.
+examples:
+  - 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51

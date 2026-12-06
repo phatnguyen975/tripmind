@@ -26,7 +26,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "READY",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -34,6 +34,32 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify membership, invitation links, participant eligibility and defaults, self-only cap changes and limit values."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-003/spec.md",
+      "revision": "cdab47bd51ea649348cb955e7225cfee0498763a"
+    },
+    {
+      "target": "docs/features/FEAT-003/api-contract.md",
+      "revision": "b1d49a59a61085bbe390b7ca158e433258ac5761"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "13e8937c4fd30b8d300684a13ebaf31893411643"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "13e8937c4fd30b8d300684a13ebaf31893411643"
+    },
+    {
+      "target": "docs/features/FEAT-003/data-impact.md",
+      "revision": "b1d49a59a61085bbe390b7ca158e433258ac5761"
+    },
+    {
+      "target": "docs/features/FEAT-003/ui-prototype/README.md",
+      "revision": "33738382fce8894309de5a8fb3174940ac57648e"
     }
   ]
 }

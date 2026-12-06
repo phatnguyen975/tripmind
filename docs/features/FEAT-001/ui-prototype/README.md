@@ -2,14 +2,14 @@
 
 > **Status:** Approved  
 > **Owner:** TripMind  
-> **Revision:** 1  
-> **Last Updated:** 2026-12-01
+> **Revision:** 2  
+> **Last Updated:** 2026-12-06
 
 ## Scope and Foundations
 
 The prototype covers member registration, sign-in, email verification, password recovery, Google sign-in and linking, private interests, and sign-out. It applies the [global UI design](../../../blueprint/ui-design/README.md), the [feature behavior](../spec.md), [API contract notes](../api-contract.md), and [data impact](../data-impact.md). The global demonstration illustrates shared rules. The screens here define the candidate feature-specific layout.
 
-The product owner selected the member account page as the destination after successful sign-in. The shared header carries the wordmark, language, theme and account controls. Initial administrator provisioning is an operator workflow. Business invitations and account administration belong to FEAT-009 and FEAT-010.
+The product owner selected the member account page as the destination after successful sign-in. Amended on 2026-12-06 for FEAT-003: when the current tab holds a pending group invitation, a successful sign-in returns to `/join` instead, as the [FEAT-003 UI design](../../FEAT-003/ui-prototype/README.md#scope-and-foundations) describes. Every other sign-in still opens the account page. The shared header carries the wordmark, language, theme and account controls. Initial administrator provisioning is an operator workflow. Business invitations and account administration belong to FEAT-009 and FEAT-010.
 
 ## Screens and Navigation
 

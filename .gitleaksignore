@@ -1,0 +1,9 @@
+# Verified false positives: fabricated example invitation tokens in FEAT-003
+# specification commits. No system issued these values. Later commits replace
+# them with placeholders. Format: commit:file:rule:line.
+666ecd2230a791f2b8f888ddf4ada9da9689705e:docs/contracts/paths/groups/invitation-preview.yaml:generic-api-key:30
+666ecd2230a791f2b8f888ddf4ada9da9689705e:docs/contracts/paths/groups/invitation-acceptance.yaml:generic-api-key:34
+666ecd2230a791f2b8f888ddf4ada9da9689705e:docs/contracts/paths/groups/invitation.yaml:generic-api-key:121
+7ec52dd69bfe7cfa6a0b55652a7206168b6398bb:docs/features/FEAT-003/ui-prototype/data/fixtures.js:generic-api-key:56
+7ec52dd69bfe7cfa6a0b55652a7206168b6398bb:docs/features/FEAT-003/ui-prototype/data/fixtures.js:generic-api-key:85
+7ec52dd69bfe7cfa6a0b55652a7206168b6398bb:docs/features/FEAT-003/ui-prototype/data/fixtures.js:generic-api-key:86

@@ -1,0 +1,5 @@
+type: string
+description: Group name as entered. Leading and trailing whitespace is removed before validation, and the remaining name must contain 1–60 characters.
+maxLength: 200
+examples:
+  - "  Saigon Weekend  "

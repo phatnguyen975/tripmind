@@ -1,0 +1,28 @@
+type: object
+description: A group member as other members see them.
+additionalProperties: false
+required:
+  - memberId
+  - displayName
+  - isOrganizer
+  - availableForTrips
+properties:
+  memberId:
+    $ref: ./member-id.yaml
+  displayName:
+    type: string
+    description: Account display name.
+    minLength: 1
+    examples:
+      - Minh
+  isOrganizer:
+    type: boolean
+    description: True for the member who created the group.
+  availableForTrips:
+    type: boolean
+    description: False while the member's account is not currently active. No reason is given.
+examples:
+  - memberId: a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13
+    displayName: Minh
+    isOrganizer: false
+    availableForTrips: true

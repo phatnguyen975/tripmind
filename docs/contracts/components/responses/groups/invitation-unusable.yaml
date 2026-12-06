@@ -1,0 +1,13 @@
+description: The invitation cannot be used. The same response covers expired, revoked, replaced and unknown tokens, and live links suspended while the organizer's account is not active. It reveals no group details.
+headers:
+  Cache-Control:
+    $ref: ../../headers/groups/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:invitation-unusable
+      title: This invitation link cannot be used
+      status: 404
+      detail: Ask the group organizer for a new invitation link.

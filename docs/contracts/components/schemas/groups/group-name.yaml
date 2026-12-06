@@ -1,0 +1,6 @@
+type: string
+description: Stored group name, already trimmed. Names need not be unique.
+minLength: 1
+maxLength: 60
+examples:
+  - Saigon Weekend

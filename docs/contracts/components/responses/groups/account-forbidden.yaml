@@ -1,0 +1,13 @@
+description: Only active member accounts can use groups. Pending and suspended accounts, business accounts and administrators receive `access-denied`.
+headers:
+  Cache-Control:
+    $ref: ../../headers/groups/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:access-denied
+      title: Account is not eligible for this operation
+      status: 403
+      detail: Your account cannot perform this action.

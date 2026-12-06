@@ -1,0 +1,150 @@
+post:
+  operationId: acceptGroupInvitation
+  tags:
+    - Groups
+  summary: Join a group through an invitation
+  description: |-
+    ### Access
+
+    Requires an active member account. The token is sent in the body so that it stays out of URLs and request logs.
+
+    ### Effect
+
+    Adds the requester to the group with no personal cap, if the token is usable and the group has fewer than 20 members. The link stays live for other members. Joins to the same group apply one at a time, so concurrent joins never take a group past 20 members.
+
+    ### Retries
+
+    A join by someone who is already a member returns `200` with the existing membership and cap unchanged, so a retry after a lost response is safe while the link stays usable. Preview and join attempts have independent rate limits; `429` reports when to try again.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Token from the invitation link.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - token
+          properties:
+            token:
+              $ref: ../../components/schemas/groups/invitation-token.yaml
+        example:
+          token: example-invitation-token-000000000000000000
+  responses:
+    "200":
+      description: The requester was already a member. Nothing changed.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+        Location:
+          required: true
+          description: Path of the group.
+          schema:
+            type: string
+          example: /groups/0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/groups/group-details.yaml
+          example:
+            groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+            name: Saigon Weekend
+            isOrganizer: false
+            memberCount: 2
+            members:
+              - memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                displayName: Linh
+                isOrganizer: true
+                availableForTrips: true
+              - memberId: a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13
+                displayName: Minh
+                isOrganizer: false
+                availableForTrips: true
+            limits:
+              groupBudgetVnd: 3500000
+              myCapVnd: 800000
+              effectiveCapVnd: 800000
+    "201":
+      description: The requester joined the group.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+        Location:
+          required: true
+          description: Path of the group.
+          schema:
+            type: string
+          example: /groups/0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/groups/group-details.yaml
+          example:
+            groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+            name: Saigon Weekend
+            isOrganizer: false
+            memberCount: 2
+            members:
+              - memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                displayName: Linh
+                isOrganizer: true
+                availableForTrips: true
+              - memberId: a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13
+                displayName: Minh
+                isOrganizer: false
+                availableForTrips: true
+            limits:
+              groupBudgetVnd: 4000000
+              myCapVnd: null
+              effectiveCapVnd: null
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/groups/invitation-unusable.yaml
+    "409":
+      description: The group already has 20 members. Membership is unchanged.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:group-full
+            title: This group is full
+            status: 409
+            detail: A group can have at most 20 members.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The token field could not be accepted
+
+        `invalid-input` reports a missing token, an unknown field or a token outside the documented format.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Invalid request fields
+            status: 422
+            detail: Correct the listed fields and try again.
+            errors:
+              - pointer: /token
+                code: required
+                message: Open the invitation link again.
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

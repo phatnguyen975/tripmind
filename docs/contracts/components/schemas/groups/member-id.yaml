@@ -1,0 +1,5 @@
+type: string
+format: uuid
+description: Account identifier of a group member. Group planning operations use it to name trip participants. It grants no access to the member's account or profile.
+examples:
+  - a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13

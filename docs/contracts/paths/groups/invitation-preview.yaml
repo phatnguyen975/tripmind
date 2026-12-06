@@ -1,0 +1,91 @@
+post:
+  operationId: previewGroupInvitation
+  tags:
+    - Groups
+  summary: Preview the group behind an invitation
+  description: |-
+    ### Access
+
+    Requires an active member account. The token is sent in the body so that it stays out of URLs and request logs.
+
+    ### Effect
+
+    Safe: it changes no membership or link state, and repeating it is harmless. A usable token returns the group name and member count. An unusable token returns `invitation-unusable` and no group details. Preview and join attempts have independent rate limits; `429` reports when to try again.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Token from the invitation link.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - token
+          properties:
+            token:
+              $ref: ../../components/schemas/groups/invitation-token.yaml
+        example:
+          token: example-invitation-token-000000000000000000
+  responses:
+    "200":
+      description: The group the invitation joins.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - groupName
+              - memberCount
+            properties:
+              groupName:
+                $ref: ../../components/schemas/groups/group-name.yaml
+              memberCount:
+                type: integer
+                examples:
+                  - 3
+                minimum: 1
+                maximum: 20
+          example:
+            groupName: Saigon Weekend
+            memberCount: 3
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/groups/invitation-unusable.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The token field could not be accepted
+
+        `invalid-input` reports a missing token, an unknown field or a token outside the documented format.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Invalid request fields
+            status: 422
+            detail: Correct the listed fields and try again.
+            errors:
+              - pointer: /token
+                code: required
+                message: Open the invitation link again.
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

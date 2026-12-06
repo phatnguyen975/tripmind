@@ -1,0 +1,164 @@
+parameters:
+  - name: groupId
+    in: path
+    required: true
+    description: Group identifier from the group list or a join response.
+    schema:
+      $ref: ../../components/schemas/groups/group-id.yaml
+get:
+  operationId: getGroup
+  tags:
+    - Groups
+  summary: View a group
+  description: Members see the group name, members with the organizer identified, the member count, the group budget, their own personal cap and the effective cap. Other members' personal caps are never returned.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The group as the requester sees it.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/groups/group-details.yaml
+          example:
+            groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+            name: Saigon Weekend
+            isOrganizer: true
+            memberCount: 2
+            members:
+              - memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                displayName: Linh
+                isOrganizer: true
+                availableForTrips: true
+              - memberId: a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13
+                displayName: Minh
+                isOrganizer: false
+                availableForTrips: true
+            limits:
+              groupBudgetVnd: 3500000
+              myCapVnd: null
+              effectiveCapVnd: 800000
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/groups/group-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+patch:
+  operationId: updateGroup
+  tags:
+    - Groups
+  summary: Rename a group or change its group budget
+  description: |-
+    ### Access
+
+    Organizer only.
+
+    ### Fields
+
+    Send at least one field. Omitted fields are unchanged. `name` is trimmed and must then contain 1–60 characters. `groupBudgetVnd` sets or changes the group budget. A group budget cannot be cleared, so `null` is rejected.
+
+    ### Atomicity and retries
+
+    All sent fields are validated before any change, and the update applies completely or not at all. Changes to the same group apply one at a time; the last accepted value is kept. Repeating the same request has the same effect.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Fields to change. Send at least one.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          properties:
+            name:
+              $ref: ../../components/schemas/groups/group-name-input.yaml
+            groupBudgetVnd:
+              $ref: ../../components/schemas/groups/vnd-amount.yaml
+        examples:
+          setBudget:
+            value:
+              groupBudgetVnd: 3500000
+          rename:
+            value:
+              name: Saigon Long Weekend
+  responses:
+    "200":
+      description: Group updated.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/groups/group-details.yaml
+          example:
+            groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+            name: Saigon Weekend
+            isOrganizer: true
+            memberCount: 2
+            members:
+              - memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                displayName: Linh
+                isOrganizer: true
+                availableForTrips: true
+              - memberId: a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13
+                displayName: Minh
+                isOrganizer: false
+                availableForTrips: true
+            limits:
+              groupBudgetVnd: 3500000
+              myCapVnd: null
+              effectiveCapVnd: 800000
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/organizer-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/groups/group-not-found.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The update could not be accepted
+
+        `invalid-input` lists each field error: an empty body, an unknown field, a name outside 1–60 characters after trimming, a `null` budget, or a budget that is not a whole number from 1,000 to 1,000,000,000. Nothing changes.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            budgetOutOfRange:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /groupBudgetVnd
+                    code: invalid
+                    message: Enter a whole amount from 1,000 to 1,000,000,000 VND.
+            budgetCleared:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /groupBudgetVnd
+                    code: invalid
+                    message: A group budget cannot be removed. Enter a new amount instead.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
