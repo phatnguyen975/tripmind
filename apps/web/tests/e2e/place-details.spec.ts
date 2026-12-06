@@ -127,25 +127,26 @@ test.describe("place facts", () => {
 
     const photos = gallery(page);
     const figures = photos.getByRole("figure");
-    await expect(figures).toHaveCount(2);
+    await expect(figures).toHaveCount(1);
     await expect(figures.nth(0).locator("img")).toHaveAttribute(
       "src",
       /\/images\/p002\/1\.jpg$/,
-    );
-    await expect(figures.nth(1).locator("img")).toHaveAttribute(
-      "src",
-      /\/images\/p002\/2\.jpg$/,
     );
     await expect(figures.nth(0)).toContainText("Photo by Nguyễn Thanh Quang");
     await expect(
       figures.nth(0).getByRole("link", { name: "CC BY-SA 3.0" }),
     ).toBeVisible();
-    await expect(figures.nth(1)).toContainText("Photo by Daderot");
+    await photos.getByRole("button", { name: /2\/2/ }).click();
+    await expect(figures.nth(0).locator("img")).toHaveAttribute(
+      "src",
+      /\/images\/p002\/2\.jpg$/,
+    );
+    await expect(figures.nth(0)).toContainText("Photo by Daderot");
     await expect(
-      figures.nth(1).getByRole("link", { name: "CC0 1.0" }),
+      figures.nth(0).getByRole("link", { name: "CC0 1.0" }),
     ).toBeVisible();
     await expect(photos.getByRole("link", { name: "Source page" })).toHaveCount(
-      2,
+      1,
     );
     await expectImagesLoaded(photos.locator("img"));
 
@@ -275,11 +276,12 @@ test.describe("images", () => {
     await expect(figures.nth(0)).toContainText("No approved photo yet");
     await expect(figures.nth(0)).not.toContainText("Nguyễn Thanh Quang");
     await expect(figures.nth(0).getByRole("link")).toHaveCount(0);
-    await expect(figures.nth(1).locator("img")).toHaveAttribute(
+    await gallery(page).getByRole("button", { name: /2\/2/ }).click();
+    await expect(figures.nth(0).locator("img")).toHaveAttribute(
       "src",
       /\/images\/p002\/2\.jpg$/,
     );
-    await expect(figures.nth(1)).toContainText("Photo by Daderot");
+    await expect(figures.nth(0)).toContainText("Photo by Daderot");
 
     await expect(
       section(page, "Opening hours").getByRole("row", { name: /Tuesday/ }),

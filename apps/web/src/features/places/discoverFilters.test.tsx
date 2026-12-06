@@ -102,8 +102,18 @@ const MANY_DISTRICTS = [
   "Quận 12",
 ];
 
+function expandFilterGroups(root: ParentNode | null) {
+  if (!root) return;
+  for (const btn of root.querySelectorAll<HTMLButtonElement>(
+    'fieldset > legend > button[aria-expanded="false"]',
+  )) {
+    fireEvent.click(btn);
+  }
+}
+
 async function firstPage() {
   await screen.findByRole("link", { name: "Địa điểm p001" });
+  expandFilterGroups(screen.queryByRole("complementary"));
 }
 
 const weekdayTrigger = () => screen.getByRole("combobox", { name: /^Thứ/ });
@@ -147,6 +157,7 @@ describe("Filter groups (T04.3-A)", () => {
 
     renderDiscover("/places", { locale: "en" });
     await screen.findByRole("link", { name: "Place p001" });
+    expandFilterGroups(screen.queryByRole("complementary"));
 
     const types = screen.getByRole("group", { name: "Place type" });
     expect(
@@ -422,6 +433,7 @@ describe("Filter dialog (T04.3-E)", () => {
     await user.click(filtersButton());
 
     const dialog = await screen.findByRole("dialog", { name: "Lọc địa điểm" });
+    expandFilterGroups(dialog);
     expect(within(dialog).getByRole("button", { name: "Đóng" })).toBeVisible();
     await user.click(
       within(dialog).getByRole("checkbox", { name: "Bảo tàng" }),
@@ -449,6 +461,7 @@ describe("Filter dialog (T04.3-E)", () => {
 
     await user.click(filtersButton());
     const dialog = await screen.findByRole("dialog");
+    expandFilterGroups(dialog);
     await user.click(within(dialog).getByRole("checkbox", { name: "Chợ" }));
     await user.keyboard("{Escape}");
 
@@ -459,6 +472,7 @@ describe("Filter dialog (T04.3-E)", () => {
 
     await user.click(filtersButton());
     const reopened = await screen.findByRole("dialog");
+    expandFilterGroups(reopened);
     expect(
       within(reopened).getByRole("checkbox", { name: "Chợ" }),
     ).not.toBeChecked();
@@ -476,6 +490,7 @@ describe("Filter dialog (T04.3-E)", () => {
 
     await user.click(filtersButton());
     const dialog = await screen.findByRole("dialog");
+    expandFilterGroups(dialog);
     for (let step = 0; step < 40; step += 1) {
       await user.tab();
       expect(dialog).toContainElement(document.activeElement as HTMLElement);
@@ -491,6 +506,7 @@ describe("Filter dialog (T04.3-E)", () => {
 
     await user.click(filtersButton());
     const dialog = await screen.findByRole("dialog");
+    expandFilterGroups(dialog);
     await user.click(
       within(dialog).getByRole("button", { name: "Xóa bộ lọc" }),
     );

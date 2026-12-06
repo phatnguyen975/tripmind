@@ -1,0 +1,196 @@
+{
+  "info": {
+    "_postman_id": "a4d8b3e1-9f2c-4b7e-8c1a-2e5f6a7b8c9d",
+    "name": "TripMind Place Discovery API",
+    "description": "Representative unauthenticated HTTP checks for Checked Place Discovery (FEAT-002-T07.2).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "GET /places (browse page 1)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/places?lang=en&limit=50"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200 OK', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const body = pm.response.json();",
+              "pm.test('identifies release hcm-r1 and returns 50 items with nextCursor', function () {",
+              "  pm.expect(body.release.version).to.equal('hcm-r1');",
+              "  pm.expect(body.items).to.have.lengthOf(50);",
+              "  pm.expect(body.nextCursor).to.be.a('string').and.not.be.empty;",
+              "});",
+              "pm.collectionVariables.set('nextCursor', body.nextCursor);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /places (browse page 2 via cursor)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/places?lang=en&limit=50&cursor={{nextCursor}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200 OK', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const body = pm.response.json();",
+              "pm.test('returns next 50 items for hcm-r1', function () {",
+              "  pm.expect(body.release.version).to.equal('hcm-r1');",
+              "  pm.expect(body.items).to.have.lengthOf(50);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /place-filter-options",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/place-filter-options"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200 OK with filter options', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.types).to.have.lengthOf(12);",
+              "  pm.expect(body.districts).to.include('Quận 1');",
+              "  pm.expect(body.priceLevels).to.eql([1, 2, 3, 4]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /places (combined filters with opening time)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/places?type=museum&district=Qu%E1%BA%ADn%201&priceLevel=1&priceLevel=2&weekday=mon&time=10%3A00"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns exactly p003 and p004', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const ids = pm.response.json().items.map((item) => item.id);",
+              "  pm.expect(ids).to.eql(['p003', 'p004']);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /places (diacritic-insensitive keyword search)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/places?q=ben%20thanh"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('includes p079 and p080 and excludes p043', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const ids = pm.response.json().items.map((item) => item.id);",
+              "  pm.expect(ids).to.include('p079');",
+              "  pm.expect(ids).to.include('p080');",
+              "  pm.expect(ids).to.not.include('p043');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /places/p002 (place details)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/places/p002?lang=en"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns p002 details with breaks, sources and 2 images', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.id).to.equal('p002');",
+              "  pm.expect(body.district).to.equal('Quận 1');",
+              "  pm.expect(body.images).to.have.lengthOf(2);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /places/p999 (not found)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/places/p999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 404 RFC 9457 problem', function () {",
+              "  pm.response.to.have.status(404);",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "nextCursor",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

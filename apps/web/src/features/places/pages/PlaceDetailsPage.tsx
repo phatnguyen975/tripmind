@@ -142,7 +142,7 @@ export function PlaceDetailsPage({
         </ul>
       </header>
 
-      <div className="grid gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_22rem] min-[900px]:items-start">
+      <div className="grid gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_26rem] min-[900px]:items-start xl:grid-cols-[minmax(0,1fr)_28rem]">
         <div className="min-w-0 space-y-8">
           <PlaceGallery
             key={details.id}
@@ -154,9 +154,7 @@ export function PlaceDetailsPage({
             <h2 id={aboutId} className="text-xl font-bold">
               {messages.about}
             </h2>
-            <p lang="vi" className="max-w-[65ch]">
-              {details.description}
-            </p>
+            <p lang="vi">{details.description}</p>
           </section>
           <PricesSection
             listedVisitPriceVnd={details.listedVisitPriceVnd}

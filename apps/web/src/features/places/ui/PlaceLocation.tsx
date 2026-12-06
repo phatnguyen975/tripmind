@@ -109,7 +109,7 @@ export function PlaceLocation({
       <a
         href={osmUrl}
         rel="noopener noreferrer"
-        className="inline-flex min-h-[44px] min-w-[44px] items-center"
+        className="inline-flex min-h-[44px] min-w-[44px] items-center font-semibold text-[var(--route)] hover:underline"
       >
         {messages.openInOsm} <span className="sr-only">– {placeName}</span>
       </a>

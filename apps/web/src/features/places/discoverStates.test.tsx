@@ -292,6 +292,10 @@ describe("Errors (T04.4-E)", () => {
       name: "Không tải được địa điểm",
     });
     expect(screen.getByRole("searchbox")).toHaveValue("cafe");
+    const typeToggle = screen.getByRole("button", { name: "Loại địa điểm" });
+    if (typeToggle.getAttribute("aria-expanded") === "false") {
+      await user.click(typeToggle);
+    }
     expect(screen.getByRole("checkbox", { name: "Bảo tàng" })).toBeChecked();
     expect(screen.getByTestId("address")).toHaveTextContent(
       "?q=cafe&type=museum",

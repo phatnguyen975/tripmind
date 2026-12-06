@@ -208,7 +208,7 @@ describe("opening hours (T05.2-B)", () => {
     expect(within(current[0]).getByRole("rowheader")).toHaveTextContent(
       "Tuesday",
     );
-    expect(within(current[0]).getByText("Today")).toBeInTheDocument();
+    expect(within(current[0]).getByText("(Today)")).toBeInTheDocument();
   });
 
   it("labels a closing time after 24:00 as the next day", async () => {
