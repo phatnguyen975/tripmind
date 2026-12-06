@@ -72,6 +72,15 @@ func writeGroupError(c *gin.Context, err error) bool {
 		// One fixed response for a missing group, a malformed identifier and a
 		// group the requester does not belong to.
 		httpapi.WriteProblemKind(c, http.StatusNotFound, "group-not-found", "Group not found", "This group does not exist or you are not a member.")
+	case errors.Is(err, groups.ErrInvitationUnusable):
+		// One fixed response for every link that cannot admit anyone, so none
+		// of the cases can be told apart and no group detail leaks.
+		httpapi.WriteProblemKind(c, http.StatusNotFound, "invitation-unusable", "This invitation link cannot be used", "Ask the group organizer for a new invitation link.")
+	case errors.Is(err, groups.ErrRateLimited):
+		// Retry-After is the time left in the account's attempt window.
+		httpapi.WriteRetryAfter(c, err)
+	case errors.Is(err, groups.ErrGroupFull):
+		httpapi.WriteProblemKind(c, http.StatusConflict, "group-full", "This group is full", "A group can have at most 20 members.")
 	case errors.Is(err, groups.ErrInvalidName):
 		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{
 			Pointer: "/name", Code: httpapi.FieldInvalid, Message: groupNameMessage,

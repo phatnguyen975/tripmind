@@ -302,3 +302,119 @@ func (s TravelGroups) UsableInvitationGroup(ctx context.Context, digest [sha256.
 	}
 	return group.String(), nil
 }
+
+// GroupPreview reads the group's name and how many memberships it has, and
+// nothing about any member. A group that cannot be read is reported as
+// groups.ErrInvitationUnusable so that a preview never answers differently for
+// it.
+func (s TravelGroups) GroupPreview(ctx context.Context, groupID string) (groups.InvitationGroupPreview, error) {
+	var group pgtype.UUID
+	if err := group.Scan(groupID); err != nil {
+		return groups.InvitationGroupPreview{}, groups.ErrInvitationUnusable
+	}
+	row, err := groupsql.New(s.Pool).GetGroupPreview(ctx, group)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return groups.InvitationGroupPreview{}, groups.ErrInvitationUnusable
+	}
+	if err != nil {
+		return groups.InvitationGroupPreview{}, fmt.Errorf("read group preview: %w", err)
+	}
+	return groups.InvitationGroupPreview{GroupName: row.Name, MemberCount: int(row.MemberCount)}, nil
+}
+
+// JoinGroup applies a join in one transaction at the default READ COMMITTED
+// level, so every statement after the lock wait sees what the lock holder
+// committed. It locks the joiner's account and then the group row, the order
+// every group write uses, and under that lock judges again, at the same
+// instant, that the token's digest is still this group's usable link, which
+// includes an active organizer. An unusable link is
+// groups.ErrInvitationUnusable even for a current member; a current member then
+// gets their membership unchanged; anyone else is refused with
+// groups.ErrGroupFull when the group already has groups.MaxMembers memberships
+// and otherwise inserted with no cap. The count is read under the group-row
+// lock, so joins to one group never take it past the limit. The answer is the
+// group as the joiner now sees it.
+func (s TravelGroups) JoinGroup(ctx context.Context, join groups.InvitationJoinRequest) (groups.JoinedGroup, error) {
+	var group, account pgtype.UUID
+	if err := group.Scan(join.GroupID); err != nil {
+		return groups.JoinedGroup{}, groups.ErrInvitationUnusable
+	}
+	if err := account.Scan(join.AccountID); err != nil {
+		return groups.JoinedGroup{}, groups.ErrAccessDenied
+	}
+	at := pgtype.Timestamptz{Time: join.At, Valid: true}
+
+	var out groups.JoinedGroup
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		queries := groupsql.New(tx)
+		if _, err := queries.LockEligibleMember(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+			return groups.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		if _, err := queries.LockGroup(ctx, group); errors.Is(err, pgx.ErrNoRows) {
+			return groups.ErrInvitationUnusable
+		} else if err != nil {
+			return err
+		}
+		usable, err := queries.GetUsableInvitationGroup(ctx, groupsql.GetUsableInvitationGroupParams{
+			TokenDigest: join.Digest[:], ExpiresAt: at,
+		})
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && usable != group) {
+			return groups.ErrInvitationUnusable
+		}
+		if err != nil {
+			return err
+		}
+		member, err := queries.IsGroupMember(ctx, groupsql.IsGroupMemberParams{GroupID: group, AccountID: account})
+		if err != nil {
+			return err
+		}
+		if !member {
+			count, err := queries.CountGroupMembers(ctx, group)
+			if err != nil {
+				return err
+			}
+			if int(count) >= groups.MaxMembers {
+				return groups.ErrGroupFull
+			}
+			if err := queries.InsertGroupMembership(ctx, groupsql.InsertGroupMembershipParams{
+				GroupID: group, AccountID: account, JoinedAt: at,
+			}); err != nil {
+				return err
+			}
+		}
+		joined, err := readGroup(ctx, queries, group, account)
+		out = groups.JoinedGroup{Group: joined, Created: !member}
+		return err
+	})
+	switch {
+	case errors.Is(err, groups.ErrAccessDenied):
+		return groups.JoinedGroup{}, groups.ErrAccessDenied
+	case errors.Is(err, groups.ErrInvitationUnusable):
+		return groups.JoinedGroup{}, groups.ErrInvitationUnusable
+	case errors.Is(err, groups.ErrGroupFull):
+		return groups.JoinedGroup{}, groups.ErrGroupFull
+	case err != nil:
+		return groups.JoinedGroup{}, fmt.Errorf("join travel group: %w", err)
+	}
+	return out, nil
+}
+
+// CountInvitationAttempt adds one attempt to the account's window with a single
+// atomic upsert that commits on its own, outside any group transaction, and
+// returns the count including this attempt. Nothing in the call names a token
+// or a group.
+func (s TravelGroups) CountInvitationAttempt(ctx context.Context, accountID string, action groups.AttemptAction, windowStart time.Time) (int, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return 0, groups.ErrAccessDenied
+	}
+	count, err := groupsql.New(s.Pool).CountInvitationAttempt(ctx, groupsql.CountInvitationAttemptParams{
+		AccountID: account, Action: string(action), WindowStartedAt: pgtype.Timestamptz{Time: windowStart, Valid: true},
+	})
+	if err != nil {
+		return 0, fmt.Errorf("count invitation attempt: %w", err)
+	}
+	return int(count), nil
+}

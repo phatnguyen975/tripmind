@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -19,6 +20,15 @@ func Environment() (Settings, error) {
 		return nil, errors.New("cannot read .env; check file permissions and dotenv syntax")
 	}
 	return func(name string) string {
+		if probed, ok := strings.CutPrefix(name, setProbe); ok {
+			if _, set := os.LookupEnv(probed); set {
+				return setAnswer
+			}
+			if _, set := values[probed]; set {
+				return setAnswer
+			}
+			return ""
+		}
 		if value, ok := os.LookupEnv(name); ok {
 			return value
 		}

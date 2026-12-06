@@ -34,3 +34,24 @@ WHERE i.token_digest = $1
   AND i.revoked_at IS NULL
   AND i.expires_at > $2
   AND a.role = 'member' AND a.status = 'active';
+
+-- name: LockGroup :one
+-- Locks the group row for a join by an account that is not yet a member, so
+-- LockGroupForMember, which admits only members, cannot be used. It waits for
+-- any other holder, so joins and changes to one group apply one at a time. The
+-- caller holds the joiner's account lock first, the order every group write uses.
+SELECT g.id
+FROM travel_groups AS g
+WHERE g.id = $1
+FOR UPDATE;
+
+-- name: IsGroupMember :one
+-- Whether the account already belongs to the group. The caller holds the
+-- group-row lock, so no concurrent join can add the membership afterwards.
+SELECT EXISTS (SELECT 1 FROM group_memberships WHERE group_id = $1 AND account_id = $2) AS is_member;
+
+-- name: CountGroupMembers :one
+-- Every membership of the group, the organizer and members who are not
+-- currently eligible included, so the 20-member limit counts them all. The
+-- caller holds the group-row lock, so no concurrent join changes the count.
+SELECT count(*)::int AS member_count FROM group_memberships WHERE group_id = $1;

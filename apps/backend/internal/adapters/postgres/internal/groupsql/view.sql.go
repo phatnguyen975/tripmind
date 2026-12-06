@@ -63,6 +63,27 @@ func (q *Queries) GetGroupForMember(ctx context.Context, arg GetGroupForMemberPa
 	return i, err
 }
 
+const getGroupPreview = `-- name: GetGroupPreview :one
+SELECT g.name, (SELECT count(*) FROM group_memberships AS m WHERE m.group_id = g.id)::int AS member_count
+FROM travel_groups AS g
+WHERE g.id = $1
+`
+
+type GetGroupPreviewRow struct {
+	Name        string
+	MemberCount int32
+}
+
+// What a link holder may see before joining: the group name and how many
+// memberships it has, every membership counted as ListGroupMembers lists it.
+// It selects no member and no cap.
+func (q *Queries) GetGroupPreview(ctx context.Context, id pgtype.UUID) (GetGroupPreviewRow, error) {
+	row := q.db.QueryRow(ctx, getGroupPreview, id)
+	var i GetGroupPreviewRow
+	err := row.Scan(&i.Name, &i.MemberCount)
+	return i, err
+}
+
 const listGroupMembers = `-- name: ListGroupMembers :many
 SELECT m.account_id,
        a.display_name,

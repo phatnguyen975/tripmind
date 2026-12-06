@@ -11,6 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countGroupMembers = `-- name: CountGroupMembers :one
+SELECT count(*)::int AS member_count FROM group_memberships WHERE group_id = $1
+`
+
+// Every membership of the group, the organizer and members who are not
+// currently eligible included, so the 20-member limit counts them all. The
+// caller holds the group-row lock, so no concurrent join changes the count.
+func (q *Queries) CountGroupMembers(ctx context.Context, groupID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countGroupMembers, groupID)
+	var member_count int32
+	err := row.Scan(&member_count)
+	return member_count, err
+}
+
 const getLiveInvitationExpiry = `-- name: GetLiveInvitationExpiry :one
 SELECT expires_at
 FROM group_invitations
@@ -86,6 +100,42 @@ func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationPara
 		arg.ExpiresAt,
 	)
 	return err
+}
+
+const isGroupMember = `-- name: IsGroupMember :one
+SELECT EXISTS (SELECT 1 FROM group_memberships WHERE group_id = $1 AND account_id = $2) AS is_member
+`
+
+type IsGroupMemberParams struct {
+	GroupID   pgtype.UUID
+	AccountID pgtype.UUID
+}
+
+// Whether the account already belongs to the group. The caller holds the
+// group-row lock, so no concurrent join can add the membership afterwards.
+func (q *Queries) IsGroupMember(ctx context.Context, arg IsGroupMemberParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isGroupMember, arg.GroupID, arg.AccountID)
+	var is_member bool
+	err := row.Scan(&is_member)
+	return is_member, err
+}
+
+const lockGroup = `-- name: LockGroup :one
+SELECT g.id
+FROM travel_groups AS g
+WHERE g.id = $1
+FOR UPDATE
+`
+
+// Locks the group row for a join by an account that is not yet a member, so
+// LockGroupForMember, which admits only members, cannot be used. It waits for
+// any other holder, so joins and changes to one group apply one at a time. The
+// caller holds the joiner's account lock first, the order every group write uses.
+func (q *Queries) LockGroup(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockGroup, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const revokeOpenInvitation = `-- name: RevokeOpenInvitation :exec

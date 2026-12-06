@@ -55,17 +55,31 @@ type InvitationRevoker interface {
 	Revoke(ctx context.Context, actor groups.Actor, groupID string) error
 }
 
+// InvitationPreviewer shows an eligible member the group behind a token
+// without changing membership or link state.
+type InvitationPreviewer interface {
+	Preview(ctx context.Context, actor groups.Actor, token string) (groups.InvitationGroupPreview, error)
+}
+
+// InvitationJoiner adds an eligible member to the group behind a token, or
+// reports the membership they already have.
+type InvitationJoiner interface {
+	Join(ctx context.Context, actor groups.Actor, token string) (groups.JoinedGroup, error)
+}
+
 // Services supplies the group operations exposed by this package.
 type Services struct {
-	Authorization    accounts.Authorization
-	Create           GroupCreator
-	View             GroupViewer
-	List             GroupLister
-	Update           GroupUpdater
-	MyCap            MyCapReplacer
-	IssueInvitation  InvitationIssuer
-	InvitationStatus InvitationStatusReader
-	RevokeInvitation InvitationRevoker
+	Authorization     accounts.Authorization
+	Create            GroupCreator
+	View              GroupViewer
+	List              GroupLister
+	Update            GroupUpdater
+	MyCap             MyCapReplacer
+	IssueInvitation   InvitationIssuer
+	InvitationStatus  InvitationStatusReader
+	RevokeInvitation  InvitationRevoker
+	PreviewInvitation InvitationPreviewer
+	AcceptInvitation  InvitationJoiner
 }
 
 // RegisterRoutes composes every group endpoint on the shared router.
@@ -78,6 +92,8 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	registerIssueInvitation(router, services.Authorization, services.IssueInvitation)
 	registerInvitationStatus(router, services.Authorization, services.InvitationStatus)
 	registerRevokeInvitation(router, services.Authorization, services.RevokeInvitation)
+	registerPreviewInvitation(router, services.Authorization, services.PreviewInvitation)
+	registerAcceptInvitation(router, services.Authorization, services.AcceptInvitation)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the

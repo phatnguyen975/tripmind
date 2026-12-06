@@ -30,12 +30,15 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 		return nil, err
 	}
 	if accountsEnabled {
+		groupAttempts, err := loadGroupSettings(get)
+		if err != nil {
+			return nil, err
+		}
 		groups = append(groups, func(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
 			return registerAccounts(ctx, router, webOrigin, pool, accounts)
 		})
-		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
-			registerGroups(router, pool, accounts)
-			return nil // groups owns no background work to stop
+		groups = append(groups, func(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
+			return registerGroups(ctx, router, pool, accounts, groupAttempts)
 		})
 	}
 

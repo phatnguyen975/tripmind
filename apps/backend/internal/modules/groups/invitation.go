@@ -106,13 +106,19 @@ func newInvitationToken(source io.Reader) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
-// invitationInstant reads the clock as a whole-second UTC instant, the
-// precision links are stored and reported with.
-func invitationInstant(now func() time.Time) time.Time {
+// clockNow reads the clock as a UTC instant, keeping its sub-second part for
+// the callers that need it, such as the time left in an attempt window.
+func clockNow(now func() time.Time) time.Time {
 	if now == nil {
 		now = time.Now
 	}
-	return now().UTC().Truncate(time.Second)
+	return now().UTC()
+}
+
+// invitationInstant reads the clock as a whole-second UTC instant, the
+// precision links are stored and reported with.
+func invitationInstant(now func() time.Time) time.Time {
+	return clockNow(now).Truncate(time.Second)
 }
 
 // InvitationStatus is the organizer's view of the group's link. It never
@@ -226,7 +232,7 @@ type InvitationResolver struct {
 // is a parameter, not the database clock, so callers and tests control it. A
 // token that cannot be one of ours is refused without a lookup.
 func (r InvitationResolver) Resolve(ctx context.Context, token string, at time.Time) (string, error) {
-	if !plausibleInvitationToken(token) {
+	if !ValidInvitationToken(token) {
 		return "", ErrInvitationUnusable
 	}
 	if r.Store == nil {
@@ -245,9 +251,10 @@ const (
 	invitationTokenMaxLength = 128
 )
 
-// plausibleInvitationToken reports whether token has the published shape, so
-// anything else is refused before it is hashed or looked up.
-func plausibleInvitationToken(token string) bool {
+// ValidInvitationToken reports whether token has the published shape: 16 to 128
+// characters of the base64url alphabet. Callers use it to refuse anything else
+// before the token is hashed or looked up.
+func ValidInvitationToken(token string) bool {
 	if len(token) < invitationTokenMinLength || len(token) > invitationTokenMaxLength {
 		return false
 	}
