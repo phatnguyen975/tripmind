@@ -115,18 +115,9 @@ post:
 
     ### Retries
 
-    Send an `Idempotency-Key` to make retries safe. Within 24 hours of the first request, a retry by the same account with the same key and the same body returns `201` for the group that request created, showing its current state, and creates no other group. The same key with a different body is rejected with `idempotency-key-reused`. A retry that arrives while the first request is still processing is rejected with `idempotency-request-in-progress`; retry it later. Rejected requests do not consume a key. Without a key, every request that succeeds creates a new group.
+    Each successful request creates a new group, and group names need not be unique. A client should not resend the request automatically after a lost response. Check the group list first, then create again only on the user's request.
   security:
     - accessToken: []
-  parameters:
-    - name: Idempotency-Key
-      in: header
-      required: false
-      description: Client-generated key for one logical create, written as a Structured Field String containing a UUID, including the quotes. This follows the IETF Internet-Draft `draft-ietf-httpapi-idempotency-key-header`, which is not an RFC. Keys are scoped to the signed-in account and this operation and are kept for 24 hours.
-      schema:
-        type: string
-        pattern: ^"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"$
-      example: '"8e03978e-40d5-43e8-bc93-6894a57f9324"'
   requestBody:
     required: true
     description: Name of the new group.
@@ -144,7 +135,7 @@ post:
           name: "  Saigon Weekend  "
   responses:
     "201":
-      description: Group created, or the replayed result of an earlier request with the same key and body.
+      description: Group created.
       headers:
         Cache-Control:
           $ref: ../../components/headers/groups/no-store.yaml
@@ -173,57 +164,18 @@ post:
               myCapVnd: null
               effectiveCapVnd: null
     "400":
-      description: |-
-        The request could not be read
-
-        - `invalid-json`: the body is not valid JSON.
-        - `invalid-idempotency-key`: `Idempotency-Key` is not a quoted UUID.
-      headers:
-        Cache-Control:
-          $ref: ../../components/headers/groups/no-store.yaml
-      content:
-        application/problem+json:
-          schema:
-            $ref: ../../components/schemas/accounts/problem.yaml
-          examples:
-            invalidJson:
-              value:
-                type: urn:tripmind:problem:invalid-json
-                title: Invalid JSON request
-                status: 400
-                detail: Send a valid JSON request body and try again.
-            invalidIdempotencyKey:
-              value:
-                type: urn:tripmind:problem:invalid-idempotency-key
-                title: Invalid idempotency key
-                status: 400
-                detail: Send Idempotency-Key as a quoted UUID.
+      $ref: ../../components/responses/accounts/invalid-json.yaml
     "401":
       $ref: ../../components/responses/groups/unauthenticated.yaml
     "403":
       $ref: ../../components/responses/groups/account-forbidden.yaml
-    "409":
-      description: A request with the same idempotency key is still processing. No new group is created by this request.
-      headers:
-        Cache-Control:
-          $ref: ../../components/headers/groups/no-store.yaml
-      content:
-        application/problem+json:
-          schema:
-            $ref: ../../components/schemas/accounts/problem.yaml
-          example:
-            type: urn:tripmind:problem:idempotency-request-in-progress
-            title: The original request is still processing
-            status: 409
-            detail: Wait a moment, then retry with the same key.
     "415":
       $ref: ../../components/responses/accounts/unsupported-media-type.yaml
     "422":
       description: |-
         The group could not be created
 
-        - `invalid-input`: lists each field error, such as a missing field, an unknown field or a name outside 1–60 characters after trimming.
-        - `idempotency-key-reused`: the key was already used with a different body.
+        `invalid-input` lists each field error, such as a missing field, an unknown field or a name outside 1–60 characters after trimming. No group is created.
       headers:
         Cache-Control:
           $ref: ../../components/headers/groups/no-store.yaml
@@ -242,11 +194,5 @@ post:
                   - pointer: /name
                     code: invalid
                     message: Enter a group name of 1 to 60 characters.
-            keyReused:
-              value:
-                type: urn:tripmind:problem:idempotency-key-reused
-                title: Idempotency key already used
-                status: 422
-                detail: Use a new key for a different request.
     "500":
       $ref: ../../components/responses/accounts/internal-error.yaml
