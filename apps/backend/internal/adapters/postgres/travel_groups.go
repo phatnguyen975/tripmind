@@ -117,3 +117,52 @@ func (s TravelGroups) GroupForMember(ctx context.Context, groupID, accountID str
 	}
 	return out, nil
 }
+
+// ListMemberGroups reads at most limit of the account's groups in list order,
+// after the keyset position when there is one. Each page is one statement, so
+// it sees a single snapshot. The list never reads another account's
+// membership: the account is part of every predicate.
+func (s TravelGroups) ListMemberGroups(ctx context.Context, accountID string, after *groups.ListPosition, limit int) ([]groups.MemberGroup, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return nil, groups.ErrAccessDenied
+	}
+	queries := groupsql.New(s.Pool)
+	if after == nil {
+		rows, err := queries.ListMemberGroupsFirstPage(ctx, groupsql.ListMemberGroupsFirstPageParams{
+			AccountID: account, Limit: int32(limit),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list member groups: %w", err)
+		}
+		out := make([]groups.MemberGroup, len(rows))
+		for i, row := range rows {
+			out[i] = memberGroup(row.ID, row.Name, row.IsOrganizer, row.MemberCount, row.JoinedAt)
+		}
+		return out, nil
+	}
+
+	var position pgtype.UUID
+	if err := position.Scan(after.GroupID); err != nil {
+		return nil, fmt.Errorf("list member groups: cursor group: %w", err)
+	}
+	rows, err := queries.ListMemberGroupsAfter(ctx, groupsql.ListMemberGroupsAfterParams{
+		AccountID: account, JoinedAt: pgtype.Timestamptz{Time: after.JoinedAt, Valid: true},
+		GroupID: position, Limit: int32(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list member groups: %w", err)
+	}
+	out := make([]groups.MemberGroup, len(rows))
+	for i, row := range rows {
+		out[i] = memberGroup(row.ID, row.Name, row.IsOrganizer, row.MemberCount, row.JoinedAt)
+	}
+	return out, nil
+}
+
+func memberGroup(id pgtype.UUID, name string, isOrganizer bool, memberCount int32, joinedAt pgtype.Timestamptz) groups.MemberGroup {
+	return groups.MemberGroup{
+		GroupSummary: groups.GroupSummary{ID: id.String(), Name: name, IsOrganizer: isOrganizer, MemberCount: int(memberCount)},
+		JoinedAt:     joinedAt.Time.UTC(),
+	}
+}

@@ -24,16 +24,23 @@ type GroupViewer interface {
 	View(ctx context.Context, actor groups.Actor, groupID string) (groups.Group, error)
 }
 
+// GroupLister returns one page of the groups an actor belongs to.
+type GroupLister interface {
+	List(ctx context.Context, actor groups.Actor, query groups.ListQuery) (groups.GroupPage, error)
+}
+
 // Services supplies the group operations exposed by this package.
 type Services struct {
 	Authorization accounts.Authorization
 	Create        GroupCreator
 	View          GroupViewer
+	List          GroupLister
 }
 
 // RegisterRoutes composes every group endpoint on the shared router.
 func RegisterRoutes(router *gin.Engine, services Services) {
 	registerCreateGroup(router, services.Authorization, services.Create)
+	registerListGroups(router, services.Authorization, services.List)
 	registerGetGroup(router, services.Authorization, services.View)
 }
 
