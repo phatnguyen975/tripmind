@@ -3,10 +3,14 @@
   "kind": "feature",
   "id": "FEAT-004",
   "title": "Manual Itineraries and Validated Save",
-  "outcome": "Creators build individual or group schedules, edit stops and priced selections, and see checked costs per participant, with each applicable visit charge counted once. Both modes use the same backend calculator, validator and private drafts that persist across reloads. A valid, idempotent Save publishes a group schedule to authorized members and preserves any unverified holiday-hours warning. (FR-05, FR-10–FR-15, FR-20, CON-02)",
+  "outcome": "Creators build individual or group schedules, edit stops and priced selections, and see checked costs per participant, with each applicable visit charge counted once. A group trip records at least one eligible participant, with all eligible members selected by default. Both modes use the same backend calculator, validator and private drafts that persist across reloads. A valid, idempotent Save publishes a group schedule to authorized members and preserves any unverified holiday-hours warning. Members see a saved group schedule as over budget when a later group budget or personal cap change makes it exceed an applicable limit. (FR-04, FR-05, FR-10–FR-15, FR-20, CON-02)",
   "priority": "P0",
   "depends-on": ["FEAT-002", "FEAT-003"],
   "requirements": [
+    {
+      "target": "docs/PRD.md#accounts-and-discovery",
+      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
+    },
     {
       "target": "docs/PRD.md#planning-and-spending",
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
@@ -48,7 +52,7 @@
         "target": "docs/PRD.md#7-verification-and-operations",
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-04. Verify spending, visit charge replacement, rejection of unresolved required or selected costs, every schedule rule, holiday closure and warning behavior, manual edits, draft privacy, rejected Save requests and concurrent retries."
+      "responsibility": "NFR-04. Verify spending, visit charge replacement, rejection of unresolved required or selected costs, every schedule rule, holiday closure and warning behavior, manual edits, draft privacy, rejected Save requests and concurrent retries, participant selection defaults and eligibility, and over-budget status after group budget or cap changes."
     },
     {
       "requirement-ref": {
