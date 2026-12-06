@@ -1,0 +1,50 @@
+import { useId } from "react";
+import { useLocale } from "@/shared/i18n";
+import { Button, Panel } from "@/shared/ui";
+import { formatDateTime } from "./formatDateTime";
+import { groupMessages } from "./messages";
+
+export interface InvitationStatus {
+  live: boolean;
+  expiresAt: string | null;
+}
+
+export type InvitationCardState =
+  | { status: "pending" }
+  | { status: "error"; retry: () => void }
+  | { status: "ready"; data: InvitationStatus };
+
+export function InvitationLinkCard({ state }: { state: InvitationCardState }) {
+  const { locale } = useLocale();
+  const copy = groupMessages[locale];
+  const headingId = useId();
+  return (
+    <Panel role="region" aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-xl font-bold">
+        {copy.inviteTitle}
+      </h2>
+      {state.status === "pending" && (
+        <p role="status" className="mt-4">
+          {copy.inviteLoading}
+        </p>
+      )}
+      {state.status === "error" && (
+        <div className="mt-4 space-y-3">
+          <p>{copy.inviteError}</p>
+          <Button onClick={state.retry}>{copy.retry}</Button>
+        </div>
+      )}
+      {state.status === "ready" && (
+        <p className="mt-4 break-words">
+          {state.data.live && state.data.expiresAt !== null
+            ? copy.inviteLive.replace(
+                "{date}",
+                formatDateTime(state.data.expiresAt, locale),
+              )
+            : copy.inviteNone}
+        </p>
+      )}
+      <p className="mt-2 text-sm text-[var(--muted)]">{copy.inviteHint}</p>
+    </Panel>
+  );
+}

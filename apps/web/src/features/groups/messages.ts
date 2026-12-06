@@ -84,6 +84,13 @@ export const groupMessages = {
       "Chỉ bạn thay đổi được giới hạn này. Người khác chỉ thấy giới hạn chung thấp nhất, không kèm tên bạn. Có thể cao hơn ngân sách nhóm.",
     capSaved: "Đã lưu giới hạn cá nhân {amount}.",
     capRemoved: "Đã xóa giới hạn cá nhân của bạn.",
+    inviteTitle: "Link mời",
+    inviteNone: "Nhóm chưa có link mời đang hoạt động.",
+    inviteLive: "Link đang hoạt động, hết hạn {date}.",
+    inviteHint:
+      "Ai có link đều có thể xem tên nhóm và tham gia cho đến khi link hết hạn hoặc bị thu hồi. Nhóm tối đa 20 thành viên.",
+    inviteLoading: "Đang tải link mời…",
+    inviteError: "Không tải được link mời.",
   },
   en: {
     title: "Your Groups",
@@ -167,6 +174,13 @@ export const groupMessages = {
       "Only you can change this cap. Others see only the group's lowest cap, without your name. It can be higher than the group budget.",
     capSaved: "Saved your personal cap of {amount}.",
     capRemoved: "Removed your personal cap.",
+    inviteTitle: "Invitation link",
+    inviteNone: "The group has no live invitation link.",
+    inviteLive: "A link is live and expires {date}.",
+    inviteHint:
+      "Anyone with the link can see the group name and join until it expires or is revoked. A group has at most 20 members.",
+    inviteLoading: "Loading the invitation link…",
+    inviteError: "Could not load the invitation link.",
   },
 } as const;
 

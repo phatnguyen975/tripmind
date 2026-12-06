@@ -187,3 +187,11 @@ export function problemBody(type: string, status: number, pointer?: string) {
       : {}),
   };
 }
+
+export function serveInvitationStatus(body: unknown, status = 200) {
+  server.use(
+    http.get(`${api}/groups/:id/invitation`, () =>
+      HttpResponse.json(body as Record<string, unknown>, { status }),
+    ),
+  );
+}

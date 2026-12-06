@@ -56,6 +56,12 @@ const tripParticipants = z.strictObject({
     .max(20),
   limits,
 });
+const invitationStatus = z
+  .strictObject({
+    live: z.boolean(),
+    expiresAt: z.iso.datetime().nullable(),
+  })
+  .refine((status) => status.live === (status.expiresAt !== null));
 
 export async function listGroups(
   client: HttpClient,
@@ -139,6 +145,19 @@ export async function replaceMyCap(
     await client.request<unknown>(
       `/groups/${encodeURIComponent(groupId)}/my-cap`,
       { method: "PUT", auth: true, body: { personalCapVnd } },
+    ),
+  );
+}
+
+export async function getInvitationStatus(
+  client: HttpClient,
+  groupId: string,
+  signal: AbortSignal,
+) {
+  return invitationStatus.parse(
+    await client.request<unknown>(
+      `/groups/${encodeURIComponent(groupId)}/invitation`,
+      { auth: true, signal },
     ),
   );
 }

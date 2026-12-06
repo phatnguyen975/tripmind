@@ -6,6 +6,7 @@ import { useLocale } from "@/shared/i18n";
 import { Button, Panel, StatusChip } from "@/shared/ui";
 import {
   getGroup,
+  getInvitationStatus,
   getTripParticipants,
   renameGroup,
   replaceMyCap,
@@ -16,6 +17,10 @@ import { formatVnd } from "./formatVnd";
 import { GroupLayout } from "./GroupLayout";
 import { GroupTripCard, type TripCardState } from "./GroupTripCard";
 import { GroupNameDialog } from "./GroupNameDialog";
+import {
+  InvitationLinkCard,
+  type InvitationCardState,
+} from "./InvitationLinkCard";
 import type { GroupsPageProps } from "./GroupsPage";
 import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 import { formatMemberCount, groupMessages } from "./messages";
@@ -93,6 +98,7 @@ export function GroupDetailsPage({
     status === "authenticated" && account?.role === "member" && !denied;
   const detailKey = ["groups", id, "detail", groupId];
   const tripKey = ["groups", id, "trip-participants", groupId];
+  const invitationKey = ["groups", id, "invitation", groupId];
   const query = useQuery({
     queryKey: detailKey,
     queryFn: ({ signal }) => getGroup(client, groupId, signal),
@@ -107,7 +113,14 @@ export function GroupDetailsPage({
     retry: false,
     gcTime: 0,
   });
-  const errors = [query.error, tripQuery.error];
+  const invitationQuery = useQuery({
+    queryKey: invitationKey,
+    queryFn: ({ signal }) => getInvitationStatus(client, groupId, signal),
+    enabled: !!eligible && query.data?.isOrganizer === true,
+    retry: false,
+    gcTime: 0,
+  });
+  const errors = [query.error, tripQuery.error, invitationQuery.error];
   const accessDenied = errors.some(
     (error) =>
       error instanceof ApiError &&
@@ -129,10 +142,24 @@ export function GroupDetailsPage({
     : tripQuery.isError
       ? { status: "error", retry: () => void tripQuery.refetch() }
       : { status: "pending" };
+  const invitationOrganizerRequired =
+    invitationQuery.error instanceof ApiError &&
+    invitationQuery.error.status === 403 &&
+    invitationQuery.error.problem.type ===
+      "urn:tripmind:problem:organizer-required";
+  const invitationState: InvitationCardState = invitationQuery.data
+    ? { status: "ready", data: invitationQuery.data }
+    : invitationQuery.isError
+      ? { status: "error", retry: () => void invitationQuery.refetch() }
+      : { status: "pending" };
   const title = details?.name ?? (notFound ? copy.notFound : copy.details);
   useEffect(() => {
     if (accessDenied && id && isCurrent()) denyGroups(id);
   }, [accessDenied, denyGroups, id, isCurrent]);
+  const refetchGroup = query.refetch;
+  useEffect(() => {
+    if (invitationOrganizerRequired) void refetchGroup();
+  }, [invitationOrganizerRequired, refetchGroup]);
   useEffect(() => {
     if (unauthenticated && isCurrent()) signOutLocal("sessionExpired");
   }, [unauthenticated, signOutLocal, isCurrent]);
@@ -240,86 +267,93 @@ export function GroupDetailsPage({
           )}
           <GroupLayout
             secondary={
-              <SpendingLimits
-                limits={details.limits}
-                capAction={
-                  <AmountDialog
-                    title={
-                      details.limits.myCapVnd === null
-                        ? copy.setCap
-                        : copy.changeCap
-                    }
-                    hint={copy.capHint}
-                    initialAmount={details.limits.myCapVnd}
-                    remove={{
-                      label: copy.removeCap,
-                      onRemove: () => replaceMyCap(client, groupId, null),
-                    }}
-                    pointer="/personalCapVnd"
-                    isCurrent={isCurrent}
-                    onOpen={() => setNotice(null)}
-                    onAttempt={() => setNotice(null)}
-                    onSave={(amount) => replaceMyCap(client, groupId, amount)}
-                    onSuccess={({ limits }, amount) => {
-                      queryClient.setQueryData(
-                        detailKey,
-                        (current: typeof details | undefined) =>
-                          current && { ...current, limits },
-                      );
-                      void queryClient.invalidateQueries({ queryKey: tripKey });
-                      showNotice(
-                        amount === null
-                          ? { kind: "capRemoved" }
-                          : { kind: "capSaved", amount },
-                      );
-                    }}
-                    onDenied={() => denyGroups(id)}
-                    onExpired={() => signOutLocal("sessionExpired")}
-                    onNotFound={() => setForcedNotFound(true)}
-                    onBackgroundFailure={() =>
-                      showNotice({ kind: "amountError" })
-                    }
-                  />
-                }
-                budgetAction={
-                  details.isOrganizer && (
+              <div className="space-y-6">
+                <SpendingLimits
+                  limits={details.limits}
+                  capAction={
                     <AmountDialog
                       title={
-                        details.limits.groupBudgetVnd === null
-                          ? copy.setBudget
-                          : copy.changeBudget
+                        details.limits.myCapVnd === null
+                          ? copy.setCap
+                          : copy.changeCap
                       }
-                      hint={copy.budgetHint}
-                      initialAmount={details.limits.groupBudgetVnd}
-                      pointer="/groupBudgetVnd"
+                      hint={copy.capHint}
+                      initialAmount={details.limits.myCapVnd}
+                      remove={{
+                        label: copy.removeCap,
+                        onRemove: () => replaceMyCap(client, groupId, null),
+                      }}
+                      pointer="/personalCapVnd"
                       isCurrent={isCurrent}
                       onOpen={() => setNotice(null)}
                       onAttempt={() => setNotice(null)}
-                      onSave={(amount) =>
-                        setGroupBudget(client, groupId, amount)
-                      }
-                      onSuccess={(updated, amount) => {
-                        queryClient.setQueryData(detailKey, updated);
+                      onSave={(amount) => replaceMyCap(client, groupId, amount)}
+                      onSuccess={({ limits }, amount) => {
+                        queryClient.setQueryData(
+                          detailKey,
+                          (current: typeof details | undefined) =>
+                            current && { ...current, limits },
+                        );
                         void queryClient.invalidateQueries({
                           queryKey: tripKey,
                         });
-                        if (amount !== null)
-                          showNotice({ kind: "budgetSaved", amount });
+                        showNotice(
+                          amount === null
+                            ? { kind: "capRemoved" }
+                            : { kind: "capSaved", amount },
+                        );
                       }}
                       onDenied={() => denyGroups(id)}
                       onExpired={() => signOutLocal("sessionExpired")}
                       onNotFound={() => setForcedNotFound(true)}
-                      onOrganizerRequired={() => {
-                        showNotice({ kind: "budgetOrganizerRequired" });
-                        void query.refetch();
-                      }}
                       onBackgroundFailure={() =>
                         showNotice({ kind: "amountError" })
                       }
                     />
-                  )
-                }
-              />
+                  }
+                  budgetAction={
+                    details.isOrganizer && (
+                      <AmountDialog
+                        title={
+                          details.limits.groupBudgetVnd === null
+                            ? copy.setBudget
+                            : copy.changeBudget
+                        }
+                        hint={copy.budgetHint}
+                        initialAmount={details.limits.groupBudgetVnd}
+                        pointer="/groupBudgetVnd"
+                        isCurrent={isCurrent}
+                        onOpen={() => setNotice(null)}
+                        onAttempt={() => setNotice(null)}
+                        onSave={(amount) =>
+                          setGroupBudget(client, groupId, amount)
+                        }
+                        onSuccess={(updated, amount) => {
+                          queryClient.setQueryData(detailKey, updated);
+                          void queryClient.invalidateQueries({
+                            queryKey: tripKey,
+                          });
+                          if (amount !== null)
+                            showNotice({ kind: "budgetSaved", amount });
+                        }}
+                        onDenied={() => denyGroups(id)}
+                        onExpired={() => signOutLocal("sessionExpired")}
+                        onNotFound={() => setForcedNotFound(true)}
+                        onOrganizerRequired={() => {
+                          showNotice({ kind: "budgetOrganizerRequired" });
+                          void query.refetch();
+                        }}
+                        onBackgroundFailure={() =>
+                          showNotice({ kind: "amountError" })
+                        }
+                      />
+                    )
+                  }
+                />
+                {details.isOrganizer && !invitationOrganizerRequired && (
+                  <InvitationLinkCard state={invitationState} />
+                )}
+              </div>
             }
             main={
               <div className="space-y-6">

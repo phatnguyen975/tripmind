@@ -58,11 +58,23 @@ export async function mockSignedInMember(page: Page) {
   );
 }
 
+export async function mockInvitationStatus(
+  page: Page,
+  status: () => unknown = () => ({ live: false, expiresAt: null }),
+) {
+  await page.route(`**/groups/${groupId}/invitation`, (route) =>
+    route.fulfill({ json: status() }),
+  );
+}
+
 export async function mockGroupDetails(
   page: Page,
   details: () => unknown,
   onRequest?: (method: string, body: unknown) => void,
 ) {
+  // An organizer's page also reads the invitation status; a spec that cares
+  // registers its own route afterwards, which takes precedence.
+  await mockInvitationStatus(page);
   await page.route(`**/groups/${groupId}`, (route) => {
     if (route.request().resourceType() === "document") return route.fallback();
     const method = route.request().method();
