@@ -294,6 +294,14 @@ test("a member opens their groups from the header with a keyboard", async ({
   await expect(card).toBeVisible();
   await card.focus();
   await expect(card).toBeFocused();
+  expect(
+    await card.evaluate((element) => getComputedStyle(element).outlineStyle),
+  ).toBe("none");
+  expect(
+    await card.evaluate(
+      (element) => getComputedStyle(element, "::before").outlineWidth,
+    ),
+  ).toBe("3px");
   await expect(
     page.getByRole("combobox", { name: "Ngôn ngữ · Tiếng Việt" }),
   ).toBeVisible();

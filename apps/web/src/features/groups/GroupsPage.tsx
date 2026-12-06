@@ -3,10 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError, type HttpClient, type SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
-import { Button, Panel } from "@/shared/ui";
+import { Button, Panel, StatusChip } from "@/shared/ui";
 import { createGroup, listGroups } from "./api";
 import { GroupNameDialog } from "./GroupNameDialog";
 import { groupMessages } from "./messages";
+import "./groups.css";
 
 export interface GroupsPageProps {
   status: "restoring" | "authenticated" | "unauthenticated";
@@ -181,6 +182,7 @@ export function GroupsPage({
         )}
       {eligible &&
         !accessDenied &&
+        !unauthenticated &&
         query.data &&
         (items.length === 0 && !query.hasNextPage ? (
           <Panel>
@@ -200,20 +202,23 @@ export function GroupsPage({
                     else cardRefs.current.delete(group.groupId);
                   }}
                   to={`/groups/${encodeURIComponent(group.groupId)}`}
-                  className="block break-words text-lg font-bold text-[var(--text)] no-underline before:absolute before:inset-0"
+                  className="group-card-link block break-words text-lg font-bold text-[var(--text)] no-underline before:absolute before:inset-0"
                 >
                   {group.name}
                 </Link>
-                <span>
-                  {group.memberCount} {copy.members}
-                </span>
-                {group.isOrganizer && <span> · {copy.organizer}</span>}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span>
+                    {group.memberCount} {copy.members}
+                  </span>
+                  {group.isOrganizer && <StatusChip label={copy.organizer} />}
+                </div>
               </li>
             ))}
           </ul>
         ))}
       {eligible &&
         !accessDenied &&
+        !unauthenticated &&
         query.data &&
         (items.length > 0 || query.hasNextPage) && (
           <>

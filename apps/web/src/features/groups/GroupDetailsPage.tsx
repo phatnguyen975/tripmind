@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
-import { Button, Panel } from "@/shared/ui";
+import { Button, Panel, StatusChip } from "@/shared/ui";
 import { getGroup, renameGroup } from "./api";
 import { GroupLayout } from "./GroupLayout";
 import { GroupNameDialog } from "./GroupNameDialog";
@@ -128,10 +128,12 @@ export function GroupDetailsPage({
         )}
       {details && (
         <>
-          <p>
-            {details.memberCount} {copy.members}
-            {details.isOrganizer && ` · ${copy.organizer}`}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span>
+              {details.memberCount} {copy.members}
+            </span>
+            {details.isOrganizer && <StatusChip label={copy.organizer} />}
+          </div>
           {details.isOrganizer && (
             <GroupNameDialog
               mode="rename"
@@ -164,11 +166,18 @@ export function GroupDetailsPage({
                 <h2 className="text-xl font-bold">{copy.membersHeading}</h2>
                 <ul className="mt-4 space-y-3">
                   {details.members.map((member) => (
-                    <li key={member.memberId} className="break-words">
-                      <span>{member.displayName}</span>
-                      {member.isOrganizer && <span> · {copy.organizer}</span>}
+                    <li
+                      key={member.memberId}
+                      className="flex flex-wrap items-center gap-2 break-words"
+                    >
+                      <span className="min-w-0 break-words">
+                        {member.displayName}
+                      </span>
+                      {member.isOrganizer && (
+                        <StatusChip label={copy.organizer} />
+                      )}
                       {!member.availableForTrips && (
-                        <span> · {copy.unavailable}</span>
+                        <StatusChip label={copy.unavailable} tone="pending" />
                       )}
                     </li>
                   ))}

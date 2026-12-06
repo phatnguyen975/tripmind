@@ -1,0 +1,9 @@
+.group-card-link:focus-visible {
+  outline: none;
+}
+
+.group-card-link:focus-visible::before {
+  border-radius: var(--radius-surface);
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}

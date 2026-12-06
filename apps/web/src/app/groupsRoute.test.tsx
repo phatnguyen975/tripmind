@@ -44,6 +44,75 @@ function RenewAccess() {
 }
 
 describe("Groups route", () => {
+  it.each([401, 403])(
+    "removes earlier cards when an append returns %i",
+    async (status) => {
+      localStorage.clear();
+      server.use(
+        http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+          HttpResponse.json({
+            outcome: "signedIn",
+            accessToken: "test",
+            expiresIn: 3600,
+            account: {
+              id: "member-1",
+              role: "member",
+              displayName: "Linh",
+              avatarUrl: null,
+            },
+          }),
+        ),
+        http.get("http://127.0.0.1:8080/groups", ({ request }) => {
+          if (!new URL(request.url).searchParams.has("cursor"))
+            return HttpResponse.json({
+              items: [
+                {
+                  groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+                  name: "Private group",
+                  isOrganizer: true,
+                  memberCount: 1,
+                },
+              ],
+              nextCursor: "cursor",
+            });
+          return HttpResponse.json(
+            {
+              type:
+                status === 403
+                  ? "urn:tripmind:problem:access-denied"
+                  : "urn:tripmind:problem:unauthenticated",
+              title: "Denied",
+              status,
+              detail: "Denied",
+            },
+            { status },
+          );
+        }),
+      );
+      render(
+        <MemoryRouter initialEntries={["/groups"]}>
+          <AppProviders>
+            <AppRoutes />
+          </AppProviders>
+        </MemoryRouter>,
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Xem thêm" }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("link", { name: "Private group" }),
+        ).toBeNull(),
+      );
+      expect(
+        await screen.findByText(
+          status === 403
+            ? "Tài khoản này không thể sử dụng nhóm."
+            : "Đăng nhập để xem nhóm của bạn.",
+        ),
+      ).toBeVisible();
+    },
+  );
   it("keeps a groups denial after token renewal", async () => {
     localStorage.clear();
     let renewalRequests = 0;
