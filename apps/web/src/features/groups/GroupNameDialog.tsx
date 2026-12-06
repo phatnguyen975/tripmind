@@ -13,11 +13,13 @@ interface Props<T> {
   initialName?: string;
   isCurrent: () => boolean;
   onOpen?: () => void;
+  onAttempt?: () => void;
   onSave: (name: string) => Promise<T>;
-  onSuccess: (value: T) => void;
+  onSuccess: (value: T, dialogStillOpen: boolean) => void;
   onDenied: () => void;
   onExpired: () => void;
   onCheck: () => void;
+  onBackgroundFailure?: () => void;
   onOrganizerRequired?: () => void;
   onNotFound?: () => void;
 }
@@ -27,11 +29,13 @@ export function GroupNameDialog<T>({
   initialName = "",
   isCurrent,
   onOpen,
+  onAttempt,
   onSave,
   onSuccess,
   onDenied,
   onExpired,
   onCheck,
+  onBackgroundFailure,
   onOrganizerRequired,
   onNotFound,
 }: Props<T>) {
@@ -50,6 +54,9 @@ export function GroupNameDialog<T>({
     };
   }, []);
   const [failed, setFailed] = useState(false);
+  const [backgroundFeedback, setBackgroundFeedback] = useState<string | null>(
+    null,
+  );
   const schema = z.object({
     name: z.string().refine((value) => {
       const length = Array.from(value.trim()).length;
@@ -77,23 +84,25 @@ export function GroupNameDialog<T>({
       onOpen?.();
       reset({ name: initialName });
       setFailed(false);
+      setBackgroundFeedback(null);
     }
   };
   const submit = async ({ name: value }: { name: string }) => {
     if (pendingRef.current) return;
     pendingRef.current = true;
+    onAttempt?.();
+    setBackgroundFeedback(null);
     const currentGeneration = generation.current;
     setFailed(false);
     try {
       const result = await onSave(value.trim());
-      if (
-        openRef.current &&
-        generation.current === currentGeneration &&
-        isCurrent()
-      ) {
-        changeOpen(false);
-        onSuccess(result);
-      }
+      if (!mountedRef.current || !isCurrent()) return;
+      const dialogStillOpen =
+        openRef.current && generation.current === currentGeneration;
+      if (dialogStillOpen) changeOpen(false);
+      else if (openRef.current)
+        setBackgroundFeedback(mode === "create" ? copy.created : copy.renamed);
+      onSuccess(result, dialogStillOpen);
     } catch (error) {
       if (!mountedRef.current || !isCurrent()) return;
       if (
@@ -125,7 +134,17 @@ export function GroupNameDialog<T>({
         onNotFound();
         return;
       }
-      if (!openRef.current || generation.current !== currentGeneration) return;
+      if (!openRef.current || generation.current !== currentGeneration) {
+        if (!(
+          error instanceof ApiError &&
+          error.status === 422 &&
+          error.problem.type === "urn:tripmind:problem:invalid-input"
+        )) {
+          onBackgroundFailure?.();
+          if (openRef.current) setFailed(true);
+        }
+        return;
+      }
       if (
         error instanceof ApiError &&
         error.status === 422 &&
@@ -189,6 +208,7 @@ export function GroupNameDialog<T>({
                 />
               )}
             </FormField>
+            {backgroundFeedback && <p role="status">{backgroundFeedback}</p>}
             {failed && (
               <div role="alert">
                 <p>{mode === "create" ? copy.createError : copy.renameError}</p>

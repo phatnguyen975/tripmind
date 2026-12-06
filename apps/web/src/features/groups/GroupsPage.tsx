@@ -41,6 +41,9 @@ export function GroupsPage({
     accountId: string;
     message: string;
   } | null>(null);
+  const [backgroundNotice, setBackgroundNotice] = useState<
+    "created" | "unknown" | null
+  >(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const eligible =
@@ -127,12 +130,45 @@ export function GroupsPage({
       <div className="sr-only" aria-live="polite">
         {announcement?.accountId === id ? announcement.message : ""}
       </div>
+      {eligible &&
+        !accessDenied &&
+        !unauthenticated &&
+        backgroundNotice === "created" && <p role="status">{copy.created}</p>}
+      {eligible &&
+        !accessDenied &&
+        !unauthenticated &&
+        backgroundNotice === "unknown" && (
+          <Panel role="alert">
+            <p>{copy.createError}</p>
+            <Button
+              onClick={() =>
+                void queryClient.resetQueries({
+                  queryKey: ["groups", id, "list"],
+                  exact: true,
+                })
+              }
+            >
+              {copy.checkGroups}
+            </Button>
+          </Panel>
+        )}
       {eligible && !accessDenied && !unauthenticated && (
         <GroupNameDialog
           onSave={(name) => createGroup(client, name)}
           isCurrent={isCurrent}
-          onSuccess={(group) => {
+          onOpen={() => setBackgroundNotice(null)}
+          onAttempt={() => setBackgroundNotice(null)}
+          onBackgroundFailure={() => setBackgroundNotice("unknown")}
+          onSuccess={(group, dialogStillOpen) => {
             if (currentId.current !== id) return;
+            if (!dialogStillOpen) {
+              setBackgroundNotice("created");
+              void queryClient.resetQueries({
+                queryKey: ["groups", id, "list"],
+                exact: true,
+              });
+              return;
+            }
             queryClient.setQueryData(
               ["groups", id, "detail", group.groupId],
               group,

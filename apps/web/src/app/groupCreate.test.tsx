@@ -69,6 +69,129 @@ function setup(post: Parameters<typeof http.post>[1]) {
 }
 
 describe("creating a group", () => {
+  it("offers a list check when an ambiguous creation fails after the dialog closes", async () => {
+    let release = () => {};
+    let markStarted = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    let posts = 0;
+    setup(async () => {
+      posts++;
+      markStarted();
+      await pending;
+      return HttpResponse.json({}, { status: 500 });
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Tạo nhóm" }));
+    await user.type(screen.getByRole("textbox", { name: "Tên nhóm" }), "Draft");
+    await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
+    await started;
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    await act(async () => {
+      release();
+    });
+    const check = await screen.findByRole("button", {
+      name: "Kiểm tra danh sách nhóm",
+    });
+    await user.click(check);
+    expect(posts).toBe(1);
+    expect(screen.getByRole("heading", { name: "Nhóm của bạn" })).toBeVisible();
+  });
+  it("refreshes and announces a group created after the dialog closes", async () => {
+    localStorage.clear();
+    let release = () => {};
+    let markStarted = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const id = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
+    let created = false;
+    const details = {
+      groupId: id,
+      name: "Late group",
+      isOrganizer: true,
+      memberCount: 1,
+      members: [
+        {
+          memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+          displayName: "Linh",
+          isOrganizer: true,
+          availableForTrips: true,
+        },
+      ],
+      limits: { groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null },
+    };
+    let posts = 0;
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups", () =>
+        HttpResponse.json({
+          items: created
+            ? [
+                {
+                  groupId: id,
+                  name: "Late group",
+                  isOrganizer: true,
+                  memberCount: 1,
+                },
+              ]
+            : [],
+          nextCursor: null,
+        }),
+      ),
+      http.post("http://127.0.0.1:8080/groups", async () => {
+        posts++;
+        markStarted();
+        await pending;
+        created = true;
+        return HttpResponse.json(details, { status: 201 });
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/groups"]}>
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Tạo nhóm" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Tên nhóm" }),
+      "Late group",
+    );
+    await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
+    await started;
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    await act(async () => {
+      release();
+    });
+    expect(
+      await screen.findByRole("link", { name: "Late group" }),
+    ).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Nhóm của bạn" })).toBeVisible();
+    expect(screen.getByText("Đã tạo nhóm.")).toBeInTheDocument();
+    expect(posts).toBe(1);
+  });
   it("ignores an old session's access denial after switching accounts", async () => {
     let release = () => {};
     let markStarted = () => {};

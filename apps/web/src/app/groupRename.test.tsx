@@ -60,6 +60,69 @@ function setup(isOrganizer = true) {
 }
 
 describe("renaming a group", () => {
+  it("reports a rename failure returned after the dialog closes", async () => {
+    setup();
+    let release = () => {};
+    let markStarted = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    server.use(
+      http.patch("http://127.0.0.1:8080/groups/:id", async () => {
+        markStarted();
+        await pending;
+        return HttpResponse.json({}, { status: 500 });
+      }),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Đổi tên" }));
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await started;
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    await act(async () => {
+      release();
+    });
+    expect(
+      await screen.findByText("Không thể đổi tên nhóm. Hãy thử lại."),
+    ).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Hà Nội" })).toBeVisible();
+  });
+  it("updates the group when rename succeeds after the dialog closes", async () => {
+    setup();
+    let release = () => {};
+    let markStarted = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    server.use(
+      http.patch("http://127.0.0.1:8080/groups/:id", async () => {
+        markStarted();
+        await pending;
+        return HttpResponse.json(group("Đà Lạt"));
+      }),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Đổi tên" }));
+    const input = screen.getByRole("textbox", { name: "Tên nhóm" });
+    await user.clear(input);
+    await user.type(input, "Đà Lạt");
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await started;
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    await act(async () => {
+      release();
+    });
+    expect(
+      await screen.findByRole("heading", { name: "Đà Lạt" }),
+    ).toBeVisible();
+    expect(screen.getByText("Đã đổi tên nhóm.")).toBeVisible();
+  });
   it.each([
     [
       403,

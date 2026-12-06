@@ -26,9 +26,9 @@ export function GroupDetailsPage({
   const [created] = useState(
     () => (location.state as { created?: boolean } | null)?.created === true,
   );
-  const [notice, setNotice] = useState<"renamed" | "organizerRequired" | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<
+    "renamed" | "organizerRequired" | "renameError" | null
+  >(null);
   const [forcedNotFound, setForcedNotFound] = useState(false);
   const queryClient = useQueryClient();
   const copy = groupMessages[locale];
@@ -91,7 +91,11 @@ export function GroupDetailsPage({
       {created && <p role="status">{copy.created}</p>}
       {notice && (
         <p role="status">
-          {notice === "renamed" ? copy.renamed : copy.organizerRequired}
+          {notice === "renamed"
+            ? copy.renamed
+            : notice === "renameError"
+              ? copy.renameError
+              : copy.organizerRequired}
         </p>
       )}
       {status === "restoring" && <p role="status">{copy.loading}</p>}
@@ -140,6 +144,8 @@ export function GroupDetailsPage({
               initialName={details.name}
               isCurrent={isCurrent}
               onOpen={() => setNotice(null)}
+              onAttempt={() => setNotice(null)}
+              onBackgroundFailure={() => setNotice("renameError")}
               onSave={(name) => renameGroup(client, groupId, name)}
               onSuccess={(updated) => {
                 queryClient.setQueryData(

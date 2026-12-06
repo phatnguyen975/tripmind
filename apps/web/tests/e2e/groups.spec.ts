@@ -1,6 +1,92 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousViolations } from "./support/browserChecks.js";
 
+test("reconciles creation that finishes after closing and reopening the dialog", async ({
+  page,
+}) => {
+  const id = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
+  const details = {
+    groupId: id,
+    name: "Late group",
+    isOrganizer: true,
+    memberCount: 1,
+    members: [
+      {
+        memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+        displayName: "Linh",
+        isOrganizer: true,
+        availableForTrips: true,
+      },
+    ],
+    limits: { groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null },
+  };
+  let release = () => {};
+  let started = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const requestStarted = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let created = false;
+  let posts = 0;
+  await page.route("**/accounts/session/renewal", (route) =>
+    route.fulfill({
+      json: {
+        outcome: "signedIn",
+        accessToken: "test",
+        expiresIn: 3600,
+        account: {
+          id: "member-1",
+          role: "member",
+          displayName: "Linh",
+          avatarUrl: null,
+        },
+      },
+    }),
+  );
+  await page.route("**/groups?*", (route) =>
+    route.fulfill({
+      json: {
+        items: created
+          ? [
+              {
+                groupId: id,
+                name: "Late group",
+                isOrganizer: true,
+                memberCount: 1,
+              },
+            ]
+          : [],
+        nextCursor: null,
+      },
+    }),
+  );
+  await page.route("**/groups", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts++;
+    started();
+    await pending;
+    created = true;
+    return route.fulfill({ status: 201, json: details });
+  });
+  await page.goto("/groups");
+  await page.getByRole("button", { name: "Tạo nhóm" }).click();
+  let dialog = page.getByRole("dialog", { name: "Tạo nhóm" });
+  await dialog.getByRole("textbox", { name: "Tên nhóm" }).fill("Late group");
+  await dialog.getByRole("button", { name: "Tạo nhóm" }).click();
+  await requestStarted;
+  await dialog.getByRole("button", { name: "Hủy" }).click();
+  await page.getByRole("button", { name: "Tạo nhóm" }).click();
+  dialog = page.getByRole("dialog", { name: "Tạo nhóm" });
+  release();
+  await expect(dialog.getByRole("status")).toHaveText("Đã tạo nhóm.");
+  await dialog.getByRole("button", { name: "Hủy" }).click();
+  await expect(page.getByRole("link", { name: "Late group" })).toBeVisible();
+  await expect(page).toHaveURL(/\/groups$/);
+  expect(posts).toBe(1);
+});
+
 test("an organizer renames a group with the keyboard", async ({ page }) => {
   const id = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
   let name = "Hà Nội";
