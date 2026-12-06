@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import { useLocation } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
-import { Spinner, StatusChip } from "@/shared/ui";
+import { Spinner, StatusChip, useMediaQuery } from "@/shared/ui";
 import { describeDetailsFailure, usePlace } from "../api/placesApi";
 import { formatMessage, getPlaceMessages } from "../locales/messages";
 import {
@@ -57,6 +57,7 @@ export function PlaceDetailsPage({
   };
   const headingRef = useRef<HTMLHeadingElement>(null);
   const aboutId = useId();
+  const isWide = useMediaQuery("(min-width: 900px)");
   const details = place.data;
   const name = details ? placeDisplayName(details, locale) : null;
 
@@ -148,17 +149,18 @@ export function PlaceDetailsPage({
       </header>
 
       <div className="grid gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_26rem] min-[900px]:items-start xl:grid-cols-[minmax(0,1fr)_28rem]">
-        <PlaceActivityCard
-          httpClient={httpClient}
-          placeId={details.id}
-          placeName={name}
-          locale={locale}
-          messages={messages}
-          sessionStatus={sessionStatus}
-          sessionUser={sessionUser}
-          className="min-[900px]:col-start-2 min-[900px]:row-start-1"
-        />
-        <div className="min-w-0 space-y-8 min-[900px]:col-start-1 min-[900px]:row-span-2 min-[900px]:row-start-1">
+        <div className="min-w-0 space-y-8">
+          {!isWide ? (
+            <PlaceActivityCard
+              httpClient={httpClient}
+              placeId={details.id}
+              placeName={name}
+              locale={locale}
+              messages={messages}
+              sessionStatus={sessionStatus}
+              sessionUser={sessionUser}
+            />
+          ) : null}
           <PlaceGallery
             key={details.id}
             images={details.images}
@@ -185,7 +187,18 @@ export function PlaceDetailsPage({
             locale={locale}
           />
         </div>
-        <aside className="min-w-0 space-y-8 min-[900px]:col-start-2 min-[900px]:row-start-2">
+        <aside className="min-w-0 space-y-8">
+          {isWide ? (
+            <PlaceActivityCard
+              httpClient={httpClient}
+              placeId={details.id}
+              placeName={name}
+              locale={locale}
+              messages={messages}
+              sessionStatus={sessionStatus}
+              sessionUser={sessionUser}
+            />
+          ) : null}
           <HoursTable
             weeklyHours={details.weeklyHours}
             note={details.openingHoursNote}
