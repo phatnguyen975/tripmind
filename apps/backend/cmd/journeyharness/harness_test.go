@@ -109,3 +109,35 @@ func TestGoogleStubSignsTokensAcceptedByIDTokenVerifier(t *testing.T) {
 		t.Fatal("expected unverified token to be rejected by IDTokenVerifier")
 	}
 }
+
+func TestLogsRouteReturnsOnlyEntriesAfterCursor(t *testing.T) {
+	logs, err := newLogBuffer("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	registerSystemControlRoutes(mux, logs)
+	get := func(target string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		return rec
+	}
+
+	_, _ = logs.Write([]byte("before\n"))
+	cursor := get("/logs").Header().Get("X-Log-Offset")
+	if cursor != "7" {
+		t.Fatalf("X-Log-Offset = %q, want 7", cursor)
+	}
+	_, _ = logs.Write([]byte("after\n"))
+
+	rec := get("/logs?since=" + cursor)
+	if rec.Body.String() != "after\n" || rec.Header().Get("X-Log-Offset") != "13" {
+		t.Fatalf("since %s = %q (offset %s)", cursor, rec.Body.String(), rec.Header().Get("X-Log-Offset"))
+	}
+	if body := get("/logs?since=999").Body.String(); body != "" {
+		t.Fatalf("since past end = %q, want empty", body)
+	}
+	if code := get("/logs?since=-1").Code; code != http.StatusBadRequest {
+		t.Fatalf("negative since status = %d, want 400", code)
+	}
+}
