@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { SupportedLocale } from "@/shared/i18n";
 import { Button, inputBaseClasses, Select } from "@/shared/ui";
@@ -61,12 +62,10 @@ function CollapsibleFilterGroup({
           className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] px-1 text-left text-sm font-bold hover:bg-[var(--soft)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
         >
           <span>{title}</span>
-          <span
+          <ChevronRight
             aria-hidden="true"
-            className="text-xs text-[var(--muted)] transition-transform"
-          >
-            {open ? "▾" : "▸"}
-          </span>
+            className={`h-4 w-4 shrink-0 text-[var(--muted)] transition-transform duration-[var(--motion)] ${open ? "rotate-90" : ""}`}
+          />
         </button>
       </legend>
       {open ? (
@@ -88,10 +87,10 @@ export function FilterForm({
   onChange,
 }: FilterFormProps) {
   const [openGroups, setOpenGroups] = useState({
-    type: true,
-    district: true,
-    priceLevel: true,
-    openAt: true,
+    type: false,
+    district: false,
+    priceLevel: false,
+    openAt: false,
   });
   const toggleGroup = (key: keyof typeof openGroups) =>
     setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
