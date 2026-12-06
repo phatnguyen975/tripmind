@@ -499,17 +499,19 @@ Stores places a member wants to visit.
 
 Records visits independently of place versions.
 
-| Column          | Type          | Nullable | Default / Generation | Constraint / Rule | Meaning               |
-| --------------- | ------------- | -------- | -------------------- | ----------------- | --------------------- |
-| `id`            | `uuid`        | No       | —                    | PK                | Visit identity.       |
-| `account_id`    | `uuid`        | No       | —                    | FK to `accounts`  | Member who visited.   |
-| `place_id`      | `text`        | No       | —                    | FK to `places`    | Stable place visited. |
-| `checked_in_at` | `timestamptz` | No       | —                    | —                 | Recorded visit time.  |
+| Column          | Type          | Nullable | Default / Generation                                         | Constraint / Rule | Meaning                                     |
+| --------------- | ------------- | -------- | ------------------------------------------------------------ | ----------------- | ------------------------------------------- |
+| `id`            | `uuid`        | No       | —                                                            | PK                | Visit identity.                             |
+| `account_id`    | `uuid`        | No       | —                                                            | FK to `accounts`  | Member who visited.                         |
+| `place_id`      | `text`        | No       | —                                                            | FK to `places`    | Stable place visited.                       |
+| `checked_in_at` | `timestamptz` | No       | —                                                            | —                 | Recorded visit time.                        |
+| `local_date`    | `date`        | No       | Generated, stored from `checked_in_at` in `Asia/Ho_Chi_Minh` | —                 | Ho Chi Minh City calendar day of the visit. |
 
-| Table-Level Constraint | Definition                                                                                                                                                                 |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rating eligibility key | Unique `(account_id, place_id, id)` supports the scoped review FK.                                                                                                         |
-| Visited map            | Accept check-ins for accessible places. Group recorded visits by place and use active display facts, falling back to the latest published place facts for a retired place. |
+| Table-Level Constraint | Definition                                                                                                                                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rating eligibility key | Unique `(account_id, place_id, id)` supports the scoped review FK.                                                                                                                                                                                    |
+| Daily check-in key     | Unique `(account_id, place_id, local_date)` allows one visit per member, place and local day. Insert with `ON CONFLICT DO NOTHING`; when no row is returned, read the day's existing visit in a separate statement so a concurrent winner is visible. |
+| Visited map            | Accept check-ins for places in the active release. Group recorded visits by place and use active display facts, falling back to the facts of the most recently published release that contains a retired place.                                       |
 
 #### `place_reviews`
 
@@ -523,9 +525,12 @@ Stores the member's current rating for a place.
 | `stars`       | `smallint`    | No       | —                    | 1–5                            | Current rating.                         |
 | `rated_at`    | `timestamptz` | No       | —                    | —                              | Latest rating time.                     |
 
-| Table-Level Constraint  | Definition                                                                                    |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| Check-in eligibility FK | `(account_id, place_id, check_in_id)` references `place_check_ins(account_id, place_id, id)`. |
+| Table-Level Constraint  | Definition                                                                                                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Check-in eligibility FK | `(account_id, place_id, check_in_id)` references `place_check_ins(account_id, place_id, id)`.                                                                                             |
+| Rating write            | Upsert by `(account_id, place_id)` with the member's latest check-in at that place. Without a check-in, no row is written. A later rating replaces `stars`, `rated_at` and `check_in_id`. |
+
+Saved places, check-ins and ratings have no delete path other than removing a saved place. Check-ins are immutable.
 
 ## Itinerary Planning
 
@@ -1018,20 +1023,20 @@ Recompute stored vectors and rebuild affected indexes if the search configuratio
 
 Primary and unique keys already support exact identity, replay, versioned detail, travel direction, option and token lookups. PostgreSQL creates indexes for those keys. The following additional paths serve frequent lists, operational queries or recovery.
 
-| Read or Write Path                                     | Initial Index                                                                                                                                                                                                                  |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Place keyword and administrator keyword search         | GIN on `checked_places.search_document` and `accounts.search_document`.                                                                                                                                                        |
-| Find a member's groups                                 | B-tree on `group_memberships(account_id, joined_at DESC, group_id)`.                                                                                                                                                           |
-| Revoke an account's grants and clean up expired tokens | B-tree on `refresh_grants(account_id)` for revocation, and on `refresh_tokens(grant_id)` to find both consumed and current tokens in an expired family.                                                                        |
-| Resume the creator's latest open planning work         | Partial B-tree on `planning_sessions(creator_id, updated_at DESC, id)` for open sessions.                                                                                                                                      |
-| Claim pending or expired agent work                    | Partial B-trees on `agent_runs(queued_at, id)` for queued work and `agent_runs(claim_expires_at, id)` for processing work. Use the unique start key for replay. The run event primary key supports ordered evidence retrieval. |
-| List personal or shared saved schedules                | Partial B-tree on `schedules(creator_id, updated_at DESC, id)` for individual scope and on `schedules(group_id, updated_at DESC, id)` for group scope.                                                                         |
-| List saved places and view visits                      | B-tree on `saved_places(account_id, saved_at DESC, place_id)`. Use the check-in eligibility key to group visit history by member and place.                                                                                    |
-| Find reports for an authorized reporter or exact stop  | B-tree on `stop_reports(reporter_id, reported_at DESC, id)` and `stop_reports(schedule_id, revision_no, stop_id, reported_at DESC, id)`.                                                                                       |
-| Browse visible posts                                   | Partial B-tree on `posts(visible_since DESC, id)` for published rows.                                                                                                                                                          |
-| Open the moderation queue                              | Partial B-tree on `posts(created_at, id)` for pending promotions.                                                                                                                                                              |
-| List a business's submissions                          | B-tree on `posts(author_id, created_at DESC, id)`.                                                                                                                                                                             |
-| View post comments and moderation history              | B-tree on `post_comments(post_id, created_at, id)` and `post_moderation_events(post_id, recorded_at, id)`.                                                                                                                     |
+| Read or Write Path                                     | Initial Index                                                                                                                                                                                                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Place keyword and administrator keyword search         | GIN on `checked_places.search_document` and `accounts.search_document`.                                                                                                                                                                           |
+| Find a member's groups                                 | B-tree on `group_memberships(account_id, joined_at DESC, group_id)`.                                                                                                                                                                              |
+| Revoke an account's grants and clean up expired tokens | B-tree on `refresh_grants(account_id)` for revocation, and on `refresh_tokens(grant_id)` to find both consumed and current tokens in an expired family.                                                                                           |
+| Resume the creator's latest open planning work         | Partial B-tree on `planning_sessions(creator_id, updated_at DESC, id)` for open sessions.                                                                                                                                                         |
+| Claim pending or expired agent work                    | Partial B-trees on `agent_runs(queued_at, id)` for queued work and `agent_runs(claim_expires_at, id)` for processing work. Use the unique start key for replay. The run event primary key supports ordered evidence retrieval.                    |
+| List personal or shared saved schedules                | Partial B-tree on `schedules(creator_id, updated_at DESC, id)` for individual scope and on `schedules(group_id, updated_at DESC, id)` for group scope.                                                                                            |
+| List saved places and view visits                      | B-tree on `saved_places(account_id, saved_at DESC, place_id)`. Use the daily check-in key to group a member's visits by place, then order by latest check-in and place ID after grouping. Planning reads distinct place IDs through the same key. |
+| Find reports for an authorized reporter or exact stop  | B-tree on `stop_reports(reporter_id, reported_at DESC, id)` and `stop_reports(schedule_id, revision_no, stop_id, reported_at DESC, id)`.                                                                                                          |
+| Browse visible posts                                   | Partial B-tree on `posts(visible_since DESC, id)` for published rows.                                                                                                                                                                             |
+| Open the moderation queue                              | Partial B-tree on `posts(created_at, id)` for pending promotions.                                                                                                                                                                                 |
+| List a business's submissions                          | B-tree on `posts(author_id, created_at DESC, id)`.                                                                                                                                                                                                |
+| View post comments and moderation history              | B-tree on `post_comments(post_id, created_at, id)` and `post_moderation_events(post_id, recorded_at, id)`.                                                                                                                                        |
 
 Read lists with stable ordering and an ID tie-breaker. Apply authorization and structured filters before pagination. At launch, scan the 150 checked rows in the selected release for district, category, price, and opening-time filters, using scoped opening-period keys.
 
@@ -1049,9 +1054,10 @@ Review real execution plans and write costs before adding new indexes for second
 | Suspended accounts and hidden promotions                                     | Retain account data, promotional revisions, and moderation history. Current access and visibility are determined by their respective states.                                                                                             |
 | Activation, invitation, and refresh state                                    | Enforce expiry from stored timestamps. Keep consumed refresh digests until the family expires for reuse detection, then purge expired credential state separately from account data. Purge invitation attempt windows after they end.    |
 | Save replay and private drafts                                               | Keep replay mappings while the original operation can still be validly retried. The session-to-schedule uniqueness guard remains after mappings expire. Clear mutable draft content after publication once no active work depends on it. |
+| Saved places, check-ins and ratings                                          | Retain them with the account, including while it is suspended. Removing a saved place deletes its row; check-ins and ratings have no delete path. Keep referenced `places` rows.                                                         |
 | Abandoned drafts and unreferenced evidence                                   | Cleanup periods are unspecified. Establish replay windows, dependency checks, and recovery requirements before scheduling purge.                                                                                                         |
 
-Treat email, credentials, provider subjects, private interests, plans, caps, feedback, and match controls as restricted data. Return them through authorized projections, keep credentials and raw prompts out of telemetry, and preserve sanitized run evidence separately so stop reports remain usable after telemetry expires.
+Treat email, credentials, provider subjects, private interests, personal place activity, plans, caps, feedback, and match controls as restricted data. Return them through authorized projections, keep credentials and raw prompts out of telemetry, and preserve sanitized run evidence separately so stop reports remain usable after telemetry expires.
 
 Deploy compatible schema changes so the previous application version can run during rollback. Backfill and verify before requiring a new representation or retiring the previous one. Verify an isolated restore that recovers expired work claims, quota counters, replay identity, and publication pointers.
 

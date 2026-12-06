@@ -42,8 +42,8 @@ Itinerary Planning ([FEAT-006](../FEAT-006/feature.agenix.json)) obtains visit h
 
 ## Open Items for Later Steps
 
-- **Daily check-in uniqueness.** The data step must decide how storage enforces one check-in per member, place and Ho Chi Minh City day under concurrent requests, and record it in `data-impact.md`.
-- **Visited-list ordering.** The data step confirms the access path for ordering by latest check-in, then place ID.
+- **Daily check-in uniqueness.** Resolved by the data step: a unique key on the member, place and generated local date, with a separate follow-up read for the `200` response. See [D-01](data-impact.md#d-01-daily-check-in-key).
+- **Visited-list ordering.** Resolved by the data step: visits are grouped on read through the daily key, then ordered by latest check-in and place ID. See [D-02](data-impact.md#d-02-visited-list-on-read).
 - **Sign-in return and map layout.** The UI step owns where a signed-out traveler lands after signing in and how the map and its list are arranged.
 
 ## Conformance Map
