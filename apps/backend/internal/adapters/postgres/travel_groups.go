@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"time"
@@ -283,4 +284,21 @@ func (l lockedGroup) InvitationExpiry(ctx context.Context, at time.Time) (time.T
 
 func (l lockedGroup) Group(ctx context.Context) (groups.Group, error) {
 	return readGroup(ctx, l.queries, l.group, l.requester)
+}
+
+// UsableInvitationGroup resolves a token digest to the group of its link. It
+// reads one statement, so the link and the organizer's account come from one
+// snapshot, and every miss is groups.ErrInvitationUnusable: nothing tells an
+// unknown digest from a replaced, revoked, expired or suspended link.
+func (s TravelGroups) UsableInvitationGroup(ctx context.Context, digest [sha256.Size]byte, at time.Time) (string, error) {
+	group, err := groupsql.New(s.Pool).GetUsableInvitationGroup(ctx, groupsql.GetUsableInvitationGroupParams{
+		TokenDigest: digest[:], ExpiresAt: pgtype.Timestamptz{Time: at, Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", groups.ErrInvitationUnusable
+	}
+	if err != nil {
+		return "", fmt.Errorf("resolve invitation: %w", err)
+	}
+	return group.String(), nil
 }

@@ -199,3 +199,65 @@ func checkInvitationAccess(actor Actor, groupID string, store GroupLocker) (stri
 	}
 	return id, nil
 }
+
+// ErrInvitationUnusable is the one answer for every token that cannot admit
+// anyone: unknown, malformed, replaced, revoked, expired, or belonging to a
+// group whose organizer is not an active member. It carries no group details
+// and does not say which case applied.
+var ErrInvitationUnusable = errors.New("invitation link is not usable")
+
+// InvitationLookup finds the group a link belongs to by the digest of its token.
+type InvitationLookup interface {
+	// UsableInvitationGroup returns the identifier of the group whose open link
+	// has this digest, provided the link is not revoked, at is before its
+	// expiry and the group's organizer is currently an active member account.
+	// It returns ErrInvitationUnusable when no link qualifies.
+	UsableInvitationGroup(ctx context.Context, digest [sha256.Size]byte, at time.Time) (string, error)
+}
+
+// InvitationResolver resolves a received token to the group it admits to. The
+// HTTP preview and join of FEAT-003-T04 reuse it.
+type InvitationResolver struct {
+	Store InvitationLookup
+}
+
+// Resolve returns the group the token's link belongs to while the link is
+// usable at the given instant, and ErrInvitationUnusable otherwise. The instant
+// is a parameter, not the database clock, so callers and tests control it. A
+// token that cannot be one of ours is refused without a lookup.
+func (r InvitationResolver) Resolve(ctx context.Context, token string, at time.Time) (string, error) {
+	if !plausibleInvitationToken(token) {
+		return "", ErrInvitationUnusable
+	}
+	if r.Store == nil {
+		return "", errors.New("invitation store is not configured")
+	}
+	groupID, err := r.Store.UsableInvitationGroup(ctx, InvitationDigest(token), at)
+	if err != nil {
+		return "", err
+	}
+	return groupID, nil
+}
+
+// The published token schema: 16 to 128 characters of the base64url alphabet.
+const (
+	invitationTokenMinLength = 16
+	invitationTokenMaxLength = 128
+)
+
+// plausibleInvitationToken reports whether token has the published shape, so
+// anything else is refused before it is hashed or looked up.
+func plausibleInvitationToken(token string) bool {
+	if len(token) < invitationTokenMinLength || len(token) > invitationTokenMaxLength {
+		return false
+	}
+	for i := range len(token) {
+		c := token[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '-', c == '_':
+		default:
+			return false
+		}
+	}
+	return true
+}
