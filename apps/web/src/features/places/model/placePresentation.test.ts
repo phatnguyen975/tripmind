@@ -4,7 +4,7 @@ import {
   placeDisplayName,
   placeImageUrl,
   placeTypeLabel,
-  priceLevelMarks,
+  priceLevelRange,
   priceLevelText,
 } from "./placePresentation";
 import { placeMessages } from "../locales/messages";
@@ -66,11 +66,19 @@ describe("place display helpers (T04.1-E)", () => {
     expect(Object.keys(placeMessages.vi.typeLabels).sort()).toEqual(codes);
   });
 
-  it("describes the price level in text and as marks", () => {
+  it("describes the price level in text", () => {
     expect(priceLevelText(2, "en")).toBe("Level 2 of 4");
     expect(priceLevelText(2, "vi")).toBe("Mức 2 trên 4");
-    expect(priceLevelMarks(1)).toBe("₫");
-    expect(priceLevelMarks(4)).toBe("₫₫₫₫");
+  });
+
+  it("states the spending range of each price level", () => {
+    expect(priceLevelRange(1, "vi")).toBe("Dưới 50k");
+    expect(priceLevelRange(2, "vi")).toBe("50k–150k");
+    expect(priceLevelRange(3, "vi")).toBe("150k–400k");
+    expect(priceLevelRange(4, "vi")).toBe("Từ 400k");
+    expect(priceLevelRange(1, "en")).toBe("Under ₫50k");
+    expect(priceLevelRange(2, "en")).toBe("₫50k–₫150k");
+    expect(priceLevelRange(4, "en")).toBe("From ₫400k");
   });
 
   it("chooses the default image when primaryImage is null", () => {

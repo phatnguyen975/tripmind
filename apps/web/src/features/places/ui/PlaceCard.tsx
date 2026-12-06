@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useLocale } from "@/shared/i18n";
+import { formatMessage, getPlaceMessages } from "../locales/messages";
 import {
   DEFAULT_PLACE_IMAGE_URL,
   placeDisplayName,
   placeImageUrl,
   placeTypeLabel,
-  priceLevelMarks,
+  priceLevelRange,
   priceLevelText,
 } from "../model/placePresentation";
 import type { DiscoverOrigin } from "../model/discoverOrigin";
 import type { PlaceSummary } from "../model/placeSchema";
+import { PriceLevelDots } from "./PriceLevelDots";
 import { placeCardId, placeGridClasses } from "./placeGrid";
 
 function PlaceCardImage({ place }: { place: PlaceSummary }) {
@@ -47,7 +49,6 @@ export function PlaceCard({
 }) {
   const { locale } = useLocale();
   const factsId = `${placeCardId(place.id)}-facts`;
-  const unused = "₫".repeat(4 - place.priceLevel);
 
   return (
     <li className="relative flex flex-col overflow-hidden rounded-[var(--radius-surface)] border border-[var(--line)]/60 bg-[var(--surface)] text-[var(--text)] transition-colors duration-[var(--motion)] hover:border-[var(--route)] has-[a:focus-visible]:outline-[3px] has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-[color:var(--focus)]">
@@ -70,13 +71,17 @@ export function PlaceCard({
           <span className="text-[var(--muted)]">
             {placeTypeLabel(place.type, locale)} · {place.district}
           </span>
-          <span className="font-semibold text-[var(--route)]">
+          <span className="inline-flex items-center gap-2 font-semibold text-[var(--route)]">
+            <PriceLevelDots level={place.priceLevel} />
             <span aria-hidden="true">
-              {priceLevelMarks(place.priceLevel)}
-              <span className="opacity-40">{unused}</span>
+              {formatMessage(getPlaceMessages(locale).priceLevelShort, {
+                n: place.priceLevel,
+              })}{" "}
+              · {priceLevelRange(place.priceLevel, locale)}
             </span>
             <span className="sr-only">
-              {priceLevelText(place.priceLevel, locale)}
+              {priceLevelText(place.priceLevel, locale)},{" "}
+              {priceLevelRange(place.priceLevel, locale)}
             </span>
           </span>
         </div>

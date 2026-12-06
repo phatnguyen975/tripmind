@@ -4,7 +4,7 @@ import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Spinner, StatusChip } from "@/shared/ui";
 import { describeDetailsFailure, usePlace } from "../api/placesApi";
-import { getPlaceMessages } from "../locales/messages";
+import { formatMessage, getPlaceMessages } from "../locales/messages";
 import {
   readDiscoverSearch,
   readOriginSnapshot,
@@ -13,7 +13,7 @@ import {
 import {
   placeDisplayName,
   placeTypeLabel,
-  priceLevelMarks,
+  priceLevelRange,
   priceLevelText,
 } from "../model/placePresentation";
 import { BackToResults } from "../ui/BackToResults";
@@ -21,6 +21,7 @@ import { PlaceStateScreen } from "../ui/PlaceStateScreen";
 import { PlaceLocation } from "../ui/PlaceLocation";
 import { PlaceGallery } from "../ui/PlaceGallery";
 import { HoursTable } from "../ui/HoursTable";
+import { PriceLevelDots } from "../ui/PriceLevelDots";
 import { PricesSection } from "../ui/PricesSection";
 import { SourcesSection } from "../ui/SourcesSection";
 
@@ -120,11 +121,19 @@ export function PlaceDetailsPage({
             <StatusChip
               label={
                 <>
-                  <span aria-hidden="true">
-                    {priceLevelMarks(details.priceLevel)}
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex items-center gap-2"
+                  >
+                    <PriceLevelDots level={details.priceLevel} />
+                    {formatMessage(messages.priceLevelShort, {
+                      n: details.priceLevel,
+                    })}{" "}
+                    · {priceLevelRange(details.priceLevel, locale)}
                   </span>
                   <span className="sr-only">
-                    {priceLevelText(details.priceLevel, locale)}
+                    {priceLevelText(details.priceLevel, locale)},{" "}
+                    {priceLevelRange(details.priceLevel, locale)}
                   </span>
                 </>
               }

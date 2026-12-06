@@ -8,8 +8,9 @@ import {
   type Weekday,
 } from "../model/discoveryQuery";
 import { getOpenNow } from "../model/openNow";
-import { placeTypeLabel, priceLevelMarks } from "../model/placePresentation";
+import { placeTypeLabel, priceLevelRange } from "../model/placePresentation";
 import type { PlaceFilterOptions } from "../model/placeSchema";
+import { PriceLevelDots } from "./PriceLevelDots";
 
 const COLLAPSED_DISTRICT_COUNT = 8;
 const ANY_DAY = "any";
@@ -164,13 +165,30 @@ export function FilterForm({
                 }
                 className="sr-only"
               />
-              <span aria-hidden="true">{priceLevelMarks(level)}</span>
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center gap-2"
+              >
+                <PriceLevelDots level={level} />
+                {level}/4
+              </span>
               <span className="sr-only">
-                {formatMessage(messages.priceLevelN, { n: level })}
+                {formatMessage(messages.priceLevelN, { n: level })},{" "}
+                {priceLevelRange(level, locale)}
               </span>
             </label>
           ))}
         </div>
+        <ul
+          aria-hidden="true"
+          className="mt-2 space-y-0.5 text-xs text-[var(--muted)]"
+        >
+          {options.priceLevels.map((level) => (
+            <li key={level}>
+              {level}/4 · {priceLevelRange(level, locale)}
+            </li>
+          ))}
+        </ul>
       </fieldset>
 
       <fieldset className="space-y-3">

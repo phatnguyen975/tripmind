@@ -96,7 +96,7 @@ describe("place facts (T05.2-A)", () => {
     ).toHaveAttribute("lang", "vi");
     expect(screen.getByText("Museums")).toBeVisible();
     expect(screen.getByText("Quận 1")).toBeVisible();
-    expect(screen.getByText("Level 2 of 4")).toBeInTheDocument();
+    expect(screen.getByText("Level 2 of 4, ₫50k–₫150k")).toBeInTheDocument();
     expect(
       screen.getByText(
         "Bảo tàng lịch sử đặt trong tòa nhà kiến trúc Đông Dương.",
@@ -144,7 +144,7 @@ describe("place facts (T05.2-A)", () => {
     expect(
       screen.getByText("Museum of Vietnamese History - Ho Chi Minh City"),
     ).toHaveAttribute("lang", "en");
-    expect(screen.getByText("Mức 2 trên 4")).toBeInTheDocument();
+    expect(screen.getByText("Mức 2 trên 4, 50k–150k")).toBeInTheDocument();
     // Testing Library normalizes the non-breaking space to a plain one.
     expect(screen.getByText("60.000 ₫")).toBeVisible();
     expect(screen.getByText("24 tháng 11, 2026")).toBeVisible();

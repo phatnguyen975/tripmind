@@ -267,7 +267,7 @@ describe("Place cards (T04.2-D)", () => {
     expect(link).toHaveAccessibleDescription(/Bảo tàng/);
     expect(link).toHaveAccessibleDescription(/Quận 1/);
     expect(link).toHaveAccessibleDescription(/Mức 2 trên 4/);
-    expect(link.closest("li")).toHaveTextContent("₫₫");
+    expect(link.closest("li")).toHaveTextContent("Giá 2/4 · 50k–150k");
   });
 
   it("reserves a 4:3 image area and uses the primary image", async () => {
