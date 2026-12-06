@@ -12,6 +12,7 @@ interface Props<T> {
   mode?: "create" | "rename";
   initialName?: string;
   isCurrent: () => boolean;
+  onOpen?: () => void;
   onSave: (name: string) => Promise<T>;
   onSuccess: (value: T) => void;
   onDenied: () => void;
@@ -25,6 +26,7 @@ export function GroupNameDialog<T>({
   mode = "create",
   initialName = "",
   isCurrent,
+  onOpen,
   onSave,
   onSuccess,
   onDenied,
@@ -71,6 +73,7 @@ export function GroupNameDialog<T>({
     openRef.current = next;
     setOpen(next);
     if (next) {
+      onOpen?.();
       reset({ name: initialName });
       setFailed(false);
     }

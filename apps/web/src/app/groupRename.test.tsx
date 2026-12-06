@@ -165,6 +165,13 @@ describe("renaming a group", () => {
     expect(screen.getByRole("button", { name: "Đổi tên" })).toHaveFocus();
     expect(screen.getByText("Đã đổi tên nhóm.")).toBeVisible();
     expect(document.title).toBe("Đà Lạt · TripMind");
+    await user.click(screen.getByRole("button", { name: "Đổi tên" }));
+    expect(screen.queryByText("Đã đổi tên nhóm.")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Tên nhóm" })).toHaveValue(
+      "Đà Lạt",
+    );
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByText("Đã đổi tên nhóm.")).toBeVisible();
   });
   it("does not offer rename to an ordinary member", async () => {
     setup(false);

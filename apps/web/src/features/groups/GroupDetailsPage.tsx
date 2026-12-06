@@ -139,6 +139,7 @@ export function GroupDetailsPage({
               mode="rename"
               initialName={details.name}
               isCurrent={isCurrent}
+              onOpen={() => setNotice(null)}
               onSave={(name) => renameGroup(client, groupId, name)}
               onSuccess={(updated) => {
                 queryClient.setQueryData(
