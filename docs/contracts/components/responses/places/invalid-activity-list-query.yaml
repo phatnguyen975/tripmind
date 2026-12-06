@@ -1,0 +1,20 @@
+description: |-
+  The list query could not be accepted
+
+  `invalid-place-list-query` lists each rejected parameter: unknown parameters, a repeated parameter, a `limit` outside 1–50 or a malformed cursor.
+headers:
+  Cache-Control:
+    $ref: ../../headers/places/private-no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/places/list-query-problem.yaml
+    example:
+      type: urn:tripmind:problem:invalid-place-list-query
+      title: List parameters could not be accepted
+      status: 400
+      detail: Correct the listed parameters and try again.
+      invalidParameters:
+        - name: limit
+          code: outOfRange
+          message: Choose a page size from 1 to 50.

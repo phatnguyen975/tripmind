@@ -1,0 +1,13 @@
+description: No checked release is active, so new saves, check-ins and ratings are temporarily unavailable. Personal lists, place activity and removal from the want-to-go list stay available. The member's activity is unchanged.
+headers:
+  Cache-Control:
+    $ref: ../../headers/places/private-no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:places-unavailable
+      title: Places are temporarily unavailable
+      status: 503
+      detail: Try again later.

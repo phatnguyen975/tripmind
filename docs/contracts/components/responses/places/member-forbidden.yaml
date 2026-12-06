@@ -1,0 +1,13 @@
+description: Only active member accounts can keep saved places, check-ins and ratings. Pending and suspended accounts, business accounts and administrators receive `access-denied`. Nothing is read or changed.
+headers:
+  Cache-Control:
+    $ref: ../../headers/places/private-no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:access-denied
+      title: Account is not eligible for this operation
+      status: 403
+      detail: Your account cannot perform this action.

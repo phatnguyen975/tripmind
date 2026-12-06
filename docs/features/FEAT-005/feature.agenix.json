@@ -26,7 +26,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -34,6 +34,36 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify check-ins, review eligibility and access to personal visit history."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-005/spec.md",
+      "revision": "d43db06c0f292051806dd1253595eaebcdf743b2"
+    },
+    {
+      "target": "docs/features/FEAT-005/api-contract.md",
+      "revision": "e23db300c5d0af649684ff19732c618c2c908f4e"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "7457cc0605fba5030a31e1d306732ba1fe1625d1"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "347c5fc76241ec0c989e686cb22c559468732417"
+    },
+    {
+      "target": "docs/features/FEAT-005/data-impact.md",
+      "revision": "e23db300c5d0af649684ff19732c618c2c908f4e"
+    },
+    {
+      "target": "docs/blueprint/database-design.md",
+      "revision": "e23db300c5d0af649684ff19732c618c2c908f4e"
+    },
+    {
+      "target": "docs/features/FEAT-005/ui-prototype/README.md",
+      "revision": "9d4aff3baca0d7babb4e85110f38d6283decbd76"
     }
   ]
 }

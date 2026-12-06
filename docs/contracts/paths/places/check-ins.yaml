@@ -1,0 +1,72 @@
+parameters:
+  - name: placeId
+    in: path
+    required: true
+    description: Stable place identifier.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 64
+    example: p900
+post:
+  operationId: checkInAtPlace
+  tags:
+    - Place Activity
+  summary: Check in at a place
+  description: |-
+    ### Access
+
+    Requires an active member account. The check-in belongs to the requester.
+
+    ### Effect
+
+    Records a visit at the server's current time. The member declares the visit; there is no location check. The request has no body, and any body content is ignored, so a client cannot set or backdate the time.
+
+    A member has at most one check-in per place per calendar day in Ho Chi Minh City time (`Asia/Ho_Chi_Minh`). The first check-in of the day returns `201`. Any later check-in at the same place on the same day, including concurrent requests, returns `200` with that day's existing check-in and records no new visit. Retrying is therefore safe. Check-ins cannot be edited or deleted. Checking in does not change the want-to-go list.
+
+    ### Checks
+
+    Access is checked first, then that a release is active, then that the place is in the active release.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The requester already checked in here today. Returns the existing check-in; no visit was added.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/places/check-in-result.yaml
+          example:
+            checkIn:
+              checkedInAt: "2026-12-08T02:00:00Z"
+              localDate: "2026-12-08"
+            newVisit: false
+            visitCount: 1
+    "201":
+      description: A new visit was recorded.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/places/check-in-result.yaml
+          example:
+            checkIn:
+              checkedInAt: "2026-12-08T02:00:00Z"
+              localDate: "2026-12-08"
+            newVisit: true
+            visitCount: 1
+    "401":
+      $ref: ../../components/responses/places/member-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/places/member-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/places/activity-place-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/places/activity-unavailable.yaml
