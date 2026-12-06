@@ -44,7 +44,7 @@ export function PricesSection({
             return (
               <li
                 key={view.id}
-                className="grid gap-x-4 gap-y-1 rounded-[var(--radius-control)] border border-[var(--line)]/40 p-3 min-[520px]:grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_auto] min-[520px]:items-center"
+                className="grid gap-x-4 gap-y-1 rounded-[var(--radius-control)] border border-[var(--line)]/40 p-3 min-[520px]:grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_11rem] min-[520px]:items-center"
               >
                 <span className="font-semibold">{view.name}</span>
                 <span className="text-[var(--muted)]">{view.kindLabel}</span>

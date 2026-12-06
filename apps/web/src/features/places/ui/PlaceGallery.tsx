@@ -125,50 +125,52 @@ export function PlaceGallery({
         {messages.photos}
       </h2>
       {count > 0 ? (
-        <div className="relative">
-          <PhotoFigure
-            key={`${safeIndex}-${images[safeIndex].url}`}
-            image={images[safeIndex]}
-            placeName={placeName}
-            messages={messages}
-            priority={safeIndex === 0}
-          />
-          {count > 1 ? (
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                {images.map((_, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    aria-label={`${messages.photos} ${index + 1}/${count}`}
-                    aria-current={index === safeIndex ? "true" : undefined}
-                    onClick={() => setActiveIndex(index)}
-                    className={`h-2.5 cursor-pointer rounded-full transition-all ${
-                      index === safeIndex
-                        ? "w-6 bg-[var(--route)]"
-                        : "w-2.5 bg-[var(--line)] hover:bg-[var(--muted)]"
-                    }`}
-                  />
-                ))}
-              </div>
-              <div className="flex items-center gap-1">
+        <div className="space-y-2">
+          <div className="relative">
+            <PhotoFigure
+              key={`${safeIndex}-${images[safeIndex].url}`}
+              image={images[safeIndex]}
+              placeName={placeName}
+              messages={messages}
+              priority={safeIndex === 0}
+            />
+            {count > 1 ? (
+              <>
                 <button
                   type="button"
                   aria-label="Previous photo"
                   onClick={prev}
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]"
+                  className="absolute start-2 top-1/3 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/85 text-[var(--text)] shadow-sm backdrop-blur-xs transition-colors hover:bg-[var(--surface)]"
                 >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   aria-label="Next photo"
                   onClick={next}
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]"
+                  className="absolute end-2 top-1/3 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/85 text-[var(--text)] shadow-sm backdrop-blur-xs transition-colors hover:bg-[var(--surface)]"
                 >
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
                 </button>
-              </div>
+              </>
+            ) : null}
+          </div>
+          {count > 1 ? (
+            <div className="flex items-center justify-center gap-1.5">
+              {images.map((_, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  aria-label={`${messages.photos} ${index + 1}/${count}`}
+                  aria-current={index === safeIndex ? "true" : undefined}
+                  onClick={() => setActiveIndex(index)}
+                  className={`h-2.5 cursor-pointer rounded-full transition-all ${
+                    index === safeIndex
+                      ? "w-6 bg-[var(--route)]"
+                      : "w-2.5 bg-[var(--line)] hover:bg-[var(--muted)]"
+                  }`}
+                />
+              ))}
             </div>
           ) : null}
         </div>

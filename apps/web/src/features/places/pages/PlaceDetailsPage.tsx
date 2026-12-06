@@ -154,9 +154,7 @@ export function PlaceDetailsPage({
             <h2 id={aboutId} className="text-xl font-bold">
               {messages.about}
             </h2>
-            <p lang="vi" className="max-w-[65ch]">
-              {details.description}
-            </p>
+            <p lang="vi">{details.description}</p>
           </section>
           <PricesSection
             listedVisitPriceVnd={details.listedVisitPriceVnd}
