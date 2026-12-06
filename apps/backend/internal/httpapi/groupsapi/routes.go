@@ -39,6 +39,12 @@ type MyCapReplacer interface {
 	Replace(ctx context.Context, actor groups.Actor, groupID string, capVnd *int64) (groups.Limits, error)
 }
 
+// InvitationIssuer issues the group's invitation link on behalf of its
+// organizer. expiresInDays nil asks for the default expiry.
+type InvitationIssuer interface {
+	Issue(ctx context.Context, actor groups.Actor, groupID string, expiresInDays *int) (groups.IssuedInvitation, error)
+}
+
 // Services supplies the group operations exposed by this package.
 type Services struct {
 	Authorization accounts.Authorization
@@ -47,6 +53,7 @@ type Services struct {
 	List          GroupLister
 	Update        GroupUpdater
 	MyCap         MyCapReplacer
+	IssueInvite   InvitationIssuer
 }
 
 // RegisterRoutes composes every group endpoint on the shared router.
@@ -56,6 +63,7 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	registerGetGroup(router, services.Authorization, services.View)
 	registerUpdateGroup(router, services.Authorization, services.Update)
 	registerReplaceMyCap(router, services.Authorization, services.MyCap)
+	registerIssueInvitation(router, services.Authorization, services.IssueInvite)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the

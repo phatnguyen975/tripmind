@@ -20,10 +20,11 @@ func registerGroups(router *gin.Engine, pool *pgxpool.Pool, settings accountSett
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Create: groups.GroupCreation{Store: postgres.TravelGroups{Pool: pool}},
-		View:   groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
-		List:   groups.GroupList{Store: postgres.TravelGroups{Pool: pool}},
-		Update: groups.GroupUpdate{Store: postgres.TravelGroups{Pool: pool}},
-		MyCap:  groups.GroupMyCap{Store: postgres.TravelGroups{Pool: pool}},
+		Create:      groups.GroupCreation{Store: postgres.TravelGroups{Pool: pool}},
+		View:        groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
+		List:        groups.GroupList{Store: postgres.TravelGroups{Pool: pool}},
+		Update:      groups.GroupUpdate{Store: postgres.TravelGroups{Pool: pool}},
+		MyCap:       groups.GroupMyCap{Store: postgres.TravelGroups{Pool: pool}},
+		IssueInvite: groups.InvitationIssue{Store: postgres.TravelGroups{Pool: pool}},
 	})
 }

@@ -14,6 +14,8 @@ type changeStub struct {
 	setErr    error
 	group     Group
 	readErr   error
+
+	invitations []NewInvitation
 }
 
 func (c *changeStub) IsOrganizer() bool { return c.organizer }
@@ -27,6 +29,10 @@ func (c *changeStub) SetBudget(_ context.Context, vnd int64) error {
 }
 func (c *changeStub) SetMyCap(_ context.Context, vnd *int64) error {
 	c.caps = append(c.caps, vnd)
+	return c.setErr
+}
+func (c *changeStub) IssueInvitation(_ context.Context, invitation NewInvitation) error {
+	c.invitations = append(c.invitations, invitation)
 	return c.setErr
 }
 func (c *changeStub) Group(context.Context) (Group, error) { return c.group, c.readErr }

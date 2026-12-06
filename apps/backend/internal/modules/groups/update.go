@@ -21,6 +21,9 @@ type GroupChange interface {
 	// SetMyCap stores, or with nil clears, the requester's own personal cap.
 	// The owner is always the requester; no caller can name another member.
 	SetMyCap(ctx context.Context, vnd *int64) error
+	// IssueInvitation revokes the group's open link, including one that has
+	// expired, and stores the new link created by the requester.
+	IssueInvitation(ctx context.Context, invitation NewInvitation) error
 	// Group reads the group as the requester sees it, including this change.
 	Group(ctx context.Context) (Group, error)
 }

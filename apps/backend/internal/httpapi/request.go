@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bufio"
 	"encoding/json"
 	"io"
 	"mime"
@@ -68,6 +69,18 @@ func ReadRequestObject(c *gin.Context) (*RequestObject, bool) {
 	}
 	request.values = values
 	return request, true
+}
+
+// ReadOptionalRequestObject is ReadRequestObject for an operation whose body is
+// optional. A request that sends no body at all is an empty object, whatever
+// its media type; any body that is sent must be a bounded JSON object.
+func ReadOptionalRequestObject(c *gin.Context) (*RequestObject, bool) {
+	body := bufio.NewReader(c.Request.Body)
+	if _, err := body.Peek(1); err == io.EOF {
+		return &RequestObject{values: map[string]json.RawMessage{}}, true
+	}
+	c.Request.Body = io.NopCloser(body)
+	return ReadRequestObject(c)
 }
 
 // String reads a required string field and reports missing, type and length

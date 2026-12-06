@@ -243,6 +243,20 @@ func (l lockedGroup) SetMyCap(ctx context.Context, vnd *int64) error {
 	return l.queries.UpdateMemberCap(ctx, groupsql.UpdateMemberCapParams{GroupID: l.group, AccountID: l.requester, PersonalCapVnd: vnd})
 }
 
+// IssueInvitation revokes the group's open link and inserts the new one in the
+// caller's transaction, under the group-row lock, so the group is left with
+// exactly one open link: the last one issued. The creator is the requester.
+func (l lockedGroup) IssueInvitation(ctx context.Context, invitation groups.NewInvitation) error {
+	issuedAt := pgtype.Timestamptz{Time: invitation.IssuedAt, Valid: true}
+	if err := l.queries.RevokeOpenInvitation(ctx, groupsql.RevokeOpenInvitationParams{GroupID: l.group, RevokedAt: issuedAt}); err != nil {
+		return err
+	}
+	return l.queries.InsertInvitation(ctx, groupsql.InsertInvitationParams{
+		GroupID: l.group, CreatedBy: l.requester, TokenDigest: invitation.TokenDigest[:],
+		CreatedAt: issuedAt, ExpiresAt: pgtype.Timestamptz{Time: invitation.ExpiresAt, Valid: true},
+	})
+}
+
 func (l lockedGroup) Group(ctx context.Context) (groups.Group, error) {
 	return readGroup(ctx, l.queries, l.group, l.requester)
 }
