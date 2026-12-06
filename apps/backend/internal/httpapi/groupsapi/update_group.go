@@ -78,19 +78,29 @@ func readGroupUpdate(c *gin.Context) (groups.GroupUpdates, bool) {
 // wholeNumber is a JSON number with no fraction or exponent.
 var wholeNumber = regexp.MustCompile(`^-?[0-9]+$`)
 
-// parseBudget reads a budget from its raw JSON value. It returns the problem
-// message for the field when the value is not an allowed amount.
-func parseBudget(raw json.RawMessage) (int64, string) {
+// parseAmount reads a VND amount from its raw JSON value. It reports false
+// unless the value is a whole number in the allowed range; null is not an
+// amount, so callers that accept it check for it first.
+func parseAmount(raw json.RawMessage) (int64, bool) {
 	text := string(raw)
-	if text == "null" {
-		return 0, budgetClearMessage
-	}
 	if !wholeNumber.MatchString(text) {
-		return 0, budgetInvalidMessage
+		return 0, false
 	}
 	vnd, err := strconv.ParseInt(text, 10, 64)
 	if err != nil || !groups.ValidBudget(vnd) {
-		return 0, budgetInvalidMessage
+		return 0, false
 	}
-	return vnd, ""
+	return vnd, true
+}
+
+// parseBudget reads a budget from its raw JSON value. It returns the problem
+// message for the field when the value is not an allowed amount.
+func parseBudget(raw json.RawMessage) (int64, string) {
+	if string(raw) == "null" {
+		return 0, budgetClearMessage
+	}
+	if vnd, ok := parseAmount(raw); ok {
+		return vnd, ""
+	}
+	return 0, budgetInvalidMessage
 }

@@ -18,6 +18,9 @@ type GroupChange interface {
 	SetName(ctx context.Context, name string) error
 	// SetBudget stores an already validated group budget in whole VND.
 	SetBudget(ctx context.Context, vnd int64) error
+	// SetMyCap stores, or with nil clears, the requester's own personal cap.
+	// The owner is always the requester; no caller can name another member.
+	SetMyCap(ctx context.Context, vnd *int64) error
 	// Group reads the group as the requester sees it, including this change.
 	Group(ctx context.Context) (Group, error)
 }

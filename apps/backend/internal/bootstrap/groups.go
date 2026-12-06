@@ -24,5 +24,6 @@ func registerGroups(router *gin.Engine, pool *pgxpool.Pool, settings accountSett
 		View:   groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
 		List:   groups.GroupList{Store: postgres.TravelGroups{Pool: pool}},
 		Update: groups.GroupUpdate{Store: postgres.TravelGroups{Pool: pool}},
+		MyCap:  groups.GroupMyCap{Store: postgres.TravelGroups{Pool: pool}},
 	})
 }

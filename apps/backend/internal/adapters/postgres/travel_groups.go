@@ -239,6 +239,10 @@ func (l lockedGroup) SetBudget(ctx context.Context, vnd int64) error {
 	return l.queries.UpdateGroupBudget(ctx, groupsql.UpdateGroupBudgetParams{ID: l.group, BudgetVnd: &vnd})
 }
 
+func (l lockedGroup) SetMyCap(ctx context.Context, vnd *int64) error {
+	return l.queries.UpdateMemberCap(ctx, groupsql.UpdateMemberCapParams{GroupID: l.group, AccountID: l.requester, PersonalCapVnd: vnd})
+}
+
 func (l lockedGroup) Group(ctx context.Context) (groups.Group, error) {
 	return readGroup(ctx, l.queries, l.group, l.requester)
 }

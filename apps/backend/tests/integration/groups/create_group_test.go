@@ -65,6 +65,7 @@ func newGroupsServer(t *testing.T) *groupsServer {
 		View:          groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
 		List:          groups.GroupList{Store: postgres.TravelGroups{Pool: pool}},
 		Update:        groups.GroupUpdate{Store: postgres.TravelGroups{Pool: pool}},
+		MyCap:         groups.GroupMyCap{Store: postgres.TravelGroups{Pool: pool}},
 	})
 	server := &groupsServer{ctx: ctx, db: db, pool: pool, router: router, tokens: tokens, contracts: contractschema.New(t)}
 	mustExec(t, ctx, db, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at) VALUES

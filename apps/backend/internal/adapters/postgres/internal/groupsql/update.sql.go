@@ -63,3 +63,21 @@ func (q *Queries) UpdateGroupName(ctx context.Context, arg UpdateGroupNameParams
 	_, err := q.db.Exec(ctx, updateGroupName, arg.ID, arg.Name)
 	return err
 }
+
+const updateMemberCap = `-- name: UpdateMemberCap :exec
+UPDATE group_memberships SET personal_cap_vnd = $3 WHERE group_id = $1 AND account_id = $2
+`
+
+type UpdateMemberCapParams struct {
+	GroupID        pgtype.UUID
+	AccountID      pgtype.UUID
+	PersonalCapVnd *int64
+}
+
+// Sets or clears one member's personal cap. The caller holds the group-row
+// lock and passes the signed-in account, so the owner is never a request
+// value; the column's range check is the last line of defence.
+func (q *Queries) UpdateMemberCap(ctx context.Context, arg UpdateMemberCapParams) error {
+	_, err := q.db.Exec(ctx, updateMemberCap, arg.GroupID, arg.AccountID, arg.PersonalCapVnd)
+	return err
+}

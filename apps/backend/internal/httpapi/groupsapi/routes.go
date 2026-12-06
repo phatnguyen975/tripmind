@@ -34,6 +34,11 @@ type GroupUpdater interface {
 	Update(ctx context.Context, actor groups.Actor, groupID string, updates groups.GroupUpdates) (groups.Group, error)
 }
 
+// MyCapReplacer sets or clears the requesting member's own personal cap.
+type MyCapReplacer interface {
+	Replace(ctx context.Context, actor groups.Actor, groupID string, capVnd *int64) (groups.Limits, error)
+}
+
 // Services supplies the group operations exposed by this package.
 type Services struct {
 	Authorization accounts.Authorization
@@ -41,6 +46,7 @@ type Services struct {
 	View          GroupViewer
 	List          GroupLister
 	Update        GroupUpdater
+	MyCap         MyCapReplacer
 }
 
 // RegisterRoutes composes every group endpoint on the shared router.
@@ -49,6 +55,7 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	registerListGroups(router, services.Authorization, services.List)
 	registerGetGroup(router, services.Authorization, services.View)
 	registerUpdateGroup(router, services.Authorization, services.Update)
+	registerReplaceMyCap(router, services.Authorization, services.MyCap)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the

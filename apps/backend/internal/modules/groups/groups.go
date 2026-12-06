@@ -29,6 +29,8 @@ const (
 var (
 	// ErrInvalidBudget reports a group budget outside the allowed range.
 	ErrInvalidBudget = errors.New("invalid group budget")
+	// ErrInvalidCap reports a personal cap outside the allowed range.
+	ErrInvalidCap = errors.New("invalid personal cap")
 	// ErrAccessDenied reports an account that cannot use groups.
 	ErrAccessDenied = errors.New("group access denied")
 	// ErrInvalidName reports a group name outside the allowed length.

@@ -10,6 +10,7 @@ type changeStub struct {
 	organizer bool
 	names     []string
 	budgets   []int64
+	caps      []*int64
 	setErr    error
 	group     Group
 	readErr   error
@@ -22,6 +23,10 @@ func (c *changeStub) SetName(_ context.Context, name string) error {
 }
 func (c *changeStub) SetBudget(_ context.Context, vnd int64) error {
 	c.budgets = append(c.budgets, vnd)
+	return c.setErr
+}
+func (c *changeStub) SetMyCap(_ context.Context, vnd *int64) error {
+	c.caps = append(c.caps, vnd)
 	return c.setErr
 }
 func (c *changeStub) Group(context.Context) (Group, error) { return c.group, c.readErr }
