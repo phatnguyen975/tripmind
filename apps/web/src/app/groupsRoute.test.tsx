@@ -90,9 +90,7 @@ describe("Groups route", () => {
       screen.getByRole("textbox", { name: "Tên nhóm" }),
       "  Hà Nội  ",
     );
-    await user.click(
-      screen.getByRole("button", { name: "Tạo nhóm" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
     expect(
       await screen.findByRole("heading", { name: "Hà Nội" }),
     ).toHaveFocus();
