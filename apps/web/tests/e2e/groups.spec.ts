@@ -80,7 +80,8 @@ test("reconciles creation that finishes after closing and reopening the dialog",
   await page.getByRole("button", { name: "Tạo nhóm" }).click();
   dialog = page.getByRole("dialog", { name: "Tạo nhóm" });
   release();
-  await expect(dialog.getByRole("status")).toHaveText("Đã tạo nhóm.");
+  await expect(dialog.locator("p", { hasText: "Đã tạo nhóm." })).toBeVisible();
+  await expect(page.getByTestId("group-announcer")).toHaveText("Đã tạo nhóm.");
   await dialog.getByRole("button", { name: "Hủy" }).click();
   await expect(page.getByRole("link", { name: "Late group" })).toBeVisible();
   await expect(page).toHaveURL(/\/groups$/);
@@ -149,7 +150,12 @@ test("an organizer renames a group with the keyboard", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(rename).toBeFocused();
   await expect(page.getByRole("heading", { name: "Đà Lạt" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Đã đổi tên nhóm.");
+  await expect(page.getByTestId("group-announcer")).toHaveText(
+    "Đã đổi tên nhóm.",
+  );
+  await expect(
+    page.locator("main p", { hasText: "Đã đổi tên nhóm." }),
+  ).toBeVisible();
   await expect(page).toHaveTitle("Đà Lạt · TripMind");
   await page.getByRole("link", { name: "Nhóm của bạn" }).click();
   await expect(page.getByRole("link", { name: "Đà Lạt" })).toBeVisible();
@@ -209,7 +215,10 @@ test("creating a group opens the returned group and announces success", async ({
   await dialog.getByRole("button", { name: "Tạo nhóm" }).click();
   await expect(page).toHaveURL(new RegExp(`/groups/${id}$`));
   await expect(page.getByRole("heading", { name: "Hà Nội" })).toBeFocused();
-  await expect(page.getByRole("status")).toHaveText("Đã tạo nhóm.");
+  await expect(page.getByTestId("group-announcer")).toHaveText("Đã tạo nhóm.");
+  await expect(
+    page.locator("main p", { hasText: "Đã tạo nhóm." }),
+  ).toBeVisible();
   expect(posts).toBe(1);
 });
 

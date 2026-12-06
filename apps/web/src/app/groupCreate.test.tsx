@@ -189,8 +189,136 @@ describe("creating a group", () => {
       await screen.findByRole("link", { name: "Late group" }),
     ).toBeVisible();
     expect(screen.getByRole("heading", { name: "Nhóm của bạn" })).toBeVisible();
-    expect(screen.getByText("Đã tạo nhóm.")).toBeInTheDocument();
+    expect(screen.getByText("Đã tạo nhóm.", { selector: "p" })).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByTestId("group-announcer")).toHaveTextContent(
+        "Đã tạo nhóm.",
+      ),
+    );
     expect(posts).toBe(1);
+  });
+  it("announces a late creation once while the dialog is reopened", async () => {
+    let release = () => {};
+    let markStarted = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    setup(async () => {
+      markStarted();
+      await pending;
+      return HttpResponse.json(
+        {
+          groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+          name: "Late group",
+          isOrganizer: true,
+          memberCount: 1,
+          members: [
+            {
+              memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+              displayName: "Linh",
+              isOrganizer: true,
+              availableForTrips: true,
+            },
+          ],
+          limits: {
+            groupBudgetVnd: null,
+            myCapVnd: null,
+            effectiveCapVnd: null,
+          },
+        },
+        { status: 201 },
+      );
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Tạo nhóm" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Tên nhóm" }),
+      "Late group",
+    );
+    await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
+    await started;
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
+    await act(async () => {
+      release();
+    });
+    expect(
+      await screen.findByText("Đã tạo nhóm.", { selector: "[role=dialog] p" }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId("group-announcer")
+          .filter((region) => region.textContent === "Đã tạo nhóm."),
+      ).toHaveLength(1),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(
+      screen
+        .getAllByTestId("group-announcer")
+        .filter((region) => region.textContent === "Đã tạo nhóm."),
+    ).toHaveLength(1);
+  });
+  it("announces a created group once through the destination's polite region", async () => {
+    const details = {
+      groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+      name: "Đà Lạt",
+      isOrganizer: true,
+      memberCount: 1,
+      members: [
+        {
+          memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+          displayName: "Linh",
+          isOrganizer: true,
+          availableForTrips: true,
+        },
+      ],
+      limits: { groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null },
+    };
+    setup(() => HttpResponse.json(details, { status: 201 }));
+    server.use(
+      http.get("http://127.0.0.1:8080/groups/:id", () =>
+        HttpResponse.json(details),
+      ),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Tạo nhóm" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Tên nhóm" }),
+      "Đà Lạt",
+    );
+    const states: string[] = [];
+    let destination: Element | null = null;
+    const observer = new MutationObserver(() => {
+      const region = document.querySelector('[data-testid="group-announcer"]');
+      if (region && region !== destination) {
+        destination = region;
+        states.length = 0;
+      }
+      if (region) states.push(region.textContent ?? "");
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
+    expect(
+      await screen.findByRole("heading", { name: "Đà Lạt", level: 1 }),
+    ).toHaveFocus();
+    const region = screen.getByTestId("group-announcer");
+    await waitFor(() => expect(region).toHaveTextContent("Đã tạo nhóm."));
+    observer.disconnect();
+    expect(region).toBe(destination);
+    expect(states[0]).toBe("");
+    expect(region.children).toHaveLength(1);
+    expect(screen.getByText("Đã tạo nhóm.", { selector: "p" })).toBeVisible();
+    expect(
+      screen.getByText("Đã tạo nhóm.", { selector: "p" }),
+    ).not.toHaveAttribute("role");
   });
   it("ignores an old session's access denial after switching accounts", async () => {
     let release = () => {};

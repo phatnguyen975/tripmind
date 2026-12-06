@@ -6,6 +6,7 @@ import { useLocale } from "@/shared/i18n";
 import { Button, Panel, StatusChip } from "@/shared/ui";
 import { createGroup, listGroups } from "./api";
 import { GroupNameDialog } from "./GroupNameDialog";
+import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 import { groupMessages } from "./messages";
 import "./groups.css";
 
@@ -37,10 +38,9 @@ export function GroupsPage({
   );
   const currentId = useRef("");
   const loadingAccount = useRef<string | null>(null);
-  const [announcement, setAnnouncement] = useState<{
-    accountId: string;
-    message: string;
-  } | null>(null);
+  const [announcement, setAnnouncement] = useState<
+    (Announcement & { accountId: string }) | null
+  >(null);
   const [backgroundNotice, setBackgroundNotice] = useState<
     "created" | "unknown" | null
   >(null);
@@ -49,6 +49,12 @@ export function GroupsPage({
   const eligible =
     status === "authenticated" && account?.role === "member" && !denied;
   const id = account?.id ?? "";
+  const announce = (message: string) =>
+    setAnnouncement((previous) => ({
+      accountId: id,
+      id: (previous?.id ?? 0) + 1,
+      message,
+    }));
   useLayoutEffect(() => {
     currentId.current = id;
     return () => {
@@ -94,7 +100,6 @@ export function GroupsPage({
       return;
     loadingAccount.current = id;
     pendingFocus.current = { accountId: id, pages: pages.length };
-    setAnnouncement(null);
     const result = await query.fetchNextPage();
     if (loadingAccount.current === id) loadingAccount.current = null;
     if (currentId.current !== id || !isCurrent()) return;
@@ -103,10 +108,7 @@ export function GroupsPage({
       return;
     }
     const count = result.data?.pages[pages.length]?.items.length ?? 0;
-    setAnnouncement({
-      accountId: id,
-      message: copy.loaded.replace("{count}", String(count)),
-    });
+    announce(copy.loaded.replace("{count}", String(count)));
   };
   useEffect(() => {
     if (accessDenied && id && isCurrent()) denyGroups(id);
@@ -127,13 +129,13 @@ export function GroupsPage({
         {copy.title}
       </h1>
       {eligible && !accessDenied && !unauthenticated && <p>{copy.intro}</p>}
-      <div className="sr-only" aria-live="polite">
-        {announcement?.accountId === id ? announcement.message : ""}
-      </div>
+      <LiveAnnouncer
+        announcement={announcement?.accountId === id ? announcement : null}
+      />
       {eligible &&
         !accessDenied &&
         !unauthenticated &&
-        backgroundNotice === "created" && <p role="status">{copy.created}</p>}
+        backgroundNotice === "created" && <p>{copy.created}</p>}
       {eligible &&
         !accessDenied &&
         !unauthenticated &&
@@ -163,6 +165,7 @@ export function GroupsPage({
             if (currentId.current !== id) return;
             if (!dialogStillOpen) {
               setBackgroundNotice("created");
+              announce(copy.created);
               void queryClient.resetQueries({
                 queryKey: ["groups", id, "list"],
                 exact: true,

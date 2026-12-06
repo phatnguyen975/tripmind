@@ -208,7 +208,7 @@ export function GroupNameDialog<T>({
                 />
               )}
             </FormField>
-            {backgroundFeedback && <p role="status">{backgroundFeedback}</p>}
+            {backgroundFeedback && <p>{backgroundFeedback}</p>}
             {failed && (
               <div role="alert">
                 <p>{mode === "create" ? copy.createError : copy.renameError}</p>

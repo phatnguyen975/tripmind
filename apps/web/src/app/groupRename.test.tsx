@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -283,8 +283,8 @@ describe("renaming a group", () => {
     expect(input).toHaveValue("Draft");
     expect(input).toHaveFocus();
     expect(
-      screen.getByRole("heading", { name: "Hà Nội", hidden: true }),
-    ).toBeInTheDocument();
+      screen.getByRole("heading", { level: 1, hidden: true }),
+    ).toHaveTextContent("Hà Nội");
   });
   it("lets the organizer save a trimmed name and keeps focus on the action", async () => {
     const payload = setup();
@@ -309,6 +309,26 @@ describe("renaming a group", () => {
     );
     await user.click(screen.getByRole("button", { name: "Lưu" }));
     expect(await screen.findByText("Đã đổi tên nhóm.")).toBeVisible();
+  });
+  it("announces each saved rename through one persistent polite region", async () => {
+    setup();
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "Hà Nội" });
+    const region = screen.getByTestId("group-announcer");
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toBeEmptyDOMElement();
+    await user.click(screen.getByRole("button", { name: "Đổi tên" }));
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(region).toHaveTextContent("Đã đổi tên nhóm."));
+    expect(
+      screen.getByText("Đã đổi tên nhóm.", { selector: "p" }),
+    ).not.toHaveAttribute("role");
+    const first = region.firstElementChild;
+    await user.click(screen.getByRole("button", { name: "Đổi tên" }));
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(region.firstElementChild).not.toBe(first));
+    expect(region).toHaveTextContent("Đã đổi tên nhóm.");
+    expect(screen.getByTestId("group-announcer")).toBe(region);
   });
   it("does not offer rename to an ordinary member", async () => {
     setup(false);

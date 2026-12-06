@@ -8,6 +8,7 @@ import { getGroup, renameGroup } from "./api";
 import { GroupLayout } from "./GroupLayout";
 import { GroupNameDialog } from "./GroupNameDialog";
 import type { GroupsPageProps } from "./GroupsPage";
+import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 import { groupMessages } from "./messages";
 
 export function GroupDetailsPage({
@@ -29,9 +30,26 @@ export function GroupDetailsPage({
   const [notice, setNotice] = useState<
     "renamed" | "organizerRequired" | "renameError" | null
   >(null);
+  const [announcement, setAnnouncement] = useState<Announcement | null>(() =>
+    created ? { id: 1, message: groupMessages[locale].created } : null,
+  );
   const [forcedNotFound, setForcedNotFound] = useState(false);
   const queryClient = useQueryClient();
   const copy = groupMessages[locale];
+  const showNotice = (
+    next: "renamed" | "organizerRequired" | "renameError",
+  ) => {
+    setNotice(next);
+    setAnnouncement((previous) => ({
+      id: (previous?.id ?? 0) + 1,
+      message:
+        next === "renamed"
+          ? copy.renamed
+          : next === "renameError"
+            ? copy.renameError
+            : copy.organizerRequired,
+    }));
+  };
   const heading = useRef<HTMLHeadingElement>(null);
   const id = account?.id ?? "";
   const eligible =
@@ -88,9 +106,10 @@ export function GroupDetailsPage({
       >
         {title}
       </h1>
-      {created && <p role="status">{copy.created}</p>}
+      <LiveAnnouncer announcement={announcement} />
+      {created && <p>{copy.created}</p>}
       {notice && (
-        <p role="status">
+        <p>
           {notice === "renamed"
             ? copy.renamed
             : notice === "renameError"
@@ -145,7 +164,7 @@ export function GroupDetailsPage({
               isCurrent={isCurrent}
               onOpen={() => setNotice(null)}
               onAttempt={() => setNotice(null)}
-              onBackgroundFailure={() => setNotice("renameError")}
+              onBackgroundFailure={() => showNotice("renameError")}
               onSave={(name) => renameGroup(client, groupId, name)}
               onSuccess={(updated) => {
                 queryClient.setQueryData(
@@ -155,13 +174,13 @@ export function GroupDetailsPage({
                 void queryClient.invalidateQueries({
                   queryKey: ["groups", id, "list"],
                 });
-                setNotice("renamed");
+                showNotice("renamed");
               }}
               onDenied={() => denyGroups(id)}
               onExpired={() => signOutLocal("sessionExpired")}
               onCheck={() => {}}
               onOrganizerRequired={() => {
-                setNotice("organizerRequired");
+                showNotice("organizerRequired");
                 void query.refetch();
               }}
               onNotFound={() => setForcedNotFound(true)}
