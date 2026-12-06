@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import { useLocation } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
-import { Spinner, StatusChip } from "@/shared/ui";
+import { Spinner, StatusChip, useMediaQuery } from "@/shared/ui";
 import { describeDetailsFailure, usePlace } from "../api/placesApi";
 import { formatMessage, getPlaceMessages } from "../locales/messages";
 import {
@@ -24,12 +24,15 @@ import { HoursTable } from "../ui/HoursTable";
 import { PriceLevelDots } from "../ui/PriceLevelDots";
 import { PricesSection } from "../ui/PricesSection";
 import { SourcesSection } from "../ui/SourcesSection";
+import { PlaceActivityCard } from "../ui/PlaceActivityCard";
 
 export interface PlaceDetailsPageProps {
   httpClient: HttpClient;
   placeId: string;
   /** Tile URL template for the map, with `{z}`, `{x}` and `{y}`. */
   mapTileUrl: string;
+  sessionStatus?: "restoring" | "loading" | "authenticated" | "unauthenticated";
+  sessionUser?: { id: string; role: string } | null;
 }
 
 /** All checked facts of one place of the active release. */
@@ -37,6 +40,8 @@ export function PlaceDetailsPage({
   httpClient,
   placeId,
   mapTileUrl,
+  sessionStatus,
+  sessionUser,
 }: PlaceDetailsPageProps) {
   const { locale } = useLocale();
   const messages = getPlaceMessages(locale);
@@ -52,6 +57,7 @@ export function PlaceDetailsPage({
   };
   const headingRef = useRef<HTMLHeadingElement>(null);
   const aboutId = useId();
+  const isWide = useMediaQuery("(min-width: 900px)");
   const details = place.data;
   const name = details ? placeDisplayName(details, locale) : null;
 
@@ -144,6 +150,17 @@ export function PlaceDetailsPage({
 
       <div className="grid gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_26rem] min-[900px]:items-start xl:grid-cols-[minmax(0,1fr)_28rem]">
         <div className="min-w-0 space-y-8">
+          {!isWide ? (
+            <PlaceActivityCard
+              httpClient={httpClient}
+              placeId={details.id}
+              placeName={name}
+              locale={locale}
+              messages={messages}
+              sessionStatus={sessionStatus}
+              sessionUser={sessionUser}
+            />
+          ) : null}
           <PlaceGallery
             key={details.id}
             images={details.images}
@@ -171,6 +188,17 @@ export function PlaceDetailsPage({
           />
         </div>
         <aside className="min-w-0 space-y-8">
+          {isWide ? (
+            <PlaceActivityCard
+              httpClient={httpClient}
+              placeId={details.id}
+              placeName={name}
+              locale={locale}
+              messages={messages}
+              sessionStatus={sessionStatus}
+              sessionUser={sessionUser}
+            />
+          ) : null}
           <HoursTable
             weeklyHours={details.weeklyHours}
             note={details.openingHoursNote}
