@@ -163,12 +163,16 @@ export function PlaceGallery({
                   aria-label={`${messages.photos} ${index + 1}/${count}`}
                   aria-current={index === safeIndex ? "true" : undefined}
                   onClick={() => setActiveIndex(index)}
-                  className={`h-2.5 cursor-pointer rounded-full transition-all ${
-                    index === safeIndex
-                      ? "w-6 bg-[var(--route)]"
-                      : "w-2.5 bg-[var(--line)] hover:bg-[var(--muted)]"
-                  }`}
-                />
+                  className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center rounded-full"
+                >
+                  <span
+                    className={`h-2.5 rounded-full transition-all ${
+                      index === safeIndex
+                        ? "w-6 bg-[var(--route)]"
+                        : "w-2.5 bg-[var(--line)] hover:bg-[var(--muted)]"
+                    }`}
+                  />
+                </button>
               ))}
             </div>
           ) : null}

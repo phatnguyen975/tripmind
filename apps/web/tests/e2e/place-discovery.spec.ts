@@ -119,6 +119,12 @@ async function openDiscover(
   await expect(
     page.getByText(/^(Đang tải địa điểm…|Loading places…)$/),
   ).toHaveCount(0);
+  const collapsed = page.locator(
+    'aside fieldset > legend > button[aria-expanded="false"]',
+  );
+  while ((await collapsed.count()) > 0) {
+    await collapsed.first().click();
+  }
 }
 
 /** Opens the weekday Select with the keyboard and moves to a day with arrow keys. */
@@ -304,6 +310,12 @@ test.describe("queries", () => {
     ]);
 
     await page.reload();
+    const collapsedAfterReload = page.locator(
+      'aside fieldset > legend > button[aria-expanded="false"]',
+    );
+    while ((await collapsedAfterReload.count()) > 0) {
+      await collapsedAfterReload.first().click();
+    }
 
     await expect(
       page.getByRole("checkbox", { name: LABELS.vi.museums }),
@@ -495,6 +507,12 @@ test.describe("recovery", () => {
     const notice = page.getByRole("group", { name: LABELS.vi.error });
     await expect(notice).toBeVisible();
     await expect(page.getByRole("searchbox")).toHaveValue("cafe");
+    const collapsedAfterError = page.locator(
+      'aside fieldset > legend > button[aria-expanded="false"]',
+    );
+    while ((await collapsedAfterError.count()) > 0) {
+      await collapsedAfterError.first().click();
+    }
     await expect(
       page.getByRole("checkbox", { name: LABELS.vi.museums }),
     ).toBeChecked();
