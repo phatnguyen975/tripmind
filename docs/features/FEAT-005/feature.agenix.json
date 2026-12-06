@@ -76,5 +76,56 @@
       }
     ],
     "exposure-boundary": "Confine unfinished personal place activity, including the My places header link, the /my-places route, the Your activity card on place details, the post-sign-in return to place details and the Place Activity API operations, to isolated development, CI or authorized release verification. FEAT-002 discovery stays exposed as it is. Before public exposure, demonstrate the member part of UJ-01 on the release candidate through the browser and HTTP API with PostgreSQL seeded from hcm-r1, real member sessions and real OpenStreetMap tiles. Confirm that the activity migration is applied on the target store, that protected activity responses keep Cache-Control: no-store through any proxy or CDN, and that deployed logs and traces do not join ratings or check-in histories with member names or email addresses. Record the deployed revision, environment and journey outcomes, and obtain separate release authorization."
-  }
+  },
+  "tickets": [
+    {
+      "id": "FEAT-005-T01",
+      "native-ref": {
+        "number": 246,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/246"
+      }
+    },
+    {
+      "id": "FEAT-005-T02",
+      "native-ref": {
+        "number": 247,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/247"
+      }
+    },
+    {
+      "id": "FEAT-005-T03",
+      "native-ref": {
+        "number": 248,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/248"
+      }
+    },
+    {
+      "id": "FEAT-005-T04",
+      "native-ref": {
+        "number": 249,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/249"
+      }
+    },
+    {
+      "id": "FEAT-005-T05",
+      "native-ref": {
+        "number": 250,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/250"
+      }
+    },
+    {
+      "id": "FEAT-005-T06",
+      "native-ref": {
+        "number": 251,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/251"
+      }
+    },
+    {
+      "id": "FEAT-005-T07",
+      "native-ref": {
+        "number": 252,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/252"
+      }
+    }
+  ]
 }
