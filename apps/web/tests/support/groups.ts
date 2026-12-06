@@ -195,3 +195,52 @@ export function serveInvitationStatus(body: unknown, status = 200) {
     ),
   );
 }
+
+export const invitationToken = "example-invitation-token-000000000000000000";
+export const issuedInvitation = {
+  token: invitationToken,
+  expiresAt: "2026-12-13T02:00:00Z",
+};
+
+/**
+ * A stateful stand-in for the invitation operations. Issuing makes a link
+ * live, revoking removes it and every read sees the current status.
+ */
+export function serveInvitationService(
+  options: {
+    live?: boolean;
+    issue?: (body: unknown) => Response | Promise<Response>;
+    revoke?: () => Response | Promise<Response>;
+  } = {},
+) {
+  const state = {
+    live: options.live ?? false,
+    reads: 0,
+    issued: [] as unknown[],
+    revokes: 0,
+  };
+  server.use(
+    http.get(`${api}/groups/:id/invitation`, () => {
+      state.reads++;
+      return HttpResponse.json(
+        state.live
+          ? { live: true, expiresAt: issuedInvitation.expiresAt }
+          : { live: false, expiresAt: null },
+      );
+    }),
+    http.post(`${api}/groups/:id/invitation`, async ({ request }) => {
+      const body = await request.json();
+      state.issued.push(body);
+      if (options.issue) return options.issue(body);
+      state.live = true;
+      return HttpResponse.json(issuedInvitation, { status: 201 });
+    }),
+    http.delete(`${api}/groups/:id/invitation`, async () => {
+      state.revokes++;
+      if (options.revoke) return options.revoke();
+      state.live = false;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return state;
+}

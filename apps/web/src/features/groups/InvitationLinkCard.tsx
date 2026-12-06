@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel } from "@/shared/ui";
 import { formatDateTime } from "./formatDateTime";
@@ -14,7 +14,14 @@ export type InvitationCardState =
   | { status: "error"; retry: () => void }
   | { status: "ready"; data: InvitationStatus };
 
-export function InvitationLinkCard({ state }: { state: InvitationCardState }) {
+export function InvitationLinkCard({
+  state,
+  actions,
+}: {
+  state: InvitationCardState;
+  /** Controls shown once the status is known. */
+  actions?: ReactNode;
+}) {
   const { locale } = useLocale();
   const copy = groupMessages[locale];
   const headingId = useId();
@@ -45,6 +52,9 @@ export function InvitationLinkCard({ state }: { state: InvitationCardState }) {
         </p>
       )}
       <p className="mt-2 text-sm text-[var(--muted)]">{copy.inviteHint}</p>
+      {state.status === "ready" && actions && (
+        <div className="mt-4 flex flex-wrap gap-2">{actions}</div>
+      )}
     </Panel>
   );
 }

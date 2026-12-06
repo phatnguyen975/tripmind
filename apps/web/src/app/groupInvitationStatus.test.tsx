@@ -77,7 +77,7 @@ describe("Invitation link card", () => {
     ).toBeVisible();
   });
 
-  it("shows no token, link or issue control in either state", async () => {
+  it("shows no token or link in either state", async () => {
     for (const body of [live, none]) {
       serveInvitationStatus(body);
       const { unmount } = renderGroupPage();
@@ -85,7 +85,6 @@ describe("Invitation link card", () => {
       await within(region).findByText(/Link đang hoạt động|chưa có link mời/);
       expect(within(region).queryAllByRole("link")).toEqual([]);
       expect(within(region).queryAllByRole("textbox")).toEqual([]);
-      expect(within(region).queryAllByRole("button")).toEqual([]);
       expect(region.textContent).not.toMatch(/\/join|token/i);
       unmount();
     }

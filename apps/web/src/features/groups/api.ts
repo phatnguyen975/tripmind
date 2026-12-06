@@ -62,6 +62,10 @@ const invitationStatus = z
     expiresAt: z.iso.datetime().nullable(),
   })
   .refine((status) => status.live === (status.expiresAt !== null));
+const issuedInvitation = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/),
+  expiresAt: z.iso.datetime(),
+});
 
 export async function listGroups(
   client: HttpClient,
@@ -158,6 +162,19 @@ export async function getInvitationStatus(
     await client.request<unknown>(
       `/groups/${encodeURIComponent(groupId)}/invitation`,
       { auth: true, signal },
+    ),
+  );
+}
+
+export async function issueInvitation(
+  client: HttpClient,
+  groupId: string,
+  expiresInDays: 1 | 7 | 30,
+) {
+  return issuedInvitation.parse(
+    await client.request<unknown>(
+      `/groups/${encodeURIComponent(groupId)}/invitation`,
+      { method: "POST", auth: true, body: { expiresInDays } },
     ),
   );
 }

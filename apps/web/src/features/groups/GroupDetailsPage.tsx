@@ -8,6 +8,7 @@ import {
   getGroup,
   getInvitationStatus,
   getTripParticipants,
+  issueInvitation,
   renameGroup,
   replaceMyCap,
   setGroupBudget,
@@ -22,6 +23,7 @@ import {
   type InvitationCardState,
 } from "./InvitationLinkCard";
 import type { GroupsPageProps } from "./GroupsPage";
+import { IssueInvitationDialog } from "./IssueInvitationDialog";
 import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 import { formatMemberCount, groupMessages } from "./messages";
 import { SpendingLimits } from "./SpendingLimits";
@@ -34,7 +36,9 @@ type Notice =
   | { kind: "budgetOrganizerRequired" }
   | { kind: "capSaved"; amount: number }
   | { kind: "capRemoved" }
-  | { kind: "amountError" };
+  | { kind: "amountError" }
+  | { kind: "linkIssued" }
+  | { kind: "linkOrganizerRequired" };
 
 export function GroupDetailsPage({
   groupId,
@@ -83,6 +87,10 @@ export function GroupDetailsPage({
         return copy.capRemoved;
       case "amountError":
         return copy.amountError;
+      case "linkIssued":
+        return copy.linkIssued;
+      case "linkOrganizerRequired":
+        return copy.linkOrganizerRequired;
     }
   };
   const showNotice = (next: Notice) => {
@@ -172,7 +180,8 @@ export function GroupDetailsPage({
   useEffect(() => {
     if (
       (notice?.kind === "organizerRequired" ||
-        notice?.kind === "budgetOrganizerRequired") &&
+        notice?.kind === "budgetOrganizerRequired" ||
+        notice?.kind === "linkOrganizerRequired") &&
       details &&
       !details.isOrganizer
     )
@@ -351,7 +360,32 @@ export function GroupDetailsPage({
                   }
                 />
                 {details.isOrganizer && !invitationOrganizerRequired && (
-                  <InvitationLinkCard state={invitationState} />
+                  <InvitationLinkCard
+                    state={invitationState}
+                    actions={
+                      <IssueInvitationDialog
+                        live={invitationQuery.data?.live === true}
+                        isCurrent={isCurrent}
+                        onOpen={() => setNotice(null)}
+                        onAttempt={() => setNotice(null)}
+                        onIssue={(days) =>
+                          issueInvitation(client, groupId, days)
+                        }
+                        onIssuedClosed={() => {
+                          void invitationQuery.refetch();
+                          showNotice({ kind: "linkIssued" });
+                        }}
+                        onUncertain={() => void invitationQuery.refetch()}
+                        onDenied={() => denyGroups(id)}
+                        onExpired={() => signOutLocal("sessionExpired")}
+                        onNotFound={() => setForcedNotFound(true)}
+                        onOrganizerRequired={() => {
+                          showNotice({ kind: "linkOrganizerRequired" });
+                          void query.refetch();
+                        }}
+                      />
+                    }
+                  />
                 )}
               </div>
             }
