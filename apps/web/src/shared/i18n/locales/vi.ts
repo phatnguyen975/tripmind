@@ -21,6 +21,7 @@ export const viMessages = {
   "common.accountMenu": "Menu tài khoản",
   "common.mainNav": "Điều hướng chính",
   "common.discover": "Khám phá",
+  "common.credits": "Ghi công",
   "common.navigation": "Điều hướng",
   "common.signOut": "Đăng xuất",
   "auth.eyebrow": "Sẵn sàng cho hành trình của bạn",
