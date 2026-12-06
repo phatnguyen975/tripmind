@@ -58,11 +58,16 @@ export function createHttpClient({
 
   return {
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+      const generation = sessionManager.getSnapshot().generation;
       let response = await execute(path, options);
 
-      if (response.status === 401 && options.auth) {
+      if (
+        response.status === 401 &&
+        options.auth &&
+        sessionManager.getSnapshot().generation === generation
+      ) {
         const renewed = await sessionManager.renewSession();
-        if (renewed) {
+        if (renewed && sessionManager.getSnapshot().generation === generation) {
           response = await execute(path, options, renewed.accessToken);
         }
       }

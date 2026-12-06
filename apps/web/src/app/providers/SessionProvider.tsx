@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -24,6 +25,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SessionStatus>("restoring");
   const [account, setAccount] = useState<SessionAccount | null>(null);
   const [notice, setNotice] = useState<SessionNotice>(null);
+  const [deniedAccount, setDeniedAccount] = useState<string | null>(null);
+  const [sessionVersion, setSessionVersion] = useState(0);
+  const sessionVersionRef = useRef(0);
+  const currentAccountId = useRef<string | null>(null);
 
   const [{ manager, httpClient }] = useState(() => {
     const { apiBaseUrl } = getAppEnv();
@@ -45,7 +50,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    const unsubscribe = manager.subscribe((snapshot) => {
+    const unsubscribe = manager.subscribe((snapshot, change) => {
+      const identityChanged =
+        currentAccountId.current !== (snapshot.account?.id ?? null);
+      if (
+        identityChanged ||
+        (change === "fresh" && snapshot.account !== null)
+      ) {
+        void queryClient.cancelQueries({ queryKey: ["groups"] });
+        queryClient.removeQueries({ queryKey: ["groups"] });
+        setDeniedAccount(null);
+        sessionVersionRef.current++;
+        setSessionVersion(sessionVersionRef.current);
+      }
+      currentAccountId.current = snapshot.account?.id ?? null;
       setAccount(snapshot.account);
       setStatus(snapshot.account ? "authenticated" : "unauthenticated");
     });
@@ -53,7 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let active = true;
     void manager.renewSession({ silent: true }).then((restored) => {
       if (!active) return;
-      if (!restored) {
+      if (!restored && !manager.getSnapshot().account) {
         setNotice(null);
         setStatus("unauthenticated");
       }
@@ -63,7 +81,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       active = false;
       unsubscribe();
     };
-  }, [manager]);
+  }, [manager, queryClient]);
+
+  const denyGroups = useCallback(
+    (accountId: string) => {
+      if (currentAccountId.current !== accountId) return;
+      setDeniedAccount(accountId);
+      void queryClient.cancelQueries({ queryKey: ["groups", accountId] });
+      queryClient.removeQueries({ queryKey: ["groups", accountId] });
+    },
+    [queryClient],
+  );
 
   const applySignedIn = useCallback(
     (payload: SessionPayload) => {
@@ -72,6 +100,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       manager.setSession(payload);
     },
     [manager, queryClient],
+  );
+
+  const isCurrentSession = useCallback(
+    (version: number) => sessionVersionRef.current === version,
+    [],
   );
 
   const signOutLocal = useCallback(
@@ -96,6 +129,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       httpClient,
       applySignedIn,
       signOutLocal,
+      groupsDenied: !!account && deniedAccount === account.id,
+      sessionVersion,
+      isCurrentSession,
+      denyGroups,
     }),
     [
       status,
@@ -105,6 +142,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       httpClient,
       applySignedIn,
       signOutLocal,
+      deniedAccount,
+      sessionVersion,
+      isCurrentSession,
+      denyGroups,
     ],
   );
 

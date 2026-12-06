@@ -23,6 +23,130 @@ const sampleSession: SessionPayload = {
 };
 
 describe("shared/api", () => {
+  it("does not share an in-flight renewal with a newer session", async () => {
+    let finish: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const fetchImpl = vi
+      .fn()
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ ...sampleSession, accessToken: "new-renewed" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    const manager = createSessionManager({ baseUrl: BASE_URL, fetchImpl });
+    manager.setSession(sampleSession);
+    const oldRenewal = manager.renewSession();
+    manager.setSession({ ...sampleSession, accessToken: "new-session" });
+    const newRenewal = manager.renewSession();
+    finish(new Response(null, { status: 401 }));
+    expect(await oldRenewal).toBeNull();
+    expect((await newRenewal)?.accessToken).toBe("new-renewed");
+    expect(manager.getSnapshot().accessToken).toBe("new-renewed");
+    manager.destroy();
+  });
+  it("does not let a late failed renewal clear a newer session", async () => {
+    let finish: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const manager = createSessionManager({
+      baseUrl: BASE_URL,
+      fetchImpl: vi.fn(() => pending),
+    });
+    manager.setSession(sampleSession);
+    const renewal = manager.renewSession();
+    manager.setSession({ ...sampleSession, accessToken: "new-session" });
+    finish(new Response(null, { status: 401 }));
+    expect(await renewal).toBeNull();
+    expect(manager.getSnapshot().accessToken).toBe("new-session");
+    manager.destroy();
+  });
+  it("does not renew or replay a request after the session changes", async () => {
+    let finish: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const fetchImpl = vi.fn(() => pending);
+    const manager = createSessionManager({ baseUrl: BASE_URL, fetchImpl });
+    manager.setSession(sampleSession);
+    const client = createHttpClient({
+      baseUrl: BASE_URL,
+      sessionManager: manager,
+      fetchImpl,
+    });
+    const result = client.request("/groups", {
+      method: "POST",
+      auth: true,
+      body: { name: "Test" },
+    });
+    manager.setSession({ ...sampleSession, accessToken: "new-session" });
+    finish(
+      new Response(
+        JSON.stringify({
+          type: "urn:tripmind:problem:unauthenticated",
+          title: "Sign in",
+          status: 401,
+          detail: "Sign in",
+        }),
+        {
+          status: 401,
+          headers: { "Content-Type": "application/problem+json" },
+        },
+      ),
+    );
+    await expect(result).rejects.toMatchObject({ status: 401 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    manager.destroy();
+  });
+  it("distinguishes a fresh session from renewal across tabs", async () => {
+    class TestChannel {
+      static instances: TestChannel[] = [];
+      listener?: (event: MessageEvent<unknown>) => void;
+      constructor() {
+        TestChannel.instances.push(this);
+      }
+      addEventListener(
+        _type: string,
+        listener: (event: MessageEvent<unknown>) => void,
+      ) {
+        this.listener = listener;
+      }
+      postMessage(data: unknown) {
+        for (const channel of TestChannel.instances)
+          if (channel !== this)
+            channel.listener?.({ data } as MessageEvent<unknown>);
+      }
+      close() {
+        TestChannel.instances = TestChannel.instances.filter(
+          (channel) => channel !== this,
+        );
+      }
+    }
+    vi.stubGlobal("BroadcastChannel", TestChannel);
+    server.use(
+      http.post(`${BASE_URL}/accounts/session/renewal`, () =>
+        HttpResponse.json({ ...sampleSession, accessToken: "renewed" }),
+      ),
+    );
+    const first = createSessionManager({ baseUrl: BASE_URL });
+    const second = createSessionManager({ baseUrl: BASE_URL });
+    const changes: string[] = [];
+    second.subscribe((_snapshot, change) => changes.push(change));
+    try {
+      first.setSession(sampleSession);
+      await first.renewSession();
+      expect(changes).toEqual(["fresh", "renewal"]);
+      expect(second.getSnapshot().accessToken).toBe("renewed");
+    } finally {
+      first.destroy();
+      second.destroy();
+      vi.unstubAllGlobals();
+    }
+  });
   beforeEach(() => {
     vi.restoreAllMocks();
   });
