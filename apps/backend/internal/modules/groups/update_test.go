@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 type changeStub struct {
@@ -16,6 +17,10 @@ type changeStub struct {
 	readErr   error
 
 	invitations []NewInvitation
+	revokedAt   []time.Time
+	liveAt      []time.Time
+	expiry      time.Time
+	live        bool
 }
 
 func (c *changeStub) IsOrganizer() bool { return c.organizer }
@@ -34,6 +39,14 @@ func (c *changeStub) SetMyCap(_ context.Context, vnd *int64) error {
 func (c *changeStub) IssueInvitation(_ context.Context, invitation NewInvitation) error {
 	c.invitations = append(c.invitations, invitation)
 	return c.setErr
+}
+func (c *changeStub) RevokeInvitation(_ context.Context, at time.Time) error {
+	c.revokedAt = append(c.revokedAt, at)
+	return c.setErr
+}
+func (c *changeStub) InvitationExpiry(_ context.Context, at time.Time) (time.Time, bool, error) {
+	c.liveAt = append(c.liveAt, at)
+	return c.expiry, c.live, c.setErr
 }
 func (c *changeStub) Group(context.Context) (Group, error) { return c.group, c.readErr }
 

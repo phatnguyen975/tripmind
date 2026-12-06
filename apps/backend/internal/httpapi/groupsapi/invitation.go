@@ -23,6 +23,13 @@ type invitationIssuedResponse struct {
 	ExpiresAt string `json:"expiresAt"`
 }
 
+// invitationStatusResponse is the contract's status response. ExpiresAt is
+// null, never omitted, while no link is live; it carries no token or digest.
+type invitationStatusResponse struct {
+	Live      bool    `json:"live"`
+	ExpiresAt *string `json:"expiresAt"`
+}
+
 func registerIssueInvitation(router *gin.Engine, auth accounts.Authorization, issuer InvitationIssuer) {
 	router.POST(invitationPath, requireEligibleMember(auth), func(c *gin.Context) {
 		actor, ok := actorFromContext(c)
@@ -85,3 +92,39 @@ func parseExpiryDays(text string) (int, bool) {
 // formatInstant writes an instant the way the contract's date-time examples
 // do: UTC, in whole seconds.
 func formatInstant(at time.Time) string { return at.UTC().Format(time.RFC3339) }
+
+func registerInvitationStatus(router *gin.Engine, auth accounts.Authorization, reader InvitationStatusReader) {
+	router.GET(invitationPath, requireEligibleMember(auth), func(c *gin.Context) {
+		actor, ok := actorFromContext(c)
+		if !ok {
+			httpapi.WriteInternalError(c)
+			return
+		}
+		status, err := reader.Status(c.Request.Context(), actor, c.Param("groupId"))
+		if writeGroupError(c, err) {
+			return
+		}
+		response := invitationStatusResponse{Live: status.Live}
+		if status.Live {
+			expiresAt := formatInstant(status.ExpiresAt)
+			response.ExpiresAt = &expiresAt
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, response)
+	})
+}
+
+func registerRevokeInvitation(router *gin.Engine, auth accounts.Authorization, revoker InvitationRevoker) {
+	router.DELETE(invitationPath, requireEligibleMember(auth), func(c *gin.Context) {
+		actor, ok := actorFromContext(c)
+		if !ok {
+			httpapi.WriteInternalError(c)
+			return
+		}
+		if writeGroupError(c, revoker.Revoke(c.Request.Context(), actor, c.Param("groupId"))) {
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.Status(http.StatusNoContent)
+	})
+}

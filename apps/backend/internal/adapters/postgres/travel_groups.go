@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -255,6 +256,29 @@ func (l lockedGroup) IssueInvitation(ctx context.Context, invitation groups.NewI
 		GroupID: l.group, CreatedBy: l.requester, TokenDigest: invitation.TokenDigest[:],
 		CreatedAt: issuedAt, ExpiresAt: pgtype.Timestamptz{Time: invitation.ExpiresAt, Valid: true},
 	})
+}
+
+// RevokeInvitation revokes the group's open link, expired or not, in the
+// caller's transaction. With no open link it changes nothing.
+func (l lockedGroup) RevokeInvitation(ctx context.Context, at time.Time) error {
+	return l.queries.RevokeOpenInvitation(ctx, groupsql.RevokeOpenInvitationParams{
+		GroupID: l.group, RevokedAt: pgtype.Timestamptz{Time: at, Valid: true},
+	})
+}
+
+// InvitationExpiry reads the open link's expiry and whether it is still usable
+// at the given instant. A link that expired or was revoked is not live.
+func (l lockedGroup) InvitationExpiry(ctx context.Context, at time.Time) (time.Time, bool, error) {
+	expiresAt, err := l.queries.GetLiveInvitationExpiry(ctx, groupsql.GetLiveInvitationExpiryParams{
+		GroupID: l.group, ExpiresAt: pgtype.Timestamptz{Time: at, Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	return expiresAt.Time.UTC(), true, nil
 }
 
 func (l lockedGroup) Group(ctx context.Context) (groups.Group, error) {

@@ -60,12 +60,9 @@ type InvitationIssue struct {
 // last one processed. Membership inside the lock decides between not found and
 // organizer required, so a non-member never learns that a group exists.
 func (i InvitationIssue) Issue(ctx context.Context, actor Actor, groupID string, expiresInDays *int) (IssuedInvitation, error) {
-	if !Eligible(actor) {
-		return IssuedInvitation{}, ErrAccessDenied
-	}
-	id, ok := CanonicalGroupID(groupID)
-	if !ok {
-		return IssuedInvitation{}, ErrGroupNotFound
+	id, err := checkInvitationAccess(actor, groupID, i.Store)
+	if err != nil {
+		return IssuedInvitation{}, err
 	}
 	days := InvitationDefaultDays
 	if expiresInDays != nil {
@@ -73,9 +70,6 @@ func (i InvitationIssue) Issue(ctx context.Context, actor Actor, groupID string,
 	}
 	if !ValidInvitationDays(days) {
 		return IssuedInvitation{}, ErrInvalidExpiry
-	}
-	if i.Store == nil {
-		return IssuedInvitation{}, errors.New("group store is not configured")
 	}
 	source := i.Random
 	if source == nil {
@@ -119,4 +113,89 @@ func invitationInstant(now func() time.Time) time.Time {
 		now = time.Now
 	}
 	return now().UTC().Truncate(time.Second)
+}
+
+// InvitationStatus is the organizer's view of the group's link. It never
+// carries the token or its digest.
+type InvitationStatus struct {
+	Live bool
+	// ExpiresAt is set only while Live.
+	ExpiresAt time.Time
+}
+
+// InvitationStatusRead lets an organizer read whether the group has a live
+// link and when it expires.
+type InvitationStatusRead struct {
+	Store GroupLocker
+	// Now is the clock that judges expiry; it defaults to the system clock.
+	Now func() time.Time
+}
+
+// Status reports the group's link as live, with its expiry, while the open
+// link has not expired at the clock's instant, and otherwise as not live.
+func (r InvitationStatusRead) Status(ctx context.Context, actor Actor, groupID string) (InvitationStatus, error) {
+	id, err := checkInvitationAccess(actor, groupID, r.Store)
+	if err != nil {
+		return InvitationStatus{}, err
+	}
+	at := invitationInstant(r.Now)
+	var status InvitationStatus
+	err = r.Store.WithGroupLock(ctx, id, actor.AccountID, func(ctx context.Context, group GroupChange) error {
+		if !group.IsOrganizer() {
+			return ErrOrganizerRequired
+		}
+		expiresAt, live, err := group.InvitationExpiry(ctx, at)
+		if err != nil {
+			return err
+		}
+		if live {
+			status = InvitationStatus{Live: true, ExpiresAt: expiresAt}
+		}
+		return nil
+	})
+	if err != nil {
+		return InvitationStatus{}, err
+	}
+	return status, nil
+}
+
+// InvitationRevoke lets an organizer revoke the group's link.
+type InvitationRevoke struct {
+	Store GroupLocker
+	// Now is the clock for the revocation time; it defaults to the system clock.
+	Now func() time.Time
+}
+
+// Revoke revokes the group's open link under the group-row lock, including an
+// open link that has already expired. It succeeds without change when no link
+// is open, so retries are safe.
+func (r InvitationRevoke) Revoke(ctx context.Context, actor Actor, groupID string) error {
+	id, err := checkInvitationAccess(actor, groupID, r.Store)
+	if err != nil {
+		return err
+	}
+	at := invitationInstant(r.Now)
+	return r.Store.WithGroupLock(ctx, id, actor.AccountID, func(ctx context.Context, group GroupChange) error {
+		if !group.IsOrganizer() {
+			return ErrOrganizerRequired
+		}
+		return group.RevokeInvitation(ctx, at)
+	})
+}
+
+// checkInvitationAccess runs the checks that need no stored state, so a bad
+// identifier or an account that cannot use groups never touches the database.
+// It returns the canonical group identifier.
+func checkInvitationAccess(actor Actor, groupID string, store GroupLocker) (string, error) {
+	if !Eligible(actor) {
+		return "", ErrAccessDenied
+	}
+	id, ok := CanonicalGroupID(groupID)
+	if !ok {
+		return "", ErrGroupNotFound
+	}
+	if store == nil {
+		return "", errors.New("group store is not configured")
+	}
+	return id, nil
 }

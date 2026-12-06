@@ -10,3 +10,11 @@ UPDATE group_invitations SET revoked_at = $2 WHERE group_id = $1 AND revoked_at 
 -- link, so the open-link index cannot be violated by a concurrent issue.
 INSERT INTO group_invitations (id, group_id, created_by, token_digest, created_at, expires_at)
 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5);
+
+-- name: GetLiveInvitationExpiry :one
+-- The expiry of the group's open link while it is still usable at the given
+-- instant, and nothing otherwise. The instant is a parameter, not the database
+-- clock, so callers and tests control it. The caller holds the group-row lock.
+SELECT expires_at
+FROM group_invitations
+WHERE group_id = $1 AND revoked_at IS NULL AND expires_at > $2;

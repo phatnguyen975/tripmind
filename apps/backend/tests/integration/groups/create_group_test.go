@@ -65,13 +65,15 @@ func newGroupsServer(t *testing.T) *groupsServer {
 	clock, logs := newTestClock(), captureLogs(t)
 	router := httpapi.NewRouter("")
 	groupsapi.RegisterRoutes(router, groupsapi.Services{
-		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: pool}},
-		Create:        groups.GroupCreation{Store: postgres.TravelGroups{Pool: pool}},
-		View:          groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
-		List:          groups.GroupList{Store: postgres.TravelGroups{Pool: pool}},
-		Update:        groups.GroupUpdate{Store: postgres.TravelGroups{Pool: pool}},
-		MyCap:         groups.GroupMyCap{Store: postgres.TravelGroups{Pool: pool}},
-		IssueInvite:   groups.InvitationIssue{Store: postgres.TravelGroups{Pool: pool}, Now: clock.Now},
+		Authorization:    accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: pool}},
+		Create:           groups.GroupCreation{Store: postgres.TravelGroups{Pool: pool}},
+		View:             groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
+		List:             groups.GroupList{Store: postgres.TravelGroups{Pool: pool}},
+		Update:           groups.GroupUpdate{Store: postgres.TravelGroups{Pool: pool}},
+		MyCap:            groups.GroupMyCap{Store: postgres.TravelGroups{Pool: pool}},
+		IssueInvitation:  groups.InvitationIssue{Store: postgres.TravelGroups{Pool: pool}, Now: clock.Now},
+		InvitationStatus: groups.InvitationStatusRead{Store: postgres.TravelGroups{Pool: pool}, Now: clock.Now},
+		RevokeInvitation: groups.InvitationRevoke{Store: postgres.TravelGroups{Pool: pool}, Now: clock.Now},
 	})
 	server := &groupsServer{ctx: ctx, db: db, pool: pool, router: router, tokens: tokens, contracts: contractschema.New(t), clock: clock, logs: logs}
 	mustExec(t, ctx, db, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at) VALUES

@@ -40,8 +40,8 @@ func issuerRouter(issuer InvitationIssuer, authority accounts.Authority) (*gin.E
 	tokens := accounts.NewAccessTokens(bytes.Repeat([]byte{0x47}, 32))
 	router := httpapi.NewRouter("")
 	RegisterRoutes(router, Services{
-		Authorization: accounts.Authorization{Tokens: tokens, Store: authorityStub{authority}},
-		IssueInvite:   issuer,
+		Authorization:   accounts.Authorization{Tokens: tokens, Store: authorityStub{authority}},
+		IssueInvitation: issuer,
 	})
 	return router, tokens
 }

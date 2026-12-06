@@ -11,6 +11,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getLiveInvitationExpiry = `-- name: GetLiveInvitationExpiry :one
+SELECT expires_at
+FROM group_invitations
+WHERE group_id = $1 AND revoked_at IS NULL AND expires_at > $2
+`
+
+type GetLiveInvitationExpiryParams struct {
+	GroupID   pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+}
+
+// The expiry of the group's open link while it is still usable at the given
+// instant, and nothing otherwise. The instant is a parameter, not the database
+// clock, so callers and tests control it. The caller holds the group-row lock.
+func (q *Queries) GetLiveInvitationExpiry(ctx context.Context, arg GetLiveInvitationExpiryParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, getLiveInvitationExpiry, arg.GroupID, arg.ExpiresAt)
+	var expires_at pgtype.Timestamptz
+	err := row.Scan(&expires_at)
+	return expires_at, err
+}
+
 const insertInvitation = `-- name: InsertInvitation :exec
 INSERT INTO group_invitations (id, group_id, created_by, token_digest, created_at, expires_at)
 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)
