@@ -69,6 +69,83 @@ function setup(post: Parameters<typeof http.post>[1]) {
 }
 
 describe("creating a group", () => {
+  it("ignores an old session's access denial after switching accounts", async () => {
+    let release = () => {};
+    let markStarted = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    setup(async () => {
+      markStarted();
+      await pending;
+      return HttpResponse.json(
+        {
+          type: "urn:tripmind:problem:access-denied",
+          title: "Denied",
+          status: 403,
+          detail: "Denied",
+        },
+        { status: 403 },
+      );
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Tạo nhóm" }));
+    await user.type(screen.getByRole("textbox", { name: "Tên nhóm" }), "Draft");
+    await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
+    await started;
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent("test-switch-session", { detail: "member-2" }),
+      );
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(async () => {
+      release();
+    });
+    expect(await screen.findByRole("link", { name: "Nhóm" })).toBeVisible();
+    expect(
+      screen.queryByText("Tài khoản này không thể sử dụng nhóm."),
+    ).toBeNull();
+  });
+  it("enforces access denial returned after the create dialog closes", async () => {
+    let release = () => {};
+    let markStarted = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    setup(async () => {
+      markStarted();
+      await pending;
+      return HttpResponse.json(
+        {
+          type: "urn:tripmind:problem:access-denied",
+          title: "Denied",
+          status: 403,
+          detail: "Denied",
+        },
+        { status: 403 },
+      );
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Tạo nhóm" }));
+    await user.type(screen.getByRole("textbox", { name: "Tên nhóm" }), "Draft");
+    await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
+    await started;
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    await act(async () => {
+      release();
+    });
+    expect(
+      await screen.findByText("Tài khoản này không thể sử dụng nhóm."),
+    ).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Nhóm" })).toBeNull();
+  });
   it("keeps a fresh session when initial restoration finishes late", async () => {
     localStorage.clear();
     let release: () => void = () => {};

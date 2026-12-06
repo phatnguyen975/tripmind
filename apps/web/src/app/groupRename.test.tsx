@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -60,6 +60,54 @@ function setup(isOrganizer = true) {
 }
 
 describe("renaming a group", () => {
+  it.each([
+    [
+      403,
+      "urn:tripmind:problem:access-denied",
+      "Tài khoản này không thể sử dụng nhóm.",
+    ],
+    [404, "urn:tripmind:problem:group-not-found", "Không tìm thấy nhóm"],
+    [
+      401,
+      "urn:tripmind:problem:unauthenticated",
+      "Đăng nhập để xem nhóm của bạn.",
+    ],
+  ])(
+    "handles a late %i after the rename dialog is closed",
+    async (status, type, message) => {
+      setup();
+      let release = () => {};
+      let markStarted = () => {};
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const started = new Promise<void>((resolve) => {
+        markStarted = resolve;
+      });
+      server.use(
+        http.patch("http://127.0.0.1:8080/groups/:id", async () => {
+          markStarted();
+          await pending;
+          return HttpResponse.json(
+            { type, title: "Denied", status, detail: "Denied" },
+            { status },
+          );
+        }),
+      );
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Đổi tên" }));
+      await user.click(screen.getByRole("button", { name: "Lưu" }));
+      await started;
+      await user.click(screen.getByRole("button", { name: "Hủy" }));
+      await act(async () => {
+        release();
+      });
+      expect((await screen.findAllByText(message))[0]).toBeVisible();
+      expect(screen.queryByRole("heading", { name: "Thành viên" })).toBeNull();
+      if (status === 403)
+        expect(screen.queryByRole("link", { name: "Nhóm" })).toBeNull();
+    },
+  );
   it("keeps the draft and retries a transient rename failure", async () => {
     setup();
     let attempts = 0;

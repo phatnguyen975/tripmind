@@ -39,15 +39,16 @@ export function GroupNameDialog<T>({
   const copy = groupMessages[locale];
   const [open, setOpen] = useState(false);
   const openRef = useRef(false);
+  const mountedRef = useRef(false);
   const pendingRef = useRef(false);
   const generation = useRef(0);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
       openRef.current = false;
-      generation.current++;
-    },
-    [],
-  );
+    };
+  }, []);
   const [failed, setFailed] = useState(false);
   const schema = z.object({
     name: z.string().refine((value) => {
@@ -94,12 +95,7 @@ export function GroupNameDialog<T>({
         onSuccess(result);
       }
     } catch (error) {
-      if (
-        !openRef.current ||
-        generation.current !== currentGeneration ||
-        !isCurrent()
-      )
-        return;
+      if (!mountedRef.current || !isCurrent()) return;
       if (
         error instanceof ApiError &&
         error.status === 403 &&
@@ -129,6 +125,7 @@ export function GroupNameDialog<T>({
         onNotFound();
         return;
       }
+      if (!openRef.current || generation.current !== currentGeneration) return;
       if (
         error instanceof ApiError &&
         error.status === 422 &&
