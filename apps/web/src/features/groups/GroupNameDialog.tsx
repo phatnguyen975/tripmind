@@ -9,19 +9,27 @@ import { Button, FormField } from "@/shared/ui";
 import { groupMessages } from "./messages";
 
 interface Props<T> {
+  mode?: "create" | "rename";
+  initialName?: string;
   onSave: (name: string) => Promise<T>;
   onSuccess: (value: T) => void;
   onDenied: () => void;
   onExpired: () => void;
   onCheck: () => void;
+  onOrganizerRequired?: () => void;
+  onNotFound?: () => void;
 }
 
 export function GroupNameDialog<T>({
+  mode = "create",
+  initialName = "",
   onSave,
   onSuccess,
   onDenied,
   onExpired,
   onCheck,
+  onOrganizerRequired,
+  onNotFound,
 }: Props<T>) {
   const { locale } = useLocale();
   const copy = groupMessages[locale];
@@ -53,7 +61,7 @@ export function GroupNameDialog<T>({
     formState: { errors, isSubmitting },
   } = useForm<{ name: string }>({
     resolver: zodResolver(schema),
-    defaultValues: { name: "" },
+    defaultValues: { name: initialName },
   });
   const name = useWatch({ control, name: "name" });
   const changeOpen = (next: boolean) => {
@@ -61,7 +69,7 @@ export function GroupNameDialog<T>({
     openRef.current = next;
     setOpen(next);
     if (next) {
-      reset({ name: "" });
+      reset({ name: initialName });
       setFailed(false);
     }
   };
@@ -94,6 +102,21 @@ export function GroupNameDialog<T>({
       }
       if (
         error instanceof ApiError &&
+        error.status === 403 &&
+        error.problem.type === "urn:tripmind:problem:organizer-required" &&
+        onOrganizerRequired
+      ) {
+        changeOpen(false);
+        onOrganizerRequired();
+        return;
+      }
+      if (error instanceof ApiError && error.status === 404 && onNotFound) {
+        changeOpen(false);
+        onNotFound();
+        return;
+      }
+      if (
+        error instanceof ApiError &&
         error.status === 422 &&
         error.problem.type === "urn:tripmind:problem:invalid-input" &&
         error.problem.errors?.some((item) => item.pointer === "/name")
@@ -109,7 +132,9 @@ export function GroupNameDialog<T>({
   return (
     <Dialog.Root open={open} onOpenChange={changeOpen}>
       <Dialog.Trigger asChild>
-        <Button variant="primary">{copy.create}</Button>
+        <Button variant={mode === "create" ? "primary" : "secondary"}>
+          {mode === "create" ? copy.create : copy.rename}
+        </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
@@ -122,7 +147,7 @@ export function GroupNameDialog<T>({
         >
           <div className="flex items-start justify-between gap-3">
             <Dialog.Title className="text-xl font-bold">
-              {copy.create}
+              {mode === "create" ? copy.create : copy.rename}
             </Dialog.Title>
             <Dialog.Close asChild>
               <Button aria-label={copy.close} variant="ghost">
@@ -155,8 +180,10 @@ export function GroupNameDialog<T>({
             </FormField>
             {failed && (
               <div role="alert">
-                <p>{copy.createError}</p>
-                <Button onClick={onCheck}>{copy.checkGroups}</Button>
+                <p>{mode === "create" ? copy.createError : copy.renameError}</p>
+                {mode === "create" && (
+                  <Button onClick={onCheck}>{copy.checkGroups}</Button>
+                )}
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2">
@@ -164,7 +191,11 @@ export function GroupNameDialog<T>({
                 <Button>{copy.cancel}</Button>
               </Dialog.Close>
               <Button type="submit" variant="primary" disabled={isSubmitting}>
-                {isSubmitting ? copy.saving : copy.create}
+                {isSubmitting
+                  ? copy.saving
+                  : mode === "create"
+                    ? copy.create
+                    : copy.save}
               </Button>
             </div>
           </form>

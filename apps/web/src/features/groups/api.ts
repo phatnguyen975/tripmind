@@ -67,3 +67,17 @@ export async function createGroup(client: HttpClient, name: string) {
     }),
   );
 }
+
+export async function renameGroup(
+  client: HttpClient,
+  groupId: string,
+  name: string,
+) {
+  return groupDetails.parse(
+    await client.request<unknown>(`/groups/${encodeURIComponent(groupId)}`, {
+      method: "PATCH",
+      auth: true,
+      body: { name },
+    }),
+  );
+}

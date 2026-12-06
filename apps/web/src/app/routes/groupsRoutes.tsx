@@ -36,7 +36,7 @@ export function GroupDetailsRoute() {
   const { groupId = "" } = useParams();
   return (
     <GroupDetailsPage
-      key={groupId}
+      key={`${account?.id ?? "signed-out"}:${groupId}`}
       groupId={groupId}
       status={status}
       account={account}

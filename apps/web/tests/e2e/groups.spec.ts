@@ -1,6 +1,74 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousViolations } from "./support/browserChecks.js";
 
+test("an organizer renames a group with the keyboard", async ({ page }) => {
+  const id = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
+  let name = "Hà Nội";
+  const details = () => ({
+    groupId: id,
+    name,
+    isOrganizer: true,
+    memberCount: 1,
+    members: [
+      {
+        memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+        displayName: "Linh",
+        isOrganizer: true,
+        availableForTrips: true,
+      },
+    ],
+    limits: { groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null },
+  });
+  await page.route("**/accounts/session/renewal", (route) =>
+    route.fulfill({
+      json: {
+        outcome: "signedIn",
+        accessToken: "test",
+        expiresIn: 3600,
+        account: {
+          id: "member-1",
+          role: "member",
+          displayName: "Linh",
+          avatarUrl: null,
+        },
+      },
+    }),
+  );
+  await page.route("**/groups?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [{ groupId: id, name, isOrganizer: true, memberCount: 1 }],
+        nextCursor: null,
+      },
+    }),
+  );
+  await page.route(`**/groups/${id}`, (route) => {
+    if (route.request().resourceType() === "document") return route.fallback();
+    if (route.request().method() === "PATCH") {
+      expect(route.request().postDataJSON()).toEqual({ name: "Đà Lạt" });
+      name = "Đà Lạt";
+    }
+    return route.fulfill({ json: details() });
+  });
+  await page.goto(`/groups/${id}`);
+  const rename = page.getByRole("button", { name: "Đổi tên" });
+  await rename.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Đổi tên" });
+  const input = dialog.getByRole("textbox", { name: "Tên nhóm" });
+  await expect(input).toHaveValue("Hà Nội");
+  await input.fill("  Đà Lạt  ");
+  await expectNoSeriousViolations(page);
+  await dialog.getByRole("button", { name: "Lưu" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(rename).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Đà Lạt" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Đã đổi tên nhóm.");
+  await expect(page).toHaveTitle("Đà Lạt · TripMind");
+  await page.getByRole("link", { name: "Nhóm của bạn" }).click();
+  await expect(page.getByRole("link", { name: "Đà Lạt" })).toBeVisible();
+});
+
 test("creating a group opens the returned group and announces success", async ({
   page,
 }) => {

@@ -33,6 +33,11 @@ export const groupMessages = {
       "Không thể xác nhận việc tạo nhóm. Hãy kiểm tra danh sách trước khi thử lại.",
     checkGroups: "Kiểm tra danh sách nhóm",
     created: "Đã tạo nhóm.",
+    rename: "Đổi tên",
+    save: "Lưu",
+    renamed: "Đã đổi tên nhóm.",
+    renameError: "Không thể đổi tên nhóm. Hãy thử lại.",
+    organizerRequired: "Chỉ người tổ chức mới có thể đổi tên nhóm.",
   },
   en: {
     title: "Your Groups",
@@ -68,5 +73,10 @@ export const groupMessages = {
       "We could not confirm the group was created. Check your groups before trying again.",
     checkGroups: "Check your groups",
     created: "Group created.",
+    rename: "Rename",
+    save: "Save",
+    renamed: "Group renamed.",
+    renameError: "Could not rename the group. Try again.",
+    organizerRequired: "Only the organizer can rename the group.",
   },
 } as const;

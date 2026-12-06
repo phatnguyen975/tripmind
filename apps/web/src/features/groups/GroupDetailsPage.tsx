@@ -1,11 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel } from "@/shared/ui";
-import { getGroup } from "./api";
+import { getGroup, renameGroup } from "./api";
 import { GroupLayout } from "./GroupLayout";
+import { GroupNameDialog } from "./GroupNameDialog";
 import type { GroupsPageProps } from "./GroupsPage";
 import { groupMessages } from "./messages";
 
@@ -24,6 +25,11 @@ export function GroupDetailsPage({
   const [created] = useState(
     () => (location.state as { created?: boolean } | null)?.created === true,
   );
+  const [notice, setNotice] = useState<"renamed" | "organizerRequired" | null>(
+    null,
+  );
+  const [forcedNotFound, setForcedNotFound] = useState(false);
+  const queryClient = useQueryClient();
   const copy = groupMessages[locale];
   const heading = useRef<HTMLHeadingElement>(null);
   const id = account?.id ?? "";
@@ -42,7 +48,8 @@ export function GroupDetailsPage({
     error.status === 403 &&
     error.problem.type === "urn:tripmind:problem:access-denied";
   const unauthenticated = error instanceof ApiError && error.status === 401;
-  const notFound = error instanceof ApiError && error.status === 404;
+  const notFound =
+    forcedNotFound || (error instanceof ApiError && error.status === 404);
   const details =
     eligible && !accessDenied && !unauthenticated && !notFound
       ? query.data
@@ -61,6 +68,10 @@ export function GroupDetailsPage({
     document.title = `${title} · TripMind`;
   }, [title]);
   useEffect(() => {
+    if (notice === "organizerRequired" && details && !details.isOrganizer)
+      heading.current?.focus();
+  }, [notice, details]);
+  useEffect(() => {
     if ((location.state as { created?: boolean } | null)?.created)
       navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, location.state, navigate]);
@@ -77,6 +88,11 @@ export function GroupDetailsPage({
         {title}
       </h1>
       {created && <p role="status">{copy.created}</p>}
+      {notice && (
+        <p role="status">
+          {notice === "renamed" ? copy.renamed : copy.organizerRequired}
+        </p>
+      )}
       {status === "restoring" && <p role="status">{copy.loading}</p>}
       {status === "unauthenticated" && (
         <Panel>
@@ -115,6 +131,31 @@ export function GroupDetailsPage({
             {details.memberCount} {copy.members}
             {details.isOrganizer && ` · ${copy.organizer}`}
           </p>
+          {details.isOrganizer && (
+            <GroupNameDialog
+              mode="rename"
+              initialName={details.name}
+              onSave={(name) => renameGroup(client, groupId, name)}
+              onSuccess={(updated) => {
+                queryClient.setQueryData(
+                  ["groups", id, "detail", groupId],
+                  updated,
+                );
+                void queryClient.invalidateQueries({
+                  queryKey: ["groups", id, "list"],
+                });
+                setNotice("renamed");
+              }}
+              onDenied={() => denyGroups(id)}
+              onExpired={() => signOutLocal("sessionExpired")}
+              onCheck={() => {}}
+              onOrganizerRequired={() => {
+                setNotice("organizerRequired");
+                void query.refetch();
+              }}
+              onNotFound={() => setForcedNotFound(true)}
+            />
+          )}
           <GroupLayout
             main={
               <Panel>

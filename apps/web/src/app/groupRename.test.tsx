@@ -1,0 +1,174 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import { server } from "../../tests/support/server";
+import { AppRoutes } from "@/app/App";
+import { AppProviders } from "@/app/providers/AppProviders";
+
+const id = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
+const group = (name: string, isOrganizer = true) => ({
+  groupId: id,
+  name,
+  isOrganizer,
+  memberCount: 1,
+  members: [
+    {
+      memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+      displayName: "Linh",
+      isOrganizer: true,
+      availableForTrips: true,
+    },
+  ],
+  limits: { groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null },
+});
+
+function setup(isOrganizer = true) {
+  localStorage.clear();
+  let payload: unknown;
+  server.use(
+    http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+      HttpResponse.json({
+        outcome: "signedIn",
+        accessToken: "test",
+        expiresIn: 3600,
+        account: {
+          id: "member-1",
+          role: "member",
+          displayName: "Linh",
+          avatarUrl: null,
+        },
+      }),
+    ),
+    http.get("http://127.0.0.1:8080/groups/:id", () =>
+      HttpResponse.json(group("Hà Nội", isOrganizer)),
+    ),
+    http.patch("http://127.0.0.1:8080/groups/:id", async ({ request }) => {
+      payload = await request.json();
+      return HttpResponse.json(group("Đà Lạt"));
+    }),
+  );
+  render(
+    <MemoryRouter initialEntries={[`/groups/${id}`]}>
+      <AppProviders>
+        <AppRoutes />
+      </AppProviders>
+    </MemoryRouter>,
+  );
+  return () => payload;
+}
+
+describe("renaming a group", () => {
+  it("keeps details and reconciles authority after organizer-required", async () => {
+    setup();
+    let reads = 0;
+    server.use(
+      http.get("http://127.0.0.1:8080/groups/:id", () =>
+        HttpResponse.json(group("Hà Nội", ++reads === 1)),
+      ),
+      http.patch("http://127.0.0.1:8080/groups/:id", () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:organizer-required",
+            title: "Forbidden",
+            status: 403,
+            detail: "Forbidden",
+          },
+          { status: 403 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Đổi tên" }));
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(
+      await screen.findByText("Chỉ người tổ chức mới có thể đổi tên nhóm."),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Hà Nội" }),
+    ).toBeVisible();
+    await screen.findByText("Linh");
+    expect(screen.queryByRole("button", { name: "Đổi tên" })).toBeNull();
+  });
+  it.each([
+    [
+      403,
+      "urn:tripmind:problem:access-denied",
+      "Tài khoản này không thể sử dụng nhóm.",
+    ],
+    [404, "urn:tripmind:problem:group-not-found", "Không tìm thấy nhóm"],
+  ])(
+    "hides protected details after a %i response",
+    async (status, type, message) => {
+      setup();
+      server.use(
+        http.patch("http://127.0.0.1:8080/groups/:id", () =>
+          HttpResponse.json(
+            { type, title: "Denied", status, detail: "Denied" },
+            { status },
+          ),
+        ),
+      );
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Đổi tên" }));
+      await user.click(screen.getByRole("button", { name: "Lưu" }));
+      expect((await screen.findAllByText(message))[0]).toBeVisible();
+      expect(screen.queryByRole("heading", { name: "Thành viên" })).toBeNull();
+      expect(screen.queryByText("Linh")).toBeNull();
+    },
+  );
+  it("retains the draft and accepted name on a name validation error", async () => {
+    setup();
+    server.use(
+      http.patch("http://127.0.0.1:8080/groups/:id", () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:invalid-input",
+            title: "Invalid",
+            status: 422,
+            detail: "Invalid",
+            errors: [{ pointer: "/name", code: "invalid", message: "Invalid" }],
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Đổi tên" }));
+    const input = screen.getByRole("textbox", { name: "Tên nhóm" });
+    await user.clear(input);
+    await user.type(input, "Draft");
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(
+      await screen.findByText("Tên nhóm phải có từ 1 đến 60 ký tự."),
+    ).toBeVisible();
+    expect(input).toHaveValue("Draft");
+    expect(input).toHaveFocus();
+    expect(
+      screen.getByRole("heading", { name: "Hà Nội", hidden: true }),
+    ).toBeInTheDocument();
+  });
+  it("lets the organizer save a trimmed name and keeps focus on the action", async () => {
+    const payload = setup();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Đổi tên" }));
+    const input = screen.getByRole("textbox", { name: "Tên nhóm" });
+    expect(input).toHaveValue("Hà Nội");
+    await user.clear(input);
+    await user.type(input, "  Đà Lạt  ");
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(
+      await screen.findByRole("heading", { name: "Đà Lạt" }),
+    ).toBeVisible();
+    expect(payload()).toEqual({ name: "Đà Lạt" });
+    expect(screen.getByRole("button", { name: "Đổi tên" })).toHaveFocus();
+    expect(screen.getByText("Đã đổi tên nhóm.")).toBeVisible();
+    expect(document.title).toBe("Đà Lạt · TripMind");
+  });
+  it("does not offer rename to an ordinary member", async () => {
+    setup(false);
+    await screen.findByRole("heading", { name: "Hà Nội" });
+    expect(screen.queryByRole("button", { name: "Đổi tên" })).toBeNull();
+  });
+});
