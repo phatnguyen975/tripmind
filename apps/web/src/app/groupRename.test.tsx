@@ -86,9 +86,43 @@ describe("renaming a group", () => {
       release();
     });
     expect(
-      await screen.findByText("Không thể đổi tên nhóm. Hãy thử lại."),
+      await screen.findByText("Không thể đổi tên nhóm. Hãy thử lại.", {
+        selector: "p",
+      }),
     ).toBeVisible();
     expect(screen.getByRole("heading", { name: "Hà Nội" })).toBeVisible();
+  });
+  it("reports a late rename failure once while the dialog is reopened", async () => {
+    setup();
+    let release = () => {};
+    let markStarted = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    server.use(
+      http.patch("http://127.0.0.1:8080/groups/:id", async () => {
+        markStarted();
+        await pending;
+        return HttpResponse.json({}, { status: 500 });
+      }),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Đổi tên" }));
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await started;
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    await user.click(screen.getByRole("button", { name: "Đổi tên" }));
+    await act(async () => {
+      release();
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Không thể đổi tên nhóm. Hãy thử lại.",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.getByTestId("group-announcer")).toBeEmptyDOMElement();
   });
   it("updates the group when rename succeeds after the dialog closes", async () => {
     setup();

@@ -162,7 +162,11 @@ export function GroupDetailsPage({
               isCurrent={isCurrent}
               onOpen={() => setNotice(null)}
               onAttempt={() => setNotice(null)}
-              onBackgroundFailure={() => showNotice("renameError")}
+              onBackgroundFailure={(shownInDialog) =>
+                shownInDialog
+                  ? setNotice("renameError")
+                  : showNotice("renameError")
+              }
               onSave={(name) => renameGroup(client, groupId, name)}
               onSuccess={(updated) => {
                 queryClient.setQueryData(

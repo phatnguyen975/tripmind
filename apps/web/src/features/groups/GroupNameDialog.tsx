@@ -19,7 +19,7 @@ interface Props<T> {
   onDenied: () => void;
   onExpired: () => void;
   onCheck: () => void;
-  onBackgroundFailure?: () => void;
+  onBackgroundFailure?: (shownInDialog: boolean) => void;
   onOrganizerRequired?: () => void;
   onNotFound?: () => void;
 }
@@ -140,7 +140,7 @@ export function GroupNameDialog<T>({
           error.status === 422 &&
           error.problem.type === "urn:tripmind:problem:invalid-input"
         )) {
-          onBackgroundFailure?.();
+          onBackgroundFailure?.(openRef.current);
           if (openRef.current) setFailed(true);
         }
         return;
