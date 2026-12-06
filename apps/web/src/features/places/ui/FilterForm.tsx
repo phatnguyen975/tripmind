@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { SupportedLocale } from "@/shared/i18n";
 import { Button, inputBaseClasses, Select } from "@/shared/ui";
 import { formatMessage, type PlaceMessages } from "../locales/messages";
@@ -36,7 +36,47 @@ function toggle<T>(list: readonly T[], value: T): T[] {
 const checkboxClasses = "h-5 w-5 shrink-0 cursor-pointer accent-[var(--route)]";
 const checkRowClasses =
   "flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[var(--radius-control)] px-1 text-sm";
-const legendClasses = "mb-1 text-sm font-bold";
+
+function CollapsibleFilterGroup({
+  id,
+  title,
+  open,
+  onToggle,
+  children,
+}: {
+  id: string;
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset>
+      <legend className="w-full">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={onToggle}
+          className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] px-1 text-left text-sm font-bold hover:bg-[var(--soft)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus)]"
+        >
+          <span>{title}</span>
+          <span
+            aria-hidden="true"
+            className="text-xs text-[var(--muted)] transition-transform"
+          >
+            {open ? "▾" : "▸"}
+          </span>
+        </button>
+      </legend>
+      {open ? (
+        <div id={id} className="pt-1">
+          {children}
+        </div>
+      ) : null}
+    </fieldset>
+  );
+}
 
 export function FilterForm({
   idPrefix,
@@ -47,6 +87,14 @@ export function FilterForm({
   commitTimeOn,
   onChange,
 }: FilterFormProps) {
+  const [openGroups, setOpenGroups] = useState({
+    type: true,
+    district: true,
+    priceLevel: true,
+    openAt: true,
+  });
+  const toggleGroup = (key: keyof typeof openGroups) =>
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   const [districtsOpen, setDistrictsOpen] = useState(false);
   const [timeText, setTimeText] = useState(values.time ?? "");
   const [syncedTime, setSyncedTime] = useState(values.time);
@@ -88,9 +136,13 @@ export function FilterForm({
   const id = (name: string) => `${idPrefix}-${name}`;
 
   return (
-    <div className="space-y-5">
-      <fieldset>
-        <legend className={legendClasses}>{messages.type}</legend>
+    <div className="space-y-3">
+      <CollapsibleFilterGroup
+        id={id("type-group")}
+        title={messages.type}
+        open={openGroups.type}
+        onToggle={() => toggleGroup("type")}
+      >
         {types.map((type) => (
           <label key={type.code} className={checkRowClasses}>
             <input
@@ -105,10 +157,14 @@ export function FilterForm({
             <span>{type.label}</span>
           </label>
         ))}
-      </fieldset>
+      </CollapsibleFilterGroup>
 
-      <fieldset>
-        <legend className={legendClasses}>{messages.district}</legend>
+      <CollapsibleFilterGroup
+        id={id("district-group")}
+        title={messages.district}
+        open={openGroups.district}
+        onToggle={() => toggleGroup("district")}
+      >
         <div id={id("districts")}>
           {shownDistricts.map((district) => (
             <label key={district} className={checkRowClasses}>
@@ -143,10 +199,14 @@ export function FilterForm({
                 })}
           </Button>
         ) : null}
-      </fieldset>
+      </CollapsibleFilterGroup>
 
-      <fieldset>
-        <legend className={legendClasses}>{messages.priceLevel}</legend>
+      <CollapsibleFilterGroup
+        id={id("price-group")}
+        title={messages.priceLevel}
+        open={openGroups.priceLevel}
+        onToggle={() => toggleGroup("priceLevel")}
+      >
         <div className="flex flex-wrap gap-2">
           {options.priceLevels.map((level) => (
             <label
@@ -189,68 +249,74 @@ export function FilterForm({
             </li>
           ))}
         </ul>
-      </fieldset>
+      </CollapsibleFilterGroup>
 
-      <fieldset className="space-y-3">
-        <legend className={legendClasses}>{messages.openAt}</legend>
-        <div className="space-y-1.5">
-          <span
-            id={id("weekday-label")}
-            className="block text-sm font-semibold"
-          >
-            {messages.weekday}
-          </span>
-          <Select<string>
-            id={id("weekday")}
-            labelledBy={id("weekday-label")}
-            variant="field"
-            value={values.weekday ?? ANY_DAY}
-            options={weekdayOptions}
-            onValueChange={(value) =>
-              onChange({
-                ...values,
-                weekday: value === ANY_DAY ? null : (value as Weekday),
-              })
-            }
-          />
-        </div>
-        <div className="space-y-1.5">
-          <label htmlFor={id("time")} className="block text-sm font-semibold">
-            {messages.time}
-          </label>
-          <input
-            id={id("time")}
-            type="time"
-            value={timeText}
-            aria-describedby={id("time-hint")}
-            onChange={(event) => {
-              setTimeText(event.target.value);
-              if (commitTimeOn === "change") commitTime(event.target.value);
-            }}
-            onBlur={() => {
-              if (commitTimeOn === "blur") commitTime(timeText);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                commitTime(timeText);
+      <CollapsibleFilterGroup
+        id={id("open-at-group")}
+        title={messages.openAt}
+        open={openGroups.openAt}
+        onToggle={() => toggleGroup("openAt")}
+      >
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <span
+              id={id("weekday-label")}
+              className="block text-sm font-semibold"
+            >
+              {messages.weekday}
+            </span>
+            <Select<string>
+              id={id("weekday")}
+              labelledBy={id("weekday-label")}
+              variant="field"
+              value={values.weekday ?? ANY_DAY}
+              options={weekdayOptions}
+              onValueChange={(value) =>
+                onChange({
+                  ...values,
+                  weekday: value === ANY_DAY ? null : (value as Weekday),
+                })
               }
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor={id("time")} className="block text-sm font-semibold">
+              {messages.time}
+            </label>
+            <input
+              id={id("time")}
+              type="time"
+              value={timeText}
+              aria-describedby={id("time-hint")}
+              onChange={(event) => {
+                setTimeText(event.target.value);
+                if (commitTimeOn === "change") commitTime(event.target.value);
+              }}
+              onBlur={() => {
+                if (commitTimeOn === "blur") commitTime(timeText);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  commitTime(timeText);
+                }
+              }}
+              className={inputBaseClasses}
+            />
+            <p id={id("time-hint")} className="text-sm text-[var(--muted)]">
+              {messages.timeHint}
+            </p>
+          </div>
+          <Button
+            onClick={() => {
+              const now = getOpenNow();
+              onChange({ ...values, weekday: now.weekday, time: now.time });
             }}
-            className={inputBaseClasses}
-          />
-          <p id={id("time-hint")} className="text-sm text-[var(--muted)]">
-            {messages.timeHint}
-          </p>
+          >
+            {messages.openNow}
+          </Button>
         </div>
-        <Button
-          onClick={() => {
-            const now = getOpenNow();
-            onChange({ ...values, weekday: now.weekday, time: now.time });
-          }}
-        >
-          {messages.openNow}
-        </Button>
-      </fieldset>
+      </CollapsibleFilterGroup>
     </div>
   );
 }
