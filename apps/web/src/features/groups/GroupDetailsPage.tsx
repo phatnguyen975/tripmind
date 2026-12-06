@@ -4,12 +4,32 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel, StatusChip } from "@/shared/ui";
-import { getGroup, renameGroup } from "./api";
+import {
+  getGroup,
+  getTripParticipants,
+  renameGroup,
+  replaceMyCap,
+  setGroupBudget,
+} from "./api";
+import { AmountDialog } from "./AmountDialog";
+import { formatVnd } from "./formatVnd";
 import { GroupLayout } from "./GroupLayout";
+import { GroupTripCard, type TripCardState } from "./GroupTripCard";
 import { GroupNameDialog } from "./GroupNameDialog";
 import type { GroupsPageProps } from "./GroupsPage";
 import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 import { formatMemberCount, groupMessages } from "./messages";
+import { SpendingLimits } from "./SpendingLimits";
+
+type Notice =
+  | { kind: "renamed" }
+  | { kind: "renameError" }
+  | { kind: "organizerRequired" }
+  | { kind: "budgetSaved"; amount: number }
+  | { kind: "budgetOrganizerRequired" }
+  | { kind: "capSaved"; amount: number }
+  | { kind: "capRemoved" }
+  | { kind: "amountError" };
 
 export function GroupDetailsPage({
   groupId,
@@ -27,52 +47,88 @@ export function GroupDetailsPage({
   const [created] = useState(
     () => (location.state as { created?: boolean } | null)?.created === true,
   );
-  const [notice, setNotice] = useState<
-    "renamed" | "organizerRequired" | "renameError" | null
-  >(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [announcement, setAnnouncement] = useState<Announcement | null>(() =>
     created ? { id: 1, message: groupMessages[locale].created } : null,
   );
   const [forcedNotFound, setForcedNotFound] = useState(false);
   const queryClient = useQueryClient();
   const copy = groupMessages[locale];
-  const showNotice = (
-    next: "renamed" | "organizerRequired" | "renameError",
-  ) => {
+  const noticeText = (value: Notice) => {
+    switch (value.kind) {
+      case "renamed":
+        return copy.renamed;
+      case "renameError":
+        return copy.renameError;
+      case "organizerRequired":
+        return copy.organizerRequired;
+      case "budgetSaved":
+        return copy.budgetSaved.replace(
+          "{amount}",
+          formatVnd(value.amount, locale),
+        );
+      case "budgetOrganizerRequired":
+        return copy.budgetOrganizerRequired;
+      case "capSaved":
+        return copy.capSaved.replace(
+          "{amount}",
+          formatVnd(value.amount, locale),
+        );
+      case "capRemoved":
+        return copy.capRemoved;
+      case "amountError":
+        return copy.amountError;
+    }
+  };
+  const showNotice = (next: Notice) => {
     setNotice(next);
     setAnnouncement((previous) => ({
       id: (previous?.id ?? 0) + 1,
-      message:
-        next === "renamed"
-          ? copy.renamed
-          : next === "renameError"
-            ? copy.renameError
-            : copy.organizerRequired,
+      message: noticeText(next),
     }));
   };
   const heading = useRef<HTMLHeadingElement>(null);
   const id = account?.id ?? "";
   const eligible =
     status === "authenticated" && account?.role === "member" && !denied;
+  const detailKey = ["groups", id, "detail", groupId];
+  const tripKey = ["groups", id, "trip-participants", groupId];
   const query = useQuery({
-    queryKey: ["groups", id, "detail", groupId],
+    queryKey: detailKey,
     queryFn: ({ signal }) => getGroup(client, groupId, signal),
     enabled: !!eligible,
     retry: false,
     gcTime: 0,
   });
-  const error = query.error;
-  const accessDenied =
-    error instanceof ApiError &&
-    error.status === 403 &&
-    error.problem.type === "urn:tripmind:problem:access-denied";
-  const unauthenticated = error instanceof ApiError && error.status === 401;
+  const tripQuery = useQuery({
+    queryKey: tripKey,
+    queryFn: ({ signal }) => getTripParticipants(client, groupId, signal),
+    enabled: !!eligible,
+    retry: false,
+    gcTime: 0,
+  });
+  const errors = [query.error, tripQuery.error];
+  const accessDenied = errors.some(
+    (error) =>
+      error instanceof ApiError &&
+      error.status === 403 &&
+      error.problem.type === "urn:tripmind:problem:access-denied",
+  );
+  const unauthenticated = errors.some(
+    (error) => error instanceof ApiError && error.status === 401,
+  );
   const notFound =
-    forcedNotFound || (error instanceof ApiError && error.status === 404);
+    forcedNotFound ||
+    errors.some((error) => error instanceof ApiError && error.status === 404);
   const details =
     eligible && !accessDenied && !unauthenticated && !notFound
       ? query.data
       : undefined;
+  const tripState: TripCardState = tripQuery.data
+    ? { status: "ready", data: tripQuery.data }
+    : tripQuery.isError
+      ? { status: "error", retry: () => void tripQuery.refetch() }
+      : { status: "pending" };
   const title = details?.name ?? (notFound ? copy.notFound : copy.details);
   useEffect(() => {
     if (accessDenied && id && isCurrent()) denyGroups(id);
@@ -87,7 +143,12 @@ export function GroupDetailsPage({
     document.title = `${title} · TripMind`;
   }, [title]);
   useEffect(() => {
-    if (notice === "organizerRequired" && details && !details.isOrganizer)
+    if (
+      (notice?.kind === "organizerRequired" ||
+        notice?.kind === "budgetOrganizerRequired") &&
+      details &&
+      !details.isOrganizer
+    )
       heading.current?.focus();
   }, [notice, details]);
   useEffect(() => {
@@ -108,15 +169,7 @@ export function GroupDetailsPage({
       </h1>
       <LiveAnnouncer announcement={announcement} />
       {created && <p>{copy.created}</p>}
-      {notice && (
-        <p>
-          {notice === "renamed"
-            ? copy.renamed
-            : notice === "renameError"
-              ? copy.renameError
-              : copy.organizerRequired}
-        </p>
-      )}
+      {notice && <p>{noticeText(notice)}</p>}
       {status === "restoring" && <p role="status">{copy.loading}</p>}
       {status === "unauthenticated" && (
         <Panel>
@@ -164,53 +217,135 @@ export function GroupDetailsPage({
               onAttempt={() => setNotice(null)}
               onBackgroundFailure={(shownInDialog) =>
                 shownInDialog
-                  ? setNotice("renameError")
-                  : showNotice("renameError")
+                  ? setNotice({ kind: "renameError" })
+                  : showNotice({ kind: "renameError" })
               }
               onSave={(name) => renameGroup(client, groupId, name)}
               onSuccess={(updated) => {
-                queryClient.setQueryData(
-                  ["groups", id, "detail", groupId],
-                  updated,
-                );
+                queryClient.setQueryData(detailKey, updated);
                 void queryClient.invalidateQueries({
                   queryKey: ["groups", id, "list"],
                 });
-                showNotice("renamed");
+                showNotice({ kind: "renamed" });
               }}
               onDenied={() => denyGroups(id)}
               onExpired={() => signOutLocal("sessionExpired")}
               onCheck={() => {}}
               onOrganizerRequired={() => {
-                showNotice("organizerRequired");
+                showNotice({ kind: "organizerRequired" });
                 void query.refetch();
               }}
               onNotFound={() => setForcedNotFound(true)}
             />
           )}
           <GroupLayout
+            secondary={
+              <SpendingLimits
+                limits={details.limits}
+                capAction={
+                  <AmountDialog
+                    title={
+                      details.limits.myCapVnd === null
+                        ? copy.setCap
+                        : copy.changeCap
+                    }
+                    hint={copy.capHint}
+                    initialAmount={details.limits.myCapVnd}
+                    remove={{
+                      label: copy.removeCap,
+                      onRemove: () => replaceMyCap(client, groupId, null),
+                    }}
+                    pointer="/personalCapVnd"
+                    isCurrent={isCurrent}
+                    onOpen={() => setNotice(null)}
+                    onAttempt={() => setNotice(null)}
+                    onSave={(amount) => replaceMyCap(client, groupId, amount)}
+                    onSuccess={({ limits }, amount) => {
+                      queryClient.setQueryData(
+                        detailKey,
+                        (current: typeof details | undefined) =>
+                          current && { ...current, limits },
+                      );
+                      void queryClient.invalidateQueries({ queryKey: tripKey });
+                      showNotice(
+                        amount === null
+                          ? { kind: "capRemoved" }
+                          : { kind: "capSaved", amount },
+                      );
+                    }}
+                    onDenied={() => denyGroups(id)}
+                    onExpired={() => signOutLocal("sessionExpired")}
+                    onNotFound={() => setForcedNotFound(true)}
+                    onBackgroundFailure={() =>
+                      showNotice({ kind: "amountError" })
+                    }
+                  />
+                }
+                budgetAction={
+                  details.isOrganizer && (
+                    <AmountDialog
+                      title={
+                        details.limits.groupBudgetVnd === null
+                          ? copy.setBudget
+                          : copy.changeBudget
+                      }
+                      hint={copy.budgetHint}
+                      initialAmount={details.limits.groupBudgetVnd}
+                      pointer="/groupBudgetVnd"
+                      isCurrent={isCurrent}
+                      onOpen={() => setNotice(null)}
+                      onAttempt={() => setNotice(null)}
+                      onSave={(amount) =>
+                        setGroupBudget(client, groupId, amount)
+                      }
+                      onSuccess={(updated, amount) => {
+                        queryClient.setQueryData(detailKey, updated);
+                        void queryClient.invalidateQueries({
+                          queryKey: tripKey,
+                        });
+                        if (amount !== null)
+                          showNotice({ kind: "budgetSaved", amount });
+                      }}
+                      onDenied={() => denyGroups(id)}
+                      onExpired={() => signOutLocal("sessionExpired")}
+                      onNotFound={() => setForcedNotFound(true)}
+                      onOrganizerRequired={() => {
+                        showNotice({ kind: "budgetOrganizerRequired" });
+                        void query.refetch();
+                      }}
+                      onBackgroundFailure={() =>
+                        showNotice({ kind: "amountError" })
+                      }
+                    />
+                  )
+                }
+              />
+            }
             main={
-              <Panel>
-                <h2 className="text-xl font-bold">{copy.membersHeading}</h2>
-                <ul className="mt-4 space-y-3">
-                  {details.members.map((member) => (
-                    <li
-                      key={member.memberId}
-                      className="flex flex-wrap items-center gap-2 break-words"
-                    >
-                      <span className="min-w-0 break-words">
-                        {member.displayName}
-                      </span>
-                      {member.isOrganizer && (
-                        <StatusChip label={copy.organizer} />
-                      )}
-                      {!member.availableForTrips && (
-                        <StatusChip label={copy.unavailable} tone="pending" />
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
+              <div className="space-y-6">
+                <GroupTripCard state={tripState} />
+                <Panel>
+                  <h2 className="text-xl font-bold">{copy.membersHeading}</h2>
+                  <ul className="mt-4 space-y-3">
+                    {details.members.map((member) => (
+                      <li
+                        key={member.memberId}
+                        className="flex flex-wrap items-center gap-2 break-words"
+                      >
+                        <span className="min-w-0 break-words">
+                          {member.displayName}
+                        </span>
+                        {member.isOrganizer && (
+                          <StatusChip label={copy.organizer} />
+                        )}
+                        {!member.availableForTrips && (
+                          <StatusChip label={copy.unavailable} tone="pending" />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              </div>
             }
           />
         </>

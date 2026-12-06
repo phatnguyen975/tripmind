@@ -129,6 +129,15 @@ test("an organizer renames a group with the keyboard", async ({ page }) => {
       },
     }),
   );
+  await page.route(`**/groups/${id}/trip-participants`, (route) =>
+    route.fulfill({
+      json: {
+        eligibleParticipants: [],
+        unavailableMembers: [],
+        limits: { groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null },
+      },
+    }),
+  );
   await page.route(`**/groups/${id}`, (route) => {
     if (route.request().resourceType() === "document") return route.fallback();
     if (route.request().method() === "PATCH") {

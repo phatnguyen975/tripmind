@@ -14,6 +14,13 @@ const groupPage = z.strictObject({
   items: z.array(groupSummary).max(50),
   nextCursor: z.string().min(1).max(512).nullable(),
 });
+const vndAmount = z.number().int().min(1000).max(1000000000).nullable();
+const limits = z.strictObject({
+  groupBudgetVnd: vndAmount,
+  myCapVnd: vndAmount,
+  effectiveCapVnd: vndAmount,
+});
+const myCapResult = z.strictObject({ limits });
 const groupDetails = groupSummary.extend({
   members: z
     .array(
@@ -26,11 +33,28 @@ const groupDetails = groupSummary.extend({
     )
     .min(1)
     .max(20),
-  limits: z.strictObject({
-    groupBudgetVnd: z.number().int().min(1000).max(1000000000).nullable(),
-    myCapVnd: z.number().int().min(1000).max(1000000000).nullable(),
-    effectiveCapVnd: z.number().int().min(1000).max(1000000000).nullable(),
-  }),
+  limits,
+});
+const tripParticipants = z.strictObject({
+  eligibleParticipants: z
+    .array(
+      z.strictObject({
+        memberId: z.uuid(),
+        displayName: z.string().min(1),
+        isOrganizer: z.boolean(),
+        selectedByDefault: z.literal(true),
+      }),
+    )
+    .max(20),
+  unavailableMembers: z
+    .array(
+      z.strictObject({
+        memberId: z.uuid(),
+        displayName: z.string().min(1),
+      }),
+    )
+    .max(20),
+  limits,
 });
 
 export async function listGroups(
@@ -68,16 +92,53 @@ export async function createGroup(client: HttpClient, name: string) {
   );
 }
 
-export async function renameGroup(
+async function updateGroup(
   client: HttpClient,
   groupId: string,
-  name: string,
+  body: { name: string } | { groupBudgetVnd: number },
 ) {
   return groupDetails.parse(
     await client.request<unknown>(`/groups/${encodeURIComponent(groupId)}`, {
       method: "PATCH",
       auth: true,
-      body: { name },
+      body,
     }),
+  );
+}
+
+export const renameGroup = (
+  client: HttpClient,
+  groupId: string,
+  name: string,
+) => updateGroup(client, groupId, { name });
+
+export const setGroupBudget = (
+  client: HttpClient,
+  groupId: string,
+  groupBudgetVnd: number,
+) => updateGroup(client, groupId, { groupBudgetVnd });
+export async function getTripParticipants(
+  client: HttpClient,
+  groupId: string,
+  signal: AbortSignal,
+) {
+  return tripParticipants.parse(
+    await client.request<unknown>(
+      `/groups/${encodeURIComponent(groupId)}/trip-participants`,
+      { auth: true, signal },
+    ),
+  );
+}
+
+export async function replaceMyCap(
+  client: HttpClient,
+  groupId: string,
+  personalCapVnd: number | null,
+) {
+  return myCapResult.parse(
+    await client.request<unknown>(
+      `/groups/${encodeURIComponent(groupId)}/my-cap`,
+      { method: "PUT", auth: true, body: { personalCapVnd } },
+    ),
   );
 }
