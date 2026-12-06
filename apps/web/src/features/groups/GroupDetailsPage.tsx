@@ -9,7 +9,7 @@ import { GroupLayout } from "./GroupLayout";
 import { GroupNameDialog } from "./GroupNameDialog";
 import type { GroupsPageProps } from "./GroupsPage";
 import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
-import { groupMessages } from "./messages";
+import { formatMemberCount, groupMessages } from "./messages";
 
 export function GroupDetailsPage({
   groupId,
@@ -135,7 +135,7 @@ export function GroupDetailsPage({
       )}
       {eligible && !accessDenied && !unauthenticated && notFound && (
         <Panel>
-          <p>{copy.notFound}</p>
+          <p>{copy.notFoundHelp}</p>
           <Link to="/groups">{copy.goGroups}</Link>
         </Panel>
       )}
@@ -152,9 +152,7 @@ export function GroupDetailsPage({
       {details && (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <span>
-              {details.memberCount} {copy.members}
-            </span>
+            <span>{formatMemberCount(details.memberCount, locale)}</span>
             {details.isOrganizer && <StatusChip label={copy.organizer} />}
           </div>
           {details.isOrganizer && (

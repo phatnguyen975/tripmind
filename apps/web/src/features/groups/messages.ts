@@ -1,3 +1,5 @@
+import type { SupportedLocale } from "@/shared/i18n";
+
 export const groupMessages = {
   vi: {
     title: "Nhóm của bạn",
@@ -15,11 +17,12 @@ export const groupMessages = {
     error: "Không tải được nhóm.",
     retry: "Thử lại",
     organizer: "Người tổ chức",
-    members: "thành viên",
+    memberCount: { one: "{count} thành viên", other: "{count} thành viên" },
     details: "Chi tiết nhóm",
     membersHeading: "Thành viên",
     unavailable: "Không khả dụng cho chuyến đi",
     notFound: "Không tìm thấy nhóm",
+    notFoundHelp: "Nhóm này không tồn tại hoặc bạn không phải thành viên.",
     back: "Nhóm của bạn",
     goGroups: "Về nhóm của bạn",
     showMore: "Xem thêm",
@@ -59,11 +62,12 @@ export const groupMessages = {
     error: "Could not load groups.",
     retry: "Try again",
     organizer: "Organizer",
-    members: "members",
+    memberCount: { one: "{count} member", other: "{count} members" },
     details: "Group details",
     membersHeading: "Members",
     unavailable: "Unavailable for trips",
     notFound: "Group not found",
+    notFoundHelp: "This group doesn't exist or you're not a member.",
     back: "Your Groups",
     goGroups: "Go to your groups",
     showMore: "Show more",
@@ -88,3 +92,10 @@ export const groupMessages = {
     organizerRequired: "Only the organizer can rename the group.",
   },
 } as const;
+
+export function formatMemberCount(count: number, locale: SupportedLocale) {
+  const forms = groupMessages[locale].memberCount;
+  const rule = new Intl.PluralRules(locale === "vi" ? "vi-VN" : "en-US");
+  const form = rule.select(count) === "one" ? forms.one : forms.other;
+  return form.replace("{count}", String(count));
+}

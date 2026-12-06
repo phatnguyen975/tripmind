@@ -685,10 +685,87 @@ describe("Groups route", () => {
     expect(
       await screen.findByRole("heading", { name: "Không tìm thấy nhóm" }),
     ).toBeVisible();
+    expect(
+      screen.getByText(
+        "Nhóm này không tồn tại hoặc bạn không phải thành viên.",
+      ),
+    ).toBeVisible();
+    expect(screen.getAllByText("Không tìm thấy nhóm")).toHaveLength(1);
     expect(screen.queryByRole("heading", { name: "Thành viên" })).toBeNull();
     expect(
       screen.getAllByRole("link", { name: "Nhóm của bạn" })[0],
     ).toHaveAttribute("href", "/groups");
+  });
+  it("uses singular and plural member counts in English", async () => {
+    localStorage.clear();
+    localStorage.setItem("tripmind-locale", "en");
+    const solo = {
+      groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+      name: "Solo trip",
+      isOrganizer: true,
+      memberCount: 1,
+    };
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups", () =>
+        HttpResponse.json({
+          items: [
+            solo,
+            {
+              groupId: "5e7a9c1b-3d5f-4b7a-8c9e-1f3a5c7e9b20",
+              name: "Family trip",
+              isOrganizer: false,
+              memberCount: 3,
+            },
+          ],
+          nextCursor: null,
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups/:id", () =>
+        HttpResponse.json({
+          ...solo,
+          members: [
+            {
+              memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+              displayName: "Linh",
+              isOrganizer: true,
+              availableForTrips: true,
+            },
+          ],
+          limits: {
+            groupBudgetVnd: null,
+            myCapVnd: null,
+            effectiveCapVnd: null,
+          },
+        }),
+      ),
+    );
+    render(
+      <MemoryRouter initialEntries={["/groups"]}>
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    await screen.findByRole("link", { name: "Solo trip" });
+    expect(screen.getByText("1 member")).toBeVisible();
+    expect(screen.getByText("3 members")).toBeVisible();
+    await userEvent.click(screen.getByRole("link", { name: "Solo trip" }));
+    await screen.findByRole("heading", { name: "Solo trip", level: 1 });
+    expect(screen.getByText("1 member")).toBeVisible();
+    localStorage.clear();
   });
   it("opens a group and lists its members in response order", async () => {
     localStorage.clear();

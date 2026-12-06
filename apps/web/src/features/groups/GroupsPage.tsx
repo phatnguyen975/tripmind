@@ -7,7 +7,7 @@ import { Button, Panel, StatusChip } from "@/shared/ui";
 import { createGroup, listGroups } from "./api";
 import { GroupNameDialog } from "./GroupNameDialog";
 import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
-import { groupMessages } from "./messages";
+import { formatMemberCount, groupMessages } from "./messages";
 import "./groups.css";
 
 export interface GroupsPageProps {
@@ -246,9 +246,7 @@ export function GroupsPage({
                   {group.name}
                 </Link>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span>
-                    {group.memberCount} {copy.members}
-                  </span>
+                  <span>{formatMemberCount(group.memberCount, locale)}</span>
                   {group.isOrganizer && <StatusChip label={copy.organizer} />}
                 </div>
               </li>
