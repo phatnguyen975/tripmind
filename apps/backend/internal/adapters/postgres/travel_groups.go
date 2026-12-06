@@ -235,6 +235,10 @@ func (l lockedGroup) SetName(ctx context.Context, name string) error {
 	return l.queries.UpdateGroupName(ctx, groupsql.UpdateGroupNameParams{ID: l.group, Name: name})
 }
 
+func (l lockedGroup) SetBudget(ctx context.Context, vnd int64) error {
+	return l.queries.UpdateGroupBudget(ctx, groupsql.UpdateGroupBudgetParams{ID: l.group, BudgetVnd: &vnd})
+}
+
 func (l lockedGroup) Group(ctx context.Context) (groups.Group, error) {
 	return readGroup(ctx, l.queries, l.group, l.requester)
 }

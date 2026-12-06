@@ -10,3 +10,8 @@ FOR UPDATE OF g;
 
 -- name: UpdateGroupName :exec
 UPDATE travel_groups SET name = $2 WHERE id = $1;
+
+-- name: UpdateGroupBudget :exec
+-- The caller holds the group-row lock and has validated the amount; the
+-- table's range check is the last line of defence.
+UPDATE travel_groups SET budget_vnd = $2 WHERE id = $1;

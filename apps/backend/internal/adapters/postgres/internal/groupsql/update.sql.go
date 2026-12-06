@@ -34,6 +34,22 @@ func (q *Queries) LockGroupForMember(ctx context.Context, arg LockGroupForMember
 	return is_organizer, err
 }
 
+const updateGroupBudget = `-- name: UpdateGroupBudget :exec
+UPDATE travel_groups SET budget_vnd = $2 WHERE id = $1
+`
+
+type UpdateGroupBudgetParams struct {
+	ID        pgtype.UUID
+	BudgetVnd *int64
+}
+
+// The caller holds the group-row lock and has validated the amount; the
+// table's range check is the last line of defence.
+func (q *Queries) UpdateGroupBudget(ctx context.Context, arg UpdateGroupBudgetParams) error {
+	_, err := q.db.Exec(ctx, updateGroupBudget, arg.ID, arg.BudgetVnd)
+	return err
+}
+
 const updateGroupName = `-- name: UpdateGroupName :exec
 UPDATE travel_groups SET name = $2 WHERE id = $1
 `

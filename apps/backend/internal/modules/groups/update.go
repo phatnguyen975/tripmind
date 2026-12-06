@@ -16,6 +16,8 @@ type GroupChange interface {
 	IsOrganizer() bool
 	// SetName stores an already validated name.
 	SetName(ctx context.Context, name string) error
+	// SetBudget stores an already validated group budget in whole VND.
+	SetBudget(ctx context.Context, vnd int64) error
 	// Group reads the group as the requester sees it, including this change.
 	Group(ctx context.Context) (Group, error)
 }
@@ -33,16 +35,25 @@ type GroupLocker interface {
 	WithGroupLock(ctx context.Context, groupID, accountID string, change func(context.Context, GroupChange) error) error
 }
 
-// GroupRename lets an organizer rename a group.
-type GroupRename struct {
+// GroupUpdates are the fields of a group the organizer asks to change. A nil
+// field is left unchanged.
+type GroupUpdates struct {
+	Name      *string
+	BudgetVnd *int64
+}
+
+// GroupUpdate lets an organizer change a group's name and budget.
+type GroupUpdate struct {
 	Store GroupLocker
 }
 
-// Rename renames the group and returns it as the organizer sees it. Checks that
-// need no stored state come first, so a bad name or identifier never touches
-// the database. Inside the lock, membership decides between not found and
-// organizer required, so a non-member can never learn that a group exists.
-func (r GroupRename) Rename(ctx context.Context, actor Actor, groupID, name string) (Group, error) {
+// Update applies the changes and returns the group as the organizer sees it.
+// Checks that need no stored state come first, so a bad name, budget or
+// identifier never touches the database, and every sent field is validated
+// before any is applied. Inside the lock, membership decides between not found
+// and organizer required, so a non-member can never learn that a group exists;
+// the changes then apply completely or not at all.
+func (u GroupUpdate) Update(ctx context.Context, actor Actor, groupID string, updates GroupUpdates) (Group, error) {
 	if !Eligible(actor) {
 		return Group{}, ErrAccessDenied
 	}
@@ -50,27 +61,39 @@ func (r GroupRename) Rename(ctx context.Context, actor Actor, groupID, name stri
 	if !ok {
 		return Group{}, ErrGroupNotFound
 	}
-	trimmed, ok := NormalizeName(name)
-	if !ok {
-		return Group{}, ErrInvalidName
+	var name string
+	if updates.Name != nil {
+		if name, ok = NormalizeName(*updates.Name); !ok {
+			return Group{}, ErrInvalidName
+		}
 	}
-	if r.Store == nil {
+	if updates.BudgetVnd != nil && !ValidBudget(*updates.BudgetVnd) {
+		return Group{}, ErrInvalidBudget
+	}
+	if u.Store == nil {
 		return Group{}, errors.New("group store is not configured")
 	}
-	var renamed Group
-	err := r.Store.WithGroupLock(ctx, id, actor.AccountID, func(ctx context.Context, group GroupChange) error {
+	var updated Group
+	err := u.Store.WithGroupLock(ctx, id, actor.AccountID, func(ctx context.Context, group GroupChange) error {
 		if !group.IsOrganizer() {
 			return ErrOrganizerRequired
 		}
-		if err := group.SetName(ctx, trimmed); err != nil {
-			return err
+		if updates.Name != nil {
+			if err := group.SetName(ctx, name); err != nil {
+				return err
+			}
+		}
+		if updates.BudgetVnd != nil {
+			if err := group.SetBudget(ctx, *updates.BudgetVnd); err != nil {
+				return err
+			}
 		}
 		var err error
-		renamed, err = group.Group(ctx)
+		updated, err = group.Group(ctx)
 		return err
 	})
 	if err != nil {
 		return Group{}, err
 	}
-	return renamed, nil
+	return updated, nil
 }

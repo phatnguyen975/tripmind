@@ -365,30 +365,3 @@ func TestWithGroupLockIsTheReusableGroupChange(t *testing.T) {
 		}
 	})
 }
-
-// TestUpdateGroupRejectsTheBudgetUntilItIsSupported covers T01.5-AC-04.
-func TestUpdateGroupRejectsTheBudgetUntilItIsSupported(t *testing.T) {
-	s := newGroupsServer(t)
-	s.seedViewedGroup(t)
-	target := "/groups/" + viewedGroup
-	name := s.groupName(t, viewedGroup)
-
-	for label, body := range map[string]string{
-		"budget alone":     `{"groupBudgetVnd":4000000}`,
-		"budget with name": `{"name":"Renamed Anyway","groupBudgetVnd":4000000}`,
-		"null budget":      `{"groupBudgetVnd":null}`,
-		"invalid budget":   `{"groupBudgetVnd":"lots"}`,
-	} {
-		response := s.patch(t, organizer, target, body)
-		s.documentedFor(t, groupPathItem, "patch", "422", response)
-		if !strings.Contains(response.Body.String(), `"pointer":"/groupBudgetVnd"`) {
-			t.Fatalf("%s: body = %s", label, response.Body.String())
-		}
-		if got := s.groupName(t, viewedGroup); got != name {
-			t.Fatalf("%s: name = %q, want it unchanged", label, got)
-		}
-		if budget := s.groupBudget(t, viewedGroup); !budget.Valid || budget.Int64 != 3500000 {
-			t.Fatalf("%s: budget = %v, want it unchanged", label, budget)
-		}
-	}
-}

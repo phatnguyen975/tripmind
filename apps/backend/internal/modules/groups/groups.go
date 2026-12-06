@@ -20,7 +20,15 @@ const (
 	NameMaxLength = 60
 )
 
+const (
+	// BudgetMinVnd and BudgetMaxVnd bound a group budget, in whole VND.
+	BudgetMinVnd int64 = 1_000
+	BudgetMaxVnd int64 = 1_000_000_000
+)
+
 var (
+	// ErrInvalidBudget reports a group budget outside the allowed range.
+	ErrInvalidBudget = errors.New("invalid group budget")
 	// ErrAccessDenied reports an account that cannot use groups.
 	ErrAccessDenied = errors.New("group access denied")
 	// ErrInvalidName reports a group name outside the allowed length.
@@ -39,6 +47,9 @@ type Actor struct {
 func Eligible(actor Actor) bool {
 	return actor.AccountID != "" && actor.Role == roleMember && actor.Status == statusActive
 }
+
+// ValidBudget reports whether vnd is an allowed group budget.
+func ValidBudget(vnd int64) bool { return vnd >= BudgetMinVnd && vnd <= BudgetMaxVnd }
 
 // Group is a group as one of its members sees it.
 type Group struct {

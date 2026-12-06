@@ -29,9 +29,9 @@ type GroupLister interface {
 	List(ctx context.Context, actor groups.Actor, query groups.ListQuery) (groups.GroupPage, error)
 }
 
-// GroupRenamer renames a group on behalf of its organizer.
-type GroupRenamer interface {
-	Rename(ctx context.Context, actor groups.Actor, groupID, name string) (groups.Group, error)
+// GroupUpdater changes a group's name and budget on behalf of its organizer.
+type GroupUpdater interface {
+	Update(ctx context.Context, actor groups.Actor, groupID string, updates groups.GroupUpdates) (groups.Group, error)
 }
 
 // Services supplies the group operations exposed by this package.
@@ -40,7 +40,7 @@ type Services struct {
 	Create        GroupCreator
 	View          GroupViewer
 	List          GroupLister
-	Rename        GroupRenamer
+	Update        GroupUpdater
 }
 
 // RegisterRoutes composes every group endpoint on the shared router.
@@ -48,7 +48,7 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	registerCreateGroup(router, services.Authorization, services.Create)
 	registerListGroups(router, services.Authorization, services.List)
 	registerGetGroup(router, services.Authorization, services.View)
-	registerUpdateGroup(router, services.Authorization, services.Rename)
+	registerUpdateGroup(router, services.Authorization, services.Update)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the
