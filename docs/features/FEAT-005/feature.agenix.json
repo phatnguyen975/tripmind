@@ -26,7 +26,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -34,6 +34,12 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify check-ins, review eligibility and access to personal visit history."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-005/spec.md",
+      "revision": "d43db06c0f292051806dd1253595eaebcdf743b2"
     }
   ]
 }
