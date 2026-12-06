@@ -68,6 +68,12 @@ func TestUpdateGroupRenamesAsOrganizer(t *testing.T) {
 		if body.Name != "Q" || !body.IsOrganizer || body.MemberCount != 5 || body.Limits["groupBudgetVnd"] != float64(3500000) || body.Limits["myCapVnd"] != float64(5111) {
 			t.Fatalf("body = %+v", body)
 		}
+		// T02.1-AC-03: the response read under the lock carries the same
+		// effective cap as a following GET.
+		var read groupBody
+		if err := json.Unmarshal(s.get(t, organizer, target).Body.Bytes(), &read); err != nil || body.Limits["effectiveCapVnd"] != float64(5111) || read.Limits["effectiveCapVnd"] != body.Limits["effectiveCapVnd"] {
+			t.Fatalf("effectiveCapVnd: patch %v, get %v, %v; want 5111 for both", body.Limits["effectiveCapVnd"], read.Limits["effectiveCapVnd"], err)
+		}
 		for _, member := range []string{organizer, earlier, tieHigh, tieLow} {
 			var read groupBody
 			if err := json.Unmarshal(s.get(t, member, target).Body.Bytes(), &read); err != nil || read.Name != "Q" {
@@ -358,31 +364,4 @@ func TestWithGroupLockIsTheReusableGroupChange(t *testing.T) {
 			t.Fatalf("error = %v, name = %q, want the failure and %q", err, s.groupName(t, viewedGroup), before)
 		}
 	})
-}
-
-// TestUpdateGroupRejectsTheBudgetUntilItIsSupported covers T01.5-AC-04.
-func TestUpdateGroupRejectsTheBudgetUntilItIsSupported(t *testing.T) {
-	s := newGroupsServer(t)
-	s.seedViewedGroup(t)
-	target := "/groups/" + viewedGroup
-	name := s.groupName(t, viewedGroup)
-
-	for label, body := range map[string]string{
-		"budget alone":     `{"groupBudgetVnd":4000000}`,
-		"budget with name": `{"name":"Renamed Anyway","groupBudgetVnd":4000000}`,
-		"null budget":      `{"groupBudgetVnd":null}`,
-		"invalid budget":   `{"groupBudgetVnd":"lots"}`,
-	} {
-		response := s.patch(t, organizer, target, body)
-		s.documentedFor(t, groupPathItem, "patch", "422", response)
-		if !strings.Contains(response.Body.String(), `"pointer":"/groupBudgetVnd"`) {
-			t.Fatalf("%s: body = %s", label, response.Body.String())
-		}
-		if got := s.groupName(t, viewedGroup); got != name {
-			t.Fatalf("%s: name = %q, want it unchanged", label, got)
-		}
-		if budget := s.groupBudget(t, viewedGroup); !budget.Valid || budget.Int64 != 3500000 {
-			t.Fatalf("%s: budget = %v, want it unchanged", label, budget)
-		}
-	}
 }

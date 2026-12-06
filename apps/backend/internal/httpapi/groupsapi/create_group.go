@@ -76,6 +76,14 @@ func writeGroupError(c *gin.Context, err error) bool {
 		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{
 			Pointer: "/name", Code: httpapi.FieldInvalid, Message: groupNameMessage,
 		}})
+	case errors.Is(err, groups.ErrInvalidBudget):
+		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{
+			Pointer: "/groupBudgetVnd", Code: httpapi.FieldInvalid, Message: budgetInvalidMessage,
+		}})
+	case errors.Is(err, groups.ErrInvalidCap):
+		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{
+			Pointer: "/personalCapVnd", Code: httpapi.FieldInvalid, Message: budgetInvalidMessage,
+		}})
 	default:
 		slog.Error("groups request failed", "error", err)
 		httpapi.WriteInternalError(c)

@@ -199,11 +199,13 @@ func TestGetGroupShowsOnlyTheRequestersLimits(t *testing.T) {
 		if body.Limits["groupBudgetVnd"] != float64(3500000) || body.Limits["myCapVnd"] != wantCap {
 			t.Fatalf("%s limits = %v, want budget 3500000 and own cap %v", account, body.Limits, wantCap)
 		}
-		if value, present := body.Limits["effectiveCapVnd"]; !present || value != nil {
-			t.Fatalf("%s effectiveCapVnd = %v (present %t), want null", account, value, present)
+		// The lowest cap among the active members is 5111; it names no one.
+		if body.Limits["effectiveCapVnd"] != float64(5111) {
+			t.Fatalf("%s effectiveCapVnd = %v, want 5111", account, body.Limits["effectiveCapVnd"])
 		}
 		for other, value := range caps {
-			if other != account && value != "" && strings.Contains(response.Body.String(), value) {
+			// 5111 is the effective cap, which every member may see.
+			if other != account && value != "" && value != "5111" && strings.Contains(response.Body.String(), value) {
 				t.Fatalf("%s response contains %s's cap %s: %s", account, other, value, response.Body.String())
 			}
 		}
