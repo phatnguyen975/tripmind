@@ -124,10 +124,12 @@ for (const locale of ["vi", "en"] as const) {
       const card = page.getByRole("link", { name: longName });
       await expect(card).toBeVisible();
       await expectNoSeriousViolations(page);
+      const listScreenshot = test.info().outputPath("groups-list.png");
+      await page.screenshot({ path: listScreenshot });
       await test
         .info()
         .attach("groups-list", {
-          body: await page.screenshot(),
+          path: listScreenshot,
           contentType: "image/png",
         });
       for (const width of widths) {
@@ -149,10 +151,14 @@ for (const locale of ["vi", "en"] as const) {
       await create.click();
       await expectNoOverflow(page);
       await expectNoSeriousViolations(page);
+      const dialogScreenshot = test
+        .info()
+        .outputPath("create-dialog-short.png");
+      await page.screenshot({ path: dialogScreenshot });
       await test
         .info()
         .attach("create-dialog-short", {
-          body: await page.screenshot(),
+          path: dialogScreenshot,
           contentType: "image/png",
         });
       await page.keyboard.press("Escape");
@@ -166,10 +172,14 @@ for (const locale of ["vi", "en"] as const) {
       await page.addStyleTag({ content: "html { font-size: 200%; }" });
       await page.setViewportSize({ width: 320, height: 600 });
       await expectNoOverflow(page);
+      const detailScreenshot = test
+        .info()
+        .outputPath("group-details-enlarged.png");
+      await page.screenshot({ path: detailScreenshot });
       await test
         .info()
         .attach("group-details-enlarged", {
-          body: await page.screenshot(),
+          path: detailScreenshot,
           contentType: "image/png",
         });
       await page
