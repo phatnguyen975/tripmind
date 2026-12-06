@@ -47,11 +47,11 @@
     },
     {
       "target": "docs/contracts/README.md",
-      "revision": "4ce13d2b54376d5ad4f10bb8264cc0159519ed8a"
+      "revision": "13e8937c4fd30b8d300684a13ebaf31893411643"
     },
     {
       "target": "docs/contracts/openapi.yaml",
-      "revision": "4ce13d2b54376d5ad4f10bb8264cc0159519ed8a"
+      "revision": "13e8937c4fd30b8d300684a13ebaf31893411643"
     },
     {
       "target": "docs/features/FEAT-003/data-impact.md",
@@ -59,7 +59,7 @@
     },
     {
       "target": "docs/features/FEAT-003/ui-prototype/README.md",
-      "revision": "c3dd3f3fcb09701eff77a297804a13ae0f867da3"
+      "revision": "33738382fce8894309de5a8fb3174940ac57648e"
     }
   ]
 }
