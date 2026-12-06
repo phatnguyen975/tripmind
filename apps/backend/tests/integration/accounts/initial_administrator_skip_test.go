@@ -61,6 +61,9 @@ func TestInitialAdministratorSkipsAndPublicBoundary(t *testing.T) {
 		}
 		assertInitialAdministratorCounts(t, ctx, db, 0, 1)
 		if _, err := migrations.Down(ctx); err != nil {
+			t.Fatalf("remove empty travel group schema: %v", err)
+		}
+		if _, err := migrations.Down(ctx); err != nil {
 			t.Fatalf("remove empty Google identity schema: %v", err)
 		}
 		if _, err := migrations.Down(ctx); err == nil {

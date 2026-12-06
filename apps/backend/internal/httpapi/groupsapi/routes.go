@@ -1,0 +1,75 @@
+// Package groupsapi registers travel group HTTP routes and maps requests to
+// group operations. It owns group wire types and request validation but no
+// business rules.
+package groupsapi
+
+import (
+	"context"
+
+	"github.com/gin-gonic/gin"
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
+)
+
+const groupActorKey = "groupActor"
+
+// GroupCreator creates a group with the actor as organizer.
+type GroupCreator interface {
+	Create(context.Context, groups.Actor, string) (groups.Group, error)
+}
+
+// GroupViewer returns a group to one of its members.
+type GroupViewer interface {
+	View(ctx context.Context, actor groups.Actor, groupID string) (groups.Group, error)
+}
+
+// GroupLister returns one page of the groups an actor belongs to.
+type GroupLister interface {
+	List(ctx context.Context, actor groups.Actor, query groups.ListQuery) (groups.GroupPage, error)
+}
+
+// GroupRenamer renames a group on behalf of its organizer.
+type GroupRenamer interface {
+	Rename(ctx context.Context, actor groups.Actor, groupID, name string) (groups.Group, error)
+}
+
+// Services supplies the group operations exposed by this package.
+type Services struct {
+	Authorization accounts.Authorization
+	Create        GroupCreator
+	View          GroupViewer
+	List          GroupLister
+	Rename        GroupRenamer
+}
+
+// RegisterRoutes composes every group endpoint on the shared router.
+func RegisterRoutes(router *gin.Engine, services Services) {
+	registerCreateGroup(router, services.Authorization, services.Create)
+	registerListGroups(router, services.Authorization, services.List)
+	registerGetGroup(router, services.Authorization, services.View)
+	registerUpdateGroup(router, services.Authorization, services.Rename)
+}
+
+// requireEligibleMember authenticates the request and admits only accounts the
+// groups capability treats as eligible. The signed-in actor is kept for the
+// handler; nothing in the request body can change it.
+func requireEligibleMember(auth accounts.Authorization) gin.HandlerFunc {
+	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
+		actor := groups.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}
+		if !groups.Eligible(actor) {
+			return false
+		}
+		c.Set(groupActorKey, actor)
+		return true
+	})
+}
+
+func actorFromContext(c *gin.Context) (groups.Actor, bool) {
+	value, ok := c.Get(groupActorKey)
+	if !ok {
+		return groups.Actor{}, false
+	}
+	actor, ok := value.(groups.Actor)
+	return actor, ok
+}

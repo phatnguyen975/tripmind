@@ -1,0 +1,233 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/groupsql"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
+)
+
+// TravelGroups persists travel groups and their memberships.
+type TravelGroups struct {
+	Pool *pgxpool.Pool
+}
+
+// CreateGroup inserts the group and its organizer membership in one
+// transaction. The deferred organizer key lets the group row come first and
+// requires the membership by commit, so a failure at any step leaves neither
+// row. The organizer's eligibility is rechecked under a row lock, and an
+// account that is no longer an active member gets groups.ErrAccessDenied.
+func (s TravelGroups) CreateGroup(ctx context.Context, group groups.NewGroup) (groups.Group, error) {
+	var organizer pgtype.UUID
+	if err := organizer.Scan(group.OrganizerID); err != nil {
+		return groups.Group{}, groups.ErrAccessDenied
+	}
+	created := pgtype.Timestamptz{Time: group.CreatedAt, Valid: true}
+
+	var out groups.Group
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		queries := groupsql.New(tx)
+		displayName, err := queries.LockEligibleMember(ctx, organizer)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return groups.ErrAccessDenied
+		}
+		if err != nil {
+			return err
+		}
+		id, err := queries.InsertTravelGroup(ctx, groupsql.InsertTravelGroupParams{
+			Name: group.Name, OrganizerAccountID: organizer, CreatedAt: created,
+		})
+		if err != nil {
+			return err
+		}
+		if err := queries.InsertGroupMembership(ctx, groupsql.InsertGroupMembershipParams{
+			GroupID: id, AccountID: organizer, JoinedAt: created,
+		}); err != nil {
+			return err
+		}
+		out = groups.Group{
+			ID: id.String(), Name: group.Name, IsOrganizer: true,
+			Members: []groups.Member{{
+				ID: group.OrganizerID, DisplayName: displayName, IsOrganizer: true, AvailableForTrips: true,
+			}},
+		}
+		return nil
+	})
+	if errors.Is(err, groups.ErrAccessDenied) {
+		return groups.Group{}, groups.ErrAccessDenied
+	}
+	if err != nil {
+		return groups.Group{}, fmt.Errorf("create travel group: %w", err)
+	}
+	return out, nil
+}
+
+// GroupForMember reads a group as one of its members sees it. It is the group
+// access check: an account that does not belong to the group, or a group that
+// does not exist, gets groups.ErrGroupNotFound, so later group operations can
+// call it without revealing which of the two it was. The group and its members
+// come from one read-only snapshot, so the member list matches the group row.
+// Only the requester's own cap is read.
+func (s TravelGroups) GroupForMember(ctx context.Context, groupID, accountID string) (groups.Group, error) {
+	var group, requester pgtype.UUID
+	if err := group.Scan(groupID); err != nil {
+		return groups.Group{}, groups.ErrGroupNotFound
+	}
+	if err := requester.Scan(accountID); err != nil {
+		return groups.Group{}, groups.ErrGroupNotFound
+	}
+
+	var out groups.Group
+	err := pgx.BeginTxFunc(ctx, s.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		var err error
+		out, err = readGroup(ctx, groupsql.New(tx), group, requester)
+		return err
+	})
+	if errors.Is(err, groups.ErrGroupNotFound) {
+		return groups.Group{}, groups.ErrGroupNotFound
+	}
+	if err != nil {
+		return groups.Group{}, fmt.Errorf("read travel group: %w", err)
+	}
+	return out, nil
+}
+
+// readGroup reads a group and its members for one of its members. It returns
+// groups.ErrGroupNotFound unless the account belongs to the group, and reads
+// only that account's own cap.
+func readGroup(ctx context.Context, queries *groupsql.Queries, group, requester pgtype.UUID) (groups.Group, error) {
+	row, err := queries.GetGroupForMember(ctx, groupsql.GetGroupForMemberParams{ID: group, AccountID: requester})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return groups.Group{}, groups.ErrGroupNotFound
+	}
+	if err != nil {
+		return groups.Group{}, err
+	}
+	members, err := queries.ListGroupMembers(ctx, group)
+	if err != nil {
+		return groups.Group{}, err
+	}
+	out := groups.Group{
+		ID: row.ID.String(), Name: row.Name, IsOrganizer: row.OrganizerAccountID == requester,
+		Members: make([]groups.Member, len(members)),
+		Limits:  groups.Limits{GroupBudgetVnd: row.BudgetVnd, MyCapVnd: row.PersonalCapVnd},
+	}
+	for i, member := range members {
+		out.Members[i] = groups.Member{
+			ID: member.AccountID.String(), DisplayName: member.DisplayName,
+			IsOrganizer: member.IsOrganizer, AvailableForTrips: member.AvailableForTrips,
+		}
+	}
+	return out, nil
+}
+
+// ListMemberGroups reads at most limit of the account's groups in list order,
+// after the keyset position when there is one. Each page is one statement, so
+// it sees a single snapshot. The list never reads another account's
+// membership: the account is part of every predicate.
+func (s TravelGroups) ListMemberGroups(ctx context.Context, accountID string, after *groups.ListPosition, limit int) ([]groups.MemberGroup, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return nil, groups.ErrAccessDenied
+	}
+	queries := groupsql.New(s.Pool)
+	if after == nil {
+		rows, err := queries.ListMemberGroupsFirstPage(ctx, groupsql.ListMemberGroupsFirstPageParams{
+			AccountID: account, Limit: int32(limit),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list member groups: %w", err)
+		}
+		out := make([]groups.MemberGroup, len(rows))
+		for i, row := range rows {
+			out[i] = memberGroup(row.ID, row.Name, row.IsOrganizer, row.MemberCount, row.JoinedAt)
+		}
+		return out, nil
+	}
+
+	var position pgtype.UUID
+	if err := position.Scan(after.GroupID); err != nil {
+		return nil, fmt.Errorf("list member groups: cursor group: %w", err)
+	}
+	rows, err := queries.ListMemberGroupsAfter(ctx, groupsql.ListMemberGroupsAfterParams{
+		AccountID: account, JoinedAt: pgtype.Timestamptz{Time: after.JoinedAt, Valid: true},
+		GroupID: position, Limit: int32(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list member groups: %w", err)
+	}
+	out := make([]groups.MemberGroup, len(rows))
+	for i, row := range rows {
+		out[i] = memberGroup(row.ID, row.Name, row.IsOrganizer, row.MemberCount, row.JoinedAt)
+	}
+	return out, nil
+}
+
+func memberGroup(id pgtype.UUID, name string, isOrganizer bool, memberCount int32, joinedAt pgtype.Timestamptz) groups.MemberGroup {
+	return groups.MemberGroup{
+		GroupSummary: groups.GroupSummary{ID: id.String(), Name: name, IsOrganizer: isOrganizer, MemberCount: int(memberCount)},
+		JoinedAt:     joinedAt.Time.UTC(),
+	}
+}
+
+// WithGroupLock is the shared group-row lock. In one transaction it checks the
+// requester is still an active member, locks the group row for a requester who
+// belongs to the group and runs change. The row lock waits for any other
+// holder, so changes to one group apply one at a time and the last accepted
+// value is kept, and it is released with the transaction: an error from change
+// rolls back everything it wrote. The account is locked before the group row,
+// the same order group creation uses, so the two cannot deadlock. The caller's
+// membership is read under the lock, so joins, which take the same lock, cannot
+// change the member list during the change.
+func (s TravelGroups) WithGroupLock(ctx context.Context, groupID, accountID string, change func(context.Context, groups.GroupChange) error) error {
+	var group, account pgtype.UUID
+	if err := group.Scan(groupID); err != nil {
+		return groups.ErrGroupNotFound
+	}
+	if err := account.Scan(accountID); err != nil {
+		return groups.ErrAccessDenied
+	}
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		queries := groupsql.New(tx)
+		if _, err := queries.LockEligibleMember(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+			return groups.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		isOrganizer, err := queries.LockGroupForMember(ctx, groupsql.LockGroupForMemberParams{ID: group, AccountID: account})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return groups.ErrGroupNotFound
+		}
+		if err != nil {
+			return err
+		}
+		return change(ctx, lockedGroup{queries: queries, group: group, requester: account, organizer: isOrganizer})
+	})
+	if err != nil {
+		return fmt.Errorf("change travel group: %w", err)
+	}
+	return nil
+}
+
+// lockedGroup is a group whose row the current transaction holds.
+type lockedGroup struct {
+	queries   *groupsql.Queries
+	group     pgtype.UUID
+	requester pgtype.UUID
+	organizer bool
+}
+
+func (l lockedGroup) IsOrganizer() bool { return l.organizer }
+
+func (l lockedGroup) SetName(ctx context.Context, name string) error {
+	return l.queries.UpdateGroupName(ctx, groupsql.UpdateGroupNameParams{ID: l.group, Name: name})
+}
+
+func (l lockedGroup) Group(ctx context.Context) (groups.Group, error) {
+	return readGroup(ctx, l.queries, l.group, l.requester)
+}

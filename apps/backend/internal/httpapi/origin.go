@@ -2,9 +2,17 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
+
+// corsAllowedMethods lists, in one place, the methods a browser on the
+// configured origin may use. PATCH is not CORS-safelisted, so a browser sends
+// it only if the preflight answer names it.
+var corsAllowedMethods = strings.Join([]string{
+	http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
+}, ", ")
 
 // TrustedOrigin rejects browser requests that do not carry the configured origin.
 func TrustedOrigin(origin string) gin.HandlerFunc {
@@ -34,7 +42,7 @@ func browserCORS(origin string) gin.HandlerFunc {
 		c.Header("Access-Control-Allow-Credentials", "true")
 		c.Header("Access-Control-Expose-Headers", "Retry-After")
 		if preflight {
-			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE")
+			c.Header("Access-Control-Allow-Methods", corsAllowedMethods)
 			c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type")
 			c.AbortWithStatus(http.StatusNoContent)
 			return

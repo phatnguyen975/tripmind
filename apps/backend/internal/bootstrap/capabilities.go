@@ -33,6 +33,10 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 		groups = append(groups, func(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
 			return registerAccounts(ctx, router, webOrigin, pool, accounts)
 		})
+		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
+			registerGroups(router, pool, accounts)
+			return nil // groups owns no background work to stop
+		})
 	}
 
 	places, placesEnabled, err := loadPlaceSettings(get)
