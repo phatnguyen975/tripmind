@@ -226,7 +226,7 @@ type InvitationResolver struct {
 // is a parameter, not the database clock, so callers and tests control it. A
 // token that cannot be one of ours is refused without a lookup.
 func (r InvitationResolver) Resolve(ctx context.Context, token string, at time.Time) (string, error) {
-	if !plausibleInvitationToken(token) {
+	if !ValidInvitationToken(token) {
 		return "", ErrInvitationUnusable
 	}
 	if r.Store == nil {
@@ -245,9 +245,10 @@ const (
 	invitationTokenMaxLength = 128
 )
 
-// plausibleInvitationToken reports whether token has the published shape, so
-// anything else is refused before it is hashed or looked up.
-func plausibleInvitationToken(token string) bool {
+// ValidInvitationToken reports whether token has the published shape: 16 to 128
+// characters of the base64url alphabet. Callers use it to refuse anything else
+// before the token is hashed or looked up.
+func ValidInvitationToken(token string) bool {
 	if len(token) < invitationTokenMinLength || len(token) > invitationTokenMaxLength {
 		return false
 	}

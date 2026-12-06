@@ -1,0 +1,129 @@
+//go:build integration
+
+package groupintegration
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	previewPathItem = "paths/groups/invitation-preview.yaml"
+	acceptPathItem  = "paths/groups/invitation-acceptance.yaml"
+)
+
+// Synthetic accounts and group for the preview and join suites.
+const (
+	joinLinh  = "00000000-0000-0000-0000-0000000000d1"
+	joinMinh  = "00000000-0000-0000-0000-0000000000d2"
+	joinAn    = "00000000-0000-0000-0000-0000000000d3"
+	joinBao   = "00000000-0000-0000-0000-0000000000d4"
+	joinGroup = "10000000-0000-4000-8000-0000000000d1"
+)
+
+// seedInvitationGroup creates Linh's group "Saigon Weekend" with the members
+// Linh (organizer), An and Bao, plus Minh, who is not a member.
+func (s *groupsServer) seedInvitationGroup(t *testing.T) {
+	t.Helper()
+	s.addAccount(t, joinLinh, "Linh", "active")
+	s.addAccount(t, joinMinh, "Minh", "active")
+	s.addAccount(t, joinAn, "An", "active")
+	s.addAccount(t, joinBao, "Bao", "active")
+	mustExecTx(t, s.ctx, s.db,
+		`INSERT INTO travel_groups (id, name, organizer_account_id, budget_vnd, created_at)
+			VALUES ('`+joinGroup+`', 'Saigon Weekend', '`+joinLinh+`', 4000000, '2026-12-01 10:00:00+00')`,
+		`INSERT INTO group_memberships (group_id, account_id, joined_at, personal_cap_vnd) VALUES
+			('`+joinGroup+`', '`+joinLinh+`', '2026-12-01 10:00:00+00', NULL),
+			('`+joinGroup+`', '`+joinAn+`', '2026-12-01 11:00:00+00', 900000),
+			('`+joinGroup+`', '`+joinBao+`', '2026-12-01 12:00:00+00', NULL)`,
+	)
+}
+
+// issueLink issues Linh's link at the controlled clock's current instant.
+func (s *groupsServer) issueLink(t *testing.T, days int) string {
+	t.Helper()
+	body := ""
+	if days != 0 {
+		body = fmt.Sprintf(`{"expiresInDays":%d}`, days)
+	}
+	response := s.issue(t, joinLinh, joinGroup, body)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("issue: status = %d, body %s", response.Code, response.Body.String())
+	}
+	return issued(t, response).Token
+}
+
+// postInvitationAction sends a body to POST /group-invitations/{action} as the
+// account, or signed out when it is empty. An empty contentType sends none.
+func (s *groupsServer) postInvitationAction(t *testing.T, action, account, contentType, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodPost, "/group-invitations/"+action, strings.NewReader(body))
+	if contentType != "" {
+		request.Header.Set("Content-Type", contentType)
+	}
+	if account != "" {
+		raw, err := s.tokens.Issue(account, 1, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Authorization", "Bearer "+raw)
+	}
+	response := httptest.NewRecorder()
+	s.router.ServeHTTP(response, request)
+	return response
+}
+
+func tokenJSON(token string) string { return `{"token":"` + token + `"}` }
+
+// preview sends a well-formed JSON preview of the token.
+func (s *groupsServer) preview(t *testing.T, account, token string) *httptest.ResponseRecorder {
+	t.Helper()
+	return s.postInvitationAction(t, "preview", account, "application/json", tokenJSON(token))
+}
+
+// membershipSnapshot is the group's membership rows, in a stable order, as
+// text, so two snapshots can be compared for any change.
+func (s *groupsServer) membershipSnapshot(t *testing.T, group string) string {
+	t.Helper()
+	rows, err := s.db.QueryContext(s.ctx, `SELECT account_id::text, joined_at::text, COALESCE(personal_cap_vnd::text, 'none')
+		FROM group_memberships WHERE group_id = $1 ORDER BY account_id`, group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var lines []string
+	for rows.Next() {
+		var account, joined, capVnd string
+		if err := rows.Scan(&account, &joined, &capVnd); err != nil {
+			t.Fatal(err)
+		}
+		lines = append(lines, account+"|"+joined+"|"+capVnd)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (s *groupsServer) isMember(t *testing.T, group, account string) bool {
+	t.Helper()
+	var n int
+	if err := s.db.QueryRowContext(s.ctx, `SELECT count(*) FROM group_memberships WHERE group_id = $1 AND account_id = $2`, group, account).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n > 0
+}
+
+// noDetails fails the test when a response body names the group or its people.
+func noDetails(t *testing.T, label, body string) {
+	t.Helper()
+	for _, leak := range []string{"Saigon", joinGroup, "Linh", "An\"", "Bao", "memberCount", "groupName"} {
+		if strings.Contains(body, leak) {
+			t.Fatalf("%s: body reveals %q: %s", label, leak, body)
+		}
+	}
+}

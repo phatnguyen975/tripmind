@@ -31,3 +31,11 @@ JOIN travel_groups AS g ON g.id = m.group_id
 JOIN accounts AS a ON a.id = m.account_id
 WHERE m.group_id = $1
 ORDER BY is_organizer DESC, m.joined_at, m.account_id;
+
+-- name: GetGroupPreview :one
+-- What a link holder may see before joining: the group name and how many
+-- memberships it has, every membership counted as ListGroupMembers lists it.
+-- It selects no member and no cap.
+SELECT g.name, (SELECT count(*) FROM group_memberships AS m WHERE m.group_id = g.id)::int AS member_count
+FROM travel_groups AS g
+WHERE g.id = $1;

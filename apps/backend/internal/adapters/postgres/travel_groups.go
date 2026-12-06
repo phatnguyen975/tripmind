@@ -302,3 +302,22 @@ func (s TravelGroups) UsableInvitationGroup(ctx context.Context, digest [sha256.
 	}
 	return group.String(), nil
 }
+
+// GroupPreview reads the group's name and how many memberships it has, and
+// nothing about any member. A group that cannot be read is reported as
+// groups.ErrInvitationUnusable so that a preview never answers differently for
+// it.
+func (s TravelGroups) GroupPreview(ctx context.Context, groupID string) (groups.InvitationGroupPreview, error) {
+	var group pgtype.UUID
+	if err := group.Scan(groupID); err != nil {
+		return groups.InvitationGroupPreview{}, groups.ErrInvitationUnusable
+	}
+	row, err := groupsql.New(s.Pool).GetGroupPreview(ctx, group)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return groups.InvitationGroupPreview{}, groups.ErrInvitationUnusable
+	}
+	if err != nil {
+		return groups.InvitationGroupPreview{}, fmt.Errorf("read group preview: %w", err)
+	}
+	return groups.InvitationGroupPreview{GroupName: row.Name, MemberCount: int(row.MemberCount)}, nil
+}
