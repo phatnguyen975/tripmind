@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -24,6 +25,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SessionStatus>("restoring");
   const [account, setAccount] = useState<SessionAccount | null>(null);
   const [notice, setNotice] = useState<SessionNotice>(null);
+  const [deniedAccount, setDeniedAccount] = useState<string | null>(null);
+  const currentAccountId = useRef<string | null>(null);
 
   const [{ manager, httpClient }] = useState(() => {
     const { apiBaseUrl } = getAppEnv();
@@ -46,6 +49,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = manager.subscribe((snapshot) => {
+      if (currentAccountId.current !== snapshot.account?.id) {
+        void queryClient.cancelQueries({ queryKey: ["groups"] });
+        queryClient.removeQueries({ queryKey: ["groups"] });
+      }
+      currentAccountId.current = snapshot.account?.id ?? null;
+      setDeniedAccount(null);
       setAccount(snapshot.account);
       setStatus(snapshot.account ? "authenticated" : "unauthenticated");
     });
@@ -63,7 +72,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       active = false;
       unsubscribe();
     };
-  }, [manager]);
+  }, [manager, queryClient]);
+
+  const denyGroups = useCallback(
+    (accountId: string) => {
+      if (currentAccountId.current !== accountId) return;
+      setDeniedAccount(accountId);
+      void queryClient.cancelQueries({ queryKey: ["groups", accountId] });
+      queryClient.removeQueries({ queryKey: ["groups", accountId] });
+    },
+    [queryClient],
+  );
 
   const applySignedIn = useCallback(
     (payload: SessionPayload) => {
@@ -96,6 +115,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       httpClient,
       applySignedIn,
       signOutLocal,
+      groupsDenied: !!account && deniedAccount === account.id,
+      denyGroups,
     }),
     [
       status,
@@ -105,6 +126,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       httpClient,
       applySignedIn,
       signOutLocal,
+      deniedAccount,
+      denyGroups,
     ],
   );
 

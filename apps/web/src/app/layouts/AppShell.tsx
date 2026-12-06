@@ -3,6 +3,7 @@ import { DropdownMenu } from "radix-ui";
 import { useMemo } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useSession } from "@/app/providers/SessionContext";
+import { groupMessages } from "@/features/groups";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
 import { Select, SkipLink, useTheme, type ThemePreference } from "@/shared/ui";
 
@@ -12,7 +13,7 @@ function BrandWordmark() {
       viewBox="0 0 155 32"
       role="img"
       aria-hidden="true"
-      className="block h-8 w-auto max-w-[40vw]"
+      className="block h-8 w-[155px] max-w-none"
     >
       <rect width="32" height="32" rx="8" fill="#075c53" />
       <path
@@ -45,7 +46,7 @@ export interface AppShellProps {
 export function AppShell({ onSignOut }: AppShellProps) {
   const { t, locale, setLocale } = useLocale();
   const { theme, setTheme } = useTheme();
-  const { status, account, signOutLocal } = useSession();
+  const { status, account, signOutLocal, groupsDenied } = useSession();
   const navigate = useNavigate();
 
   const localeOptions = useMemo(
@@ -91,7 +92,9 @@ export function AppShell({ onSignOut }: AppShellProps) {
               aria-label={t("common.brand")}
               className="inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] text-[var(--text)] no-underline"
             >
-              <BrandWordmark />
+              <span className="block w-8 overflow-hidden min-[1200px]:w-[155px]">
+                <BrandWordmark />
+              </span>
             </Link>
 
             <nav aria-label={t("common.mainNav")}>
@@ -107,6 +110,18 @@ export function AppShell({ onSignOut }: AppShellProps) {
               >
                 {t("common.discover")}
               </NavLink>
+              {status === "authenticated" &&
+                account?.role === "member" &&
+                !groupsDenied && (
+                  <NavLink
+                    to="/groups"
+                    className={({ isActive }) =>
+                      `inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] px-3 text-sm font-semibold no-underline hover:bg-[var(--soft)] ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                    }
+                  >
+                    {groupMessages[locale].nav}
+                  </NavLink>
+                )}
             </nav>
           </div>
 
@@ -115,7 +130,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
             className="flex flex-wrap items-center gap-1.5 sm:gap-2"
           >
             <Select<SupportedLocale>
-              ariaLabel={t("common.language")}
+              ariaLabel={`${t("common.language")} · ${localeOptions.find((option) => option.value === locale)?.label}`}
               value={locale}
               options={localeOptions}
               onValueChange={setLocale}
@@ -124,7 +139,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
             />
 
             <Select<ThemePreference>
-              ariaLabel={t("common.theme")}
+              ariaLabel={`${t("common.theme")} · ${themeOptions.find((option) => option.value === theme)?.label}`}
               value={theme}
               options={themeOptions}
               onValueChange={setTheme}

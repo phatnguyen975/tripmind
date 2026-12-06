@@ -54,7 +54,10 @@ export function Select<T extends string>({
         <span className={hideValueOnMobile ? "hidden sm:inline" : ""}>
           <RadixSelect.Value />
         </span>
-        <RadixSelect.Icon aria-hidden="true">
+        <RadixSelect.Icon
+          aria-hidden="true"
+          className={hideValueOnMobile ? "hidden sm:inline" : undefined}
+        >
           <ChevronDown size={16} />
         </RadixSelect.Icon>
       </RadixSelect.Trigger>

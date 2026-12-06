@@ -14,6 +14,8 @@ export interface SessionContextValue {
   httpClient: HttpClient;
   applySignedIn: (payload: SessionPayload) => void;
   signOutLocal: (notice?: SessionNotice) => void;
+  groupsDenied: boolean;
+  denyGroups: (accountId: string) => void;
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null);
