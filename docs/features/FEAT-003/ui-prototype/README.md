@@ -57,7 +57,7 @@ Dialogs map a `422` problem to the field named by its `pointer`. Client checks m
 - **UI-AC-007:** Amounts use the active locale's currency format, such as `4.000.000 ₫` and `₫4,000,000`, and expiry times use Ho Chi Minh City time. Member display names and group names are shown as entered.
 - **UI-AC-008:** Theme, language, focus, contrast, reflow and reduced-motion behavior follow the [global rules](../../../blueprint/ui-design/README.md#accessibility-and-verification). The language and theme triggers include their current value in their accessible names.
 
-The approved prototype demonstration is recorded at commit `<prototype-commit>`.
+The approved prototype demonstration is recorded at commit `7ec52dd69bfe7cfa6a0b55652a7206168b6398bb`.
 
 ## Demonstration and Replay
 
