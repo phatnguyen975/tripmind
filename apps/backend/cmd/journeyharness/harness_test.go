@@ -109,3 +109,41 @@ func TestGoogleStubSignsTokensAcceptedByIDTokenVerifier(t *testing.T) {
 		t.Fatal("expected unverified token to be rejected by IDTokenVerifier")
 	}
 }
+
+func TestMediaStubServesImagesAndTogglesFailures(t *testing.T) {
+	stub := newMediaStub()
+	server := httptest.NewServer(stub.Handler())
+	defer server.Close()
+
+	resp, err := http.Get(server.URL + "/hcm-r1/places/p002/0.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("default media status = %d, want 200", resp.StatusCode)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "image/png" {
+		t.Fatalf("Content-Type = %q, want image/png", ct)
+	}
+
+	stub.SetFailure("hcm-r1/places/p002/0.jpg", http.StatusNotFound)
+	failResp, err := http.Get(server.URL + "/hcm-r1/places/p002/0.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	failResp.Body.Close()
+	if failResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("failed media status = %d, want 404", failResp.StatusCode)
+	}
+
+	stub.ClearFailures()
+	okResp, err := http.Get(server.URL + "/hcm-r1/places/p002/0.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	okResp.Body.Close()
+	if okResp.StatusCode != http.StatusOK {
+		t.Fatalf("restored media status = %d, want 200", okResp.StatusCode)
+	}
+}

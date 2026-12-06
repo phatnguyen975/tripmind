@@ -41,6 +41,8 @@ harness.stderr.on("data", (chunk) => {
   stderrBuf += chunk.toString();
 });
 
+let shuttingDown = false;
+
 const ready = await new Promise((resolve, reject) => {
   const rl = readline.createInterface({ input: harness.stdout });
   const timer = setTimeout(() => {
@@ -71,7 +73,6 @@ const ready = await new Promise((resolve, reject) => {
   throw err;
 });
 
-let shuttingDown = false;
 async function shutdownHarness() {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -99,11 +100,12 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 }
 
 const pw = spawn(
-  "npx",
+  process.platform === "win32" ? "npx.cmd" : "npx",
   ["playwright", "test", "--project=journeys", ...extraArgs],
   {
     cwd: webDir,
     stdio: "inherit",
+    shell: process.platform === "win32",
     env: {
       ...process.env,
       VITE_API_BASE_URL: ready.apiUrl,

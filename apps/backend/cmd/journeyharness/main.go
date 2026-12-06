@@ -141,6 +141,17 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	}
 	defer pool.Close()
 
+	if err := seedHcmR1(startCtx, dsn); err != nil {
+		return fmt.Errorf("seed hcm-r1: %w", err)
+	}
+
+	media := newMediaStub()
+	_, mediaURL, closeMedia, err := serveHTTP(media.Handler())
+	if err != nil {
+		return fmt.Errorf("start media server: %w", err)
+	}
+	defer closeMedia()
+
 	smtp, err := startSMTPCapture()
 	if err != nil {
 		return err
@@ -169,6 +180,7 @@ func run(webOrigin, migrationsDir, logFile string) error {
 		"EMAIL_PROVIDER":               "mailpit",
 		"EMAIL_FROM":                   "TripMind <noreply@example.test>",
 		"MAILPIT_SMTP_ADDR":            smtp.Address(),
+		"R2_PUBLIC_BASE_URL":           mediaURL,
 	}
 
 	apiHandler, closeHandler, err := bootstrap.NewHandler(startCtx, func(key string) string {
@@ -194,6 +206,7 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	controlMux := http.NewServeMux()
 	registerSystemControlRoutes(controlMux, logs)
 	registerAccountControlRoutes(controlMux, pool, smtp, gStub, accounts.NewPasswords())
+	registerPlaceControlRoutes(controlMux, pool, dsn, media)
 	_, controlURL, closeControl, err := serveHTTP(controlMux)
 	if err != nil {
 		return fmt.Errorf("start control server: %w", err)
