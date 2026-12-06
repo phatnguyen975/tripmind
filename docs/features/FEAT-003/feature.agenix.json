@@ -26,7 +26,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "READY",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -34,6 +34,12 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify membership, invitation links, participant eligibility and defaults, self-only cap changes and limit values."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-003/spec.md",
+      "revision": "cdab47bd51ea649348cb955e7225cfee0498763a"
     }
   ]
 }
