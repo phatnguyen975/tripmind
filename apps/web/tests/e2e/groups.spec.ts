@@ -1,6 +1,63 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousViolations } from "./support/browserChecks.js";
 
+test("announces and focuses newly loaded groups", async ({ page }) => {
+  await page.route("**/accounts/session/renewal", (route) =>
+    route.fulfill({
+      json: {
+        outcome: "signedIn",
+        accessToken: "test",
+        expiresIn: 3600,
+        account: {
+          id: "member-1",
+          role: "member",
+          displayName: "Linh",
+          avatarUrl: null,
+        },
+      },
+    }),
+  );
+  await page.route("**/groups?*", (route) => {
+    const next = new URL(route.request().url()).searchParams.has("cursor");
+    return route.fulfill({
+      json: next
+        ? {
+            items: [
+              {
+                groupId: "5e7a9c1b-3d5f-4b7a-8c9e-1f3a5c7e9b20",
+                name: "Second",
+                isOrganizer: false,
+                memberCount: 1,
+              },
+            ],
+            nextCursor: null,
+          }
+        : {
+            items: [
+              {
+                groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+                name: "First",
+                isOrganizer: true,
+                memberCount: 1,
+              },
+            ],
+            nextCursor: "a+b/= ?",
+          },
+    });
+  });
+  await page.goto("/groups");
+  const more = page.getByRole("button", { name: "Xem thêm" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: "Second" })).toBeFocused();
+  await expect(page.locator('[aria-live="polite"]')).toContainText(
+    "Đã tải thêm 1 nhóm.",
+  );
+  await expect(
+    page.getByText("Đã hiển thị tất cả nhóm của bạn."),
+  ).toBeVisible();
+});
+
 test("a member opens their groups from the header with a keyboard", async ({
   page,
 }) => {

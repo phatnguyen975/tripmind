@@ -18,6 +18,10 @@ export const groupMessages = {
     notFound: "Không tìm thấy nhóm",
     back: "Nhóm của bạn",
     goGroups: "Về nhóm của bạn",
+    showMore: "Xem thêm",
+    allShown: "Đã hiển thị tất cả nhóm của bạn.",
+    loaded: "Đã tải thêm {count} nhóm.",
+    refresh: "Tải lại từ đầu",
   },
   en: {
     title: "Your Groups",
@@ -38,5 +42,9 @@ export const groupMessages = {
     notFound: "Group not found",
     back: "Your Groups",
     goGroups: "Go to your groups",
+    showMore: "Show more",
+    allShown: "All your groups are shown.",
+    loaded: "Loaded {count} more groups.",
+    refresh: "Refresh from the beginning",
   },
 } as const;

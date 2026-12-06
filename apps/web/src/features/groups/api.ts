@@ -33,9 +33,15 @@ const groupDetails = groupSummary.extend({
   }),
 });
 
-export async function listGroups(client: HttpClient, signal: AbortSignal) {
+export async function listGroups(
+  client: HttpClient,
+  signal: AbortSignal,
+  cursor: string | null = null,
+) {
+  const params = new URLSearchParams({ limit: "20" });
+  if (cursor !== null) params.set("cursor", cursor);
   return groupPage.parse(
-    await client.request<unknown>("/groups?limit=20", { auth: true, signal }),
+    await client.request<unknown>(`/groups?${params}`, { auth: true, signal }),
   );
 }
 

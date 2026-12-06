@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ApiError, type HttpClient, type SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
@@ -27,12 +27,31 @@ export function GroupsPage({
   const { locale } = useLocale();
   const copy = groupMessages[locale];
   const heading = useRef<HTMLHeadingElement>(null);
+  const cardRefs = useRef(new Map<string, HTMLAnchorElement>());
+  const pendingFocus = useRef<{ accountId: string; pages: number } | null>(
+    null,
+  );
+  const currentId = useRef("");
+  const loadingAccount = useRef<string | null>(null);
+  const [announcement, setAnnouncement] = useState<{
+    accountId: string;
+    count: number;
+  } | null>(null);
+  const queryClient = useQueryClient();
   const eligible =
     status === "authenticated" && account?.role === "member" && !denied;
   const id = account?.id ?? "";
-  const query = useQuery({
+  useLayoutEffect(() => {
+    currentId.current = id;
+    return () => {
+      currentId.current = "";
+    };
+  }, [id]);
+  const query = useInfiniteQuery({
     queryKey: ["groups", id, "list"],
-    queryFn: ({ signal }) => listGroups(client, signal),
+    initialPageParam: null as string | null,
+    queryFn: ({ signal, pageParam }) => listGroups(client, signal, pageParam),
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled: !!eligible,
     retry: false,
     gcTime: 0,
@@ -43,6 +62,41 @@ export function GroupsPage({
     query.error.problem.type === "urn:tripmind:problem:access-denied";
   const unauthenticated =
     query.error instanceof ApiError && query.error.status === 401;
+  const invalidCursor =
+    query.error instanceof ApiError &&
+    query.error.status === 400 &&
+    query.error.problem.type === "urn:tripmind:problem:invalid-group-query";
+  const pages = query.data?.pages;
+  const items = pages?.flatMap((page) => page.items) ?? [];
+  useEffect(() => {
+    const pending = pendingFocus.current;
+    if (
+      !pending ||
+      pending.accountId !== id ||
+      !pages ||
+      pages.length <= pending.pages
+    )
+      return;
+    pendingFocus.current = null;
+    const first = pages[pending.pages]?.items[0];
+    (first ? cardRefs.current.get(first.groupId) : heading.current)?.focus();
+  }, [id, pages]);
+  const loadMore = async () => {
+    if (loadingAccount.current === id || query.isFetchingNextPage || !pages)
+      return;
+    loadingAccount.current = id;
+    pendingFocus.current = { accountId: id, pages: pages.length };
+    setAnnouncement(null);
+    const result = await query.fetchNextPage();
+    if (loadingAccount.current === id) loadingAccount.current = null;
+    if (currentId.current !== id) return;
+    if (result.isFetchNextPageError) {
+      pendingFocus.current = null;
+      return;
+    }
+    const count = result.data?.pages[pages.length]?.items.length ?? 0;
+    setAnnouncement({ accountId: id, count });
+  };
   useEffect(() => {
     if (accessDenied && id) denyGroups(id);
   }, [accessDenied, denyGroups, id]);
@@ -61,6 +115,11 @@ export function GroupsPage({
       <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">
         {copy.title}
       </h1>
+      <div className="sr-only" aria-live="polite">
+        {announcement?.accountId === id
+          ? copy.loaded.replace("{count}", String(announcement.count))
+          : ""}
+      </div>
       {status === "restoring" && <p role="status">{copy.loading}</p>}
       {status === "unauthenticated" && (
         <Panel>
@@ -74,28 +133,36 @@ export function GroupsPage({
           <Link to="/places">{copy.discover}</Link>
         </Panel>
       )}
-      {eligible && !accessDenied && query.isPending && (
+      {eligible && !accessDenied && !unauthenticated && query.isPending && (
         <p role="status">{copy.loading}</p>
-      )}
-      {eligible && !accessDenied && query.isError && (
-        <Panel>
-          <p>{copy.error}</p>
-          <Button onClick={() => void query.refetch()}>{copy.retry}</Button>
-        </Panel>
       )}
       {eligible &&
         !accessDenied &&
-        query.isSuccess &&
-        (query.data.items.length === 0 ? (
+        !unauthenticated &&
+        query.isError &&
+        !query.data && (
+          <Panel>
+            <p>{copy.error}</p>
+            <Button onClick={() => void query.refetch()}>{copy.retry}</Button>
+          </Panel>
+        )}
+      {eligible &&
+        !accessDenied &&
+        query.data &&
+        (items.length === 0 && !query.hasNextPage ? (
           <Panel>{copy.empty}</Panel>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {query.data.items.map((group) => (
+            {items.map((group) => (
               <li
                 key={group.groupId}
                 className="relative rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-5 hover:bg-[var(--soft)]"
               >
                 <Link
+                  ref={(node) => {
+                    if (node) cardRefs.current.set(group.groupId, node);
+                    else cardRefs.current.delete(group.groupId);
+                  }}
                   to={`/groups/${encodeURIComponent(group.groupId)}`}
                   className="block break-words text-lg font-bold text-[var(--text)] no-underline before:absolute before:inset-0"
                 >
@@ -109,6 +176,41 @@ export function GroupsPage({
             ))}
           </ul>
         ))}
+      {eligible &&
+        !accessDenied &&
+        query.data &&
+        (items.length > 0 || query.hasNextPage) && (
+          <>
+            {query.isFetchNextPageError && (
+              <Panel>
+                <p>{copy.error}</p>
+                {invalidCursor ? (
+                  <Button
+                    onClick={() =>
+                      void queryClient.resetQueries({
+                        queryKey: ["groups", id, "list"],
+                        exact: true,
+                      })
+                    }
+                  >
+                    {copy.refresh}
+                  </Button>
+                ) : (
+                  <Button onClick={() => void loadMore()}>{copy.retry}</Button>
+                )}
+              </Panel>
+            )}
+            {!query.isFetchNextPageError && query.hasNextPage && (
+              <Button
+                disabled={query.isFetchingNextPage}
+                onClick={() => void loadMore()}
+              >
+                {copy.showMore}
+              </Button>
+            )}
+            {!query.hasNextPage && <p>{copy.allShown}</p>}
+          </>
+        )}
     </section>
   );
 }

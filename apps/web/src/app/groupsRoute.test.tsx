@@ -33,6 +33,182 @@ function SwitchAccount() {
 }
 
 describe("Groups route", () => {
+  it("restarts the list after a rejected cursor", async () => {
+    localStorage.clear();
+    let firstReads = 0;
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups", ({ request }) => {
+        if (new URL(request.url).searchParams.has("cursor"))
+          return HttpResponse.json(
+            {
+              type: "urn:tripmind:problem:invalid-group-query",
+              title: "Invalid",
+              status: 400,
+              detail: "Invalid cursor",
+            },
+            { status: 400 },
+          );
+        firstReads++;
+        return HttpResponse.json({
+          items: [
+            {
+              groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+              name: "First",
+              isOrganizer: true,
+              memberCount: 1,
+            },
+          ],
+          nextCursor: "cursor",
+        });
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/groups"]}>
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Xem thêm" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Tải lại từ đầu" }),
+    );
+    expect(await screen.findByRole("link", { name: "First" })).toBeVisible();
+    expect(firstReads).toBe(2);
+  });
+  it("retains earlier groups and retries a failed next page", async () => {
+    localStorage.clear();
+    let attempts = 0;
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups", ({ request }) => {
+        if (!new URL(request.url).searchParams.has("cursor"))
+          return HttpResponse.json({
+            items: [
+              {
+                groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+                name: "First",
+                isOrganizer: true,
+                memberCount: 1,
+              },
+            ],
+            nextCursor: "cursor",
+          });
+        if (++attempts === 1) return HttpResponse.json({}, { status: 500 });
+        return HttpResponse.json({
+          items: [
+            {
+              groupId: "5e7a9c1b-3d5f-4b7a-8c9e-1f3a5c7e9b20",
+              name: "Second",
+              isOrganizer: false,
+              memberCount: 1,
+            },
+          ],
+          nextCursor: null,
+        });
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/groups"]}>
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Xem thêm" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Thử lại" }),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "First" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("link", { name: "Second" })).toHaveFocus();
+    expect(attempts).toBe(2);
+  });
+  it("appends the next page using the opaque cursor", async () => {
+    localStorage.clear();
+    const cursors: string[] = [];
+    const makeItems = (start: number, count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        groupId: `0b9c3c1e-6f2a-4d5e-9a87-${String(start + index).padStart(12, "0")}`,
+        name: `Group ${start + index}`,
+        isOrganizer: false,
+        memberCount: 1,
+      }));
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups", ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        if (cursor) cursors.push(cursor);
+        return HttpResponse.json(
+          cursor
+            ? {
+                items: makeItems(21, 5),
+                nextCursor: null,
+              }
+            : {
+                items: makeItems(1, 20),
+                nextCursor: "a+b/= ?",
+              },
+        );
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/groups"]}>
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Xem thêm" }),
+    );
+    expect(await screen.findByRole("link", { name: "Group 21" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Group 1" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Group 25" })).toBeVisible();
+    expect(screen.getByText("Đã hiển thị tất cả nhóm của bạn.")).toBeVisible();
+    expect(cursors).toEqual(["a+b/= ?"]);
+  });
   it("does not reveal details when group access is denied", async () => {
     localStorage.clear();
     server.use(

@@ -39,7 +39,9 @@ export function GroupDetailsPage({
   const unauthenticated = error instanceof ApiError && error.status === 401;
   const notFound = error instanceof ApiError && error.status === 404;
   const details =
-    eligible && !accessDenied && !notFound ? query.data : undefined;
+    eligible && !accessDenied && !unauthenticated && !notFound
+      ? query.data
+      : undefined;
   const title = details?.name ?? (notFound ? copy.notFound : copy.details);
   useEffect(() => {
     if (accessDenied && id) denyGroups(id);
@@ -78,21 +80,25 @@ export function GroupDetailsPage({
           <Link to="/places">{copy.discover}</Link>
         </Panel>
       )}
-      {eligible && !accessDenied && query.isPending && (
+      {eligible && !accessDenied && !unauthenticated && query.isPending && (
         <p role="status">{copy.loading}</p>
       )}
-      {eligible && !accessDenied && notFound && (
+      {eligible && !accessDenied && !unauthenticated && notFound && (
         <Panel>
           <p>{copy.notFound}</p>
           <Link to="/groups">{copy.goGroups}</Link>
         </Panel>
       )}
-      {eligible && !accessDenied && query.isError && !notFound && (
-        <Panel>
-          <p>{copy.error}</p>
-          <Button onClick={() => void query.refetch()}>{copy.retry}</Button>
-        </Panel>
-      )}
+      {eligible &&
+        !accessDenied &&
+        !unauthenticated &&
+        query.isError &&
+        !notFound && (
+          <Panel>
+            <p>{copy.error}</p>
+            <Button onClick={() => void query.refetch()}>{copy.retry}</Button>
+          </Panel>
+        )}
       {details && (
         <>
           <p>
