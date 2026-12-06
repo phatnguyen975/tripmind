@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, type ReactNode, type RefObject } from "react";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel } from "@/shared/ui";
 import { formatDateTime } from "./formatDateTime";
@@ -17,8 +17,11 @@ export type InvitationCardState =
 export function InvitationLinkCard({
   state,
   actions,
+  headingRef,
 }: {
   state: InvitationCardState;
+  /** Lets the page move focus here when a control disappears. */
+  headingRef?: RefObject<HTMLHeadingElement | null>;
   /** Controls shown once the status is known. */
   actions?: ReactNode;
 }) {
@@ -27,7 +30,12 @@ export function InvitationLinkCard({
   const headingId = useId();
   return (
     <Panel role="region" aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-xl font-bold">
+      <h2
+        id={headingId}
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-xl font-bold"
+      >
         {copy.inviteTitle}
       </h2>
       {state.status === "pending" && (

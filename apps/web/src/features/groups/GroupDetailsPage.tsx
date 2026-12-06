@@ -11,6 +11,7 @@ import {
   issueInvitation,
   renameGroup,
   replaceMyCap,
+  revokeInvitation,
   setGroupBudget,
 } from "./api";
 import { AmountDialog } from "./AmountDialog";
@@ -26,6 +27,7 @@ import type { GroupsPageProps } from "./GroupsPage";
 import { IssueInvitationDialog } from "./IssueInvitationDialog";
 import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 import { formatMemberCount, groupMessages } from "./messages";
+import { RevokeInvitationDialog } from "./RevokeInvitationDialog";
 import { SpendingLimits } from "./SpendingLimits";
 
 type Notice =
@@ -38,6 +40,8 @@ type Notice =
   | { kind: "capRemoved" }
   | { kind: "amountError" }
   | { kind: "linkIssued" }
+  | { kind: "linkRevoked" }
+  | { kind: "linkRevokeError" }
   | { kind: "linkOrganizerRequired" };
 
 export function GroupDetailsPage({
@@ -89,6 +93,10 @@ export function GroupDetailsPage({
         return copy.amountError;
       case "linkIssued":
         return copy.linkIssued;
+      case "linkRevoked":
+        return copy.revoked;
+      case "linkRevokeError":
+        return copy.revokeError;
       case "linkOrganizerRequired":
         return copy.linkOrganizerRequired;
     }
@@ -101,6 +109,7 @@ export function GroupDetailsPage({
     }));
   };
   const heading = useRef<HTMLHeadingElement>(null);
+  const invitationHeading = useRef<HTMLHeadingElement>(null);
   const id = account?.id ?? "";
   const eligible =
     status === "authenticated" && account?.role === "member" && !denied;
@@ -362,28 +371,54 @@ export function GroupDetailsPage({
                 {details.isOrganizer && !invitationOrganizerRequired && (
                   <InvitationLinkCard
                     state={invitationState}
+                    headingRef={invitationHeading}
                     actions={
-                      <IssueInvitationDialog
-                        live={invitationQuery.data?.live === true}
-                        isCurrent={isCurrent}
-                        onOpen={() => setNotice(null)}
-                        onAttempt={() => setNotice(null)}
-                        onIssue={(days) =>
-                          issueInvitation(client, groupId, days)
-                        }
-                        onIssuedClosed={() => {
-                          void invitationQuery.refetch();
-                          showNotice({ kind: "linkIssued" });
-                        }}
-                        onUncertain={() => void invitationQuery.refetch()}
-                        onDenied={() => denyGroups(id)}
-                        onExpired={() => signOutLocal("sessionExpired")}
-                        onNotFound={() => setForcedNotFound(true)}
-                        onOrganizerRequired={() => {
-                          showNotice({ kind: "linkOrganizerRequired" });
-                          void query.refetch();
-                        }}
-                      />
+                      <>
+                        <IssueInvitationDialog
+                          live={invitationQuery.data?.live === true}
+                          isCurrent={isCurrent}
+                          onOpen={() => setNotice(null)}
+                          onAttempt={() => setNotice(null)}
+                          onIssue={(days) =>
+                            issueInvitation(client, groupId, days)
+                          }
+                          onIssuedClosed={() => {
+                            void invitationQuery.refetch();
+                            showNotice({ kind: "linkIssued" });
+                          }}
+                          onUncertain={() => void invitationQuery.refetch()}
+                          onDenied={() => denyGroups(id)}
+                          onExpired={() => signOutLocal("sessionExpired")}
+                          onNotFound={() => setForcedNotFound(true)}
+                          onOrganizerRequired={() => {
+                            showNotice({ kind: "linkOrganizerRequired" });
+                            void query.refetch();
+                          }}
+                        />
+                        {invitationQuery.data?.live === true && (
+                          <RevokeInvitationDialog
+                            isCurrent={isCurrent}
+                            focusAfterRevoke={invitationHeading}
+                            onOpen={() => setNotice(null)}
+                            onAttempt={() => setNotice(null)}
+                            onRevoke={() => revokeInvitation(client, groupId)}
+                            onRevoked={() => {
+                              void invitationQuery.refetch();
+                              showNotice({ kind: "linkRevoked" });
+                            }}
+                            onDenied={() => denyGroups(id)}
+                            onExpired={() => signOutLocal("sessionExpired")}
+                            onNotFound={() => setForcedNotFound(true)}
+                            onOrganizerRequired={() => {
+                              showNotice({ kind: "linkOrganizerRequired" });
+                              void query.refetch();
+                            }}
+                            onBackgroundFailure={() =>
+                              showNotice({ kind: "linkRevokeError" })
+                            }
+                          />
+                        )}
+                      </>
                     }
                   />
                 )}

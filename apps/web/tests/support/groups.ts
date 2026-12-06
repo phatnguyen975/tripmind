@@ -217,7 +217,7 @@ export function serveInvitationService(
     live: options.live ?? false,
     reads: 0,
     issued: [] as unknown[],
-    revokes: 0,
+    revokes: [] as string[],
   };
   server.use(
     http.get(`${api}/groups/:id/invitation`, () => {
@@ -231,15 +231,19 @@ export function serveInvitationService(
     http.post(`${api}/groups/:id/invitation`, async ({ request }) => {
       const body = await request.json();
       state.issued.push(body);
-      if (options.issue) return options.issue(body);
-      state.live = true;
-      return HttpResponse.json(issuedInvitation, { status: 201 });
+      const response = options.issue
+        ? await options.issue(body)
+        : HttpResponse.json(issuedInvitation, { status: 201 });
+      if (response.status === 201) state.live = true;
+      return response;
     }),
-    http.delete(`${api}/groups/:id/invitation`, async () => {
-      state.revokes++;
-      if (options.revoke) return options.revoke();
-      state.live = false;
-      return new HttpResponse(null, { status: 204 });
+    http.delete(`${api}/groups/:id/invitation`, async ({ request }) => {
+      state.revokes.push(await request.text());
+      const response = options.revoke
+        ? await options.revoke()
+        : new HttpResponse(null, { status: 204 });
+      if (response.status === 204) state.live = false;
+      return response;
     }),
   );
   return state;

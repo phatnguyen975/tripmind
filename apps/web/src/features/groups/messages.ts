@@ -114,6 +114,14 @@ export const groupMessages = {
     done: "Xong",
     linkIssued: "Đã tạo link mời.",
     linkOrganizerRequired: "Chỉ người tổ chức mới có thể quản lý link mời.",
+    revokeLink: "Thu hồi link",
+    revokeTitle: "Thu hồi link mời?",
+    revokeCopy:
+      "Link sẽ ngừng hoạt động ngay. Thành viên hiện tại vẫn ở trong nhóm.",
+    revokeConfirm: "Thu hồi",
+    revoking: "Đang thu hồi…",
+    revokeError: "Không thể thu hồi link. Hãy thử lại.",
+    revoked: "Đã thu hồi link mời.",
   },
   en: {
     title: "Your Groups",
@@ -227,6 +235,14 @@ export const groupMessages = {
     done: "Done",
     linkIssued: "Created an invitation link.",
     linkOrganizerRequired: "Only the organizer can manage the invitation link.",
+    revokeLink: "Revoke link",
+    revokeTitle: "Revoke the invitation link?",
+    revokeCopy:
+      "The link stops working right away. Current members stay in the group.",
+    revokeConfirm: "Revoke",
+    revoking: "Revoking…",
+    revokeError: "Could not revoke the link. Try again.",
+    revoked: "Revoked the invitation link.",
   },
 } as const;
 

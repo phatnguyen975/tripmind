@@ -178,3 +178,10 @@ export async function issueInvitation(
     ),
   );
 }
+
+export async function revokeInvitation(client: HttpClient, groupId: string) {
+  await client.request<void>(
+    `/groups/${encodeURIComponent(groupId)}/invitation`,
+    { method: "DELETE", auth: true },
+  );
+}

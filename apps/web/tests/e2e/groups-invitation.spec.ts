@@ -236,3 +236,90 @@ for (const [locale, theme, text] of [
     expect(page.url()).not.toContain(token);
   });
 }
+
+for (const [locale, theme, text] of [
+  [
+    "vi",
+    "light",
+    {
+      region: "Link mời",
+      revoke: "Thu hồi link",
+      cancel: "Hủy",
+      confirm: "Thu hồi",
+      title: "Thu hồi link mời?",
+      none: "Nhóm chưa có link mời đang hoạt động.",
+      revoked: "Đã thu hồi link mời.",
+    },
+  ],
+  [
+    "en",
+    "dark",
+    {
+      region: "Invitation link",
+      revoke: "Revoke link",
+      cancel: "Cancel",
+      confirm: "Revoke",
+      title: "Revoke the invitation link?",
+      none: "The group has no live invitation link.",
+      revoked: "Revoked the invitation link.",
+    },
+  ],
+] as const) {
+  test(`the revoke dialog works with the keyboard and passes axe in ${locale} ${theme}`, async ({
+    page,
+  }) => {
+    await setPreferences(page, locale, theme);
+    await mockSignedInMember(page);
+    await mockGroupDetails(page, () => groupDetails(limits));
+    await mockTripParticipants(page);
+    let isLive = true;
+    const deletes: (string | null)[] = [];
+    await page.route(`**/groups/${groupId}/invitation`, (route) => {
+      const request = route.request();
+      if (request.method() === "DELETE") {
+        deletes.push(request.postData());
+        isLive = false;
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({
+        json: isLive ? live : { live: false, expiresAt: null },
+      });
+    });
+    await page.goto(`/groups/${groupId}`);
+    const trigger = page.getByRole("button", { name: text.revoke });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("heading", { name: text.title }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: text.cancel }),
+    ).toBeFocused();
+    await expectNoSeriousViolations(page);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    expect(deletes).toEqual([]);
+
+    await page.keyboard.press("Enter");
+    await dialog.getByRole("button", { name: text.confirm }).click();
+    await expect(dialog).toBeHidden();
+    const card = page.getByRole("region", { name: text.region });
+    await expect(card.getByText(text.none)).toBeVisible();
+    await expect(
+      card.getByRole("heading", { level: 2, name: text.region }),
+    ).toBeFocused();
+    await expect(trigger).toHaveCount(0);
+    await expect(page.getByText(text.revoked).first()).toBeVisible();
+    expect(deletes).toEqual([null]);
+    // The issue control changes from secondary to primary; axe must not
+    // sample its colors mid-transition.
+    await page.evaluate(() =>
+      Promise.all(
+        document.getAnimations().map((animation) => animation.finished),
+      ),
+    );
+    await expectNoSeriousViolations(page);
+  });
+}
