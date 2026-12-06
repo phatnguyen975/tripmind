@@ -418,3 +418,39 @@ func (s TravelGroups) CountInvitationAttempt(ctx context.Context, accountID stri
 	}
 	return int(count), nil
 }
+
+// PlanningInputsForMember reads the group budget and every member for
+// Itinerary Planning in one statement, so the budget, the membership, the
+// eligibility and the caps come from one snapshot. It returns
+// groups.ErrGroupNotFound unless the account belongs to the group, and it
+// selects a cap only for a member whose account is an active member. Nothing
+// here is cached or reserved; the caller rechecks under its own lock.
+func (s TravelGroups) PlanningInputsForMember(ctx context.Context, groupID, accountID string) (groups.PlanningInputs, error) {
+	var group, requester pgtype.UUID
+	if err := group.Scan(groupID); err != nil {
+		return groups.PlanningInputs{}, groups.ErrGroupNotFound
+	}
+	if err := requester.Scan(accountID); err != nil {
+		return groups.PlanningInputs{}, groups.ErrGroupNotFound
+	}
+	rows, err := groupsql.New(s.Pool).ListGroupPlanningMembers(ctx, groupsql.ListGroupPlanningMembersParams{ID: group, AccountID: requester})
+	if err != nil {
+		return groups.PlanningInputs{}, fmt.Errorf("read group planning inputs: %w", err)
+	}
+	if len(rows) == 0 {
+		return groups.PlanningInputs{}, groups.ErrGroupNotFound
+	}
+	out := groups.PlanningInputs{GroupBudgetVnd: rows[0].BudgetVnd, Members: make([]groups.PlanningMember, len(rows))}
+	for i, row := range rows {
+		member := groups.PlanningMember{
+			AccountID: row.AccountID.String(), DisplayName: row.DisplayName,
+			IsOrganizer: row.IsOrganizer, Eligible: row.Eligible,
+		}
+		if row.HasPersonalCap {
+			capVnd := row.PersonalCapVnd
+			member.PersonalCapVnd = &capVnd
+		}
+		out.Members[i] = member
+	}
+	return out, nil
+}
