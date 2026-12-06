@@ -15,6 +15,7 @@ export interface GroupsPageProps {
   denied: boolean;
   denyGroups: (accountId: string) => void;
   signOutLocal: (notice: "sessionExpired") => void;
+  isCurrent: () => boolean;
 }
 
 export function GroupsPage({
@@ -24,6 +25,7 @@ export function GroupsPage({
   denied,
   denyGroups,
   signOutLocal,
+  isCurrent,
 }: GroupsPageProps) {
   const { locale } = useLocale();
   const copy = groupMessages[locale];
@@ -91,7 +93,7 @@ export function GroupsPage({
     setAnnouncement(null);
     const result = await query.fetchNextPage();
     if (loadingAccount.current === id) loadingAccount.current = null;
-    if (currentId.current !== id) return;
+    if (currentId.current !== id || !isCurrent()) return;
     if (result.isFetchNextPageError) {
       pendingFocus.current = null;
       return;
@@ -103,11 +105,11 @@ export function GroupsPage({
     });
   };
   useEffect(() => {
-    if (accessDenied && id) denyGroups(id);
-  }, [accessDenied, denyGroups, id]);
+    if (accessDenied && id && isCurrent()) denyGroups(id);
+  }, [accessDenied, denyGroups, id, isCurrent]);
   useEffect(() => {
-    if (unauthenticated) signOutLocal("sessionExpired");
-  }, [unauthenticated, signOutLocal]);
+    if (unauthenticated && isCurrent()) signOutLocal("sessionExpired");
+  }, [unauthenticated, signOutLocal, isCurrent]);
   useEffect(() => {
     heading.current?.focus();
   }, []);
@@ -127,6 +129,7 @@ export function GroupsPage({
       {eligible && !accessDenied && !unauthenticated && (
         <GroupNameDialog
           onSave={(name) => createGroup(client, name)}
+          isCurrent={isCurrent}
           onSuccess={(group) => {
             if (currentId.current !== id) return;
             queryClient.setQueryData(

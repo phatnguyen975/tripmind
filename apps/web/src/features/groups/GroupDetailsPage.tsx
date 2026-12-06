@@ -18,6 +18,7 @@ export function GroupDetailsPage({
   denied,
   denyGroups,
   signOutLocal,
+  isCurrent,
 }: GroupsPageProps & { groupId: string }) {
   const { locale } = useLocale();
   const location = useLocation();
@@ -56,11 +57,11 @@ export function GroupDetailsPage({
       : undefined;
   const title = details?.name ?? (notFound ? copy.notFound : copy.details);
   useEffect(() => {
-    if (accessDenied && id) denyGroups(id);
-  }, [accessDenied, denyGroups, id]);
+    if (accessDenied && id && isCurrent()) denyGroups(id);
+  }, [accessDenied, denyGroups, id, isCurrent]);
   useEffect(() => {
-    if (unauthenticated) signOutLocal("sessionExpired");
-  }, [unauthenticated, signOutLocal]);
+    if (unauthenticated && isCurrent()) signOutLocal("sessionExpired");
+  }, [unauthenticated, signOutLocal, isCurrent]);
   useEffect(() => {
     heading.current?.focus();
   }, []);
@@ -135,6 +136,7 @@ export function GroupDetailsPage({
             <GroupNameDialog
               mode="rename"
               initialName={details.name}
+              isCurrent={isCurrent}
               onSave={(name) => renameGroup(client, groupId, name)}
               onSuccess={(updated) => {
                 queryClient.setQueryData(

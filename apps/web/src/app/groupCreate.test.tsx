@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -12,13 +18,13 @@ import { useSession } from "@/app/providers/SessionContext";
 function SessionSwitch() {
   const { applySignedIn } = useSession();
   useEffect(() => {
-    const switchSession = () =>
+    const switchSession = (event: Event) =>
       applySignedIn({
         outcome: "signedIn",
         accessToken: "other",
         expiresIn: 3600,
         account: {
-          id: "member-2",
+          id: (event as CustomEvent<string>).detail,
           role: "member",
           displayName: "Minh",
           avatarUrl: null,
@@ -63,7 +69,8 @@ function setup(post: Parameters<typeof http.post>[1]) {
 }
 
 describe("creating a group", () => {
-  it("ignores a create response after the account changes", async () => {
+  it("keeps a fresh session when initial restoration finishes late", async () => {
+    localStorage.clear();
     let release: () => void = () => {};
     let requestStarted: () => void = () => {};
     const pending = new Promise<void>((resolve) => {
@@ -72,49 +79,147 @@ describe("creating a group", () => {
     const started = new Promise<void>((resolve) => {
       requestStarted = resolve;
     });
-    setup(async () => {
-      requestStarted();
-      await pending;
-      return HttpResponse.json(
-        {
-          groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
-          name: "Old group",
-          isOrganizer: true,
-          memberCount: 1,
-          members: [
-            {
-              memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
-              displayName: "Linh",
-              isOrganizer: true,
-              availableForTrips: true,
-            },
-          ],
-          limits: {
-            groupBudgetVnd: null,
-            myCapVnd: null,
-            effectiveCapVnd: null,
-          },
-        },
-        { status: 201 },
-      );
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", async () => {
+        requestStarted();
+        await pending;
+        return HttpResponse.json({}, { status: 401 });
+      }),
+      http.get("http://127.0.0.1:8080/groups", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
+    render(
+      <MemoryRouter initialEntries={["/groups"]}>
+        <AppProviders>
+          <SessionSwitch />
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    await started;
+    await act(async () =>
+      window.dispatchEvent(
+        new CustomEvent("test-switch-session", { detail: "member-1" }),
+      ),
+    );
+    expect(await screen.findByRole("link", { name: "Nhóm" })).toBeVisible();
+    await act(async () => {
+      release();
     });
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Nhóm" })).toBeVisible(),
+    );
+    expect(screen.queryByText("Đăng nhập để xem nhóm của bạn.")).toBeNull();
+  });
+  it("keeps the dialog's attempt through a definite 401 and renewal", async () => {
+    let posts = 0;
+    const id = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
+    const details = {
+      groupId: id,
+      name: "New group",
+      isOrganizer: true,
+      memberCount: 1,
+      members: [
+        {
+          memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+          displayName: "Linh",
+          isOrganizer: true,
+          availableForTrips: true,
+        },
+      ],
+      limits: { groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null },
+    };
+    setup(() =>
+      ++posts === 1
+        ? HttpResponse.json(
+            {
+              type: "urn:tripmind:problem:unauthenticated",
+              title: "Sign in",
+              status: 401,
+              detail: "Sign in",
+            },
+            { status: 401 },
+          )
+        : HttpResponse.json(details, { status: 201 }),
+    );
+    server.use(
+      http.get("http://127.0.0.1:8080/groups/:id", () =>
+        HttpResponse.json(details),
+      ),
+    );
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Tạo nhóm" }));
     await user.type(
       screen.getByRole("textbox", { name: "Tên nhóm" }),
-      "Old group",
+      "New group",
     );
     await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
-    await started;
-    await act(async () => {
-      window.dispatchEvent(new Event("test-switch-session"));
-      release();
-    });
     expect(
-      await screen.findByRole("heading", { name: "Nhóm của bạn" }),
+      await screen.findByRole("heading", { name: "New group" }),
     ).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Old group" })).toBeNull();
+    expect(posts).toBe(2);
   });
+  it.each(["member-1", "member-2"])(
+    "ignores a create response after a new session for %s",
+    async (nextId) => {
+      let release: () => void = () => {};
+      let requestStarted: () => void = () => {};
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const started = new Promise<void>((resolve) => {
+        requestStarted = resolve;
+      });
+      setup(async () => {
+        requestStarted();
+        await pending;
+        return HttpResponse.json(
+          {
+            groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+            name: "Old group",
+            isOrganizer: true,
+            memberCount: 1,
+            members: [
+              {
+                memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+                displayName: "Linh",
+                isOrganizer: true,
+                availableForTrips: true,
+              },
+            ],
+            limits: {
+              groupBudgetVnd: null,
+              myCapVnd: null,
+              effectiveCapVnd: null,
+            },
+          },
+          { status: 201 },
+        );
+      });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Tạo nhóm" }));
+      await user.type(
+        screen.getByRole("textbox", { name: "Tên nhóm" }),
+        "Old group",
+      );
+      await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
+      await started;
+      await act(async () => {
+        window.dispatchEvent(
+          new CustomEvent("test-switch-session", { detail: nextId }),
+        );
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await act(async () => {
+        release();
+      });
+      expect(
+        await screen.findByRole("heading", { name: "Nhóm của bạn" }),
+      ).toBeVisible();
+      expect(screen.queryByRole("heading", { name: "Old group" })).toBeNull();
+    },
+  );
   it.each(["x", "😀".repeat(60)])(
     "accepts a valid boundary name",
     async (name) => {

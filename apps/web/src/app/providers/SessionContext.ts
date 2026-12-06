@@ -15,6 +15,8 @@ export interface SessionContextValue {
   applySignedIn: (payload: SessionPayload) => void;
   signOutLocal: (notice?: SessionNotice) => void;
   groupsDenied: boolean;
+  sessionVersion: number;
+  isCurrentSession: (version: number) => boolean;
   denyGroups: (accountId: string) => void;
 }
 

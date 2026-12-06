@@ -26,6 +26,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<SessionAccount | null>(null);
   const [notice, setNotice] = useState<SessionNotice>(null);
   const [deniedAccount, setDeniedAccount] = useState<string | null>(null);
+  const [sessionVersion, setSessionVersion] = useState(0);
+  const sessionVersionRef = useRef(0);
   const currentAccountId = useRef<string | null>(null);
 
   const [{ manager, httpClient }] = useState(() => {
@@ -48,13 +50,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    const unsubscribe = manager.subscribe((snapshot) => {
-      if (currentAccountId.current !== snapshot.account?.id) {
+    const unsubscribe = manager.subscribe((snapshot, change) => {
+      const identityChanged =
+        currentAccountId.current !== (snapshot.account?.id ?? null);
+      if (
+        identityChanged ||
+        (change === "fresh" && snapshot.account !== null)
+      ) {
         void queryClient.cancelQueries({ queryKey: ["groups"] });
         queryClient.removeQueries({ queryKey: ["groups"] });
+        setDeniedAccount(null);
+        sessionVersionRef.current++;
+        setSessionVersion(sessionVersionRef.current);
       }
       currentAccountId.current = snapshot.account?.id ?? null;
-      setDeniedAccount(null);
       setAccount(snapshot.account);
       setStatus(snapshot.account ? "authenticated" : "unauthenticated");
     });
@@ -62,7 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let active = true;
     void manager.renewSession({ silent: true }).then((restored) => {
       if (!active) return;
-      if (!restored) {
+      if (!restored && !manager.getSnapshot().account) {
         setNotice(null);
         setStatus("unauthenticated");
       }
@@ -93,6 +102,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [manager, queryClient],
   );
 
+  const isCurrentSession = useCallback(
+    (version: number) => sessionVersionRef.current === version,
+    [],
+  );
+
   const signOutLocal = useCallback(
     (nextNotice: SessionNotice = "signedOut") => {
       queryClient.cancelQueries();
@@ -116,6 +130,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       applySignedIn,
       signOutLocal,
       groupsDenied: !!account && deniedAccount === account.id,
+      sessionVersion,
+      isCurrentSession,
       denyGroups,
     }),
     [
@@ -127,6 +143,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       applySignedIn,
       signOutLocal,
       deniedAccount,
+      sessionVersion,
+      isCurrentSession,
       denyGroups,
     ],
   );

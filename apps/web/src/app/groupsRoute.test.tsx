@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -32,7 +32,71 @@ function SwitchAccount() {
   );
 }
 
+function RenewAccess() {
+  const { httpClient } = useSession();
+  return (
+    <button
+      onClick={() => void httpClient.request("/test-renewal", { auth: true })}
+    >
+      Renew access
+    </button>
+  );
+}
+
 describe("Groups route", () => {
+  it("keeps a groups denial after token renewal", async () => {
+    localStorage.clear();
+    let renewalRequests = 0;
+    let protectedRequests = 0;
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () => {
+        renewalRequests++;
+        return HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: `token-${renewalRequests}`,
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        });
+      }),
+      http.get("http://127.0.0.1:8080/groups", () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:access-denied",
+            title: "Denied",
+            status: 403,
+            detail: "Denied",
+          },
+          { status: 403 },
+        ),
+      ),
+      http.get("http://127.0.0.1:8080/test-renewal", () =>
+        ++protectedRequests === 1
+          ? HttpResponse.json({}, { status: 401 })
+          : new HttpResponse(null, { status: 204 }),
+      ),
+    );
+    render(
+      <MemoryRouter initialEntries={["/groups"]}>
+        <AppProviders>
+          <RenewAccess />
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByText("Tài khoản này không thể sử dụng nhóm."),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Renew access" }));
+    await screen.findByText("Tài khoản này không thể sử dụng nhóm.");
+    await waitFor(() => expect(protectedRequests).toBe(2));
+    expect(renewalRequests).toBe(2);
+    expect(screen.queryByRole("link", { name: "Nhóm" })).toBeNull();
+  });
   it("creates a group using a trimmed name and opens its details", async () => {
     localStorage.clear();
     const id = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";

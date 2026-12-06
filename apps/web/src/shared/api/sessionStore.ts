@@ -25,12 +25,18 @@ export interface SessionSnapshot {
   accessToken: string | null;
   expiresAt: number | null;
   account: SessionAccount | null;
+  generation: number;
 }
 
-type SessionListener = (snapshot: SessionSnapshot) => void;
+type SessionChange = "fresh" | "renewal";
+type SessionListener = (
+  snapshot: SessionSnapshot,
+  change: SessionChange,
+) => void;
 
 type BroadcastMessage =
-  { type: "session"; payload: SessionPayload } | { type: "signedOut" };
+  | { type: "session"; payload: SessionPayload; change?: SessionChange }
+  | { type: "signedOut" };
 
 const CHANNEL_NAME = "tripmind-session-sync";
 const LOCK_NAME = "tripmind-session-renewal";
@@ -68,31 +74,46 @@ export function createSessionManager({
     accessToken: null,
     expiresAt: null,
     account: null,
+    generation: 0,
   };
 
   const listeners = new Set<SessionListener>();
-  let inflightRenewal: Promise<SessionPayload | null> | null = null;
+  let inflightRenewal: {
+    generation: number;
+    promise: Promise<SessionPayload | null>;
+  } | null = null;
 
   const channel =
     typeof BroadcastChannel !== "undefined"
       ? new BroadcastChannel(CHANNEL_NAME)
       : null;
 
-  const notify = () => {
+  const notify = (change: SessionChange) => {
     for (const listener of listeners) {
-      listener(snapshot);
+      listener(snapshot, change);
     }
   };
 
-  const applySession = (payload: SessionPayload, broadcast: boolean) => {
+  const applySession = (
+    payload: SessionPayload,
+    broadcast: boolean,
+    change: SessionChange,
+  ) => {
     snapshot = {
       accessToken: payload.accessToken,
       expiresAt: Date.now() + payload.expiresIn * 1000,
       account: payload.account,
+      generation:
+        snapshot.generation +
+        (change === "fresh" ||
+        (snapshot.account !== null &&
+          snapshot.account.id !== payload.account.id)
+          ? 1
+          : 0),
     };
-    notify();
+    notify(change);
     if (broadcast && channel) {
-      const msg: BroadcastMessage = { type: "session", payload };
+      const msg: BroadcastMessage = { type: "session", payload, change };
       channel.postMessage(msg);
     }
   };
@@ -105,8 +126,9 @@ export function createSessionManager({
       accessToken: null,
       expiresAt: null,
       account: null,
+      generation: snapshot.generation + 1,
     };
-    notify();
+    notify("fresh");
 
     if (broadcast && channel) {
       const msg: BroadcastMessage = { type: "signedOut" };
@@ -124,7 +146,11 @@ export function createSessionManager({
       if (data.type === "session") {
         const parsed = sessionPayloadSchema.safeParse(data.payload);
         if (parsed.success) {
-          applySession(parsed.data, false);
+          applySession(
+            parsed.data,
+            false,
+            data.change === "renewal" ? "renewal" : "fresh",
+          );
         }
       } else if (data.type === "signedOut") {
         clearSession({ broadcast: false, notifyLost: true });
@@ -134,13 +160,17 @@ export function createSessionManager({
 
   const performRenewal = async (
     silent = false,
+    generation: number,
   ): Promise<SessionPayload | null> => {
+    if (snapshot.generation !== generation) return null;
     const hadSession = snapshot.accessToken !== null;
     try {
       const response = await fetchImpl(`${baseUrl}/accounts/session/renewal`, {
         method: "POST",
         credentials: "include",
       });
+
+      if (snapshot.generation !== generation) return null;
 
       if (!response.ok) {
         clearSession({
@@ -151,6 +181,7 @@ export function createSessionManager({
       }
 
       const json: unknown = await response.json();
+      if (snapshot.generation !== generation) return null;
       const parsed = sessionPayloadSchema.safeParse(json);
       if (!parsed.success) {
         clearSession({
@@ -160,9 +191,10 @@ export function createSessionManager({
         return null;
       }
 
-      applySession(parsed.data, true);
+      applySession(parsed.data, true, "renewal");
       return parsed.data;
     } catch {
+      if (snapshot.generation !== generation) return null;
       clearSession({
         broadcast: hadSession,
         notifyLost: !silent && hadSession,
@@ -174,24 +206,26 @@ export function createSessionManager({
   const renewSession = (options?: {
     silent?: boolean;
   }): Promise<SessionPayload | null> => {
-    if (inflightRenewal) {
-      return inflightRenewal;
+    const generation = snapshot.generation;
+    if (inflightRenewal?.generation === generation) {
+      return inflightRenewal.promise;
     }
 
     const runWithLock = async (): Promise<SessionPayload | null> => {
       if (typeof navigator !== "undefined" && navigator.locks?.request) {
         return navigator.locks.request(LOCK_NAME, () =>
-          performRenewal(options?.silent),
+          performRenewal(options?.silent, generation),
         );
       }
-      return performRenewal(options?.silent);
+      return performRenewal(options?.silent, generation);
     };
 
-    inflightRenewal = runWithLock().finally(() => {
-      inflightRenewal = null;
+    const promise = runWithLock().finally(() => {
+      if (inflightRenewal?.promise === promise) inflightRenewal = null;
     });
+    inflightRenewal = { generation, promise };
 
-    return inflightRenewal;
+    return promise;
   };
 
   return {
@@ -202,7 +236,7 @@ export function createSessionManager({
         listeners.delete(listener);
       };
     },
-    setSession: (payload) => applySession(payload, true),
+    setSession: (payload) => applySession(payload, true, "fresh"),
     clearSession,
     renewSession,
     destroy: () => {

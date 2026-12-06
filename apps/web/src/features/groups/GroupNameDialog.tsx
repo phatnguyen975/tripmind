@@ -11,6 +11,7 @@ import { groupMessages } from "./messages";
 interface Props<T> {
   mode?: "create" | "rename";
   initialName?: string;
+  isCurrent: () => boolean;
   onSave: (name: string) => Promise<T>;
   onSuccess: (value: T) => void;
   onDenied: () => void;
@@ -23,6 +24,7 @@ interface Props<T> {
 export function GroupNameDialog<T>({
   mode = "create",
   initialName = "",
+  isCurrent,
   onSave,
   onSuccess,
   onDenied,
@@ -80,12 +82,21 @@ export function GroupNameDialog<T>({
     setFailed(false);
     try {
       const result = await onSave(value.trim());
-      if (openRef.current && generation.current === currentGeneration) {
+      if (
+        openRef.current &&
+        generation.current === currentGeneration &&
+        isCurrent()
+      ) {
         changeOpen(false);
         onSuccess(result);
       }
     } catch (error) {
-      if (!openRef.current || generation.current !== currentGeneration) return;
+      if (
+        !openRef.current ||
+        generation.current !== currentGeneration ||
+        !isCurrent()
+      )
+        return;
       if (
         error instanceof ApiError &&
         error.status === 403 &&
