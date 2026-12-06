@@ -1,0 +1,13 @@
+description: The group does not exist or the requester is not a member. The response is the same in both cases and reveals no group details.
+headers:
+  Cache-Control:
+    $ref: ../../headers/groups/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:group-not-found
+      title: Group not found
+      status: 404
+      detail: This group does not exist or you are not a member.

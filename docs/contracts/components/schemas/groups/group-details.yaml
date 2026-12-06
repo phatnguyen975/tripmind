@@ -1,0 +1,55 @@
+type: object
+description: A group as one of its members sees it.
+additionalProperties: false
+required:
+  - groupId
+  - name
+  - isOrganizer
+  - memberCount
+  - members
+  - limits
+properties:
+  groupId:
+    $ref: ./group-id.yaml
+  name:
+    $ref: ./group-name.yaml
+  isOrganizer:
+    type: boolean
+    description: True when the requester is the group's organizer.
+  memberCount:
+    type: integer
+    minimum: 1
+    maximum: 20
+    examples:
+      - 3
+  members:
+    type: array
+    description: Every member, with the organizer first and the rest in the order they joined.
+    minItems: 1
+    maxItems: 20
+    items:
+      $ref: ./member.yaml
+  limits:
+    $ref: ./limits.yaml
+examples:
+  - groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+    name: Saigon Weekend
+    isOrganizer: true
+    memberCount: 3
+    members:
+      - memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+        displayName: Linh
+        isOrganizer: true
+        availableForTrips: true
+      - memberId: a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13
+        displayName: Minh
+        isOrganizer: false
+        availableForTrips: true
+      - memberId: c7e9a1b3-5d7f-4a2c-9e4b-6f8a0c2e4d57
+        displayName: An
+        isOrganizer: false
+        availableForTrips: true
+    limits:
+      groupBudgetVnd: 4000000
+      myCapVnd: null
+      effectiveCapVnd: 600000

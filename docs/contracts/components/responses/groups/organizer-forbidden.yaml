@@ -1,0 +1,25 @@
+description: |-
+  The requester cannot perform this organizer operation.
+
+  - `access-denied`: the account is not an active member account.
+  - `organizer-required`: the requester is a member of the group but not its organizer. Nothing changes.
+headers:
+  Cache-Control:
+    $ref: ../../headers/groups/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      notOrganizer:
+        value:
+          type: urn:tripmind:problem:organizer-required
+          title: Only the group organizer can do this
+          status: 403
+          detail: Ask the group organizer to make this change.
+      accountNotEligible:
+        value:
+          type: urn:tripmind:problem:access-denied
+          title: Account is not eligible for this operation
+          status: 403
+          detail: Your account cannot perform this action.

@@ -13,6 +13,8 @@ tags:
     description: Registration, sign-in, sessions, recovery and member interests.
   - name: Places
     description: Public search and details of checked places.
+  - name: Groups
+    description: Travel groups, invitation links, group budgets and personal caps.
 paths:
   /health:
     $ref: ./paths/system/health.yaml
@@ -46,6 +48,20 @@ paths:
     $ref: ./paths/places/place.yaml
   /place-filter-options:
     $ref: ./paths/places/filter-options.yaml
+  /groups:
+    $ref: ./paths/groups/groups.yaml
+  /groups/{groupId}:
+    $ref: ./paths/groups/group.yaml
+  /groups/{groupId}/my-cap:
+    $ref: ./paths/groups/my-cap.yaml
+  /groups/{groupId}/trip-participants:
+    $ref: ./paths/groups/trip-participants.yaml
+  /groups/{groupId}/invitation:
+    $ref: ./paths/groups/invitation.yaml
+  /group-invitations/preview:
+    $ref: ./paths/groups/invitation-preview.yaml
+  /group-invitations/acceptance:
+    $ref: ./paths/groups/invitation-acceptance.yaml
 components:
   securitySchemes:
     accessToken:

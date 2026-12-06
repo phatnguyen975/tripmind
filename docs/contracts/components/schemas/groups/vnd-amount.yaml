@@ -1,0 +1,6 @@
+type: integer
+description: Whole Vietnamese đồng (VND), from 1,000 to 1,000,000,000 inclusive.
+minimum: 1000
+maximum: 1000000000
+examples:
+  - 4000000

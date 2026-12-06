@@ -1,0 +1,177 @@
+parameters:
+  - name: groupId
+    in: path
+    required: true
+    description: Group identifier from the group list or a join response.
+    schema:
+      $ref: ../../components/schemas/groups/group-id.yaml
+get:
+  operationId: getGroupInvitationStatus
+  tags:
+    - Groups
+  summary: Read the invitation link status
+  description: Organizer only. Reports whether the group has a live invitation link and when it expires. The response never contains the token.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Invitation link status.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - live
+              - expiresAt
+            properties:
+              live:
+                type: boolean
+                description: True when a link is live.
+                examples:
+                  - true
+              expiresAt:
+                description: Expiry instant of the live link, or null when no link is live.
+                oneOf:
+                  - type: string
+                    format: date-time
+                  - type: "null"
+          examples:
+            live:
+              value:
+                live: true
+                expiresAt: "2026-12-13T02:00:00Z"
+            none:
+              value:
+                live: false
+                expiresAt: null
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/organizer-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/groups/group-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+post:
+  operationId: issueGroupInvitation
+  tags:
+    - Groups
+  summary: Issue a new invitation link
+  description: |-
+    ### Access
+
+    Organizer only.
+
+    ### Effect
+
+    Issues a new link and immediately revokes any live link for the group. A group has at most one live link; when several issue requests are processed together, the last one processed stays live and every other issued token stops working. A live link can be used by any number of eligible members until it expires or is revoked. While the organizer's account is not active, the link cannot be used. It works again if the account becomes active before the link expires.
+
+    ### Token
+
+    The response is the only one that contains the token. The web client builds the shareable link from it. Retrying the request issues another link and revokes the previous one.
+  security:
+    - accessToken: []
+  requestBody:
+    required: false
+    description: Omit the body to use the default expiry.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          properties:
+            expiresInDays:
+              type: integer
+              description: Days from issuance until the link expires.
+              enum:
+                - 1
+                - 7
+                - 30
+              default: 7
+        example:
+          expiresInDays: 7
+  responses:
+    "201":
+      description: Link issued.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - token
+              - expiresAt
+            properties:
+              token:
+                $ref: ../../components/schemas/groups/invitation-token.yaml
+              expiresAt:
+                type: string
+                format: date-time
+                description: Instant when the link stops working.
+                examples:
+                  - "2026-12-13T02:00:00Z"
+          example:
+            token: q3Vb8nT0x2LmR7cYk5PzWd1hJ9sFgA4eUo6iNtKvBwE
+            expiresAt: "2026-12-13T02:00:00Z"
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/organizer-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/groups/group-not-found.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The expiry could not be accepted
+
+        `invalid-input` lists each field error, such as an expiry other than 1, 7 or 30 days or an unknown field. No link is issued and any live link keeps working.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Invalid request fields
+            status: 422
+            detail: Correct the listed fields and try again.
+            errors:
+              - pointer: /expiresInDays
+                code: invalid
+                message: Choose 1, 7 or 30 days.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+delete:
+  operationId: revokeGroupInvitation
+  tags:
+    - Groups
+  summary: Revoke the live invitation link
+  description: Organizer only. Revokes the live link, after which the group has no live link. Revoking when no link is live succeeds without change, so retries are safe.
+  security:
+    - accessToken: []
+  responses:
+    "204":
+      description: No link is live.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/organizer-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/groups/group-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -1,0 +1,252 @@
+get:
+  operationId: listMyGroups
+  tags:
+    - Groups
+  summary: List the signed-in member's groups
+  description: |-
+    ### Access
+
+    Requires an active member account. The list contains only groups the requester belongs to.
+
+    ### Order and pages
+
+    Groups are ordered by the requester's join time, most recent first, then by `groupId`. Follow `nextCursor` to read the next page, sending it unchanged; `limit` may change. A group the requester joins after the first page may not appear until the list is read again from the start. `nextCursor` is null on the last page.
+  security:
+    - accessToken: []
+  parameters:
+    - name: limit
+      in: query
+      description: Page size. Values outside the range are rejected.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    - name: cursor
+      in: query
+      description: Opaque `nextCursor` from the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+  responses:
+    "200":
+      description: One page of the requester's groups. An empty `items` list is a valid result.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Groups on this page.
+                examples:
+                  - - groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+                      name: Saigon Weekend
+                      isOrganizer: false
+                      memberCount: 3
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/groups/group-summary.yaml
+              nextCursor:
+                description: Cursor for the next page, or null on the last page.
+                examples:
+                  - eyJqIjoiMjAyNi0xMi0wNlQwMjowMDowMFoifQ
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+          example:
+            items:
+              - groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+                name: Saigon Weekend
+                isOrganizer: false
+                memberCount: 3
+              - groupId: 5e7a9c1b-3d5f-4b7a-8c9e-1f3a5c7e9b20
+                name: Da Lat Retreat
+                isOrganizer: true
+                memberCount: 1
+            nextCursor: eyJqIjoiMjAyNi0xMi0wNlQwMjowMDowMFoifQ
+    "400":
+      description: |-
+        The query could not be accepted
+
+        `invalid-group-query` lists each rejected parameter: unknown parameters, a repeated parameter, a `limit` outside 1–50 or a malformed cursor.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/groups/query-problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-group-query
+            title: Group list parameters could not be accepted
+            status: 400
+            detail: Correct the listed parameters and try again.
+            invalidParameters:
+              - name: limit
+                code: outOfRange
+                message: Choose a page size from 1 to 50.
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/account-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+post:
+  operationId: createGroup
+  tags:
+    - Groups
+  summary: Create a group
+  description: |-
+    ### Effect
+
+    Creates a group with the requester as its organizer and only member. The new group has no group budget, no invitation link and no personal cap for the organizer.
+
+    ### Retries
+
+    Send an `Idempotency-Key` to make retries safe. Within 24 hours of the first request, a retry by the same account with the same key and the same body returns `201` for the group that request created, showing its current state, and creates no other group. The same key with a different body is rejected with `idempotency-key-reused`. A retry that arrives while the first request is still processing is rejected with `idempotency-request-in-progress`; retry it later. Rejected requests do not consume a key. Without a key, every request that succeeds creates a new group.
+  security:
+    - accessToken: []
+  parameters:
+    - name: Idempotency-Key
+      in: header
+      required: false
+      description: Client-generated key for one logical create, written as a Structured Field String containing a UUID, including the quotes. This follows the IETF Internet-Draft `draft-ietf-httpapi-idempotency-key-header`, which is not an RFC. Keys are scoped to the signed-in account and this operation and are kept for 24 hours.
+      schema:
+        type: string
+        pattern: ^"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"$
+      example: '"8e03978e-40d5-43e8-bc93-6894a57f9324"'
+  requestBody:
+    required: true
+    description: Name of the new group.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - name
+          properties:
+            name:
+              $ref: ../../components/schemas/groups/group-name-input.yaml
+        example:
+          name: "  Saigon Weekend  "
+  responses:
+    "201":
+      description: Group created, or the replayed result of an earlier request with the same key and body.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+        Location:
+          required: true
+          description: Path of the group.
+          schema:
+            type: string
+          example: /groups/0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/groups/group-details.yaml
+          example:
+            groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+            name: Saigon Weekend
+            isOrganizer: true
+            memberCount: 1
+            members:
+              - memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                displayName: Linh
+                isOrganizer: true
+                availableForTrips: true
+            limits:
+              groupBudgetVnd: null
+              myCapVnd: null
+              effectiveCapVnd: null
+    "400":
+      description: |-
+        The request could not be read
+
+        - `invalid-json`: the body is not valid JSON.
+        - `invalid-idempotency-key`: `Idempotency-Key` is not a quoted UUID.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            invalidJson:
+              value:
+                type: urn:tripmind:problem:invalid-json
+                title: Invalid JSON request
+                status: 400
+                detail: Send a valid JSON request body and try again.
+            invalidIdempotencyKey:
+              value:
+                type: urn:tripmind:problem:invalid-idempotency-key
+                title: Invalid idempotency key
+                status: 400
+                detail: Send Idempotency-Key as a quoted UUID.
+    "401":
+      $ref: ../../components/responses/groups/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/groups/account-forbidden.yaml
+    "409":
+      description: A request with the same idempotency key is still processing. No new group is created by this request.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:idempotency-request-in-progress
+            title: The original request is still processing
+            status: 409
+            detail: Wait a moment, then retry with the same key.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The group could not be created
+
+        - `invalid-input`: lists each field error, such as a missing field, an unknown field or a name outside 1–60 characters after trimming.
+        - `idempotency-key-reused`: the key was already used with a different body.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/groups/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            invalidName:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /name
+                    code: invalid
+                    message: Enter a group name of 1 to 60 characters.
+            keyReused:
+              value:
+                type: urn:tripmind:problem:idempotency-key-reused
+                title: Idempotency key already used
+                status: 422
+                detail: Use a new key for a different request.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

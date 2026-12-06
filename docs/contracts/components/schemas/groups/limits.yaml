@@ -1,0 +1,27 @@
+type: object
+description: Current group limits as seen by the requester. Other members' personal caps are never included.
+additionalProperties: false
+required:
+  - groupBudgetVnd
+  - myCapVnd
+  - effectiveCapVnd
+properties:
+  groupBudgetVnd:
+    description: Current group budget, or null when the organizer has not set one. Once set, it cannot return to null.
+    oneOf:
+      - $ref: ./vnd-amount.yaml
+      - type: "null"
+  myCapVnd:
+    description: The requester's own personal cap, or null when they have not set one.
+    oneOf:
+      - $ref: ./vnd-amount.yaml
+      - type: "null"
+  effectiveCapVnd:
+    description: Lowest personal cap set among the group's members whose accounts are currently active, without identifying who set it. Null means no such member has set a cap.
+    oneOf:
+      - $ref: ./vnd-amount.yaml
+      - type: "null"
+examples:
+  - groupBudgetVnd: 4000000
+    myCapVnd: null
+    effectiveCapVnd: 600000
