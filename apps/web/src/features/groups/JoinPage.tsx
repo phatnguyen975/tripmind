@@ -50,7 +50,13 @@ export function JoinPage({
   const heading = useRef<HTMLHeadingElement>(null);
   const joining = useRef(false);
   const [joinPending, setJoinPending] = useState(false);
-  const [joinFailure, setJoinFailure] = useState<JoinFailure | null>(null);
+  // A join failure belongs to the account that attempted it; /join is not
+  // keyed by the session, so a failure is ignored once another account is
+  // current.
+  const [attempt, setAttempt] = useState<{
+    accountId: string;
+    failure: JoinFailure;
+  } | null>(null);
   // The fragment is read in the first render, so the outcome is known before
   // the session is restored; the address is cleaned up in the effect below.
   const [invitation, setInvitation] = useState(() =>
@@ -66,7 +72,7 @@ export function JoinPage({
     if (hash !== handledHash.current) {
       handledHash.current = hash;
       setInvitation(readFragment(hash));
-      setJoinFailure(null);
+      setAttempt(null);
     }
     navigate({ pathname, search }, { replace: true });
   }, [hash, pathname, search, navigate]);
@@ -99,14 +105,21 @@ export function JoinPage({
     () => (previewError ? classifyJoinFailure(previewError) : null),
     [previewError],
   );
+  const joinFailure = attempt?.accountId === id ? attempt.failure : null;
   const failure = joinFailure ?? previewFailure;
 
+  // The effects of a failed preview run once per failure. A failed join runs
+  // its own effects once, where the failure is caught.
+  const handledPreviewFailure = useRef<JoinFailure | null>(null);
   useEffect(() => {
-    if (endsInvitation(failure)) clearPendingInvitation();
-    if (failure?.kind === "ineligible" && id && isCurrent()) denyGroups(id);
-    if (failure?.kind === "expired" && isCurrent())
-      signOutLocal("sessionExpired");
-  }, [failure, id, isCurrent, denyGroups, signOutLocal]);
+    if (!previewFailure || handledPreviewFailure.current === previewFailure)
+      return;
+    handledPreviewFailure.current = previewFailure;
+    if (!isCurrent()) return;
+    if (endsInvitation(previewFailure)) clearPendingInvitation();
+    if (previewFailure.kind === "ineligible" && id) denyGroups(id);
+    if (previewFailure.kind === "expired") signOutLocal("sessionExpired");
+  }, [previewFailure, id, isCurrent, denyGroups, signOutLocal]);
   useEffect(() => {
     if (nonMember && token) clearPendingInvitation();
   }, [nonMember, token]);
@@ -116,7 +129,8 @@ export function JoinPage({
     if (pending === null || joining.current) return;
     joining.current = true;
     setJoinPending(true);
-    setJoinFailure(null);
+    setAttempt(null);
+    const attemptedBy = id;
     try {
       const { alreadyMember, group } = await acceptInvitation(client, pending);
       if (!isCurrent()) return;
@@ -132,7 +146,12 @@ export function JoinPage({
         },
       });
     } catch (error) {
-      if (isCurrent()) setJoinFailure(classifyJoinFailure(error));
+      if (!isCurrent()) return;
+      const failed = classifyJoinFailure(error);
+      if (endsInvitation(failed)) clearPendingInvitation();
+      if (failed.kind === "ineligible") denyGroups(attemptedBy);
+      if (failed.kind === "expired") signOutLocal("sessionExpired");
+      else setAttempt({ accountId: attemptedBy, failure: failed });
     } finally {
       joining.current = false;
       setJoinPending(false);

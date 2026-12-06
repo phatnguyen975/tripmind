@@ -220,10 +220,13 @@ for (const [locale, theme, prompt, join, joined] of [
 const problem = (type: string, status: number) => ({
   status,
   contentType: "application/problem+json",
-  headers: (status === 429 ? { "Retry-After": "30" } : {}) as Record<
-    string,
-    string
-  >,
+  headers: (status === 429
+    ? {
+        "Retry-After": "30",
+        // The API exposes it to the web origin, as origin.go does.
+        "Access-Control-Expose-Headers": "Retry-After",
+      }
+    : {}) as Record<string, string>,
   json: {
     type: `urn:tripmind:problem:${type}`,
     title: "Problem",
@@ -283,6 +286,14 @@ for (const [locale, theme, states] of [
       await expect(title).toBeVisible();
       await expect(title).toBeFocused();
       await expect(page).toHaveTitle(`${heading} · TripMind`);
+      if (state === "rateLimited")
+        await expect(
+          page.getByText(
+            locale === "vi"
+              ? "Hãy thử lại sau 30 giây."
+              : "Try again in 30 seconds.",
+          ),
+        ).toBeVisible();
       expect(urls.filter((url) => url.includes(joinToken))).toEqual([]);
       const stored = await page.evaluate(() =>
         sessionStorage.getItem("tripmind-pending-invitation"),

@@ -148,7 +148,7 @@ export const groupMessages = {
     fullCopy: "Một nhóm có tối đa 20 thành viên.",
     rateLimitedTitle: "Bạn đã thử quá nhiều lần",
     rateLimitedCopy: "Hãy thử lại sau {seconds} giây.",
-    rateLimitedGeneric: "Hãy thử lại sau ít phút.",
+    rateLimitedGeneric: "Vui lòng đợi trước khi thử lại.",
     joinErrorTitle: "Không tải được dữ liệu",
     joinErrorCopy:
       "TripMind chưa hoàn tất yêu cầu. Nội dung bạn nhập vẫn được giữ.",
@@ -298,7 +298,7 @@ export const groupMessages = {
     fullCopy: "A group can have at most 20 members.",
     rateLimitedTitle: "Too many attempts",
     rateLimitedCopy: "Try again in {seconds} seconds.",
-    rateLimitedGeneric: "Try again in a few minutes.",
+    rateLimitedGeneric: "Please wait before trying again.",
     joinErrorTitle: "Couldn't load the data",
     joinErrorCopy:
       "TripMind couldn't complete the request. What you entered is kept.",

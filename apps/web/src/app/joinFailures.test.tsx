@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "@/app/App";
 import { AppProviders } from "@/app/providers/AppProviders";
+import { useSession } from "@/app/providers/SessionContext";
 import {
   joinedGroup,
   joinToken,
@@ -17,11 +18,35 @@ import {
   serveSessionRestore,
 } from "../../tests/support/join";
 
+function SwitchAccount() {
+  const { applySignedIn } = useSession();
+  return (
+    <button
+      onClick={() =>
+        applySignedIn({
+          outcome: "signedIn",
+          accessToken: "other",
+          expiresIn: 3600,
+          account: {
+            id: "member-2",
+            role: "member",
+            displayName: "Bảo",
+            avatarUrl: null,
+          },
+        })
+      }
+    >
+      Switch account
+    </button>
+  );
+}
+
 function renderJoin(entry = `/join#${joinToken}`) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <AppProviders>
         <LocationProbe />
+        <SwitchAccount />
         <AppRoutes />
       </AppProviders>
     </MemoryRouter>,
@@ -40,7 +65,7 @@ const text = {
   ineligible: "Tài khoản này không dùng được nhóm",
   rateLimited: "Bạn đã thử quá nhiều lần",
   wait30: "Hãy thử lại sau 30 giây.",
-  waitGeneric: "Hãy thử lại sau ít phút.",
+  waitGeneric: "Vui lòng đợi trước khi thử lại.",
   errorTitle: "Không tải được dữ liệu",
   errorCopy: "TripMind chưa hoàn tất yêu cầu. Nội dung bạn nhập vẫn được giữ.",
   signedOut: "Đăng nhập để xem lời mời",
@@ -359,5 +384,63 @@ describe("service errors", () => {
     ).toBeVisible();
     expect(state.accepts).toHaveLength(2);
     expect(state.previews).toHaveLength(1);
+  });
+});
+
+describe("a join failure belongs to the account that attempted it", () => {
+  it("does not sign out again, or sign out a new session, after a 401 from the join", async () => {
+    serveSessionRestore("member");
+    let calls = 0;
+    serveInvitationJoin({
+      accept: () => problemResponse("unauthenticated", 401),
+      preview: () => {
+        calls++;
+        return HttpResponse.json(previewBody);
+      },
+    });
+    const user = userEvent.setup();
+    renderJoin();
+    await openPreview();
+    await user.click(screen.getByRole("button", { name: text.join }));
+    await screen.findByRole(
+      "heading",
+      { level: 1, name: text.signedOut },
+      slow,
+    );
+    sessionStorage.setItem(pendingKey, joinToken);
+    await user.click(screen.getByRole("button", { name: "Switch account" }));
+    await openPreview();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(
+      screen.getByRole("heading", { level: 1, name: text.prompt }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: text.join })).toBeEnabled();
+    expect(calls).toBeGreaterThan(1);
+  });
+
+  it("does not deny Groups to a different account after a 403 from the join", async () => {
+    serveSessionRestore("member");
+    serveInvitationJoin({
+      accept: () => problemResponse("access-denied", 403),
+    });
+    const user = userEvent.setup();
+    renderJoin();
+    await openPreview();
+    await user.click(screen.getByRole("button", { name: text.join }));
+    await screen.findByRole(
+      "heading",
+      { level: 1, name: text.ineligible },
+      slow,
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Nhóm" })).toBeNull(),
+    );
+    await user.click(screen.getByRole("button", { name: "Switch account" }));
+    expect(await screen.findByRole("link", { name: "Nhóm" })).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByRole("link", { name: "Nhóm" })).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { level: 1, name: text.ineligible }),
+    ).toBeNull();
   });
 });
