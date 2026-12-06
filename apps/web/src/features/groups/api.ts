@@ -91,20 +91,31 @@ export async function createGroup(client: HttpClient, name: string) {
   );
 }
 
-export async function renameGroup(
+async function updateGroup(
   client: HttpClient,
   groupId: string,
-  name: string,
+  body: { name: string } | { groupBudgetVnd: number },
 ) {
   return groupDetails.parse(
     await client.request<unknown>(`/groups/${encodeURIComponent(groupId)}`, {
       method: "PATCH",
       auth: true,
-      body: { name },
+      body,
     }),
   );
 }
 
+export const renameGroup = (
+  client: HttpClient,
+  groupId: string,
+  name: string,
+) => updateGroup(client, groupId, { name });
+
+export const setGroupBudget = (
+  client: HttpClient,
+  groupId: string,
+  groupBudgetVnd: number,
+) => updateGroup(client, groupId, { groupBudgetVnd });
 export async function getTripParticipants(
   client: HttpClient,
   groupId: string,

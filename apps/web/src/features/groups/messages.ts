@@ -66,6 +66,17 @@ export const groupMessages = {
     tripNoCap: "không có",
     tripLoading: "Đang tải người tham gia chuyến đi…",
     tripError: "Không tải được người tham gia chuyến đi.",
+    setBudget: "Đặt ngân sách",
+    changeBudget: "Đổi ngân sách",
+    budgetHint:
+      "Số tiền nguyên từ 1.000 đến 1.000.000.000 ₫. Ngân sách đã đặt có thể đổi nhưng không thể xóa.",
+    budgetSaved: "Đã lưu ngân sách nhóm {amount}.",
+    budgetOrganizerRequired:
+      "Chỉ người tổ chức mới có thể thay đổi ngân sách nhóm.",
+    amount: "Số tiền (₫)",
+    amountPreview: "= {amount}",
+    errAmount: "Nhập số tiền nguyên từ 1.000 đến 1.000.000.000 ₫.",
+    amountError: "Không thể lưu số tiền. Hãy thử lại.",
   },
   en: {
     title: "Your Groups",
@@ -132,6 +143,16 @@ export const groupMessages = {
     tripNoCap: "none",
     tripLoading: "Loading trip participants…",
     tripError: "Could not load trip participants.",
+    setBudget: "Set budget",
+    changeBudget: "Change budget",
+    budgetHint:
+      "A whole amount from ₫1,000 to ₫1,000,000,000. Once set, the budget can be changed but not removed.",
+    budgetSaved: "Saved the group budget of {amount}.",
+    budgetOrganizerRequired: "Only the organizer can change the group budget.",
+    amount: "Amount (₫)",
+    amountPreview: "= {amount}",
+    errAmount: "Enter a whole amount from ₫1,000 to ₫1,000,000,000.",
+    amountError: "Could not save the amount. Try again.",
   },
 } as const;
 

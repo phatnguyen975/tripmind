@@ -110,3 +110,80 @@ export function serveTripParticipants(body: unknown, status = 200) {
     ),
   );
 }
+
+/**
+ * A stateful stand-in for the Groups service: reads, budget updates, own-cap
+ * replacements and trip participants all observe the same limits.
+ */
+export function serveGroupService(
+  options: {
+    locale?: "vi" | "en";
+    isOrganizer?: boolean;
+    limits?: Limits;
+    othersCapVnd?: number | null;
+  } = {},
+) {
+  const state = {
+    limits: { ...(options.limits ?? noLimits) },
+    reads: 0,
+    patches: [] as unknown[],
+    puts: [] as unknown[],
+  };
+  const lowest = () => {
+    const caps = [state.limits.myCapVnd, options.othersCapVnd ?? null].filter(
+      (cap): cap is number => cap !== null,
+    );
+    return caps.length === 0 ? null : Math.min(...caps);
+  };
+  serveGroupPage(options);
+  server.use(
+    http.get(`${api}/groups/:id`, () => {
+      state.reads++;
+      return HttpResponse.json(
+        groupDetails({
+          isOrganizer: options.isOrganizer,
+          limits: state.limits,
+        }),
+      );
+    }),
+    http.patch(`${api}/groups/:id`, async ({ request }) => {
+      const body = (await request.json()) as { groupBudgetVnd?: number };
+      state.patches.push(body);
+      if (body.groupBudgetVnd !== undefined)
+        state.limits = { ...state.limits, groupBudgetVnd: body.groupBudgetVnd };
+      return HttpResponse.json(
+        groupDetails({
+          isOrganizer: options.isOrganizer,
+          limits: state.limits,
+        }),
+      );
+    }),
+    http.put(`${api}/groups/:id/my-cap`, async ({ request }) => {
+      const body = (await request.json()) as { personalCapVnd: number | null };
+      state.puts.push(body);
+      state.limits = {
+        ...state.limits,
+        myCapVnd: body.personalCapVnd,
+        effectiveCapVnd: null,
+      };
+      state.limits.effectiveCapVnd = lowest();
+      return HttpResponse.json({ limits: state.limits });
+    }),
+    http.get(`${api}/groups/:id/trip-participants`, () =>
+      HttpResponse.json(tripParticipants({ limits: state.limits })),
+    ),
+  );
+  return state;
+}
+
+export function problemBody(type: string, status: number, pointer?: string) {
+  return {
+    type: `urn:tripmind:problem:${type}`,
+    title: "Problem",
+    status,
+    detail: "Problem",
+    ...(pointer
+      ? { errors: [{ pointer, code: "invalid", message: "Invalid amount" }] }
+      : {}),
+  };
+}

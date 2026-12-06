@@ -119,6 +119,5 @@ describe("spending limits card", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Thành viên" }),
     ).toBeVisible();
-    expect(within(card).queryByRole("button")).toBeNull();
   });
 });

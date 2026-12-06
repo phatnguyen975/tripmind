@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useLocale } from "@/shared/i18n";
 import { Panel } from "@/shared/ui";
 import { formatVnd } from "./formatVnd";
@@ -10,7 +10,13 @@ export interface GroupLimits {
   effectiveCapVnd: number | null;
 }
 
-export function SpendingLimits({ limits }: { limits: GroupLimits }) {
+export function SpendingLimits({
+  limits,
+  budgetAction,
+}: {
+  limits: GroupLimits;
+  budgetAction?: ReactNode;
+}) {
   const { locale } = useLocale();
   const copy = groupMessages[locale];
   const headingId = useId();
@@ -29,6 +35,7 @@ export function SpendingLimits({ limits }: { limits: GroupLimits }) {
           <dd className="break-words text-lg font-bold">
             {amount(limits.groupBudgetVnd, copy.budgetNotSet)}
           </dd>
+          {budgetAction && <dd className="mt-2">{budgetAction}</dd>}
         </div>
         <div>
           <dt className="text-sm font-semibold text-[var(--muted)]">
