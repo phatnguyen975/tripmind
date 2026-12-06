@@ -8,6 +8,7 @@ import {
   getGroup,
   getTripParticipants,
   renameGroup,
+  replaceMyCap,
   setGroupBudget,
 } from "./api";
 import { AmountDialog } from "./AmountDialog";
@@ -26,6 +27,8 @@ type Notice =
   | { kind: "organizerRequired" }
   | { kind: "budgetSaved"; amount: number }
   | { kind: "budgetOrganizerRequired" }
+  | { kind: "capSaved"; amount: number }
+  | { kind: "capRemoved" }
   | { kind: "amountError" };
 
 export function GroupDetailsPage({
@@ -66,6 +69,13 @@ export function GroupDetailsPage({
         );
       case "budgetOrganizerRequired":
         return copy.budgetOrganizerRequired;
+      case "capSaved":
+        return copy.capSaved.replace(
+          "{amount}",
+          formatVnd(value.amount, locale),
+        );
+      case "capRemoved":
+        return copy.capRemoved;
       case "amountError":
         return copy.amountError;
     }
@@ -232,6 +242,45 @@ export function GroupDetailsPage({
             secondary={
               <SpendingLimits
                 limits={details.limits}
+                capAction={
+                  <AmountDialog
+                    title={
+                      details.limits.myCapVnd === null
+                        ? copy.setCap
+                        : copy.changeCap
+                    }
+                    hint={copy.capHint}
+                    initialAmount={details.limits.myCapVnd}
+                    remove={{
+                      label: copy.removeCap,
+                      onRemove: () => replaceMyCap(client, groupId, null),
+                    }}
+                    pointer="/personalCapVnd"
+                    isCurrent={isCurrent}
+                    onOpen={() => setNotice(null)}
+                    onAttempt={() => setNotice(null)}
+                    onSave={(amount) => replaceMyCap(client, groupId, amount)}
+                    onSuccess={({ limits }, amount) => {
+                      queryClient.setQueryData(
+                        detailKey,
+                        (current: typeof details | undefined) =>
+                          current && { ...current, limits },
+                      );
+                      void queryClient.invalidateQueries({ queryKey: tripKey });
+                      showNotice(
+                        amount === null
+                          ? { kind: "capRemoved" }
+                          : { kind: "capSaved", amount },
+                      );
+                    }}
+                    onDenied={() => denyGroups(id)}
+                    onExpired={() => signOutLocal("sessionExpired")}
+                    onNotFound={() => setForcedNotFound(true)}
+                    onBackgroundFailure={() =>
+                      showNotice({ kind: "amountError" })
+                    }
+                  />
+                }
                 budgetAction={
                   details.isOrganizer && (
                     <AmountDialog
@@ -254,7 +303,8 @@ export function GroupDetailsPage({
                         void queryClient.invalidateQueries({
                           queryKey: tripKey,
                         });
-                        showNotice({ kind: "budgetSaved", amount });
+                        if (amount !== null)
+                          showNotice({ kind: "budgetSaved", amount });
                       }}
                       onDenied={() => denyGroups(id)}
                       onExpired={() => signOutLocal("sessionExpired")}

@@ -20,6 +20,7 @@ const limits = z.strictObject({
   myCapVnd: vndAmount,
   effectiveCapVnd: vndAmount,
 });
+const myCapResult = z.strictObject({ limits });
 const groupDetails = groupSummary.extend({
   members: z
     .array(
@@ -125,6 +126,19 @@ export async function getTripParticipants(
     await client.request<unknown>(
       `/groups/${encodeURIComponent(groupId)}/trip-participants`,
       { auth: true, signal },
+    ),
+  );
+}
+
+export async function replaceMyCap(
+  client: HttpClient,
+  groupId: string,
+  personalCapVnd: number | null,
+) {
+  return myCapResult.parse(
+    await client.request<unknown>(
+      `/groups/${encodeURIComponent(groupId)}/my-cap`,
+      { method: "PUT", auth: true, body: { personalCapVnd } },
     ),
   );
 }

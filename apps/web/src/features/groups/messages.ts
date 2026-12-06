@@ -77,6 +77,13 @@ export const groupMessages = {
     amountPreview: "= {amount}",
     errAmount: "Nhập số tiền nguyên từ 1.000 đến 1.000.000.000 ₫.",
     amountError: "Không thể lưu số tiền. Hãy thử lại.",
+    setCap: "Đặt giới hạn",
+    changeCap: "Đổi giới hạn",
+    removeCap: "Xóa giới hạn của tôi",
+    capHint:
+      "Chỉ bạn thay đổi được giới hạn này. Người khác chỉ thấy giới hạn chung thấp nhất, không kèm tên bạn. Có thể cao hơn ngân sách nhóm.",
+    capSaved: "Đã lưu giới hạn cá nhân {amount}.",
+    capRemoved: "Đã xóa giới hạn cá nhân của bạn.",
   },
   en: {
     title: "Your Groups",
@@ -153,6 +160,13 @@ export const groupMessages = {
     amountPreview: "= {amount}",
     errAmount: "Enter a whole amount from ₫1,000 to ₫1,000,000,000.",
     amountError: "Could not save the amount. Try again.",
+    setCap: "Set cap",
+    changeCap: "Change cap",
+    removeCap: "Remove my cap",
+    capHint:
+      "Only you can change this cap. Others see only the group's lowest cap, without your name. It can be higher than the group budget.",
+    capSaved: "Saved your personal cap of {amount}.",
+    capRemoved: "Removed your personal cap.",
   },
 } as const;
 

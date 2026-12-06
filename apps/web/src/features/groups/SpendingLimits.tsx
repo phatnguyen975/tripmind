@@ -13,9 +13,11 @@ export interface GroupLimits {
 export function SpendingLimits({
   limits,
   budgetAction,
+  capAction,
 }: {
   limits: GroupLimits;
   budgetAction?: ReactNode;
+  capAction?: ReactNode;
 }) {
   const { locale } = useLocale();
   const copy = groupMessages[locale];
@@ -44,6 +46,7 @@ export function SpendingLimits({
           <dd className="break-words text-lg font-bold">
             {amount(limits.myCapVnd, copy.capNotSet)}
           </dd>
+          {capAction && <dd className="mt-2">{capAction}</dd>}
         </div>
         <div>
           <dt className="text-sm font-semibold text-[var(--muted)]">

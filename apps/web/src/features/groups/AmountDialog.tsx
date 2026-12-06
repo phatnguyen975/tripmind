@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Dialog } from "radix-ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ApiError } from "@/shared/api";
@@ -22,7 +22,10 @@ interface Props<T> {
   onOpen?: () => void;
   onAttempt?: () => void;
   onSave: (amount: number) => Promise<T>;
-  onSuccess: (value: T, amount: number) => void;
+  /** Receives null when the member removed the amount. */
+  onSuccess: (value: T, amount: number | null) => void;
+  /** Offers a remove action beside Save while an amount is set. */
+  remove?: { label: string; onRemove: () => Promise<T> };
   onDenied: () => void;
   onExpired: () => void;
   onNotFound: () => void;
@@ -50,8 +53,11 @@ export function AmountDialog<T>({
   onNotFound,
   onOrganizerRequired,
   onBackgroundFailure,
+  remove,
 }: Props<T>) {
   const { locale } = useLocale();
+  const [busy, setBusy] = useState(false);
+  const fieldId = useId();
   const copy = groupMessages[locale];
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -96,15 +102,16 @@ export function AmountDialog<T>({
       setFailed(false);
     }
   };
-  const submit = async ({ amount: text }: { amount: string }) => {
-    const amount = parseVndAmount(text);
-    if (amount === null || pendingRef.current) return;
+  const perform = async (amount: number | null) => {
+    if (pendingRef.current) return;
     pendingRef.current = true;
+    setBusy(true);
     onAttempt?.();
     const currentGeneration = generation.current;
     setFailed(false);
     try {
-      const result = await onSave(amount);
+      const result =
+        amount === null ? await remove!.onRemove() : await onSave(amount);
       if (!mountedRef.current || !isCurrent()) return;
       if (openRef.current && generation.current === currentGeneration)
         changeOpen(false);
@@ -141,7 +148,13 @@ export function AmountDialog<T>({
       }
     } finally {
       pendingRef.current = false;
+      if (mountedRef.current) setBusy(false);
     }
+  };
+  const submit = ({ amount: text }: { amount: string }) => {
+    const amount = parseVndAmount(text);
+    // Only the remove action may send null; a valid entry always parses.
+    if (amount !== null) return perform(amount);
   };
   return (
     <Dialog.Root open={open} onOpenChange={changeOpen}>
@@ -172,7 +185,7 @@ export function AmountDialog<T>({
             className="mt-5 space-y-4"
           >
             <FormField
-              id="group-amount"
+              id={fieldId}
               label={copy.amount}
               required
               hint={hint}
@@ -206,8 +219,17 @@ export function AmountDialog<T>({
               <Dialog.Close asChild>
                 <Button>{copy.cancel}</Button>
               </Dialog.Close>
-              <Button type="submit" variant="primary" disabled={isSubmitting}>
-                {isSubmitting ? copy.saving : copy.save}
+              {remove && initialAmount !== null && (
+                <Button disabled={busy} onClick={() => void perform(null)}>
+                  {remove.label}
+                </Button>
+              )}
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={isSubmitting || busy}
+              >
+                {isSubmitting || busy ? copy.saving : copy.save}
               </Button>
             </div>
           </form>
