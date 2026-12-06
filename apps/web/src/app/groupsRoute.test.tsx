@@ -1152,4 +1152,55 @@ describe("Groups route", () => {
     ).toHaveAttribute("href", "/signin");
     expect(requests).toBe(0);
   });
+  it("makes no groups read and shows no entry while the session is restoring", async () => {
+    localStorage.clear();
+    let requests = 0;
+    let release = () => {};
+    let markStarted = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", async () => {
+        markStarted();
+        await pending;
+        return HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        });
+      }),
+      http.get("http://127.0.0.1:8080/groups", () => {
+        requests++;
+        return HttpResponse.json({ items: [], nextCursor: null });
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/groups"]}>
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    await started;
+    expect(await screen.findByText("Đang tải nhóm…")).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByRole("link", { name: "Nhóm" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Đăng nhập" })).toBeNull();
+    expect(requests).toBe(0);
+    await act(async () => {
+      release();
+    });
+    expect(await screen.findByRole("link", { name: "Nhóm" })).toBeVisible();
+    await waitFor(() => expect(requests).toBe(1));
+  });
 });
