@@ -14,6 +14,12 @@ const groupPage = z.strictObject({
   items: z.array(groupSummary).max(50),
   nextCursor: z.string().min(1).max(512).nullable(),
 });
+const vndAmount = z.number().int().min(1000).max(1000000000).nullable();
+const limits = z.strictObject({
+  groupBudgetVnd: vndAmount,
+  myCapVnd: vndAmount,
+  effectiveCapVnd: vndAmount,
+});
 const groupDetails = groupSummary.extend({
   members: z
     .array(
@@ -26,11 +32,28 @@ const groupDetails = groupSummary.extend({
     )
     .min(1)
     .max(20),
-  limits: z.strictObject({
-    groupBudgetVnd: z.number().int().min(1000).max(1000000000).nullable(),
-    myCapVnd: z.number().int().min(1000).max(1000000000).nullable(),
-    effectiveCapVnd: z.number().int().min(1000).max(1000000000).nullable(),
-  }),
+  limits,
+});
+const tripParticipants = z.strictObject({
+  eligibleParticipants: z
+    .array(
+      z.strictObject({
+        memberId: z.uuid(),
+        displayName: z.string().min(1),
+        isOrganizer: z.boolean(),
+        selectedByDefault: z.literal(true),
+      }),
+    )
+    .max(20),
+  unavailableMembers: z
+    .array(
+      z.strictObject({
+        memberId: z.uuid(),
+        displayName: z.string().min(1),
+      }),
+    )
+    .max(20),
+  limits,
 });
 
 export async function listGroups(
@@ -79,5 +102,18 @@ export async function renameGroup(
       auth: true,
       body: { name },
     }),
+  );
+}
+
+export async function getTripParticipants(
+  client: HttpClient,
+  groupId: string,
+  signal: AbortSignal,
+) {
+  return tripParticipants.parse(
+    await client.request<unknown>(
+      `/groups/${encodeURIComponent(groupId)}/trip-participants`,
+      { auth: true, signal },
+    ),
   );
 }

@@ -4,8 +4,9 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel, StatusChip } from "@/shared/ui";
-import { getGroup, renameGroup } from "./api";
+import { getGroup, getTripParticipants, renameGroup } from "./api";
 import { GroupLayout } from "./GroupLayout";
+import { GroupTripCard, type TripCardState } from "./GroupTripCard";
 import { GroupNameDialog } from "./GroupNameDialog";
 import type { GroupsPageProps } from "./GroupsPage";
 import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
@@ -62,18 +63,35 @@ export function GroupDetailsPage({
     retry: false,
     gcTime: 0,
   });
-  const error = query.error;
-  const accessDenied =
-    error instanceof ApiError &&
-    error.status === 403 &&
-    error.problem.type === "urn:tripmind:problem:access-denied";
-  const unauthenticated = error instanceof ApiError && error.status === 401;
+  const tripQuery = useQuery({
+    queryKey: ["groups", id, "trip-participants", groupId],
+    queryFn: ({ signal }) => getTripParticipants(client, groupId, signal),
+    enabled: !!eligible,
+    retry: false,
+    gcTime: 0,
+  });
+  const errors = [query.error, tripQuery.error];
+  const accessDenied = errors.some(
+    (error) =>
+      error instanceof ApiError &&
+      error.status === 403 &&
+      error.problem.type === "urn:tripmind:problem:access-denied",
+  );
+  const unauthenticated = errors.some(
+    (error) => error instanceof ApiError && error.status === 401,
+  );
   const notFound =
-    forcedNotFound || (error instanceof ApiError && error.status === 404);
+    forcedNotFound ||
+    errors.some((error) => error instanceof ApiError && error.status === 404);
   const details =
     eligible && !accessDenied && !unauthenticated && !notFound
       ? query.data
       : undefined;
+  const tripState: TripCardState = tripQuery.data
+    ? { status: "ready", data: tripQuery.data }
+    : tripQuery.isError
+      ? { status: "error", retry: () => void tripQuery.refetch() }
+      : { status: "pending" };
   const title = details?.name ?? (notFound ? copy.notFound : copy.details);
   useEffect(() => {
     if (accessDenied && id && isCurrent()) denyGroups(id);
@@ -192,27 +210,30 @@ export function GroupDetailsPage({
           <GroupLayout
             secondary={<SpendingLimits limits={details.limits} />}
             main={
-              <Panel>
-                <h2 className="text-xl font-bold">{copy.membersHeading}</h2>
-                <ul className="mt-4 space-y-3">
-                  {details.members.map((member) => (
-                    <li
-                      key={member.memberId}
-                      className="flex flex-wrap items-center gap-2 break-words"
-                    >
-                      <span className="min-w-0 break-words">
-                        {member.displayName}
-                      </span>
-                      {member.isOrganizer && (
-                        <StatusChip label={copy.organizer} />
-                      )}
-                      {!member.availableForTrips && (
-                        <StatusChip label={copy.unavailable} tone="pending" />
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
+              <div className="space-y-6">
+                <GroupTripCard state={tripState} />
+                <Panel>
+                  <h2 className="text-xl font-bold">{copy.membersHeading}</h2>
+                  <ul className="mt-4 space-y-3">
+                    {details.members.map((member) => (
+                      <li
+                        key={member.memberId}
+                        className="flex flex-wrap items-center gap-2 break-words"
+                      >
+                        <span className="min-w-0 break-words">
+                          {member.displayName}
+                        </span>
+                        {member.isOrganizer && (
+                          <StatusChip label={copy.organizer} />
+                        )}
+                        {!member.availableForTrips && (
+                          <StatusChip label={copy.unavailable} tone="pending" />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              </div>
             }
           />
         </>

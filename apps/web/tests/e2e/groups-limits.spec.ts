@@ -9,6 +9,7 @@ import {
   groupId,
   mockGroupDetails,
   mockSignedInMember,
+  mockTripParticipants,
 } from "./support/groupMocks.js";
 
 const limits = {
@@ -27,6 +28,7 @@ for (const [locale, theme, region, members] of [
     await setPreferences(page, locale, theme);
     await mockSignedInMember(page);
     await mockGroupDetails(page, () => groupDetails(limits));
+    await mockTripParticipants(page);
     await page.goto(`/groups/${groupId}`);
     const card = page.getByRole("region", { name: region });
     const membersCard = page

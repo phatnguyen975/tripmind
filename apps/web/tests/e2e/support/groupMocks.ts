@@ -70,3 +70,37 @@ export async function mockGroupDetails(
     return route.fulfill({ json: details() });
   });
 }
+
+export function tripParticipants(
+  options: { unavailable?: boolean; limits?: Limits } = {},
+) {
+  return {
+    eligibleParticipants: members
+      .filter((member) => member.availableForTrips || !options.unavailable)
+      .map(({ memberId, displayName, isOrganizer }) => ({
+        memberId,
+        displayName,
+        isOrganizer,
+        selectedByDefault: true,
+      })),
+    unavailableMembers: options.unavailable
+      ? members
+          .filter((member) => !member.availableForTrips)
+          .map(({ memberId, displayName }) => ({ memberId, displayName }))
+      : [],
+    limits: options.limits ?? {
+      groupBudgetVnd: null,
+      myCapVnd: null,
+      effectiveCapVnd: null,
+    },
+  };
+}
+
+export async function mockTripParticipants(
+  page: Page,
+  body: () => unknown = () => tripParticipants(),
+) {
+  await page.route(`**/groups/${groupId}/trip-participants`, (route) =>
+    route.fulfill({ json: body() }),
+  );
+}

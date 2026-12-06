@@ -54,6 +54,18 @@ export const groupMessages = {
     effectiveNone: "Chưa ai đặt giới hạn",
     effectiveNote:
       "Giới hạn cá nhân thấp nhất trong các thành viên khả dụng, áp dụng cho mọi người tham gia. Không hiển thị ai đặt.",
+    tripTitle: "Chuyến đi nhóm",
+    tripIntro:
+      "Khi lập lịch trình nhóm, mọi thành viên khả dụng được chọn sẵn. Việc đổi người tham gia sẽ có khi lập lịch trình.",
+    selectedByDefault: "Được chọn sẵn",
+    unavailableTitle: "Không khả dụng cho chuyến đi",
+    unavailableChip: "Không khả dụng",
+    noneUnavailable: "Mọi thành viên đều khả dụng.",
+    tripLimits: "Áp dụng: ngân sách {budget} · giới hạn chung {cap}",
+    tripNoBudget: "chưa đặt",
+    tripNoCap: "không có",
+    tripLoading: "Đang tải người tham gia chuyến đi…",
+    tripError: "Không tải được người tham gia chuyến đi.",
   },
   en: {
     title: "Your Groups",
@@ -108,6 +120,18 @@ export const groupMessages = {
     effectiveNone: "No one has set a cap",
     effectiveNote:
       "The lowest personal cap among available members, applied to every participant. Who set it is not shown.",
+    tripTitle: "Group trip",
+    tripIntro:
+      "When planning a group trip, every available member starts selected. Changing participants comes with trip planning.",
+    selectedByDefault: "Selected by default",
+    unavailableTitle: "Unavailable for trips",
+    unavailableChip: "Unavailable",
+    noneUnavailable: "Every member is available.",
+    tripLimits: "Applies: budget {budget} · lowest cap {cap}",
+    tripNoBudget: "not set",
+    tripNoCap: "none",
+    tripLoading: "Loading trip participants…",
+    tripError: "Could not load trip participants.",
   },
 } as const;
 
