@@ -85,19 +85,23 @@ describe("approved photos (T05.3-A)", () => {
     renderDetails("p002");
     const { figures } = await photos();
 
-    expect(figures).toHaveLength(2);
-    const images = figures.map((figure) =>
-      within(figure).getByRole("img", { name: PLACE_NAME }),
-    );
-    expect(images.map((image) => image.getAttribute("src"))).toEqual([
-      first.url,
-      second.url,
-    ]);
-    for (const image of images) {
-      expect(image).toHaveAttribute("width", "400");
-      expect(image).toHaveAttribute("height", "300");
-      expect(image.className).toContain("aspect-[4/3]");
-    }
+    expect(figures).toHaveLength(1);
+    const firstImage = within(figures[0]).getByRole("img", {
+      name: PLACE_NAME,
+    });
+    expect(firstImage.getAttribute("src")).toEqual(first.url);
+    expect(firstImage).toHaveAttribute("width", "400");
+    expect(firstImage).toHaveAttribute("height", "300");
+    expect(firstImage.className).toContain("aspect-[4/3]");
+    screen.getByRole("button", { name: "Photos 2/2" }).click();
+    const nextFigures = (await photos()).figures;
+    const secondImage = within(nextFigures[0]).getByRole("img", {
+      name: PLACE_NAME,
+    });
+    expect(secondImage.getAttribute("src")).toEqual(second.url);
+    expect(secondImage).toHaveAttribute("width", "400");
+    expect(secondImage).toHaveAttribute("height", "300");
+    expect(secondImage.className).toContain("aspect-[4/3]");
   });
 
   it("shows each author, a linked license and a source page link", async () => {
@@ -106,7 +110,7 @@ describe("approved photos (T05.3-A)", () => {
     renderDetails("p002");
     const { figures } = await photos();
 
-    const [one, two] = figures;
+    const [one] = figures;
     expect(within(one).getByText(/Photo by Author One/)).toBeVisible();
     expect(
       within(one).getByRole("link", { name: "CC BY-SA 4.0" }),
@@ -117,6 +121,8 @@ describe("approved photos (T05.3-A)", () => {
     expect(
       within(one).getByRole("link", { name: "Source page" }),
     ).toHaveAttribute("href", "https://commons.example.org/wiki/File:One.jpg");
+    screen.getByRole("button", { name: "Photos 2/2" }).click();
+    const two = (await photos()).figures[0];
     expect(within(two).getByText(/Photo by Author Two/)).toBeVisible();
     expect(within(two).getByText("Public domain")).toBeVisible();
     expect(
@@ -153,13 +159,15 @@ describe("image failure (T05.3-C)", () => {
     const { gallery, figures } = await photos();
     fireEvent.error(within(figures[0]).getByRole("img"));
 
-    const [one, two] = within(gallery).getAllByRole("figure");
+    const [one] = within(gallery).getAllByRole("figure");
     const replaced = one.querySelector("img");
     expect(replaced).toHaveAttribute("src", DEFAULT_PLACE_IMAGE_URL);
     expect(replaced).toHaveAttribute("alt", "");
     expect(within(one).getByText("No approved photo yet")).toBeVisible();
     expect(within(one).queryByText(/Author One/)).toBeNull();
     expect(within(one).queryByRole("link")).toBeNull();
+    screen.getByRole("button", { name: "Photos 2/2" }).click();
+    const two = (await photos()).figures[0];
     expect(within(two).getByRole("img", { name: PLACE_NAME })).toHaveAttribute(
       "src",
       second.url,
