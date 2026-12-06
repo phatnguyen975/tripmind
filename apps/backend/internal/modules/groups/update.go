@@ -3,6 +3,7 @@ package groups
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 // ErrOrganizerRequired reports a member of the group who is not its organizer
@@ -21,6 +22,15 @@ type GroupChange interface {
 	// SetMyCap stores, or with nil clears, the requester's own personal cap.
 	// The owner is always the requester; no caller can name another member.
 	SetMyCap(ctx context.Context, vnd *int64) error
+	// IssueInvitation revokes the group's open link, including one that has
+	// expired, and stores the new link created by the requester.
+	IssueInvitation(ctx context.Context, invitation NewInvitation) error
+	// RevokeInvitation revokes the group's open link, including one that has
+	// expired. It changes nothing when no link is open.
+	RevokeInvitation(ctx context.Context, at time.Time) error
+	// InvitationExpiry reports the expiry of the group's open link and whether
+	// that link is still live at the given instant.
+	InvitationExpiry(ctx context.Context, at time.Time) (expiresAt time.Time, live bool, err error)
 	// Group reads the group as the requester sees it, including this change.
 	Group(ctx context.Context) (Group, error)
 }

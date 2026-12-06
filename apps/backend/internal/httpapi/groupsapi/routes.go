@@ -39,14 +39,33 @@ type MyCapReplacer interface {
 	Replace(ctx context.Context, actor groups.Actor, groupID string, capVnd *int64) (groups.Limits, error)
 }
 
+// InvitationIssuer issues the group's invitation link on behalf of its
+// organizer. expiresInDays nil asks for the default expiry.
+type InvitationIssuer interface {
+	Issue(ctx context.Context, actor groups.Actor, groupID string, expiresInDays *int) (groups.IssuedInvitation, error)
+}
+
+// InvitationStatusReader reports the group's link status to its organizer.
+type InvitationStatusReader interface {
+	Status(ctx context.Context, actor groups.Actor, groupID string) (groups.InvitationStatus, error)
+}
+
+// InvitationRevoker revokes the group's link on behalf of its organizer.
+type InvitationRevoker interface {
+	Revoke(ctx context.Context, actor groups.Actor, groupID string) error
+}
+
 // Services supplies the group operations exposed by this package.
 type Services struct {
-	Authorization accounts.Authorization
-	Create        GroupCreator
-	View          GroupViewer
-	List          GroupLister
-	Update        GroupUpdater
-	MyCap         MyCapReplacer
+	Authorization    accounts.Authorization
+	Create           GroupCreator
+	View             GroupViewer
+	List             GroupLister
+	Update           GroupUpdater
+	MyCap            MyCapReplacer
+	IssueInvitation  InvitationIssuer
+	InvitationStatus InvitationStatusReader
+	RevokeInvitation InvitationRevoker
 }
 
 // RegisterRoutes composes every group endpoint on the shared router.
@@ -56,6 +75,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	registerGetGroup(router, services.Authorization, services.View)
 	registerUpdateGroup(router, services.Authorization, services.Update)
 	registerReplaceMyCap(router, services.Authorization, services.MyCap)
+	registerIssueInvitation(router, services.Authorization, services.IssueInvitation)
+	registerInvitationStatus(router, services.Authorization, services.InvitationStatus)
+	registerRevokeInvitation(router, services.Authorization, services.RevokeInvitation)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the

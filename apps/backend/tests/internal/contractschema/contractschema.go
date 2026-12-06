@@ -73,32 +73,50 @@ func (c *Contracts) ResponseOf(t *testing.T, pathItem, method, status string) Re
 		file = path.Join(path.Dir(file), ref)
 		response, pointer = c.read(t, file), ""
 	}
+	out := Response{Status: status, CacheControl: c.cacheControl(t, file, response)}
 	content, _ := response["content"].(map[string]any)
+	if len(content) == 0 {
+		// A response without a body, such as a 204, documents no media type.
+		return out
+	}
 	if len(content) != 1 {
 		t.Fatalf("%s %s documents %d media types, want one", pathItem, status, len(content))
 	}
 	for mediaType, value := range content {
 		schema, _ := value.(map[string]any)["schema"].(map[string]any)
-		out := Response{Status: status, MediaType: mediaType}
+		out.MediaType = mediaType
 		out.schemaURL = c.url(file) + "#" + pointer + "/content/" + escapePointer(mediaType) + "/schema"
 		if ref, ok := schema["$ref"].(string); ok {
 			out.schemaURL = c.url(path.Join(path.Dir(file), ref))
 		}
-		headers, _ := response["headers"].(map[string]any)
-		header, _ := headers["Cache-Control"].(map[string]any)
-		if ref, ok := header["$ref"].(string); ok {
-			header = c.read(t, path.Join(path.Dir(file), ref))
-		}
-		schemaOfHeader, _ := header["schema"].(map[string]any)
-		out.CacheControl, _ = schemaOfHeader["const"].(string)
-		return out
 	}
-	return Response{}
+	return out
+}
+
+// cacheControl reads the constant the response documents for its
+// Cache-Control header, following a reference to a shared header file.
+func (c *Contracts) cacheControl(t *testing.T, file string, response map[string]any) string {
+	t.Helper()
+	headers, _ := response["headers"].(map[string]any)
+	header, _ := headers["Cache-Control"].(map[string]any)
+	if ref, ok := header["$ref"].(string); ok {
+		header = c.read(t, path.Join(path.Dir(file), ref))
+	}
+	schemaOfHeader, _ := header["schema"].(map[string]any)
+	value, _ := schemaOfHeader["const"].(string)
+	return value
 }
 
 // Validate checks a response body against the documented schema.
 func (c *Contracts) Validate(t *testing.T, response Response, body []byte) error {
 	t.Helper()
+	if response.schemaURL == "" {
+		// A response without a body documents no schema; the body must be empty.
+		if len(body) != 0 {
+			return fmt.Errorf("the response documents no body, got %d bytes", len(body))
+		}
+		return nil
+	}
 	schema, err := c.compiler.Compile(response.schemaURL)
 	if err != nil {
 		t.Fatalf("compile %s: %v", response.schemaURL, err)

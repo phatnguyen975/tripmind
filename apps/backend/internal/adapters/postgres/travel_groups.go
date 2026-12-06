@@ -2,8 +2,10 @@ package postgres
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -243,6 +245,60 @@ func (l lockedGroup) SetMyCap(ctx context.Context, vnd *int64) error {
 	return l.queries.UpdateMemberCap(ctx, groupsql.UpdateMemberCapParams{GroupID: l.group, AccountID: l.requester, PersonalCapVnd: vnd})
 }
 
+// IssueInvitation revokes the group's open link and inserts the new one in the
+// caller's transaction, under the group-row lock, so the group is left with
+// exactly one open link: the last one issued. The creator is the requester.
+func (l lockedGroup) IssueInvitation(ctx context.Context, invitation groups.NewInvitation) error {
+	issuedAt := pgtype.Timestamptz{Time: invitation.IssuedAt, Valid: true}
+	if err := l.queries.RevokeOpenInvitation(ctx, groupsql.RevokeOpenInvitationParams{GroupID: l.group, RevokedAt: issuedAt}); err != nil {
+		return err
+	}
+	return l.queries.InsertInvitation(ctx, groupsql.InsertInvitationParams{
+		GroupID: l.group, CreatedBy: l.requester, TokenDigest: invitation.TokenDigest[:],
+		CreatedAt: issuedAt, ExpiresAt: pgtype.Timestamptz{Time: invitation.ExpiresAt, Valid: true},
+	})
+}
+
+// RevokeInvitation revokes the group's open link, expired or not, in the
+// caller's transaction. With no open link it changes nothing.
+func (l lockedGroup) RevokeInvitation(ctx context.Context, at time.Time) error {
+	return l.queries.RevokeOpenInvitation(ctx, groupsql.RevokeOpenInvitationParams{
+		GroupID: l.group, RevokedAt: pgtype.Timestamptz{Time: at, Valid: true},
+	})
+}
+
+// InvitationExpiry reads the open link's expiry and whether it is still usable
+// at the given instant. A link that expired or was revoked is not live.
+func (l lockedGroup) InvitationExpiry(ctx context.Context, at time.Time) (time.Time, bool, error) {
+	expiresAt, err := l.queries.GetLiveInvitationExpiry(ctx, groupsql.GetLiveInvitationExpiryParams{
+		GroupID: l.group, ExpiresAt: pgtype.Timestamptz{Time: at, Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	return expiresAt.Time.UTC(), true, nil
+}
+
 func (l lockedGroup) Group(ctx context.Context) (groups.Group, error) {
 	return readGroup(ctx, l.queries, l.group, l.requester)
+}
+
+// UsableInvitationGroup resolves a token digest to the group of its link. It
+// reads one statement, so the link and the organizer's account come from one
+// snapshot, and every miss is groups.ErrInvitationUnusable: nothing tells an
+// unknown digest from a replaced, revoked, expired or suspended link.
+func (s TravelGroups) UsableInvitationGroup(ctx context.Context, digest [sha256.Size]byte, at time.Time) (string, error) {
+	group, err := groupsql.New(s.Pool).GetUsableInvitationGroup(ctx, groupsql.GetUsableInvitationGroupParams{
+		TokenDigest: digest[:], ExpiresAt: pgtype.Timestamptz{Time: at, Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", groups.ErrInvitationUnusable
+	}
+	if err != nil {
+		return "", fmt.Errorf("resolve invitation: %w", err)
+	}
+	return group.String(), nil
 }

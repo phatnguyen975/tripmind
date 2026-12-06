@@ -43,6 +43,10 @@ type groupsServer struct {
 	router    *gin.Engine
 	tokens    accounts.AccessTokens
 	contracts *contractschema.Contracts
+	// clock is the controlled time of invitation issue and revocation.
+	clock *testClock
+	// logs collects the slog default handler and the Gin access log.
+	logs *logCapture
 }
 
 func newGroupsServer(t *testing.T) *groupsServer {
@@ -58,16 +62,20 @@ func newGroupsServer(t *testing.T) *groupsServer {
 	}
 	t.Cleanup(pool.Close)
 	tokens := accounts.NewAccessTokens(bytes.Repeat([]byte{0x6b}, 32))
+	clock, logs := newTestClock(), captureLogs(t)
 	router := httpapi.NewRouter("")
 	groupsapi.RegisterRoutes(router, groupsapi.Services{
-		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: pool}},
-		Create:        groups.GroupCreation{Store: postgres.TravelGroups{Pool: pool}},
-		View:          groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
-		List:          groups.GroupList{Store: postgres.TravelGroups{Pool: pool}},
-		Update:        groups.GroupUpdate{Store: postgres.TravelGroups{Pool: pool}},
-		MyCap:         groups.GroupMyCap{Store: postgres.TravelGroups{Pool: pool}},
+		Authorization:    accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: pool}},
+		Create:           groups.GroupCreation{Store: postgres.TravelGroups{Pool: pool}},
+		View:             groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
+		List:             groups.GroupList{Store: postgres.TravelGroups{Pool: pool}},
+		Update:           groups.GroupUpdate{Store: postgres.TravelGroups{Pool: pool}},
+		MyCap:            groups.GroupMyCap{Store: postgres.TravelGroups{Pool: pool}},
+		IssueInvitation:  groups.InvitationIssue{Store: postgres.TravelGroups{Pool: pool}, Now: clock.Now},
+		InvitationStatus: groups.InvitationStatusRead{Store: postgres.TravelGroups{Pool: pool}, Now: clock.Now},
+		RevokeInvitation: groups.InvitationRevoke{Store: postgres.TravelGroups{Pool: pool}, Now: clock.Now},
 	})
-	server := &groupsServer{ctx: ctx, db: db, pool: pool, router: router, tokens: tokens, contracts: contractschema.New(t)}
+	server := &groupsServer{ctx: ctx, db: db, pool: pool, router: router, tokens: tokens, contracts: contractschema.New(t), clock: clock, logs: logs}
 	mustExec(t, ctx, db, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at) VALUES
 		($1, 'creator@example.test', 'Linh', 'member', 'active', 'hash', now()),
 		($2, 'suspended@example.test', 'Suspended', 'member', 'suspended', 'hash', now()),
