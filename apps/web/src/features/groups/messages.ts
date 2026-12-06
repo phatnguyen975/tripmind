@@ -1,6 +1,8 @@
 export const groupMessages = {
   vi: {
     title: "Nhóm của bạn",
+    intro:
+      "Lập nhóm du lịch, mời bạn đồng hành và đặt giới hạn chi tiêu cho chuyến đi chung.",
     nav: "Nhóm",
     signIn: "Đăng nhập",
     signedOut: "Đăng nhập để xem nhóm của bạn.",
@@ -8,6 +10,8 @@ export const groupMessages = {
     discover: "Khám phá",
     loading: "Đang tải nhóm…",
     empty: "Bạn chưa có nhóm nào.",
+    emptyHelp:
+      "Tạo nhóm để mời bạn bè, hoặc mở link mời mà người tổ chức gửi cho bạn.",
     error: "Không tải được nhóm.",
     retry: "Thử lại",
     organizer: "Người tổ chức",
@@ -41,6 +45,8 @@ export const groupMessages = {
   },
   en: {
     title: "Your Groups",
+    intro:
+      "Create travel groups, invite companions and set spending limits for shared trips.",
     nav: "Groups",
     signIn: "Sign in",
     signedOut: "Sign in to see your groups.",
@@ -48,6 +54,8 @@ export const groupMessages = {
     discover: "Discover",
     loading: "Loading groups…",
     empty: "You don't have any groups yet.",
+    emptyHelp:
+      "Create a group to invite friends, or open an invitation link an organizer sent you.",
     error: "Could not load groups.",
     retry: "Try again",
     organizer: "Organizer",

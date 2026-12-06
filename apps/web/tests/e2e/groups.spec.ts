@@ -218,6 +218,17 @@ test("announces and focuses newly loaded groups", async ({ page }) => {
   await expect(
     page.getByText("Đã hiển thị tất cả nhóm của bạn."),
   ).toBeVisible();
+  const language = page.getByRole("combobox", {
+    name: "Ngôn ngữ · Tiếng Việt",
+  });
+  await language.click();
+  await page.getByRole("option", { name: "English" }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Language · English" }),
+  ).toBeFocused();
+  await expect(page.locator('[aria-live="polite"]')).toHaveText(
+    "Đã tải thêm 1 nhóm.",
+  );
 });
 
 test("a member opens their groups from the header with a keyboard", async ({

@@ -36,7 +36,7 @@ export function GroupsPage({
   const loadingAccount = useRef<string | null>(null);
   const [announcement, setAnnouncement] = useState<{
     accountId: string;
-    count: number;
+    message: string;
   } | null>(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -97,7 +97,10 @@ export function GroupsPage({
       return;
     }
     const count = result.data?.pages[pages.length]?.items.length ?? 0;
-    setAnnouncement({ accountId: id, count });
+    setAnnouncement({
+      accountId: id,
+      message: copy.loaded.replace("{count}", String(count)),
+    });
   };
   useEffect(() => {
     if (accessDenied && id) denyGroups(id);
@@ -117,10 +120,9 @@ export function GroupsPage({
       <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">
         {copy.title}
       </h1>
+      {eligible && !accessDenied && !unauthenticated && <p>{copy.intro}</p>}
       <div className="sr-only" aria-live="polite">
-        {announcement?.accountId === id
-          ? copy.loaded.replace("{count}", String(announcement.count))
-          : ""}
+        {announcement?.accountId === id ? announcement.message : ""}
       </div>
       {eligible && !accessDenied && !unauthenticated && (
         <GroupNameDialog
@@ -178,13 +180,16 @@ export function GroupsPage({
         !accessDenied &&
         query.data &&
         (items.length === 0 && !query.hasNextPage ? (
-          <Panel>{copy.empty}</Panel>
+          <Panel>
+            <p className="font-semibold">{copy.empty}</p>
+            <p>{copy.emptyHelp}</p>
+          </Panel>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[75rem]:grid-cols-3">
             {items.map((group) => (
               <li
                 key={group.groupId}
-                className="relative rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-5 hover:bg-[var(--soft)]"
+                className="relative min-w-0 rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-5 hover:bg-[var(--soft)]"
               >
                 <Link
                   ref={(node) => {
