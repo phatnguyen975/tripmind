@@ -1,0 +1,111 @@
+parameters:
+  - name: placeId
+    in: path
+    required: true
+    description: Stable place identifier.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 64
+    example: p900
+put:
+  operationId: rateMyPlace
+  tags:
+    - Place Activity
+  summary: Rate a place the signed-in member has checked in at
+  description: |-
+    ### Access
+
+    Requires an active member account. The rating belongs to the requester and is private: it never appears to other users, in discovery or as an aggregate.
+
+    ### Effect
+
+    Sets or replaces the requester's current rating of the place. Rating again replaces the stars and the rating time. A rating cannot be removed. Repeating the same request leaves the same stars and moves the rating time. When requests race, the last one applied becomes the current rating.
+
+    ### Checks
+
+    Checks run in this order, and the first failure decides the response: access, an active release (`503`), the place in the active release (`404`), valid stars (`422`), then at least one check-in by the requester at this place (`409 check-in-required`). A rejected request leaves any existing rating unchanged.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: The requester's rating.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - stars
+          properties:
+            stars:
+              type: integer
+              minimum: 1
+              maximum: 5
+              description: Whole stars from 1 to 5.
+              examples:
+                - 4
+        example:
+          stars: 4
+  responses:
+    "200":
+      description: Rating saved. Returns the requester's current rating.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/places/my-rating.yaml
+          example:
+            stars: 4
+            ratedAt: "2026-12-08T05:30:00Z"
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/places/member-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/places/member-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/places/activity-place-not-found.yaml
+    "409":
+      description: The requester has not checked in at this place, so they cannot rate it yet. No rating is saved.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:check-in-required
+            title: Check in before rating
+            status: 409
+            detail: Check in at this place before you rate it.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The rating could not be accepted
+
+        `invalid-input` lists each field error: a missing `stars`, a value that is not a whole number from 1 to 5, or an unknown field. The existing rating is unchanged.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Invalid request fields
+            status: 422
+            detail: Correct the listed fields and try again.
+            errors:
+              - pointer: /stars
+                code: invalid
+                message: Choose a whole number of stars from 1 to 5.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/places/activity-unavailable.yaml

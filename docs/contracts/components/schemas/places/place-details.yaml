@@ -44,34 +44,7 @@ allOf:
         examples:
           - Bảo tàng mỹ thuật mẫu dùng cho ví dụ hợp đồng.
       location:
-        type: object
-        additionalProperties: false
-        description: WGS 84 map location.
-        required:
-          - latitude
-          - longitude
-          - precision
-        properties:
-          latitude:
-            type: number
-            minimum: -90
-            maximum: 90
-            examples:
-              - 10.7700
-          longitude:
-            type: number
-            minimum: -180
-            maximum: 180
-            examples:
-              - 106.7000
-          precision:
-            type: string
-            enum:
-              - poi
-              - street
-            description: "`poi` marks the place itself. `street` is an approximate street location; display it as approximate."
-            examples:
-              - poi
+        $ref: ./place-location.yaml
       weeklyHours:
         type: object
         additionalProperties: false

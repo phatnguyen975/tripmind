@@ -1,0 +1,45 @@
+type: object
+additionalProperties: false
+description: Result of a check-in request.
+required:
+  - checkIn
+  - newVisit
+  - visitCount
+properties:
+  checkIn:
+    type: object
+    additionalProperties: false
+    description: The requester's check-in at this place for the current Ho Chi Minh City day.
+    required:
+      - checkedInAt
+      - localDate
+    properties:
+      checkedInAt:
+        type: string
+        format: date-time
+        description: Server time when the visit was recorded, in UTC.
+        examples:
+          - "2026-12-08T02:00:00Z"
+      localDate:
+        type: string
+        format: date
+        description: Calendar date of the visit in Ho Chi Minh City time.
+        examples:
+          - "2026-12-08"
+  newVisit:
+    type: boolean
+    description: True when this request recorded a new visit; false when it returned the existing check-in for the day.
+    examples:
+      - true
+  visitCount:
+    type: integer
+    minimum: 1
+    description: Number of the requester's check-ins at this place after this request.
+    examples:
+      - 1
+examples:
+  - checkIn:
+      checkedInAt: "2026-12-08T02:00:00Z"
+      localDate: "2026-12-08"
+    newVisit: true
+    visitCount: 1

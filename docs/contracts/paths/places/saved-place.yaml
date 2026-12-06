@@ -1,0 +1,85 @@
+parameters:
+  - name: placeId
+    in: path
+    required: true
+    description: Stable place identifier.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 64
+    example: p900
+put:
+  operationId: saveMyPlace
+  tags:
+    - Place Activity
+  summary: Save a place to the signed-in member's want-to-go list
+  description: |-
+    ### Access
+
+    Requires an active member account. The backend derives the list owner from the current session.
+
+    ### Effect
+
+    Adds the place to the requester's want-to-go list. Saving a place that is already saved changes nothing and keeps its original saved time. Checking in or rating never adds or removes a saved place. Repeating the request has the same effect, including under concurrent requests. The request has no body.
+
+    ### Checks
+
+    Access is checked first, then that a release is active, then that the place is in the active release.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The place was already saved. Returns the existing entry.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/places/saved-place.yaml
+    "201":
+      description: The place was added to the want-to-go list.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/places/saved-place.yaml
+    "401":
+      $ref: ../../components/responses/places/member-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/places/member-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/places/activity-place-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/places/activity-unavailable.yaml
+delete:
+  operationId: removeMySavedPlace
+  tags:
+    - Place Activity
+  summary: Remove a place from the signed-in member's want-to-go list
+  description: |-
+    ### Access
+
+    Requires an active member account.
+
+    ### Effect
+
+    Removes the place from the requester's want-to-go list. Removing a place that is not saved, including an unknown or retired place, changes nothing and also returns `204`. Removal works while no release is active. Check-ins and ratings are unaffected. Repeating the request has the same effect.
+  security:
+    - accessToken: []
+  responses:
+    "204":
+      description: The place is not in the requester's want-to-go list.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+    "401":
+      $ref: ../../components/responses/places/member-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/places/member-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

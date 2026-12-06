@@ -1,0 +1,4 @@
+type: boolean
+description: True when the place is in the active release and accepts new saves, check-ins and ratings. False for a place outside the active release, or for every place while no release is active; the entry then shows the place's latest published facts.
+examples:
+  - true

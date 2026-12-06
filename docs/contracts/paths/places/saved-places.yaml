@@ -1,0 +1,108 @@
+get:
+  operationId: listMySavedPlaces
+  tags:
+    - Place Activity
+  summary: List the signed-in member's want-to-go list
+  description: |-
+    ### Access
+
+    Requires an active member account. The list contains only the requester's own saved places.
+
+    ### Order and pages
+
+    Places are ordered by saved time, most recent first, then by place ID. Follow `nextCursor` to read the next page, sending it unchanged; `limit` may change. A place saved or removed after the first page may not be reflected until the list is read again from the start. `nextCursor` is null on the last page.
+
+    ### Retired places
+
+    A saved place outside the active release stays in the list with its latest published facts and `available: false`. The list is still served while no release is active.
+  security:
+    - accessToken: []
+  parameters:
+    - name: limit
+      in: query
+      description: Page size. Values outside the range are rejected.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    - name: cursor
+      in: query
+      description: Opaque `nextCursor` from the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+  responses:
+    "200":
+      description: One page of the requester's saved places. An empty `items` list is a valid result.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Saved places on this page.
+                examples:
+                  - - id: p900
+                      nameVi: Bảo tàng Mỹ thuật Mẫu
+                      nameEn: Sample Fine Arts Museum
+                      type:
+                        code: museum
+                        labelVi: Bảo tàng
+                      district: Quận 1
+                      primaryImage: null
+                      savedAt: "2026-12-08T03:00:00Z"
+                      available: true
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/places/saved-place.yaml
+              nextCursor:
+                description: Cursor for the next page, or null on the last page.
+                examples:
+                  - eyJ0IjoiMjAyNi0xMi0wOFQwNDowMDowMFoifQ
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+          example:
+            items:
+              - id: p900
+                nameVi: Bảo tàng Mỹ thuật Mẫu
+                nameEn: Sample Fine Arts Museum
+                type:
+                  code: museum
+                  labelVi: Bảo tàng
+                district: Quận 1
+                primaryImage: null
+                savedAt: "2026-12-08T03:00:00Z"
+                available: true
+              - id: p901
+                nameVi: Quán Ăn Mẫu
+                nameEn: null
+                type:
+                  code: street_food
+                  labelVi: Ăn vặt đường phố
+                district: Quận 3
+                primaryImage: null
+                savedAt: "2026-12-01T01:00:00Z"
+                available: false
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/places/invalid-activity-list-query.yaml
+    "401":
+      $ref: ../../components/responses/places/member-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/places/member-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
