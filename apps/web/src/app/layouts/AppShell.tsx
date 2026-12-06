@@ -92,7 +92,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
               aria-label={t("common.brand")}
               className="inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] text-[var(--text)] no-underline"
             >
-              <span className="block w-8 overflow-hidden min-[1200px]:w-[155px]">
+              <span className="block w-8 overflow-hidden min-[30rem]:w-[155px]">
                 <BrandWordmark />
               </span>
             </Link>
@@ -101,7 +101,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
               <NavLink
                 to="/places"
                 className={({ isActive }) =>
-                  `inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] px-3 text-sm font-semibold no-underline hover:bg-[var(--soft)] ${
+                  `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1.5 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-3 ${
                     isActive
                       ? "text-[var(--route)] underline decoration-2 underline-offset-8"
                       : "text-[var(--text)]"
@@ -116,7 +116,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   <NavLink
                     to="/groups"
                     className={({ isActive }) =>
-                      `inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] px-3 text-sm font-semibold no-underline hover:bg-[var(--soft)] ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1.5 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
                     }
                   >
                     {groupMessages[locale].nav}
@@ -127,7 +127,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
 
           <nav
             aria-label={t("common.preferences")}
-            className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+            className="flex flex-wrap items-center gap-0 sm:gap-2"
           >
             <Select<SupportedLocale>
               ariaLabel={`${t("common.language")} · ${localeOptions.find((option) => option.value === locale)?.label}`}

@@ -395,14 +395,19 @@ test("a member opens their groups from the header with a keyboard", async ({
     page.getByRole("combobox", { name: /Giao diện ·/ }),
   ).toBeVisible();
   await expectNoSeriousViolations(page);
-  for (const width of [320, 390, 480, 1280]) {
+  for (const width of [320, 390, 480, 768, 1199, 1280]) {
     await page.setViewportSize({ width, height: 800 });
+    const brandWidth = await page
+      .getByRole("link", { name: "TripMind" })
+      .locator("span")
+      .evaluate((element) => element.getBoundingClientRect().width);
+    expect(brandWidth).toBe(width < 480 ? 32 : 155);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    if (width >= 390) {
+    if ([390, 480, 1280].includes(width)) {
       const linkBox = await groups.boundingBox();
       const preferenceBox = await page
         .getByRole("combobox", { name: "Ngôn ngữ · Tiếng Việt" })
@@ -456,4 +461,26 @@ test("shows the English route and current preferences", async ({ page }) => {
     page.getByRole("combobox", { name: "Language · English" }),
   ).toBeVisible();
   await expect(page.getByRole("combobox", { name: /Theme ·/ })).toBeVisible();
+  for (const width of [390, 480, 768, 1199, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const brandWidth = await page
+      .getByRole("link", { name: "TripMind" })
+      .locator("span")
+      .evaluate((element) => element.getBoundingClientRect().width);
+    expect(brandWidth).toBe(width < 480 ? 32 : 155);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    if ([390, 480, 1280].includes(width)) {
+      const linkBox = await page
+        .getByRole("link", { name: "Groups", exact: true })
+        .boundingBox();
+      const preferenceBox = await page
+        .getByRole("combobox", { name: "Language · English" })
+        .boundingBox();
+      expect(linkBox?.y).toBe(preferenceBox?.y);
+    }
+  }
 });
