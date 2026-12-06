@@ -205,3 +205,68 @@ export async function fillSignIn(
   await page.locator("#signin-password").fill(account.password);
   await page.getByRole("button", { name: /Sign in|Đăng nhập/i }).click();
 }
+
+/** Sends a Travel Groups request over HTTP with a member's access token. */
+export async function groupsApi<T = unknown>(
+  token: string,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: T }> {
+  const { apiUrl } = getJourneyEnv();
+  const res = await fetch(`${apiUrl}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
+}
+
+/**
+ * Prepares a group over HTTP: the organizer creates it, issues a link and
+ * each other member joins with it. Journeys use it for setup only.
+ */
+export async function prepareGroup(
+  name: string,
+  organizer: SyntheticAccount,
+  members: SyntheticAccount[] = [],
+): Promise<{ groupId: string; tokens: Map<string, string> }> {
+  const tokens = new Map<string, string>();
+  for (const account of [organizer, ...members]) {
+    tokens.set(account.accountId, await apiAccessToken(account));
+  }
+  const organizerToken = tokens.get(organizer.accountId) ?? "";
+  const created = await groupsApi<{ groupId: string }>(
+    organizerToken,
+    "POST",
+    "/groups",
+    { name },
+  );
+  if (created.status !== 201) {
+    throw new Error(`prepareGroup create failed with ${created.status}`);
+  }
+  const { groupId } = created.body;
+  if (members.length > 0) {
+    const issued = await groupsApi<{ token: string }>(
+      organizerToken,
+      "POST",
+      `/groups/${groupId}/invitation`,
+    );
+    for (const member of members) {
+      const joined = await groupsApi(
+        tokens.get(member.accountId) ?? "",
+        "POST",
+        "/group-invitations/acceptance",
+        { token: issued.body.token },
+      );
+      if (joined.status !== 201) {
+        throw new Error(`prepareGroup join failed with ${joined.status}`);
+      }
+    }
+  }
+  return { groupId, tokens };
+}
