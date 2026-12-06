@@ -44,3 +44,49 @@ func groupDetails(group groups.Group) groupDetailsResponse {
 		},
 	}
 }
+
+// tripParticipantsResponse is the contract's getGroupTripParticipants body.
+// Participant entries carry no cap field, so no personal cap can reach the
+// wire through them.
+type tripParticipantsResponse struct {
+	EligibleParticipants []eligibleParticipantResponse `json:"eligibleParticipants"`
+	UnavailableMembers   []unavailableMemberResponse   `json:"unavailableMembers"`
+	Limits               limitsResponse                `json:"limits"`
+}
+
+type eligibleParticipantResponse struct {
+	MemberID          string `json:"memberId"`
+	DisplayName       string `json:"displayName"`
+	IsOrganizer       bool   `json:"isOrganizer"`
+	SelectedByDefault bool   `json:"selectedByDefault"`
+}
+
+// unavailableMemberResponse names a member and nothing else: no reason, and
+// no cap.
+type unavailableMemberResponse struct {
+	MemberID    string `json:"memberId"`
+	DisplayName string `json:"displayName"`
+}
+
+func tripParticipants(participants groups.TripParticipants) tripParticipantsResponse {
+	eligible := make([]eligibleParticipantResponse, len(participants.Eligible))
+	for i, member := range participants.Eligible {
+		// Every eligible participant starts selected.
+		eligible[i] = eligibleParticipantResponse{
+			MemberID: member.ID, DisplayName: member.DisplayName,
+			IsOrganizer: member.IsOrganizer, SelectedByDefault: true,
+		}
+	}
+	unavailable := make([]unavailableMemberResponse, len(participants.Unavailable))
+	for i, member := range participants.Unavailable {
+		unavailable[i] = unavailableMemberResponse{MemberID: member.ID, DisplayName: member.DisplayName}
+	}
+	return tripParticipantsResponse{
+		EligibleParticipants: eligible,
+		UnavailableMembers:   unavailable,
+		Limits: limitsResponse{
+			GroupBudgetVnd: participants.Limits.GroupBudgetVnd, MyCapVnd: participants.Limits.MyCapVnd,
+			EffectiveCapVnd: participants.Limits.EffectiveCapVnd,
+		},
+	}
+}

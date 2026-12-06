@@ -24,6 +24,12 @@ type GroupViewer interface {
 	View(ctx context.Context, actor groups.Actor, groupID string) (groups.Group, error)
 }
 
+// TripParticipantsReader returns the eligible participants and current limits
+// of a group trip to one of the group's members.
+type TripParticipantsReader interface {
+	Read(ctx context.Context, actor groups.Actor, groupID string) (groups.TripParticipants, error)
+}
+
 // GroupLister returns one page of the groups an actor belongs to.
 type GroupLister interface {
 	List(ctx context.Context, actor groups.Actor, query groups.ListQuery) (groups.GroupPage, error)
@@ -72,6 +78,7 @@ type Services struct {
 	Authorization     accounts.Authorization
 	Create            GroupCreator
 	View              GroupViewer
+	TripParticipants  TripParticipantsReader
 	List              GroupLister
 	Update            GroupUpdater
 	MyCap             MyCapReplacer
@@ -87,6 +94,7 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	registerCreateGroup(router, services.Authorization, services.Create)
 	registerListGroups(router, services.Authorization, services.List)
 	registerGetGroup(router, services.Authorization, services.View)
+	registerGetTripParticipants(router, services.Authorization, services.TripParticipants)
 	registerUpdateGroup(router, services.Authorization, services.Update)
 	registerReplaceMyCap(router, services.Authorization, services.MyCap)
 	registerIssueInvitation(router, services.Authorization, services.IssueInvitation)

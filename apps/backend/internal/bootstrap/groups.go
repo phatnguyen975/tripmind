@@ -50,6 +50,7 @@ func groupServices(pool *pgxpool.Pool, settings accountSettings, attempts config
 		},
 		Create:            groups.GroupCreation{Store: store},
 		View:              groups.GroupView{Store: store},
+		TripParticipants:  groups.GroupTripParticipants{Store: store},
 		List:              groups.GroupList{Store: store},
 		Update:            groups.GroupUpdate{Store: store},
 		MyCap:             groups.GroupMyCap{Store: store},
