@@ -45,6 +45,15 @@ export const groupMessages = {
     renamed: "Đã đổi tên nhóm.",
     renameError: "Không thể đổi tên nhóm. Hãy thử lại.",
     organizerRequired: "Chỉ người tổ chức mới có thể đổi tên nhóm.",
+    limitsTitle: "Giới hạn chi tiêu",
+    groupBudget: "Ngân sách nhóm",
+    budgetNotSet: "Chưa đặt",
+    myCap: "Giới hạn cá nhân của bạn",
+    capNotSet: "Chưa đặt",
+    effectiveCap: "Giới hạn chung thấp nhất",
+    effectiveNone: "Chưa ai đặt giới hạn",
+    effectiveNote:
+      "Giới hạn cá nhân thấp nhất trong các thành viên khả dụng, áp dụng cho mọi người tham gia. Không hiển thị ai đặt.",
   },
   en: {
     title: "Your Groups",
@@ -90,6 +99,15 @@ export const groupMessages = {
     renamed: "Group renamed.",
     renameError: "Could not rename the group. Try again.",
     organizerRequired: "Only the organizer can rename the group.",
+    limitsTitle: "Spending limits",
+    groupBudget: "Group budget",
+    budgetNotSet: "Not set",
+    myCap: "Your personal cap",
+    capNotSet: "Not set",
+    effectiveCap: "Group's lowest cap",
+    effectiveNone: "No one has set a cap",
+    effectiveNote:
+      "The lowest personal cap among available members, applied to every participant. Who set it is not shown.",
   },
 } as const;
 

@@ -1,0 +1,72 @@
+import type { Page } from "@playwright/test";
+
+export const groupId = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
+
+export interface Limits {
+  groupBudgetVnd: number | null;
+  myCapVnd: number | null;
+  effectiveCapVnd: number | null;
+}
+
+export const members = [
+  {
+    memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+    displayName: "Linh",
+    isOrganizer: true,
+    availableForTrips: true,
+  },
+  {
+    memberId: "a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13",
+    displayName: "Minh",
+    isOrganizer: false,
+    availableForTrips: true,
+  },
+  {
+    memberId: "c7e9a1b3-5d7f-4a2c-9e4b-6f8a0c2e4d57",
+    displayName: "An",
+    isOrganizer: false,
+    availableForTrips: false,
+  },
+];
+
+export function groupDetails(limits: Limits, isOrganizer = true) {
+  return {
+    groupId,
+    name: "Cuối tuần Sài Gòn",
+    isOrganizer,
+    memberCount: members.length,
+    members,
+    limits,
+  };
+}
+
+export async function mockSignedInMember(page: Page) {
+  await page.route("**/accounts/session/renewal", (route) =>
+    route.fulfill({
+      json: {
+        outcome: "signedIn",
+        accessToken: "test",
+        expiresIn: 3600,
+        account: {
+          id: "member-1",
+          role: "member",
+          displayName: "Linh",
+          avatarUrl: null,
+        },
+      },
+    }),
+  );
+}
+
+export async function mockGroupDetails(
+  page: Page,
+  details: () => unknown,
+  onRequest?: (method: string, body: unknown) => void,
+) {
+  await page.route(`**/groups/${groupId}`, (route) => {
+    if (route.request().resourceType() === "document") return route.fallback();
+    const method = route.request().method();
+    if (method !== "GET") onRequest?.(method, route.request().postDataJSON());
+    return route.fulfill({ json: details() });
+  });
+}

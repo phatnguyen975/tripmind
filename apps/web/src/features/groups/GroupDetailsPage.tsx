@@ -10,6 +10,7 @@ import { GroupNameDialog } from "./GroupNameDialog";
 import type { GroupsPageProps } from "./GroupsPage";
 import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 import { formatMemberCount, groupMessages } from "./messages";
+import { SpendingLimits } from "./SpendingLimits";
 
 export function GroupDetailsPage({
   groupId,
@@ -189,6 +190,7 @@ export function GroupDetailsPage({
             />
           )}
           <GroupLayout
+            secondary={<SpendingLimits limits={details.limits} />}
             main={
               <Panel>
                 <h2 className="text-xl font-bold">{copy.membersHeading}</h2>
