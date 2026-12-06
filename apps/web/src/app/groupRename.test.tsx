@@ -60,6 +60,32 @@ function setup(isOrganizer = true) {
 }
 
 describe("renaming a group", () => {
+  it("keeps the draft and retries a transient rename failure", async () => {
+    setup();
+    let attempts = 0;
+    server.use(
+      http.patch("http://127.0.0.1:8080/groups/:id", () =>
+        ++attempts === 1
+          ? HttpResponse.json({}, { status: 500 })
+          : HttpResponse.json(group("Đà Lạt")),
+      ),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Đổi tên" }));
+    const input = screen.getByRole("textbox", { name: "Tên nhóm" });
+    await user.clear(input);
+    await user.type(input, "Đà Lạt");
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(
+      await screen.findByText("Không thể đổi tên nhóm. Hãy thử lại."),
+    ).toBeVisible();
+    expect(input).toHaveValue("Đà Lạt");
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(
+      await screen.findByRole("heading", { name: "Đà Lạt" }),
+    ).toBeVisible();
+    expect(attempts).toBe(2);
+  });
   it("keeps details and reconciles authority after organizer-required", async () => {
     setup();
     let reads = 0;
