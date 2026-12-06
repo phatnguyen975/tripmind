@@ -71,7 +71,7 @@ func seedHcmR1(ctx context.Context, dsn string) error {
 	if err != nil {
 		return fmt.Errorf("create temp review dir: %w", err)
 	}
-	defer os.RemoveAll(reviewDir)
+	defer func() { _ = os.RemoveAll(reviewDir) }()
 
 	if err := writeSyntheticReviewFiles(checkedRoot, "hcm-r1", reviewDir); err != nil {
 		return err
@@ -162,7 +162,7 @@ func activateHcmR2(ctx context.Context, pool *pgxpool.Pool, dsn string) error {
 		if err != nil {
 			return err
 		}
-		defer tx.Rollback(ctx)
+		defer func() { _ = tx.Rollback(ctx) }()
 		if _, err := tx.Exec(ctx, `UPDATE checked_releases SET is_active = false WHERE is_active`); err != nil {
 			return err
 		}
@@ -177,7 +177,7 @@ func activateHcmR2(ctx context.Context, pool *pgxpool.Pool, dsn string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(reviewDir)
+	defer func() { _ = os.RemoveAll(reviewDir) }()
 	if err := writeSyntheticReviewFiles(checkedRoot, "hcm-r1", reviewDir); err != nil {
 		return err
 	}
@@ -202,7 +202,7 @@ func registerPlaceControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn stri
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		defer tx.Rollback(r.Context())
+		defer func() { _ = tx.Rollback(r.Context()) }()
 		if _, err := tx.Exec(r.Context(), `UPDATE checked_releases SET is_active = false WHERE is_active`); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

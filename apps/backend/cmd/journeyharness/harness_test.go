@@ -119,7 +119,7 @@ func TestMediaStubServesImagesAndTogglesFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("default media status = %d, want 200", resp.StatusCode)
 	}
@@ -132,7 +132,7 @@ func TestMediaStubServesImagesAndTogglesFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	failResp.Body.Close()
+	_ = failResp.Body.Close()
 	if failResp.StatusCode != http.StatusNotFound {
 		t.Fatalf("failed media status = %d, want 404", failResp.StatusCode)
 	}
@@ -142,7 +142,7 @@ func TestMediaStubServesImagesAndTogglesFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	okResp.Body.Close()
+	_ = okResp.Body.Close()
 	if okResp.StatusCode != http.StatusOK {
 		t.Fatalf("restored media status = %d, want 200", okResp.StatusCode)
 	}
