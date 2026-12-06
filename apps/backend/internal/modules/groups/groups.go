@@ -35,7 +35,14 @@ var (
 	ErrAccessDenied = errors.New("group access denied")
 	// ErrInvalidName reports a group name outside the allowed length.
 	ErrInvalidName = errors.New("invalid group name")
+	// ErrGroupFull reports a join to a group that already has MaxMembers
+	// members. Membership is unchanged.
+	ErrGroupFull = errors.New("group is full")
 )
+
+// MaxMembers is the most memberships a group may have, the organizer and
+// members who are not currently eligible included.
+const MaxMembers = 20
 
 // Actor is the authenticated account that asks for a group operation.
 type Actor struct {

@@ -11,6 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countGroupMembers = `-- name: CountGroupMembers :one
+SELECT count(*)::int AS member_count FROM group_memberships WHERE group_id = $1
+`
+
+// Every membership of the group, the organizer and members who are not
+// currently eligible included, so the 20-member limit counts them all. The
+// caller holds the group-row lock, so no concurrent join changes the count.
+func (q *Queries) CountGroupMembers(ctx context.Context, groupID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countGroupMembers, groupID)
+	var member_count int32
+	err := row.Scan(&member_count)
+	return member_count, err
+}
+
 const getLiveInvitationExpiry = `-- name: GetLiveInvitationExpiry :one
 SELECT expires_at
 FROM group_invitations

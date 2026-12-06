@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -23,17 +24,19 @@ const (
 	joinMinh  = "00000000-0000-0000-0000-0000000000d2"
 	joinAn    = "00000000-0000-0000-0000-0000000000d3"
 	joinBao   = "00000000-0000-0000-0000-0000000000d4"
+	joinChi   = "00000000-0000-0000-0000-0000000000d5"
 	joinGroup = "10000000-0000-4000-8000-0000000000d1"
 )
 
 // seedInvitationGroup creates Linh's group "Saigon Weekend" with the members
-// Linh (organizer), An and Bao, plus Minh, who is not a member.
+// Linh (organizer), An and Bao, plus Minh and Chi, who are not members.
 func (s *groupsServer) seedInvitationGroup(t *testing.T) {
 	t.Helper()
 	s.addAccount(t, joinLinh, "Linh", "active")
 	s.addAccount(t, joinMinh, "Minh", "active")
 	s.addAccount(t, joinAn, "An", "active")
 	s.addAccount(t, joinBao, "Bao", "active")
+	s.addAccount(t, joinChi, "Chi", "active")
 	mustExecTx(t, s.ctx, s.db,
 		`INSERT INTO travel_groups (id, name, organizer_account_id, budget_vnd, created_at)
 			VALUES ('`+joinGroup+`', 'Saigon Weekend', '`+joinLinh+`', 4000000, '2026-12-01 10:00:00+00')`,
@@ -157,4 +160,45 @@ func (s *groupsServer) wantJoined(t *testing.T, status string, response *httptes
 		t.Fatal(err)
 	}
 	return body
+}
+
+// Synthetic fillers that bring a group to a given size.
+const fillerPrefix = "00000000-0000-0000-0000-00000000f0"
+
+// fillGroup adds active accounts to the group, each with a membership, until it
+// has total members. Every filler is a member account with no cap.
+func (s *groupsServer) fillGroup(t *testing.T, group string, total int) []string {
+	t.Helper()
+	var added []string
+	for i := s.memberCountOf(t, group); i < total; i++ {
+		id := fmt.Sprintf("%s%02d", fillerPrefix, i)
+		s.addAccount(t, id, fmt.Sprintf("Filler%02d", i), "active")
+		mustExec(t, s.ctx, s.db, `INSERT INTO group_memberships (group_id, account_id, joined_at) VALUES ($1, $2, '2026-12-02 09:00:00+00')`, group, id)
+		added = append(added, id)
+	}
+	return added
+}
+
+// raceAccept sends one join per account at the same moment, released together
+// from a barrier, and returns the responses in the order of the accounts.
+func (s *groupsServer) raceAccept(t *testing.T, token string, accounts ...string) []*httptest.ResponseRecorder {
+	t.Helper()
+	responses := make([]*httptest.ResponseRecorder, len(accounts))
+	ready, start := make(chan struct{}, len(accounts)), make(chan struct{})
+	var wg sync.WaitGroup
+	for i, account := range accounts {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ready <- struct{}{}
+			<-start
+			responses[i] = s.accept(t, account, token)
+		}()
+	}
+	for range accounts {
+		<-ready
+	}
+	close(start)
+	wg.Wait()
+	return responses
 }

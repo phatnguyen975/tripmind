@@ -49,3 +49,9 @@ FOR UPDATE;
 -- Whether the account already belongs to the group. The caller holds the
 -- group-row lock, so no concurrent join can add the membership afterwards.
 SELECT EXISTS (SELECT 1 FROM group_memberships WHERE group_id = $1 AND account_id = $2) AS is_member;
+
+-- name: CountGroupMembers :one
+-- Every membership of the group, the organizer and members who are not
+-- currently eligible included, so the 20-member limit counts them all. The
+-- caller holds the group-row lock, so no concurrent join changes the count.
+SELECT count(*)::int AS member_count FROM group_memberships WHERE group_id = $1;

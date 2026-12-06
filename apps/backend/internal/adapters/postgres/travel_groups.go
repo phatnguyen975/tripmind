@@ -329,8 +329,11 @@ func (s TravelGroups) GroupPreview(ctx context.Context, groupID string) (groups.
 // instant, that the token's digest is still this group's usable link, which
 // includes an active organizer. An unusable link is
 // groups.ErrInvitationUnusable even for a current member; a current member then
-// gets their membership unchanged; anyone else is inserted with no cap. The
-// answer is the group as the joiner now sees it.
+// gets their membership unchanged; anyone else is refused with
+// groups.ErrGroupFull when the group already has groups.MaxMembers memberships
+// and otherwise inserted with no cap. The count is read under the group-row
+// lock, so joins to one group never take it past the limit. The answer is the
+// group as the joiner now sees it.
 func (s TravelGroups) JoinGroup(ctx context.Context, join groups.InvitationJoinRequest) (groups.JoinedGroup, error) {
 	var group, account pgtype.UUID
 	if err := group.Scan(join.GroupID); err != nil {
@@ -368,6 +371,13 @@ func (s TravelGroups) JoinGroup(ctx context.Context, join groups.InvitationJoinR
 			return err
 		}
 		if !member {
+			count, err := queries.CountGroupMembers(ctx, group)
+			if err != nil {
+				return err
+			}
+			if int(count) >= groups.MaxMembers {
+				return groups.ErrGroupFull
+			}
 			if err := queries.InsertGroupMembership(ctx, groupsql.InsertGroupMembershipParams{
 				GroupID: group, AccountID: account, JoinedAt: at,
 			}); err != nil {
@@ -383,6 +393,8 @@ func (s TravelGroups) JoinGroup(ctx context.Context, join groups.InvitationJoinR
 		return groups.JoinedGroup{}, groups.ErrAccessDenied
 	case errors.Is(err, groups.ErrInvitationUnusable):
 		return groups.JoinedGroup{}, groups.ErrInvitationUnusable
+	case errors.Is(err, groups.ErrGroupFull):
+		return groups.JoinedGroup{}, groups.ErrGroupFull
 	case err != nil:
 		return groups.JoinedGroup{}, fmt.Errorf("join travel group: %w", err)
 	}

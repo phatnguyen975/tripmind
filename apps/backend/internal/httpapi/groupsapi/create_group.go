@@ -76,6 +76,8 @@ func writeGroupError(c *gin.Context, err error) bool {
 		// One fixed response for every link that cannot admit anyone, so none
 		// of the cases can be told apart and no group detail leaks.
 		httpapi.WriteProblemKind(c, http.StatusNotFound, "invitation-unusable", "This invitation link cannot be used", "Ask the group organizer for a new invitation link.")
+	case errors.Is(err, groups.ErrGroupFull):
+		httpapi.WriteProblemKind(c, http.StatusConflict, "group-full", "This group is full", "A group can have at most 20 members.")
 	case errors.Is(err, groups.ErrInvalidName):
 		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{
 			Pointer: "/name", Code: httpapi.FieldInvalid, Message: groupNameMessage,

@@ -138,3 +138,21 @@ func TestAcceptInvitationMapsOperationFailures(t *testing.T) {
 		}
 	}
 }
+
+// TestAcceptInvitationAnswersAFullGroup covers T04.3-AC-01.
+func TestAcceptInvitationAnswersAFullGroup(t *testing.T) {
+	router, tokens := joinRouter(&joinerStub{err: groups.ErrGroupFull}, activeMember())
+	response := postTo(t, router, tokens, activeMember(), invitationAcceptancePath, "application/json", tokenBody(previewToken))
+	if response.Code != http.StatusConflict || response.Header().Get("Cache-Control") != "no-store" || response.Header().Get("Location") != "" ||
+		!strings.HasPrefix(response.Header().Get("Content-Type"), "application/problem+json") {
+		t.Fatalf("status = %d, headers = %v, body %s", response.Code, response.Header(), response.Body.String())
+	}
+	for _, want := range []string{"urn:tripmind:problem:group-full", "This group is full", "A group can have at most 20 members."} {
+		if !strings.Contains(response.Body.String(), want) {
+			t.Fatalf("body %s lacks %q", response.Body.String(), want)
+		}
+	}
+	if strings.Contains(response.Body.String(), "groupId") || strings.Contains(response.Body.String(), previewToken) {
+		t.Fatalf("body reveals group details or the token: %s", response.Body.String())
+	}
+}
