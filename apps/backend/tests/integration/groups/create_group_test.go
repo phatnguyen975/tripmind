@@ -76,6 +76,7 @@ func newLimitedGroupsServer(t *testing.T, attempts groups.InvitationAttemptPolic
 		Authorization:     accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: pool}},
 		Create:            groups.GroupCreation{Store: postgres.TravelGroups{Pool: pool}},
 		View:              groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
+		TripParticipants:  groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: pool}},
 		List:              groups.GroupList{Store: postgres.TravelGroups{Pool: pool}},
 		Update:            groups.GroupUpdate{Store: postgres.TravelGroups{Pool: pool}},
 		MyCap:             groups.GroupMyCap{Store: postgres.TravelGroups{Pool: pool}},
