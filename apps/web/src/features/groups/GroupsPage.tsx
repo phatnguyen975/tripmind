@@ -42,7 +42,7 @@ export function GroupsPage({
     (Announcement & { accountId: string }) | null
   >(null);
   const [backgroundNotice, setBackgroundNotice] = useState<
-    "created" | "unknown" | null
+    "created" | "unknown" | "unknownInDialog" | null
   >(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -139,8 +139,10 @@ export function GroupsPage({
       {eligible &&
         !accessDenied &&
         !unauthenticated &&
-        backgroundNotice === "unknown" && (
-          <Panel role="alert">
+        (backgroundNotice === "unknown" ||
+          backgroundNotice === "unknownInDialog") && (
+          // The reopened dialog already raises its own alert for this failure.
+          <Panel role={backgroundNotice === "unknown" ? "alert" : undefined}>
             <p>{copy.createError}</p>
             <Button
               onClick={() =>
@@ -160,7 +162,9 @@ export function GroupsPage({
           isCurrent={isCurrent}
           onOpen={() => setBackgroundNotice(null)}
           onAttempt={() => setBackgroundNotice(null)}
-          onBackgroundFailure={() => setBackgroundNotice("unknown")}
+          onBackgroundFailure={(shownInDialog) =>
+            setBackgroundNotice(shownInDialog ? "unknownInDialog" : "unknown")
+          }
           onSuccess={(group, dialogStillOpen) => {
             if (currentId.current !== id) return;
             if (!dialogStillOpen) {

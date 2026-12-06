@@ -101,6 +101,45 @@ describe("creating a group", () => {
     expect(posts).toBe(1);
     expect(screen.getByRole("heading", { name: "Nhóm của bạn" })).toBeVisible();
   });
+  it("reports a late creation failure once while the dialog is reopened", async () => {
+    let release = () => {};
+    let markStarted = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    let posts = 0;
+    setup(async () => {
+      posts++;
+      markStarted();
+      await pending;
+      return HttpResponse.json({}, { status: 500 });
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Tạo nhóm" }));
+    await user.type(screen.getByRole("textbox", { name: "Tên nhóm" }), "Draft");
+    await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
+    await started;
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    await user.click(screen.getByRole("button", { name: "Tạo nhóm" }));
+    await act(async () => {
+      release();
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Không thể xác nhận việc tạo nhóm.");
+    expect(screen.getByRole("dialog")).toContainElement(alert);
+    expect(screen.getAllByRole("alert", { hidden: true })).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.getByTestId("group-announcer")).toBeEmptyDOMElement();
+    await user.click(screen.getByRole("button", { name: "Hủy" }));
+    expect(
+      await screen.findByRole("button", { name: "Kiểm tra danh sách nhóm" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(posts).toBe(1);
+  });
   it("refreshes and announces a group created after the dialog closes", async () => {
     localStorage.clear();
     let release = () => {};
