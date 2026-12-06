@@ -164,6 +164,17 @@ export class MemberSessions {
     account: SyntheticAccount,
     options: BrowserContextOptions = {},
   ): Promise<MemberSession> {
+    const { context, page } = await this.openSignedOut(options);
+    await page.goto("/signin");
+    await fillSignIn(page, account);
+    await page.waitForURL(/\/account$/);
+    return { account, context, page };
+  }
+
+  /** Opens a separate browser context with no session yet. */
+  async openSignedOut(
+    options: BrowserContextOptions = {},
+  ): Promise<{ context: BrowserContext; page: Page }> {
     const context = await this.browser.newContext(options);
     this.contexts.push(context);
     // A distinct client address per session keeps these sign-ins out of the
@@ -177,16 +188,20 @@ export class MemberSessions {
         },
       }),
     );
-    const page = await context.newPage();
-    await page.goto("/signin");
-    await page.locator("#signin-email").fill(account.email);
-    await page.locator("#signin-password").fill(account.password);
-    await page.getByRole("button", { name: /Sign in|Đăng nhập/i }).click();
-    await page.waitForURL(/\/account$/);
-    return { account, context, page };
+    return { context, page: await context.newPage() };
   }
 
   async closeAll(): Promise<void> {
     await Promise.all(this.contexts.splice(0).map((c) => c.close()));
   }
+}
+
+/** Submits the /signin form for the account. */
+export async function fillSignIn(
+  page: Page,
+  account: Pick<SyntheticAccount, "email" | "password">,
+): Promise<void> {
+  await page.locator("#signin-email").fill(account.email);
+  await page.locator("#signin-password").fill(account.password);
+  await page.getByRole("button", { name: /Sign in|Đăng nhập/i }).click();
 }
