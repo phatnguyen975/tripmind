@@ -3,7 +3,7 @@
   "kind": "feature",
   "id": "FEAT-003",
   "title": "Travel Groups and Spending Limits",
-  "outcome": "Travelers join groups by invitation link, set a group budget and manage only their own optional spending cap. A group planner can select eligible members for a trip, with all group members selected by default. Members can see when changed limits put a saved schedule over budget. (FR-04, FR-05, FR-12, FR-20)",
+  "outcome": "Members create travel groups and join them by invitation link. The organizer sets the group budget, and each member manages only their own optional spending cap. Group members see the eligible participants for a group trip, all selected by default, and the current limits that group planning applies. (FR-04, FR-05, FR-12, FR-20)",
   "priority": "P0",
   "depends-on": ["FEAT-001"],
   "requirements": [
@@ -26,14 +26,14 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "READY",
   "quality-allocations": [
     {
       "requirement-ref": {
         "target": "docs/PRD.md#7-verification-and-operations",
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
-      "responsibility": "NFR-04. Verify membership, participant defaults and eligibility, self-only cap changes, and over-budget status after limit changes."
+      "responsibility": "NFR-04. Verify membership, invitation links, participant eligibility and defaults, self-only cap changes and limit values."
     }
   ]
 }
