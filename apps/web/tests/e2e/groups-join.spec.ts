@@ -216,3 +216,81 @@ for (const [locale, theme, prompt, join, joined] of [
     expect(urls.filter((url) => url.includes(joinToken))).toEqual([]);
   });
 }
+
+const problem = (type: string, status: number) => ({
+  status,
+  contentType: "application/problem+json",
+  headers: (status === 429 ? { "Retry-After": "30" } : {}) as Record<
+    string,
+    string
+  >,
+  json: {
+    type: `urn:tripmind:problem:${type}`,
+    title: "Problem",
+    status,
+    detail: "Problem",
+  },
+});
+
+for (const [locale, theme, states] of [
+  [
+    "vi",
+    "light",
+    [
+      ["unusable", "Không dùng được link mời này"],
+      ["full", "Nhóm đã đủ người"],
+      ["rateLimited", "Bạn đã thử quá nhiều lần"],
+    ],
+  ],
+  [
+    "en",
+    "dark",
+    [
+      ["unusable", "This invitation link can't be used"],
+      ["full", "This group is full"],
+      ["rateLimited", "Too many attempts"],
+    ],
+  ],
+] as const) {
+  for (const [state, heading] of states) {
+    test(`the ${state} state focuses its heading, sets the title and passes axe in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await mockSignedInMember(page);
+      const urls = recordRequestUrls(page);
+      await page.route("**/group-invitations/preview", (route) =>
+        route.fulfill(
+          state === "unusable"
+            ? problem("invitation-unusable", 404)
+            : state === "rateLimited"
+              ? problem("rate-limited", 429)
+              : { json: { groupName: "Saigon Weekend", memberCount: 20 } },
+        ),
+      );
+      await page.route("**/group-invitations/acceptance", (route) =>
+        route.fulfill(problem("group-full", 409)),
+      );
+      await page.goto(`/join#${joinToken}`);
+      if (state === "full") {
+        await page
+          .getByRole("button", {
+            name: locale === "vi" ? "Tham gia nhóm" : "Join group",
+          })
+          .click();
+      }
+      const title = page.getByRole("heading", { level: 1, name: heading });
+      await expect(title).toBeVisible();
+      await expect(title).toBeFocused();
+      await expect(page).toHaveTitle(`${heading} · TripMind`);
+      expect(urls.filter((url) => url.includes(joinToken))).toEqual([]);
+      const stored = await page.evaluate(() =>
+        sessionStorage.getItem("tripmind-pending-invitation"),
+      );
+      expect(stored).toBe(state === "rateLimited" ? joinToken : null);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await expectNoOverflow(page);
+      await expectNoSeriousViolations(page);
+    });
+  }
+}

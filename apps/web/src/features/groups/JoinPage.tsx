@@ -1,18 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel, Spinner } from "@/shared/ui";
 import { acceptInvitation, previewInvitation } from "./api";
 import type { GroupsPageProps } from "./GroupsPage";
+import { classifyJoinFailure, type JoinFailure } from "./joinFailure";
 import { formatMemberCount, groupMessages } from "./messages";
 import {
   captureInvitationFragment,
   clearPendingInvitation,
   readPendingInvitation,
 } from "./pendingInvitation";
-
-type Terminal = "unusable" | "full" | "ineligible";
 
 const linkButton =
   "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[var(--radius-control)] border px-3.5 py-2 font-semibold no-underline";
@@ -23,15 +22,24 @@ function readFragment(hash: string) {
   const outcome = hash.length > 1 ? captureInvitationFragment(hash) : "none";
   return {
     token: readPendingInvitation(),
-    terminal: outcome === "invalid" ? ("unusable" as const) : null,
+    invalid: outcome === "invalid",
   };
 }
+
+// These outcomes end the invitation: the token is cleared and the page shows
+// a state with no group details.
+const endsInvitation = (failure: JoinFailure | null) =>
+  failure?.kind === "unusable" ||
+  failure?.kind === "full" ||
+  failure?.kind === "ineligible";
 
 export function JoinPage({
   status,
   account,
   client,
   denied,
+  denyGroups,
+  signOutLocal,
   isCurrent,
 }: GroupsPageProps) {
   const { locale } = useLocale();
@@ -42,12 +50,12 @@ export function JoinPage({
   const heading = useRef<HTMLHeadingElement>(null);
   const joining = useRef(false);
   const [joinPending, setJoinPending] = useState(false);
+  const [joinFailure, setJoinFailure] = useState<JoinFailure | null>(null);
   // The fragment is read in the first render, so the outcome is known before
   // the session is restored; the address is cleaned up in the effect below.
-  const [invitation, setInvitation] = useState<{
-    token: string | null;
-    terminal: Terminal | null;
-  }>(() => readFragment(location.hash));
+  const [invitation, setInvitation] = useState(() =>
+    readFragment(location.hash),
+  );
   const handledHash = useRef(location.hash);
   const { hash, pathname, search } = location;
   useEffect(() => {
@@ -58,23 +66,19 @@ export function JoinPage({
     if (hash !== handledHash.current) {
       handledHash.current = hash;
       setInvitation(readFragment(hash));
+      setJoinFailure(null);
     }
     navigate({ pathname, search }, { replace: true });
   }, [hash, pathname, search, navigate]);
 
-  const { token, terminal } = invitation;
+  const { token, invalid } = invitation;
+  const id = account?.id ?? "";
   const nonMember =
     status === "authenticated" && (account?.role !== "member" || denied);
+  const eligible = status === "authenticated" && !nonMember;
   // An account that cannot use groups keeps seeing this state, because the
   // pending invitation is cleared from storage but not from this render.
-  const showing: Terminal | null =
-    terminal ?? (nonMember && token ? "ineligible" : null);
-  useEffect(() => {
-    if (nonMember && token) clearPendingInvitation();
-  }, [nonMember, token]);
-
-  const id = account?.id ?? "";
-  const eligible = status === "authenticated" && !nonMember;
+  const blocked = invalid || (nonMember && token !== null);
   // The query key carries no token; the token is read from this tab's storage
   // when the request is made, and the result is neither cached nor retried.
   const preview = useQuery({
@@ -84,18 +88,35 @@ export function JoinPage({
       if (pending === null) throw new Error("No pending invitation");
       return previewInvitation(client, pending, signal);
     },
-    enabled: eligible && token !== null && showing === null,
+    enabled: eligible && token !== null && !blocked,
     retry: false,
     gcTime: 0,
     staleTime: Infinity,
     refetchOnReconnect: false,
   });
+  const previewError = preview.error;
+  const previewFailure = useMemo(
+    () => (previewError ? classifyJoinFailure(previewError) : null),
+    [previewError],
+  );
+  const failure = joinFailure ?? previewFailure;
+
+  useEffect(() => {
+    if (endsInvitation(failure)) clearPendingInvitation();
+    if (failure?.kind === "ineligible" && id && isCurrent()) denyGroups(id);
+    if (failure?.kind === "expired" && isCurrent())
+      signOutLocal("sessionExpired");
+  }, [failure, id, isCurrent, denyGroups, signOutLocal]);
+  useEffect(() => {
+    if (nonMember && token) clearPendingInvitation();
+  }, [nonMember, token]);
 
   const join = async () => {
     const pending = readPendingInvitation();
     if (pending === null || joining.current) return;
     joining.current = true;
     setJoinPending(true);
+    setJoinFailure(null);
     try {
       const { alreadyMember, group } = await acceptInvitation(client, pending);
       if (!isCurrent()) return;
@@ -110,8 +131,8 @@ export function JoinPage({
           },
         },
       });
-    } catch {
-      // Failure states are shown by the handling of preview and join errors.
+    } catch (error) {
+      if (isCurrent()) setJoinFailure(classifyJoinFailure(error));
     } finally {
       joining.current = false;
       setJoinPending(false);
@@ -121,37 +142,45 @@ export function JoinPage({
     clearPendingInvitation();
     navigate("/groups");
   };
+  const tryAgain = () => {
+    if (joinFailure) void join();
+    else void preview.refetch();
+  };
 
+  const groupsLink = (
+    <Link to="/groups" className={secondaryLink}>
+      {copy.joinGoGroups}
+    </Link>
+  );
+  const loading = (
+    <p role="status">
+      <Spinner label={copy.joinLoading} />
+    </p>
+  );
+  let view: string;
   let title: string = copy.joinTitle;
   let body: ReactNode;
-  if (showing === "unusable") {
+  if (invalid || failure?.kind === "unusable") {
+    view = "unusable";
     title = copy.unusableTitle;
-    body = (
-      <StateBody copy={copy.unusableCopy}>
-        <Link to="/groups" className={secondaryLink}>
-          {copy.joinGoGroups}
-        </Link>
-      </StateBody>
-    );
-  } else if (showing === "ineligible") {
+    body = <StateBody copy={copy.unusableCopy}>{groupsLink}</StateBody>;
+  } else if (blocked || failure?.kind === "ineligible") {
+    view = "ineligible";
     title = copy.ineligibleTitle;
     body = <StateBody copy={copy.ineligibleCopy} />;
+  } else if (failure?.kind === "full") {
+    view = "full";
+    title = copy.fullTitle;
+    body = <StateBody copy={copy.fullCopy}>{groupsLink}</StateBody>;
   } else if (token === null) {
+    view = "none";
     title = copy.noInvitation;
-    body = (
-      <StateBody copy={copy.noInvitationCopy}>
-        <Link to="/groups" className={secondaryLink}>
-          {copy.joinGoGroups}
-        </Link>
-      </StateBody>
-    );
+    body = <StateBody copy={copy.noInvitationCopy}>{groupsLink}</StateBody>;
   } else if (status === "restoring") {
-    body = (
-      <p role="status">
-        <Spinner label={copy.joinLoading} />
-      </p>
-    );
-  } else if (status === "unauthenticated") {
+    view = "restoring";
+    body = loading;
+  } else if (status === "unauthenticated" || failure?.kind === "expired") {
+    view = "signedOut";
     title = copy.joinSignedOut;
     body = (
       <StateBody copy={copy.joinSignedOutCopy}>
@@ -163,8 +192,38 @@ export function JoinPage({
         </Link>
       </StateBody>
     );
+  } else if (preview.isFetching && !preview.data) {
+    view = "loading";
+    body = loading;
+  } else if (failure?.kind === "rateLimited") {
+    view = "rateLimited";
+    title = copy.rateLimitedTitle;
+    body = (
+      <StateBody
+        copy={
+          failure.seconds === undefined
+            ? copy.rateLimitedGeneric
+            : copy.rateLimitedCopy.replace("{seconds}", String(failure.seconds))
+        }
+      >
+        <Button variant="primary" onClick={tryAgain}>
+          {copy.retry}
+        </Button>
+      </StateBody>
+    );
+  } else if (previewFailure && !preview.data) {
+    view = "error";
+    title = copy.joinErrorTitle;
+    body = (
+      <StateBody copy={copy.joinErrorCopy}>
+        <Button variant="primary" onClick={tryAgain}>
+          {copy.retry}
+        </Button>
+      </StateBody>
+    );
   } else if (preview.data) {
     const { groupName, memberCount } = preview.data;
+    view = "preview";
     title = copy.joinPrompt.replace("{name}", () => groupName);
     body = (
       <Panel className="space-y-4">
@@ -174,6 +233,9 @@ export function JoinPage({
           )}
         </p>
         <p>{copy.joinNote}</p>
+        {joinFailure?.kind === "service" && (
+          <p role="alert">{copy.joinErrorCopy}</p>
+        )}
         <div className="flex flex-wrap gap-3">
           <Button variant="primary" disabled={joinPending} onClick={join}>
             {copy.joinSubmit}
@@ -182,16 +244,11 @@ export function JoinPage({
         </div>
       </Panel>
     );
-  } else if (!preview.isError) {
-    body = (
-      <p role="status">
-        <Spinner label={copy.joinLoading} />
-      </p>
-    );
+  } else {
+    view = "loading";
+    body = loading;
   }
 
-  const view =
-    showing ?? (token === null ? "none" : preview.data ? "preview" : status);
   useEffect(() => {
     heading.current?.focus();
   }, [view]);

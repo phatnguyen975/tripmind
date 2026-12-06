@@ -128,3 +128,39 @@ export function serveInvitationJoin(
   );
   return state;
 }
+
+export const secretDetail = "Internal detail that must never be shown";
+
+/** A problem response whose text is never meant to reach the page. */
+export function problemResponse(
+  type: string,
+  status: number,
+  options: { pointer?: string; retryAfter?: string } = {},
+) {
+  return HttpResponse.json(
+    {
+      type: `urn:tripmind:problem:${type}`,
+      title: secretDetail,
+      status,
+      detail: secretDetail,
+      ...(options.pointer
+        ? {
+            errors: [
+              {
+                pointer: options.pointer,
+                code: "invalid",
+                message: secretDetail,
+              },
+            ],
+          }
+        : {}),
+    },
+    {
+      status,
+      headers: {
+        "Content-Type": "application/problem+json",
+        ...(options.retryAfter ? { "Retry-After": options.retryAfter } : {}),
+      },
+    },
+  );
+}
