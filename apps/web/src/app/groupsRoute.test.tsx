@@ -1,7 +1,13 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { MemoryRouter } from "react-router";
+import { Link, MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { server } from "../../tests/support/server";
 import { AppRoutes } from "@/app/App";
@@ -44,6 +50,137 @@ function RenewAccess() {
 }
 
 describe("Groups route", () => {
+  it("does not reveal a late response after changing detail routes", async () => {
+    localStorage.clear();
+    const first = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
+    const second = "5e7a9c1b-3d5f-4b7a-8c9e-1f3a5c7e9b20";
+    let release: () => void = () => {};
+    let started: () => void = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const requested = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups/:id", async ({ params }) => {
+        if (params.id === first) {
+          started();
+          await pending;
+        }
+        return HttpResponse.json({
+          groupId: params.id,
+          name: params.id === first ? "Old group" : "New group",
+          isOrganizer: true,
+          memberCount: 1,
+          members: [
+            {
+              memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+              displayName: "Linh",
+              isOrganizer: true,
+              availableForTrips: true,
+            },
+          ],
+          limits: {
+            groupBudgetVnd: null,
+            myCapVnd: null,
+            effectiveCapVnd: null,
+          },
+        });
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={[`/groups/${first}`]}>
+        <AppProviders>
+          <Link to={`/groups/${second}`}>Open another</Link>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    await requested;
+    await userEvent.click(screen.getByRole("link", { name: "Open another" }));
+    expect(
+      await screen.findByRole("heading", { name: "New group" }),
+    ).toHaveFocus();
+    await act(async () => {
+      release();
+    });
+    expect(screen.queryByRole("heading", { name: "Old group" })).toBeNull();
+  });
+
+  it("does not start concurrent next-page requests", async () => {
+    localStorage.clear();
+    let release: () => void = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let nextRequests = 0;
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups", async ({ request }) => {
+        if (new URL(request.url).searchParams.has("cursor")) {
+          nextRequests++;
+          await pending;
+          return HttpResponse.json({ items: [], nextCursor: null });
+        }
+        return HttpResponse.json({
+          items: [
+            {
+              groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+              name: "First",
+              isOrganizer: true,
+              memberCount: 1,
+            },
+          ],
+          nextCursor: "cursor",
+        });
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/groups"]}>
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    const button = await screen.findByRole("button", { name: "Xem thêm" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(nextRequests).toBe(1));
+    await act(async () => {
+      release();
+    });
+    expect(
+      await screen.findByText("Đã hiển thị tất cả nhóm của bạn."),
+    ).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Nhóm của bạn" })).toHaveFocus();
+    expect(nextRequests).toBe(1);
+  });
   it.each([401, 403])(
     "removes earlier cards when an append returns %i",
     async (status) => {
@@ -353,6 +490,7 @@ describe("Groups route", () => {
   it("appends the next page using the opaque cursor", async () => {
     localStorage.clear();
     const cursors: string[] = [];
+    const limits: string[] = [];
     const makeItems = (start: number, count: number) =>
       Array.from({ length: count }, (_, index) => ({
         groupId: `0b9c3c1e-6f2a-4d5e-9a87-${String(start + index).padStart(12, "0")}`,
@@ -375,7 +513,9 @@ describe("Groups route", () => {
         }),
       ),
       http.get("http://127.0.0.1:8080/groups", ({ request }) => {
-        const cursor = new URL(request.url).searchParams.get("cursor");
+        const params = new URL(request.url).searchParams;
+        const cursor = params.get("cursor");
+        limits.push(params.get("limit") ?? "");
         if (cursor) cursors.push(cursor);
         return HttpResponse.json(
           cursor
@@ -405,6 +545,7 @@ describe("Groups route", () => {
     expect(screen.getByRole("link", { name: "Group 25" })).toBeVisible();
     expect(screen.getByText("Đã hiển thị tất cả nhóm của bạn.")).toBeVisible();
     expect(cursors).toEqual(["a+b/= ?"]);
+    expect(limits).toEqual(["20", "20"]);
   });
   it("does not reveal details when group access is denied", async () => {
     localStorage.clear();
