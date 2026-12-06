@@ -101,13 +101,7 @@ export function WantToGoTab({
         <button
           ref={retryButtonRef}
           type="button"
-          onClick={() => {
-            if (query.error.kind === "invalidInput") {
-              void query.refetch();
-            } else {
-              void query.refetch();
-            }
-          }}
+          onClick={() => void query.refetch()}
           className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-control)] bg-[var(--route)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
         >
           {messages.activityRetry}
