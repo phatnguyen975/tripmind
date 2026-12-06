@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { formatMessage, type PlaceMessages } from "../locales/messages";
 import { DEFAULT_PLACE_IMAGE_URL } from "../model/placePresentation";
 import type { PlaceImage } from "../model/placeSchema";
@@ -43,27 +43,32 @@ function PhotoFigure({
   placeName,
   messages,
   priority,
+  overlay,
 }: {
   image: PlaceImage;
   placeName: string;
   messages: PlaceMessages;
   priority: boolean;
+  overlay?: ReactNode;
 }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <DefaultFigure messages={messages} />;
 
   return (
     <figure className="space-y-1.5">
-      <img
-        src={image.url}
-        alt={placeName}
-        width={400}
-        height={300}
-        loading={priority ? undefined : "lazy"}
-        fetchPriority={priority ? "high" : undefined}
-        onError={() => setFailed(true)}
-        className={imageClasses}
-      />
+      <div className="relative">
+        <img
+          src={image.url}
+          alt={placeName}
+          width={400}
+          height={300}
+          loading={priority ? undefined : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
+          onError={() => setFailed(true)}
+          className={imageClasses}
+        />
+        {overlay}
+      </div>
       <figcaption className="text-sm break-words text-[var(--muted)]">
         <span>{formatMessage(messages.photoBy, { author: image.author })}</span>{" "}
         ·{" "}
@@ -126,35 +131,35 @@ export function PlaceGallery({
       </h2>
       {count > 0 ? (
         <div className="space-y-2">
-          <div className="relative">
-            <PhotoFigure
-              key={`${safeIndex}-${images[safeIndex].url}`}
-              image={images[safeIndex]}
-              placeName={placeName}
-              messages={messages}
-              priority={safeIndex === 0}
-            />
-            {count > 1 ? (
-              <>
-                <button
-                  type="button"
-                  aria-label="Previous photo"
-                  onClick={prev}
-                  className="absolute start-2 top-1/3 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/85 text-[var(--text)] shadow-sm backdrop-blur-xs transition-colors hover:bg-[var(--surface)]"
-                >
-                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next photo"
-                  onClick={next}
-                  className="absolute end-2 top-1/3 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/85 text-[var(--text)] shadow-sm backdrop-blur-xs transition-colors hover:bg-[var(--surface)]"
-                >
-                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </>
-            ) : null}
-          </div>
+          <PhotoFigure
+            key={`${safeIndex}-${images[safeIndex].url}`}
+            image={images[safeIndex]}
+            placeName={placeName}
+            messages={messages}
+            priority={safeIndex === 0}
+            overlay={
+              count > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous photo"
+                    onClick={prev}
+                    className="absolute start-2 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/85 text-[var(--text)] shadow-sm backdrop-blur-xs transition-colors hover:bg-[var(--surface)]"
+                  >
+                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next photo"
+                    onClick={next}
+                    className="absolute end-2 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface)]/85 text-[var(--text)] shadow-sm backdrop-blur-xs transition-colors hover:bg-[var(--surface)]"
+                  >
+                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </>
+              ) : null
+            }
+          />
           {count > 1 ? (
             <div className="flex items-center justify-center gap-1.5">
               {images.map((_, index) => (
