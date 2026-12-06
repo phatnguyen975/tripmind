@@ -53,7 +53,7 @@ export function initialGroups() {
         { name: "An", joinedAt: t - 7 * day, cap: 600_000 },
       ],
       invitation: {
-        token: "Hx7pQ2vL9sKd3mN8rT4yW6zB1cF5gJ0aE2uS9iO7kPq",
+        token: "demo-live-invitation-token-0000000000000000",
         issuedAt: t - day,
         days: 7,
       },
@@ -82,5 +82,5 @@ export function initialGroups() {
 }
 
 // Tokens used by the prototype panel.
-export const REVOKED_TOKEN = "Rv0kEdT0kEn4dEm0nStRaTi0nAbCdEfGhIjKlMnOpQ";
-export const UNKNOWN_TOKEN = "Unkn0wnT0kEnTh4tW4sN3v3rIssu3dXyZaBcDeFgHi";
+export const REVOKED_TOKEN = "demo-revoked-invitation-token-000000000000";
+export const UNKNOWN_TOKEN = "demo-unknown-invitation-token-000000000000";

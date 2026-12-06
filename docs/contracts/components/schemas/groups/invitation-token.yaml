@@ -4,4 +4,4 @@ minLength: 16
 maxLength: 128
 pattern: ^[A-Za-z0-9_-]+$
 examples:
-  - q3Vb8nT0x2LmR7cYk5PzWd1hJ9sFgA4eUo6iNtKvBwE
+  - example-invitation-token-000000000000000000

@@ -31,7 +31,7 @@ post:
             token:
               $ref: ../../components/schemas/groups/invitation-token.yaml
         example:
-          token: q3Vb8nT0x2LmR7cYk5PzWd1hJ9sFgA4eUo6iNtKvBwE
+          token: example-invitation-token-000000000000000000
   responses:
     "200":
       description: The requester was already a member. Nothing changed.

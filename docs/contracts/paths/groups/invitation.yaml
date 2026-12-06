@@ -118,7 +118,7 @@ post:
                 examples:
                   - "2026-12-13T02:00:00Z"
           example:
-            token: q3Vb8nT0x2LmR7cYk5PzWd1hJ9sFgA4eUo6iNtKvBwE
+            token: example-invitation-token-000000000000000000
             expiresAt: "2026-12-13T02:00:00Z"
     "400":
       $ref: ../../components/responses/accounts/invalid-json.yaml
