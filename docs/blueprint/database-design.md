@@ -210,9 +210,9 @@ Owns the shared trip scope.
 | Column                 | Type          | Nullable | Default / Generation | Constraint / Rule                | Meaning                                             |
 | ---------------------- | ------------- | -------- | -------------------- | -------------------------------- | --------------------------------------------------- |
 | `id`                   | `uuid`        | No       | —                    | PK                               | Shared planning scope.                              |
-| `name`                 | `text`        | No       | —                    | —                                | Group display label.                                |
+| `name`                 | `text`        | No       | —                    | Trimmed; 1–60 characters         | Group display label.                                |
 | `organizer_account_id` | `uuid`        | No       | —                    | Scoped FK to `group_memberships` | Member responsible for group budget and join links. |
-| `budget_vnd`           | `bigint`      | Yes      | —                    | —                                | Current group spending limit.                       |
+| `budget_vnd`           | `bigint`      | Yes      | —                    | 1,000–1,000,000,000 when present | Current group spending limit. Null until first set. |
 | `created_at`           | `timestamptz` | No       | —                    | —                                | Group creation time.                                |
 
 | Table-Level Constraint | Definition                                                                                                                                                                |
@@ -223,30 +223,49 @@ Owns the shared trip scope.
 
 Associates accounts with groups.
 
-| Column             | Type          | Nullable | Default / Generation | Constraint / Rule              | Meaning                               |
-| ------------------ | ------------- | -------- | -------------------- | ------------------------------ | ------------------------------------- |
-| `group_id`         | `uuid`        | No       | —                    | PK part; FK to `travel_groups` | Group joined by the member.           |
-| `account_id`       | `uuid`        | No       | —                    | PK part; FK to `accounts`      | Member and owner of the personal cap. |
-| `joined_at`        | `timestamptz` | No       | —                    | —                              | Membership admission time.            |
-| `personal_cap_vnd` | `bigint`      | Yes      | —                    | Writable by this member only   | Optional member spending limit.       |
+| Column             | Type          | Nullable | Default / Generation | Constraint / Rule                                              | Meaning                               |
+| ------------------ | ------------- | -------- | -------------------- | -------------------------------------------------------------- | ------------------------------------- |
+| `group_id`         | `uuid`        | No       | —                    | PK part; FK to `travel_groups`                                 | Group joined by the member.           |
+| `account_id`       | `uuid`        | No       | —                    | PK part; FK to `accounts`                                      | Member and owner of the personal cap. |
+| `joined_at`        | `timestamptz` | No       | —                    | —                                                              | Membership admission time.            |
+| `personal_cap_vnd` | `bigint`      | Yes      | —                    | Writable by this member only; 1,000–1,000,000,000 when present | Optional member spending limit.       |
 
 #### `group_invitations`
 
 Holds shareable join links.
 
-| Column         | Type          | Nullable | Default / Generation | Constraint / Rule     | Meaning                          |
-| -------------- | ------------- | -------- | -------------------- | --------------------- | -------------------------------- |
-| `id`           | `uuid`        | No       | —                    | PK                    | Join-link identity.              |
-| `group_id`     | `uuid`        | No       | —                    | FK to `travel_groups` | Destination group.               |
-| `created_by`   | `uuid`        | No       | —                    | FK to `accounts`      | Authorized issuer.               |
-| `token_digest` | `bytea`       | No       | —                    | Unique                | Digest used to resolve the link. |
-| `created_at`   | `timestamptz` | No       | —                    | —                     | Issuance time.                   |
-| `expires_at`   | `timestamptz` | Yes      | —                    | —                     | Optional end of link validity.   |
-| `revoked_at`   | `timestamptz` | Yes      | —                    | —                     | Time the link was revoked.       |
+| Column         | Type          | Nullable | Default / Generation | Constraint / Rule       | Meaning                          |
+| -------------- | ------------- | -------- | -------------------- | ----------------------- | -------------------------------- |
+| `id`           | `uuid`        | No       | —                    | PK                      | Join-link identity.              |
+| `group_id`     | `uuid`        | No       | —                    | FK to `travel_groups`   | Destination group.               |
+| `created_by`   | `uuid`        | No       | —                    | FK to `accounts`        | Authorized issuer.               |
+| `token_digest` | `bytea`       | No       | —                    | Unique; 32 bytes        | Digest used to resolve the link. |
+| `created_at`   | `timestamptz` | No       | —                    | —                       | Issuance time.                   |
+| `expires_at`   | `timestamptz` | No       | —                    | Later than `created_at` | End of link validity.            |
+| `revoked_at`   | `timestamptz` | Yes      | —                    | —                       | Time the link was revoked.       |
+
+| Table-Level Constraint | Definition                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One open link          | Partial unique key on `group_id` where `revoked_at` is null. Issuing a link revokes the group's open link, including an expired one, before inserting the new link. |
+
+#### `group_invitation_attempt_windows`
+
+Counts invitation preview and join attempts for rate limiting.
+
+| Column              | Type          | Nullable | Default / Generation | Constraint / Rule            | Meaning                                |
+| ------------------- | ------------- | -------- | -------------------- | ---------------------------- | -------------------------------------- |
+| `account_id`        | `uuid`        | No       | —                    | PK part; FK to `accounts`    | Signed-in account making the attempts. |
+| `action`            | `text`        | No       | —                    | PK part; `preview` or `join` | Rate-limited operation.                |
+| `window_started_at` | `timestamptz` | No       | —                    | PK part                      | Start of the fixed counting window.    |
+| `attempt_count`     | `integer`     | No       | —                    | Positive                     | Attempts recorded in the window.       |
+
+Record each authenticated attempt with one atomic upsert that increments `attempt_count`, and reject the attempt when the count exceeds the configured threshold. Window length and thresholds come from operational configuration. Index `window_started_at` for cleanup, and purge windows after they end.
 
 The backend creates a group and its organizer membership atomically. The organizer manages join links and the group budget, while members manage their own caps.
 
-Joining requires an active member's explicit submission. Lock the group and recheck the invitation and account before inserting membership. A reusable link permits eligible members to join until expiry or revocation.
+An eligible member is an account with role `member` and status `active`. Derive the effective cap as the lowest `personal_cap_vnd` among eligible members. A group budget can change but never returns to null.
+
+Joining requires an active member's explicit submission. Lock the group and recheck the invitation, the requester's account and the organizer's eligibility before inserting membership. A reusable link permits eligible members to join until expiry or revocation, and a group has at most 20 members. Invitation links expire 1, 7 or 30 days after issuance, and a link cannot be used while the organizer is not eligible.
 
 A repeated join returns the existing membership and preserves its cap. Serialize membership, invitation revocation, group budget, cap updates, and schedule acceptance on the same group row.
 
@@ -1002,7 +1021,7 @@ Primary and unique keys already support exact identity, replay, versioned detail
 | Read or Write Path                                     | Initial Index                                                                                                                                                                                                                  |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Place keyword and administrator keyword search         | GIN on `checked_places.search_document` and `accounts.search_document`.                                                                                                                                                        |
-| Find a member's groups                                 | B-tree on `group_memberships(account_id, group_id)`.                                                                                                                                                                           |
+| Find a member's groups                                 | B-tree on `group_memberships(account_id, joined_at DESC, group_id)`.                                                                                                                                                           |
 | Revoke an account's grants and clean up expired tokens | B-tree on `refresh_grants(account_id)` for revocation, and on `refresh_tokens(grant_id)` to find both consumed and current tokens in an expired family.                                                                        |
 | Resume the creator's latest open planning work         | Partial B-tree on `planning_sessions(creator_id, updated_at DESC, id)` for open sessions.                                                                                                                                      |
 | Claim pending or expired agent work                    | Partial B-trees on `agent_runs(queued_at, id)` for queued work and `agent_runs(claim_expires_at, id)` for processing work. Use the unique start key for replay. The run event primary key supports ordered evidence retrieval. |
@@ -1028,7 +1047,7 @@ Review real execution plans and write costs before adding new indexes for second
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Checked and holiday releases, R2 media, accepted revisions, and run evidence | Keep them while a run, schedule, or report depends on them. Restrict deletion of referenced history and verify that referenced R2 objects remain reachable after a database restore.                                                     |
 | Suspended accounts and hidden promotions                                     | Retain account data, promotional revisions, and moderation history. Current access and visibility are determined by their respective states.                                                                                             |
-| Activation, invitation, and refresh state                                    | Enforce expiry from stored timestamps. Keep consumed refresh digests until the family expires for reuse detection, then purge expired credential state separately from account data.                                                     |
+| Activation, invitation, and refresh state                                    | Enforce expiry from stored timestamps. Keep consumed refresh digests until the family expires for reuse detection, then purge expired credential state separately from account data. Purge invitation attempt windows after they end.    |
 | Save replay and private drafts                                               | Keep replay mappings while the original operation can still be validly retried. The session-to-schedule uniqueness guard remains after mappings expire. Clear mutable draft content after publication once no active work depends on it. |
 | Abandoned drafts and unreferenced evidence                                   | Cleanup periods are unspecified. Establish replay windows, dependency checks, and recovery requirements before scheduling purge.                                                                                                         |
 

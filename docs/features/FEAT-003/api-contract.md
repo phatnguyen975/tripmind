@@ -41,9 +41,9 @@ Itinerary Planning (FEAT-004) reads membership, eligibility, the group budget an
 
 ## Open Items for Later Steps
 
-- **Data — invitation expiry.** Spec BR-004 requires every link to expire after 1, 7 or 30 days, while `group_invitations.expires_at` is nullable. The data step decides whether to require it.
-- **Data — list order.** `GET /groups` orders by the requester's `joined_at`, newest first, then `group_id`. The data step confirms the supporting index.
-- **Operations — invitation rate limits.** Preview and join are rate-limited independently. Thresholds belong to operational configuration (spec Technical Constraints).
+- **Invitation expiry.** Resolved by the data step: `group_invitations.expires_at` is required. See D-02 in the [data impact](data-impact.md#d-02-invitation-links).
+- **List order.** Resolved by the data step: the member's groups index is `(account_id, joined_at DESC, group_id)`. See [D-03](data-impact.md#d-03-group-list-index).
+- **Invitation rate limits.** Preview and join are counted per account in PostgreSQL windows. See [D-04](data-impact.md#d-04-invitation-attempt-windows). Window length and thresholds belong to operational configuration (spec Technical Constraints).
 
 ## Conformance Map
 
