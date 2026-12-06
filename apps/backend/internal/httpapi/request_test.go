@@ -137,3 +137,26 @@ func TestInvalidStringUsesOneInvalidCodeForEveryRejection(t *testing.T) {
 		t.Errorf("response %s distinguishes rejections that must stay invalid", body)
 	}
 }
+
+func TestHasIssuesReportsCollectedIssues(t *testing.T) {
+	got := map[string]bool{}
+	router := gin.New()
+	router.POST("/", func(c *gin.Context) {
+		request, ok := ReadRequestObject(c)
+		if !ok {
+			return
+		}
+		got["before"] = request.HasIssues()
+		request.RejectUnknown("known")
+		got["after"] = request.HasIssues()
+		c.Status(http.StatusNoContent)
+	})
+	for _, body := range []string{`{"known":1}`, `{"other":1}`} {
+		request := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		router.ServeHTTP(httptest.NewRecorder(), request)
+		if got["before"] || got["after"] != (body == `{"other":1}`) {
+			t.Errorf("%s: HasIssues before = %t, after = %t", body, got["before"], got["after"])
+		}
+	}
+}

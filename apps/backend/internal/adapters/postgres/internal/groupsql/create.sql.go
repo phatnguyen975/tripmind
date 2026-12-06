@@ -46,17 +46,18 @@ func (q *Queries) InsertTravelGroup(ctx context.Context, arg InsertTravelGroupPa
 	return id, err
 }
 
-const lockEligibleOrganizer = `-- name: LockEligibleOrganizer :one
+const lockEligibleMember = `-- name: LockEligibleMember :one
 SELECT display_name
 FROM accounts
 WHERE id = $1 AND role = 'member' AND status = 'active'
 FOR SHARE
 `
 
-// Locks the account row against a concurrent suspension until the group
-// commits, and finds nothing unless the account is an active member.
-func (q *Queries) LockEligibleOrganizer(ctx context.Context, id pgtype.UUID) (string, error) {
-	row := q.db.QueryRow(ctx, lockEligibleOrganizer, id)
+// Locks the account row against a concurrent suspension until the transaction
+// ends, and finds nothing unless the account is an active member. Group writes
+// take this lock before any group row lock.
+func (q *Queries) LockEligibleMember(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockEligibleMember, id)
 	var display_name string
 	err := row.Scan(&display_name)
 	return display_name, err

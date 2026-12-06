@@ -149,6 +149,9 @@ func (r *RequestObject) RejectUnknown(allowed ...string) {
 	}
 }
 
+// HasIssues reports whether any field issue has been collected so far.
+func (r *RequestObject) HasIssues() bool { return len(r.issues) > 0 }
+
 // WriteInvalidIfAny writes the collected issues and reports whether the
 // handler must stop. The caller decides when validation is complete.
 func (r *RequestObject) WriteInvalidIfAny(c *gin.Context) bool {
