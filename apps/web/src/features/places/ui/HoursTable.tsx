@@ -40,11 +40,11 @@ export function HoursTable({
             >
               <th
                 scope="row"
-                className="py-2 pe-3 text-start font-semibold [overflow-wrap:anywhere]"
+                className="py-2 ps-3 pe-3 text-start font-semibold [overflow-wrap:anywhere]"
               >
                 {row.dayLabel}
               </th>
-              <td className="py-2 [overflow-wrap:anywhere]">
+              <td className="py-2 pe-3 [overflow-wrap:anywhere]">
                 <span className={row.closed ? "text-[var(--muted)]" : ""}>
                   {row.text}
                 </span>
