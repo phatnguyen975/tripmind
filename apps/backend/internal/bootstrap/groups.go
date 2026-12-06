@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/gin-gonic/gin"
@@ -28,9 +29,11 @@ func loadGroupSettings(get config.Settings) (config.GroupInvitationAttempts, err
 // together with accounts, whose access tokens and account records they depend
 // on, so the health-only configuration and a server without account settings
 // expose no group route. Their optional invitation limits are validated with
-// the account settings.
-func registerGroups(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings, attempts config.GroupInvitationAttempts) {
+// the account settings. It also starts the background cleanup of ended
+// invitation attempt windows and returns the function that stops it.
+func registerGroups(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool, settings accountSettings, attempts config.GroupInvitationAttempts) func() {
 	groupsapi.RegisterRoutes(router, groupServices(pool, settings, attempts))
+	return startInvitationAttemptCleanup(ctx, postgres.InvitationAttemptCleaner{Pool: pool, Window: attempts.Window})
 }
 
 // groupServices composes the group operations. The preview and join always get

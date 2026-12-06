@@ -45,7 +45,9 @@ func TestPrepareRouteGroupsRegistersGroupsWithAccounts(t *testing.T) {
 
 func TestRegisterGroupsExposesTheCreateRoute(t *testing.T) {
 	router := httpapi.NewRouter("")
-	registerGroups(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.GroupInvitationAttempts{Window: time.Minute, PreviewMax: 1, JoinMax: 1})
+	stop := registerGroups(context.Background(), router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))},
+		config.GroupInvitationAttempts{Window: time.Minute, PreviewMax: 1, JoinMax: 1})
+	defer stop()
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/groups", strings.NewReader(`{"name":"Trip"}`))
 	request.Header.Set("Content-Type", "application/json")
@@ -110,5 +112,34 @@ func TestGroupServicesAlwaysLimitInvitationAttempts(t *testing.T) {
 	limit, ok := join.Attempts.(groups.InvitationAttemptLimit)
 	if !ok || limit.Policy != (groups.InvitationAttemptPolicy{Window: 15 * time.Minute, PreviewMax: 30, JoinMax: 10}) {
 		t.Fatalf("limiter = %#v, want the configured policy", join.Attempts)
+	}
+}
+
+// TestGroupRegistrationStartsTheAttemptCleanup covers T04.5-AC-03.
+func TestGroupRegistrationStartsTheAttemptCleanup(t *testing.T) {
+	const origin = "https://tripmind.example.test"
+	registrations, err := prepareRouteGroups(settings(accountSettingsValues()), origin)
+	if err != nil || len(registrations) != 2 {
+		t.Fatalf("prepareRouteGroups() = (%d registrations, %v), want accounts and groups", len(registrations), err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// The group registration is the second; a nil pool makes every cleanup
+	// cycle fail, which the worker logs and survives.
+	stop := registrations[1](ctx, httpapi.NewRouter(""), nil)
+	if stop == nil {
+		t.Fatal("the group registration returned no stop function, so no cleanup worker was started")
+	}
+	cancel()
+	stopped := make(chan struct{})
+	go func() { stop(); close(stopped) }()
+	select {
+	case <-stopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the stop function did not return after the context was cancelled")
+	}
+
+	if none, err := prepareRouteGroups(settings(map[string]string{}), origin); err != nil || len(none) != 0 {
+		t.Fatalf("health-only configuration: (%d registrations, %v), want none, so no worker", len(none), err)
 	}
 }
