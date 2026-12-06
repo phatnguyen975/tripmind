@@ -24,12 +24,15 @@ import { HoursTable } from "../ui/HoursTable";
 import { PriceLevelDots } from "../ui/PriceLevelDots";
 import { PricesSection } from "../ui/PricesSection";
 import { SourcesSection } from "../ui/SourcesSection";
+import { PlaceActivityCard } from "../ui/PlaceActivityCard";
 
 export interface PlaceDetailsPageProps {
   httpClient: HttpClient;
   placeId: string;
   /** Tile URL template for the map, with `{z}`, `{x}` and `{y}`. */
   mapTileUrl: string;
+  sessionStatus?: "restoring" | "loading" | "authenticated" | "unauthenticated";
+  sessionUser?: { id: string; role: string } | null;
 }
 
 /** All checked facts of one place of the active release. */
@@ -37,6 +40,8 @@ export function PlaceDetailsPage({
   httpClient,
   placeId,
   mapTileUrl,
+  sessionStatus,
+  sessionUser,
 }: PlaceDetailsPageProps) {
   const { locale } = useLocale();
   const messages = getPlaceMessages(locale);
@@ -143,7 +148,17 @@ export function PlaceDetailsPage({
       </header>
 
       <div className="grid gap-8 min-[900px]:grid-cols-[minmax(0,1fr)_26rem] min-[900px]:items-start xl:grid-cols-[minmax(0,1fr)_28rem]">
-        <div className="min-w-0 space-y-8">
+        <PlaceActivityCard
+          httpClient={httpClient}
+          placeId={details.id}
+          placeName={name}
+          locale={locale}
+          messages={messages}
+          sessionStatus={sessionStatus}
+          sessionUser={sessionUser}
+          className="min-[900px]:col-start-2 min-[900px]:row-start-1"
+        />
+        <div className="min-w-0 space-y-8 min-[900px]:col-start-1 min-[900px]:row-span-2 min-[900px]:row-start-1">
           <PlaceGallery
             key={details.id}
             images={details.images}
@@ -170,7 +185,7 @@ export function PlaceDetailsPage({
             locale={locale}
           />
         </div>
-        <aside className="min-w-0 space-y-8">
+        <aside className="min-w-0 space-y-8 min-[900px]:col-start-2 min-[900px]:row-start-2">
           <HoursTable
             weeklyHours={details.weeklyHours}
             note={details.openingHoursNote}

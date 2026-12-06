@@ -9,13 +9,15 @@ export function DiscoverRoute() {
 }
 
 export function PlaceDetailsRoute() {
-  const { httpClient } = useSession();
+  const { httpClient, status, account } = useSession();
   const { placeId = "" } = useParams();
   return (
     <PlaceDetailsPage
       httpClient={httpClient}
       placeId={placeId}
       mapTileUrl={getAppEnv().mapTileUrl}
+      sessionStatus={status}
+      sessionUser={account}
     />
   );
 }
