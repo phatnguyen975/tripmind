@@ -166,11 +166,22 @@ export function WantToGoTab({
     }
   };
 
+  const allUnavailable = items.every((item) => !item.available);
+
   return (
     <div>
       <div aria-live="polite" className="sr-only">
         {announcement}
       </div>
+
+      {allUnavailable ? (
+        <p
+          role="status"
+          className="mb-4 rounded-[var(--radius-surface)] border border-[var(--line)]/50 bg-[var(--surface)] p-3 text-sm text-[var(--text)]"
+        >
+          {messages.myPlacesNoActiveReleaseNotice}
+        </p>
+      ) : null}
 
       {removeError ? (
         <div

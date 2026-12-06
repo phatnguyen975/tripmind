@@ -14,7 +14,7 @@ export interface MyPlacesSessionUser {
 export interface MyPlacesPageProps {
   httpClient: HttpClient;
   mapTileUrl: string;
-  sessionStatus: "restoring" | "authenticated" | "signedOut";
+  sessionStatus: "restoring" | "authenticated" | "unauthenticated";
   sessionUser: MyPlacesSessionUser | null;
 }
 
@@ -39,7 +39,7 @@ export function MyPlacesPage({
   const hasMountedRef = useRef(false);
 
   useEffect(() => {
-    if (sessionStatus === "signedOut") {
+    if (sessionStatus === "unauthenticated") {
       document.title = `${messages.myPlacesSignedOutTitle} · TripMind`;
     } else if (
       sessionStatus === "authenticated" &&
@@ -73,7 +73,7 @@ export function MyPlacesPage({
     );
   }
 
-  if (sessionStatus === "signedOut" || !sessionUser) {
+  if (sessionStatus === "unauthenticated" || !sessionUser) {
     return (
       <section className="mx-auto max-w-xl rounded-[var(--radius-surface)] border border-[var(--line)]/50 bg-[var(--surface)] p-6 shadow-sm">
         <h1

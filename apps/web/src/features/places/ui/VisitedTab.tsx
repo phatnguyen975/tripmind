@@ -104,109 +104,122 @@ export function VisitedTab({
   const attribution = formatMessage(messages.mapAttribution, {
     osm: '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   });
+  const allUnavailable = items.every((item) => !item.available);
 
   return (
-    <div className="grid grid-cols-1 gap-6 min-[900px]:grid-cols-5">
-      <div className="min-[900px]:col-span-3 min-[900px]:self-start min-[900px]:sticky min-[900px]:top-4 max-[900px]:order-1 [@media(max-height:600px)]:static">
-        <VisitedMap
-          items={items}
-          selectedIndex={selectedIndex}
-          onSelect={handleSelect}
-          getPlaceName={(item) => placeDisplayName(item, locale)}
-          tileUrl={mapTileUrl}
-          attribution={attribution}
-          label={messages.myPlacesVisitedMapCaption}
-          controls={{
-            zoomIn: messages.mapZoomIn,
-            zoomOut: messages.mapZoomOut,
-            libraryTitle: messages.mapLibraryTitle,
-          }}
-        />
-      </div>
+    <div>
+      {allUnavailable ? (
+        <p
+          role="status"
+          className="mb-4 rounded-[var(--radius-surface)] border border-[var(--line)]/50 bg-[var(--surface)] p-3 text-sm text-[var(--text)]"
+        >
+          {messages.myPlacesNoActiveReleaseNotice}
+        </p>
+      ) : null}
+      <div className="grid grid-cols-1 gap-6 min-[900px]:grid-cols-5">
+        <div className="min-[900px]:col-span-3 min-[900px]:self-start min-[900px]:sticky min-[900px]:top-4 max-[900px]:order-1 [@media(max-height:600px)]:static">
+          <VisitedMap
+            items={items}
+            selectedIndex={selectedIndex}
+            onSelect={handleSelect}
+            getPlaceName={(item) => placeDisplayName(item, locale)}
+            tileUrl={mapTileUrl}
+            attribution={attribution}
+            label={messages.myPlacesVisitedMapCaption}
+            controls={{
+              zoomIn: messages.mapZoomIn,
+              zoomOut: messages.mapZoomOut,
+              libraryTitle: messages.mapLibraryTitle,
+            }}
+          />
+        </div>
 
-      <ol
-        aria-label={messages.myPlacesTabVisited}
-        className="flex flex-col gap-3 min-[900px]:col-span-2"
-      >
-        {items.map((item, index) => {
-          const name = placeDisplayName(item, locale);
-          const isSelected = index === selectedIndex;
-          const visitLine =
-            item.visitCount === 1
-              ? formatMessage(messages.activityVisitsOne, {
-                  date: formatHcmDate(item.lastCheckedInAt, locale),
-                })
-              : formatMessage(messages.activityVisitsMany, {
-                  n: item.visitCount,
-                  date: formatHcmDate(item.lastCheckedInAt, locale),
-                });
+        <ol
+          aria-label={messages.myPlacesTabVisited}
+          className="flex flex-col gap-3 min-[900px]:col-span-2"
+        >
+          {items.map((item, index) => {
+            const name = placeDisplayName(item, locale);
+            const isSelected = index === selectedIndex;
+            const visitLine =
+              item.visitCount === 1
+                ? formatMessage(messages.activityVisitsOne, {
+                    date: formatHcmDate(item.lastCheckedInAt, locale),
+                  })
+                : formatMessage(messages.activityVisitsMany, {
+                    n: item.visitCount,
+                    date: formatHcmDate(item.lastCheckedInAt, locale),
+                  });
 
-          return (
-            <li
-              key={item.id}
-              ref={(el) => {
-                entryRefs.current[index] = el;
-              }}
-              className={`flex items-start gap-3 rounded-[var(--radius-surface)] border p-4 ${
-                isSelected
-                  ? "border-[var(--route)] bg-[var(--soft)]"
-                  : "border-[var(--line)]/50 bg-[var(--surface)]"
-              }`}
-            >
-              <button
-                type="button"
-                aria-pressed={isSelected}
-                aria-label={`${index + 1}. ${formatMessage(messages.myPlacesShowOnMap, { place: name })}`}
-                onClick={() => handleSelect(index)}
-                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-sm font-bold ${
+            return (
+              <li
+                key={item.id}
+                ref={(el) => {
+                  entryRefs.current[index] = el;
+                }}
+                className={`flex items-start gap-3 rounded-[var(--radius-surface)] border p-4 ${
                   isSelected
-                    ? "border-[var(--route)] bg-[var(--route)] text-white"
-                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]"
+                    ? "border-[var(--route)] bg-[var(--soft)]"
+                    : "border-[var(--line)]/50 bg-[var(--surface)]"
                 }`}
               >
-                {index + 1}
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={isSelected}
+                  aria-label={`${index + 1}. ${formatMessage(messages.myPlacesShowOnMap, { place: name })}`}
+                  onClick={() => handleSelect(index)}
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-sm font-bold ${
+                    isSelected
+                      ? "border-[var(--route)] bg-[var(--route)] text-white"
+                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]"
+                  }`}
+                >
+                  {index + 1}
+                </button>
 
-              <div className="min-w-0 flex-1">
-                {item.available ? (
-                  <Link
-                    to={`/places/${item.id}`}
-                    className="text-base font-bold text-[var(--text)] no-underline hover:underline"
-                  >
-                    {name}
-                  </Link>
-                ) : (
-                  <span className="text-base font-bold text-[var(--text)]">
-                    {name}
-                  </span>
-                )}
+                <div className="min-w-0 flex-1">
+                  {item.available ? (
+                    <Link
+                      to={`/places/${item.id}`}
+                      className="text-base font-bold text-[var(--text)] no-underline hover:underline"
+                    >
+                      {name}
+                    </Link>
+                  ) : (
+                    <span className="text-base font-bold text-[var(--text)]">
+                      {name}
+                    </span>
+                  )}
 
-                <p className="mt-1 text-sm text-[var(--muted)]">{visitLine}</p>
-
-                <p className="mt-1 text-sm text-[var(--text)]">
-                  {item.myRating
-                    ? formatMessage(messages.myPlacesStarsOf, {
-                        n: item.myRating.stars,
-                      })
-                    : messages.activityNotRated}
-                </p>
-
-                {item.location.precision === "street" ? (
-                  <p className="mt-1 text-xs text-[var(--muted)]">
-                    {messages.approximateLocation}
+                  <p className="mt-1 text-sm text-[var(--muted)]">
+                    {visitLine}
                   </p>
-                ) : null}
 
-                {!item.available ? (
-                  <span className="mt-2 inline-flex w-fit items-center rounded-full bg-[var(--soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--muted)]">
-                    {messages.myPlacesNoLongerAvailable}
-                  </span>
-                ) : null}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+                  <p className="mt-1 text-sm text-[var(--text)]">
+                    {item.myRating
+                      ? formatMessage(messages.myPlacesStarsOf, {
+                          n: item.myRating.stars,
+                        })
+                      : messages.activityNotRated}
+                  </p>
+
+                  {item.location.precision === "street" ? (
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      {messages.approximateLocation}
+                    </p>
+                  ) : null}
+
+                  {!item.available ? (
+                    <span className="mt-2 inline-flex w-fit items-center rounded-full bg-[var(--soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--muted)]">
+                      {messages.myPlacesNoLongerAvailable}
+                    </span>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </div>
   );
 }

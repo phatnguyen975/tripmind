@@ -153,4 +153,39 @@ describe("Visited tab (FEAT-005-T06.3)", () => {
     expect(alert).toHaveTextContent("Could not load your places");
     expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
   });
+
+  it("renders retired places without a link while keeping visits and rating visible and showing no-active-release notice", async () => {
+    mockMemberSession();
+    server.use(
+      http.get("http://127.0.0.1:8080/visited-places", () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: "p019",
+              nameVi: "Quán Ăn Cũ",
+              nameEn: "Retired Eatery",
+              location: { latitude: 10.77, longitude: 106.7, precision: "poi" },
+              visitCount: 1,
+              lastCheckedInAt: "2026-12-01T01:00:00Z",
+              myRating: { stars: 3, ratedAt: "2026-12-01T02:00:00Z" },
+              available: false,
+            },
+          ],
+          nextCursor: null,
+        }),
+      ),
+    );
+
+    renderVisitedTab("en");
+
+    expect(await screen.findByText("Retired Eatery")).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Retired Eatery" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("No longer available")).toBeVisible();
+    expect(screen.getByText("3/5 stars")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Place data is temporarily unavailable.",
+    );
+  });
 });

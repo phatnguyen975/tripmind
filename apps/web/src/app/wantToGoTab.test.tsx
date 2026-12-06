@@ -191,4 +191,49 @@ describe("Want to go tab (FEAT-005-T06.2)", () => {
     expect(alert).toHaveTextContent("Could not load your places");
     expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
   });
+
+  it("renders retired places without a link, shows no-active-release notice when all are unavailable, and allows removal", async () => {
+    mockMemberSession();
+    server.use(
+      http.get("http://127.0.0.1:8080/saved-places", () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: "p019",
+              nameVi: "Quán Ăn Cũ",
+              nameEn: "Retired Eatery",
+              type: { code: "restaurant", labelVi: "Nhà hàng" },
+              district: "Quận 3",
+              primaryImage: null,
+              savedAt: "2026-12-01T01:00:00Z",
+              available: false,
+            },
+          ],
+          nextCursor: null,
+        }),
+      ),
+      http.delete("http://127.0.0.1:8080/saved-places/p019", () => {
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderWantToGo("en");
+
+    expect(await screen.findByText("Retired Eatery")).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Retired Eatery" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("No longer available")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Place data is temporarily unavailable.",
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: /^Remove.*Retired Eatery/ }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByText("Retired Eatery")).not.toBeInTheDocument();
+    });
+  });
 });
