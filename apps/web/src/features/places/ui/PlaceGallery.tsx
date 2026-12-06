@@ -103,12 +103,6 @@ export function PlaceGallery({
 
   useEffect(() => {
     if (count <= 1 || paused) return;
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % count);
     }, SLIDE_INTERVAL_MS);
