@@ -2,6 +2,7 @@ import { Navigate, useNavigate } from "react-router";
 import { getAppEnv } from "@/app/config/env";
 import { AuthPageLayout } from "@/app/layouts/AuthPageLayout";
 import { useSession } from "@/app/providers/SessionContext";
+import { postSignInPath } from "@/app/routes/postSignIn";
 import {
   AccountPage,
   GoogleContactEmailPage,
@@ -42,7 +43,7 @@ export function SignInRoute() {
         googleClientId={getAppEnv().googleClientId}
         onSignedIn={(payload) => {
           applySignedIn(payload);
-          navigate("/account", { replace: true });
+          navigate(postSignInPath(), { replace: true });
         }}
       />
     </AuthPageLayout>
@@ -67,7 +68,7 @@ export function RegisterRoute() {
         googleClientId={getAppEnv().googleClientId}
         onSignedIn={(payload) => {
           applySignedIn(payload);
-          navigate("/account", { replace: true });
+          navigate(postSignInPath(), { replace: true });
         }}
       />
     </AuthPageLayout>
@@ -92,7 +93,7 @@ export function VerifyRegistrationRoute() {
         googleClientId={getAppEnv().googleClientId}
         onSignedIn={(payload) => {
           applySignedIn(payload);
-          navigate("/account", { replace: true });
+          navigate(postSignInPath(), { replace: true });
         }}
       />
     </AuthPageLayout>

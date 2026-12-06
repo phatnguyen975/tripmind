@@ -56,6 +56,20 @@ const tripParticipants = z.strictObject({
     .max(20),
   limits,
 });
+const invitationPreview = z.strictObject({
+  groupName: groupSummary.shape.name,
+  memberCount: groupSummary.shape.memberCount,
+});
+const invitationStatus = z
+  .strictObject({
+    live: z.boolean(),
+    expiresAt: z.iso.datetime().nullable(),
+  })
+  .refine((status) => status.live === (status.expiresAt !== null));
+const issuedInvitation = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/),
+  expiresAt: z.iso.datetime(),
+});
 
 export async function listGroups(
   client: HttpClient,
@@ -141,4 +155,63 @@ export async function replaceMyCap(
       { method: "PUT", auth: true, body: { personalCapVnd } },
     ),
   );
+}
+
+export async function getInvitationStatus(
+  client: HttpClient,
+  groupId: string,
+  signal: AbortSignal,
+) {
+  return invitationStatus.parse(
+    await client.request<unknown>(
+      `/groups/${encodeURIComponent(groupId)}/invitation`,
+      { auth: true, signal },
+    ),
+  );
+}
+
+export async function issueInvitation(
+  client: HttpClient,
+  groupId: string,
+  expiresInDays: 1 | 7 | 30,
+) {
+  return issuedInvitation.parse(
+    await client.request<unknown>(
+      `/groups/${encodeURIComponent(groupId)}/invitation`,
+      { method: "POST", auth: true, body: { expiresInDays } },
+    ),
+  );
+}
+
+export async function revokeInvitation(client: HttpClient, groupId: string) {
+  await client.request<void>(
+    `/groups/${encodeURIComponent(groupId)}/invitation`,
+    { method: "DELETE", auth: true },
+  );
+}
+
+export async function previewInvitation(
+  client: HttpClient,
+  token: string,
+  signal: AbortSignal,
+) {
+  return invitationPreview.parse(
+    await client.request<unknown>("/group-invitations/preview", {
+      method: "POST",
+      auth: true,
+      body: { token },
+      signal,
+    }),
+  );
+}
+
+export async function acceptInvitation(client: HttpClient, token: string) {
+  const { status, body } = await client.requestWithStatus<unknown>(
+    "/group-invitations/acceptance",
+    { method: "POST", auth: true, body: { token } },
+  );
+  if (status !== 200 && status !== 201) {
+    throw new Error("Unexpected acceptance status");
+  }
+  return { alreadyMember: status === 200, group: groupDetails.parse(body) };
 }

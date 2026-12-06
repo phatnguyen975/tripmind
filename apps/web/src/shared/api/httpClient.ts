@@ -12,6 +12,11 @@ export interface RequestOptions {
 
 export interface HttpClient {
   request: <T>(path: string, options?: RequestOptions) => Promise<T>;
+  /** Like `request`, for an operation whose success status carries meaning. */
+  requestWithStatus: <T>(
+    path: string,
+    options?: RequestOptions,
+  ) => Promise<{ status: number; body: T }>;
 }
 
 export interface HttpClientConfig {
@@ -56,31 +61,44 @@ export function createHttpClient({
     });
   };
 
+  const send = async (
+    path: string,
+    options: RequestOptions,
+  ): Promise<Response> => {
+    const generation = sessionManager.getSnapshot().generation;
+    let response = await execute(path, options);
+
+    if (
+      response.status === 401 &&
+      options.auth &&
+      sessionManager.getSnapshot().generation === generation
+    ) {
+      const renewed = await sessionManager.renewSession();
+      if (renewed && sessionManager.getSnapshot().generation === generation) {
+        response = await execute(path, options, renewed.accessToken);
+      }
+    }
+
+    if (!response.ok) {
+      throw await parseProblemResponse(response);
+    }
+    return response;
+  };
+
   return {
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-      const generation = sessionManager.getSnapshot().generation;
-      let response = await execute(path, options);
-
-      if (
-        response.status === 401 &&
-        options.auth &&
-        sessionManager.getSnapshot().generation === generation
-      ) {
-        const renewed = await sessionManager.renewSession();
-        if (renewed && sessionManager.getSnapshot().generation === generation) {
-          response = await execute(path, options, renewed.accessToken);
-        }
-      }
-
-      if (!response.ok) {
-        throw await parseProblemResponse(response);
-      }
-
+      const response = await send(path, options);
       if (response.status === 204) {
         return undefined as T;
       }
-
       return (await response.json()) as T;
+    },
+    async requestWithStatus<T>(path: string, options: RequestOptions = {}) {
+      const response = await send(path, options);
+      return {
+        status: response.status,
+        body: (await response.json()) as T,
+      };
     },
   };
 }
