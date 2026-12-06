@@ -29,5 +29,6 @@ func registerGroups(router *gin.Engine, pool *pgxpool.Pool, settings accountSett
 		InvitationStatus:  groups.InvitationStatusRead{Store: postgres.TravelGroups{Pool: pool}},
 		RevokeInvitation:  groups.InvitationRevoke{Store: postgres.TravelGroups{Pool: pool}},
 		PreviewInvitation: groups.InvitationPreview{Store: postgres.TravelGroups{Pool: pool}},
+		AcceptInvitation:  groups.InvitationJoin{Store: postgres.TravelGroups{Pool: pool}},
 	})
 }

@@ -3,6 +3,7 @@
 package groupintegration
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -118,6 +119,15 @@ func (s *groupsServer) isMember(t *testing.T, group, account string) bool {
 	return n > 0
 }
 
+func (s *groupsServer) memberCountOf(t *testing.T, group string) int {
+	t.Helper()
+	var n int
+	if err := s.db.QueryRowContext(s.ctx, `SELECT count(*) FROM group_memberships WHERE group_id = $1`, group).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
 // noDetails fails the test when a response body names the group or its people.
 func noDetails(t *testing.T, label, body string) {
 	t.Helper()
@@ -126,4 +136,25 @@ func noDetails(t *testing.T, label, body string) {
 			t.Fatalf("%s: body reveals %q: %s", label, leak, body)
 		}
 	}
+}
+
+// accept sends a well-formed JSON join with the token.
+func (s *groupsServer) accept(t *testing.T, account, token string) *httptest.ResponseRecorder {
+	t.Helper()
+	return s.postInvitationAction(t, "acceptance", account, "application/json", tokenJSON(token))
+}
+
+// wantJoined checks a 201 or 200 join response against the contract and the
+// Location header, and returns the group as the joiner sees it.
+func (s *groupsServer) wantJoined(t *testing.T, status string, response *httptest.ResponseRecorder) groupBody {
+	t.Helper()
+	s.documentedFor(t, acceptPathItem, "post", status, response)
+	if got := response.Header().Get("Location"); got != "/groups/"+joinGroup {
+		t.Fatalf("Location = %q, want /groups/%s", got, joinGroup)
+	}
+	var body groupBody
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	return body
 }

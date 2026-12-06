@@ -321,3 +321,70 @@ func (s TravelGroups) GroupPreview(ctx context.Context, groupID string) (groups.
 	}
 	return groups.InvitationGroupPreview{GroupName: row.Name, MemberCount: int(row.MemberCount)}, nil
 }
+
+// JoinGroup applies a join in one transaction at the default READ COMMITTED
+// level, so every statement after the lock wait sees what the lock holder
+// committed. It locks the joiner's account and then the group row, the order
+// every group write uses, and under that lock judges again, at the same
+// instant, that the token's digest is still this group's usable link, which
+// includes an active organizer. An unusable link is
+// groups.ErrInvitationUnusable even for a current member; a current member then
+// gets their membership unchanged; anyone else is inserted with no cap. The
+// answer is the group as the joiner now sees it.
+func (s TravelGroups) JoinGroup(ctx context.Context, join groups.InvitationJoinRequest) (groups.JoinedGroup, error) {
+	var group, account pgtype.UUID
+	if err := group.Scan(join.GroupID); err != nil {
+		return groups.JoinedGroup{}, groups.ErrInvitationUnusable
+	}
+	if err := account.Scan(join.AccountID); err != nil {
+		return groups.JoinedGroup{}, groups.ErrAccessDenied
+	}
+	at := pgtype.Timestamptz{Time: join.At, Valid: true}
+
+	var out groups.JoinedGroup
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		queries := groupsql.New(tx)
+		if _, err := queries.LockEligibleMember(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+			return groups.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		if _, err := queries.LockGroup(ctx, group); errors.Is(err, pgx.ErrNoRows) {
+			return groups.ErrInvitationUnusable
+		} else if err != nil {
+			return err
+		}
+		usable, err := queries.GetUsableInvitationGroup(ctx, groupsql.GetUsableInvitationGroupParams{
+			TokenDigest: join.Digest[:], ExpiresAt: at,
+		})
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && usable != group) {
+			return groups.ErrInvitationUnusable
+		}
+		if err != nil {
+			return err
+		}
+		member, err := queries.IsGroupMember(ctx, groupsql.IsGroupMemberParams{GroupID: group, AccountID: account})
+		if err != nil {
+			return err
+		}
+		if !member {
+			if err := queries.InsertGroupMembership(ctx, groupsql.InsertGroupMembershipParams{
+				GroupID: group, AccountID: account, JoinedAt: at,
+			}); err != nil {
+				return err
+			}
+		}
+		joined, err := readGroup(ctx, queries, group, account)
+		out = groups.JoinedGroup{Group: joined, Created: !member}
+		return err
+	})
+	switch {
+	case errors.Is(err, groups.ErrAccessDenied):
+		return groups.JoinedGroup{}, groups.ErrAccessDenied
+	case errors.Is(err, groups.ErrInvitationUnusable):
+		return groups.JoinedGroup{}, groups.ErrInvitationUnusable
+	case err != nil:
+		return groups.JoinedGroup{}, fmt.Errorf("join travel group: %w", err)
+	}
+	return out, nil
+}
