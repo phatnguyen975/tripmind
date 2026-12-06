@@ -33,6 +33,216 @@ function SwitchAccount() {
 }
 
 describe("Groups route", () => {
+  it("does not reveal details when group access is denied", async () => {
+    localStorage.clear();
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups/:id", () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:access-denied",
+            title: "Denied",
+            status: 403,
+            detail: "Denied",
+          },
+          { status: 403 },
+        ),
+      ),
+    );
+    render(
+      <MemoryRouter
+        initialEntries={["/groups/0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51"]}
+      >
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByText("Tài khoản này không thể sử dụng nhóm."),
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Thành viên" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Nhóm" })).toBeNull();
+  });
+  it("retries a failed group detail read", async () => {
+    localStorage.clear();
+    let count = 0;
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups/:id", () => {
+        if (++count === 1) return HttpResponse.json({}, { status: 500 });
+        return HttpResponse.json({
+          groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+          name: "Hà Nội",
+          isOrganizer: true,
+          memberCount: 1,
+          members: [
+            {
+              memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+              displayName: "Linh",
+              isOrganizer: true,
+              availableForTrips: true,
+            },
+          ],
+          limits: {
+            groupBudgetVnd: null,
+            myCapVnd: null,
+            effectiveCapVnd: null,
+          },
+        });
+      }),
+    );
+    render(
+      <MemoryRouter
+        initialEntries={["/groups/0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51"]}
+      >
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Thử lại" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Hà Nội" }),
+    ).toBeVisible();
+    expect(count).toBe(2);
+  });
+  it("shows a generic state for a missing or inaccessible group", async () => {
+    localStorage.clear();
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups/:id", () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:group-not-found",
+            title: "Not found",
+            status: 404,
+            detail: "Not found",
+          },
+          { status: 404 },
+        ),
+      ),
+    );
+    render(
+      <MemoryRouter initialEntries={["/groups/missing"]}>
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Không tìm thấy nhóm" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Thành viên" })).toBeNull();
+    expect(
+      screen.getAllByRole("link", { name: "Nhóm của bạn" })[0],
+    ).toHaveAttribute("href", "/groups");
+  });
+  it("opens a group and lists its members in response order", async () => {
+    localStorage.clear();
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups/:id", () =>
+        HttpResponse.json({
+          groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+          name: "Hà Nội",
+          isOrganizer: true,
+          memberCount: 2,
+          members: [
+            {
+              memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+              displayName: "Linh",
+              isOrganizer: true,
+              availableForTrips: true,
+            },
+            {
+              memberId: "a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13",
+              displayName: "Minh",
+              isOrganizer: false,
+              availableForTrips: false,
+            },
+          ],
+          limits: {
+            groupBudgetVnd: null,
+            myCapVnd: null,
+            effectiveCapVnd: null,
+          },
+        }),
+      ),
+    );
+    render(
+      <MemoryRouter
+        initialEntries={["/groups/0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51"]}
+      >
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    const heading = await screen.findByRole("heading", {
+      name: "Hà Nội",
+      level: 1,
+    });
+    expect(heading).toHaveFocus();
+    expect(document.title).toBe("Hà Nội · TripMind");
+    expect(screen.getByText("Linh")).toBeVisible();
+    expect(screen.getByText("Minh")).toBeVisible();
+    expect(screen.getByText(/Không khả dụng cho chuyến đi/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Nhóm của bạn" })).toHaveAttribute(
+      "href",
+      "/groups",
+    );
+  });
   it("returns to the signed-out state after a final 401", async () => {
     localStorage.clear();
     server.use(
@@ -104,7 +314,7 @@ describe("Groups route", () => {
           return HttpResponse.json({
             items: [
               {
-                groupId: "old",
+                groupId: "66e6b19b-36ac-44a5-bda4-63f8b9460f02",
                 name: "Private old group",
                 isOrganizer: true,
                 memberCount: 1,
@@ -116,7 +326,7 @@ describe("Groups route", () => {
         return HttpResponse.json({
           items: [
             {
-              groupId: "new",
+              groupId: "cb4e57c1-d5a6-4e7f-b941-a31842e1412b",
               name: "New group",
               isOrganizer: true,
               memberCount: 1,
@@ -287,13 +497,13 @@ describe("Groups route", () => {
         return HttpResponse.json({
           items: [
             {
-              groupId: "one",
+              groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
               name: "Hà Nội",
               isOrganizer: true,
               memberCount: 2,
             },
             {
-              groupId: "two",
+              groupId: "5e7a9c1b-3d5f-4b7a-8c9e-1f3a5c7e9b20",
               name: "Đà Lạt",
               isOrganizer: false,
               memberCount: 1,
@@ -312,11 +522,11 @@ describe("Groups route", () => {
     );
     expect(await screen.findByRole("link", { name: "Hà Nội" })).toHaveAttribute(
       "href",
-      "/groups/one",
+      "/groups/0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
     );
     expect(screen.getByRole("link", { name: "Đà Lạt" })).toHaveAttribute(
       "href",
-      "/groups/two",
+      "/groups/5e7a9c1b-3d5f-4b7a-8c9e-1f3a5c7e9b20",
     );
     expect(search).toBe("?limit=20");
     expect(screen.getByRole("link", { name: "Nhóm" })).toHaveAttribute(

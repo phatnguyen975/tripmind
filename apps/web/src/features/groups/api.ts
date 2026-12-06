@@ -1,19 +1,53 @@
 import { z } from "zod";
 import type { HttpClient } from "@/shared/api";
 
-const groupSummary = z.object({
-  groupId: z.string().min(1),
-  name: z.string().min(1),
+const groupSummary = z.strictObject({
+  groupId: z.uuid(),
+  name: z
+    .string()
+    .min(1)
+    .refine((name) => Array.from(name).length <= 60),
   isOrganizer: z.boolean(),
   memberCount: z.number().int().min(1).max(20),
 });
-const groupPage = z.object({
+const groupPage = z.strictObject({
   items: z.array(groupSummary).max(50),
   nextCursor: z.string().min(1).max(512).nullable(),
+});
+const groupDetails = groupSummary.extend({
+  members: z
+    .array(
+      z.strictObject({
+        memberId: z.uuid(),
+        displayName: z.string().min(1),
+        isOrganizer: z.boolean(),
+        availableForTrips: z.boolean(),
+      }),
+    )
+    .min(1)
+    .max(20),
+  limits: z.strictObject({
+    groupBudgetVnd: z.number().int().min(1000).max(1000000000).nullable(),
+    myCapVnd: z.number().int().min(1000).max(1000000000).nullable(),
+    effectiveCapVnd: z.number().int().min(1000).max(1000000000).nullable(),
+  }),
 });
 
 export async function listGroups(client: HttpClient, signal: AbortSignal) {
   return groupPage.parse(
     await client.request<unknown>("/groups?limit=20", { auth: true, signal }),
+  );
+}
+
+export async function getGroup(
+  client: HttpClient,
+  groupId: string,
+  signal: AbortSignal,
+) {
+  return groupDetails.parse(
+    await client.request<unknown>(`/groups/${encodeURIComponent(groupId)}`, {
+      auth: true,
+      signal,
+    }),
   );
 }

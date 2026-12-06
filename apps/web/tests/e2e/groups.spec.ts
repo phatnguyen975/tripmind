@@ -23,9 +23,33 @@ test("a member opens their groups from the header with a keyboard", async ({
     route.fulfill({
       json: {
         items: [
-          { groupId: "one", name: "Hà Nội", isOrganizer: true, memberCount: 2 },
+          {
+            groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+            name: "Hà Nội",
+            isOrganizer: true,
+            memberCount: 2,
+          },
         ],
         nextCursor: null,
+      },
+    }),
+  );
+  await page.route("**/groups/0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51", (route) =>
+    route.fulfill({
+      json: {
+        groupId: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51",
+        name: "Hà Nội",
+        isOrganizer: true,
+        memberCount: 1,
+        members: [
+          {
+            memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+            displayName: "Linh",
+            isOrganizer: true,
+            availableForTrips: true,
+          },
+        ],
+        limits: { groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null },
       },
     }),
   );
@@ -61,6 +85,19 @@ test("a member opens their groups from the header with a keyboard", async ({
         .boundingBox();
       expect(linkBox?.y).toBe(preferenceBox?.y);
     }
+  }
+  await card.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Hà Nội" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Thành viên" })).toBeVisible();
+  await expectNoSeriousViolations(page);
+  for (const width of [899, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
   }
 });
 

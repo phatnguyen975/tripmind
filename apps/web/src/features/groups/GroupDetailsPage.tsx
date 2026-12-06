@@ -1,0 +1,124 @@
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { Link } from "react-router";
+import { ApiError } from "@/shared/api";
+import { useLocale } from "@/shared/i18n";
+import { Button, Panel } from "@/shared/ui";
+import { getGroup } from "./api";
+import { GroupLayout } from "./GroupLayout";
+import type { GroupsPageProps } from "./GroupsPage";
+import { groupMessages } from "./messages";
+
+export function GroupDetailsPage({
+  groupId,
+  status,
+  account,
+  client,
+  denied,
+  denyGroups,
+  signOutLocal,
+}: GroupsPageProps & { groupId: string }) {
+  const { locale } = useLocale();
+  const copy = groupMessages[locale];
+  const heading = useRef<HTMLHeadingElement>(null);
+  const id = account?.id ?? "";
+  const eligible =
+    status === "authenticated" && account?.role === "member" && !denied;
+  const query = useQuery({
+    queryKey: ["groups", id, "detail", groupId],
+    queryFn: ({ signal }) => getGroup(client, groupId, signal),
+    enabled: !!eligible,
+    retry: false,
+    gcTime: 0,
+  });
+  const error = query.error;
+  const accessDenied =
+    error instanceof ApiError &&
+    error.status === 403 &&
+    error.problem.type === "urn:tripmind:problem:access-denied";
+  const unauthenticated = error instanceof ApiError && error.status === 401;
+  const notFound = error instanceof ApiError && error.status === 404;
+  const details =
+    eligible && !accessDenied && !notFound ? query.data : undefined;
+  const title = details?.name ?? (notFound ? copy.notFound : copy.details);
+  useEffect(() => {
+    if (accessDenied && id) denyGroups(id);
+  }, [accessDenied, denyGroups, id]);
+  useEffect(() => {
+    if (unauthenticated) signOutLocal("sessionExpired");
+  }, [unauthenticated, signOutLocal]);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  useEffect(() => {
+    document.title = `${title} · TripMind`;
+  }, [title]);
+  return (
+    <section className="mx-auto w-full max-w-6xl space-y-6">
+      <Link to="/groups" className="text-[var(--route)] underline">
+        {copy.back}
+      </Link>
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="break-words text-3xl font-bold"
+      >
+        {title}
+      </h1>
+      {status === "restoring" && <p role="status">{copy.loading}</p>}
+      {status === "unauthenticated" && (
+        <Panel>
+          <p>{copy.signedOut}</p>
+          <Link to="/signin">{copy.signIn}</Link>
+        </Panel>
+      )}
+      {status === "authenticated" && (!eligible || accessDenied) && (
+        <Panel>
+          <p>{copy.denied}</p>
+          <Link to="/places">{copy.discover}</Link>
+        </Panel>
+      )}
+      {eligible && !accessDenied && query.isPending && (
+        <p role="status">{copy.loading}</p>
+      )}
+      {eligible && !accessDenied && notFound && (
+        <Panel>
+          <p>{copy.notFound}</p>
+          <Link to="/groups">{copy.goGroups}</Link>
+        </Panel>
+      )}
+      {eligible && !accessDenied && query.isError && !notFound && (
+        <Panel>
+          <p>{copy.error}</p>
+          <Button onClick={() => void query.refetch()}>{copy.retry}</Button>
+        </Panel>
+      )}
+      {details && (
+        <>
+          <p>
+            {details.memberCount} {copy.members}
+            {details.isOrganizer && ` · ${copy.organizer}`}
+          </p>
+          <GroupLayout
+            main={
+              <Panel>
+                <h2 className="text-xl font-bold">{copy.membersHeading}</h2>
+                <ul className="mt-4 space-y-3">
+                  {details.members.map((member) => (
+                    <li key={member.memberId} className="break-words">
+                      <span>{member.displayName}</span>
+                      {member.isOrganizer && <span> · {copy.organizer}</span>}
+                      {!member.availableForTrips && (
+                        <span> · {copy.unavailable}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            }
+          />
+        </>
+      )}
+    </section>
+  );
+}

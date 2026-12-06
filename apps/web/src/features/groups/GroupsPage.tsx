@@ -7,7 +7,7 @@ import { Button, Panel } from "@/shared/ui";
 import { listGroups } from "./api";
 import { groupMessages } from "./messages";
 
-interface Props {
+export interface GroupsPageProps {
   status: "restoring" | "authenticated" | "unauthenticated";
   account: SessionAccount | null;
   client: HttpClient;
@@ -23,7 +23,7 @@ export function GroupsPage({
   denied,
   denyGroups,
   signOutLocal,
-}: Props) {
+}: GroupsPageProps) {
   const { locale } = useLocale();
   const copy = groupMessages[locale];
   const heading = useRef<HTMLHeadingElement>(null);

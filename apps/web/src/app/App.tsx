@@ -19,7 +19,7 @@ import { DiscoverRoute, PlaceDetailsRoute } from "@/app/routes/placesRoutes";
 import { RedirectIfAuthenticated, RequireAuth } from "@/app/routes/RouteGuards";
 import { signOutSession } from "@/features/accounts";
 import { CreditsPage } from "@/features/places";
-import { GroupsRoute } from "@/app/routes/groupsRoutes";
+import { GroupsRoute, GroupDetailsRoute } from "@/app/routes/groupsRoutes";
 
 export function AppRoutes() {
   const { httpClient, signOutLocal } = useSession();
@@ -43,6 +43,7 @@ export function AppRoutes() {
         <Route path="/places/:placeId" element={<PlaceDetailsRoute />} />
         <Route path="/credits" element={<CreditsPage />} />
         <Route path="/groups" element={<GroupsRoute />} />
+        <Route path="/groups/:groupId" element={<GroupDetailsRoute />} />
 
         <Route
           path="/forgot-password"
