@@ -64,6 +64,9 @@ export function JoinPage({
     capture: 0,
   }));
   const handledHash = useRef(location.hash);
+  // The number of the invitation capture on screen, readable from a join that
+  // is still waiting for its answer.
+  const captureNumber = useRef(0);
   const { hash, pathname, search } = location;
   useEffect(() => {
     if (hash === "") {
@@ -75,10 +78,8 @@ export function JoinPage({
       // A fragment that arrives on an open page starts a new capture, so the
       // preview and any failure of the earlier invitation are dropped.
       const captured = readFragment(hash);
-      setInvitation(({ capture }) => ({
-        ...captured,
-        capture: capture + 1,
-      }));
+      captureNumber.current += 1;
+      setInvitation({ ...captured, capture: captureNumber.current });
       setAttempt(null);
     }
     navigate({ pathname, search }, { replace: true });
@@ -140,10 +141,15 @@ export function JoinPage({
     setJoinPending(true);
     setAttempt(null);
     const attemptedBy = id;
+    const startedWith = captureNumber.current;
+    // A newer link may arrive while this join waits. Its answer belongs to the
+    // link that was sent, so it must not touch the one now on screen.
+    const superseded = () => captureNumber.current !== startedWith;
     try {
       const { alreadyMember, group } = await acceptInvitation(client, pending);
       if (!isCurrent()) return;
-      clearPendingInvitation();
+      if (!superseded() || readPendingInvitation() === pending)
+        clearPendingInvitation();
       queryClient.setQueryData(["groups", id, "detail", group.groupId], group);
       void queryClient.invalidateQueries({ queryKey: ["groups", id, "list"] });
       navigate(`/groups/${encodeURIComponent(group.groupId)}`, {
@@ -157,10 +163,13 @@ export function JoinPage({
     } catch (error) {
       if (!isCurrent()) return;
       const failed = classifyJoinFailure(error);
-      if (endsInvitation(failed)) clearPendingInvitation();
+      // Who the account is does not depend on the link: these two still apply.
       if (failed.kind === "ineligible") denyGroups(attemptedBy);
       if (failed.kind === "expired") signOutLocal("sessionExpired");
-      else setAttempt({ accountId: attemptedBy, failure: failed });
+      if (superseded()) return;
+      if (endsInvitation(failed)) clearPendingInvitation();
+      if (failed.kind !== "expired")
+        setAttempt({ accountId: attemptedBy, failure: failed });
     } finally {
       joining.current = false;
       setJoinPending(false);

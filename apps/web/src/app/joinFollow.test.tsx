@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { AppRoutes } from "@/app/App";
 import { AppProviders } from "@/app/providers/AppProviders";
 import {
+  joinedGroup,
   joinToken,
   LocationProbe,
   otherJoinToken,
@@ -18,6 +19,7 @@ import {
   serveInvitationJoin,
   serveSessionRestore,
 } from "../../tests/support/join";
+import { groupId } from "../../tests/support/groups";
 
 // The Group page and the join resume are in other files; this one covers a
 // new invitation fragment arriving on a /join page that is already open.
@@ -65,6 +67,9 @@ const text = {
   join: "Tham gia nhóm",
   loading: "Đang mở lời mời…",
   unusable: "Không dùng được link mời này",
+  rateLimited: "Bạn đã thử quá nhiều lần",
+  retry: "Thử lại",
+  joined: "Bạn đã tham gia Saigon Weekend.",
   errorCopy: "TripMind chưa hoàn tất yêu cầu. Nội dung bạn nhập vẫn được giữ.",
 };
 const slow = { timeout: 4000 };
@@ -218,5 +223,88 @@ describe("following a new invitation on an open /join page", () => {
     expect(screen.queryByText(/Saigon Weekend/)).toBeNull();
     expect(state.previews).toHaveLength(1);
     expect(sessionStorage.getItem(pendingKey)).toBeNull();
+  });
+
+  describe("a join that is still in flight when the new link arrives", () => {
+    const later = (response: () => Response) => async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return response();
+    };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 900));
+
+    async function openSecondWhileJoining(accept: () => Promise<Response>) {
+      serveSessionRestore("member");
+      const state = serveInvitationJoin({ preview: byToken, accept });
+      const user = userEvent.setup();
+      renderJoin();
+      await screen.findByRole("heading", { level: 1, name: text.prompt }, slow);
+      await user.click(screen.getByRole("button", { name: text.join }));
+      await user.click(
+        screen.getByRole("button", { name: "Open second link" }),
+      );
+      await screen.findByRole(
+        "heading",
+        { level: 1, name: text.otherPrompt },
+        slow,
+      );
+      await settle();
+      return { state, user };
+    }
+
+    it("ignores a late unusable answer: the new link keeps its preview and its token", async () => {
+      await openSecondWhileJoining(
+        later(() => problemResponse("invitation-unusable", 404)),
+      );
+      expect(
+        screen.getByRole("heading", { level: 1, name: text.otherPrompt }),
+      ).toBeVisible();
+      expect(screen.queryByText(text.unusable)).toBeNull();
+      expect(sessionStorage.getItem(pendingKey)).toBe(otherJoinToken);
+      expect(screen.getByRole("button", { name: text.join })).toBeEnabled();
+    });
+
+    it("ignores a late rate-limit answer and joins the new link only when the member chooses it", async () => {
+      const { state, user } = await openSecondWhileJoining(
+        later(() => problemResponse("rate-limited", 429, { retryAfter: "30" })),
+      );
+      expect(
+        screen.getByRole("heading", { level: 1, name: text.otherPrompt }),
+      ).toBeVisible();
+      expect(screen.queryByText(text.rateLimited)).toBeNull();
+      expect(screen.queryByRole("button", { name: text.retry })).toBeNull();
+      expect(state.accepts).toEqual([{ token: joinToken }]);
+
+      await user.click(screen.getByRole("button", { name: text.join }));
+      await waitFor(() =>
+        expect(state.accepts).toEqual([
+          { token: joinToken },
+          { token: otherJoinToken },
+        ]),
+      );
+    });
+
+    it("ignores a late server error on the new link's preview", async () => {
+      await openSecondWhileJoining(
+        later(() => problemResponse("internal-error", 500)),
+      );
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByRole("button", { name: text.join })).toBeEnabled();
+    });
+
+    it("takes the member to the joined group and keeps the new link pending", async () => {
+      await openSecondWhileJoining(
+        later(() =>
+          HttpResponse.json(joinedGroup(), {
+            status: 201,
+            headers: { Location: `/groups/${groupId}` },
+          }),
+        ),
+      );
+      expect(screen.getByTestId("location")).toHaveTextContent(
+        new RegExp(`^/groups/${groupId}$`),
+      );
+      expect((await screen.findAllByText(text.joined))[0]).toBeVisible();
+      expect(sessionStorage.getItem(pendingKey)).toBe(otherJoinToken);
+    });
   });
 });
