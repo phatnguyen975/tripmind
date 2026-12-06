@@ -59,9 +59,10 @@ export function JoinPage({
   } | null>(null);
   // The fragment is read in the first render, so the outcome is known before
   // the session is restored; the address is cleaned up in the effect below.
-  const [invitation, setInvitation] = useState(() =>
-    readFragment(location.hash),
-  );
+  const [invitation, setInvitation] = useState(() => ({
+    ...readFragment(location.hash),
+    capture: 0,
+  }));
   const handledHash = useRef(location.hash);
   const { hash, pathname, search } = location;
   useEffect(() => {
@@ -71,13 +72,19 @@ export function JoinPage({
     }
     if (hash !== handledHash.current) {
       handledHash.current = hash;
-      setInvitation(readFragment(hash));
+      // A fragment that arrives on an open page starts a new capture, so the
+      // preview and any failure of the earlier invitation are dropped.
+      const captured = readFragment(hash);
+      setInvitation(({ capture }) => ({
+        ...captured,
+        capture: capture + 1,
+      }));
       setAttempt(null);
     }
     navigate({ pathname, search }, { replace: true });
   }, [hash, pathname, search, navigate]);
 
-  const { token, invalid } = invitation;
+  const { token, invalid, capture } = invitation;
   const id = account?.id ?? "";
   const nonMember =
     status === "authenticated" && (account?.role !== "member" || denied);
@@ -85,10 +92,12 @@ export function JoinPage({
   // An account that cannot use groups keeps seeing this state, because the
   // pending invitation is cleared from storage but not from this render.
   const blocked = invalid || (nonMember && token !== null);
-  // The query key carries no token; the token is read from this tab's storage
-  // when the request is made, and the result is neither cached nor retried.
+  // The query key carries no token, only the number of the capture it belongs
+  // to, so each captured fragment is previewed once. The token is read from
+  // this tab's storage when the request is made, and the result is neither
+  // cached nor retried.
   const preview = useQuery({
-    queryKey: ["groups", id, "join-preview"],
+    queryKey: ["groups", id, "join-preview", capture],
     queryFn: ({ signal }) => {
       const pending = readPendingInvitation();
       if (pending === null) throw new Error("No pending invitation");

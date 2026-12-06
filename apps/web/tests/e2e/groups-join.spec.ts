@@ -217,6 +217,71 @@ for (const [locale, theme, prompt, join, joined] of [
   });
 }
 
+test("a hash-only navigation to a second link previews the new group and joins with the new token", async ({
+  page,
+}) => {
+  const secondToken = "second-invitation-token-111111111111111111";
+  await setPreferences(page, "en", "light");
+  await mockSignedInMember(page);
+  const urls = recordRequestUrls(page);
+  const previews: unknown[] = [];
+  const accepts: unknown[] = [];
+  await page.route("**/group-invitations/preview", (route) => {
+    const body = route.request().postDataJSON() as { token: string };
+    previews.push(body);
+    return route.fulfill({
+      json:
+        body.token === secondToken
+          ? { groupName: "Ăn đêm Quận 4", memberCount: 5 }
+          : preview,
+    });
+  });
+  await page.route("**/group-invitations/acceptance", (route) => {
+    accepts.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 201,
+      headers: { Location: `/groups/${groupId}` },
+      json: {
+        ...groupDetails(
+          { groupBudgetVnd: 4000000, myCapVnd: null, effectiveCapVnd: null },
+          false,
+        ),
+        name: "Ăn đêm Quận 4",
+      },
+    });
+  });
+  await mockGroupDetails(page, () => ({
+    ...groupDetails(
+      { groupBudgetVnd: 4000000, myCapVnd: null, effectiveCapVnd: null },
+      false,
+    ),
+    name: "Ăn đêm Quận 4",
+  }));
+  await mockTripParticipants(page);
+  await page.goto(`/join#${joinToken}`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Join Saigon Weekend?" }),
+  ).toBeVisible();
+
+  await page.evaluate((token) => {
+    window.location.hash = token;
+  }, secondToken);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Join Ăn đêm Quận 4?" }),
+  ).toBeVisible();
+  await expect(page.getByText("Saigon Weekend")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/join$/);
+  expect(page.url()).not.toContain("#");
+  expect(previews).toEqual([{ token: joinToken }, { token: secondToken }]);
+
+  await page.getByRole("button", { name: "Join group" }).click();
+  await expect(page).toHaveURL(new RegExp(`/groups/${groupId}$`));
+  expect(accepts).toEqual([{ token: secondToken }]);
+  expect(
+    urls.filter((url) => url.includes(joinToken) || url.includes(secondToken)),
+  ).toEqual([]);
+});
+
 const problem = (type: string, status: number) => ({
   status,
   contentType: "application/problem+json",

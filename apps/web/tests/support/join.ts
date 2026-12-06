@@ -75,7 +75,7 @@ export function joinedGroup(myCapVnd: number | null = null) {
  */
 export function serveInvitationJoin(
   options: {
-    preview?: () => Response | Promise<Response>;
+    preview?: (body: { token: string }) => Response | Promise<Response>;
     accept?: () => Response | Promise<Response>;
     group?: ReturnType<typeof joinedGroup>;
   } = {},
@@ -89,9 +89,10 @@ export function serveInvitationJoin(
   };
   server.use(
     http.post(`${api}/group-invitations/preview`, async ({ request }) => {
-      state.previews.push(await request.json());
+      const body = (await request.json()) as { token: string };
+      state.previews.push(body);
       return options.preview
-        ? options.preview()
+        ? options.preview(body)
         : HttpResponse.json(previewBody);
     }),
     http.post(`${api}/group-invitations/acceptance`, async ({ request }) => {
