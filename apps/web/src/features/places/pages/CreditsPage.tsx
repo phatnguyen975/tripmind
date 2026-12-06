@@ -47,7 +47,9 @@ export function CreditsPage() {
                   {name}
                 </a>
               </h2>
-              <p className="text-[var(--muted)]">{description[locale]}</p>
+              <p className="wrap-anywhere text-[var(--muted)]">
+                {description[locale]}
+              </p>
             </Panel>
           </li>
         ))}
