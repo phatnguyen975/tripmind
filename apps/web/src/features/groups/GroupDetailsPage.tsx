@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
-import { Link } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel } from "@/shared/ui";
@@ -19,6 +19,11 @@ export function GroupDetailsPage({
   signOutLocal,
 }: GroupsPageProps & { groupId: string }) {
   const { locale } = useLocale();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [created] = useState(
+    () => (location.state as { created?: boolean } | null)?.created === true,
+  );
   const copy = groupMessages[locale];
   const heading = useRef<HTMLHeadingElement>(null);
   const id = account?.id ?? "";
@@ -55,6 +60,10 @@ export function GroupDetailsPage({
   useEffect(() => {
     document.title = `${title} · TripMind`;
   }, [title]);
+  useEffect(() => {
+    if ((location.state as { created?: boolean } | null)?.created)
+      navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
       <Link to="/groups" className="text-[var(--route)] underline">
@@ -67,6 +76,7 @@ export function GroupDetailsPage({
       >
         {title}
       </h1>
+      {created && <p role="status">{copy.created}</p>}
       {status === "restoring" && <p role="status">{copy.loading}</p>}
       {status === "unauthenticated" && (
         <Panel>

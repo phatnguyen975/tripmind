@@ -57,3 +57,13 @@ export async function getGroup(
     }),
   );
 }
+
+export async function createGroup(client: HttpClient, name: string) {
+  return groupDetails.parse(
+    await client.request<unknown>("/groups", {
+      method: "POST",
+      auth: true,
+      body: { name },
+    }),
+  );
+}

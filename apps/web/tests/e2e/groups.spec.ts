@@ -1,6 +1,100 @@
 import { expect, test } from "@playwright/test";
 import { expectNoSeriousViolations } from "./support/browserChecks.js";
 
+test("creating a group opens the returned group and announces success", async ({
+  page,
+}) => {
+  const id = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
+  const detail = {
+    groupId: id,
+    name: "Hà Nội",
+    isOrganizer: true,
+    memberCount: 1,
+    members: [
+      {
+        memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+        displayName: "Linh",
+        isOrganizer: true,
+        availableForTrips: true,
+      },
+    ],
+    limits: { groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null },
+  };
+  let posts = 0;
+  await page.route("**/accounts/session/renewal", (route) =>
+    route.fulfill({
+      json: {
+        outcome: "signedIn",
+        accessToken: "test",
+        expiresIn: 3600,
+        account: {
+          id: "member-1",
+          role: "member",
+          displayName: "Linh",
+          avatarUrl: null,
+        },
+      },
+    }),
+  );
+  await page.route("**/groups?*", (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.route("**/groups", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts++;
+    expect(route.request().postDataJSON()).toEqual({ name: "Hà Nội" });
+    return route.fulfill({ status: 201, json: detail });
+  });
+  await page.route(`**/groups/${id}`, (route) =>
+    route.fulfill({ json: detail }),
+  );
+  await page.goto("/groups");
+  await page.getByRole("button", { name: "Tạo nhóm" }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo nhóm" });
+  await dialog.getByRole("textbox", { name: "Tên nhóm" }).fill("  Hà Nội  ");
+  await dialog.getByRole("button", { name: "Tạo nhóm" }).click();
+  await expect(page).toHaveURL(new RegExp(`/groups/${id}$`));
+  await expect(page.getByRole("heading", { name: "Hà Nội" })).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText("Đã tạo nhóm.");
+  expect(posts).toBe(1);
+});
+
+test("the create dialog contains focus and returns it on escape", async ({
+  page,
+}) => {
+  await page.route("**/accounts/session/renewal", (route) =>
+    route.fulfill({
+      json: {
+        outcome: "signedIn",
+        accessToken: "test",
+        expiresIn: 3600,
+        account: {
+          id: "member-1",
+          role: "member",
+          displayName: "Linh",
+          avatarUrl: null,
+        },
+      },
+    }),
+  );
+  await page.route("**/groups?*", (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await page.setViewportSize({ width: 390, height: 350 });
+  await page.goto("/groups");
+  const trigger = page.getByRole("button", { name: "Tạo nhóm" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Tạo nhóm" });
+  await expect(dialog.getByRole("textbox", { name: "Tên nhóm" })).toBeFocused();
+  await expectNoSeriousViolations(page);
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("button", { name: "Đóng" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test("announces and focuses newly loaded groups", async ({ page }) => {
   await page.route("**/accounts/session/renewal", (route) =>
     route.fulfill({

@@ -33,6 +33,72 @@ function SwitchAccount() {
 }
 
 describe("Groups route", () => {
+  it("creates a group using a trimmed name and opens its details", async () => {
+    localStorage.clear();
+    const id = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
+    const detail = {
+      groupId: id,
+      name: "Hà Nội",
+      isOrganizer: true,
+      memberCount: 1,
+      members: [
+        {
+          memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+          displayName: "Linh",
+          isOrganizer: true,
+          availableForTrips: true,
+        },
+      ],
+      limits: { groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null },
+    };
+    let body: unknown;
+    server.use(
+      http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
+        HttpResponse.json({
+          outcome: "signedIn",
+          accessToken: "test",
+          expiresIn: 3600,
+          account: {
+            id: "member-1",
+            role: "member",
+            displayName: "Linh",
+            avatarUrl: null,
+          },
+        }),
+      ),
+      http.get("http://127.0.0.1:8080/groups", () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.post("http://127.0.0.1:8080/groups", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(detail, { status: 201 });
+      }),
+      http.get("http://127.0.0.1:8080/groups/:id", () =>
+        HttpResponse.json(detail),
+      ),
+    );
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/groups"]}>
+        <AppProviders>
+          <AppRoutes />
+        </AppProviders>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Tạo nhóm" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Tên nhóm" }),
+      "  Hà Nội  ",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Tạo nhóm" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Hà Nội" }),
+    ).toHaveFocus();
+    expect(body).toEqual({ name: "Hà Nội" });
+    expect(screen.getByText("Đã tạo nhóm.")).toBeVisible();
+  });
   it("restarts the list after a rejected cursor", async () => {
     localStorage.clear();
     let firstReads = 0;

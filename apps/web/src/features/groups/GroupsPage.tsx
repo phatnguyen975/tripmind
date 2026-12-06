@@ -1,10 +1,11 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ApiError, type HttpClient, type SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel } from "@/shared/ui";
-import { listGroups } from "./api";
+import { createGroup, listGroups } from "./api";
+import { GroupNameDialog } from "./GroupNameDialog";
 import { groupMessages } from "./messages";
 
 export interface GroupsPageProps {
@@ -38,6 +39,7 @@ export function GroupsPage({
     count: number;
   } | null>(null);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const eligible =
     status === "authenticated" && account?.role === "member" && !denied;
   const id = account?.id ?? "";
@@ -120,6 +122,32 @@ export function GroupsPage({
           ? copy.loaded.replace("{count}", String(announcement.count))
           : ""}
       </div>
+      {eligible && !accessDenied && !unauthenticated && (
+        <GroupNameDialog
+          onSave={(name) => createGroup(client, name)}
+          onSuccess={(group) => {
+            if (currentId.current !== id) return;
+            queryClient.setQueryData(
+              ["groups", id, "detail", group.groupId],
+              group,
+            );
+            void queryClient.invalidateQueries({
+              queryKey: ["groups", id, "list"],
+            });
+            navigate(`/groups/${encodeURIComponent(group.groupId)}`, {
+              state: { created: true },
+            });
+          }}
+          onDenied={() => denyGroups(id)}
+          onExpired={() => signOutLocal("sessionExpired")}
+          onCheck={() =>
+            void queryClient.resetQueries({
+              queryKey: ["groups", id, "list"],
+              exact: true,
+            })
+          }
+        />
+      )}
       {status === "restoring" && <p role="status">{copy.loading}</p>}
       {status === "unauthenticated" && (
         <Panel>

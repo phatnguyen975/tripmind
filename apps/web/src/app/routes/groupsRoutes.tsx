@@ -13,6 +13,7 @@ export function GroupsRoute() {
   } = useSession();
   return (
     <GroupsPage
+      key={account?.id ?? "signed-out"}
       status={status}
       account={account}
       client={httpClient}
