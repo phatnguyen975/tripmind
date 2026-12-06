@@ -158,8 +158,18 @@ func activateHcmR2(ctx context.Context, pool *pgxpool.Pool, dsn string) error {
 		return err
 	}
 	if exists {
-		_, err := pool.Exec(ctx, `UPDATE checked_releases SET is_active = (version = 'hcm-r2')`)
-		return err
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback(ctx)
+		if _, err := tx.Exec(ctx, `UPDATE checked_releases SET is_active = false WHERE is_active`); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE checked_releases SET is_active = true WHERE version = 'hcm-r2'`); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
 	}
 
 	checkedRoot := filepath.Join("..", "..", "data", "checked-data")
@@ -187,7 +197,21 @@ func activateHcmR2(ctx context.Context, pool *pgxpool.Pool, dsn string) error {
 func registerPlaceControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn string, media *mediaStub) {
 	mux.HandleFunc("POST /places/restore-hcm-r1", func(w http.ResponseWriter, r *http.Request) {
 		media.ClearFailures()
-		if _, err := pool.Exec(r.Context(), `UPDATE checked_releases SET is_active = (version = 'hcm-r1')`); err != nil {
+		tx, err := pool.Begin(r.Context())
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		defer tx.Rollback(r.Context())
+		if _, err := tx.Exec(r.Context(), `UPDATE checked_releases SET is_active = false WHERE is_active`); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if _, err := tx.Exec(r.Context(), `UPDATE checked_releases SET is_active = true WHERE version = 'hcm-r1'`); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if err := tx.Commit(r.Context()); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
