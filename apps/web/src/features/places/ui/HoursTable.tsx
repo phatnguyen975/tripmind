@@ -49,8 +49,8 @@ export function HoursTable({
                   {row.text}
                 </span>
                 {row.isToday ? (
-                  <span className="block text-sm text-[var(--route)]">
-                    {messages.today}
+                  <span className="ms-1.5 text-sm text-[var(--route)]">
+                    ({messages.today})
                   </span>
                 ) : null}
               </td>
