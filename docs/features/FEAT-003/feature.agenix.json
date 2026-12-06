@@ -47,6 +47,71 @@
     ],
     "exposure-boundary": "Confine unfinished group behavior, including the Groups header link, the /groups, /groups/{groupId} and /join routes, the post-sign-in return to /join and the Groups API operations, to isolated development, CI or authorized release verification. Before public exposure, demonstrate the group journeys on the release candidate through the browser and HTTP API with PostgreSQL and synthetic accounts in separate member sessions. Confirm that the group migration is applied on the target store, that invitation preview and join thresholds are configured there, that protected group responses keep Cache-Control: no-store through any proxy or CDN, and that deployed logs and traces contain no usable invitation token. Record the deployed revision, environment and journey outcomes, and obtain separate release authorization."
   },
+  "tickets": [
+    {
+      "id": "FEAT-003-T01",
+      "native-ref": {
+        "number": 166,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/166"
+      }
+    },
+    {
+      "id": "FEAT-003-T02",
+      "native-ref": {
+        "number": 167,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/167"
+      }
+    },
+    {
+      "id": "FEAT-003-T03",
+      "native-ref": {
+        "number": 168,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/168"
+      }
+    },
+    {
+      "id": "FEAT-003-T04",
+      "native-ref": {
+        "number": 169,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/169"
+      }
+    },
+    {
+      "id": "FEAT-003-T05",
+      "native-ref": {
+        "number": 170,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/170"
+      }
+    },
+    {
+      "id": "FEAT-003-T06",
+      "native-ref": {
+        "number": 171,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/171"
+      }
+    },
+    {
+      "id": "FEAT-003-T07",
+      "native-ref": {
+        "number": 172,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/172"
+      }
+    },
+    {
+      "id": "FEAT-003-T08",
+      "native-ref": {
+        "number": 173,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/173"
+      }
+    },
+    {
+      "id": "FEAT-003-T09",
+      "native-ref": {
+        "number": 174,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/174"
+      }
+    }
+  ],
   "references": [
     {
       "target": "docs/features/FEAT-003/spec.md",
