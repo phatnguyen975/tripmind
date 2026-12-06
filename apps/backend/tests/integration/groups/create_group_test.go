@@ -62,6 +62,7 @@ func newGroupsServer(t *testing.T) *groupsServer {
 	groupsapi.RegisterRoutes(router, groupsapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: pool}},
 		Create:        groups.GroupCreation{Store: postgres.TravelGroups{Pool: pool}},
+		View:          groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
 	})
 	server := &groupsServer{ctx: ctx, db: db, pool: pool, router: router, tokens: tokens, contracts: contractschema.New(t)}
 	mustExec(t, ctx, db, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at) VALUES
@@ -98,7 +99,13 @@ func (s *groupsServer) post(t *testing.T, account, contentType, body string) *ht
 // the pinned contract gives POST /groups for the status.
 func (s *groupsServer) documented(t *testing.T, status string, response *httptest.ResponseRecorder) {
 	t.Helper()
-	want := s.contracts.ResponseOf(t, groupsPathItem, "post", status)
+	s.documentedFor(t, groupsPathItem, "post", status, response)
+}
+
+// documentedFor is documented for any operation of the pinned contract.
+func (s *groupsServer) documentedFor(t *testing.T, pathItem, method, status string, response *httptest.ResponseRecorder) {
+	t.Helper()
+	want := s.contracts.ResponseOf(t, pathItem, method, status)
 	if strconv.Itoa(response.Code) != status {
 		t.Fatalf("status = %d, want %s; body %s", response.Code, status, response.Body.String())
 	}

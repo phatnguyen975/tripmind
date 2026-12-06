@@ -21,5 +21,6 @@ func registerGroups(router *gin.Engine, pool *pgxpool.Pool, settings accountSett
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
 		Create: groups.GroupCreation{Store: postgres.TravelGroups{Pool: pool}},
+		View:   groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
 	})
 }

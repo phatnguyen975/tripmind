@@ -66,3 +66,54 @@ func (s TravelGroups) CreateGroup(ctx context.Context, group groups.NewGroup) (g
 	}
 	return out, nil
 }
+
+// GroupForMember reads a group as one of its members sees it. It is the group
+// access check: an account that does not belong to the group, or a group that
+// does not exist, gets groups.ErrGroupNotFound, so later group operations can
+// call it without revealing which of the two it was. The group and its members
+// come from one read-only snapshot, so the member list matches the group row.
+// Only the requester's own cap is read.
+func (s TravelGroups) GroupForMember(ctx context.Context, groupID, accountID string) (groups.Group, error) {
+	var group, requester pgtype.UUID
+	if err := group.Scan(groupID); err != nil {
+		return groups.Group{}, groups.ErrGroupNotFound
+	}
+	if err := requester.Scan(accountID); err != nil {
+		return groups.Group{}, groups.ErrGroupNotFound
+	}
+
+	var out groups.Group
+	err := pgx.BeginTxFunc(ctx, s.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		queries := groupsql.New(tx)
+		row, err := queries.GetGroupForMember(ctx, groupsql.GetGroupForMemberParams{ID: group, AccountID: requester})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return groups.ErrGroupNotFound
+		}
+		if err != nil {
+			return err
+		}
+		members, err := queries.ListGroupMembers(ctx, group)
+		if err != nil {
+			return err
+		}
+		out = groups.Group{
+			ID: row.ID.String(), Name: row.Name, IsOrganizer: row.OrganizerAccountID == requester,
+			Members: make([]groups.Member, len(members)),
+			Limits:  groups.Limits{GroupBudgetVnd: row.BudgetVnd, MyCapVnd: row.PersonalCapVnd},
+		}
+		for i, member := range members {
+			out.Members[i] = groups.Member{
+				ID: member.AccountID.String(), DisplayName: member.DisplayName,
+				IsOrganizer: member.IsOrganizer, AvailableForTrips: member.AvailableForTrips,
+			}
+		}
+		return nil
+	})
+	if errors.Is(err, groups.ErrGroupNotFound) {
+		return groups.Group{}, groups.ErrGroupNotFound
+	}
+	if err != nil {
+		return groups.Group{}, fmt.Errorf("read travel group: %w", err)
+	}
+	return out, nil
+}

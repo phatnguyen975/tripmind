@@ -66,6 +66,10 @@ func writeGroupError(c *gin.Context, err error) bool {
 		// Same wording as the shared authorization middleware, so every group
 		// 403 reads the same whichever layer rejects the account.
 		httpapi.WriteProblemKind(c, http.StatusForbidden, "access-denied", "Access denied", "You cannot access this resource.")
+	case errors.Is(err, groups.ErrGroupNotFound):
+		// One fixed response for a missing group, a malformed identifier and a
+		// group the requester does not belong to.
+		httpapi.WriteProblemKind(c, http.StatusNotFound, "group-not-found", "Group not found", "This group does not exist or you are not a member.")
 	case errors.Is(err, groups.ErrInvalidName):
 		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{
 			Pointer: "/name", Code: httpapi.FieldInvalid, Message: groupNameMessage,

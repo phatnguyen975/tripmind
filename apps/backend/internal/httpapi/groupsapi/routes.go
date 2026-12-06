@@ -19,15 +19,22 @@ type GroupCreator interface {
 	Create(context.Context, groups.Actor, string) (groups.Group, error)
 }
 
+// GroupViewer returns a group to one of its members.
+type GroupViewer interface {
+	View(ctx context.Context, actor groups.Actor, groupID string) (groups.Group, error)
+}
+
 // Services supplies the group operations exposed by this package.
 type Services struct {
 	Authorization accounts.Authorization
 	Create        GroupCreator
+	View          GroupViewer
 }
 
 // RegisterRoutes composes every group endpoint on the shared router.
 func RegisterRoutes(router *gin.Engine, services Services) {
 	registerCreateGroup(router, services.Authorization, services.Create)
+	registerGetGroup(router, services.Authorization, services.View)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the
