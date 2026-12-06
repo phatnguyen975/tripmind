@@ -60,6 +60,8 @@ The controls prevent the invalid input of AC-006: stars are whole values from 1 
 - **UI-AC-007:** The first page load keeps focus at the document start so the skip link comes first. Later route changes focus the page heading and set a descriptive browser title.
 - **UI-AC-008:** Theme, language, focus, contrast, reflow and reduced-motion behavior follow the [global rules](../../../blueprint/ui-design/README.md#accessibility-and-verification).
 
+The approved prototype demonstration is recorded at commit `3dc438efe3059272aa4713f8e6735d9aab15200b`.
+
 ## Demonstration and Replay
 
 From the repository root, run:
