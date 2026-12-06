@@ -1,34 +1,59 @@
 package bootstrap
 
 import (
+	"fmt"
+
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
+	"github.com/phatnguyen975/tripmind/backend/internal/config"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi/groupsapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
 )
 
+// loadGroupSettings validates the optional invitation attempt limits before the
+// server opens PostgreSQL. An unset value takes its default; a set value that
+// is empty or out of range stops startup with an error that names the setting.
+func loadGroupSettings(get config.Settings) (config.GroupInvitationAttempts, error) {
+	attempts, err := get.GroupInvitationAttempts()
+	if err != nil {
+		return config.GroupInvitationAttempts{}, fmt.Errorf("configure group invitations: %w", err)
+	}
+	return attempts, nil
+}
+
 // registerGroups binds the group adapters and operations to the group HTTP
-// routes. Groups have no setting of their own: they are registered together
-// with accounts, whose access tokens and account records they depend on, so
-// the health-only configuration and a server without account settings expose
-// no group route.
-func registerGroups(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings) {
-	groupsapi.RegisterRoutes(router, groupsapi.Services{
+// routes. Groups have no setting that enables them: they are registered
+// together with accounts, whose access tokens and account records they depend
+// on, so the health-only configuration and a server without account settings
+// expose no group route. Their optional invitation limits are validated with
+// the account settings.
+func registerGroups(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings, attempts config.GroupInvitationAttempts) {
+	groupsapi.RegisterRoutes(router, groupServices(pool, settings, attempts))
+}
+
+// groupServices composes the group operations. The preview and join always get
+// the per-account attempt limiter, so no route runs unlimited.
+func groupServices(pool *pgxpool.Pool, settings accountSettings, attempts config.GroupInvitationAttempts) groupsapi.Services {
+	store := postgres.TravelGroups{Pool: pool}
+	limiter := groups.InvitationAttemptLimit{Store: store, Policy: groups.InvitationAttemptPolicy{
+		Window: attempts.Window, PreviewMax: attempts.PreviewMax, JoinMax: attempts.JoinMax,
+	}}
+	return groupsapi.Services{
 		Authorization: accounts.Authorization{
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Create:            groups.GroupCreation{Store: postgres.TravelGroups{Pool: pool}},
-		View:              groups.GroupView{Store: postgres.TravelGroups{Pool: pool}},
-		List:              groups.GroupList{Store: postgres.TravelGroups{Pool: pool}},
-		Update:            groups.GroupUpdate{Store: postgres.TravelGroups{Pool: pool}},
-		MyCap:             groups.GroupMyCap{Store: postgres.TravelGroups{Pool: pool}},
-		IssueInvitation:   groups.InvitationIssue{Store: postgres.TravelGroups{Pool: pool}},
-		InvitationStatus:  groups.InvitationStatusRead{Store: postgres.TravelGroups{Pool: pool}},
-		RevokeInvitation:  groups.InvitationRevoke{Store: postgres.TravelGroups{Pool: pool}},
-		PreviewInvitation: groups.InvitationPreview{Store: postgres.TravelGroups{Pool: pool}},
-		AcceptInvitation:  groups.InvitationJoin{Store: postgres.TravelGroups{Pool: pool}},
-	})
+		Create:            groups.GroupCreation{Store: store},
+		View:              groups.GroupView{Store: store},
+		List:              groups.GroupList{Store: store},
+		Update:            groups.GroupUpdate{Store: store},
+		MyCap:             groups.GroupMyCap{Store: store},
+		IssueInvitation:   groups.InvitationIssue{Store: store},
+		InvitationStatus:  groups.InvitationStatusRead{Store: store},
+		RevokeInvitation:  groups.InvitationRevoke{Store: store},
+		PreviewInvitation: groups.InvitationPreview{Store: store, Attempts: limiter},
+		AcceptInvitation:  groups.InvitationJoin{Store: store, Attempts: limiter},
+	}
 }

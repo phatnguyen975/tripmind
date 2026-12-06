@@ -156,3 +156,40 @@ func TestAcceptInvitationAnswersAFullGroup(t *testing.T) {
 		t.Fatalf("body reveals group details or the token: %s", response.Body.String())
 	}
 }
+
+// limitedError is a rate-limit refusal like the one the module returns.
+type limitedError struct{ seconds int }
+
+func (e limitedError) Error() string          { return "too many invitation attempts" }
+func (e limitedError) Unwrap() error          { return groups.ErrRateLimited }
+func (e limitedError) RetryAfterSeconds() int { return e.seconds }
+
+// TestInvitationRoutesAnswerARateLimitWithRetryAfter covers T04.4-AC-02 and AC-03.
+func TestInvitationRoutesAnswerARateLimitWithRetryAfter(t *testing.T) {
+	for _, test := range []struct {
+		name, path string
+		router     func() (*gin.Engine, accounts.AccessTokens)
+	}{
+		{"preview", invitationPreviewPath, func() (*gin.Engine, accounts.AccessTokens) {
+			return previewRouter(&previewerStub{err: limitedError{450}}, activeMember())
+		}},
+		{"join", invitationAcceptancePath, func() (*gin.Engine, accounts.AccessTokens) {
+			return joinRouter(&joinerStub{err: limitedError{450}}, activeMember())
+		}},
+	} {
+		router, tokens := test.router()
+		response := postTo(t, router, tokens, activeMember(), test.path, "application/json", tokenBody(previewToken))
+		if response.Code != http.StatusTooManyRequests || response.Header().Get("Retry-After") != "450" || response.Header().Get("Cache-Control") != "no-store" ||
+			!strings.HasPrefix(response.Header().Get("Content-Type"), "application/problem+json") || response.Header().Get("Location") != "" {
+			t.Fatalf("%s: status = %d, headers = %v, body %s", test.name, response.Code, response.Header(), response.Body.String())
+		}
+		for _, want := range []string{"urn:tripmind:problem:rate-limited", "Try again later"} {
+			if !strings.Contains(response.Body.String(), want) {
+				t.Fatalf("%s: body %s lacks %q", test.name, response.Body.String(), want)
+			}
+		}
+		if strings.Contains(response.Body.String(), "groupName") || strings.Contains(response.Body.String(), previewToken) {
+			t.Fatalf("%s: body reveals group details or the token: %s", test.name, response.Body.String())
+		}
+	}
+}

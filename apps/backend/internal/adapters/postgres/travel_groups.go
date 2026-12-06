@@ -400,3 +400,21 @@ func (s TravelGroups) JoinGroup(ctx context.Context, join groups.InvitationJoinR
 	}
 	return out, nil
 }
+
+// CountInvitationAttempt adds one attempt to the account's window with a single
+// atomic upsert that commits on its own, outside any group transaction, and
+// returns the count including this attempt. Nothing in the call names a token
+// or a group.
+func (s TravelGroups) CountInvitationAttempt(ctx context.Context, accountID string, action groups.AttemptAction, windowStart time.Time) (int, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return 0, groups.ErrAccessDenied
+	}
+	count, err := groupsql.New(s.Pool).CountInvitationAttempt(ctx, groupsql.CountInvitationAttemptParams{
+		AccountID: account, Action: string(action), WindowStartedAt: pgtype.Timestamptz{Time: windowStart, Valid: true},
+	})
+	if err != nil {
+		return 0, fmt.Errorf("count invitation attempt: %w", err)
+	}
+	return int(count), nil
+}

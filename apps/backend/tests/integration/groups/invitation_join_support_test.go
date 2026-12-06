@@ -202,3 +202,47 @@ func (s *groupsServer) raceAccept(t *testing.T, token string, accounts ...string
 	wg.Wait()
 	return responses
 }
+
+// attemptRow is one stored attempt window.
+type attemptRow struct {
+	Account string
+	Action  string
+	Started time.Time
+	Count   int
+}
+
+func (s *groupsServer) attemptRows(t *testing.T) []attemptRow {
+	t.Helper()
+	rows, err := s.db.QueryContext(s.ctx, `SELECT account_id::text, action, window_started_at, attempt_count
+		FROM group_invitation_attempt_windows ORDER BY account_id, action, window_started_at`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []attemptRow
+	for rows.Next() {
+		var row attemptRow
+		if err := rows.Scan(&row.Account, &row.Action, &row.Started, &row.Count); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// wantRateLimited checks a 429 against the contract, its Retry-After and that
+// it reveals nothing about the group.
+func (s *groupsServer) wantRateLimited(t *testing.T, pathItem, retryAfter string, response *httptest.ResponseRecorder) {
+	t.Helper()
+	s.documentedFor(t, pathItem, "post", "429", response)
+	if got := response.Header().Get("Retry-After"); got != retryAfter {
+		t.Fatalf("Retry-After = %q, want %q", got, retryAfter)
+	}
+	if !strings.Contains(response.Body.String(), "rate-limited") || response.Header().Get("Location") != "" {
+		t.Fatalf("body = %s, headers = %v; want a rate-limited problem", response.Body.String(), response.Header())
+	}
+	noDetails(t, "rate limit", response.Body.String())
+}

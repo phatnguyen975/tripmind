@@ -106,13 +106,19 @@ func newInvitationToken(source io.Reader) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
-// invitationInstant reads the clock as a whole-second UTC instant, the
-// precision links are stored and reported with.
-func invitationInstant(now func() time.Time) time.Time {
+// clockNow reads the clock as a UTC instant, keeping its sub-second part for
+// the callers that need it, such as the time left in an attempt window.
+func clockNow(now func() time.Time) time.Time {
 	if now == nil {
 		now = time.Now
 	}
-	return now().UTC().Truncate(time.Second)
+	return now().UTC()
+}
+
+// invitationInstant reads the clock as a whole-second UTC instant, the
+// precision links are stored and reported with.
+func invitationInstant(now func() time.Time) time.Time {
+	return clockNow(now).Truncate(time.Second)
 }
 
 // InvitationStatus is the organizer's view of the group's link. It never
