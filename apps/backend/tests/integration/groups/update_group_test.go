@@ -68,6 +68,12 @@ func TestUpdateGroupRenamesAsOrganizer(t *testing.T) {
 		if body.Name != "Q" || !body.IsOrganizer || body.MemberCount != 5 || body.Limits["groupBudgetVnd"] != float64(3500000) || body.Limits["myCapVnd"] != float64(5111) {
 			t.Fatalf("body = %+v", body)
 		}
+		// T02.1-AC-03: the response read under the lock carries the same
+		// effective cap as a following GET.
+		var read groupBody
+		if err := json.Unmarshal(s.get(t, organizer, target).Body.Bytes(), &read); err != nil || body.Limits["effectiveCapVnd"] != float64(5111) || read.Limits["effectiveCapVnd"] != body.Limits["effectiveCapVnd"] {
+			t.Fatalf("effectiveCapVnd: patch %v, get %v, %v; want 5111 for both", body.Limits["effectiveCapVnd"], read.Limits["effectiveCapVnd"], err)
+		}
 		for _, member := range []string{organizer, earlier, tieHigh, tieLow} {
 			var read groupBody
 			if err := json.Unmarshal(s.get(t, member, target).Body.Bytes(), &read); err != nil || read.Name != "Q" {

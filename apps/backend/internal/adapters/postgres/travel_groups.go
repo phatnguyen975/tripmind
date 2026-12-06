@@ -72,7 +72,8 @@ func (s TravelGroups) CreateGroup(ctx context.Context, group groups.NewGroup) (g
 // does not exist, gets groups.ErrGroupNotFound, so later group operations can
 // call it without revealing which of the two it was. The group and its members
 // come from one read-only snapshot, so the member list matches the group row.
-// Only the requester's own cap is read.
+// Only the requester's own cap is read, plus the lowest cap among active
+// members as one aggregate that names no one.
 func (s TravelGroups) GroupForMember(ctx context.Context, groupID, accountID string) (groups.Group, error) {
 	var group, requester pgtype.UUID
 	if err := group.Scan(groupID); err != nil {
@@ -98,8 +99,10 @@ func (s TravelGroups) GroupForMember(ctx context.Context, groupID, accountID str
 }
 
 // readGroup reads a group and its members for one of its members. It returns
-// groups.ErrGroupNotFound unless the account belongs to the group, and reads
-// only that account's own cap.
+// groups.ErrGroupNotFound unless the account belongs to the group. It reads
+// only that account's own cap and the unattributed effective cap, so every
+// group view, including the one read under the group-row lock, shows the same
+// limits.
 func readGroup(ctx context.Context, queries *groupsql.Queries, group, requester pgtype.UUID) (groups.Group, error) {
 	row, err := queries.GetGroupForMember(ctx, groupsql.GetGroupForMemberParams{ID: group, AccountID: requester})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -112,10 +115,14 @@ func readGroup(ctx context.Context, queries *groupsql.Queries, group, requester 
 	if err != nil {
 		return groups.Group{}, err
 	}
+	var effectiveCap *int64
+	if row.HasEffectiveCap {
+		effectiveCap = &row.EffectiveCapVnd
+	}
 	out := groups.Group{
 		ID: row.ID.String(), Name: row.Name, IsOrganizer: row.OrganizerAccountID == requester,
 		Members: make([]groups.Member, len(members)),
-		Limits:  groups.Limits{GroupBudgetVnd: row.BudgetVnd, MyCapVnd: row.PersonalCapVnd},
+		Limits:  groups.Limits{GroupBudgetVnd: row.BudgetVnd, MyCapVnd: row.PersonalCapVnd, EffectiveCapVnd: effectiveCap},
 	}
 	for i, member := range members {
 		out.Members[i] = groups.Member{

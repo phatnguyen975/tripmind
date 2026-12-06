@@ -70,14 +70,14 @@ func get(t *testing.T, router http.Handler, tokens accounts.AccessTokens, author
 }
 
 func TestGetGroupReturnsTheGroupDetails(t *testing.T) {
-	budget, myCap := int64(3_500_000), int64(800_000)
+	budget, myCap, effective := int64(3_500_000), int64(800_000), int64(600_000)
 	viewer := &viewerStub{result: groups.Group{
 		ID: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51", Name: "Saigon Weekend", IsOrganizer: false,
 		Members: []groups.Member{
 			{ID: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81", DisplayName: "Linh", IsOrganizer: true, AvailableForTrips: true},
 			{ID: "a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13", DisplayName: "Minh", AvailableForTrips: false},
 		},
-		Limits: groups.Limits{GroupBudgetVnd: &budget, MyCapVnd: &myCap},
+		Limits: groups.Limits{GroupBudgetVnd: &budget, MyCapVnd: &myCap, EffectiveCapVnd: &effective},
 	}}
 	router, tokens := viewRouter(viewer, activeMember())
 
@@ -91,7 +91,7 @@ func TestGetGroupReturnsTheGroupDetails(t *testing.T) {
 	want := `{"groupId":"0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51","name":"Saigon Weekend","isOrganizer":false,"memberCount":2,` +
 		`"members":[{"memberId":"4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81","displayName":"Linh","isOrganizer":true,"availableForTrips":true},` +
 		`{"memberId":"a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13","displayName":"Minh","isOrganizer":false,"availableForTrips":false}],` +
-		`"limits":{"groupBudgetVnd":3500000,"myCapVnd":800000,"effectiveCapVnd":null}}`
+		`"limits":{"groupBudgetVnd":3500000,"myCapVnd":800000,"effectiveCapVnd":600000}}`
 	if response.Body.String() != want {
 		t.Fatalf("body = %s\nwant   %s", response.Body.String(), want)
 	}
