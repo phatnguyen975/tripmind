@@ -1,0 +1,101 @@
+import type { SupportedLocale } from "@/shared/i18n";
+
+export const groupMessages = {
+  vi: {
+    title: "Nhóm của bạn",
+    intro:
+      "Lập nhóm du lịch, mời bạn đồng hành và đặt giới hạn chi tiêu cho chuyến đi chung.",
+    nav: "Nhóm",
+    signIn: "Đăng nhập",
+    signedOut: "Đăng nhập để xem nhóm của bạn.",
+    denied: "Tài khoản này không thể sử dụng nhóm.",
+    discover: "Khám phá",
+    loading: "Đang tải nhóm…",
+    empty: "Bạn chưa có nhóm nào.",
+    emptyHelp:
+      "Tạo nhóm để mời bạn bè, hoặc mở link mời mà người tổ chức gửi cho bạn.",
+    error: "Không tải được nhóm.",
+    retry: "Thử lại",
+    organizer: "Người tổ chức",
+    memberCount: { one: "{count} thành viên", other: "{count} thành viên" },
+    details: "Chi tiết nhóm",
+    membersHeading: "Thành viên",
+    unavailable: "Không khả dụng cho chuyến đi",
+    notFound: "Không tìm thấy nhóm",
+    notFoundHelp: "Nhóm này không tồn tại hoặc bạn không phải thành viên.",
+    back: "Nhóm của bạn",
+    goGroups: "Về nhóm của bạn",
+    showMore: "Xem thêm",
+    allShown: "Đã hiển thị tất cả nhóm của bạn.",
+    loaded: "Đã tải thêm {count} nhóm.",
+    refresh: "Tải lại từ đầu",
+    create: "Tạo nhóm",
+    nameLabel: "Tên nhóm",
+    nameHint: "Nhập từ 1 đến 60 ký tự.",
+    nameInvalid: "Tên nhóm phải có từ 1 đến 60 ký tự.",
+    cancel: "Hủy",
+    close: "Đóng",
+    saving: "Đang lưu…",
+    createError:
+      "Không thể xác nhận việc tạo nhóm. Hãy kiểm tra danh sách trước khi thử lại.",
+    checkGroups: "Kiểm tra danh sách nhóm",
+    created: "Đã tạo nhóm.",
+    rename: "Đổi tên",
+    save: "Lưu",
+    renamed: "Đã đổi tên nhóm.",
+    renameError: "Không thể đổi tên nhóm. Hãy thử lại.",
+    organizerRequired: "Chỉ người tổ chức mới có thể đổi tên nhóm.",
+  },
+  en: {
+    title: "Your Groups",
+    intro:
+      "Create travel groups, invite companions and set spending limits for shared trips.",
+    nav: "Groups",
+    signIn: "Sign in",
+    signedOut: "Sign in to see your groups.",
+    denied: "This account cannot use groups.",
+    discover: "Discover",
+    loading: "Loading groups…",
+    empty: "You don't have any groups yet.",
+    emptyHelp:
+      "Create a group to invite friends, or open an invitation link an organizer sent you.",
+    error: "Could not load groups.",
+    retry: "Try again",
+    organizer: "Organizer",
+    memberCount: { one: "{count} member", other: "{count} members" },
+    details: "Group details",
+    membersHeading: "Members",
+    unavailable: "Unavailable for trips",
+    notFound: "Group not found",
+    notFoundHelp: "This group doesn't exist or you're not a member.",
+    back: "Your Groups",
+    goGroups: "Go to your groups",
+    showMore: "Show more",
+    allShown: "All your groups are shown.",
+    loaded: "Loaded {count} more groups.",
+    refresh: "Refresh from the beginning",
+    create: "Create group",
+    nameLabel: "Group name",
+    nameHint: "Enter 1 to 60 characters.",
+    nameInvalid: "Enter a group name of 1 to 60 characters.",
+    cancel: "Cancel",
+    close: "Close",
+    saving: "Saving…",
+    createError:
+      "We could not confirm the group was created. Check your groups before trying again.",
+    checkGroups: "Check your groups",
+    created: "Group created.",
+    rename: "Rename",
+    save: "Save",
+    renamed: "Group renamed.",
+    renameError: "Could not rename the group. Try again.",
+    organizerRequired: "Only the organizer can rename the group.",
+  },
+} as const;
+
+export function formatMemberCount(count: number, locale: SupportedLocale) {
+  const forms = groupMessages[locale].memberCount;
+  const rule = new Intl.PluralRules(locale === "vi" ? "vi-VN" : "en-US");
+  const form = rule.select(count) === "one" ? forms.one : forms.other;
+  return form.replace("{count}", String(count));
+}
