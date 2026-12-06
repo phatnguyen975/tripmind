@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useSession } from "@/app/providers/SessionContext";
 import { groupMessages } from "@/features/groups";
+import { getPlaceMessages } from "@/features/places";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
 import { Select, SkipLink, useTheme, type ThemePreference } from "@/shared/ui";
 
@@ -122,6 +123,16 @@ export function AppShell({ onSignOut }: AppShellProps) {
                     {groupMessages[locale].nav}
                   </NavLink>
                 )}
+              {status === "authenticated" && account?.role === "member" && (
+                <NavLink
+                  to="/my-places"
+                  className={({ isActive }) =>
+                    `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                  }
+                >
+                  {getPlaceMessages(locale).myPlacesNav}
+                </NavLink>
+              )}
             </nav>
           </div>
 

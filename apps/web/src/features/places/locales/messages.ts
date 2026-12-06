@@ -167,6 +167,36 @@ export const placeMessages = {
       "Đăng nhập bằng tài khoản thành viên để lưu địa điểm, check-in và đánh giá.",
     signInPromptConfirm: "Đăng nhập",
     signInPromptCancel: "Để sau",
+    myPlacesNav: "Địa điểm của tôi",
+    myPlacesTitle: "Địa điểm của tôi",
+    myPlacesIntro:
+      "Chỉ bạn mới thấy danh sách muốn đi, lịch sử check-in và đánh giá của mình.",
+    myPlacesTabSaved: "Muốn đi",
+    myPlacesTabVisited: "Đã đến",
+    myPlacesSignedOutTitle: "Đăng nhập để xem địa điểm của bạn",
+    myPlacesSignedOutBody:
+      "Đăng nhập bằng tài khoản thành viên để xem danh sách muốn đi và các nơi bạn đã đến.",
+    myPlacesIneligibleTitle:
+      "Địa điểm của tôi chỉ dành cho tài khoản thành viên",
+    myPlacesIneligibleBody:
+      "Tài khoản doanh nghiệp và quản trị viên không có danh sách muốn đi hoặc lịch sử check-in cá nhân.",
+    myPlacesEmptySavedTitle: "Chưa có địa điểm muốn đi",
+    myPlacesEmptySavedBody:
+      "Lưu những nơi bạn quan tâm khi khám phá để xem lại tại đây.",
+    myPlacesEmptyVisitedTitle: "Chưa có địa điểm đã đến",
+    myPlacesEmptyVisitedBody:
+      "Check-in tại địa điểm bạn ghé thăm để xem bản đồ và lịch sử của mình.",
+    myPlacesDiscoverCta: "Khám phá địa điểm",
+    myPlacesShowMore: "Xem thêm",
+    myPlacesAllShown: "Đã hiển thị tất cả",
+    myPlacesRemove: "Bỏ lưu",
+    myPlacesNoLongerAvailable: "Không còn khả dụng",
+    myPlacesNoActiveReleaseNotice:
+      "Dữ liệu địa điểm đang tạm thời không khả dụng. Bạn vẫn có thể xem danh sách đã lưu và lịch sử của mình.",
+    myPlacesLoadError: "Không tải được danh sách địa điểm. Vui lòng thử lại.",
+    myPlacesVisitedMapCaption: "Bản đồ các địa điểm đã đến",
+    myPlacesShowOnMap: "Xem {place} trên bản đồ",
+    myPlacesStarsOf: "{n}/5 sao",
   },
   en: {
     pageTitle: "Discover places",
@@ -335,6 +365,35 @@ export const placeMessages = {
       "Sign in with a member account to save places, check in, and rate.",
     signInPromptConfirm: "Sign in",
     signInPromptCancel: "Not now",
+    myPlacesNav: "My places",
+    myPlacesTitle: "My places",
+    myPlacesIntro:
+      "Only you can see your want-to-go list, check-ins, and ratings.",
+    myPlacesTabSaved: "Want to go",
+    myPlacesTabVisited: "Visited",
+    myPlacesSignedOutTitle: "Sign in to view your places",
+    myPlacesSignedOutBody:
+      "Sign in with a member account to view your want-to-go list and visited places.",
+    myPlacesIneligibleTitle: "My places is for member accounts",
+    myPlacesIneligibleBody:
+      "Business and administrator accounts do not have a personal want-to-go list or check-in history.",
+    myPlacesEmptySavedTitle: "No saved places yet",
+    myPlacesEmptySavedBody:
+      "Save places you want to visit while discovering to see them here.",
+    myPlacesEmptyVisitedTitle: "No visited places yet",
+    myPlacesEmptyVisitedBody:
+      "Check in at places you visit to see them on your map and list.",
+    myPlacesDiscoverCta: "Discover places",
+    myPlacesShowMore: "Show more",
+    myPlacesAllShown: "Everything is shown",
+    myPlacesRemove: "Remove",
+    myPlacesNoLongerAvailable: "No longer available",
+    myPlacesNoActiveReleaseNotice:
+      "Place data is temporarily unavailable. You can still view your saved list and visit history.",
+    myPlacesLoadError: "Could not load your places. Please try again.",
+    myPlacesVisitedMapCaption: "Visited places map",
+    myPlacesShowOnMap: "Show {place} on the map",
+    myPlacesStarsOf: "{n}/5 stars",
   },
 };
 
