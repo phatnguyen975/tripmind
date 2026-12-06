@@ -58,10 +58,17 @@ func New(t *testing.T) *Contracts {
 // response and header files.
 func (c *Contracts) Response(t *testing.T, pathItem, status string) Response {
 	t.Helper()
+	return c.ResponseOf(t, pathItem, "get", status)
+}
+
+// ResponseOf is Response for the operation of an HTTP method, in lower case,
+// such as "post".
+func (c *Contracts) ResponseOf(t *testing.T, pathItem, method, status string) Response {
+	t.Helper()
 	file := pathItem
 	node := c.read(t, file)
-	response := mapAt(t, node, "get", "responses", status)
-	pointer := "/get/responses/" + status
+	response := mapAt(t, node, method, "responses", status)
+	pointer := "/" + method + "/responses/" + status
 	if ref, ok := response["$ref"].(string); ok {
 		file = path.Join(path.Dir(file), ref)
 		response, pointer = c.read(t, file), ""

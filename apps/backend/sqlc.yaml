@@ -32,3 +32,13 @@ sql:
         sql_package: *driver
         emit_pointers_for_null_types: true
         omit_unused_structs: true
+  - engine: *engine
+    schema: *schema
+    queries: db/queries/groups
+    gen:
+      go:
+        package: groupsql
+        out: internal/adapters/postgres/internal/groupsql
+        sql_package: *driver
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true
