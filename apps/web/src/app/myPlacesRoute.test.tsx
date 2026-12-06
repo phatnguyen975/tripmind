@@ -10,7 +10,7 @@ import { MyPlacesRoute } from "@/app/routes/placesRoutes";
 import {
   savedPlacesPageSchema,
   visitedPlacesPageSchema,
-} from "../features/places/model/placeActivitySchema";
+} from "@/features/places";
 
 function mockSession(role: "member" | "business" | "admin" | "signedOut") {
   if (role === "signedOut") {

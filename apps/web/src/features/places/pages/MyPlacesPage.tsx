@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { getPlaceMessages } from "../locales/messages";
+import { VisitedTab } from "../ui/VisitedTab";
 import { WantToGoTab } from "../ui/WantToGoTab";
 
 export interface MyPlacesSessionUser {
@@ -25,6 +26,7 @@ function resolveTab(rawTab: string | null): MyPlacesTab {
 
 export function MyPlacesPage({
   httpClient,
+  mapTileUrl,
   sessionStatus,
   sessionUser,
 }: MyPlacesPageProps) {
@@ -163,7 +165,14 @@ export function MyPlacesPage({
             accountKey={sessionUser.id}
             onUnauthenticated={() => navigate("/signin", { replace: true })}
           />
-        ) : null}
+        ) : (
+          <VisitedTab
+            httpClient={httpClient}
+            accountKey={sessionUser.id}
+            mapTileUrl={mapTileUrl}
+            onUnauthenticated={() => navigate("/signin", { replace: true })}
+          />
+        )}
       </div>
     </div>
   );
