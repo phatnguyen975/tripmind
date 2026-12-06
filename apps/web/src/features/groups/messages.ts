@@ -122,6 +122,20 @@ export const groupMessages = {
     revoking: "Đang thu hồi…",
     revokeError: "Không thể thu hồi link. Hãy thử lại.",
     revoked: "Đã thu hồi link mời.",
+    joinTitle: "Lời mời tham gia nhóm",
+    joinLoading: "Đang mở lời mời…",
+    joinSignedOut: "Đăng nhập để xem lời mời",
+    joinSignedOutCopy:
+      "Lời mời được giữ trong tab này. Sau khi đăng nhập, bạn sẽ quay lại đây để xem và tham gia nhóm.",
+    createAccount: "Tạo tài khoản",
+    noInvitation: "Không có lời mời nào để mở",
+    noInvitationCopy: "Mở link mời mà người tổ chức gửi cho bạn.",
+    unusableTitle: "Không dùng được link mời này",
+    unusableCopy: "Hãy nhờ người tổ chức gửi link mời mới.",
+    ineligibleTitle: "Tài khoản này không dùng được nhóm",
+    ineligibleCopy:
+      "Chỉ tài khoản thành viên đang hoạt động mới có thể tạo hoặc tham gia nhóm.",
+    joinGoGroups: "Đến danh sách nhóm",
   },
   en: {
     title: "Your Groups",
@@ -243,6 +257,19 @@ export const groupMessages = {
     revoking: "Revoking…",
     revokeError: "Could not revoke the link. Try again.",
     revoked: "Revoked the invitation link.",
+    joinTitle: "Group invitation",
+    joinLoading: "Opening the invitation…",
+    joinSignedOut: "Sign in to see this invitation",
+    joinSignedOutCopy:
+      "The invitation is kept in this tab. After you sign in, you'll come back here to see and join the group.",
+    createAccount: "Create account",
+    noInvitation: "No invitation to open",
+    noInvitationCopy: "Open the invitation link an organizer sent you.",
+    unusableTitle: "This invitation link can't be used",
+    unusableCopy: "Ask the group organizer for a new invitation link.",
+    ineligibleTitle: "This account can't use groups",
+    ineligibleCopy: "Only active member accounts can create or join groups.",
+    joinGoGroups: "Go to your groups",
   },
 } as const;
 

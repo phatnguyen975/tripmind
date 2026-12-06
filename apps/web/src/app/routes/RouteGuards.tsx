@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from "react-router";
 import { useSession } from "@/app/providers/SessionContext";
+import { postSignInPath } from "@/app/routes/postSignIn";
 import { useLocale } from "@/shared/i18n";
 import { Spinner } from "@/shared/ui";
 
@@ -31,7 +32,7 @@ export function RedirectIfAuthenticated() {
     return <RestoringFallback />;
   }
   if (status === "authenticated") {
-    return <Navigate to="/account" replace />;
+    return <Navigate to={postSignInPath()} replace />;
   }
   return <Outlet />;
 }
