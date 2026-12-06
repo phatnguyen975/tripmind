@@ -85,8 +85,8 @@ export function AppShell({ onSignOut }: AppShellProps) {
       <SkipLink href="#main" label={t("common.skipToContent")} />
 
       <header className="border-b border-[var(--line)]/50 bg-[var(--surface)]">
-        <div className="mx-auto flex w-full max-w-[94rem] flex-wrap items-center justify-between gap-2 px-[var(--gutter)] py-2.5">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-4">
+        <div className="mx-auto flex w-full max-w-[94rem] flex-wrap items-center justify-between gap-x-1 gap-y-2 px-[var(--gutter)] py-2.5 sm:gap-x-2">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-4">
             <Link
               to={status === "authenticated" ? "/account" : "/signin"}
               aria-label={t("common.brand")}
@@ -101,7 +101,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
               <NavLink
                 to="/places"
                 className={({ isActive }) =>
-                  `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1.5 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-3 ${
+                  `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-3 ${
                     isActive
                       ? "text-[var(--route)] underline decoration-2 underline-offset-8"
                       : "text-[var(--text)]"
@@ -116,7 +116,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   <NavLink
                     to="/groups"
                     className={({ isActive }) =>
-                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1.5 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
                     }
                   >
                     {groupMessages[locale].nav}
