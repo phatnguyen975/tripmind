@@ -230,7 +230,7 @@ func (f *fakeListStore) ListSavedPlaces(_ context.Context, _ string, after *List
 	var out []SavedRecord
 	for _, r := range f.records {
 		if after != nil {
-			later := r.SavedAt.Before(after.SavedAt) || (r.SavedAt.Equal(after.SavedAt) && r.ID > after.PlaceID)
+			later := r.SavedAt.Before(after.At) || (r.SavedAt.Equal(after.At) && r.ID > after.PlaceID)
 			if !later {
 				continue
 			}
@@ -294,9 +294,9 @@ func TestListChecksAccessAndLimit(t *testing.T) {
 }
 
 func TestListCursorRoundTripsAndRejectsForgeries(t *testing.T) {
-	want := ListPosition{SavedAt: time.Date(2026, 12, 8, 3, 0, 0, 123456000, time.UTC), PlaceID: "p079"}
+	want := ListPosition{At: time.Date(2026, 12, 8, 3, 0, 0, 123456000, time.UTC), PlaceID: "p079"}
 	got, err := DecodeListCursor(EncodeListCursor(want))
-	if err != nil || !got.SavedAt.Equal(want.SavedAt) || got.PlaceID != want.PlaceID {
+	if err != nil || !got.At.Equal(want.At) || got.PlaceID != want.PlaceID {
 		t.Fatalf("round trip = %+v, %v", got, err)
 	}
 	for name, raw := range map[string]string{

@@ -1,16 +1,19 @@
 -- name: LockActivityMember :one
 -- Locks the account row against a concurrent suspension until the transaction
--- ends, and finds nothing unless the account is an active member. A save takes
--- this lock before any activity row, on every attempt. Removal does not take
--- it: DeleteSavedPlace runs on its own and only deletes the account's entry.
+-- ends, and finds nothing unless the account is an active member. A save, on
+-- every attempt, and a check-in take this lock before any activity row. Removal
+-- does not take it: DeleteSavedPlace runs on its own and only deletes the
+-- account's entry.
 SELECT id
 FROM accounts
 WHERE id = sqlc.arg(account_id) AND role = 'member' AND status = 'active'
 FOR SHARE;
 
 -- name: FindReleaseSavedPlaceFacts :one
--- Display facts of one place of one release with its first approved image.
--- Both keys come from the caller: the release it resolved and the place.
+-- Display facts of one place of one release with its first approved image. No
+-- row means the release does not hold the place, which is also how a check-in
+-- tests it. Both keys come from the caller: the release it resolved and the
+-- place.
 SELECT cp.place_id AS id, cp.name_vi, cp.name AS name_en,
     cp.category AS type_code, cp.category_vi AS type_label_vi, cp.district,
     img.object_key AS image_object_key, img.author AS image_author, img.license AS image_license,
@@ -78,4 +81,61 @@ WHERE sp.account_id = sqlc.arg(account_id)
         OR sp.saved_at < sqlc.narg(after_saved_at)::timestamptz
         OR (sp.saved_at = sqlc.narg(after_saved_at)::timestamptz AND sp.place_id > sqlc.narg(after_place_id)::text))
 ORDER BY sp.saved_at DESC, sp.place_id
+LIMIT sqlc.arg(row_limit);
+
+-- name: InsertCheckIn :one
+-- Records a visit. The database derives its Ho Chi Minh City day, so no caller
+-- can store a day that disagrees with the visit time. It returns no row when
+-- the day already has a visit, including one a concurrent request committed
+-- while this insert waited for it.
+INSERT INTO place_check_ins (id, account_id, place_id, checked_in_at)
+VALUES (gen_random_uuid(), sqlc.arg(account_id), sqlc.arg(place_id)::text, sqlc.arg(checked_in_at))
+ON CONFLICT (account_id, place_id, local_date) DO NOTHING
+RETURNING checked_in_at, local_date;
+
+-- name: FindDayCheckIn :one
+-- Reads the visit of the day the given time falls on, in a statement of its
+-- own, so a concurrent winner that committed after the insert began is visible.
+-- The day is derived as the local_date column derives it.
+SELECT checked_in_at, local_date
+FROM place_check_ins
+WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text
+    AND local_date = (sqlc.arg(checked_in_at)::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date;
+
+-- name: CountPlaceCheckIns :one
+-- The account's visits to one place, one per local day.
+SELECT count(*)
+FROM place_check_ins
+WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text;
+
+-- name: ListVisitedPlaces :many
+-- One page of the places the account has checked in at, one entry per place
+-- with its visit count, latest visit and the account's current rating, ordered
+-- by latest visit and then by place identifier, after an optional keyset
+-- position. Visits are grouped on read, and the position applies to the grouped
+-- rows. Facts are chosen as in ListSavedPlaces, so it needs no active release.
+-- The account comes from the caller.
+SELECT v.place_id AS id, v.visit_count, v.last_checked_in_at,
+    facts.name_vi, facts.name_en, facts.latitude, facts.longitude, facts.coord_precision,
+    facts.is_active AS available,
+    pr.stars, pr.rated_at
+FROM (
+    SELECT c.place_id, count(*) AS visit_count, max(c.checked_in_at)::timestamptz AS last_checked_in_at
+    FROM place_check_ins c
+    WHERE c.account_id = sqlc.arg(account_id)
+    GROUP BY c.place_id
+) v
+CROSS JOIN LATERAL (
+    SELECT cp.name_vi, cp.name AS name_en, cp.latitude, cp.longitude, cp.coord_precision, r.is_active
+    FROM checked_places cp
+    JOIN checked_releases r ON r.id = cp.release_id
+    WHERE cp.place_id = v.place_id
+    ORDER BY r.is_active DESC, r.published_at DESC, r.id
+    LIMIT 1
+) facts
+LEFT JOIN place_reviews pr ON pr.account_id = sqlc.arg(account_id) AND pr.place_id = v.place_id
+WHERE sqlc.narg(after_checked_in_at)::timestamptz IS NULL
+    OR v.last_checked_in_at < sqlc.narg(after_checked_in_at)::timestamptz
+    OR (v.last_checked_in_at = sqlc.narg(after_checked_in_at)::timestamptz AND v.place_id > sqlc.narg(after_place_id)::text)
+ORDER BY v.last_checked_in_at DESC, v.place_id
 LIMIT sqlc.arg(row_limit);

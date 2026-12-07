@@ -50,7 +50,7 @@ func registerListSavedPlaces(router *gin.Engine, auth accounts.Authorization, li
 			httpapi.WriteInternalError(c)
 			return
 		}
-		query, rejected := readSavedListQuery(c.Request.URL.RawQuery)
+		query, rejected := readListQuery(c.Request.URL.RawQuery)
 		if len(rejected) > 0 {
 			writeInvalidListQuery(c, rejected)
 			return
@@ -65,9 +65,10 @@ func registerListSavedPlaces(router *gin.Engine, auth accounts.Authorization, li
 	})
 }
 
-// readSavedListQuery reads the documented parameters from the raw query string
-// and reports every parameter it rejects, so one response names them all.
-func readSavedListQuery(raw string) (places.ListQuery, []places.InvalidParameter) {
+// readListQuery reads the documented parameters of an activity list from the raw
+// query string and reports every parameter it rejects, so one response names
+// them all.
+func readListQuery(raw string) (places.ListQuery, []places.InvalidParameter) {
 	rejected := map[string]places.InvalidParameter{}
 	reject := func(name, code, message string) {
 		if _, seen := rejected[name]; !seen {

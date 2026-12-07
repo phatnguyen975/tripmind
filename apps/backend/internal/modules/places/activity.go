@@ -128,19 +128,9 @@ func (s PlaceSaver) Save(ctx context.Context, actor Actor, placeID string) (Save
 		return SaveResult{}, errors.New("place save store is not configured")
 	}
 	if !storablePlaceID(placeID) {
-		// No place can have this identifier, but an unavailable catalog still
-		// outranks a missing place.
-		if _, err := ResolveActiveRelease(ctx, s.Store); err != nil {
-			return SaveResult{}, err
-		}
-		return SaveResult{}, ErrPlaceNotFound
+		return SaveResult{}, unstorablePlace(ctx, s.Store)
 	}
-	now := time.Now
-	if s.Now != nil {
-		now = s.Now
-	}
-	// PostgreSQL keeps microseconds; offer the store exactly what it keeps.
-	savedAt := now().UTC().Truncate(time.Microsecond)
+	savedAt := serverTime(s.Now)
 	var record SavedRecord
 	var created bool
 	var err error
@@ -151,13 +141,37 @@ func (s PlaceSaver) Save(ctx context.Context, actor Actor, placeID string) (Save
 		}
 	}
 	if err != nil {
-		if errors.Is(err, ErrAccessDenied) || errors.Is(err, ErrUnavailable) || errors.Is(err, ErrPlaceNotFound) {
+		if refusedWrite(err) {
 			return SaveResult{}, err
 		}
 		return SaveResult{}, fmt.Errorf("save place %q: %w", placeID, err)
 	}
 	record.Available = true
 	return SaveResult{Place: savedPlace(s.Media, record), Created: created}, nil
+}
+
+// unstorablePlace answers a write for an identifier no place can have. An
+// unavailable catalog still outranks a missing place.
+func unstorablePlace(ctx context.Context, releases ReleaseStore) error {
+	if _, err := ResolveActiveRelease(ctx, releases); err != nil {
+		return err
+	}
+	return ErrPlaceNotFound
+}
+
+// serverTime reads the clock, or the system one when now is nil. PostgreSQL
+// keeps microseconds, so a store is offered exactly what it keeps.
+func serverTime(now func() time.Time) time.Time {
+	if now == nil {
+		now = time.Now
+	}
+	return now().UTC().Truncate(time.Microsecond)
+}
+
+// refusedWrite reports an error that is the documented answer of an activity
+// write, to be returned as it is.
+func refusedWrite(err error) bool {
+	return errors.Is(err, ErrAccessDenied) || errors.Is(err, ErrUnavailable) || errors.Is(err, ErrPlaceNotFound)
 }
 
 // RemoveStore removes entries from a member's want-to-go list.
@@ -206,14 +220,15 @@ var ErrInvalidListQuery = errors.New("invalid place list query")
 // ErrMalformedListCursor reports a cursor this API did not issue.
 var ErrMalformedListCursor = errors.New("malformed place list cursor")
 
-// ListPosition is where the next page starts: after the entry saved at this
-// time with this place identifier, in list order.
+// ListPosition is where the next page of an activity list starts: after the
+// entry with this time and place identifier, in list order. At is the time the
+// list is ordered by.
 type ListPosition struct {
-	SavedAt time.Time
+	At      time.Time
 	PlaceID string
 }
 
-// ListQuery is a validated request for one page of the want-to-go list.
+// ListQuery is a validated request for one page of an activity list.
 type ListQuery struct {
 	// Limit is the page size, from MinListLimit to MaxListLimit.
 	Limit int
@@ -266,7 +281,7 @@ func (l PlaceLister) List(ctx context.Context, actor Actor, query ListQuery) (Sa
 	for i, record := range records {
 		if i == query.Limit {
 			last := records[i-1]
-			page.NextCursor = EncodeListCursor(ListPosition{SavedAt: last.SavedAt, PlaceID: last.ID})
+			page.NextCursor = EncodeListCursor(ListPosition{At: last.SavedAt, PlaceID: last.ID})
 			break
 		}
 		page.Items = append(page.Items, savedPlace(l.Media, record))
@@ -274,17 +289,17 @@ func (l PlaceLister) List(ctx context.Context, actor Actor, query ListQuery) (Sa
 	return page, nil
 }
 
-// listCursor is what an opaque cursor carries: the saved time and identifier
-// of the last entry on the page. Because it names a position and not an
-// offset, an entry saved after the first page cannot shift later pages. The
+// listCursor is what an opaque cursor carries: the ordering time and
+// identifier of the last entry on the page. Because it names a position and not
+// an offset, an entry added after the first page cannot shift later pages. The
 // cursor is not signed: a forged position can only move its sender within
 // their own entries.
 type listCursor struct {
-	SavedAt string `json:"t"`
+	At      string `json:"t"`
 	PlaceID string `json:"p"`
 }
 
-// Saved times are stored with microsecond precision, so a cursor carries them
+// Activity times are stored with microsecond precision, so a cursor carries them
 // that precisely. The bounds keep a forged position inside what PostgreSQL
 // and the clock can represent.
 var (
@@ -295,7 +310,7 @@ var (
 // EncodeListCursor returns the opaque cursor for a list position.
 func EncodeListCursor(position ListPosition) string {
 	raw, _ := json.Marshal(listCursor{
-		SavedAt: position.SavedAt.UTC().Format(time.RFC3339Nano), PlaceID: position.PlaceID,
+		At: position.At.UTC().Format(time.RFC3339Nano), PlaceID: position.PlaceID,
 	}) // a struct of two strings always marshals
 	return base64.RawURLEncoding.EncodeToString(raw)
 }
@@ -311,16 +326,16 @@ func DecodeListCursor(raw string) (ListPosition, error) {
 	if err := json.Unmarshal(decoded, &token); err != nil {
 		return ListPosition{}, ErrMalformedListCursor
 	}
-	savedAt, err := time.Parse(time.RFC3339Nano, token.SavedAt)
+	at, err := time.Parse(time.RFC3339Nano, token.At)
 	if err != nil || !storablePlaceID(token.PlaceID) ||
-		!savedAt.Equal(savedAt.Truncate(time.Microsecond)) ||
-		savedAt.Before(earliestCursorTime) || savedAt.After(latestCursorTime) {
+		!at.Equal(at.Truncate(time.Microsecond)) ||
+		at.Before(earliestCursorTime) || at.After(latestCursorTime) {
 		return ListPosition{}, ErrMalformedListCursor
 	}
 	// Reading JSON is lenient about key order and case, spacing, unknown keys
 	// and trailing text, and a time has many spellings. Only the text the
 	// encoder writes for this position is accepted.
-	position := ListPosition{SavedAt: savedAt, PlaceID: token.PlaceID}
+	position := ListPosition{At: at, PlaceID: token.PlaceID}
 	if EncodeListCursor(position) != raw {
 		return ListPosition{}, ErrMalformedListCursor
 	}

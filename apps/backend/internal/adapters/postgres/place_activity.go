@@ -45,22 +45,7 @@ func (a PlaceActivity) SaveInActiveRelease(ctx context.Context, accountID, place
 	var created bool
 	err := pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
 		queries := placesql.New(tx)
-		if _, err := queries.LockActivityMember(ctx, account); errors.Is(err, pgx.ErrNoRows) {
-			return places.ErrAccessDenied
-		} else if err != nil {
-			return err
-		}
-		release, err := queries.FindActiveRelease(ctx)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return places.ErrUnavailable
-		}
-		if err != nil {
-			return err
-		}
-		facts, err := queries.FindReleaseSavedPlaceFacts(ctx, placesql.FindReleaseSavedPlaceFactsParams{ReleaseID: release.ID, PlaceID: placeID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return places.ErrPlaceNotFound
-		}
+		facts, err := guardActivityWrite(ctx, queries, account, placeID)
 		if err != nil {
 			return err
 		}
@@ -92,6 +77,34 @@ func (a PlaceActivity) SaveInActiveRelease(ctx context.Context, accountID, place
 		return places.SavedRecord{}, false, fmt.Errorf("save place: %w", err)
 	}
 	return record, created, nil
+}
+
+// guardActivityWrite runs the checks an activity write makes inside its own
+// transaction, in the contract's order: it locks the member against a
+// concurrent suspension, resolves the active release and requires the place in
+// it. It returns the place's facts in that release.
+func guardActivityWrite(ctx context.Context, queries *placesql.Queries, account pgtype.UUID, placeID string) (placesql.FindReleaseSavedPlaceFactsRow, error) {
+	var none placesql.FindReleaseSavedPlaceFactsRow
+	if _, err := queries.LockActivityMember(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+		return none, places.ErrAccessDenied
+	} else if err != nil {
+		return none, err
+	}
+	release, err := queries.FindActiveRelease(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return none, places.ErrUnavailable
+	}
+	if err != nil {
+		return none, err
+	}
+	facts, err := queries.FindReleaseSavedPlaceFacts(ctx, placesql.FindReleaseSavedPlaceFactsParams{ReleaseID: release.ID, PlaceID: placeID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return none, places.ErrPlaceNotFound
+	}
+	if err != nil {
+		return none, err
+	}
+	return facts, nil
 }
 
 // savedRecord assembles an entry from the display facts of one release row.
@@ -133,7 +146,7 @@ func (a PlaceActivity) ListSavedPlaces(ctx context.Context, accountID string, af
 	}
 	params := placesql.ListSavedPlacesParams{AccountID: account, RowLimit: int32(limit)}
 	if after != nil {
-		params.AfterSavedAt = pgtype.Timestamptz{Time: after.SavedAt, Valid: true}
+		params.AfterSavedAt = pgtype.Timestamptz{Time: after.At, Valid: true}
 		params.AfterPlaceID = &after.PlaceID
 	}
 	rows, err := placesql.New(a.Pool).ListSavedPlaces(ctx, params)
@@ -147,4 +160,85 @@ func (a PlaceActivity) ListSavedPlaces(ctx context.Context, accountID string, af
 		records[i].Available = row.Available
 	}
 	return records, nil
+}
+
+// CheckInActiveRelease records a visit to a place of the active release. The
+// guards, the insert and the count share one transaction, so the count includes
+// this visit and a check-in never lands on a release that was already inactive
+// when the check ran.
+//
+// When the insert returns no row the day already has a visit, possibly of a
+// concurrent request that committed first. It is then read in a separate
+// statement, which sees that winner. Visits are never edited or deleted, so the
+// read always finds it.
+func (a PlaceActivity) CheckInActiveRelease(ctx context.Context, accountID, placeID string, at time.Time) (places.Visit, bool, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return places.Visit{}, false, places.ErrAccessDenied
+	}
+	var visit places.Visit
+	var created bool
+	err := pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
+		queries := placesql.New(tx)
+		if _, err := guardActivityWrite(ctx, queries, account, placeID); err != nil {
+			return err
+		}
+		offered := pgtype.Timestamptz{Time: at, Valid: true}
+		stored, err := queries.InsertCheckIn(ctx, placesql.InsertCheckInParams{AccountID: account, PlaceID: placeID, CheckedInAt: offered})
+		switch {
+		case err == nil:
+			created = true
+		case errors.Is(err, pgx.ErrNoRows):
+			day, err := queries.FindDayCheckIn(ctx, placesql.FindDayCheckInParams{AccountID: account, PlaceID: placeID, CheckedInAt: offered})
+			if err != nil {
+				return fmt.Errorf("read the visit of a repeated check-in: %w", err)
+			}
+			stored = placesql.InsertCheckInRow(day)
+		default:
+			return err
+		}
+		count, err := queries.CountPlaceCheckIns(ctx, placesql.CountPlaceCheckInsParams{AccountID: account, PlaceID: placeID})
+		if err != nil {
+			return err
+		}
+		visit = places.Visit{
+			CheckedInAt: stored.CheckedInAt.Time.UTC(), LocalDate: stored.LocalDate.Time.Format(time.DateOnly), VisitCount: int(count),
+		}
+		return nil
+	})
+	if err != nil {
+		return places.Visit{}, false, fmt.Errorf("check in: %w", err)
+	}
+	return visit, created, nil
+}
+
+// ListVisitedPlaces returns one keyset page of the account's visited places.
+// Like the want-to-go list it is served while no release is active.
+func (a PlaceActivity) ListVisitedPlaces(ctx context.Context, accountID string, after *places.ListPosition, limit int) ([]places.VisitedPlace, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return nil, places.ErrAccessDenied
+	}
+	params := placesql.ListVisitedPlacesParams{AccountID: account, RowLimit: int32(limit)}
+	if after != nil {
+		params.AfterCheckedInAt = pgtype.Timestamptz{Time: after.At, Valid: true}
+		params.AfterPlaceID = &after.PlaceID
+	}
+	rows, err := placesql.New(a.Pool).ListVisitedPlaces(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("list visited places: %w", err)
+	}
+	entries := make([]places.VisitedPlace, len(rows))
+	for i, row := range rows {
+		entries[i] = places.VisitedPlace{
+			ID: row.ID, NameVI: row.NameVi, NameEN: row.NameEn,
+			Location:   places.Location{Latitude: row.Latitude, Longitude: row.Longitude, Precision: row.CoordPrecision},
+			VisitCount: int(row.VisitCount), LastCheckedInAt: row.LastCheckedInAt.Time.UTC(), Available: row.Available,
+		}
+		// Both rating columns are null when the member has not rated the place.
+		if row.Stars != nil && row.RatedAt.Valid {
+			entries[i].Rating = &places.MyRating{Stars: int(*row.Stars), RatedAt: row.RatedAt.Time.UTC()}
+		}
+	}
+	return entries, nil
 }

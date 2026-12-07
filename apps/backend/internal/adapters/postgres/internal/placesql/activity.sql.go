@@ -11,6 +11,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countPlaceCheckIns = `-- name: CountPlaceCheckIns :one
+SELECT count(*)
+FROM place_check_ins
+WHERE account_id = $1 AND place_id = $2::text
+`
+
+type CountPlaceCheckInsParams struct {
+	AccountID pgtype.UUID
+	PlaceID   string
+}
+
+// The account's visits to one place, one per local day.
+func (q *Queries) CountPlaceCheckIns(ctx context.Context, arg CountPlaceCheckInsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPlaceCheckIns, arg.AccountID, arg.PlaceID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteSavedPlace = `-- name: DeleteSavedPlace :exec
 DELETE FROM saved_places
 WHERE account_id = $1 AND place_id = $2::text
@@ -27,6 +46,34 @@ type DeleteSavedPlaceParams struct {
 func (q *Queries) DeleteSavedPlace(ctx context.Context, arg DeleteSavedPlaceParams) error {
 	_, err := q.db.Exec(ctx, deleteSavedPlace, arg.AccountID, arg.PlaceID)
 	return err
+}
+
+const findDayCheckIn = `-- name: FindDayCheckIn :one
+SELECT checked_in_at, local_date
+FROM place_check_ins
+WHERE account_id = $1 AND place_id = $2::text
+    AND local_date = ($3::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+`
+
+type FindDayCheckInParams struct {
+	AccountID   pgtype.UUID
+	PlaceID     string
+	CheckedInAt pgtype.Timestamptz
+}
+
+type FindDayCheckInRow struct {
+	CheckedInAt pgtype.Timestamptz
+	LocalDate   pgtype.Date
+}
+
+// Reads the visit of the day the given time falls on, in a statement of its
+// own, so a concurrent winner that committed after the insert began is visible.
+// The day is derived as the local_date column derives it.
+func (q *Queries) FindDayCheckIn(ctx context.Context, arg FindDayCheckInParams) (FindDayCheckInRow, error) {
+	row := q.db.QueryRow(ctx, findDayCheckIn, arg.AccountID, arg.PlaceID, arg.CheckedInAt)
+	var i FindDayCheckInRow
+	err := row.Scan(&i.CheckedInAt, &i.LocalDate)
+	return i, err
 }
 
 const findReleaseSavedPlaceFacts = `-- name: FindReleaseSavedPlaceFacts :one
@@ -62,8 +109,10 @@ type FindReleaseSavedPlaceFactsRow struct {
 	ImageSourcePageUrl *string
 }
 
-// Display facts of one place of one release with its first approved image.
-// Both keys come from the caller: the release it resolved and the place.
+// Display facts of one place of one release with its first approved image. No
+// row means the release does not hold the place, which is also how a check-in
+// tests it. Both keys come from the caller: the release it resolved and the
+// place.
 func (q *Queries) FindReleaseSavedPlaceFacts(ctx context.Context, arg FindReleaseSavedPlaceFactsParams) (FindReleaseSavedPlaceFactsRow, error) {
 	row := q.db.QueryRow(ctx, findReleaseSavedPlaceFacts, arg.ReleaseID, arg.PlaceID)
 	var i FindReleaseSavedPlaceFactsRow
@@ -101,6 +150,35 @@ func (q *Queries) FindSavedAt(ctx context.Context, arg FindSavedAtParams) (pgtyp
 	var saved_at pgtype.Timestamptz
 	err := row.Scan(&saved_at)
 	return saved_at, err
+}
+
+const insertCheckIn = `-- name: InsertCheckIn :one
+INSERT INTO place_check_ins (id, account_id, place_id, checked_in_at)
+VALUES (gen_random_uuid(), $1, $2::text, $3)
+ON CONFLICT (account_id, place_id, local_date) DO NOTHING
+RETURNING checked_in_at, local_date
+`
+
+type InsertCheckInParams struct {
+	AccountID   pgtype.UUID
+	PlaceID     string
+	CheckedInAt pgtype.Timestamptz
+}
+
+type InsertCheckInRow struct {
+	CheckedInAt pgtype.Timestamptz
+	LocalDate   pgtype.Date
+}
+
+// Records a visit. The database derives its Ho Chi Minh City day, so no caller
+// can store a day that disagrees with the visit time. It returns no row when
+// the day already has a visit, including one a concurrent request committed
+// while this insert waited for it.
+func (q *Queries) InsertCheckIn(ctx context.Context, arg InsertCheckInParams) (InsertCheckInRow, error) {
+	row := q.db.QueryRow(ctx, insertCheckIn, arg.AccountID, arg.PlaceID, arg.CheckedInAt)
+	var i InsertCheckInRow
+	err := row.Scan(&i.CheckedInAt, &i.LocalDate)
+	return i, err
 }
 
 const insertSavedPlace = `-- name: InsertSavedPlace :one
@@ -223,6 +301,97 @@ func (q *Queries) ListSavedPlaces(ctx context.Context, arg ListSavedPlacesParams
 	return items, nil
 }
 
+const listVisitedPlaces = `-- name: ListVisitedPlaces :many
+SELECT v.place_id AS id, v.visit_count, v.last_checked_in_at,
+    facts.name_vi, facts.name_en, facts.latitude, facts.longitude, facts.coord_precision,
+    facts.is_active AS available,
+    pr.stars, pr.rated_at
+FROM (
+    SELECT c.place_id, count(*) AS visit_count, max(c.checked_in_at)::timestamptz AS last_checked_in_at
+    FROM place_check_ins c
+    WHERE c.account_id = $1
+    GROUP BY c.place_id
+) v
+CROSS JOIN LATERAL (
+    SELECT cp.name_vi, cp.name AS name_en, cp.latitude, cp.longitude, cp.coord_precision, r.is_active
+    FROM checked_places cp
+    JOIN checked_releases r ON r.id = cp.release_id
+    WHERE cp.place_id = v.place_id
+    ORDER BY r.is_active DESC, r.published_at DESC, r.id
+    LIMIT 1
+) facts
+LEFT JOIN place_reviews pr ON pr.account_id = $1 AND pr.place_id = v.place_id
+WHERE $2::timestamptz IS NULL
+    OR v.last_checked_in_at < $2::timestamptz
+    OR (v.last_checked_in_at = $2::timestamptz AND v.place_id > $3::text)
+ORDER BY v.last_checked_in_at DESC, v.place_id
+LIMIT $4
+`
+
+type ListVisitedPlacesParams struct {
+	AccountID        pgtype.UUID
+	AfterCheckedInAt pgtype.Timestamptz
+	AfterPlaceID     *string
+	RowLimit         int32
+}
+
+type ListVisitedPlacesRow struct {
+	ID              string
+	VisitCount      int64
+	LastCheckedInAt pgtype.Timestamptz
+	NameVi          string
+	NameEn          *string
+	Latitude        float64
+	Longitude       float64
+	CoordPrecision  string
+	Available       bool
+	Stars           *int16
+	RatedAt         pgtype.Timestamptz
+}
+
+// One page of the places the account has checked in at, one entry per place
+// with its visit count, latest visit and the account's current rating, ordered
+// by latest visit and then by place identifier, after an optional keyset
+// position. Visits are grouped on read, and the position applies to the grouped
+// rows. Facts are chosen as in ListSavedPlaces, so it needs no active release.
+// The account comes from the caller.
+func (q *Queries) ListVisitedPlaces(ctx context.Context, arg ListVisitedPlacesParams) ([]ListVisitedPlacesRow, error) {
+	rows, err := q.db.Query(ctx, listVisitedPlaces,
+		arg.AccountID,
+		arg.AfterCheckedInAt,
+		arg.AfterPlaceID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVisitedPlacesRow
+	for rows.Next() {
+		var i ListVisitedPlacesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.VisitCount,
+			&i.LastCheckedInAt,
+			&i.NameVi,
+			&i.NameEn,
+			&i.Latitude,
+			&i.Longitude,
+			&i.CoordPrecision,
+			&i.Available,
+			&i.Stars,
+			&i.RatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockActivityMember = `-- name: LockActivityMember :one
 SELECT id
 FROM accounts
@@ -231,9 +400,10 @@ FOR SHARE
 `
 
 // Locks the account row against a concurrent suspension until the transaction
-// ends, and finds nothing unless the account is an active member. A save takes
-// this lock before any activity row, on every attempt. Removal does not take
-// it: DeleteSavedPlace runs on its own and only deletes the account's entry.
+// ends, and finds nothing unless the account is an active member. A save, on
+// every attempt, and a check-in take this lock before any activity row. Removal
+// does not take it: DeleteSavedPlace runs on its own and only deletes the
+// account's entry.
 func (q *Queries) LockActivityMember(ctx context.Context, accountID pgtype.UUID) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, lockActivityMember, accountID)
 	var id pgtype.UUID

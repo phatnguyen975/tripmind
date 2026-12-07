@@ -4,6 +4,7 @@ package placesintegration
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/media"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/dataimport"
@@ -38,18 +40,23 @@ const (
 const (
 	savedPlacePath  = "paths/places/saved-place.yaml"
 	savedPlacesPath = "paths/places/saved-places.yaml"
+	checkInsPath    = "paths/places/check-ins.yaml"
+	visitedPath     = "paths/places/visited-places.yaml"
 )
 
 // activityClock is a controlled clock for the activity operations.
 type activityClock struct {
-	mu  sync.Mutex
-	now time.Time
+	mu   sync.Mutex
+	now  time.Time
+	tick time.Duration // added after every reading; zero keeps the clock still
 }
 
 func (c *activityClock) Now() time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.now
+	now := c.now
+	c.now = c.now.Add(c.tick)
+	return now
 }
 
 func (c *activityClock) Set(at time.Time) {
@@ -81,6 +88,8 @@ func newActivityServer(t *testing.T) *activityServer {
 		Save:          places.PlaceSaver{Store: activity, Media: mediaURLs(t), Now: clock.Now},
 		Remove:        places.PlaceRemover{Store: activity},
 		List:          places.PlaceLister{Store: activity, Media: mediaURLs(t)},
+		CheckIn:       places.CheckInRecorder{Store: activity, Now: clock.Now},
+		Visited:       places.VisitedLister{Store: activity},
 	})
 	s := &activityServer{placesStore: store, tokens: tokens, clock: clock, contracts: contractschema.New(t), handler: router}
 	for id, spec := range map[string][3]string{
@@ -176,6 +185,60 @@ func (s *activityServer) documentedFor(pathItem, method string, status int, resp
 	}
 }
 
+// sendDuringSuspension sends the request while a suspension of the account is
+// still uncommitted, so the request is authenticated as an active member.
+func (s *activityServer) sendDuringSuspension(account string, request *http.Request) *httptest.ResponseRecorder {
+	s.t.Helper()
+	return s.sendWhileUncommitted(request, `UPDATE accounts SET status = 'suspended' WHERE id = $1`, account)
+}
+
+// sendWhileUncommitted runs the statement in a transaction of its own, sends
+// the request and commits once the request waits on that transaction.
+func (s *activityServer) sendWhileUncommitted(request *http.Request, statement string, args ...any) *httptest.ResponseRecorder {
+	s.t.Helper()
+	other, err := pgx.Connect(s.ctx, s.database.DSN)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer func() { _ = other.Close(s.ctx) }()
+	pending, err := other.Begin(s.ctx)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer func() { _ = pending.Rollback(s.ctx) }() // no effect after the commit
+	var pid int32
+	if err := pending.QueryRow(s.ctx, `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+		s.t.Fatal(err)
+	}
+	if _, err := pending.Exec(s.ctx, statement, args...); err != nil {
+		s.t.Fatal(err)
+	}
+
+	answered := make(chan *httptest.ResponseRecorder, 1)
+	go func() { answered <- s.sendRequest(request) }()
+
+	// Commit only once the request waits on the transaction's lock, or has
+	// already answered without waiting for it.
+	var response *httptest.ResponseRecorder
+	deadline := time.After(10 * time.Second)
+	for waiting := false; !waiting && response == nil; {
+		select {
+		case response = <-answered:
+		case <-deadline:
+			s.t.Fatal("the request neither waited on the transaction nor answered")
+		case <-time.After(10 * time.Millisecond):
+			waiting = s.count(`SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))`, pid) > 0
+		}
+	}
+	if err := pending.Commit(s.ctx); err != nil {
+		s.t.Fatal(err)
+	}
+	if response == nil {
+		response = <-answered
+	}
+	return response
+}
+
 // problemType decodes the problem type of a response.
 func problemType(t *testing.T, response *httptest.ResponseRecorder) string {
 	t.Helper()
@@ -257,4 +320,14 @@ func (s *activityServer) retire(placeID string) {
 	s.t.Helper()
 	s.publishRelease(withoutPlace(s.t, loadRepositoryRelease(s.t), placeID))
 	s.activate(thirdRelease)
+}
+
+// rewriteCursor changes the text inside an opaque list cursor.
+func rewriteCursor(t *testing.T, cursor string, rewrite func(string) string) string {
+	t.Helper()
+	body, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return base64.RawURLEncoding.EncodeToString([]byte(rewrite(string(body))))
 }

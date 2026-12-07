@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap"
 	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
 )
@@ -200,47 +199,7 @@ func TestSaveRequiresAnEligibleMember(t *testing.T) {
 // write, leaves nothing behind.
 func TestSaveRacingASuspensionIsDenied(t *testing.T) {
 	s := newActivityServer(t)
-	suspender, err := pgx.Connect(s.ctx, s.database.DSN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = suspender.Close(s.ctx) }()
-	suspension, err := suspender.Begin(s.ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = suspension.Rollback(s.ctx) }() // no effect after the commit
-	var suspenderPID int32
-	if err := suspension.QueryRow(s.ctx, `SELECT pg_backend_pid()`).Scan(&suspenderPID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := suspension.Exec(s.ctx, `UPDATE accounts SET status = 'suspended' WHERE id = $1`, activityMember); err != nil {
-		t.Fatal(err)
-	}
-
-	request := newRequest(http.MethodPut, "/saved-places/p002", s.bearer(activityMember))
-	answered := make(chan *httptest.ResponseRecorder, 1)
-	go func() { answered <- s.sendRequest(request) }()
-
-	// Commit only once the save waits on the suspension's lock, or has already
-	// answered without waiting for it.
-	var response *httptest.ResponseRecorder
-	deadline := time.After(10 * time.Second)
-	for waiting := false; !waiting && response == nil; {
-		select {
-		case response = <-answered:
-		case <-deadline:
-			t.Fatal("the save neither waited on the suspension nor answered")
-		case <-time.After(10 * time.Millisecond):
-			waiting = s.count(`SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))`, suspenderPID) > 0
-		}
-	}
-	if err := suspension.Commit(s.ctx); err != nil {
-		t.Fatal(err)
-	}
-	if response == nil {
-		response = <-answered
-	}
+	response := s.sendDuringSuspension(activityMember, newRequest(http.MethodPut, "/saved-places/p002", s.bearer(activityMember)))
 
 	s.documentedFor(savedPlacePath, "put", http.StatusForbidden, response)
 	if got := problemType(t, response); got != "access-denied" {
@@ -351,15 +310,7 @@ func TestPlaceActivityRoutesFollowAccountConfiguration(t *testing.T) {
 	}
 	statusOf := func(values map[string]string) int {
 		t.Helper()
-		values["DATABASE_URL"] = dsn
-		handler, closeHandler, err := bootstrap.NewHandler(context.Background(), func(name string) string { return values[name] }, values["WEB_ORIGIN"])
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer closeHandler()
-		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, httptest.NewRequest(http.MethodPut, "/saved-places/p002", nil))
-		return response.Code
+		return requestStatus(t, dsn, values, http.MethodPut, "/saved-places/p002")
 	}
 
 	if got := statusOf(map[string]string{}); got != http.StatusNotFound {
@@ -377,4 +328,31 @@ func TestPlaceActivityRoutesFollowAccountConfiguration(t *testing.T) {
 	if got := statusOf(withMedia); got != http.StatusUnauthorized {
 		t.Fatalf("with account and media settings, signed-out PUT /saved-places returned %d; want 401", got)
 	}
+
+	// The check-in route follows the same settings.
+	const checkIns = "/places/p002/check-ins"
+	if got := requestStatus(t, dsn, map[string]string{"R2_PUBLIC_BASE_URL": mediaBaseURL}, http.MethodPost, checkIns); got != http.StatusNotFound {
+		t.Fatalf("without account settings, POST check-ins returned %d; want it absent (404)", got)
+	}
+	if got := requestStatus(t, dsn, maps.Clone(account), http.MethodPost, checkIns); got != http.StatusUnauthorized {
+		t.Fatalf("with account settings, signed-out POST check-ins returned %d; want 401 from the registered route", got)
+	}
+	if got := requestStatus(t, dsn, maps.Clone(account), http.MethodGet, "/visited-places"); got != http.StatusUnauthorized {
+		t.Fatalf("with account settings, signed-out GET /visited-places returned %d; want 401 from the registered route", got)
+	}
+}
+
+// requestStatus builds the production handler from the settings and returns the
+// status of one signed-out request.
+func requestStatus(t *testing.T, dsn string, values map[string]string, method, target string) int {
+	t.Helper()
+	values["DATABASE_URL"] = dsn
+	handler, closeHandler, err := bootstrap.NewHandler(context.Background(), func(name string) string { return values[name] }, values["WEB_ORIGIN"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeHandler()
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(method, target, nil))
+	return response.Code
 }
