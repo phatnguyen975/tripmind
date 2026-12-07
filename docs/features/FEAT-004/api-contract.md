@@ -27,7 +27,7 @@ Existence is never revealed to requesters without access:
 
 ## Decisions
 
-These interface choices are proposed with this contract and await stakeholder review.
+The stakeholder confirmed these interface choices on 2026-12-07.
 
 - **Session and schedule resources.** Drafts live under `/planning-sessions`, which only their creator can reach. Save creates a resource under `/schedules`, which group members read. This separates private work from shared results (spec BR-016, BR-019).
 - **Minutes from local midnight.** Daily windows and stop times are integer minutes from local midnight at the start of the trip date, as in Database Design. Values above 1440 fall on the next local date, so overnight windows need no extra field. Rules that depend on civil time convert them (spec BR-003).
@@ -70,7 +70,7 @@ These interface choices are proposed with this contract and await stakeholder re
 
 ## Planning Consumers
 
-- **Agent Mode ([FEAT-006](../FEAT-006/feature.agenix.json))** reuses the sessions, drafts, evaluation and Save defined here. It adds agent session starts and run operations, and it adds violation codes through the open set. The `compute_cost` and `validate_plan` tools call the same Schedule Rules in process, not over HTTP (spec FR-011).
+- **Agent Mode ([FEAT-006](../FEAT-006/feature.agenix.json))** reuses the sessions, drafts, evaluation and Save defined here. It adds agent session starts and run operations, and it adds violation codes through the open set. Agent run starts MUST be idempotent under PRD FR-15, so FEAT-006 adds an `Idempotency-Key` to them instead of inheriting the Manual Mode start, which creates neither a run nor a schedule. The `compute_cost` and `validate_plan` tools call the same Schedule Rules in process, not over HTTP (spec FR-011).
 - **Shared editing ([FEAT-014](../FEAT-014/feature.agenix.json))** will add revision-checked updates to saved group schedules under `/schedules/{scheduleId}`. Saved schedules are read-only in FEAT-004.
 - **Evaluation ([FEAT-007](../FEAT-007/feature.agenix.json))** reads Manual Mode planning events. Those events are recorded by the backend and are not an HTTP operation (spec NFR-003).
 
@@ -82,7 +82,8 @@ These interface choices are proposed with this contract and await stakeholder re
   - **Digest:** define the `estimateDigest` encoding and the Save request digest stored in `schedule_save_requests.request_digest`.
   - **Open-session limit:** enforce the limit of 20 open sessions under concurrent starts.
   - **Locking:** set the account-row lock order that serializes Save with suspension.
-  - **Forecasts:** set the forecast freshness window and the location granularity.
+  - **Forecasts:** set the forecast freshness window and the location granularity. Every draft write returns an evaluation, so forecast reuse must keep edits responsive.
+  - **Saved warnings:** store each warning's `civilDate` with its code, `date` and stop in `schedule_revisions.warnings`, so viewers of a saved schedule see it.
 - **Planning events:** record at most one intermediate-violation event per `(inputRevision, draftRevision)` pair. Session reads, draft writes and explicit evaluations all return evaluations, and repeated reads must not inflate the SC-04 counts. Every new session starts with `scheduleEmpty`. The data step should either exclude that code from violation events or record them only on explicit evaluation and Save attempts. The data step owns event storage.
 - **UI step:** the planner layout, keyboard reordering, how the evaluation is presented and where Save confirmation appears.
 
