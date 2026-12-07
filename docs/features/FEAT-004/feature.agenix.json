@@ -38,7 +38,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "READY",
+  "status": "BLOCKED",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -60,106 +60,6 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-06. Record Manual Mode planning starts, saves, edits and intermediate validation violations for time-to-save measurement."
-    }
-  ],
-  "tickets": [
-    {
-      "id": "FEAT-004-T01",
-      "native-ref": {
-        "number": 291,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/291"
-      }
-    },
-    {
-      "id": "FEAT-004-T02",
-      "native-ref": {
-        "number": 292,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/292"
-      }
-    },
-    {
-      "id": "FEAT-004-T03",
-      "native-ref": {
-        "number": 293,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/293"
-      }
-    },
-    {
-      "id": "FEAT-004-T04",
-      "native-ref": {
-        "number": 294,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/294"
-      }
-    },
-    {
-      "id": "FEAT-004-T05",
-      "native-ref": {
-        "number": 295,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/295"
-      }
-    },
-    {
-      "id": "FEAT-004-T06",
-      "native-ref": {
-        "number": 296,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/296"
-      }
-    },
-    {
-      "id": "FEAT-004-T07",
-      "native-ref": {
-        "number": 297,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/297"
-      }
-    },
-    {
-      "id": "FEAT-004-T08",
-      "native-ref": {
-        "number": 298,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/298"
-      }
-    },
-    {
-      "id": "FEAT-004-T09",
-      "native-ref": {
-        "number": 299,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/299"
-      }
-    },
-    {
-      "id": "FEAT-004-T10",
-      "native-ref": {
-        "number": 300,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/300"
-      }
-    },
-    {
-      "id": "FEAT-004-T11",
-      "native-ref": {
-        "number": 301,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/301"
-      }
-    },
-    {
-      "id": "FEAT-004-T12",
-      "native-ref": {
-        "number": 302,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/302"
-      }
-    },
-    {
-      "id": "FEAT-004-T13",
-      "native-ref": {
-        "number": 303,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/303"
-      }
-    },
-    {
-      "id": "FEAT-004-T14",
-      "native-ref": {
-        "number": 304,
-        "url": "https://github.com/phatnguyen975/tripmind/issues/304"
-      }
     }
   ]
 }
