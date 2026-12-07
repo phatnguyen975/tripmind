@@ -110,7 +110,7 @@ describe("Visited tab (FEAT-005-T06.3)", () => {
     await user.click(listBtn2);
     expect(listBtn2).toHaveAttribute("aria-pressed", "true");
     expect(
-      screen.getByRole("button", { name: "2. Đường Sách" }),
+      await screen.findByRole("button", { name: "2. Đường Sách" }),
     ).toHaveAttribute("aria-pressed", "true");
   });
 
