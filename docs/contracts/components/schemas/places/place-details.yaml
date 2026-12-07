@@ -87,6 +87,12 @@ allOf:
           - 60000
       priceLevel:
         $ref: ./price-level.yaml
+      typicalDurationMin:
+        type: integer
+        minimum: 1
+        description: Typical visit duration in whole minutes, as checked in the release. Itinerary planning uses it as the default duration of a new stop. Servers released before this field omit it.
+        examples:
+          - 90
       images:
         type: array
         description: Approved images in display order. Empty when the default image applies.

@@ -1,0 +1,8 @@
+name: Accept-Language
+in: header
+required: false
+description: |-
+  Language of the `message` text in violations and warnings. TripMind supports `vi` and `en` and matches each entry on its primary language subtag, so `en-US` selects `en`; `*` and `q=0` entries select nothing. It uses the supported language with the highest quality value, and `vi` when the header is absent, malformed or names no supported language. The header is never rejected. Send the language selected in TripMind, not the browser default. Problem `title` and `detail` text and every other field are unaffected.
+schema:
+  type: string
+example: en

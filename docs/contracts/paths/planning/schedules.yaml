@@ -159,6 +159,7 @@ post:
         maxLength: 128
         pattern: "^[A-Za-z0-9_-]+$"
       example: 7f3c9a2e-5b1d-4e8f-a6c4-2d9b0e7f1a35
+    - $ref: ../../components/parameters/planning/accept-language.yaml
   requestBody:
     required: true
     description: The reviewed session revisions and estimate.

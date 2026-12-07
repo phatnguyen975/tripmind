@@ -117,6 +117,8 @@ post:
     Each successful request creates a new session and counts toward the limit of 20 open sessions. Do not resend automatically after a lost response; list open sessions first.
   security:
     - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/planning/accept-language.yaml
   requestBody:
     required: true
     description: Scope and trip inputs of the new session.

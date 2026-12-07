@@ -14,6 +14,8 @@ All three operations are public (`security: []`) and ignore `Authorization`, so 
 
 ## Client Responsibilities
 
+- Amended on 2026-12-08 for FEAT-004: place details return the optional `typicalDurationMin`, the typical visit duration from the checked release. The FEAT-004 planner uses it as a new stop's default duration, as the [FEAT-004 API notes](../FEAT-004/api-contract.md#decisions) describe. Discovery clients may ignore it.
+
 - Send `nextCursor` with exactly the same `q`, filters and `lang`. On `stale-place-cursor`, drop the cursor and load the first page again. Details always read the active release, so a place listed on a page of an earlier release can return `place-not-found`.
 - Choose the display name from `nameVi` or `nameEn`, falling back to `nameVi`. Show `type.labelVi` in Vietnamese and localize `type.code` for English. Show districts unchanged.
 - When `primaryImage` is null, `images` is empty or an image fails to load, show the default image without image attribution. Show each published image's author, license and source page with the image.

@@ -21,6 +21,7 @@ properties:
   message:
     type: string
     minLength: 1
+    description: Safe, displayable explanation in the language that `Accept-Language` selects.
     examples:
       - Holiday opening hours are not verified for this stop. Regular hours were used.
   date:

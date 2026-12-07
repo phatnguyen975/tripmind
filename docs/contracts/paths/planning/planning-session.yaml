@@ -5,6 +5,7 @@ parameters:
     description: Planning session identifier from the start response or the session list.
     schema:
       $ref: ../../components/schemas/planning/session-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
 get:
   operationId: getPlanningSession
   tags:
@@ -88,6 +89,10 @@ patch:
               maxItems: 7
               items:
                 $ref: ../../components/schemas/planning/trip-day.yaml
+              examples:
+                - - date: "2026-12-12"
+                    opensAtMinute: 480
+                    closesAtMinute: 1260
             startingPlaceId:
               $ref: ../../components/schemas/places/place-id.yaml
             individualBudgetVnd:
@@ -99,6 +104,8 @@ patch:
               uniqueItems: true
               items:
                 $ref: ../../components/schemas/groups/member-id.yaml
+              examples:
+                - - 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
         examples:
           shortenTrip:
             value:
