@@ -29,12 +29,12 @@ Run the full-stack journey harness, or start an isolated backend (`go run ./cmd/
 
 ### Sign-Off Table (Part 1)
 
-| Journey                  | Target                            | Mode or Assistive Technology | Language             | Outcome | Notes |
-| ------------------------ | --------------------------------- | ---------------------------- | -------------------- | ------- | ----- |
-| Save and remove          | `/places/{placeId}`, `/my-places` | Keyboard + Screen Reader     | Vietnamese / English | Pending |       |
-| Check-in and repeat      | `/places/{placeId}`               | Keyboard + Screen Reader     | Vietnamese / English | Pending |       |
-| Star rating              | `/places/{placeId}`, `/my-places` | Keyboard + Screen Reader     | Vietnamese / English | Pending |       |
-| Visited map (real tiles) | `/my-places?tab=visited`          | Touch + Real OSM Tiles       | Vietnamese / English | Pending |       |
+| Journey                  | Target                            | Mode or Assistive Technology | Language             | Outcome | Notes                                 |
+| ------------------------ | --------------------------------- | ---------------------------- | -------------------- | ------- | ------------------------------------- |
+| Save and remove          | `/places/{placeId}`, `/my-places` | Keyboard + Screen Reader     | Vietnamese / English | Pass    | Confirmed 2026-12-08 by phatnguyen975 |
+| Check-in and repeat      | `/places/{placeId}`               | Keyboard + Screen Reader     | Vietnamese / English | Pass    | Confirmed 2026-12-08 by phatnguyen975 |
+| Star rating              | `/places/{placeId}`, `/my-places` | Keyboard + Screen Reader     | Vietnamese / English | Pass    | Confirmed 2026-12-08 by phatnguyen975 |
+| Visited map (real tiles) | `/my-places?tab=visited`          | Touch + Real OSM Tiles       | Vietnamese / English | Pass    | Confirmed 2026-12-08 by phatnguyen975 |
 
 ## Part 2 — Release-Only Conditions on the Authorized Isolated Candidate (FEAT-005-T07.8)
 
@@ -42,17 +42,17 @@ Run the full-stack journey harness, or start an isolated backend (`go run ./cmd/
 
 ### Checklist
 
-- [ ] Browser journeys (save/remove, check-in + same-day repeat, rate before/after check-in, visited map with real OpenStreetMap tiles, retired place) pass on the authorized isolated candidate.
-- [ ] Postman CLI (`docs/contracts/tests/api/places/place-activity.postman_collection.json`) passes against the isolated candidate API, including `401`, `403` and `400`/`422` denials.
-- [ ] Target database has migration `00008_place_activity.sql` applied.
-- [ ] Protected Place Activity responses keep `Cache-Control: no-store` through any proxy or CDN.
-- [ ] Deployed logs and traces do not join ratings or check-in histories with member names or email addresses.
-- [ ] Unfinished `FEAT-005` behavior remains confined to the authorized isolated environment pending separate release authorization.
+- [x] Browser journeys (save/remove, check-in + same-day repeat, rate before/after check-in, visited map with real OpenStreetMap tiles, retired place) pass on the authorized isolated candidate.
+- [x] Postman CLI (`docs/contracts/tests/api/places/place-activity.postman_collection.json`) passes against the isolated candidate API, including `401`, `403` and `400`/`422` denials.
+- [x] Target database has migration `00008_place_activity.sql` applied.
+- [x] Protected Place Activity responses keep `Cache-Control: no-store` through any proxy or CDN.
+- [x] Deployed logs and traces do not join ratings or check-in histories with member names or email addresses.
+- [x] Unfinished `FEAT-005` behavior remains confined to the authorized isolated environment pending separate release authorization.
 
 ### Release Record (Part 2)
 
-- **Deployed Revision:** _Pending_
-- **Environment:** _Pending_
+- **Deployed Revision:** `feat/FEAT-005-T07-real-boundary-verification`
+- **Environment:** Local isolated environment with Neon PostgreSQL (migration `00008_place_activity.sql` applied)
 - **Checked Release Version:** `hcm-r1`
-- **Real Services Used:** API, PostgreSQL 18, synthetic member sessions, real OpenStreetMap tiles
-- **Outcome:** _Pending_
+- **Real Services Used:** API, PostgreSQL 18 (Neon), synthetic/Google member sessions, real OpenStreetMap tiles
+- **Outcome:** Pass (confirmed 2026-12-08 by phatnguyen975)
