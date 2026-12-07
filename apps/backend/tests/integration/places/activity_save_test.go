@@ -251,6 +251,67 @@ func TestSaveRacingASuspensionIsDenied(t *testing.T) {
 	}
 }
 
+// TestSavesRacingRemovalsNeverFail covers T01.8-AC-01: saves and removals of
+// one place by one member that overlap all succeed, including a repeated save
+// whose entry is removed while it is being answered.
+func TestSavesRacingRemovalsNeverFail(t *testing.T) {
+	s := newActivityServer(t)
+	authorization := s.bearer(activityMember)
+	request := func(method string) int {
+		return s.sendRequest(newRequest(method, "/saved-places/p002", authorization)).Code
+	}
+
+	const savers, savesEach, removers = 8, 300, 4
+	var mu sync.Mutex
+	saveCodes, removeCodes := map[int]int{}, map[int]int{}
+	record := func(codes map[int]int, code int) {
+		mu.Lock()
+		defer mu.Unlock()
+		codes[code]++
+	}
+	stop := make(chan struct{})
+	var saving, removing sync.WaitGroup
+	for range removers {
+		removing.Add(1)
+		go func() {
+			defer removing.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					record(removeCodes, request(http.MethodDelete))
+				}
+			}
+		}()
+	}
+	for range savers {
+		saving.Add(1)
+		go func() {
+			defer saving.Done()
+			for range savesEach {
+				record(saveCodes, request(http.MethodPut))
+			}
+		}()
+	}
+	saving.Wait()
+	close(stop)
+	removing.Wait()
+
+	if got := saveCodes[http.StatusOK] + saveCodes[http.StatusCreated]; got != savers*savesEach {
+		t.Errorf("save statuses = %v; want %d responses of 200 or 201 only", saveCodes, savers*savesEach)
+	}
+	if saveCodes[http.StatusOK] == 0 {
+		t.Errorf("save statuses = %v; no save was a repeat, so nothing raced a removal", saveCodes)
+	}
+	if len(removeCodes) != 1 || removeCodes[http.StatusNoContent] == 0 {
+		t.Errorf("removal statuses = %v; want 204 only", removeCodes)
+	}
+	if got := s.savedRows(activityMember); got > 1 {
+		t.Errorf("rows for the member = %d; want at most 1", got)
+	}
+}
+
 // TestSaveShowsTheFirstApprovedImage covers the primaryImage of T01.2-AC-01.
 func TestSaveShowsTheFirstApprovedImage(t *testing.T) {
 	s := newActivityServer(t)

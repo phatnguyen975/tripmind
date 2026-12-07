@@ -33,7 +33,9 @@ func (a PlaceActivity) ActiveRelease(ctx context.Context) (places.Release, error
 //
 // When the insert returns no row the place was already saved, possibly by a
 // concurrent request that committed first. The original saved time is then
-// read in a separate statement, which sees that winner.
+// read in a separate statement, which sees that winner. When a removal has
+// committed in between, that statement finds nothing and the save returns
+// places.ErrSaveRaced for the caller to try again.
 func (a PlaceActivity) SaveInActiveRelease(ctx context.Context, accountID, placeID string, savedAt time.Time) (places.SavedRecord, bool, error) {
 	var account pgtype.UUID
 	if err := account.Scan(accountID); err != nil {
@@ -69,7 +71,11 @@ func (a PlaceActivity) SaveInActiveRelease(ctx context.Context, accountID, place
 		case err == nil:
 			created = true
 		case errors.Is(err, pgx.ErrNoRows):
-			if stored, err = queries.FindSavedAt(ctx, placesql.FindSavedAtParams{AccountID: account, PlaceID: placeID}); err != nil {
+			stored, err = queries.FindSavedAt(ctx, placesql.FindSavedAtParams{AccountID: account, PlaceID: placeID})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return places.ErrSaveRaced
+			}
+			if err != nil {
 				return fmt.Errorf("read the saved time of a repeated save: %w", err)
 			}
 		default:

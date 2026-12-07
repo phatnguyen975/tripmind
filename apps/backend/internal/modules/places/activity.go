@@ -89,9 +89,19 @@ type SaveStore interface {
 	// (ErrUnavailable) and that the release contains the place
 	// (ErrPlaceNotFound). created is false when the place was already saved;
 	// the record then holds the original saved time. The record is filled
-	// from the active release, with Available true.
+	// from the active release, with Available true. It returns ErrSaveRaced,
+	// having written nothing, when the entry it found already saved was removed
+	// before its saved time could be read.
 	SaveInActiveRelease(ctx context.Context, accountID, placeID string, savedAt time.Time) (record SavedRecord, created bool, err error)
 }
+
+// ErrSaveRaced reports that a save found the place already saved and a
+// concurrent removal deleted that entry before its saved time could be read.
+var ErrSaveRaced = errors.New("saved entry removed while the save was reading it")
+
+// maxSaveAttempts bounds how often one save is tried while it keeps losing
+// that race.
+const maxSaveAttempts = 20
 
 // SaveResult is the outcome of a save.
 type SaveResult struct {
@@ -108,7 +118,9 @@ type PlaceSaver struct {
 
 // Save adds the place to the actor's want-to-go list. Repeating it changes
 // nothing and returns the original entry. The checks run in the contract's
-// order: access, an active release, then the place in that release.
+// order: access, an active release, then the place in that release. A repeat
+// that loses its entry to a concurrent removal is tried again, up to
+// maxSaveAttempts times; every attempt repeats the checks.
 func (s PlaceSaver) Save(ctx context.Context, actor Actor, placeID string) (SaveResult, error) {
 	if !EligibleMember(actor) {
 		return SaveResult{}, ErrAccessDenied
@@ -129,7 +141,16 @@ func (s PlaceSaver) Save(ctx context.Context, actor Actor, placeID string) (Save
 		now = s.Now
 	}
 	// PostgreSQL keeps microseconds; offer the store exactly what it keeps.
-	record, created, err := s.Store.SaveInActiveRelease(ctx, actor.AccountID, placeID, now().UTC().Truncate(time.Microsecond))
+	savedAt := now().UTC().Truncate(time.Microsecond)
+	var record SavedRecord
+	var created bool
+	var err error
+	for range maxSaveAttempts {
+		record, created, err = s.Store.SaveInActiveRelease(ctx, actor.AccountID, placeID, savedAt)
+		if !errors.Is(err, ErrSaveRaced) {
+			break
+		}
+	}
 	if err != nil {
 		if errors.Is(err, ErrAccessDenied) || errors.Is(err, ErrUnavailable) || errors.Is(err, ErrPlaceNotFound) {
 			return SaveResult{}, err

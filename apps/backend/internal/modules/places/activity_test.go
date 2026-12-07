@@ -16,6 +16,7 @@ type fakeSaveStore struct {
 	record     SavedRecord
 	created    bool
 	saveErr    error
+	saveErrs   []error // outcomes of the first calls, before saveErr applies
 }
 
 func (f *fakeSaveStore) ActiveRelease(context.Context) (Release, error) {
@@ -25,6 +26,9 @@ func (f *fakeSaveStore) ActiveRelease(context.Context) (Release, error) {
 func (f *fakeSaveStore) SaveInActiveRelease(_ context.Context, accountID, placeID string, at time.Time) (SavedRecord, bool, error) {
 	f.savedAt = at
 	f.saved = append(f.saved, accountID+"/"+placeID)
+	if call := len(f.saved); call <= len(f.saveErrs) {
+		return SavedRecord{}, false, f.saveErrs[call-1]
+	}
 	return f.record, f.created, f.saveErr
 }
 
@@ -127,6 +131,38 @@ func TestSaveDoesNotMaskStoreErrors(t *testing.T) {
 	store := &fakeSaveStore{release: Release{ID: "r", Version: "v"}, saveErr: boom}
 	if _, err := (PlaceSaver{Store: store}).Save(context.Background(), member, "p001"); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want the store error", err)
+	}
+}
+
+func TestSaveTriesAgainAfterLosingTheRaceWithARemoval(t *testing.T) {
+	store := &fakeSaveStore{saveErrs: []error{ErrSaveRaced, ErrSaveRaced}, record: SavedRecord{ID: "p001"}, created: true}
+	result, err := PlaceSaver{Store: store}.Save(context.Background(), member, "p001")
+	if err != nil || !result.Created || result.Place.ID != "p001" {
+		t.Fatalf("result = %+v, err %v; want the entry of the third attempt", result, err)
+	}
+	if len(store.saved) != 3 {
+		t.Fatalf("store attempts = %d, want 3", len(store.saved))
+	}
+}
+
+func TestSaveStopsTryingAtTheAttemptLimit(t *testing.T) {
+	store := &fakeSaveStore{saveErr: ErrSaveRaced}
+	_, err := PlaceSaver{Store: store}.Save(context.Background(), member, "p001")
+	if !errors.Is(err, ErrSaveRaced) {
+		t.Fatalf("err = %v, want an internal error that wraps ErrSaveRaced", err)
+	}
+	if len(store.saved) != maxSaveAttempts || maxSaveAttempts < 2 {
+		t.Fatalf("store attempts = %d with a limit of %d, want exactly the limit and more than one", len(store.saved), maxSaveAttempts)
+	}
+}
+
+func TestSaveReturnsARefusalMetOnALaterAttempt(t *testing.T) {
+	for _, refusal := range []error{ErrAccessDenied, ErrUnavailable, ErrPlaceNotFound} {
+		store := &fakeSaveStore{saveErrs: []error{ErrSaveRaced}, saveErr: refusal}
+		_, err := PlaceSaver{Store: store}.Save(context.Background(), member, "p001")
+		if !errors.Is(err, refusal) || len(store.saved) != 2 {
+			t.Errorf("err = %v after %d attempts, want %v after 2", err, len(store.saved), refusal)
+		}
 	}
 }
 
