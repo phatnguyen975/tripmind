@@ -41,38 +41,46 @@ For the **touch** pass, every control above must be reachable and operable witho
 
 ### Keyboard, Screen-Reader, Touch and Clipboard Result Table
 
-Record one row per journey, mode and language. Name the screen reader and browser (for example "NVDA 2026.4 with Chromium" or "VoiceOver on iOS 20 Safari") and the touch device.
+**Run record (2026-12-07):**
 
-| Journey                    | Target              | Mode or Assistive Technology | Language   | Outcome | Notes |
-| -------------------------- | ------------------- | ---------------------------- | ---------- | ------- | ----- |
-| Create a group             | `/groups`           | Keyboard only                | Vietnamese | Pending |       |
-| Create a group             | `/groups`           | Keyboard only                | English    | Pending |       |
-| Create a group             | `/groups`           | Screen reader                | Vietnamese | Pending |       |
-| Create a group             | `/groups`           | Screen reader                | English    | Pending |       |
-| Create a group             | `/groups`           | Touch device                 | Vietnamese | Pending |       |
-| Issue and copy the link    | `/groups/{groupId}` | Keyboard only                | Vietnamese | Pending |       |
-| Issue and copy the link    | `/groups/{groupId}` | Keyboard only                | English    | Pending |       |
-| Issue and copy the link    | `/groups/{groupId}` | Screen reader                | Vietnamese | Pending |       |
-| Issue and copy the link    | `/groups/{groupId}` | Screen reader                | English    | Pending |       |
-| Issue and copy the link    | `/groups/{groupId}` | Touch device                 | Vietnamese | Pending |       |
-| Real clipboard paste       | Copied link         | Desktop system clipboard     | Vietnamese | Pending |       |
-| Real clipboard paste       | Copied link         | Touch device clipboard       | English    | Pending |       |
-| Join from the copied link  | `/join`, `/signin`  | Keyboard only                | Vietnamese | Pending |       |
-| Join from the copied link  | `/join`, `/signin`  | Keyboard only                | English    | Pending |       |
-| Join from the copied link  | `/join`, `/signin`  | Screen reader                | Vietnamese | Pending |       |
-| Join from the copied link  | `/join`, `/signin`  | Screen reader                | English    | Pending |       |
-| Join from the copied link  | `/join`, `/signin`  | Touch device                 | English    | Pending |       |
-| Set and change the budget  | `/groups/{groupId}` | Keyboard only                | Vietnamese | Pending |       |
-| Set and change the budget  | `/groups/{groupId}` | Screen reader                | English    | Pending |       |
-| Set and change the budget  | `/groups/{groupId}` | Touch device                 | Vietnamese | Pending |       |
-| Set, change and remove cap | `/groups/{groupId}` | Keyboard only                | English    | Pending |       |
-| Set, change and remove cap | `/groups/{groupId}` | Screen reader                | Vietnamese | Pending |       |
-| Set, change and remove cap | `/groups/{groupId}` | Touch device                 | English    | Pending |       |
-| Read the trip card         | `/groups/{groupId}` | Screen reader                | Vietnamese | Pending |       |
-| Read the trip card         | `/groups/{groupId}` | Screen reader                | English    | Pending |       |
-| Revoke the link            | `/groups/{groupId}` | Keyboard only                | Vietnamese | Pending |       |
-| Revoke the link            | `/groups/{groupId}` | Screen reader                | English    | Pending |       |
-| Revoke the link            | `/groups/{groupId}` | Touch device                 | Vietnamese | Pending |       |
+- **Candidate:** branch `feat/FEAT-003-T09-real-boundary-verification` at `7ac5c30`, served by the local journey harness (real Go API, disposable PostgreSQL 18) and Vite.
+- **Browser:** headed Chromium 159.0.8154.6 driven by Playwright 1.65.1 on macOS 26.6.2.
+- **Keyboard only:** controls were reached with `Tab` and activated with `Enter` or `Escape` only, recording the number of `Tab` presses and a visible focus ring at every step. Reviewed by `tiennt220805`.
+- **Screen reader:** VoiceOver on macOS 26.6.2 with the same Chromium, driven by keyboard at about three seconds per step. `tiennt220805` listened to both languages and confirmed every announcement, and read the Spending limits and Group trip cards with the VoiceOver cursor.
+- **Touch device:** Chromium emulation of iPhone 13 with `tap()`, not a physical device. Accepted by the verifier as an override on #240.
+- **Real clipboard:** after **Copy link**, the macOS system clipboard (`pbpaste`) matched the dialog link in all six runs, and the pasted link opened `/join` for Minh. The link is never recorded.
+- **Evidence:** 148 steps with screenshots (invitation link masked), focus, live-region text and overflow checks were reviewed by `tiennt220805`. No step failed and no page scrolled sideways.
+
+| Journey                    | Target              | Mode or Assistive Technology                   | Language   | Outcome | Notes                                 |
+| -------------------------- | ------------------- | ---------------------------------------------- | ---------- | ------- | ------------------------------------- |
+| Create a group             | `/groups`           | Keyboard only                                  | Vietnamese | Pass    | Verified 2026-12-07 by tiennt220805   |
+| Create a group             | `/groups`           | Keyboard only                                  | English    | Pass    | Verified 2026-12-07 by tiennt220805   |
+| Create a group             | `/groups`           | VoiceOver, macOS 26.6.2, Chromium 159          | Vietnamese | Pass    | Listened 2026-12-07 by tiennt220805   |
+| Create a group             | `/groups`           | VoiceOver, macOS 26.6.2, Chromium 159          | English    | Pass    | Listened 2026-12-07 by tiennt220805   |
+| Create a group             | `/groups`           | Emulated iPhone 13 (override)                  | Vietnamese | Pass    | Verified 2026-12-07 by tiennt220805   |
+| Issue and copy the link    | `/groups/{groupId}` | Keyboard only                                  | Vietnamese | Pass    | Preselected expiry "7 ngày"           |
+| Issue and copy the link    | `/groups/{groupId}` | Keyboard only                                  | English    | Pass    | Verified 2026-12-07 by tiennt220805   |
+| Issue and copy the link    | `/groups/{groupId}` | VoiceOver, macOS 26.6.2, Chromium 159          | Vietnamese | Pass    | Listened 2026-12-07 by tiennt220805   |
+| Issue and copy the link    | `/groups/{groupId}` | VoiceOver, macOS 26.6.2, Chromium 159          | English    | Pass    | Listened 2026-12-07 by tiennt220805   |
+| Issue and copy the link    | `/groups/{groupId}` | Emulated iPhone 13 (override)                  | Vietnamese | Pass    | Verified 2026-12-07 by tiennt220805   |
+| Real clipboard paste       | Copied link         | macOS system clipboard (`pbpaste`)             | Vietnamese | Pass    | Matched; opened `/join` for Minh      |
+| Real clipboard paste       | Copied link         | macOS system clipboard from emulated iPhone 13 | English    | Pass    | Matched; no physical phone clipboard  |
+| Join from the copied link  | `/join`, `/signin`  | Keyboard only                                  | Vietnamese | Pass    | No fragment after load                |
+| Join from the copied link  | `/join`, `/signin`  | Keyboard only                                  | English    | Pass    | Verified 2026-12-07 by tiennt220805   |
+| Join from the copied link  | `/join`, `/signin`  | VoiceOver, macOS 26.6.2, Chromium 159          | Vietnamese | Pass    | Listened 2026-12-07 by tiennt220805   |
+| Join from the copied link  | `/join`, `/signin`  | VoiceOver, macOS 26.6.2, Chromium 159          | English    | Pass    | Listened 2026-12-07 by tiennt220805   |
+| Join from the copied link  | `/join`, `/signin`  | Emulated iPhone 13 (override)                  | English    | Pass    | Verified 2026-12-07 by tiennt220805   |
+| Set and change the budget  | `/groups/{groupId}` | Keyboard only                                  | Vietnamese | Pass    | Verified 2026-12-07 by tiennt220805   |
+| Set and change the budget  | `/groups/{groupId}` | VoiceOver, macOS 26.6.2, Chromium 159          | English    | Pass    | Also passed in Vietnamese             |
+| Set and change the budget  | `/groups/{groupId}` | Emulated iPhone 13 (override)                  | Vietnamese | Pass    | Verified 2026-12-07 by tiennt220805   |
+| Set, change and remove cap | `/groups/{groupId}` | Keyboard only                                  | English    | Pass    | Also passed in Vietnamese             |
+| Set, change and remove cap | `/groups/{groupId}` | VoiceOver, macOS 26.6.2, Chromium 159          | Vietnamese | Pass    | Also passed in English                |
+| Set, change and remove cap | `/groups/{groupId}` | Emulated iPhone 13 (override)                  | English    | Pass    | Verified 2026-12-07 by tiennt220805   |
+| Read the trip card         | `/groups/{groupId}` | VoiceOver cursor, macOS 26.6.2, Chromium 159   | Vietnamese | Pass    | Read by tiennt220805                  |
+| Read the trip card         | `/groups/{groupId}` | VoiceOver cursor, macOS 26.6.2, Chromium 159   | English    | Pass    | Read by tiennt220805                  |
+| Revoke the link            | `/groups/{groupId}` | Keyboard only                                  | Vietnamese | Pass    | Opens on Cancel; Escape returns focus |
+| Revoke the link            | `/groups/{groupId}` | VoiceOver, macOS 26.6.2, Chromium 159          | English    | Pass    | Also passed in Vietnamese             |
+| Revoke the link            | `/groups/{groupId}` | Emulated iPhone 13 (override)                  | Vietnamese | Pass    | Verified 2026-12-07 by tiennt220805   |
 
 **Confirmation to post on issue #174 for FEAT-003-T09.8:** Post a comment on `#174` stating that the keyboard, screen-reader, touch and real-clipboard checks passed for all seven journeys in Vietnamese and English. Name each screen reader, browser and touch device. Link the commit that records the completed table, and record no token, link or credential.
 
