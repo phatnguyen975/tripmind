@@ -1,0 +1,81 @@
+-- name: LockActivityMember :one
+-- Locks the account row against a concurrent suspension until the transaction
+-- ends, and finds nothing unless the account is an active member. A save takes
+-- this lock before any activity row, on every attempt. Removal does not take
+-- it: DeleteSavedPlace runs on its own and only deletes the account's entry.
+SELECT id
+FROM accounts
+WHERE id = sqlc.arg(account_id) AND role = 'member' AND status = 'active'
+FOR SHARE;
+
+-- name: FindReleaseSavedPlaceFacts :one
+-- Display facts of one place of one release with its first approved image.
+-- Both keys come from the caller: the release it resolved and the place.
+SELECT cp.place_id AS id, cp.name_vi, cp.name AS name_en,
+    cp.category AS type_code, cp.category_vi AS type_label_vi, cp.district,
+    img.object_key AS image_object_key, img.author AS image_author, img.license AS image_license,
+    img.license_url AS image_license_url, img.source_page_url AS image_source_page_url
+FROM checked_places cp
+LEFT JOIN place_images img
+    ON img.release_id = cp.release_id AND img.place_id = cp.place_id
+    AND img.position = (
+        SELECT min(first.position) FROM place_images first
+        WHERE first.release_id = cp.release_id AND first.place_id = cp.place_id)
+WHERE cp.release_id = sqlc.arg(release_id) AND cp.place_id = sqlc.arg(place_id)::text;
+
+-- name: InsertSavedPlace :one
+-- Adds the place to the account's want-to-go list. It returns no row when the
+-- place is already saved, including when a concurrent request saved it first.
+INSERT INTO saved_places (account_id, place_id, saved_at)
+VALUES (sqlc.arg(account_id), sqlc.arg(place_id)::text, sqlc.arg(saved_at))
+ON CONFLICT (account_id, place_id) DO NOTHING
+RETURNING saved_at;
+
+-- name: FindSavedAt :one
+-- Reads the original saved time in a statement of its own, so a concurrent
+-- winner that committed after the insert began is visible.
+SELECT saved_at
+FROM saved_places
+WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text;
+
+-- name: DeleteSavedPlace :exec
+-- Removes the account's entry for the place. A missing row is not an error.
+-- It reads no release, so removal works for a retired place and while no
+-- release is active.
+DELETE FROM saved_places
+WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text;
+
+-- name: ListSavedPlaces :many
+-- One page of the account's want-to-go list, most recently saved first and
+-- then by place identifier, after an optional keyset position. Each entry
+-- takes its facts from the active release when that holds the place and
+-- otherwise from the most recently published release that does, so a retired
+-- place keeps its latest facts. It reads no active release: with none active,
+-- every entry is unavailable. The account comes from the caller.
+SELECT sp.place_id AS id, sp.saved_at,
+    facts.name_vi, facts.name_en, facts.type_code, facts.type_label_vi, facts.district,
+    facts.is_active AS available,
+    img.object_key AS image_object_key, img.author AS image_author, img.license AS image_license,
+    img.license_url AS image_license_url, img.source_page_url AS image_source_page_url
+FROM saved_places sp
+CROSS JOIN LATERAL (
+    SELECT cp.release_id, cp.name_vi, cp.name AS name_en, cp.category AS type_code,
+        cp.category_vi AS type_label_vi, cp.district, r.is_active
+    FROM checked_places cp
+    JOIN checked_releases r ON r.id = cp.release_id
+    WHERE cp.place_id = sp.place_id
+    ORDER BY r.is_active DESC, r.published_at DESC, r.id
+    LIMIT 1
+) facts
+LEFT JOIN place_images img
+    ON img.release_id = facts.release_id AND img.place_id = sp.place_id
+    AND img.position = (
+        SELECT min(first.position) FROM place_images first
+        WHERE first.release_id = facts.release_id AND first.place_id = sp.place_id)
+WHERE sp.account_id = sqlc.arg(account_id)
+    AND (
+        sqlc.narg(after_saved_at)::timestamptz IS NULL
+        OR sp.saved_at < sqlc.narg(after_saved_at)::timestamptz
+        OR (sp.saved_at = sqlc.narg(after_saved_at)::timestamptz AND sp.place_id > sqlc.narg(after_place_id)::text))
+ORDER BY sp.saved_at DESC, sp.place_id
+LIMIT sqlc.arg(row_limit);

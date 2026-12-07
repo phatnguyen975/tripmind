@@ -34,8 +34,8 @@ func accountSettingsValues() map[string]string {
 func TestPrepareRouteGroupsRegistersGroupsWithAccounts(t *testing.T) {
 	const origin = "https://tripmind.example.test"
 	groups, err := prepareRouteGroups(settings(accountSettingsValues()), origin)
-	if err != nil || len(groups) != 2 {
-		t.Fatalf("prepareRouteGroups() with account settings = (%d registrations, %v), want accounts and groups", len(groups), err)
+	if err != nil || len(groups) != 3 {
+		t.Fatalf("prepareRouteGroups() with account settings = (%d registrations, %v), want accounts, groups and place activity", len(groups), err)
 	}
 	groups, err = prepareRouteGroups(settings(map[string]string{}), origin)
 	if err != nil || len(groups) != 0 {
@@ -92,8 +92,8 @@ func TestPrepareRouteGroupsValidatesInvitationLimits(t *testing.T) {
 	}
 	values := accountSettingsValues()
 	values[join] = "5"
-	if registrations, err := prepareRouteGroups(settings(values), origin); err != nil || len(registrations) != 2 {
-		t.Fatalf("valid limits: (%d registrations, %v), want accounts and groups", len(registrations), err)
+	if registrations, err := prepareRouteGroups(settings(values), origin); err != nil || len(registrations) != 3 {
+		t.Fatalf("valid limits: (%d registrations, %v), want accounts, groups and place activity", len(registrations), err)
 	}
 }
 
@@ -119,8 +119,8 @@ func TestGroupServicesAlwaysLimitInvitationAttempts(t *testing.T) {
 func TestGroupRegistrationStartsTheAttemptCleanup(t *testing.T) {
 	const origin = "https://tripmind.example.test"
 	registrations, err := prepareRouteGroups(settings(accountSettingsValues()), origin)
-	if err != nil || len(registrations) != 2 {
-		t.Fatalf("prepareRouteGroups() = (%d registrations, %v), want accounts and groups", len(registrations), err)
+	if err != nil || len(registrations) != 3 {
+		t.Fatalf("prepareRouteGroups() = (%d registrations, %v), want accounts, groups and place activity", len(registrations), err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -141,5 +141,28 @@ func TestGroupRegistrationStartsTheAttemptCleanup(t *testing.T) {
 
 	if none, err := prepareRouteGroups(settings(map[string]string{}), origin); err != nil || len(none) != 0 {
 		t.Fatalf("health-only configuration: (%d registrations, %v), want none, so no worker", len(none), err)
+	}
+}
+
+func TestRegisterPlaceActivityExposesTheSaveRoute(t *testing.T) {
+	router := httpapi.NewRouter("")
+	registerPlaceActivity(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, placeSettings{}, false)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPut, "/saved-places/p001", nil))
+	if response.Code != http.StatusUnauthorized || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("signed-out PUT /saved-places/p001 = %d, Cache-Control %q; want 401 from the registered route", response.Code, response.Header().Get("Cache-Control"))
+	}
+}
+
+func TestNewHandlerWithoutDatabaseLeavesPlaceActivityAbsent(t *testing.T) {
+	handler, closeHandler, err := NewHandler(context.Background(), settings(accountSettingsValues()), "https://tripmind.example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeHandler()
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPut, "/saved-places/p001", nil))
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("PUT /saved-places/p001 without a database = %d, want 404", response.Code)
 	}
 }

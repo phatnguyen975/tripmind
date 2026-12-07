@@ -32,12 +32,12 @@ var groupTables = []string{
 func TestGroupSchemaMigrates(t *testing.T) {
 	t.Run("empty database", func(t *testing.T) {
 		ctx, db, migrations, _ := integrationtest.Postgres(t)
-		if _, err := migrations.Up(ctx); err != nil {
+		if _, err := migrations.UpTo(ctx, 7); err != nil {
 			t.Fatal(err)
 		}
 		version, err := migrations.GetDBVersion(ctx)
 		if err != nil || version != 7 {
-			t.Fatalf("version after Up = %d, err = %v; want 7", version, err)
+			t.Fatalf("version after UpTo(7) = %d, err = %v; want 7", version, err)
 		}
 		for _, table := range groupTables {
 			if !tableExists(t, ctx, db, table) {
@@ -61,7 +61,7 @@ func TestGroupSchemaMigrates(t *testing.T) {
 				t.Fatalf("table %s exists before the group migration", table)
 			}
 		}
-		if _, err := migrations.Up(ctx); err != nil {
+		if _, err := migrations.UpTo(ctx, 7); err != nil {
 			t.Fatal(err)
 		}
 		var preserved int
@@ -79,7 +79,7 @@ func TestGroupSchemaMigrates(t *testing.T) {
 
 	t.Run("guarded Down", func(t *testing.T) {
 		ctx, db, migrations, _ := integrationtest.Postgres(t)
-		if _, err := migrations.Up(ctx); err != nil {
+		if _, err := migrations.UpTo(ctx, 7); err != nil {
 			t.Fatal(err)
 		}
 		seedAccount(t, ctx, db, memberA, "a@example.test", "active")

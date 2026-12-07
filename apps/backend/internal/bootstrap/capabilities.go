@@ -25,6 +25,10 @@ func validateWithoutDatabase(get config.Settings) error {
 func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistration, error) {
 	var groups []routeRegistration
 
+	places, placesEnabled, err := loadPlaceSettings(get)
+	if err != nil {
+		return nil, err
+	}
 	accounts, accountsEnabled, err := loadAccountSettings(get, webOrigin)
 	if err != nil {
 		return nil, err
@@ -40,12 +44,14 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 		groups = append(groups, func(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
 			return registerGroups(ctx, router, pool, accounts, groupAttempts)
 		})
+		// Place Activity needs the same session and account records. Its image
+		// URLs come from the place media setting when that is configured.
+		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
+			registerPlaceActivity(router, pool, accounts, places, placesEnabled)
+			return nil // place activity owns no background work to stop
+		})
 	}
 
-	places, placesEnabled, err := loadPlaceSettings(get)
-	if err != nil {
-		return nil, err
-	}
 	if placesEnabled {
 		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
 			registerPlaces(router, pool, places)
