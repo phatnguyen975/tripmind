@@ -231,8 +231,9 @@ FOR SHARE
 `
 
 // Locks the account row against a concurrent suspension until the transaction
-// ends, and finds nothing unless the account is an active member. Activity
-// writes take this lock before any activity row.
+// ends, and finds nothing unless the account is an active member. A save takes
+// this lock before any activity row, on every attempt. Removal does not take
+// it: DeleteSavedPlace runs on its own and only deletes the account's entry.
 func (q *Queries) LockActivityMember(ctx context.Context, accountID pgtype.UUID) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, lockActivityMember, accountID)
 	var id pgtype.UUID
