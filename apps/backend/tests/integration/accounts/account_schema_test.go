@@ -19,6 +19,9 @@ func TestAccountSchema(t *testing.T) {
 	}
 	verifyAccountConstraints(t, ctx, db)
 	if _, err := migrations.Down(ctx); err != nil {
+		t.Fatalf("remove empty place activity schema: %v", err)
+	}
+	if _, err := migrations.Down(ctx); err != nil {
 		t.Fatalf("remove empty travel group schema: %v", err)
 	}
 	if _, err := migrations.Down(ctx); err != nil {
@@ -66,6 +69,9 @@ func TestPasswordRecoverySchema(t *testing.T) {
 	}
 	assertAccountSQLState(t, db, "UPDATE member_password_recovery_challenges SET account_id = gen_random_uuid()", "23503")
 	if _, err := migrations.Down(ctx); err != nil {
+		t.Fatalf("remove empty place activity schema: %v", err)
+	}
+	if _, err := migrations.Down(ctx); err != nil {
 		t.Fatalf("remove empty travel group schema: %v", err)
 	}
 	if _, err := migrations.Down(ctx); err != nil {
@@ -103,6 +109,9 @@ func TestPendingRegistrationSchema(t *testing.T) {
 	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET email = 'Pending@example.test'", "23514")
 	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET code_digest = 'short'::bytea", "23514")
 	assertAccountSQLState(t, db, "UPDATE member_activation_challenges SET account_id = gen_random_uuid()", "23503")
+	if _, err := migrations.Down(ctx); err != nil {
+		t.Fatalf("remove empty place activity schema: %v", err)
+	}
 	if _, err := migrations.Down(ctx); err != nil {
 		t.Fatalf("remove empty travel group schema: %v", err)
 	}
