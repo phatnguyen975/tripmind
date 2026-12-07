@@ -30,7 +30,7 @@ properties:
   message:
     type: string
     minLength: 1
-    description: Safe, displayable explanation. For `participantCapExceeded` it never contains an amount or names the member who holds the cap.
+    description: Safe, displayable explanation in the language that `Accept-Language` selects. For `participantCapExceeded` it never contains an amount or names the member who holds the cap.
     examples:
       - Leave at least 8 minutes to ride from War Remnants Museum to Museum of Vietnamese History.
   date:

@@ -5,6 +5,7 @@ parameters:
     description: Planning session identifier.
     schema:
       $ref: ../../components/schemas/planning/session-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
 get:
   operationId: evaluatePlanningDraft
   tags:

@@ -5,6 +5,7 @@ parameters:
     description: Saved schedule identifier from the Save response or the schedule list.
     schema:
       $ref: ../../components/schemas/planning/schedule-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
 get:
   operationId: getSchedule
   tags:
