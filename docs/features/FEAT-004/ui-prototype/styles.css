@@ -745,3 +745,21 @@ button:has(> svg),
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The start form is one centered column, so wide screens don't leave it
+   pinned to one side. */
+.form-page {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+.form-page .form-stack {
+  max-width: none;
+}
+/* Fields in a row line up at the top even when one has a hint below it;
+   a checkbox in the row stays level with the inputs. */
+.window-row {
+  align-items: start;
+}
+.window-row > .choice {
+  align-self: end;
+}

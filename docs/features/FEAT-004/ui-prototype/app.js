@@ -540,7 +540,7 @@ async function newPlanPage(params) {
   const scope =
     preset && groups.some((g) => g.groupId === preset) ? "group" : "individual";
   const start = addDays(localDate(service.state.clock), 4);
-  main.innerHTML = `<a class="back" href="#/plans">${BACK}${t("backToPlans")}</a>
+  main.innerHTML = `<div class="form-page"><a class="back" href="#/plans">${BACK}${t("backToPlans")}</a>
     <div class="page-head"><h1>${t("newTitle")}</h1><p class="intro">${t("newIntro")}</p></div>
     <div id="form-feedback"></div>
     <form class="panel form-stack" id="new-plan" novalidate>
@@ -572,7 +572,7 @@ async function newPlanPage(params) {
         <p class="hint" id="budget-hint">${t("budgetHint")}</p>
         <p class="field-error" id="budget-error"></p></div>
       <div class="actions"><button class="primary" type="submit">${t("startPlan")}</button></div>
-    </form>`;
+    </form></div>`;
   focusHeading();
   const form = main.querySelector("#new-plan");
   wireWindowEditor(form, "new");
