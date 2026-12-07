@@ -53,4 +53,4 @@ The CI-equivalent live-contract harness also starts disposable PostgreSQL 18, ap
 go -C ../../apps/backend test -tags integration,livecontract -count=1 -v ./tests/integration/... -run '^TestLiveContracts$'
 ```
 
-The harness provides controlled email/OTP capture where a scenario needs it. Append `-args -postman` to the Go command to run the password-session Postman scenario against the same isolated backend. Never use shared or production services for mutating scenarios.
+The harness provides controlled email/OTP capture where a scenario needs it. Append `-args -postman` to the Go command to run the Postman scenarios against the same isolated backends: the password-session scenario and the Travel Groups scenario, which signs in synthetic members and suspends one through a test-only control server. Without the flag the Travel Groups test is skipped. Never use shared or production services for mutating scenarios.

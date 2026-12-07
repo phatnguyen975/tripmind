@@ -40,6 +40,7 @@ func registerAccountControlRoutes(
 	mux.HandleFunc("POST /accounts/seed-backdated-failures", c.handleSeedBackdatedFailures)
 	mux.HandleFunc("POST /accounts/backdate-latest-challenge", c.handleBackdateLatestChallenge)
 	mux.HandleFunc("GET /accounts/db-check", c.handleDBCheck)
+	mux.HandleFunc("POST /accounts/status", c.handleSetStatus)
 	mux.HandleFunc("POST /admin/run-setup", c.handleRunAdminSetup)
 }
 
@@ -80,9 +81,14 @@ func (c *accountControl) handleSeedMember(w http.ResponseWriter, r *http.Request
 		http.Error(w, "email and displayName required", http.StatusBadRequest)
 		return
 	}
-	role := accounts.RoleMember
-	if req.Role == accounts.RoleAdmin {
-		role = accounts.RoleAdmin
+	role := req.Role
+	switch role {
+	case "":
+		role = accounts.RoleMember
+	case accounts.RoleMember, accounts.RoleBusiness, accounts.RoleAdmin:
+	default:
+		http.Error(w, "role must be member, business or admin", http.StatusBadRequest)
+		return
 	}
 	var passwordHash *string
 	if req.Password != "" {
@@ -192,6 +198,39 @@ func (c *accountControl) handleBackdateLatestChallenge(w http.ResponseWriter, r 
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"updated": true})
+}
+
+// handleSetStatus suspends or reactivates an activated account. Protected
+// requests read the current status, so the change applies to existing sessions.
+func (c *accountControl) handleSetStatus(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email  string `json:"email"`
+		Status string `json:"status"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	email := accounts.CanonicalEmail(req.Email)
+	if email == "" || (req.Status != accounts.StatusActive && req.Status != accounts.StatusSuspended) {
+		http.Error(w, "email and status active or suspended required", http.StatusBadRequest)
+		return
+	}
+	var accountID string
+	err := c.pool.QueryRow(r.Context(), `
+		UPDATE accounts SET status = $2
+		WHERE email = $1 AND status <> 'pending_activation'
+		RETURNING id::text
+	`, email, req.Status).Scan(&accountID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "no activated account with that email", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"accountId": accountID, "status": req.Status})
 }
 
 func (c *accountControl) handleDBCheck(w http.ResponseWriter, r *http.Request) {

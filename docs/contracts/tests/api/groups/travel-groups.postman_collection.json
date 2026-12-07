@@ -1,0 +1,1851 @@
+{
+  "info": {
+    "name": "TripMind Travel Groups API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every Travel Groups response, including problems, must not be stored.",
+          "if (pm.request.url.getPath().match(/^\\/(groups|group-invitations)(\\/|$)/)) {",
+          "  pm.test(\"carries Cache-Control: no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.equal(\"no-store\"));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Sign In as Linh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"linh@groups.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"linhToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh@groups.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"minhToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as An",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"an@groups.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"anToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Bao",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"bao@groups.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"baoToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"admin@groups.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"adminToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Create, List, View and Rename (AC-001)",
+      "item": [
+        {
+          "name": "Create a Group as Linh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"  Saigon Weekend  \"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const g = pm.response.json();",
+                  "pm.test(\"group details has exactly the documented fields\", () => pm.expect(Object.keys(g).sort()).to.eql([\"groupId\",\"isOrganizer\",\"limits\",\"memberCount\",\"members\",\"name\"]));",
+                  "pm.test(\"limits has exactly the documented fields\", () => pm.expect(Object.keys(g.limits).sort()).to.eql([\"effectiveCapVnd\",\"groupBudgetVnd\",\"myCapVnd\"]));",
+                  "pm.test(\"members have exactly the documented fields\", () => g.members.forEach((m) => pm.expect(Object.keys(m).sort()).to.eql([\"availableForTrips\", \"displayName\", \"isOrganizer\", \"memberId\"])));",
+                  "pm.test(\"trims the name and makes Linh the organizer and only member\", () => {",
+                  "  pm.expect(g.name).to.equal(\"Saigon Weekend\");",
+                  "  pm.expect(g.isOrganizer).to.equal(true);",
+                  "  pm.expect(g.memberCount).to.equal(1);",
+                  "  pm.expect(g.members).to.have.length(1);",
+                  "  pm.expect(g.members[0].displayName).to.equal(\"Linh\");",
+                  "});",
+                  "pm.test(\"has no budget and no cap\", () => pm.expect(g.limits).to.eql({ groupBudgetVnd: null, myCapVnd: null, effectiveCapVnd: null }));",
+                  "pm.test(\"points Location at the group\", () => pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/groups/\" + g.groupId));",
+                  "pm.collectionVariables.set(\"groupId\", g.groupId);",
+                  "pm.collectionVariables.set(\"linhMemberId\", g.members[0].memberId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the New Group Has No Live Link",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"has no live link\", () => pm.expect(pm.response.json()).to.eql({ live: false, expiresAt: null }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Linh's Groups",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test(\"group page has exactly the documented fields\", () => pm.expect(Object.keys(page).sort()).to.eql([\"items\",\"nextCursor\"]));",
+                  "pm.test(\"lists the new group\", () => pm.expect(page.items.map((i) => i.groupId)).to.include(pm.collectionVariables.get(\"groupId\")));",
+                  "pm.test(\"summaries have exactly the documented fields\", () => page.items.forEach((i) => pm.expect(Object.keys(i).sort()).to.eql([\"groupId\", \"isOrganizer\", \"memberCount\", \"name\"])));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "View the Group as Linh",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test(\"group details has exactly the documented fields\", () => pm.expect(Object.keys(g).sort()).to.eql([\"groupId\",\"isOrganizer\",\"limits\",\"memberCount\",\"members\",\"name\"]));",
+                  "pm.test(\"limits has exactly the documented fields\", () => pm.expect(Object.keys(g.limits).sort()).to.eql([\"effectiveCapVnd\",\"groupBudgetVnd\",\"myCapVnd\"]));",
+                  "pm.test(\"members have exactly the documented fields\", () => g.members.forEach((m) => pm.expect(Object.keys(m).sort()).to.eql([\"availableForTrips\", \"displayName\", \"isOrganizer\", \"memberId\"])));",
+                  "pm.test(\"returns the group\", () => pm.expect(g.name).to.equal(\"Saigon Weekend\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rename the Group as Linh",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Saigon Weekend Trip\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test(\"group details has exactly the documented fields\", () => pm.expect(Object.keys(g).sort()).to.eql([\"groupId\",\"isOrganizer\",\"limits\",\"memberCount\",\"members\",\"name\"]));",
+                  "pm.test(\"limits has exactly the documented fields\", () => pm.expect(Object.keys(g.limits).sort()).to.eql([\"effectiveCapVnd\",\"groupBudgetVnd\",\"myCapVnd\"]));",
+                  "pm.test(\"members have exactly the documented fields\", () => g.members.forEach((m) => pm.expect(Object.keys(m).sort()).to.eql([\"availableForTrips\", \"displayName\", \"isOrganizer\", \"memberId\"])));",
+                  "pm.test(\"renames the group\", () => pm.expect(g.name).to.equal(\"Saigon Weekend Trip\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Issue, Preview and Join (AC-006, AC-012, AC-013)",
+      "item": [
+        {
+          "name": "Issue a Link with the Default Expiry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const link = pm.response.json();",
+                  "pm.test(\"issued link has exactly the documented fields\", () => pm.expect(Object.keys(link).sort()).to.eql([\"expiresAt\",\"token\"]));",
+                  "pm.test(\"expires 7 days after issuance\", () => {",
+                  "  const days = (Date.parse(link.expiresAt) - Date.now()) / 86400000;",
+                  "  pm.expect(days).to.be.within(6.99, 7.01);",
+                  "});",
+                  "pm.collectionVariables.set(\"token\", link.token);",
+                  "pm.collectionVariables.set(\"expiresAt\", link.expiresAt);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the Live Link Status Without the Token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"reports the live link and its expiry\", () => pm.expect(pm.response.json()).to.eql({ live: true, expiresAt: pm.collectionVariables.get(\"expiresAt\") }));",
+                  "pm.test(\"never repeats the token\", () => pm.expect(pm.response.text()).not.to.include(pm.collectionVariables.get(\"token\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview the Invitation as Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/group-invitations/preview",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\":\"{{token}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"shows the group name and member count\", () => pm.expect(pm.response.json()).to.eql({ groupName: \"Saigon Weekend Trip\", memberCount: 1 }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview Leaves Minh Outside the Group",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"is an RFC 9457 group-not-found problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:group-not-found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join as Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/group-invitations/acceptance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\":\"{{token}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const g = pm.response.json();",
+                  "pm.test(\"group details has exactly the documented fields\", () => pm.expect(Object.keys(g).sort()).to.eql([\"groupId\",\"isOrganizer\",\"limits\",\"memberCount\",\"members\",\"name\"]));",
+                  "pm.test(\"limits has exactly the documented fields\", () => pm.expect(Object.keys(g.limits).sort()).to.eql([\"effectiveCapVnd\",\"groupBudgetVnd\",\"myCapVnd\"]));",
+                  "pm.test(\"members have exactly the documented fields\", () => g.members.forEach((m) => pm.expect(Object.keys(m).sort()).to.eql([\"availableForTrips\", \"displayName\", \"isOrganizer\", \"memberId\"])));",
+                  "pm.test(\"adds Minh with no personal cap\", () => {",
+                  "  pm.expect(g.memberCount).to.equal(2);",
+                  "  pm.expect(g.isOrganizer).to.equal(false);",
+                  "  pm.expect(g.limits.myCapVnd).to.equal(null);",
+                  "});",
+                  "pm.test(\"points Location at the group\", () => pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/groups/\" + pm.collectionVariables.get(\"groupId\")));",
+                  "pm.collectionVariables.set(\"minhMemberId\", g.members.find((m) => m.displayName === \"Minh\").memberId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join as An with the Same Link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/group-invitations/acceptance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\":\"{{token}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const g = pm.response.json();",
+                  "pm.test(\"group details has exactly the documented fields\", () => pm.expect(Object.keys(g).sort()).to.eql([\"groupId\",\"isOrganizer\",\"limits\",\"memberCount\",\"members\",\"name\"]));",
+                  "pm.test(\"limits has exactly the documented fields\", () => pm.expect(Object.keys(g.limits).sort()).to.eql([\"effectiveCapVnd\",\"groupBudgetVnd\",\"myCapVnd\"]));",
+                  "pm.test(\"members have exactly the documented fields\", () => g.members.forEach((m) => pm.expect(Object.keys(m).sort()).to.eql([\"availableForTrips\", \"displayName\", \"isOrganizer\", \"memberId\"])));",
+                  "pm.test(\"adds An\", () => pm.expect(g.memberCount).to.equal(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join Again as An Changes Nothing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/group-invitations/acceptance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\":\"{{token}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test(\"group details has exactly the documented fields\", () => pm.expect(Object.keys(g).sort()).to.eql([\"groupId\",\"isOrganizer\",\"limits\",\"memberCount\",\"members\",\"name\"]));",
+                  "pm.test(\"limits has exactly the documented fields\", () => pm.expect(Object.keys(g.limits).sort()).to.eql([\"effectiveCapVnd\",\"groupBudgetVnd\",\"myCapVnd\"]));",
+                  "pm.test(\"members have exactly the documented fields\", () => g.members.forEach((m) => pm.expect(Object.keys(m).sort()).to.eql([\"availableForTrips\", \"displayName\", \"isOrganizer\", \"memberId\"])));",
+                  "pm.test(\"keeps three members\", () => pm.expect(g.memberCount).to.equal(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Link Stays Live after Joins",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"is still live\", () => pm.expect(pm.response.json().live).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Budget and Caps (AC-019, AC-023, AC-025, AC-026)",
+      "item": [
+        {
+          "name": "Set the Budget to 4,000,000 VND",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"groupBudgetVnd\":4000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test(\"group details has exactly the documented fields\", () => pm.expect(Object.keys(g).sort()).to.eql([\"groupId\",\"isOrganizer\",\"limits\",\"memberCount\",\"members\",\"name\"]));",
+                  "pm.test(\"limits has exactly the documented fields\", () => pm.expect(Object.keys(g.limits).sort()).to.eql([\"effectiveCapVnd\",\"groupBudgetVnd\",\"myCapVnd\"]));",
+                  "pm.test(\"members have exactly the documented fields\", () => g.members.forEach((m) => pm.expect(Object.keys(m).sort()).to.eql([\"availableForTrips\", \"displayName\", \"isOrganizer\", \"memberId\"])));",
+                  "pm.test(\"sets the budget\", () => pm.expect(g.limits.groupBudgetVnd).to.equal(4000000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change the Budget to 3,500,000 VND",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"groupBudgetVnd\":3500000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Sees the Changed Budget",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test(\"group details has exactly the documented fields\", () => pm.expect(Object.keys(g).sort()).to.eql([\"groupId\",\"isOrganizer\",\"limits\",\"memberCount\",\"members\",\"name\"]));",
+                  "pm.test(\"limits has exactly the documented fields\", () => pm.expect(Object.keys(g.limits).sort()).to.eql([\"effectiveCapVnd\",\"groupBudgetVnd\",\"myCapVnd\"]));",
+                  "pm.test(\"members have exactly the documented fields\", () => g.members.forEach((m) => pm.expect(Object.keys(m).sort()).to.eql([\"availableForTrips\", \"displayName\", \"isOrganizer\", \"memberId\"])));",
+                  "pm.test(\"shows 3,500,000 VND\", () => pm.expect(g.limits.groupBudgetVnd).to.equal(3500000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set Minh's Cap to 900,000 VND",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/my-cap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"personalCapVnd\":900000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"cap response has exactly the documented fields\", () => pm.expect(Object.keys(body).sort()).to.eql([\"limits\"]));",
+                  "pm.test(\"shows Minh's own cap\", () => pm.expect(body.limits.myCapVnd).to.equal(900000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change Minh's Cap to 700,000 VND",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/my-cap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"personalCapVnd\":700000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"cap response has exactly the documented fields\", () => pm.expect(Object.keys(body).sort()).to.eql([\"limits\"]));",
+                  "pm.test(\"shows Minh's own cap\", () => pm.expect(body.limits.myCapVnd).to.equal(700000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Clear Minh's Cap",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/my-cap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"personalCapVnd\":null}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"cap response has exactly the documented fields\", () => pm.expect(Object.keys(body).sort()).to.eql([\"limits\"]));",
+                  "pm.test(\"shows Minh's own cap\", () => pm.expect(body.limits.myCapVnd).to.equal(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set Minh's Cap to 800,000 VND",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/my-cap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"personalCapVnd\":800000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set An's Cap to 600,000 VND",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/my-cap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"personalCapVnd\":600000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Sees Only Her Cap and an Unattributed Effective Cap",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const g = pm.response.json();",
+                  "pm.test(\"group details has exactly the documented fields\", () => pm.expect(Object.keys(g).sort()).to.eql([\"groupId\",\"isOrganizer\",\"limits\",\"memberCount\",\"members\",\"name\"]));",
+                  "pm.test(\"limits has exactly the documented fields\", () => pm.expect(Object.keys(g.limits).sort()).to.eql([\"effectiveCapVnd\",\"groupBudgetVnd\",\"myCapVnd\"]));",
+                  "pm.test(\"members have exactly the documented fields\", () => g.members.forEach((m) => pm.expect(Object.keys(m).sort()).to.eql([\"availableForTrips\", \"displayName\", \"isOrganizer\", \"memberId\"])));",
+                  "pm.test(\"shows no cap for Linh and an effective cap of 600,000 VND\", () => pm.expect(g.limits).to.eql({ groupBudgetVnd: 3500000, myCapVnd: null, effectiveCapVnd: 600000 }));",
+                  "pm.test(\"contains neither Minh's nor An's cap as theirs\", () => pm.expect(pm.response.text()).not.to.include(\"800000\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Organizer Cannot Name Minh in a Cap Change",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/my-cap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"personalCapVnd\":2000000,\"memberId\":\"{{minhMemberId}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"points at the member field\", () => pm.expect(pm.response.text()).to.include('\"pointer\":\"/memberId\"'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another Member Cannot Name Minh in a Cap Change",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/my-cap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"personalCapVnd\":2000000,\"accountId\":\"{{minhMemberId}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"points at the account field\", () => pm.expect(pm.response.text()).to.include('\"pointer\":\"/accountId\"'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Administrator Cannot Change a Cap",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/my-cap",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"personalCapVnd\":2000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"is an RFC 9457 access-denied problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:access-denied\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh's Cap Is Still 800,000 VND",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"keeps Minh's cap\", () => pm.expect(pm.response.json().limits.myCapVnd).to.equal(800000));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Eligible Participants (AC-028)",
+      "item": [
+        {
+          "name": "Set the Budget to 3,000,000 VND",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"groupBudgetVnd\":3000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Reads Eligible Participants",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/trip-participants"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"participants has exactly the documented fields\", () => pm.expect(Object.keys(p).sort()).to.eql([\"eligibleParticipants\",\"limits\",\"unavailableMembers\"]));",
+                  "pm.test(\"selects Linh, Minh and An by default\", () => {",
+                  "  pm.expect(p.eligibleParticipants.map((e) => e.displayName).sort()).to.eql([\"An\", \"Linh\", \"Minh\"]);",
+                  "  p.eligibleParticipants.forEach((e) => pm.expect(e.selectedByDefault).to.equal(true));",
+                  "  pm.expect(p.unavailableMembers).to.eql([]);",
+                  "});",
+                  "pm.test(\"shows the budget, Minh's own cap and the effective cap\", () => pm.expect(p.limits).to.eql({ groupBudgetVnd: 3000000, myCapVnd: 800000, effectiveCapVnd: 600000 }));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Organizer-Only Denials (AC-004)",
+      "item": [
+        {
+          "name": "Minh Cannot Rename",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Taken Over\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"is an RFC 9457 organizer-required problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:organizer-required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Change the Budget",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"groupBudgetVnd\":5000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"is an RFC 9457 organizer-required problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:organizer-required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Issue a Link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"is an RFC 9457 organizer-required problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:organizer-required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Read the Link Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"is an RFC 9457 organizer-required problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:organizer-required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Revoke the Link",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"is an RFC 9457 organizer-required problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:organizer-required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Name, Budget and Link Are Unchanged",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"keeps the name and budget\", () => {",
+                  "  pm.expect(pm.response.json().name).to.equal(\"Saigon Weekend Trip\");",
+                  "  pm.expect(pm.response.json().limits.groupBudgetVnd).to.equal(3000000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Same Link Is Still Live",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"keeps the link\", () => pm.expect(pm.response.json()).to.eql({ live: true, expiresAt: pm.collectionVariables.get(\"expiresAt\") }));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Requesters outside the Group (AC-030)",
+      "item": [
+        {
+          "name": "Bao Cannot Read the Group",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{baoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"is an RFC 9457 group-not-found problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:group-not-found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bao Cannot Read Eligible Participants",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{baoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/trip-participants"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"is an RFC 9457 group-not-found problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:group-not-found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bao Cannot Read the Link Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{baoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"is an RFC 9457 group-not-found problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:group-not-found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Missing Group Looks the Same",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{baoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/00000000-0000-4000-8000-000000000000"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"is an RFC 9457 group-not-found problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:group-not-found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suspend Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{controlUrl}}/accounts/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh@groups.example.test\",\"status\":\"suspended\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"harness changed the account status\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suspended Minh Cannot Read the Group",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"is an RFC 9457 access-denied problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:access-denied\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reactivate Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{controlUrl}}/accounts/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh@groups.example.test\",\"status\":\"active\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"harness changed the account status\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reactivated Minh Reads the Group Again",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Revoke the Link",
+      "item": [
+        {
+          "name": "Revoke the Link as Linh",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No Link Is Live after Revocation",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"has no live link\", () => pm.expect(pm.response.json()).to.eql({ live: false, expiresAt: null }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Revoked Token Is Unusable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{baoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/group-invitations/preview",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\":\"{{token}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"is an RFC 9457 invitation-unusable problem\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:invitation-unusable\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "linhToken",
+      "value": ""
+    },
+    {
+      "key": "minhToken",
+      "value": ""
+    },
+    {
+      "key": "anToken",
+      "value": ""
+    },
+    {
+      "key": "baoToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "groupId",
+      "value": ""
+    },
+    {
+      "key": "linhMemberId",
+      "value": ""
+    },
+    {
+      "key": "minhMemberId",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "expiresAt",
+      "value": ""
+    }
+  ]
+}

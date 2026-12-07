@@ -181,6 +181,11 @@ func run(webOrigin, migrationsDir, logFile string) error {
 		"EMAIL_FROM":                   "TripMind <noreply@example.test>",
 		"MAILPIT_SMTP_ADDR":            smtp.Address(),
 		"R2_PUBLIC_BASE_URL":           mediaURL,
+		// Explicit invitation limits at the documented defaults, so journeys
+		// that preview more than once stay under them.
+		"GROUP_INVITATION_ATTEMPT_WINDOW_MINUTES": "15",
+		"GROUP_INVITATION_PREVIEW_MAX_ATTEMPTS":   "30",
+		"GROUP_INVITATION_JOIN_MAX_ATTEMPTS":      "10",
 	}
 
 	apiHandler, closeHandler, err := bootstrap.NewHandler(startCtx, func(key string) string {
@@ -207,6 +212,7 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	registerSystemControlRoutes(controlMux, logs)
 	registerAccountControlRoutes(controlMux, pool, smtp, gStub, accounts.NewPasswords())
 	registerPlaceControlRoutes(controlMux, pool, dsn, media)
+	registerGroupControlRoutes(controlMux, pool)
 	_, controlURL, closeControl, err := serveHTTP(controlMux)
 	if err != nil {
 		return fmt.Errorf("start control server: %w", err)
