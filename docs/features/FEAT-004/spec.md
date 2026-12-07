@@ -2,7 +2,7 @@
 
 > **Status:** Approved  
 > **Owner:** TripMind  
-> **Revision:** 1  
+> **Revision:** 2  
 > **Last Updated:** 2026-12-07
 
 ## 1. Context
@@ -102,7 +102,7 @@ An individual trip follows the same flow with Linh as the only participant and h
   - **Stops:** A stop visits one checked place on one trip date, with a start and end in whole local minutes and an end later than its start. A date MUST have at most 12 stops, and its stops MUST be in chronological order without overlap. The same place MAY appear at more than one stop.
   - **Attendance:** Every trip participant attends every stop.
   - **Selections:** For each participant and stop, the creator MAY select priced options of the stop's place. Each option is selected at most once per participant and stop, and at most one selected option may cover the visit.
-  - **Draft state:** A draft MAY be incomplete. It MAY also break the order and overlap rules above or BR-008–BR-015, and evaluation reports those breaks. FR-003 lists the structural conditions that reject an edit instead.
+  - **Draft state:** A draft MAY be incomplete, including empty. Evaluation reports a draft without stops as a violation under BR-017. It MAY also break the order and overlap rules above or BR-008–BR-015, and evaluation reports those breaks. FR-003 lists the structural conditions that reject an edit instead.
     _(Source: PRD FR-05, FR-10, Domain Model under Spending and Feasibility Rules, Database Design under `schedule_stop_options`, and stakeholder bounds decision.)_
 - **BR-008 (Spending calculation):** The backend MUST calculate each participant's spending at each stop from the active release.
   - **Visit charge:** Use the price of the participant's selected option that covers the visit. If none is selected, use the place's established default visit charge, which may be verified free entry at 0 VND.
@@ -151,6 +151,7 @@ An individual trip follows the same flow with Linh as the only participant and h
   _(Source: PRD FR-14, FR-20, NFR-04, and Domain Model under Save and Schedule Updates.)_
 - **BR-017 (Save acceptance):** Save is the creator's explicit submission of the reviewed draft, inputs and estimates. TripMind MUST accept it only when all of these hold at the decision:
   - the session is open;
+  - the draft has at least one stop, because Save submits a complete schedule;
   - the draft and inputs are the revisions the creator reviewed;
   - every participant is eligible;
   - every rule in BR-003–BR-015 passes against current evidence, limits and eligibility;
@@ -924,6 +925,14 @@ Feature: Manual Itineraries and Validated Save
       Then the Save is rejected because the group budget is exceeded
       And no schedule is saved
 
+    @AC-060
+    Scenario: A draft without stops cannot be saved
+      Given Linh has an open individual session with no stops
+      When the draft is evaluated
+      Then the evaluation reports that the schedule has no stops
+      And a Save of the draft is rejected with that violation
+      And no schedule is saved
+
   Rule: BR-018 Save idempotency
 
     @AC-044
@@ -1085,7 +1094,7 @@ Feature: Manual Itineraries and Validated Save
 | AC-033–AC-036, AC-056 | BR-003, BR-014, BR-017, FR-006, FR-009                          | Holiday closures and hours apply, and unverified holiday hours or calendar gaps are saved as visible warnings.                                  |
 | AC-037–AC-039         | BR-015, FR-005, FR-006                                          | Outdoor stops in rain above 60% are rejected, missing forecasts warn and out-of-horizon dates are not rain-checked.                             |
 | AC-040                | BR-017, BR-019, FR-006, Session: Open → Saved                   | A valid Save stores the schedule and publishes it to every eligible group member.                                                               |
-| AC-041–AC-043         | BR-017, FR-007, FR-013, Session: rejected Save row              | Changed prices require review, invalid or stale Saves are rejected, and limits are rechecked at Save.                                           |
+| AC-041–AC-043, AC-060 | BR-017, FR-007, FR-013, Session: rejected Save row              | Changed prices require review, invalid or stale Saves are rejected, and limits are rechecked at Save.                                           |
 | AC-044–AC-046, AC-057 | BR-018, FR-008, Session: Saved rows                             | Repeated and concurrent Saves create one schedule, and conflicting keys are rejected.                                                           |
 | AC-047–AC-049         | BR-019, FR-009, FR-012                                          | Saved schedules are readable only by their creator or group members, with paginated lists and filters that reveal no other group.               |
 | AC-050–AC-053         | BR-020, BR-021, FR-010, Budget status rows                      | Budget and cap changes change over-budget status without attribution, caps outside the trip are ignored and suspended participants' caps lapse. |
