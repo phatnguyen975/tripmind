@@ -1,6 +1,6 @@
 type: object
 additionalProperties: false
-description: A checked place named by a trip. Facts come from the active release for open sessions and from the accepted release for saved schedules. When `available` is false, they come from the last release in which the draft held the place, its preview release.
+description: A checked place named by a trip. Facts come from the active release for open sessions and from the accepted release for saved schedules. When `available` is false, they come from the most recently published release that contains the place.
 required:
   - placeId
   - nameVi
