@@ -106,8 +106,8 @@ post:
     ### Order of checks
 
     1. Access: `401`, then `403` before any group lookup.
-    2. Request body: `400 invalid-json`, then `415`.
-    3. Group membership: `404 group-not-found` for a group the requester does not belong to or that does not exist.
+    2. Request body: `415`, then `400 invalid-json`.
+    3. Group membership, only when `scope` is `group` and `groupId` is well formed: `404 group-not-found` for a group the requester does not belong to or that does not exist. A malformed `groupId`, or a `groupId` sent with `individual`, is a `422`.
     4. Active release: `503`.
     5. Field values: `422 invalid-input`.
     6. State: `409 group-budget-required`, then `409 open-session-limit`.

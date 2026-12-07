@@ -29,13 +29,13 @@ put:
 
     ### Stored or rejected
 
-    The edit is rejected with `422 invalid-input`, and nothing changes, when it would put more than 12 stops on a date, add or move a stop to a date outside the trip, give an end that is not later than its start, introduce a place or option that is not in the active release, give selections to someone who is not a participant, select an option twice for one participant and stop, or repeat a `stopId`.
+    The edit is rejected with `422 invalid-input`, and nothing changes, when it would put more than 12 stops on a date, add or move a stop to a date outside the trip, give an end that is not later than its start, introduce a place or option that is not in the active release, give selections to someone who is not a participant, select an option twice for one participant and stop, repeat a date or repeat a `stopId`.
 
     Every other draft is stored, even when it breaks planning rules: stops out of order or overlapping, outside a daily window, options of another place, unresolved costs, limits, opening hours, travel gaps, holidays or rain. The evaluation reports them. Stops that were already on a date that is no longer in the trip may stay there, and places and options already in the draft that the active release no longer contains are kept; the evaluation reports both.
 
     ### Order of checks
 
-    `401`, `403`, `404`, `409 planning-session-closed`, `409 planning-revision-stale`, `503` when the draft introduces a place or option and no release is active, then `422 invalid-input`. Whether a draft introduces a place or option is decided by comparing it with the stored draft.
+    `401`, `403`, `415`, `400 invalid-json`, `404`, `409 planning-session-closed`, `409 planning-revision-stale`, `503` when the draft introduces a place or option and no release is active, then `422 invalid-input`. Whether a draft introduces a place or option is decided by comparing it with the stored draft.
   security:
     - accessToken: []
   requestBody:
@@ -61,7 +61,6 @@ put:
                       - placeId: p001
                         startMinute: 488
                         endMinute: 570
-              maxItems: 14
               items:
                 type: object
                 additionalProperties: false
@@ -208,7 +207,7 @@ put:
                 status: 422
                 detail: Correct the listed fields and try again.
                 errors:
-                  - pointer: /days/0/stops
+                  - pointer: /itinerary/0/stops
                     code: invalid
                     message: A day can have at most 12 stops.
             dateOutsideTrip:
@@ -218,7 +217,7 @@ put:
                 status: 422
                 detail: Correct the listed fields and try again.
                 errors:
-                  - pointer: /days/1/date
+                  - pointer: /itinerary/1/date
                     code: invalid
                     message: Choose a date within your trip.
     "500":

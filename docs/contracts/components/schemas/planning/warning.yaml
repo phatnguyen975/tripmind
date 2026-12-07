@@ -10,6 +10,7 @@ required:
   - code
   - message
   - date
+  - civilDate
   - stopId
 properties:
   code:
@@ -23,7 +24,14 @@ properties:
     examples:
       - Holiday opening hours are not verified for this stop. Regular hours were used.
   date:
-    $ref: ./local-date.yaml
+    description: The trip date that owns the affected stop or window.
+    allOf:
+      - $ref: ./local-date.yaml
+  civilDate:
+    description: The local calendar date on which the condition occurs, when it differs from `date`, for example a holiday after midnight in an overnight window. Otherwise null.
+    oneOf:
+      - $ref: ./local-date.yaml
+      - type: "null"
   stopId:
     description: Affected stop, or null when the warning concerns the whole date.
     oneOf:
@@ -34,4 +42,5 @@ examples:
   - code: holidayHoursUnverified
     message: Holiday opening hours are not verified for this stop. Regular hours were used.
     date: "2027-01-01"
+    civilDate: null
     stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24

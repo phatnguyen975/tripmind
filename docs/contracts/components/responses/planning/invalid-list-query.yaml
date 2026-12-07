@@ -1,7 +1,7 @@
 description: |-
   The query could not be accepted
 
-  `invalid-planning-query` lists each rejected parameter: unknown parameters, a repeated parameter, a `limit` outside 1–50, a malformed cursor or a malformed `groupId`.
+  `invalid-planning-query` lists each rejected parameter: unknown parameters, a repeated parameter, a `limit` outside 1–50, a malformed cursor or a malformed filter value where the operation accepts one.
 headers:
   Cache-Control:
     $ref: ../../headers/planning/no-store.yaml

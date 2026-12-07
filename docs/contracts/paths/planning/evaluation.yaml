@@ -62,6 +62,7 @@ get:
               - code: participantCapExceeded
                 message: Linh's estimated spending is above a participant's personal cap.
                 date: null
+                civilDate: null
                 stopId: null
                 participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
                 optionId: null

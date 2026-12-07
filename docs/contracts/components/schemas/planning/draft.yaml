@@ -9,7 +9,7 @@ properties:
     $ref: ./revision.yaml
   itinerary:
     type: array
-    description: Every date that has stops, in date order. A date that is no longer in the trip keeps its stops until they are moved or removed, and the evaluation reports them.
+    description: Only the dates that have stops, in date order. A date that is no longer in the trip keeps its stops until they are moved or removed, and the evaluation reports them.
     items:
       $ref: ./schedule-day.yaml
 examples:

@@ -129,14 +129,14 @@ post:
     `Idempotency-Key` is scoped to the creator across all of their sessions. A key is bound only when a Save with it is accepted; a rejected Save binds nothing, so the same key may be reused after correcting the draft.
 
     - Same key and same submission as an accepted Save: `200` with the original schedule. Nothing is created or shared again.
-    - Concurrent identical Saves commit at most one schedule; each request that is not rejected returns it.
+    - Concurrent identical Saves commit at most one schedule. When the submission is accepted, every concurrent identical request returns that schedule, one with `201` and the rest with `200`; none receives `409`.
     - Same key with a different submission: `409 idempotency-key-reused`.
     - A different key for a session that is already saved: `409 planning-session-closed` with its `scheduleId`.
 
     ### Order of checks
 
     1. Access: `401`, then `403`.
-    2. Request: `400 invalid-json` or `invalid-idempotency-key`, `415`, then `422 invalid-input` for a malformed body.
+    2. Request: `415`, `400 invalid-json` or `invalid-idempotency-key`, then `422 invalid-input` for a malformed body.
     3. Session lookup: `404 planning-session-not-found`, including another creator's session.
     4. Save key: `200` replay or `409 idempotency-key-reused`.
     5. Session state: `409 planning-session-closed`.
@@ -319,6 +319,7 @@ post:
               - code: travelGap
                 message: Leave at least 8 minutes to ride from War Remnants Museum to Museum of Vietnamese History.
                 date: "2026-12-12"
+                civilDate: null
                 stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
                 participantId: null
                 optionId: null
@@ -343,6 +344,7 @@ post:
                 - code: travelGap
                   message: Leave at least 8 minutes to ride from War Remnants Museum to Museum of Vietnamese History.
                   date: "2026-12-12"
+                  civilDate: null
                   stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
                   participantId: null
                   optionId: null

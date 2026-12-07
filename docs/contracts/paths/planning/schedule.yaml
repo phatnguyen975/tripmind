@@ -13,7 +13,7 @@ get:
   description: |-
     ### Access
 
-    An individual schedule is readable only by its creator. A group schedule is readable by current eligible members of its group, whether or not they took part, and stays readable after its creator is suspended. Every other requester receives `404 schedule-not-found`, which reveals nothing.
+    An individual schedule is readable only by its creator. A group schedule is readable by current eligible members of its group, whether or not they took part, and stays readable after its creator is suspended. Every other eligible member receives `404 schedule-not-found`, which reveals nothing. Accounts that are not active members receive `403` before any lookup.
 
     ### Content
 

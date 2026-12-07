@@ -1,6 +1,6 @@
 type: object
 additionalProperties: false
-description: A priced option selected for one participant at one stop. Facts come from the active release for open sessions and from the accepted release for saved schedules.
+description: A priced option selected for one participant at one stop. Facts come from the active release for open sessions and from the accepted release for saved schedules. When `available` is false, `name` comes from the draft's preview release and the price fields are null.
 required:
   - optionId
   - name

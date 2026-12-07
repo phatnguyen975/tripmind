@@ -176,6 +176,12 @@ examples:
             visitChargeVnd: 60000
             addOnsVnd: 25000
             totalVnd: 85000
+      - stopId: 8d0f2a4c-6e8a-4b0d-9f1e-5a7c9b1d3f46
+        costs:
+          - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+            visitChargeVnd: 0
+            addOnsVnd: 5000
+            totalVnd: 5000
     totalVnd: 90000
     violations: []
     warnings: []

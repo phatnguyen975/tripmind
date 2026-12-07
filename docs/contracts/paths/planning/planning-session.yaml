@@ -52,12 +52,12 @@ patch:
 
     Send `inputRevision` and at least one other field. Omitted fields are unchanged. Scope and group cannot change.
 
-    - `days`: replaces all trip dates and windows. New dates follow the same rules as at start.
+    - `days`: replaces all trip dates and windows. The dates must stay 1–7 consecutive dates and the windows follow the same rules as at start. The today and 365-day bounds apply only when the first date changes; resending the current first date, for example to change a window, never re-applies them.
     - `startingPlaceId`: must be in the active checked release.
     - `individualBudgetVnd`: individual trips only.
-    - `participantIds`: replaces the selection of a group trip. It must be non-empty and distinct. Each member added to the selection must currently be an eligible member of the group. Members already selected are not rechecked here; an ineligible one is reported by the evaluation.
+    - `participantIds`: replaces the selection of a group trip. It must be non-empty and distinct. Each member added to the selection must currently be an eligible member of the group. Members already selected are not rechecked here. A selected member who has become ineligible stays in `inputs.participants`, also appears in `participantChoices.unavailableMembers`, and is reported by the evaluation as `participantIneligible` until removed.
 
-    Only the values sent are validated. A value accepted earlier that later fails, such as a first date that has passed, is reported by the evaluation and prevents Save until corrected.
+    Only the values sent are validated. A value accepted earlier that later fails, such as a first date that has passed (`tripDatePast`), is reported by the evaluation and prevents Save until corrected.
 
     ### Effect on the draft
 
@@ -65,7 +65,7 @@ patch:
 
     ### Order of checks
 
-    `401`, `403`, `404`, `409 planning-session-closed`, `409 planning-revision-stale`, `503` when `startingPlaceId` is sent and no release is active, then `422 invalid-input`.
+    `401`, `403`, `415`, `400 invalid-json`, `404`, `409 planning-session-closed`, `409 planning-revision-stale`, `503` when `startingPlaceId` is sent and no release is active, then `422 invalid-input`.
   security:
     - accessToken: []
   requestBody:
