@@ -76,6 +76,28 @@ func (q *Queries) FindDayCheckIn(ctx context.Context, arg FindDayCheckInParams) 
 	return i, err
 }
 
+const findLatestCheckInID = `-- name: FindLatestCheckInID :one
+SELECT id
+FROM place_check_ins
+WHERE account_id = $1 AND place_id = $2::text
+ORDER BY checked_in_at DESC, id DESC
+LIMIT 1
+`
+
+type FindLatestCheckInIDParams struct {
+	AccountID pgtype.UUID
+	PlaceID   string
+}
+
+// Returns the identifier of the account's most recent check-in at the place.
+// No row means the member has never checked in there.
+func (q *Queries) FindLatestCheckInID(ctx context.Context, arg FindLatestCheckInIDParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, findLatestCheckInID, arg.AccountID, arg.PlaceID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const findReleaseSavedPlaceFacts = `-- name: FindReleaseSavedPlaceFacts :one
 SELECT cp.place_id AS id, cp.name_vi, cp.name AS name_en,
     cp.category AS type_code, cp.category_vi AS type_label_vi, cp.district,
@@ -409,4 +431,109 @@ func (q *Queries) LockActivityMember(ctx context.Context, accountID pgtype.UUID)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const readPlaceActivity = `-- name: ReadPlaceActivity :one
+SELECT p.id AS place_id,
+    EXISTS (
+        SELECT 1
+        FROM checked_places cp
+        JOIN checked_releases r ON r.id = cp.release_id
+        WHERE cp.place_id = p.id AND r.is_active
+    ) AS available,
+    sp.saved_at,
+    COALESCE(v.visit_count, 0)::bigint AS visit_count,
+    v.last_checked_in_at::timestamptz AS last_checked_in_at,
+    COALESCE(v.checked_in_today, false)::boolean AS checked_in_today,
+    pr.stars,
+    pr.rated_at
+FROM places p
+LEFT JOIN saved_places sp ON sp.account_id = $1 AND sp.place_id = p.id
+LEFT JOIN (
+    SELECT c.place_id,
+        count(*) AS visit_count,
+        max(c.checked_in_at) AS last_checked_in_at,
+        bool_or(c.local_date = ($2::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS checked_in_today
+    FROM place_check_ins c
+    WHERE c.account_id = $1 AND c.place_id = $3::text
+    GROUP BY c.place_id
+) v ON v.place_id = p.id
+LEFT JOIN place_reviews pr ON pr.account_id = $1 AND pr.place_id = p.id
+WHERE p.id = $3::text
+    AND EXISTS (SELECT 1 FROM checked_places cp WHERE cp.place_id = p.id)
+`
+
+type ReadPlaceActivityParams struct {
+	AccountID pgtype.UUID
+	Now       pgtype.Timestamptz
+	PlaceID   string
+}
+
+type ReadPlaceActivityRow struct {
+	PlaceID         string
+	Available       bool
+	SavedAt         pgtype.Timestamptz
+	VisitCount      int64
+	LastCheckedInAt pgtype.Timestamptz
+	CheckedInToday  bool
+	Stars           *int16
+	RatedAt         pgtype.Timestamptz
+}
+
+// Reads one account's saved state, visit summary, today's check-in flag in
+// Asia/Ho_Chi_Minh, and current rating for any place published in at least
+// one release. Returns no row when no release has ever published the place.
+func (q *Queries) ReadPlaceActivity(ctx context.Context, arg ReadPlaceActivityParams) (ReadPlaceActivityRow, error) {
+	row := q.db.QueryRow(ctx, readPlaceActivity, arg.AccountID, arg.Now, arg.PlaceID)
+	var i ReadPlaceActivityRow
+	err := row.Scan(
+		&i.PlaceID,
+		&i.Available,
+		&i.SavedAt,
+		&i.VisitCount,
+		&i.LastCheckedInAt,
+		&i.CheckedInToday,
+		&i.Stars,
+		&i.RatedAt,
+	)
+	return i, err
+}
+
+const upsertPlaceReview = `-- name: UpsertPlaceReview :one
+INSERT INTO place_reviews (account_id, place_id, check_in_id, stars, rated_at)
+VALUES ($1, $2::text, $3, $4, $5)
+ON CONFLICT (account_id, place_id) DO UPDATE
+SET check_in_id = EXCLUDED.check_in_id,
+    stars = EXCLUDED.stars,
+    rated_at = EXCLUDED.rated_at
+RETURNING stars, rated_at
+`
+
+type UpsertPlaceReviewParams struct {
+	AccountID pgtype.UUID
+	PlaceID   string
+	CheckInID pgtype.UUID
+	Stars     int16
+	RatedAt   pgtype.Timestamptz
+}
+
+type UpsertPlaceReviewRow struct {
+	Stars   int16
+	RatedAt pgtype.Timestamptz
+}
+
+// Sets or replaces the account's rating of the place, referencing the latest
+// check-in. Concurrent ratings serialize on the primary key and leave the last
+// applied value.
+func (q *Queries) UpsertPlaceReview(ctx context.Context, arg UpsertPlaceReviewParams) (UpsertPlaceReviewRow, error) {
+	row := q.db.QueryRow(ctx, upsertPlaceReview,
+		arg.AccountID,
+		arg.PlaceID,
+		arg.CheckInID,
+		arg.Stars,
+		arg.RatedAt,
+	)
+	var i UpsertPlaceReviewRow
+	err := row.Scan(&i.Stars, &i.RatedAt)
+	return i, err
 }

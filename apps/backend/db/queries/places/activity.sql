@@ -139,3 +139,56 @@ WHERE sqlc.narg(after_checked_in_at)::timestamptz IS NULL
     OR (v.last_checked_in_at = sqlc.narg(after_checked_in_at)::timestamptz AND v.place_id > sqlc.narg(after_place_id)::text)
 ORDER BY v.last_checked_in_at DESC, v.place_id
 LIMIT sqlc.arg(row_limit);
+
+-- name: FindLatestCheckInID :one
+-- Returns the identifier of the account's most recent check-in at the place.
+-- No row means the member has never checked in there.
+SELECT id
+FROM place_check_ins
+WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text
+ORDER BY checked_in_at DESC, id DESC
+LIMIT 1;
+
+-- name: UpsertPlaceReview :one
+-- Sets or replaces the account's rating of the place, referencing the latest
+-- check-in. Concurrent ratings serialize on the primary key and leave the last
+-- applied value.
+INSERT INTO place_reviews (account_id, place_id, check_in_id, stars, rated_at)
+VALUES (sqlc.arg(account_id), sqlc.arg(place_id)::text, sqlc.arg(check_in_id), sqlc.arg(stars), sqlc.arg(rated_at))
+ON CONFLICT (account_id, place_id) DO UPDATE
+SET check_in_id = EXCLUDED.check_in_id,
+    stars = EXCLUDED.stars,
+    rated_at = EXCLUDED.rated_at
+RETURNING stars, rated_at;
+
+-- name: ReadPlaceActivity :one
+-- Reads one account's saved state, visit summary, today's check-in flag in
+-- Asia/Ho_Chi_Minh, and current rating for any place published in at least
+-- one release. Returns no row when no release has ever published the place.
+SELECT p.id AS place_id,
+    EXISTS (
+        SELECT 1
+        FROM checked_places cp
+        JOIN checked_releases r ON r.id = cp.release_id
+        WHERE cp.place_id = p.id AND r.is_active
+    ) AS available,
+    sp.saved_at,
+    COALESCE(v.visit_count, 0)::bigint AS visit_count,
+    v.last_checked_in_at::timestamptz AS last_checked_in_at,
+    COALESCE(v.checked_in_today, false)::boolean AS checked_in_today,
+    pr.stars,
+    pr.rated_at
+FROM places p
+LEFT JOIN saved_places sp ON sp.account_id = sqlc.arg(account_id) AND sp.place_id = p.id
+LEFT JOIN (
+    SELECT c.place_id,
+        count(*) AS visit_count,
+        max(c.checked_in_at) AS last_checked_in_at,
+        bool_or(c.local_date = (sqlc.arg(now)::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS checked_in_today
+    FROM place_check_ins c
+    WHERE c.account_id = sqlc.arg(account_id) AND c.place_id = sqlc.arg(place_id)::text
+    GROUP BY c.place_id
+) v ON v.place_id = p.id
+LEFT JOIN place_reviews pr ON pr.account_id = sqlc.arg(account_id) AND pr.place_id = p.id
+WHERE p.id = sqlc.arg(place_id)::text
+    AND EXISTS (SELECT 1 FROM checked_places cp WHERE cp.place_id = p.id);

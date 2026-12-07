@@ -242,3 +242,111 @@ func (a PlaceActivity) ListVisitedPlaces(ctx context.Context, accountID string, 
 	}
 	return entries, nil
 }
+
+// CheckActivePlace verifies in one transaction that the account is still an
+// active member, a checked release is active, and that release contains the
+// place.
+func (a PlaceActivity) CheckActivePlace(ctx context.Context, accountID, placeID string) error {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return places.ErrAccessDenied
+	}
+	err := pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
+		_, err := guardActivityWrite(ctx, placesql.New(tx), account, placeID)
+		return err
+	})
+	if err != nil {
+		if errors.Is(err, places.ErrAccessDenied) || errors.Is(err, places.ErrUnavailable) || errors.Is(err, places.ErrPlaceNotFound) {
+			return err
+		}
+		return fmt.Errorf("check active place: %w", err)
+	}
+	return nil
+}
+
+// RateInActiveRelease sets or replaces the account's rating for a place of the
+// active release. One transaction locks the member against concurrent
+// suspension, checks the active release and the place, requires at least one
+// check-in by the account at the place, and upserts the rating referencing the
+// latest check-in.
+func (a PlaceActivity) RateInActiveRelease(ctx context.Context, accountID, placeID string, stars int, ratedAt time.Time) (places.MyRating, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return places.MyRating{}, places.ErrAccessDenied
+	}
+	var rating places.MyRating
+	err := pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
+		queries := placesql.New(tx)
+		if _, err := guardActivityWrite(ctx, queries, account, placeID); err != nil {
+			return err
+		}
+		checkInID, err := queries.FindLatestCheckInID(ctx, placesql.FindLatestCheckInIDParams{
+			AccountID: account, PlaceID: placeID,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return places.ErrCheckInRequired
+		}
+		if err != nil {
+			return err
+		}
+		stored, err := queries.UpsertPlaceReview(ctx, placesql.UpsertPlaceReviewParams{
+			AccountID: account,
+			PlaceID:   placeID,
+			CheckInID: checkInID,
+			Stars:     int16(stars),
+			RatedAt:   pgtype.Timestamptz{Time: ratedAt, Valid: true},
+		})
+		if err != nil {
+			return err
+		}
+		rating = places.MyRating{Stars: int(stored.Stars), RatedAt: stored.RatedAt.Time.UTC()}
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, places.ErrAccessDenied) || errors.Is(err, places.ErrUnavailable) || errors.Is(err, places.ErrPlaceNotFound) || errors.Is(err, places.ErrCheckInRequired) {
+			return places.MyRating{}, err
+		}
+		return places.MyRating{}, fmt.Errorf("rate place: %w", err)
+	}
+	return rating, nil
+}
+
+// ReadPlaceActivity reads one account's saved state, visit summary, today's
+// check-in flag in Asia/Ho_Chi_Minh, and current rating for any place published
+// in at least one release.
+func (a PlaceActivity) ReadPlaceActivity(ctx context.Context, accountID, placeID string, now time.Time) (places.PlaceActivity, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return places.PlaceActivity{}, places.ErrAccessDenied
+	}
+	row, err := placesql.New(a.Pool).ReadPlaceActivity(ctx, placesql.ReadPlaceActivityParams{
+		AccountID: account,
+		PlaceID:   placeID,
+		Now:       pgtype.Timestamptz{Time: now, Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return places.PlaceActivity{}, places.ErrPlaceNotFound
+	}
+	if err != nil {
+		return places.PlaceActivity{}, fmt.Errorf("read place activity: %w", err)
+	}
+	activity := places.PlaceActivity{
+		PlaceID:        row.PlaceID,
+		Available:      row.Available,
+		VisitCount:     int(row.VisitCount),
+		CheckedInToday: row.CheckedInToday,
+		CanRate:        row.Available && row.VisitCount > 0,
+	}
+	if row.SavedAt.Valid {
+		savedAt := row.SavedAt.Time.UTC()
+		activity.SavedAt = &savedAt
+	}
+	if row.LastCheckedInAt.Valid {
+		lastCheckedIn := row.LastCheckedInAt.Time.UTC()
+		activity.LastCheckedInAt = &lastCheckedIn
+	}
+	if row.Stars != nil && row.RatedAt.Valid {
+		activity.MyRating = &places.MyRating{Stars: int(*row.Stars), RatedAt: row.RatedAt.Time.UTC()}
+	}
+	return activity, nil
+}
