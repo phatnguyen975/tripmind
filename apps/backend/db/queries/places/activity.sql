@@ -1,0 +1,38 @@
+-- name: LockActivityMember :one
+-- Locks the account row against a concurrent suspension until the transaction
+-- ends, and finds nothing unless the account is an active member. Activity
+-- writes take this lock before any activity row.
+SELECT id
+FROM accounts
+WHERE id = sqlc.arg(account_id) AND role = 'member' AND status = 'active'
+FOR SHARE;
+
+-- name: FindReleaseSavedPlaceFacts :one
+-- Display facts of one place of one release with its first approved image.
+-- Both keys come from the caller: the release it resolved and the place.
+SELECT cp.place_id AS id, cp.name_vi, cp.name AS name_en,
+    cp.category AS type_code, cp.category_vi AS type_label_vi, cp.district,
+    img.object_key AS image_object_key, img.author AS image_author, img.license AS image_license,
+    img.license_url AS image_license_url, img.source_page_url AS image_source_page_url
+FROM checked_places cp
+LEFT JOIN place_images img
+    ON img.release_id = cp.release_id AND img.place_id = cp.place_id
+    AND img.position = (
+        SELECT min(first.position) FROM place_images first
+        WHERE first.release_id = cp.release_id AND first.place_id = cp.place_id)
+WHERE cp.release_id = sqlc.arg(release_id) AND cp.place_id = sqlc.arg(place_id)::text;
+
+-- name: InsertSavedPlace :one
+-- Adds the place to the account's want-to-go list. It returns no row when the
+-- place is already saved, including when a concurrent request saved it first.
+INSERT INTO saved_places (account_id, place_id, saved_at)
+VALUES (sqlc.arg(account_id), sqlc.arg(place_id)::text, sqlc.arg(saved_at))
+ON CONFLICT (account_id, place_id) DO NOTHING
+RETURNING saved_at;
+
+-- name: FindSavedAt :one
+-- Reads the original saved time in a statement of its own, so a concurrent
+-- winner that committed after the insert began is visible.
+SELECT saved_at
+FROM saved_places
+WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text;
