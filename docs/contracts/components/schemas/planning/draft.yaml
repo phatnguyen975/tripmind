@@ -1,0 +1,17 @@
+type: object
+additionalProperties: false
+description: The creator's private, editable schedule. It may be empty, incomplete or break planning rules; the evaluation reports each problem.
+required:
+  - draftRevision
+  - itinerary
+properties:
+  draftRevision:
+    $ref: ./revision.yaml
+  itinerary:
+    type: array
+    description: Every date that has stops, in date order. A date that is no longer in the trip keeps its stops until they are moved or removed, and the evaluation reports them.
+    items:
+      $ref: ./schedule-day.yaml
+examples:
+  - draftRevision: 3
+    itinerary: []

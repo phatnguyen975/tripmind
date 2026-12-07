@@ -1,0 +1,42 @@
+parameters:
+  - name: scheduleId
+    in: path
+    required: true
+    description: Saved schedule identifier from the Save response or the schedule list.
+    schema:
+      $ref: ../../components/schemas/planning/schedule-id.yaml
+get:
+  operationId: getSchedule
+  tags:
+    - Itinerary Planning
+  summary: View a saved schedule
+  description: |-
+    ### Access
+
+    An individual schedule is readable only by its creator. A group schedule is readable by current eligible members of its group, whether or not they took part, and stays readable after its creator is suspended. Every other requester receives `404 schedule-not-found`, which reveals nothing.
+
+    ### Content
+
+    Returns the accepted schedule with facts from its accepted release, each participant's accepted estimate, the total, the budget at acceptance and the saved warnings. For a group schedule, `budgetStatus` compares the accepted amounts with the group's current budget and the current applicable cap. Personal caps and the applicable cap's value are never returned. This read does not depend on the active checked release.
+
+    A saved schedule is read-only in this feature.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The saved schedule.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/schedule.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/schedule-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -1,0 +1,29 @@
+type: object
+additionalProperties: false
+description: |-
+  One trip date and its daily window. Minutes count from local midnight at the start of `date` in Ho Chi Minh City. A window may run past midnight into the next local date, up to 24 hours long, and must not overlap the next date's window.
+required:
+  - date
+  - opensAtMinute
+  - closesAtMinute
+properties:
+  date:
+    $ref: ./local-date.yaml
+  opensAtMinute:
+    type: integer
+    minimum: 0
+    maximum: 1439
+    description: Window opening, from 0 (00:00) to 1439 (23:59).
+    examples:
+      - 480
+  closesAtMinute:
+    type: integer
+    minimum: 1
+    maximum: 2880
+    description: Window closing, later than `opensAtMinute` and at most 1,440 minutes after it. Values above 1440 fall on the next local date, so 1560 is 02:00 the next day.
+    examples:
+      - 1260
+examples:
+  - date: "2026-12-12"
+    opensAtMinute: 480
+    closesAtMinute: 1260

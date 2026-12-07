@@ -1,0 +1,37 @@
+type: object
+additionalProperties: false
+description: |-
+  Uncertain evidence that does not prevent Save. A saved schedule keeps its warnings and shows them to every viewer. `code` is an open set; display `message` for codes you do not recognize. Known codes:
+
+  - `holidayHoursUnverified`: the stop falls on a public holiday and the place has no verified holiday hours, so weekly hours were used.
+  - `holidayCalendarUnavailable`: no verified holiday calendar covers the date, so weekly hours were used.
+  - `forecastUnavailable`: an outdoor stop overlaps an hour inside the forecast horizon with no forecast.
+required:
+  - code
+  - message
+  - date
+  - stopId
+properties:
+  code:
+    type: string
+    minLength: 1
+    examples:
+      - holidayHoursUnverified
+  message:
+    type: string
+    minLength: 1
+    examples:
+      - Holiday opening hours are not verified for this stop. Regular hours were used.
+  date:
+    $ref: ./local-date.yaml
+  stopId:
+    description: Affected stop, or null when the warning concerns the whole date.
+    oneOf:
+      - type: string
+        format: uuid
+      - type: "null"
+examples:
+  - code: holidayHoursUnverified
+    message: Holiday opening hours are not verified for this stop. Regular hours were used.
+    date: "2027-01-01"
+    stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24

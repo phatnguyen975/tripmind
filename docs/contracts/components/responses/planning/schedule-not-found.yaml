@@ -1,0 +1,13 @@
+description: The saved schedule does not exist or the requester cannot read it. An individual schedule is readable only by its creator, and a group schedule only by current eligible members of its group. The response is the same in every case and reveals nothing about the schedule.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:schedule-not-found
+      title: Schedule not found
+      status: 404
+      detail: This schedule does not exist or you cannot view it.

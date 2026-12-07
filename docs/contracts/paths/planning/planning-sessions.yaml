@@ -1,0 +1,262 @@
+get:
+  operationId: listMyPlanningSessions
+  tags:
+    - Itinerary Planning
+  summary: List the creator's open planning sessions
+  description: |-
+    ### Access
+
+    Requires an active member account. The list contains only the requester's own open sessions. Saved and cancelled sessions are not listed.
+
+    ### Order and pages
+
+    Sessions are ordered by their latest update, most recent first, then by `sessionId`. Follow `nextCursor` to read the next page, sending it unchanged; `limit` may change. A session updated after the first page may move between pages, so read again from the start to see the current order. `nextCursor` is null on the last page.
+
+    This list does not depend on the active checked release.
+  security:
+    - accessToken: []
+  parameters:
+    - name: limit
+      in: query
+      description: Page size. Values outside the range are rejected.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    - name: cursor
+      in: query
+      description: Opaque `nextCursor` from the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+  responses:
+    "200":
+      description: One page of open sessions. An empty `items` list is a valid result.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Sessions on this page.
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/planning/session-summary.yaml
+              nextCursor:
+                description: Cursor for the next page, or null on the last page.
+                examples:
+                  - eyJzIjoiMjAyNi0xMi0wN1QwMzoxMDowMFoifQ
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+          example:
+            items:
+              - sessionId: 3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+                mode: manual
+                scope: group
+                group:
+                  groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+                  name: Saigon Weekend
+                startDate: "2026-12-12"
+                endDate: "2026-12-13"
+                updatedAt: "2026-12-07T03:00:00Z"
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/planning/invalid-list-query.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+post:
+  operationId: startPlanningSession
+  tags:
+    - Itinerary Planning
+  summary: Start a Manual Mode planning session
+  description: |-
+    ### Access
+
+    Requires an active member account. Any eligible member of a group may start a group session for it.
+
+    ### Effect
+
+    Creates an open Manual Mode session with an empty draft. An individual session has the creator as its only participant and the creator's budget. A group session selects every eligible member and uses the group's current budget; the creator may later deselect anyone, including themselves.
+
+    ### Inputs
+
+    - `days`: 1–7 consecutive dates in order. The first date is no earlier than today and no later than 365 days after today, in Ho Chi Minh City.
+    - `startingPlaceId`: a place in the active checked release. Each trip date begins there.
+    - `individualBudgetVnd`: required for `individual` and rejected for `group`.
+    - `groupId`: required for `group` and rejected for `individual`.
+
+    ### Order of checks
+
+    1. Access: `401`, then `403` before any group lookup.
+    2. Request body: `400 invalid-json`, then `415`.
+    3. Group membership: `404 group-not-found` for a group the requester does not belong to or that does not exist.
+    4. Active release: `503`.
+    5. Field values: `422 invalid-input`.
+    6. State: `409 group-budget-required`, then `409 open-session-limit`.
+
+    ### Retries
+
+    Each successful request creates a new session and counts toward the limit of 20 open sessions. Do not resend automatically after a lost response; list open sessions first.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Scope and trip inputs of the new session.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - scope
+            - days
+            - startingPlaceId
+          properties:
+            scope:
+              $ref: ../../components/schemas/planning/trip-scope.yaml
+            groupId:
+              $ref: ../../components/schemas/groups/group-id.yaml
+            days:
+              type: array
+              minItems: 1
+              maxItems: 7
+              examples:
+                - - date: "2026-12-12"
+                    opensAtMinute: 480
+                    closesAtMinute: 1260
+              items:
+                $ref: ../../components/schemas/planning/trip-day.yaml
+            startingPlaceId:
+              $ref: ../../components/schemas/places/place-id.yaml
+            individualBudgetVnd:
+              $ref: ../../components/schemas/groups/vnd-amount.yaml
+        examples:
+          individual:
+            value:
+              scope: individual
+              days:
+                - date: "2026-12-12"
+                  opensAtMinute: 480
+                  closesAtMinute: 1260
+                - date: "2026-12-13"
+                  opensAtMinute: 480
+                  closesAtMinute: 1260
+              startingPlaceId: p017
+              individualBudgetVnd: 1000000
+          group:
+            value:
+              scope: group
+              groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+              days:
+                - date: "2026-12-12"
+                  opensAtMinute: 480
+                  closesAtMinute: 1260
+              startingPlaceId: p017
+  responses:
+    "201":
+      description: Session started.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+        Location:
+          required: true
+          description: URL of the new session.
+          schema:
+            type: string
+            format: uri-reference
+          example: /planning-sessions/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/planning-session.yaml
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/groups/group-not-found.yaml
+    "409":
+      description: |-
+        The session cannot start. Nothing is created.
+
+        - `group-budget-required`: the group has no group budget. Ask the organizer to set one.
+        - `open-session-limit`: the requester already has 20 open sessions. Save or cancel one first.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            groupBudgetRequired:
+              value:
+                type: urn:tripmind:problem:group-budget-required
+                title: The group needs a budget first
+                status: 409
+                detail: Ask the group organizer to set a group budget before planning.
+            openSessionLimit:
+              value:
+                type: urn:tripmind:problem:open-session-limit
+                title: Too many open plans
+                status: 409
+                detail: You have 20 open plans. Save or cancel one to start another.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The request could not be accepted
+
+        `invalid-input` lists each field error with code `required` or `invalid`. Examples: an unknown field, a missing or extra `groupId` or `individualBudgetVnd` for the scope, dates that are not consecutive, start before today or more than 365 days ahead, more than 7 dates, a window longer than 24 hours or overlapping the next date's window, and a starting place that is not in the active release. Nothing is created.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            pastDate:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /days/0/date
+                    code: invalid
+                    message: Choose a first date from today to 365 days ahead.
+            budgetForGroup:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /individualBudgetVnd
+                    code: invalid
+                    message: A group trip uses the group budget. Remove this field.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/planning/planning-unavailable.yaml

@@ -1,0 +1,20 @@
+description: |-
+  The query could not be accepted
+
+  `invalid-planning-query` lists each rejected parameter: unknown parameters, a repeated parameter, a `limit` outside 1–50, a malformed cursor or a malformed `groupId`.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/planning/query-problem.yaml
+    example:
+      type: urn:tripmind:problem:invalid-planning-query
+      title: List parameters could not be accepted
+      status: 400
+      detail: Correct the listed parameters and try again.
+      invalidParameters:
+        - name: limit
+          code: outOfRange
+          message: Choose a page size from 1 to 50.

@@ -1,0 +1,5 @@
+type: integer
+minimum: 1
+description: Version number that advances on every accepted change. Send the latest value you received to make a revision-checked write.
+examples:
+  - 4

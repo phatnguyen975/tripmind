@@ -1,0 +1,59 @@
+type: object
+additionalProperties: false
+description: A saved schedule in the requester's list.
+required:
+  - scheduleId
+  - mode
+  - scope
+  - group
+  - startDate
+  - endDate
+  - creatorDisplayName
+  - savedAt
+  - budgetStatus
+properties:
+  scheduleId:
+    $ref: ./schedule-id.yaml
+  mode:
+    $ref: ./planning-mode.yaml
+  scope:
+    $ref: ./trip-scope.yaml
+  group:
+    oneOf:
+      - $ref: ./group-ref.yaml
+      - type: "null"
+  startDate:
+    $ref: ./local-date.yaml
+  endDate:
+    $ref: ./local-date.yaml
+  creatorDisplayName:
+    type: string
+    minLength: 1
+    examples:
+      - Minh
+  savedAt:
+    type: string
+    format: date-time
+    examples:
+      - "2026-12-07T03:10:00Z"
+  budgetStatus:
+    description: Current status for a group schedule, or null for an individual schedule.
+    oneOf:
+      - $ref: ./budget-status.yaml
+      - type: "null"
+examples:
+  - scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+    mode: manual
+    scope: group
+    group:
+      groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+      name: Saigon Weekend
+    startDate: "2026-12-12"
+    endDate: "2026-12-13"
+    creatorDisplayName: Minh
+    savedAt: "2026-12-07T03:10:00Z"
+    budgetStatus:
+      state: withinLimits
+      currentGroupBudgetVnd: 3000000
+      exceededLimits: []
+      participantsOverCap: []

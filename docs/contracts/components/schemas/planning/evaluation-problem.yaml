@@ -1,0 +1,54 @@
+description: |-
+  Problem for a Save that the schedule rules or the reviewed estimate do not allow. Nothing is saved.
+
+  - `schedule-invalid` (422): `violations` lists every rule the draft breaks, and `evaluation` is the current evaluation.
+  - `estimate-changed` (409): the recalculated estimate differs from the reviewed one, for example after a price change. Review `evaluation` and save again with its `estimateDigest`.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    required:
+      - evaluation
+    properties:
+      violations:
+        type: array
+        minItems: 1
+        items:
+          $ref: ./violation.yaml
+      evaluation:
+        $ref: ./evaluation.yaml
+if:
+  required:
+    - type
+  properties:
+    type:
+      const: urn:tripmind:problem:schedule-invalid
+then:
+  type: object
+  required:
+    - violations
+examples:
+  - type: urn:tripmind:problem:estimate-changed
+    title: The estimated spending changed
+    status: 409
+    detail: Prices changed since you reviewed this plan. Review the new estimate and save again.
+    evaluation:
+      evaluatedAt: "2026-12-07T03:05:00Z"
+      release:
+        version: hcm-r2
+      inputRevision: 2
+      draftRevision: 5
+      budget:
+        kind: individual
+        amountVnd: 1000000
+      participants:
+        - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+          displayName: Linh
+          estimateVnd: 95000
+          complete: true
+          exceedsApplicableCap: false
+      stops: []
+      totalVnd: 95000
+      violations: []
+      warnings: []
+      saveable: true
+      estimateDigest: e1.7c1e3a5b9d0f2a4c6e8b0d2f4a6c8e0b

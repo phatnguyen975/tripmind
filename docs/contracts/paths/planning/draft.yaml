@@ -1,0 +1,227 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session identifier.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+put:
+  operationId: replacePlanningDraft
+  tags:
+    - Itinerary Planning
+  summary: Store the edited draft
+  description: |-
+    ### Access
+
+    Creator only.
+
+    ### Effect
+
+    Replaces the whole draft with the submitted one when `draftRevision` is current, stores it before responding and advances `draftRevision`. The draft survives reloads. The response includes a current evaluation when a checked release is active.
+
+    ### Stops and identity
+
+    - Array order within a date is the visit order. Times are minutes from local midnight at the start of that date.
+    - Send `stopId` to keep an existing stop, for example when moving it to another time or date.
+    - Omit `stopId`, or send one the draft does not contain, to add a stop. The server assigns its identity.
+    - Sending an existing `stopId` with a different `placeId` replaces the place: the stop gets a new identity and its selections are discarded.
+    - Stops left out are removed.
+
+    ### Stored or rejected
+
+    The edit is rejected with `422 invalid-input`, and nothing changes, when it would put more than 12 stops on a date, add or move a stop to a date outside the trip, give an end that is not later than its start, introduce a place or option that is not in the active release, give selections to someone who is not a participant, select an option twice for one participant and stop, or repeat a `stopId`.
+
+    Every other draft is stored, even when it breaks planning rules: stops out of order or overlapping, outside a daily window, options of another place, unresolved costs, limits, opening hours, travel gaps, holidays or rain. The evaluation reports them. Stops that were already on a date that is no longer in the trip may stay there, and places and options already in the draft that the active release no longer contains are kept; the evaluation reports both.
+
+    ### Order of checks
+
+    `401`, `403`, `404`, `409 planning-session-closed`, `409 planning-revision-stale`, `503` when the draft introduces a place or option and no release is active, then `422 invalid-input`. Whether a draft introduces a place or option is decided by comparing it with the stored draft.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: The draft revision you edited and the complete new draft.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - draftRevision
+            - itinerary
+          properties:
+            draftRevision:
+              $ref: ../../components/schemas/planning/revision.yaml
+            itinerary:
+              type: array
+              description: Dates with stops, each at most once. Dates no longer in the trip may appear only with stops kept from before the dates changed.
+              examples:
+                - - date: "2026-12-12"
+                    stops:
+                      - placeId: p001
+                        startMinute: 488
+                        endMinute: 570
+              maxItems: 14
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - date
+                  - stops
+                properties:
+                  date:
+                    $ref: ../../components/schemas/planning/local-date.yaml
+                  stops:
+                    type: array
+                    maxItems: 12
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                        - placeId
+                        - startMinute
+                        - endMinute
+                      properties:
+                        stopId:
+                          type: string
+                          format: uuid
+                          description: Existing stop to keep. Omit for a new stop.
+                        placeId:
+                          $ref: ../../components/schemas/places/place-id.yaml
+                        startMinute:
+                          type: integer
+                          minimum: 0
+                          maximum: 2879
+                        endMinute:
+                          type: integer
+                          minimum: 1
+                          maximum: 2880
+                        selections:
+                          type: array
+                          description: Option selections per participant. Omit or leave empty for none.
+                          maxItems: 20
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                              - participantId
+                              - optionIds
+                            properties:
+                              participantId:
+                                $ref: ../../components/schemas/groups/member-id.yaml
+                              optionIds:
+                                type: array
+                                minItems: 1
+                                maxItems: 20
+                                uniqueItems: true
+                                items:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 64
+        example:
+          draftRevision: 4
+          itinerary:
+            - date: "2026-12-12"
+              stops:
+                - stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                  placeId: p001
+                  startMinute: 488
+                  endMinute: 570
+                  selections:
+                    - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                      optionIds:
+                        - p001-d1
+                - placeId: p002
+                  startMinute: 578
+                  endMinute: 660
+  responses:
+    "200":
+      description: "Draft stored. The response is the updated session with a current evaluation, or with `evaluationStatus: unavailable` while no checked release is active."
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/planning-session.yaml
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/session-not-found.yaml
+    "409":
+      description: |-
+        The draft was not stored.
+
+        - `planning-session-closed`: the session is saved or cancelled.
+        - `planning-revision-stale`: `draftRevision` is not current, for example after an edit in another tab or a participant change. `currentDraft` is the stored draft; nothing was overwritten.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            anyOf:
+              - $ref: ../../components/schemas/planning/session-closed-problem.yaml
+              - $ref: ../../components/schemas/planning/stale-revision-problem.yaml
+          examples:
+            stale:
+              value:
+                type: urn:tripmind:problem:planning-revision-stale
+                title: This plan changed elsewhere
+                status: 409
+                detail: Your plan was changed in another tab. Review the latest version and try again.
+                currentInputRevision: 2
+                currentDraft:
+                  draftRevision: 5
+                  itinerary: []
+            closed:
+              value:
+                type: urn:tripmind:problem:planning-session-closed
+                title: This planning session is closed
+                status: 409
+                detail: This trip has already been saved.
+                state: saved
+                scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The draft could not be stored
+
+        `invalid-input` lists each structural error with code `invalid`. Nothing changes.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            tooManyStops:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /days/0/stops
+                    code: invalid
+                    message: A day can have at most 12 stops.
+            dateOutsideTrip:
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Invalid request fields
+                status: 422
+                detail: Correct the listed fields and try again.
+                errors:
+                  - pointer: /days/1/date
+                    code: invalid
+                    message: Choose a date within your trip.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/planning/planning-unavailable.yaml

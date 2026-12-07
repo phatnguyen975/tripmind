@@ -1,0 +1,68 @@
+type: object
+additionalProperties: false
+description: A visit to one checked place. Minutes count from local midnight at the start of the stop's trip date, so values above 1440 fall on the next local date.
+required:
+  - stopId
+  - place
+  - startMinute
+  - endMinute
+  - selections
+properties:
+  stopId:
+    type: string
+    format: uuid
+    description: Server-assigned stop identity. Moving a stop keeps it. Replacing the place gives the stop a new identity.
+    examples:
+      - 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+  place:
+    $ref: ./place-ref.yaml
+  startMinute:
+    type: integer
+    minimum: 0
+    maximum: 2879
+    examples:
+      - 540
+  endMinute:
+    type: integer
+    minimum: 1
+    maximum: 2880
+    description: Later than `startMinute`.
+    examples:
+      - 630
+  selections:
+    type: array
+    description: Option selections per participant. A participant without an entry has selected nothing at this stop.
+    maxItems: 20
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - participantId
+        - options
+      properties:
+        participantId:
+          $ref: ../groups/member-id.yaml
+        options:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: ./selected-option.yaml
+examples:
+  - stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+    place:
+      placeId: p015
+      nameVi: Nhà thờ Đức Bà Sài Gòn
+      nameEn: Saigon Notre-Dame Cathedral Basilica
+      indoorOutdoor: outdoor
+      available: true
+    startMinute: 540
+    endMinute: 600
+    selections:
+      - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+        options:
+          - optionId: p015-m2
+            name: Gửi xe máy
+            priceVnd: 5000
+            visitChargeRelation: addOn
+            available: true
