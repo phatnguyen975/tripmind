@@ -22,7 +22,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "READY",
   "quality-allocations": [
     {
       "requirement-ref": {
