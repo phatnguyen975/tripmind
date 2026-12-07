@@ -42,6 +42,7 @@ type ActivityServices struct {
 	Save          SavedPlaceSaver
 	Remove        SavedPlaceRemover
 	List          SavedPlaceLister
+	CheckIn       PlaceCheckInRecorder
 }
 
 // RegisterActivityRoutes composes the Place Activity endpoints on the shared
@@ -50,6 +51,7 @@ func RegisterActivityRoutes(router *gin.Engine, services ActivityServices) {
 	registerSavePlace(router, services.Authorization, services.Save)
 	registerRemoveSavedPlace(router, services.Authorization, services.Remove)
 	registerListSavedPlaces(router, services.Authorization, services.List)
+	registerCheckIn(router, services.Authorization, services.CheckIn)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the

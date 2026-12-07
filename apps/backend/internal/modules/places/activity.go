@@ -128,19 +128,9 @@ func (s PlaceSaver) Save(ctx context.Context, actor Actor, placeID string) (Save
 		return SaveResult{}, errors.New("place save store is not configured")
 	}
 	if !storablePlaceID(placeID) {
-		// No place can have this identifier, but an unavailable catalog still
-		// outranks a missing place.
-		if _, err := ResolveActiveRelease(ctx, s.Store); err != nil {
-			return SaveResult{}, err
-		}
-		return SaveResult{}, ErrPlaceNotFound
+		return SaveResult{}, unstorablePlace(ctx, s.Store)
 	}
-	now := time.Now
-	if s.Now != nil {
-		now = s.Now
-	}
-	// PostgreSQL keeps microseconds; offer the store exactly what it keeps.
-	savedAt := now().UTC().Truncate(time.Microsecond)
+	savedAt := serverTime(s.Now)
 	var record SavedRecord
 	var created bool
 	var err error
@@ -151,13 +141,37 @@ func (s PlaceSaver) Save(ctx context.Context, actor Actor, placeID string) (Save
 		}
 	}
 	if err != nil {
-		if errors.Is(err, ErrAccessDenied) || errors.Is(err, ErrUnavailable) || errors.Is(err, ErrPlaceNotFound) {
+		if refusedWrite(err) {
 			return SaveResult{}, err
 		}
 		return SaveResult{}, fmt.Errorf("save place %q: %w", placeID, err)
 	}
 	record.Available = true
 	return SaveResult{Place: savedPlace(s.Media, record), Created: created}, nil
+}
+
+// unstorablePlace answers a write for an identifier no place can have. An
+// unavailable catalog still outranks a missing place.
+func unstorablePlace(ctx context.Context, releases ReleaseStore) error {
+	if _, err := ResolveActiveRelease(ctx, releases); err != nil {
+		return err
+	}
+	return ErrPlaceNotFound
+}
+
+// serverTime reads the clock, or the system one when now is nil. PostgreSQL
+// keeps microseconds, so a store is offered exactly what it keeps.
+func serverTime(now func() time.Time) time.Time {
+	if now == nil {
+		now = time.Now
+	}
+	return now().UTC().Truncate(time.Microsecond)
+}
+
+// refusedWrite reports an error that is the documented answer of an activity
+// write, to be returned as it is.
+func refusedWrite(err error) bool {
+	return errors.Is(err, ErrAccessDenied) || errors.Is(err, ErrUnavailable) || errors.Is(err, ErrPlaceNotFound)
 }
 
 // RemoveStore removes entries from a member's want-to-go list.

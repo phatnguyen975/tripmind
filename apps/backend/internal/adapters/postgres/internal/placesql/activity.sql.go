@@ -11,6 +11,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countPlaceCheckIns = `-- name: CountPlaceCheckIns :one
+SELECT count(*)
+FROM place_check_ins
+WHERE account_id = $1 AND place_id = $2::text
+`
+
+type CountPlaceCheckInsParams struct {
+	AccountID pgtype.UUID
+	PlaceID   string
+}
+
+// The account's visits to one place, one per local day.
+func (q *Queries) CountPlaceCheckIns(ctx context.Context, arg CountPlaceCheckInsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPlaceCheckIns, arg.AccountID, arg.PlaceID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteSavedPlace = `-- name: DeleteSavedPlace :exec
 DELETE FROM saved_places
 WHERE account_id = $1 AND place_id = $2::text
@@ -62,8 +81,10 @@ type FindReleaseSavedPlaceFactsRow struct {
 	ImageSourcePageUrl *string
 }
 
-// Display facts of one place of one release with its first approved image.
-// Both keys come from the caller: the release it resolved and the place.
+// Display facts of one place of one release with its first approved image. No
+// row means the release does not hold the place, which is also how a check-in
+// tests it. Both keys come from the caller: the release it resolved and the
+// place.
 func (q *Queries) FindReleaseSavedPlaceFacts(ctx context.Context, arg FindReleaseSavedPlaceFactsParams) (FindReleaseSavedPlaceFactsRow, error) {
 	row := q.db.QueryRow(ctx, findReleaseSavedPlaceFacts, arg.ReleaseID, arg.PlaceID)
 	var i FindReleaseSavedPlaceFactsRow
@@ -101,6 +122,32 @@ func (q *Queries) FindSavedAt(ctx context.Context, arg FindSavedAtParams) (pgtyp
 	var saved_at pgtype.Timestamptz
 	err := row.Scan(&saved_at)
 	return saved_at, err
+}
+
+const insertCheckIn = `-- name: InsertCheckIn :one
+INSERT INTO place_check_ins (id, account_id, place_id, checked_in_at)
+VALUES (gen_random_uuid(), $1, $2::text, $3)
+RETURNING checked_in_at, local_date
+`
+
+type InsertCheckInParams struct {
+	AccountID   pgtype.UUID
+	PlaceID     string
+	CheckedInAt pgtype.Timestamptz
+}
+
+type InsertCheckInRow struct {
+	CheckedInAt pgtype.Timestamptz
+	LocalDate   pgtype.Date
+}
+
+// Records a visit. The database derives its Ho Chi Minh City day, so no caller
+// can store a day that disagrees with the visit time.
+func (q *Queries) InsertCheckIn(ctx context.Context, arg InsertCheckInParams) (InsertCheckInRow, error) {
+	row := q.db.QueryRow(ctx, insertCheckIn, arg.AccountID, arg.PlaceID, arg.CheckedInAt)
+	var i InsertCheckInRow
+	err := row.Scan(&i.CheckedInAt, &i.LocalDate)
+	return i, err
 }
 
 const insertSavedPlace = `-- name: InsertSavedPlace :one
@@ -231,9 +278,10 @@ FOR SHARE
 `
 
 // Locks the account row against a concurrent suspension until the transaction
-// ends, and finds nothing unless the account is an active member. A save takes
-// this lock before any activity row, on every attempt. Removal does not take
-// it: DeleteSavedPlace runs on its own and only deletes the account's entry.
+// ends, and finds nothing unless the account is an active member. A save, on
+// every attempt, and a check-in take this lock before any activity row. Removal
+// does not take it: DeleteSavedPlace runs on its own and only deletes the
+// account's entry.
 func (q *Queries) LockActivityMember(ctx context.Context, accountID pgtype.UUID) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, lockActivityMember, accountID)
 	var id pgtype.UUID

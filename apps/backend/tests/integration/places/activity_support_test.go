@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/media"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/dataimport"
@@ -38,6 +39,7 @@ const (
 const (
 	savedPlacePath  = "paths/places/saved-place.yaml"
 	savedPlacesPath = "paths/places/saved-places.yaml"
+	checkInsPath    = "paths/places/check-ins.yaml"
 )
 
 // activityClock is a controlled clock for the activity operations.
@@ -81,6 +83,7 @@ func newActivityServer(t *testing.T) *activityServer {
 		Save:          places.PlaceSaver{Store: activity, Media: mediaURLs(t), Now: clock.Now},
 		Remove:        places.PlaceRemover{Store: activity},
 		List:          places.PlaceLister{Store: activity, Media: mediaURLs(t)},
+		CheckIn:       places.CheckInRecorder{Store: activity, Now: clock.Now},
 	})
 	s := &activityServer{placesStore: store, tokens: tokens, clock: clock, contracts: contractschema.New(t), handler: router}
 	for id, spec := range map[string][3]string{
@@ -174,6 +177,54 @@ func (s *activityServer) documentedFor(pathItem, method string, status int, resp
 	if err := s.contracts.Validate(s.t, want, response.Body.Bytes()); err != nil {
 		s.t.Fatalf("response does not match the contract: %v\n%s", err, response.Body.String())
 	}
+}
+
+// sendDuringSuspension sends the request while a suspension of the account is
+// still uncommitted, so the request is authenticated as an active member, and
+// commits the suspension once the request waits on it.
+func (s *activityServer) sendDuringSuspension(account string, request *http.Request) *httptest.ResponseRecorder {
+	s.t.Helper()
+	suspender, err := pgx.Connect(s.ctx, s.database.DSN)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer func() { _ = suspender.Close(s.ctx) }()
+	suspension, err := suspender.Begin(s.ctx)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer func() { _ = suspension.Rollback(s.ctx) }() // no effect after the commit
+	var suspenderPID int32
+	if err := suspension.QueryRow(s.ctx, `SELECT pg_backend_pid()`).Scan(&suspenderPID); err != nil {
+		s.t.Fatal(err)
+	}
+	if _, err := suspension.Exec(s.ctx, `UPDATE accounts SET status = 'suspended' WHERE id = $1`, account); err != nil {
+		s.t.Fatal(err)
+	}
+
+	answered := make(chan *httptest.ResponseRecorder, 1)
+	go func() { answered <- s.sendRequest(request) }()
+
+	// Commit only once the write waits on the suspension's lock, or has already
+	// answered without waiting for it.
+	var response *httptest.ResponseRecorder
+	deadline := time.After(10 * time.Second)
+	for waiting := false; !waiting && response == nil; {
+		select {
+		case response = <-answered:
+		case <-deadline:
+			s.t.Fatal("the write neither waited on the suspension nor answered")
+		case <-time.After(10 * time.Millisecond):
+			waiting = s.count(`SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))`, suspenderPID) > 0
+		}
+	}
+	if err := suspension.Commit(s.ctx); err != nil {
+		s.t.Fatal(err)
+	}
+	if response == nil {
+		response = <-answered
+	}
+	return response
 }
 
 // problemType decodes the problem type of a response.

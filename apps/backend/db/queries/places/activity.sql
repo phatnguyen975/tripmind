@@ -1,16 +1,19 @@
 -- name: LockActivityMember :one
 -- Locks the account row against a concurrent suspension until the transaction
--- ends, and finds nothing unless the account is an active member. A save takes
--- this lock before any activity row, on every attempt. Removal does not take
--- it: DeleteSavedPlace runs on its own and only deletes the account's entry.
+-- ends, and finds nothing unless the account is an active member. A save, on
+-- every attempt, and a check-in take this lock before any activity row. Removal
+-- does not take it: DeleteSavedPlace runs on its own and only deletes the
+-- account's entry.
 SELECT id
 FROM accounts
 WHERE id = sqlc.arg(account_id) AND role = 'member' AND status = 'active'
 FOR SHARE;
 
 -- name: FindReleaseSavedPlaceFacts :one
--- Display facts of one place of one release with its first approved image.
--- Both keys come from the caller: the release it resolved and the place.
+-- Display facts of one place of one release with its first approved image. No
+-- row means the release does not hold the place, which is also how a check-in
+-- tests it. Both keys come from the caller: the release it resolved and the
+-- place.
 SELECT cp.place_id AS id, cp.name_vi, cp.name AS name_en,
     cp.category AS type_code, cp.category_vi AS type_label_vi, cp.district,
     img.object_key AS image_object_key, img.author AS image_author, img.license AS image_license,
@@ -79,3 +82,16 @@ WHERE sp.account_id = sqlc.arg(account_id)
         OR (sp.saved_at = sqlc.narg(after_saved_at)::timestamptz AND sp.place_id > sqlc.narg(after_place_id)::text))
 ORDER BY sp.saved_at DESC, sp.place_id
 LIMIT sqlc.arg(row_limit);
+
+-- name: InsertCheckIn :one
+-- Records a visit. The database derives its Ho Chi Minh City day, so no caller
+-- can store a day that disagrees with the visit time.
+INSERT INTO place_check_ins (id, account_id, place_id, checked_in_at)
+VALUES (gen_random_uuid(), sqlc.arg(account_id), sqlc.arg(place_id)::text, sqlc.arg(checked_in_at))
+RETURNING checked_in_at, local_date;
+
+-- name: CountPlaceCheckIns :one
+-- The account's visits to one place, one per local day.
+SELECT count(*)
+FROM place_check_ins
+WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text;
