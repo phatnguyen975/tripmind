@@ -1,7 +1,6 @@
 package places
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -309,17 +308,21 @@ func DecodeListCursor(raw string) (ListPosition, error) {
 		return ListPosition{}, ErrMalformedListCursor
 	}
 	var token listCursor
-	decoder := json.NewDecoder(bytes.NewReader(decoded))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&token); err != nil || decoder.More() {
+	if err := json.Unmarshal(decoded, &token); err != nil {
 		return ListPosition{}, ErrMalformedListCursor
 	}
 	savedAt, err := time.Parse(time.RFC3339Nano, token.SavedAt)
 	if err != nil || !storablePlaceID(token.PlaceID) ||
-		savedAt.Format(time.RFC3339Nano) != token.SavedAt || savedAt.Location() != time.UTC ||
 		!savedAt.Equal(savedAt.Truncate(time.Microsecond)) ||
 		savedAt.Before(earliestCursorTime) || savedAt.After(latestCursorTime) {
 		return ListPosition{}, ErrMalformedListCursor
 	}
-	return ListPosition{SavedAt: savedAt, PlaceID: token.PlaceID}, nil
+	// Reading JSON is lenient about key order and case, spacing, unknown keys
+	// and trailing text, and a time has many spellings. Only the text the
+	// encoder writes for this position is accepted.
+	position := ListPosition{SavedAt: savedAt, PlaceID: token.PlaceID}
+	if EncodeListCursor(position) != raw {
+		return ListPosition{}, ErrMalformedListCursor
+	}
+	return position, nil
 }

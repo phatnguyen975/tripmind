@@ -2,6 +2,7 @@ package places
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"strings"
 	"testing"
@@ -304,5 +305,24 @@ func TestListCursorRoundTripsAndRejectsForgeries(t *testing.T) {
 		if _, err := DecodeListCursor(raw); !errors.Is(err, ErrMalformedListCursor) {
 			t.Errorf("%s: err = %v, want ErrMalformedListCursor", name, err)
 		}
+	}
+}
+
+func TestListCursorAcceptsOnlyTheEncodedForm(t *testing.T) {
+	// Each body holds a valid position, written differently from the encoder.
+	for name, body := range map[string]string{
+		"reordered keys":   `{"p":"p079","t":"2026-12-08T03:00:00Z"}`,
+		"upper-case keys":  `{"T":"2026-12-08T03:00:00Z","P":"p079"}`,
+		"inner spaces":     `{"t": "2026-12-08T03:00:00Z", "p": "p079"}`,
+		"trailing space":   `{"t":"2026-12-08T03:00:00Z","p":"p079"} `,
+		"trailing brace":   `{"t":"2026-12-08T03:00:00Z","p":"p079"}}`,
+		"trailing bracket": `{"t":"2026-12-08T03:00:00Z","p":"p079"}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			position, err := DecodeListCursor(base64.RawURLEncoding.EncodeToString([]byte(body)))
+			if !errors.Is(err, ErrMalformedListCursor) {
+				t.Errorf("decode %s = %+v, %v; want ErrMalformedListCursor", body, position, err)
+			}
+		})
 	}
 }

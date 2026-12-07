@@ -3,6 +3,7 @@
 package placesintegration
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -207,6 +208,43 @@ func TestListRejectsInvalidQueries(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestListRejectsACursorItDidNotWrite covers T01.9-AC-02: the position of a
+// real cursor written any other way is refused, while the cursor as issued
+// still reads the next page.
+func TestListRejectsACursorItDidNotWrite(t *testing.T) {
+	s := newActivityServer(t)
+	s.saveAt(activityMember, "p001", listEpoch)
+	s.saveAt(activityMember, "p002", listEpoch.Add(time.Hour))
+	response, first := s.list(activityMember, "limit=1")
+	s.documentedFor(savedPlacesPath, "get", http.StatusOK, response)
+	if first.NextCursor == nil {
+		t.Fatalf("first page = %s; want a next cursor", response.Body.String())
+	}
+	issued, err := base64.RawURLEncoding.DecodeString(*first.NextCursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, body := range map[string]string{
+		"leading space":  " " + string(issued),
+		"trailing brace": string(issued) + "}",
+	} {
+		rewritten := base64.RawURLEncoding.EncodeToString([]byte(body))
+		response, _ := s.list(activityMember, "cursor="+rewritten)
+		s.documentedFor(savedPlacesPath, "get", http.StatusBadRequest, response)
+		if got := response.Body.String(); problemType(t, response) != "invalid-place-list-query" ||
+			!strings.Contains(got, `"name":"cursor"`) {
+			t.Errorf("%s: %s; want invalid-place-list-query naming cursor", name, got)
+		}
+	}
+
+	response, second := s.list(activityMember, "cursor="+url.QueryEscape(*first.NextCursor))
+	s.documentedFor(savedPlacesPath, "get", http.StatusOK, response)
+	if !sameIDs(listedIDs(second), "p001") {
+		t.Fatalf("second page = %v; want p001", listedIDs(second))
+	}
 }
 
 // TestListShowsRetiredPlacesAsUnavailable covers T01.4-AC-04.
