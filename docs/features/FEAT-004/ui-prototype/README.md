@@ -91,6 +91,8 @@ Some behavior is backend-only. The prototype shows only its visible results, and
 - **UI-AC-010:** The first page load keeps focus at the document start so the skip link comes first. Later route changes focus the page heading and set a descriptive browser title.
 - **UI-AC-011:** Theme, language, focus, contrast, reflow and reduced-motion behavior follow the [global rules](../../../blueprint/ui-design/README.md#accessibility-and-verification).
 
+The approved prototype demonstration is recorded at commit `9b7e162da7099412852c4ba7748bb7618fe3182f`.
+
 ## Demonstration and Replay
 
 From the repository root, run:
