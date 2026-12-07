@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap"
 	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
 )
@@ -191,6 +192,62 @@ func TestSaveRequiresAnEligibleMember(t *testing.T) {
 
 	if got := s.count(`SELECT count(*) FROM saved_places WHERE account_id <> $1`, activityMember); got != 0 {
 		t.Fatalf("rows written for another account = %d; want 0", got)
+	}
+}
+
+// TestSaveRacingASuspensionIsDenied covers T01.7-AC-01: a suspension that is
+// not yet committed when the request is authenticated, and commits before the
+// write, leaves nothing behind.
+func TestSaveRacingASuspensionIsDenied(t *testing.T) {
+	s := newActivityServer(t)
+	suspender, err := pgx.Connect(s.ctx, s.database.DSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = suspender.Close(s.ctx) }()
+	suspension, err := suspender.Begin(s.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = suspension.Rollback(s.ctx) }() // no effect after the commit
+	var suspenderPID int32
+	if err := suspension.QueryRow(s.ctx, `SELECT pg_backend_pid()`).Scan(&suspenderPID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := suspension.Exec(s.ctx, `UPDATE accounts SET status = 'suspended' WHERE id = $1`, activityMember); err != nil {
+		t.Fatal(err)
+	}
+
+	request := newRequest(http.MethodPut, "/saved-places/p002", s.bearer(activityMember))
+	answered := make(chan *httptest.ResponseRecorder, 1)
+	go func() { answered <- s.sendRequest(request) }()
+
+	// Commit only once the save waits on the suspension's lock, or has already
+	// answered without waiting for it.
+	var response *httptest.ResponseRecorder
+	deadline := time.After(10 * time.Second)
+	for waiting := false; !waiting && response == nil; {
+		select {
+		case response = <-answered:
+		case <-deadline:
+			t.Fatal("the save neither waited on the suspension nor answered")
+		case <-time.After(10 * time.Millisecond):
+			waiting = s.count(`SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))`, suspenderPID) > 0
+		}
+	}
+	if err := suspension.Commit(s.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if response == nil {
+		response = <-answered
+	}
+
+	s.documentedFor(savedPlacePath, "put", http.StatusForbidden, response)
+	if got := problemType(t, response); got != "access-denied" {
+		t.Errorf("problem = %s; want access-denied", got)
+	}
+	if got := s.savedRows(activityMember); got != 0 {
+		t.Errorf("saved rows for the suspended member = %d; want 0", got)
 	}
 }
 
