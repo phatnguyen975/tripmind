@@ -24,17 +24,36 @@ async function saveAmount(page: Page, trigger: string, amount: string) {
   await expect(dialog).toBeHidden();
 }
 
-/** Collects every Travel Groups JSON body the page receives. */
-function captureGroupBodies(page: Page): unknown[] {
-  const bodies: unknown[] = [];
+/**
+ * Collects every Travel Groups JSON body the page receives. Call the returned
+ * function to wait until each captured body has been read.
+ */
+function captureGroupBodies(page: Page): () => Promise<unknown[]> {
+  const pending: Promise<unknown>[] = [];
   const { apiUrl } = getJourneyEnv();
-  page.on("response", async (response) => {
-    const url = response.url();
-    if (!url.startsWith(`${apiUrl}/groups`)) return;
+  page.on("response", (response) => {
+    if (!response.url().startsWith(`${apiUrl}/groups`)) return;
     if (!response.headers()["content-type"]?.includes("json")) return;
-    bodies.push(await response.json().catch(() => null));
+    pending.push(response.json().catch(() => null));
   });
-  return bodies;
+  return () => Promise.all(pending);
+}
+
+/** Waits for the trip participants response the group page requests. */
+function participantsResponse(page: Page) {
+  return page.waitForResponse((response) =>
+    response.url().endsWith("/trip-participants"),
+  );
+}
+
+/** True when one of the bodies is a trip participants response. */
+function hasParticipants(bodies: unknown[]): boolean {
+  return bodies.some(
+    (body) =>
+      body !== null &&
+      typeof body === "object" &&
+      "eligibleParticipants" in body,
+  );
 }
 
 /** Lists every key under which a value appears anywhere in the bodies. */
@@ -150,7 +169,8 @@ test.describe("Budget, caps and eligible participants across member sessions (FE
 
     // AC-03: Linh's view carries only her own cap and the lowest cap.
     const organizer = await sessions.open(linh);
-    const linhBodies = captureGroupBodies(organizer.page);
+    const linhCapture = captureGroupBodies(organizer.page);
+    const linhParticipants = participantsResponse(organizer.page);
     await organizer.page.goto(`/groups/${groupId}`);
     const linhLimits = organizer.page.getByRole("region", {
       name: "Giới hạn chi tiêu",
@@ -163,6 +183,9 @@ test.describe("Budget, caps and eligible participants across member sessions (FE
       linhLimits.getByText("Không hiển thị ai đặt.", { exact: false }),
     ).toBeVisible();
     await expect(linhLimits.getByText(/Minh|An/)).toHaveCount(0);
+    await linhParticipants;
+    const linhBodies = await linhCapture();
+    expect(hasParticipants(linhBodies)).toBe(true);
     expect(keysHolding(linhBodies, 800000)).toEqual([]);
     expect(new Set(keysHolding(linhBodies, 600000))).toEqual(
       new Set(["effectiveCapVnd"]),
@@ -170,7 +193,8 @@ test.describe("Budget, caps and eligible participants across member sessions (FE
 
     // AC-04: with a budget of 3,000,000 VND, Minh's trip card.
     await saveAmount(organizer.page, "Đặt ngân sách", "3000000");
-    const minhBodies = captureGroupBodies(member.page);
+    const minhCapture = captureGroupBodies(member.page);
+    const minhParticipants = participantsResponse(member.page);
     await member.page.reload();
     const trip = member.page.getByRole("region", { name: "Chuyến đi nhóm" });
     for (const name of ["Linh", "Minh", "An"]) {
@@ -188,6 +212,9 @@ test.describe("Budget, caps and eligible participants across member sessions (FE
       name: "Giới hạn chi tiêu",
     });
     await expect(minhLimits.getByText(/^800\.000\s₫$/)).toBeVisible();
+    await minhParticipants;
+    const minhBodies = await minhCapture();
+    expect(hasParticipants(minhBodies)).toBe(true);
     expect(new Set(keysHolding(minhBodies, 800000))).toEqual(
       new Set(["myCapVnd"]),
     );
