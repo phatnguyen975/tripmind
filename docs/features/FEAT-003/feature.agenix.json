@@ -26,7 +26,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "IN-PROGRESS",
+  "status": "DONE",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -136,6 +136,257 @@
     {
       "target": "docs/features/FEAT-003/ui-prototype/README.md",
       "revision": "33738382fce8894309de5a8fb3174940ac57648e"
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint-id": "FEAT-003-acceptance-1",
+      "phase": "ship",
+      "step": "run",
+      "item-id": "FEAT-003",
+      "recorded-at": "2026-12-07T08:40:47Z",
+      "outcome": "Every FEAT-003 ticket (T01 to T09) is merged with passing post-merge checks and every task is DONE or approved CANCELLED; all 35 spec and 8 UI acceptance IDs are covered. The integrated checks on main passed except two pre-existing FEAT-002-T07.5 place journeys, accepted by an owner override. Accepted gaps: FEAT-003-T09.8 touch checks used emulation (#240) and FEAT-003-T09.9 used a local isolated environment instead of a hosted release environment (#241). Nothing is exposed.",
+      "next-action": "Merge the finalization PR after its CI passes, then verify the post-merge checks on main. Repeat the FEAT-003-T09.9 release checks when a hosted release environment exists.",
+      "references": [
+        {
+          "target": "docs/features/FEAT-003/spec.md#9-acceptance-criteria",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d"
+        },
+        {
+          "target": "apps/web/tests/e2e/manual/travel-groups-journeys-sign-off.md",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d"
+        },
+        {
+          "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+        },
+        {
+          "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7475860585"
+        },
+        {
+          "target": "https://github.com/phatnguyen975/tripmind/pull/285"
+        }
+      ],
+      "candidate": {
+        "base-commit": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+        "tree": "3aa2d7ed7279367ae3c2f55dc4cb93c325ac5001"
+      },
+      "verification": [
+        {
+          "check-id": "e2e-journey-tests",
+          "result": "failed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          },
+          "detail": "43 passed, 2 failed. All 16 Travel Groups journeys passed. The 2 failures are FEAT-002-T07.5 place journeys (details-media-credits.spec.ts:19 and :48) that fail identically without FEAT-003 changes; overridden for FEAT-003 by the owner and reported on #76."
+        },
+        {
+          "check-id": "e2e-tests",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          },
+          "detail": "190 passed, including 42 Travel Groups browser checks."
+        },
+        {
+          "check-id": "web-unit-tests",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          },
+          "detail": "684 passed."
+        },
+        {
+          "check-id": "web-format-check",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "web-lint",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "web-typecheck",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "web-build",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "backend-format-check",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "backend-import-format-check",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          },
+          "detail": "goimports v0.53.0."
+        },
+        {
+          "check-id": "backend-vet",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "backend-lint",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          },
+          "detail": "golangci-lint v2.15.0, 0 issues."
+        },
+        {
+          "check-id": "backend-migration-validate",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "backend-race-tests",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "backend-postgres-integration",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          },
+          "detail": "accounts, groups, places and publication packages."
+        },
+        {
+          "check-id": "backend-ci-live-contracts",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "postman-scenario",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          },
+          "detail": "Travel Groups collection through the live-contract harness: 51 requests, 173 assertions, 0 failed."
+        },
+        {
+          "check-id": "contracts-format-check",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "openapi-validate",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        },
+        {
+          "check-id": "openapi-lint",
+          "result": "passed",
+          "at": "2026-12-07T08:40:47Z",
+          "environment": "local macOS, Docker, disposable postgres:18, Chromium",
+          "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+          "evidence-ref": {
+            "target": "https://github.com/phatnguyen975/tripmind/issues/174#issuecomment-7476542288"
+          }
+        }
+      ],
+      "decision": {
+        "kind": "feature-acceptance",
+        "result": "approved",
+        "actor": "tiennt220805",
+        "at": "2026-12-07T08:42:46Z",
+        "confirmation": "human-in-session: the owner accepted FEAT-003 on the integrated acceptance results and approved the finalization publication",
+        "revision": "376a7c9697de56e323116ee5cddd8cfcf9f0137d",
+        "authorized-actions": [
+          {
+            "action": "commit and push the completion record",
+            "target": "docs/status-FEAT-003"
+          },
+          {
+            "action": "open the feature finalization pull request",
+            "target": "docs/status-FEAT-003 -> main"
+          }
+        ]
+      }
     }
   ]
 }
