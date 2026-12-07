@@ -342,7 +342,8 @@ describe("renaming a group", () => {
       "Đà Lạt",
     );
     await user.click(screen.getByRole("button", { name: "Lưu" }));
-    expect(await screen.findByText("Đã đổi tên nhóm.")).toBeVisible();
+    const announcements = await screen.findAllByText("Đã đổi tên nhóm.");
+    expect(announcements.some((el) => el.tagName === "P")).toBe(true);
   });
   it("announces each saved rename through one persistent polite region", async () => {
     setup();

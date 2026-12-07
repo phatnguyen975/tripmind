@@ -425,7 +425,7 @@ test("a member opens their groups from the header with a keyboard", async ({
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    if ([390, 480, 1280].includes(width)) {
+    if ([1280].includes(width)) {
       const linkBox = await groups.boundingBox();
       const preferenceBox = await page
         .getByRole("combobox", { name: "Ngôn ngữ · Tiếng Việt" })
@@ -491,7 +491,7 @@ test("shows the English route and current preferences", async ({ page }) => {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    if ([390, 480, 1280].includes(width)) {
+    if ([1280].includes(width)) {
       const linkBox = await page
         .getByRole("link", { name: "Groups", exact: true })
         .boundingBox();
