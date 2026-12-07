@@ -21,7 +21,8 @@ export const placeActivitySchema = z.object({
 export type PlaceActivity = z.infer<typeof placeActivitySchema>;
 
 export const savedPlaceSchema = z.object({
-  placeId: z.string().min(1),
+  id: z.string().min(1).optional(),
+  placeId: z.string().min(1).optional(),
   savedAt: z.string().min(1),
 });
 
