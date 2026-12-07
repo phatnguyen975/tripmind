@@ -254,6 +254,27 @@ func TestCheckInRepeatOnTheSameDayReturnsTheExistingVisit(t *testing.T) {
 	}
 }
 
+// TestCheckInRepeatReturnsTheMembersOwnVisit covers T02.4-AC-01: another
+// member's visit to the place that day is never the answer to a repeat. Both
+// members repeat, so a read across members is wrong for one of them whichever
+// visit it finds.
+func TestCheckInRepeatReturnsTheMembersOwnVisit(t *testing.T) {
+	s := newActivityServer(t)
+	s.checkInAt(activityMember, "p002", time.Date(2026, 12, 8, 2, 0, 0, 0, time.UTC))
+	s.checkInAt(activityOther, "p002", time.Date(2026, 12, 8, 3, 0, 0, 0, time.UTC))
+
+	s.clock.Set(time.Date(2026, 12, 8, 11, 0, 0, 0, time.UTC))
+	for account, checkedInAt := range map[string]string{
+		activityMember: "2026-12-08T02:00:00Z",
+		activityOther:  "2026-12-08T03:00:00Z",
+	} {
+		body := s.checkedIn(http.StatusOK, s.checkIn(account, "p002"))
+		if !body.is(checkedInAt, "2026-12-08", false, 1) {
+			t.Errorf("repeat by %s = %+v; want checkedInAt %s, its own single visit", account, body, checkedInAt)
+		}
+	}
+}
+
 // TestCheckInStartsANewDayAtLocalMidnight covers T02.2-AC-02. Ho Chi Minh City
 // midnight is 17:00 UTC.
 func TestCheckInStartsANewDayAtLocalMidnight(t *testing.T) {
