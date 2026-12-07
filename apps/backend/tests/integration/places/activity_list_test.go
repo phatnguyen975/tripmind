@@ -269,6 +269,36 @@ func TestListShowsRetiredPlacesAsUnavailable(t *testing.T) {
 	})
 }
 
+// TestListPrefersTheActiveReleaseOverANewerPublication covers T01.6-AC-01: an
+// older release that is activated again after a newer one was published wins
+// over that publication.
+func TestListPrefersTheActiveReleaseOverANewerPublication(t *testing.T) {
+	s := newActivityServer(t)
+	base := loadRepositoryRelease(t)
+	activeName := placeNamed(t, base, "p002").NameVI
+	s.saveAt(activityMember, "p002", listEpoch)
+
+	r2 := cloneRelease(t, base)
+	r2.Version = secondRelease
+	r2.Prices.Version, r2.Holidays.Version = secondRelease, secondRelease
+	for i := range r2.Places {
+		if r2.Places[i].ID == "p002" {
+			r2.Places[i].NameVI = "Địa điểm p002 bản r2"
+		}
+	}
+	s.publishRelease(r2)
+	s.activate("hcm-r1")
+
+	response, page := s.list(activityMember, "")
+	s.documentedFor(savedPlacesPath, "get", http.StatusOK, response)
+	if !sameIDs(listedIDs(page), "p002") {
+		t.Fatalf("list = %v; want p002", listedIDs(page))
+	}
+	if item := page.Items[0]; !item.Available || item.NameVi != activeName {
+		t.Errorf("p002 = %+v; want the facts of the active hcm-r1 and available true", item)
+	}
+}
+
 // TestListRequiresAnEligibleMember covers T01.4-AC-05.
 func TestListRequiresAnEligibleMember(t *testing.T) {
 	s := newActivityServer(t)
