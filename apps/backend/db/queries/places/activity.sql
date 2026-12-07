@@ -192,3 +192,13 @@ LEFT JOIN (
 LEFT JOIN place_reviews pr ON pr.account_id = sqlc.arg(account_id) AND pr.place_id = p.id
 WHERE p.id = sqlc.arg(place_id)::text
     AND EXISTS (SELECT 1 FROM checked_places cp WHERE cp.place_id = p.id);
+
+-- name: ListVisitedPlaceIDsByAccounts :many
+-- Returns the distinct place identifiers each requested account has checked in
+-- at, ordered by account and place identifier. Reads only place_check_ins so
+-- retired places and inactive-release states remain readable, and excludes
+-- check-in times, visit counts, ratings and saved places.
+SELECT DISTINCT account_id, place_id
+FROM place_check_ins
+WHERE account_id = ANY(sqlc.arg(account_ids)::uuid[])
+ORDER BY account_id, place_id;

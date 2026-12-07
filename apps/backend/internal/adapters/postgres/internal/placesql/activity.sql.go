@@ -323,6 +323,42 @@ func (q *Queries) ListSavedPlaces(ctx context.Context, arg ListSavedPlacesParams
 	return items, nil
 }
 
+const listVisitedPlaceIDsByAccounts = `-- name: ListVisitedPlaceIDsByAccounts :many
+SELECT DISTINCT account_id, place_id
+FROM place_check_ins
+WHERE account_id = ANY($1::uuid[])
+ORDER BY account_id, place_id
+`
+
+type ListVisitedPlaceIDsByAccountsRow struct {
+	AccountID pgtype.UUID
+	PlaceID   string
+}
+
+// Returns the distinct place identifiers each requested account has checked in
+// at, ordered by account and place identifier. Reads only place_check_ins so
+// retired places and inactive-release states remain readable, and excludes
+// check-in times, visit counts, ratings and saved places.
+func (q *Queries) ListVisitedPlaceIDsByAccounts(ctx context.Context, accountIds []pgtype.UUID) ([]ListVisitedPlaceIDsByAccountsRow, error) {
+	rows, err := q.db.Query(ctx, listVisitedPlaceIDsByAccounts, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVisitedPlaceIDsByAccountsRow
+	for rows.Next() {
+		var i ListVisitedPlaceIDsByAccountsRow
+		if err := rows.Scan(&i.AccountID, &i.PlaceID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVisitedPlaces = `-- name: ListVisitedPlaces :many
 SELECT v.place_id AS id, v.visit_count, v.last_checked_in_at,
     facts.name_vi, facts.name_en, facts.latitude, facts.longitude, facts.coord_precision,
