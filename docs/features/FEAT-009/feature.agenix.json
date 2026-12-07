@@ -22,7 +22,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "READY",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -30,6 +30,12 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify administrator-only creation, activation, expiration, single use and absence of default passwords."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-009/spec.md",
+      "revision": "abdc3aecbc2f507ea60ef45e7abd27e924b07f3a"
     }
   ]
 }
