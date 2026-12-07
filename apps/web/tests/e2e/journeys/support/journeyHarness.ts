@@ -256,6 +256,33 @@ export async function clearMediaFailures(): Promise<void> {
   await postPlaceControl("/places/media-failure", { clear: true });
 }
 
+export interface PlaceActivityState {
+  saved: boolean;
+  savedAt?: string | null;
+  visitCount: number;
+  latestCheckInAt?: string | null;
+  checkedInToday: boolean;
+  rating: { stars: number; ratedAt: string } | null;
+}
+
+export async function getPlaceActivityState(
+  accountId: string,
+  placeId: string,
+): Promise<PlaceActivityState> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(
+    `${controlUrl}/places/activity-state?accountId=${encodeURIComponent(accountId)}&placeId=${encodeURIComponent(placeId)}`,
+  );
+  if (!res.ok) {
+    throw new Error(`getPlaceActivityState failed with status ${res.status}`);
+  }
+  return (await res.json()) as PlaceActivityState;
+}
+
+export async function activateRetiredFixture(placeId = "p001"): Promise<void> {
+  await postPlaceControl("/places/activate-retired-fixture", { placeId });
+}
+
 const STAND_IN_OSM_TILE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#e8e0d0"/><path d="M0 128H256M128 0V256" stroke="#fff" stroke-width="8"/></svg>';
 
