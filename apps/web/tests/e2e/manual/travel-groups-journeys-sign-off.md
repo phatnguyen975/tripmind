@@ -92,11 +92,11 @@ For the **touch** pass, every control above must be reachable and operable witho
 
 ### Environment Metadata
 
-- **Deployed Revision:** `<commit-sha>`
-- **Environment:** `<authorized-isolated-environment-name-and-url>`
-- **Database:** `<PostgreSQL version and database name, without credentials>`
+- **Deployed Revision:** `3f381b2` (branch `feat/FEAT-003-T09-real-boundary-verification`, which contains `main` at `b3f85c5`)
+- **Environment:** local isolated environment on the verifier's machine, used under the team decision and override recorded on #241 because no hosted release environment exists yet. Docker network `t099`; the API on `127.0.0.1:18080`; an nginx 1.27 reverse proxy with caching on `127.0.0.1:18081` in front of it; Vite on `127.0.0.1:4173` calling the API through the proxy. Nothing was reachable from outside the machine, and everything was removed afterwards.
+- **Database:** PostgreSQL 18.7 in Docker, database `tripmind` owned by the migration role `tripmind_migrator`; the API connected as the application role `tripmind_app` (neither role is a superuser or can create roles or databases).
 - **Verifier:** `tiennt220805`
-- **Date:** `<YYYY-MM-DD>`
+- **Date:** 2026-12-07
 
 ### Exposure Boundary
 
@@ -132,15 +132,17 @@ Before starting, confirm that the candidate runs only in the authorized isolated
 
 ### Release Verification Result Table
 
-| Handoff                             | Service Used (Real / Controlled)         | Synthetic Account Outcome | Notes |
-| ----------------------------------- | ---------------------------------------- | ------------------------- | ----- |
-| Exposure boundary confirmed         | Authorized isolated environment          | Pending                   |       |
-| Migration `00007_travel_groups.sql` | Candidate PostgreSQL                     | Pending                   |       |
-| Application role privileges         | Candidate PostgreSQL                     | Pending                   |       |
-| Invitation limit settings           | Candidate configuration                  | Pending                   |       |
-| Browser journeys 1 to 7             | Candidate web and API                    | Pending                   |       |
-| Postman CLI collection              | Candidate API                            | Pending                   |       |
-| Shared caches                       | Candidate edge                           | Pending                   |       |
-| Logs and traces                     | Candidate log store (and traces, if any) | Pending                   |       |
+**Accepted gap:** these results come from the local isolated environment described above, not from Neon, Render and Cloudflare Pages. They show that the code works with a least-privilege application role and behind a caching proxy. Check the privileges, invitation settings, edge caching and log handling again on the hosted release environment once it exists.
+
+| Handoff                             | Service Used (Real / Controlled)                    | Synthetic Account Outcome | Notes                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------- | --------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Exposure boundary confirmed         | Local isolated environment (team decision on #241)  | Pass                      | Loopback only; containers, network and processes removed after the run                                                                                                                                                                                                                                                        |
+| Migration `00007_travel_groups.sql` | Local PostgreSQL 18.7, `goose` v3.30.1              | Pass                      | `goose up` as `tripmind_migrator` applied 00001–00008; `goose status` lists all as applied                                                                                                                                                                                                                                    |
+| Application role privileges         | Local PostgreSQL 18.7                               | Pass                      | `tripmind_app`: `INSERT, SELECT, UPDATE` on `travel_groups`, `group_memberships`, `group_invitations`; `DELETE, INSERT, SELECT, UPDATE` on `group_invitation_attempt_windows`; no `TRUNCATE`, `REFERENCES`, `TRIGGER` or ownership. Derived from `db/queries/groups`; proven sufficient by the browser and Postman rows below |
+| Invitation limit settings           | Local API configuration                             | Pass                      | All three `GROUP_INVITATION_*` unset, so the defaults apply: 15-minute window, 30 previews, 10 joins                                                                                                                                                                                                                          |
+| Browser journeys 1 to 7             | Local web, API as `tripmind_app`, through the proxy | Pass                      | Keyboard-only run in Vietnamese, 25 of 25 steps; real macOS clipboard matched the copied link                                                                                                                                                                                                                                 |
+| Postman CLI collection              | Local API as `tripmind_app`, through the proxy      | Pass                      | Environment file outside the repository; 51 requests, 173 assertions, 0 failed, including the suspension folder through a local control server                                                                                                                                                                                |
+| Shared caches                       | nginx 1.27 with `proxy_cache` (controlled edge)     | Pass                      | Positive control: `/health` without `Cache-Control` was served from cache (`HIT`). Every Travel Groups response carried `Cache-Control: no-store` and was a `MISS` with no `Age`; Linh and Minh requesting the same URL each received their own view                                                                          |
+| Logs and traces                     | API log, proxy access and error logs                | Pass                      | No 43-character invitation token, JWT, `join#` link, cap amount or password in any log; positive control: the acceptance request lines are present. Invitations are stored only as 32-byte digests. The API configures no tracer                                                                                              |
 
 **Confirmation to post on issue #174 for FEAT-003-T09.9:** Post a comment on `#174` with the deployed revision, the isolated environment, which handoffs used real services and which were controlled, and the outcome of each row. Confirm that unfinished behavior stays in the authorized isolated environment pending separate release authorization. Record no token, link, credential or connection string.
