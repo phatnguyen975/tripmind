@@ -76,15 +76,15 @@ The stakeholder confirmed these interface choices on 2026-12-07.
 
 ## Open Items for Later Steps
 
-- **Data step:**
-  - **Draft storage:** store the draft document version and the stop identity map in `planning_sessions.draft`.
-  - **Evaluation storage:** evaluations are computed on demand and not stored.
-  - **Digest:** define the `estimateDigest` encoding and the Save request digest stored in `schedule_save_requests.request_digest`.
-  - **Open-session limit:** enforce the limit of 20 open sessions under concurrent starts.
-  - **Locking:** set the account-row lock order that serializes Save with suspension.
-  - **Forecasts:** set the forecast freshness window and the location granularity. Every draft write returns an evaluation, so forecast reuse must keep edits responsive.
-  - **Saved warnings:** store each warning's `civilDate` with its code, `date` and stop in `schedule_revisions.warnings`, so viewers of a saved schedule see it.
-- **Planning events:** record at most one intermediate-violation event per `(inputRevision, draftRevision)` pair. Session reads, draft writes and explicit evaluations all return evaluations, and repeated reads must not inflate the SC-04 counts. Every new session starts with `scheduleEmpty`. The data step should either exclude that code from violation events or record them only on explicit evaluation and Save attempts. The data step owns event storage.
+- **Data step:** resolved by the [data impact assessment](data-impact.md).
+  - **Draft storage:** draft and request documents with version `1`, and `created_at` for the planning start. See [D-02](data-impact.md#d-02-session-documents-and-creation-time).
+  - **Evaluation storage:** evaluations are computed on demand and not stored. See D-02.
+  - **Digest:** the `e1.` estimate digest and the Save request digest. See [D-06](data-impact.md#d-06-digests).
+  - **Open-session limit:** a per-creator advisory lock before the count. See [D-03](data-impact.md#d-03-open-session-limit).
+  - **Locking:** publication, accounts, group and session, in that order. See [D-05](data-impact.md#d-05-save-transaction-and-lock-order).
+  - **Forecasts:** a 60-minute in-process cache per 0.1° cell, `forecast_days=8` and the preceding-hour mapping. See [D-09](data-impact.md#d-09-forecast-evidence-and-cache).
+  - **Saved warnings:** stored as `{code, date, civilDate, stopId}`. See [D-07](data-impact.md#d-07-accepted-schedule-rows).
+- **Planning events:** resolved by `planning_events` in PostgreSQL, with one violation event per revision pair, no `scheduleEmpty` and no writes on `GET`. See [D-10](data-impact.md#d-10-planning-events).
 - **UI step:** the planner layout, keyboard reordering, how the evaluation is presented and where Save confirmation appears.
 
 ## Conformance Map
