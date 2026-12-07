@@ -310,3 +310,43 @@ func (a PlaceActivity) RateInActiveRelease(ctx context.Context, accountID, place
 	}
 	return rating, nil
 }
+
+// ReadPlaceActivity reads one account's saved state, visit summary, today's
+// check-in flag in Asia/Ho_Chi_Minh, and current rating for any place published
+// in at least one release.
+func (a PlaceActivity) ReadPlaceActivity(ctx context.Context, accountID, placeID string, now time.Time) (places.PlaceActivity, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return places.PlaceActivity{}, places.ErrAccessDenied
+	}
+	row, err := placesql.New(a.Pool).ReadPlaceActivity(ctx, placesql.ReadPlaceActivityParams{
+		AccountID: account,
+		PlaceID:   placeID,
+		Now:       pgtype.Timestamptz{Time: now, Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return places.PlaceActivity{}, places.ErrPlaceNotFound
+	}
+	if err != nil {
+		return places.PlaceActivity{}, fmt.Errorf("read place activity: %w", err)
+	}
+	activity := places.PlaceActivity{
+		PlaceID:        row.PlaceID,
+		Available:      row.Available,
+		VisitCount:     int(row.VisitCount),
+		CheckedInToday: row.CheckedInToday,
+		CanRate:        row.Available && row.VisitCount > 0,
+	}
+	if row.SavedAt.Valid {
+		savedAt := row.SavedAt.Time.UTC()
+		activity.SavedAt = &savedAt
+	}
+	if row.LastCheckedInAt.Valid {
+		lastCheckedIn := row.LastCheckedInAt.Time.UTC()
+		activity.LastCheckedInAt = &lastCheckedIn
+	}
+	if row.Stars != nil && row.RatedAt.Valid {
+		activity.MyRating = &places.MyRating{Stars: int(*row.Stars), RatedAt: row.RatedAt.Time.UTC()}
+	}
+	return activity, nil
+}

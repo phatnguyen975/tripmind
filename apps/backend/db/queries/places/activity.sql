@@ -160,3 +160,35 @@ SET check_in_id = EXCLUDED.check_in_id,
     stars = EXCLUDED.stars,
     rated_at = EXCLUDED.rated_at
 RETURNING stars, rated_at;
+
+-- name: ReadPlaceActivity :one
+-- Reads one account's saved state, visit summary, today's check-in flag in
+-- Asia/Ho_Chi_Minh, and current rating for any place published in at least
+-- one release. Returns no row when no release has ever published the place.
+SELECT p.id AS place_id,
+    EXISTS (
+        SELECT 1
+        FROM checked_places cp
+        JOIN checked_releases r ON r.id = cp.release_id
+        WHERE cp.place_id = p.id AND r.is_active
+    ) AS available,
+    sp.saved_at,
+    COALESCE(v.visit_count, 0)::bigint AS visit_count,
+    v.last_checked_in_at::timestamptz AS last_checked_in_at,
+    COALESCE(v.checked_in_today, false)::boolean AS checked_in_today,
+    pr.stars,
+    pr.rated_at
+FROM places p
+LEFT JOIN saved_places sp ON sp.account_id = sqlc.arg(account_id) AND sp.place_id = p.id
+LEFT JOIN (
+    SELECT c.place_id,
+        count(*) AS visit_count,
+        max(c.checked_in_at) AS last_checked_in_at,
+        bool_or(c.local_date = (sqlc.arg(now)::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS checked_in_today
+    FROM place_check_ins c
+    WHERE c.account_id = sqlc.arg(account_id) AND c.place_id = sqlc.arg(place_id)::text
+    GROUP BY c.place_id
+) v ON v.place_id = p.id
+LEFT JOIN place_reviews pr ON pr.account_id = sqlc.arg(account_id) AND pr.place_id = p.id
+WHERE p.id = sqlc.arg(place_id)::text
+    AND EXISTS (SELECT 1 FROM checked_places cp WHERE cp.place_id = p.id);

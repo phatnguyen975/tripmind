@@ -27,11 +27,12 @@ func registerPlaceActivity(router *gin.Engine, pool *pgxpool.Pool, settings acco
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Save:    places.PlaceSaver{Store: store, Media: urls},
-		Remove:  places.PlaceRemover{Store: store},
-		List:    places.PlaceLister{Store: store, Media: urls},
-		CheckIn: places.CheckInRecorder{Store: store},
-		Visited: places.VisitedLister{Store: store},
-		Rate:    places.PlaceRater{Store: store},
+		Save:       places.PlaceSaver{Store: store, Media: urls},
+		Remove:     places.PlaceRemover{Store: store},
+		List:       places.PlaceLister{Store: store, Media: urls},
+		CheckIn:    places.CheckInRecorder{Store: store},
+		Visited:    places.VisitedLister{Store: store},
+		Rate:       places.PlaceRater{Store: store},
+		MyActivity: places.PlaceActivityReader{Store: store},
 	})
 }

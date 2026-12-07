@@ -45,6 +45,7 @@ type ActivityServices struct {
 	CheckIn       PlaceCheckInRecorder
 	Visited       VisitedPlaceLister
 	Rate          PlaceRaterService
+	MyActivity    PlaceActivityReaderService
 }
 
 // RegisterActivityRoutes composes the Place Activity endpoints on the shared
@@ -56,6 +57,7 @@ func RegisterActivityRoutes(router *gin.Engine, services ActivityServices) {
 	registerCheckIn(router, services.Authorization, services.CheckIn)
 	registerListVisitedPlaces(router, services.Authorization, services.Visited)
 	registerRatePlace(router, services.Authorization, services.Rate)
+	registerMyActivity(router, services.Authorization, services.MyActivity)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the

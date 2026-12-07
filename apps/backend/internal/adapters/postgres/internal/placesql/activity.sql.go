@@ -433,6 +433,72 @@ func (q *Queries) LockActivityMember(ctx context.Context, accountID pgtype.UUID)
 	return id, err
 }
 
+const readPlaceActivity = `-- name: ReadPlaceActivity :one
+SELECT p.id AS place_id,
+    EXISTS (
+        SELECT 1
+        FROM checked_places cp
+        JOIN checked_releases r ON r.id = cp.release_id
+        WHERE cp.place_id = p.id AND r.is_active
+    ) AS available,
+    sp.saved_at,
+    COALESCE(v.visit_count, 0)::bigint AS visit_count,
+    v.last_checked_in_at::timestamptz AS last_checked_in_at,
+    COALESCE(v.checked_in_today, false)::boolean AS checked_in_today,
+    pr.stars,
+    pr.rated_at
+FROM places p
+LEFT JOIN saved_places sp ON sp.account_id = $1 AND sp.place_id = p.id
+LEFT JOIN (
+    SELECT c.place_id,
+        count(*) AS visit_count,
+        max(c.checked_in_at) AS last_checked_in_at,
+        bool_or(c.local_date = ($2::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS checked_in_today
+    FROM place_check_ins c
+    WHERE c.account_id = $1 AND c.place_id = $3::text
+    GROUP BY c.place_id
+) v ON v.place_id = p.id
+LEFT JOIN place_reviews pr ON pr.account_id = $1 AND pr.place_id = p.id
+WHERE p.id = $3::text
+    AND EXISTS (SELECT 1 FROM checked_places cp WHERE cp.place_id = p.id)
+`
+
+type ReadPlaceActivityParams struct {
+	AccountID pgtype.UUID
+	Now       pgtype.Timestamptz
+	PlaceID   string
+}
+
+type ReadPlaceActivityRow struct {
+	PlaceID         string
+	Available       bool
+	SavedAt         pgtype.Timestamptz
+	VisitCount      int64
+	LastCheckedInAt pgtype.Timestamptz
+	CheckedInToday  bool
+	Stars           *int16
+	RatedAt         pgtype.Timestamptz
+}
+
+// Reads one account's saved state, visit summary, today's check-in flag in
+// Asia/Ho_Chi_Minh, and current rating for any place published in at least
+// one release. Returns no row when no release has ever published the place.
+func (q *Queries) ReadPlaceActivity(ctx context.Context, arg ReadPlaceActivityParams) (ReadPlaceActivityRow, error) {
+	row := q.db.QueryRow(ctx, readPlaceActivity, arg.AccountID, arg.Now, arg.PlaceID)
+	var i ReadPlaceActivityRow
+	err := row.Scan(
+		&i.PlaceID,
+		&i.Available,
+		&i.SavedAt,
+		&i.VisitCount,
+		&i.LastCheckedInAt,
+		&i.CheckedInToday,
+		&i.Stars,
+		&i.RatedAt,
+	)
+	return i, err
+}
+
 const upsertPlaceReview = `-- name: UpsertPlaceReview :one
 INSERT INTO place_reviews (account_id, place_id, check_in_id, stars, rated_at)
 VALUES ($1, $2::text, $3, $4, $5)

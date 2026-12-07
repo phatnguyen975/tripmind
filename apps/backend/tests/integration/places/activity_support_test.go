@@ -43,6 +43,7 @@ const (
 	checkInsPath    = "paths/places/check-ins.yaml"
 	visitedPath     = "paths/places/visited-places.yaml"
 	myRatingPath    = "paths/places/my-rating.yaml"
+	myActivityPath  = "paths/places/my-activity.yaml"
 )
 
 // activityClock is a controlled clock for the activity operations.
@@ -92,6 +93,7 @@ func newActivityServer(t *testing.T) *activityServer {
 		CheckIn:       places.CheckInRecorder{Store: activity, Now: clock.Now},
 		Visited:       places.VisitedLister{Store: activity},
 		Rate:          places.PlaceRater{Store: activity, Now: clock.Now},
+		MyActivity:    places.PlaceActivityReader{Store: activity, Now: clock.Now},
 	})
 	s := &activityServer{placesStore: store, tokens: tokens, clock: clock, contracts: contractschema.New(t), handler: router}
 	for id, spec := range map[string][3]string{
