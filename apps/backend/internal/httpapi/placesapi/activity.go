@@ -30,12 +30,18 @@ type SavedPlaceRemover interface {
 	Remove(ctx context.Context, actor places.Actor, placeID string) error
 }
 
+// SavedPlaceLister returns one page of the actor's want-to-go list.
+type SavedPlaceLister interface {
+	List(ctx context.Context, actor places.Actor, query places.ListQuery) (places.SavedPage, error)
+}
+
 // ActivityServices supplies the Place Activity operations. Unlike public
 // discovery, every route requires an active member.
 type ActivityServices struct {
 	Authorization accounts.Authorization
 	Save          SavedPlaceSaver
 	Remove        SavedPlaceRemover
+	List          SavedPlaceLister
 }
 
 // RegisterActivityRoutes composes the Place Activity endpoints on the shared
@@ -43,6 +49,7 @@ type ActivityServices struct {
 func RegisterActivityRoutes(router *gin.Engine, services ActivityServices) {
 	registerSavePlace(router, services.Authorization, services.Save)
 	registerRemoveSavedPlace(router, services.Authorization, services.Remove)
+	registerListSavedPlaces(router, services.Authorization, services.List)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the

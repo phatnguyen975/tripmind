@@ -115,3 +115,30 @@ func (a PlaceActivity) RemoveSavedPlace(ctx context.Context, accountID, placeID 
 	}
 	return nil
 }
+
+// ListSavedPlaces returns one keyset page of the account's want-to-go list.
+// It reads no release state of its own: each entry carries the facts of the
+// active release when that holds the place and the latest published facts
+// otherwise, so the list is served while no release is active.
+func (a PlaceActivity) ListSavedPlaces(ctx context.Context, accountID string, after *places.ListPosition, limit int) ([]places.SavedRecord, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return nil, places.ErrAccessDenied
+	}
+	params := placesql.ListSavedPlacesParams{AccountID: account, RowLimit: int32(limit)}
+	if after != nil {
+		params.AfterSavedAt = pgtype.Timestamptz{Time: after.SavedAt, Valid: true}
+		params.AfterPlaceID = &after.PlaceID
+	}
+	rows, err := placesql.New(a.Pool).ListSavedPlaces(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("list saved places: %w", err)
+	}
+	records := make([]places.SavedRecord, len(rows))
+	for i, row := range rows {
+		records[i] = savedRecord(row.ID, row.NameVi, row.NameEn, row.TypeCode, row.TypeLabelVi, row.District,
+			row.ImageObjectKey, row.ImageAuthor, row.ImageLicense, row.ImageLicenseUrl, row.ImageSourcePageUrl, row.SavedAt.Time)
+		records[i].Available = row.Available
+	}
+	return records, nil
+}

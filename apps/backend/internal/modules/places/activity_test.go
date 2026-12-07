@@ -180,3 +180,93 @@ func TestRemoveDoesNotMaskStoreErrors(t *testing.T) {
 		t.Fatalf("err = %v, want the store error", err)
 	}
 }
+
+// fakeListStore serves a fixed list in list order.
+type fakeListStore struct {
+	records []SavedRecord
+	asked   []int
+	after   []*ListPosition
+}
+
+func (f *fakeListStore) ListSavedPlaces(_ context.Context, _ string, after *ListPosition, limit int) ([]SavedRecord, error) {
+	f.asked, f.after = append(f.asked, limit), append(f.after, after)
+	var out []SavedRecord
+	for _, r := range f.records {
+		if after != nil {
+			later := r.SavedAt.Before(after.SavedAt) || (r.SavedAt.Equal(after.SavedAt) && r.ID > after.PlaceID)
+			if !later {
+				continue
+			}
+		}
+		if len(out) == limit {
+			break
+		}
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+func listRecords() []SavedRecord {
+	at := time.Date(2026, 12, 8, 3, 0, 0, 0, time.UTC)
+	return []SavedRecord{
+		{ID: "p003", SavedAt: at.Add(time.Hour)}, {ID: "p001", SavedAt: at}, {ID: "p002", SavedAt: at}, {ID: "p005", SavedAt: at.Add(-time.Hour)},
+	}
+}
+
+func TestListPagesWithOneEntryLookahead(t *testing.T) {
+	store := &fakeListStore{records: listRecords()}
+	lister := PlaceLister{Store: store}
+	first, err := lister.List(context.Background(), member, ListQuery{Limit: 2})
+	if err != nil || len(first.Items) != 2 || first.Items[0].ID != "p003" || first.Items[1].ID != "p001" || first.NextCursor == "" {
+		t.Fatalf("first page = %+v, err %v", first, err)
+	}
+	if store.asked[0] != 3 {
+		t.Fatalf("the store was asked for %d entries, want the page size plus one", store.asked[0])
+	}
+	position, err := DecodeListCursor(first.NextCursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := lister.List(context.Background(), member, ListQuery{Limit: 3, After: &position})
+	if err != nil || len(second.Items) != 2 || second.Items[0].ID != "p002" || second.Items[1].ID != "p005" || second.NextCursor != "" {
+		t.Fatalf("second page = %+v, err %v; want the remaining entries and no cursor", second, err)
+	}
+}
+
+func TestListReturnsAnEmptyPageForANewMember(t *testing.T) {
+	page, err := PlaceLister{Store: &fakeListStore{}}.List(context.Background(), member, ListQuery{Limit: DefaultListLimit})
+	if err != nil || page.Items == nil || len(page.Items) != 0 || page.NextCursor != "" {
+		t.Fatalf("page = %+v, err %v; want a non-nil empty list and no cursor", page, err)
+	}
+}
+
+func TestListChecksAccessAndLimit(t *testing.T) {
+	store := &fakeListStore{records: listRecords()}
+	lister := PlaceLister{Store: store}
+	if _, err := lister.List(context.Background(), Actor{AccountID: "a", Role: "admin", Status: "active"}, ListQuery{Limit: 20}); !errors.Is(err, ErrAccessDenied) {
+		t.Fatalf("administrator list = %v, want ErrAccessDenied", err)
+	}
+	for _, limit := range []int{0, -1, 51} {
+		if _, err := lister.List(context.Background(), member, ListQuery{Limit: limit}); !errors.Is(err, ErrInvalidListQuery) {
+			t.Errorf("limit %d = %v, want ErrInvalidListQuery", limit, err)
+		}
+	}
+	if len(store.asked) != 0 {
+		t.Fatalf("the store was read for a refused request: %v", store.asked)
+	}
+}
+
+func TestListCursorRoundTripsAndRejectsForgeries(t *testing.T) {
+	want := ListPosition{SavedAt: time.Date(2026, 12, 8, 3, 0, 0, 123456000, time.UTC), PlaceID: "p079"}
+	got, err := DecodeListCursor(EncodeListCursor(want))
+	if err != nil || !got.SavedAt.Equal(want.SavedAt) || got.PlaceID != want.PlaceID {
+		t.Fatalf("round trip = %+v, %v", got, err)
+	}
+	for name, raw := range map[string]string{
+		"empty": "", "not base64": "!!!", "not json": "bm90LWpzb24", "unknown field": "eyJ0IjoiMjAyNi0xMi0wOFQwMzowMDowMFoiLCJwIjoicDEiLCJ4IjoxfQ",
+	} {
+		if _, err := DecodeListCursor(raw); !errors.Is(err, ErrMalformedListCursor) {
+			t.Errorf("%s: err = %v, want ErrMalformedListCursor", name, err)
+		}
+	}
+}

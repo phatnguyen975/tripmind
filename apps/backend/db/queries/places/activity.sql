@@ -43,3 +43,38 @@ WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text;
 -- release is active.
 DELETE FROM saved_places
 WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text;
+
+-- name: ListSavedPlaces :many
+-- One page of the account's want-to-go list, most recently saved first and
+-- then by place identifier, after an optional keyset position. Each entry
+-- takes its facts from the active release when that holds the place and
+-- otherwise from the most recently published release that does, so a retired
+-- place keeps its latest facts. It reads no active release: with none active,
+-- every entry is unavailable. The account comes from the caller.
+SELECT sp.place_id AS id, sp.saved_at,
+    facts.name_vi, facts.name_en, facts.type_code, facts.type_label_vi, facts.district,
+    facts.is_active AS available,
+    img.object_key AS image_object_key, img.author AS image_author, img.license AS image_license,
+    img.license_url AS image_license_url, img.source_page_url AS image_source_page_url
+FROM saved_places sp
+CROSS JOIN LATERAL (
+    SELECT cp.release_id, cp.name_vi, cp.name AS name_en, cp.category AS type_code,
+        cp.category_vi AS type_label_vi, cp.district, r.is_active
+    FROM checked_places cp
+    JOIN checked_releases r ON r.id = cp.release_id
+    WHERE cp.place_id = sp.place_id
+    ORDER BY r.is_active DESC, r.published_at DESC, r.id
+    LIMIT 1
+) facts
+LEFT JOIN place_images img
+    ON img.release_id = facts.release_id AND img.place_id = sp.place_id
+    AND img.position = (
+        SELECT min(first.position) FROM place_images first
+        WHERE first.release_id = facts.release_id AND first.place_id = sp.place_id)
+WHERE sp.account_id = sqlc.arg(account_id)
+    AND (
+        sqlc.narg(after_saved_at)::timestamptz IS NULL
+        OR sp.saved_at < sqlc.narg(after_saved_at)::timestamptz
+        OR (sp.saved_at = sqlc.narg(after_saved_at)::timestamptz AND sp.place_id > sqlc.narg(after_place_id)::text))
+ORDER BY sp.saved_at DESC, sp.place_id
+LIMIT sqlc.arg(row_limit);

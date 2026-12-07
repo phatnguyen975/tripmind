@@ -125,6 +125,104 @@ func (q *Queries) InsertSavedPlace(ctx context.Context, arg InsertSavedPlacePara
 	return saved_at, err
 }
 
+const listSavedPlaces = `-- name: ListSavedPlaces :many
+SELECT sp.place_id AS id, sp.saved_at,
+    facts.name_vi, facts.name_en, facts.type_code, facts.type_label_vi, facts.district,
+    facts.is_active AS available,
+    img.object_key AS image_object_key, img.author AS image_author, img.license AS image_license,
+    img.license_url AS image_license_url, img.source_page_url AS image_source_page_url
+FROM saved_places sp
+CROSS JOIN LATERAL (
+    SELECT cp.release_id, cp.name_vi, cp.name AS name_en, cp.category AS type_code,
+        cp.category_vi AS type_label_vi, cp.district, r.is_active
+    FROM checked_places cp
+    JOIN checked_releases r ON r.id = cp.release_id
+    WHERE cp.place_id = sp.place_id
+    ORDER BY r.is_active DESC, r.published_at DESC, r.id
+    LIMIT 1
+) facts
+LEFT JOIN place_images img
+    ON img.release_id = facts.release_id AND img.place_id = sp.place_id
+    AND img.position = (
+        SELECT min(first.position) FROM place_images first
+        WHERE first.release_id = facts.release_id AND first.place_id = sp.place_id)
+WHERE sp.account_id = $1
+    AND (
+        $2::timestamptz IS NULL
+        OR sp.saved_at < $2::timestamptz
+        OR (sp.saved_at = $2::timestamptz AND sp.place_id > $3::text))
+ORDER BY sp.saved_at DESC, sp.place_id
+LIMIT $4
+`
+
+type ListSavedPlacesParams struct {
+	AccountID    pgtype.UUID
+	AfterSavedAt pgtype.Timestamptz
+	AfterPlaceID *string
+	RowLimit     int32
+}
+
+type ListSavedPlacesRow struct {
+	ID                 string
+	SavedAt            pgtype.Timestamptz
+	NameVi             string
+	NameEn             *string
+	TypeCode           string
+	TypeLabelVi        string
+	District           string
+	Available          bool
+	ImageObjectKey     *string
+	ImageAuthor        *string
+	ImageLicense       *string
+	ImageLicenseUrl    *string
+	ImageSourcePageUrl *string
+}
+
+// One page of the account's want-to-go list, most recently saved first and
+// then by place identifier, after an optional keyset position. Each entry
+// takes its facts from the active release when that holds the place and
+// otherwise from the most recently published release that does, so a retired
+// place keeps its latest facts. It reads no active release: with none active,
+// every entry is unavailable. The account comes from the caller.
+func (q *Queries) ListSavedPlaces(ctx context.Context, arg ListSavedPlacesParams) ([]ListSavedPlacesRow, error) {
+	rows, err := q.db.Query(ctx, listSavedPlaces,
+		arg.AccountID,
+		arg.AfterSavedAt,
+		arg.AfterPlaceID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSavedPlacesRow
+	for rows.Next() {
+		var i ListSavedPlacesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SavedAt,
+			&i.NameVi,
+			&i.NameEn,
+			&i.TypeCode,
+			&i.TypeLabelVi,
+			&i.District,
+			&i.Available,
+			&i.ImageObjectKey,
+			&i.ImageAuthor,
+			&i.ImageLicense,
+			&i.ImageLicenseUrl,
+			&i.ImageSourcePageUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockActivityMember = `-- name: LockActivityMember :one
 SELECT id
 FROM accounts

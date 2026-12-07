@@ -29,5 +29,6 @@ func registerPlaceActivity(router *gin.Engine, pool *pgxpool.Pool, settings acco
 		},
 		Save:   places.PlaceSaver{Store: store, Media: urls},
 		Remove: places.PlaceRemover{Store: store},
+		List:   places.PlaceLister{Store: store, Media: urls},
 	})
 }

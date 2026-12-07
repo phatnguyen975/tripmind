@@ -80,6 +80,7 @@ func newActivityServer(t *testing.T) *activityServer {
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: store.pool}},
 		Save:          places.PlaceSaver{Store: activity, Media: mediaURLs(t), Now: clock.Now},
 		Remove:        places.PlaceRemover{Store: activity},
+		List:          places.PlaceLister{Store: activity, Media: mediaURLs(t)},
 	})
 	s := &activityServer{placesStore: store, tokens: tokens, clock: clock, contracts: contractschema.New(t), handler: router}
 	for id, spec := range map[string][3]string{

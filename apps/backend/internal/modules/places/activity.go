@@ -1,7 +1,10 @@
 package places
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -167,4 +170,135 @@ func (r PlaceRemover) Remove(ctx context.Context, actor Actor, placeID string) e
 		return fmt.Errorf("remove saved place %q: %w", placeID, err)
 	}
 	return nil
+}
+
+const (
+	// DefaultListLimit and MaxListLimit bound the page size of an activity
+	// list; MinListLimit is its smallest page.
+	DefaultListLimit = 20
+	MinListLimit     = 1
+	MaxListLimit     = 50
+)
+
+// ErrInvalidListQuery reports a page size outside the allowed range.
+var ErrInvalidListQuery = errors.New("invalid place list query")
+
+// ErrMalformedListCursor reports a cursor this API did not issue.
+var ErrMalformedListCursor = errors.New("malformed place list cursor")
+
+// ListPosition is where the next page starts: after the entry saved at this
+// time with this place identifier, in list order.
+type ListPosition struct {
+	SavedAt time.Time
+	PlaceID string
+}
+
+// ListQuery is a validated request for one page of the want-to-go list.
+type ListQuery struct {
+	// Limit is the page size, from MinListLimit to MaxListLimit.
+	Limit int
+	// After is the position decoded from the previous page's cursor, or nil.
+	After *ListPosition
+}
+
+// SavedPage is one page of a member's want-to-go list.
+type SavedPage struct {
+	Items []SavedPlace
+	// NextCursor is empty on the last page.
+	NextCursor string
+}
+
+// ListStore reads one account's want-to-go list.
+type ListStore interface {
+	// ListSavedPlaces returns at most limit of the account's entries after the
+	// position, most recently saved first and then by place identifier. A nil
+	// position starts at the first entry. Each record carries the facts of the
+	// active release when it holds the place, with Available true. Otherwise it
+	// carries the facts of the most recently published release that holds the
+	// place, with Available false. It needs no active release.
+	ListSavedPlaces(ctx context.Context, accountID string, after *ListPosition, limit int) ([]SavedRecord, error)
+}
+
+// PlaceLister lets a member page through their want-to-go list.
+type PlaceLister struct {
+	Store ListStore
+	Media MediaURLs // nil leaves entries without an image
+}
+
+// List returns one page of the actor's want-to-go list. It reads one entry
+// more than the page size: that entry is not returned, and its presence is
+// what says another page follows.
+func (l PlaceLister) List(ctx context.Context, actor Actor, query ListQuery) (SavedPage, error) {
+	if !EligibleMember(actor) {
+		return SavedPage{}, ErrAccessDenied
+	}
+	if query.Limit < MinListLimit || query.Limit > MaxListLimit {
+		return SavedPage{}, ErrInvalidListQuery
+	}
+	if l.Store == nil {
+		return SavedPage{}, errors.New("saved place list store is not configured")
+	}
+	records, err := l.Store.ListSavedPlaces(ctx, actor.AccountID, query.After, query.Limit+1)
+	if err != nil {
+		return SavedPage{}, fmt.Errorf("list saved places: %w", err)
+	}
+	page := SavedPage{Items: []SavedPlace{}}
+	for i, record := range records {
+		if i == query.Limit {
+			last := records[i-1]
+			page.NextCursor = EncodeListCursor(ListPosition{SavedAt: last.SavedAt, PlaceID: last.ID})
+			break
+		}
+		page.Items = append(page.Items, savedPlace(l.Media, record))
+	}
+	return page, nil
+}
+
+// listCursor is what an opaque cursor carries: the saved time and identifier
+// of the last entry on the page. Because it names a position and not an
+// offset, an entry saved after the first page cannot shift later pages. The
+// cursor is not signed: a forged position can only move its sender within
+// their own entries.
+type listCursor struct {
+	SavedAt string `json:"t"`
+	PlaceID string `json:"p"`
+}
+
+// Saved times are stored with microsecond precision, so a cursor carries them
+// that precisely. The bounds keep a forged position inside what PostgreSQL
+// and the clock can represent.
+var (
+	earliestCursorTime = time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
+	latestCursorTime   = time.Date(9999, 12, 31, 23, 59, 59, 999999000, time.UTC)
+)
+
+// EncodeListCursor returns the opaque cursor for a list position.
+func EncodeListCursor(position ListPosition) string {
+	raw, _ := json.Marshal(listCursor{
+		SavedAt: position.SavedAt.UTC().Format(time.RFC3339Nano), PlaceID: position.PlaceID,
+	}) // a struct of two strings always marshals
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+// DecodeListCursor reads a cursor from a previous page. It accepts only the
+// exact form EncodeListCursor writes, so one position has one cursor.
+func DecodeListCursor(raw string) (ListPosition, error) {
+	decoded, err := base64.RawURLEncoding.DecodeString(raw)
+	if err != nil {
+		return ListPosition{}, ErrMalformedListCursor
+	}
+	var token listCursor
+	decoder := json.NewDecoder(bytes.NewReader(decoded))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&token); err != nil || decoder.More() {
+		return ListPosition{}, ErrMalformedListCursor
+	}
+	savedAt, err := time.Parse(time.RFC3339Nano, token.SavedAt)
+	if err != nil || !storablePlaceID(token.PlaceID) ||
+		savedAt.Format(time.RFC3339Nano) != token.SavedAt || savedAt.Location() != time.UTC ||
+		!savedAt.Equal(savedAt.Truncate(time.Microsecond)) ||
+		savedAt.Before(earliestCursorTime) || savedAt.After(latestCursorTime) {
+		return ListPosition{}, ErrMalformedListCursor
+	}
+	return ListPosition{SavedAt: savedAt, PlaceID: token.PlaceID}, nil
 }
