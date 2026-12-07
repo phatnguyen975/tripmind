@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
@@ -6,7 +6,10 @@ import { useVisitedPlaces } from "../api/placeActivityApi";
 import { formatMessage, getPlaceMessages } from "../locales/messages";
 import { formatHcmDate } from "../model/placeActivityPresentation";
 import { placeDisplayName } from "../model/placePresentation";
-import { VisitedMap } from "./VisitedMap";
+
+const VisitedMap = lazy(() =>
+  import("./VisitedMap").then((m) => ({ default: m.VisitedMap })),
+);
 
 export interface VisitedTabProps {
   httpClient: HttpClient;
@@ -118,20 +121,28 @@ export function VisitedTab({
       ) : null}
       <div className="grid grid-cols-1 gap-6 min-[900px]:grid-cols-5">
         <div className="min-[900px]:col-span-3 min-[900px]:self-start min-[900px]:sticky min-[900px]:top-4 max-[900px]:order-1 [@media(max-height:600px)]:static">
-          <VisitedMap
-            items={items}
-            selectedIndex={selectedIndex}
-            onSelect={handleSelect}
-            getPlaceName={(item) => placeDisplayName(item, locale)}
-            tileUrl={mapTileUrl}
-            attribution={attribution}
-            label={messages.myPlacesVisitedMapCaption}
-            controls={{
-              zoomIn: messages.mapZoomIn,
-              zoomOut: messages.mapZoomOut,
-              libraryTitle: messages.mapLibraryTitle,
-            }}
-          />
+          <Suspense
+            fallback={
+              <p role="status" className="text-sm text-[var(--muted)]">
+                {messages.mapLoading}
+              </p>
+            }
+          >
+            <VisitedMap
+              items={items}
+              selectedIndex={selectedIndex}
+              onSelect={handleSelect}
+              getPlaceName={(item) => placeDisplayName(item, locale)}
+              tileUrl={mapTileUrl}
+              attribution={attribution}
+              label={messages.myPlacesVisitedMapCaption}
+              controls={{
+                zoomIn: messages.mapZoomIn,
+                zoomOut: messages.mapZoomOut,
+                libraryTitle: messages.mapLibraryTitle,
+              }}
+            />
+          </Suspense>
         </div>
 
         <ol
