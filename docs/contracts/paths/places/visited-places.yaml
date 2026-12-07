@@ -1,0 +1,109 @@
+get:
+  operationId: listMyVisitedPlaces
+  tags:
+    - Place Activity
+  summary: List the places the signed-in member has visited
+  description: |-
+    ### Access
+
+    Requires an active member account. Returns only the requester's own visits. No operation returns another member's visit history.
+
+    ### Content
+
+    Each place the requester has checked in at appears once, with its visit count, latest check-in, map location and the requester's current rating. The visited map shows every entry; read all pages to draw it. Each entry also serves the map's equivalent text list.
+
+    ### Order and pages
+
+    Places are ordered by latest check-in, most recent first, then by place ID. Follow `nextCursor` to read the next page, sending it unchanged; `limit` may change. A check-in made after the first page may move a place, so it may be missing or out of order until the list is read again from the start. `nextCursor` is null on the last page.
+
+    ### Retired places
+
+    A visited place outside the active release stays in the list with its latest published facts and `available: false`. The list is still served while no release is active.
+  security:
+    - accessToken: []
+  parameters:
+    - name: limit
+      in: query
+      description: Page size. Values outside the range are rejected.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    - name: cursor
+      in: query
+      description: Opaque `nextCursor` from the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+  responses:
+    "200":
+      description: One page of the requester's visited places. An empty `items` list is a valid result.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            examples:
+              - items: []
+                nextCursor: null
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Visited places on this page.
+                examples:
+                  - - id: p900
+                      nameVi: Bảo tàng Mỹ thuật Mẫu
+                      nameEn: Sample Fine Arts Museum
+                      location:
+                        latitude: 10.77
+                        longitude: 106.7
+                        precision: poi
+                      visitCount: 1
+                      lastCheckedInAt: "2026-12-08T04:00:00Z"
+                      myRating: null
+                      available: true
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/places/visited-place.yaml
+              nextCursor:
+                description: Cursor for the next page, or null on the last page.
+                examples:
+                  - eyJ0IjoiMjAyNi0xMi0wOFQwNDowMDowMFoifQ
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+          example:
+            items:
+              - id: p900
+                nameVi: Bảo tàng Mỹ thuật Mẫu
+                nameEn: Sample Fine Arts Museum
+                location:
+                  latitude: 10.77
+                  longitude: 106.7
+                  precision: poi
+                visitCount: 2
+                lastCheckedInAt: "2026-12-08T04:00:00Z"
+                myRating:
+                  stars: 4
+                  ratedAt: "2026-12-08T05:30:00Z"
+                available: true
+            nextCursor: eyJ0IjoiMjAyNi0xMi0wOFQwNDowMDowMFoifQ
+    "400":
+      $ref: ../../components/responses/places/invalid-activity-list-query.yaml
+    "401":
+      $ref: ../../components/responses/places/member-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/places/member-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

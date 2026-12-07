@@ -1,0 +1,50 @@
+description: One place the requester has checked in at, with all of their visits to it combined. Facts come from the active release, or from the latest release that published the place when `available` is false.
+allOf:
+  - $ref: ./place-names.yaml
+  - type: object
+    required:
+      - id
+      - location
+      - visitCount
+      - lastCheckedInAt
+      - myRating
+      - available
+    properties:
+      id:
+        $ref: ./place-id.yaml
+      location:
+        $ref: ./place-location.yaml
+      visitCount:
+        type: integer
+        minimum: 1
+        description: Number of the requester's check-ins at this place, at most one per Ho Chi Minh City calendar day.
+        examples:
+          - 2
+      lastCheckedInAt:
+        type: string
+        format: date-time
+        description: Time of the requester's most recent check-in here, in UTC.
+        examples:
+          - "2026-12-08T04:00:00Z"
+      myRating:
+        description: The requester's current rating, or null when they have not rated the place.
+        oneOf:
+          - $ref: ./my-rating.yaml
+          - type: "null"
+      available:
+        $ref: ./activity-availability.yaml
+unevaluatedProperties: false
+examples:
+  - id: p900
+    nameVi: Bảo tàng Mỹ thuật Mẫu
+    nameEn: Sample Fine Arts Museum
+    location:
+      latitude: 10.77
+      longitude: 106.7
+      precision: poi
+    visitCount: 2
+    lastCheckedInAt: "2026-12-08T04:00:00Z"
+    myRating:
+      stars: 4
+      ratedAt: "2026-12-08T05:30:00Z"
+    available: true

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useSession } from "@/app/providers/SessionContext";
 import { groupMessages } from "@/features/groups";
+import { getPlaceMessages } from "@/features/places";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
 import { Select, SkipLink, useTheme, type ThemePreference } from "@/shared/ui";
 
@@ -86,7 +87,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
 
       <header className="border-b border-[var(--line)]/50 bg-[var(--surface)]">
         <div className="mx-auto flex w-full max-w-[94rem] flex-wrap items-center justify-between gap-x-1 gap-y-2 px-[var(--gutter)] py-2.5 sm:gap-x-2">
-          <div className="flex flex-wrap items-center gap-1 sm:gap-4">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-2 md:gap-4">
             <Link
               to={status === "authenticated" ? "/account" : "/signin"}
               aria-label={t("common.brand")}
@@ -101,7 +102,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
               <NavLink
                 to="/places"
                 className={({ isActive }) =>
-                  `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-3 ${
+                  `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${
                     isActive
                       ? "text-[var(--route)] underline decoration-2 underline-offset-8"
                       : "text-[var(--text)]"
@@ -116,12 +117,22 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   <NavLink
                     to="/groups"
                     className={({ isActive }) =>
-                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
                     }
                   >
                     {groupMessages[locale].nav}
                   </NavLink>
                 )}
+              {status === "authenticated" && account?.role === "member" && (
+                <NavLink
+                  to="/my-places"
+                  className={({ isActive }) =>
+                    `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                  }
+                >
+                  {getPlaceMessages(locale).myPlacesNav}
+                </NavLink>
+              )}
             </nav>
           </div>
 

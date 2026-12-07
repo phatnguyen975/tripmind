@@ -1,0 +1,47 @@
+description: One entry in the requester's want-to-go list. Facts come from the active release, or from the latest release that published the place when `available` is false.
+allOf:
+  - $ref: ./place-names.yaml
+  - type: object
+    required:
+      - id
+      - type
+      - district
+      - primaryImage
+      - savedAt
+      - available
+    properties:
+      id:
+        $ref: ./place-id.yaml
+      type:
+        $ref: ./place-type.yaml
+      district:
+        type: string
+        description: District as recorded in the release. Display it unchanged in both languages.
+        minLength: 1
+        examples:
+          - Quận 1
+      primaryImage:
+        description: First approved image in display order, or null when the default image applies.
+        oneOf:
+          - $ref: ./place-image.yaml
+          - type: "null"
+      savedAt:
+        type: string
+        format: date-time
+        description: Time the place was first saved, in UTC. Saving again keeps this time.
+        examples:
+          - "2026-12-08T03:00:00Z"
+      available:
+        $ref: ./activity-availability.yaml
+unevaluatedProperties: false
+examples:
+  - id: p900
+    nameVi: Bảo tàng Mỹ thuật Mẫu
+    nameEn: Sample Fine Arts Museum
+    type:
+      code: museum
+      labelVi: Bảo tàng
+    district: Quận 1
+    primaryImage: null
+    savedAt: "2026-12-08T03:00:00Z"
+    available: true

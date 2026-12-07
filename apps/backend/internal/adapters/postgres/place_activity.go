@@ -1,0 +1,150 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/placesql"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
+)
+
+// PlaceActivity persists a member's saved places, check-ins and ratings.
+// Every query is scoped by the session account the caller passes; no query
+// takes an account from request input.
+type PlaceActivity struct {
+	Pool *pgxpool.Pool
+}
+
+// ActiveRelease returns the active checked release, or places.ErrUnavailable.
+func (a PlaceActivity) ActiveRelease(ctx context.Context) (places.Release, error) {
+	return PlaceCatalog(a).ActiveRelease(ctx)
+}
+
+// SaveInActiveRelease adds the place to the account's want-to-go list. One
+// transaction locks the member against a concurrent suspension, resolves the
+// active release, checks that it holds the place and inserts. The release and
+// place checks share the write's transaction, so a save never lands on a
+// release that was already inactive when the check ran.
+//
+// When the insert returns no row the place was already saved, possibly by a
+// concurrent request that committed first. The original saved time is then
+// read in a separate statement, which sees that winner. When a removal has
+// committed in between, that statement finds nothing and the save returns
+// places.ErrSaveRaced for the caller to try again.
+func (a PlaceActivity) SaveInActiveRelease(ctx context.Context, accountID, placeID string, savedAt time.Time) (places.SavedRecord, bool, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return places.SavedRecord{}, false, places.ErrAccessDenied
+	}
+	var record places.SavedRecord
+	var created bool
+	err := pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
+		queries := placesql.New(tx)
+		if _, err := queries.LockActivityMember(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+			return places.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		release, err := queries.FindActiveRelease(ctx)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return places.ErrUnavailable
+		}
+		if err != nil {
+			return err
+		}
+		facts, err := queries.FindReleaseSavedPlaceFacts(ctx, placesql.FindReleaseSavedPlaceFactsParams{ReleaseID: release.ID, PlaceID: placeID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return places.ErrPlaceNotFound
+		}
+		if err != nil {
+			return err
+		}
+		stored, err := queries.InsertSavedPlace(ctx, placesql.InsertSavedPlaceParams{
+			AccountID: account, PlaceID: placeID, SavedAt: pgtype.Timestamptz{Time: savedAt, Valid: true},
+		})
+		switch {
+		case err == nil:
+			created = true
+		case errors.Is(err, pgx.ErrNoRows):
+			stored, err = queries.FindSavedAt(ctx, placesql.FindSavedAtParams{AccountID: account, PlaceID: placeID})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return places.ErrSaveRaced
+			}
+			if err != nil {
+				return fmt.Errorf("read the saved time of a repeated save: %w", err)
+			}
+		default:
+			return err
+		}
+		record = savedRecord(facts.ID, facts.NameVi, facts.NameEn, facts.TypeCode, facts.TypeLabelVi, facts.District,
+			facts.ImageObjectKey, facts.ImageAuthor, facts.ImageLicense, facts.ImageLicenseUrl, facts.ImageSourcePageUrl, stored.Time)
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, places.ErrAccessDenied) || errors.Is(err, places.ErrUnavailable) || errors.Is(err, places.ErrPlaceNotFound) {
+			return places.SavedRecord{}, false, err
+		}
+		return places.SavedRecord{}, false, fmt.Errorf("save place: %w", err)
+	}
+	return record, created, nil
+}
+
+// savedRecord assembles an entry from the display facts of one release row.
+// The image columns are all null when the place has no approved image.
+func savedRecord(id, nameVI string, nameEN *string, typeCode, typeLabelVI, district string,
+	objectKey, author, license, licenseURL, sourcePageURL *string, savedAt time.Time) places.SavedRecord {
+	record := places.SavedRecord{
+		ID: id, NameVI: nameVI, NameEN: nameEN, TypeCode: typeCode, TypeLabelVI: typeLabelVI, District: district,
+		SavedAt: savedAt.UTC(),
+	}
+	if objectKey != nil && author != nil && license != nil && sourcePageURL != nil {
+		record.Image = &places.ImageRecord{ObjectKey: *objectKey, Author: *author, License: *license, LicenseURL: licenseURL, SourcePageURL: *sourcePageURL}
+	}
+	return record
+}
+
+// RemoveSavedPlace deletes the account's entry for the place. It reads no
+// release and checks no place, so a retired, unknown or unsaved place is the
+// same successful no-op.
+func (a PlaceActivity) RemoveSavedPlace(ctx context.Context, accountID, placeID string) error {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return places.ErrAccessDenied
+	}
+	if err := placesql.New(a.Pool).DeleteSavedPlace(ctx, placesql.DeleteSavedPlaceParams{AccountID: account, PlaceID: placeID}); err != nil {
+		return fmt.Errorf("delete saved place: %w", err)
+	}
+	return nil
+}
+
+// ListSavedPlaces returns one keyset page of the account's want-to-go list.
+// It reads no release state of its own: each entry carries the facts of the
+// active release when that holds the place and the latest published facts
+// otherwise, so the list is served while no release is active.
+func (a PlaceActivity) ListSavedPlaces(ctx context.Context, accountID string, after *places.ListPosition, limit int) ([]places.SavedRecord, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return nil, places.ErrAccessDenied
+	}
+	params := placesql.ListSavedPlacesParams{AccountID: account, RowLimit: int32(limit)}
+	if after != nil {
+		params.AfterSavedAt = pgtype.Timestamptz{Time: after.SavedAt, Valid: true}
+		params.AfterPlaceID = &after.PlaceID
+	}
+	rows, err := placesql.New(a.Pool).ListSavedPlaces(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("list saved places: %w", err)
+	}
+	records := make([]places.SavedRecord, len(rows))
+	for i, row := range rows {
+		records[i] = savedRecord(row.ID, row.NameVi, row.NameEn, row.TypeCode, row.TypeLabelVi, row.District,
+			row.ImageObjectKey, row.ImageAuthor, row.ImageLicense, row.ImageLicenseUrl, row.ImageSourcePageUrl, row.SavedAt.Time)
+		records[i].Available = row.Available
+	}
+	return records, nil
+}

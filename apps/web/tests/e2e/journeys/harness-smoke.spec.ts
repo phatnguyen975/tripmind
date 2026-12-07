@@ -53,4 +53,11 @@ test.describe("Full-stack journey harness readiness", () => {
     expect(dbState.exists).toBe(true);
     expect(dbState.googleLinked).toBe(true);
   });
+
+  test("serves hcm-r1 place discovery from the real Go API and PostgreSQL 18", async ({
+    page,
+  }) => {
+    await page.goto("/places");
+    await expect(page.getByText("hcm-r1")).toBeVisible();
+  });
 });

@@ -26,6 +26,8 @@ go run ./cmd/server
 
 Without `DATABASE_URL`, the server exposes health only. Account routes are enabled when `ACCESS_TOKEN_SIGNING_KEY` is set. Enabling them also requires `WEB_ORIGIN`, both registration keys, and email delivery settings. Travel group routes are enabled together with the account routes and need no setting of their own; their optional invitation limits are listed under Configuration and are validated when the account routes are. Registering them also starts a background cleanup that deletes ended invitation attempt windows at startup and every 15 minutes, in at most 10 batches of 100 rows, and stops with the server.
 
+The want-to-go list routes (`GET /saved-places`, `PUT /saved-places/{placeId}` and `DELETE /saved-places/{placeId}`) are registered together with the account routes, when `DATABASE_URL` and the account settings are configured, and need no setting of their own. `R2_PUBLIC_BASE_URL` builds the image URLs in their responses; without it entries have a null `primaryImage`.
+
 Public place discovery (`GET /place-filter-options`, `GET /places` and `GET /places/{placeId}`) is enabled when both `R2_PUBLIC_BASE_URL` and `DATABASE_URL` are set. An invalid `R2_PUBLIC_BASE_URL` stops startup with an error that names the setting, with or without `DATABASE_URL`; when it is unset the server starts and the place routes are absent. Place routes need no account settings, ignore any `Authorization` header, and read only the active checked release. `GET /places` and `GET /places/{placeId}` build image URLs from `R2_PUBLIC_BASE_URL`, and `GET /places` orders results with the `vi-x-icu` collation, so the database must list it in `pg_collation`.
 
 ## Configuration
@@ -40,7 +42,7 @@ Configuration is loaded and validated by [`internal/config`](internal/config/). 
 | Administrator Setup | `INITIAL_ADMINISTRATORS`                                                                     | JSON array of `{email, displayName, password}` objects. Used only by the operator setup command; keep passwords in protected configuration. |
 | Email               | `EMAIL_PROVIDER`, `EMAIL_FROM`, `MAILPIT_SMTP_ADDR`, `RESEND_API_KEY`                        | Use Mailpit locally and Resend only in an authorized environment. See [`.env.example`](.env.example).                                       |
 | Group invitations   | `GROUP_INVITATION_ATTEMPT_WINDOW_MINUTES`, `GROUP_INVITATION_PREVIEW_MAX_ATTEMPTS`, `GROUP_INVITATION_JOIN_MAX_ATTEMPTS` | Optional per-account limits on invitation previews and joins, counted in one fixed window. Defaults: 15 minutes, 30 previews and 10 joins. Whole numbers: 1 to 1440 minutes, 1 to 10,000 attempts. A set value that is empty or out of range stops startup; confirm the values on the target environment before release. |
-| Storage             | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BASE_URL` | Planning-data publication uses all five. The HTTP server reads only `R2_PUBLIC_BASE_URL`, which enables place routes.                       |
+| Storage             | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BASE_URL` | Planning-data publication uses all five. The HTTP server reads only `R2_PUBLIC_BASE_URL`, which enables place routes and builds want-to-go list image URLs. |
 
 For local activation email, set `EMAIL_PROVIDER=mailpit`, `EMAIL_FROM`, and `MAILPIT_SMTP_ADDR` (default `127.0.0.1:1025`; Mailpit UI at `http://localhost:8025`). Resend requires a verified `EMAIL_FROM` and `RESEND_API_KEY`.
 

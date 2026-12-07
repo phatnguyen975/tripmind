@@ -1,0 +1,13 @@
+description: The place is not in the active release, including a place that exists only in an inactive or retired release. The member's activity is unchanged.
+headers:
+  Cache-Control:
+    $ref: ../../headers/places/private-no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:place-not-found
+      title: Place not found
+      status: 404
+      detail: This place is not in the current checked places.

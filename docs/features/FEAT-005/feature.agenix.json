@@ -26,7 +26,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -34,6 +34,98 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify check-ins, review eligibility and access to personal visit history."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-005/spec.md",
+      "revision": "d43db06c0f292051806dd1253595eaebcdf743b2"
+    },
+    {
+      "target": "docs/features/FEAT-005/api-contract.md",
+      "revision": "e23db300c5d0af649684ff19732c618c2c908f4e"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "7457cc0605fba5030a31e1d306732ba1fe1625d1"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "347c5fc76241ec0c989e686cb22c559468732417"
+    },
+    {
+      "target": "docs/features/FEAT-005/data-impact.md",
+      "revision": "e23db300c5d0af649684ff19732c618c2c908f4e"
+    },
+    {
+      "target": "docs/blueprint/database-design.md",
+      "revision": "e23db300c5d0af649684ff19732c618c2c908f4e"
+    },
+    {
+      "target": "docs/features/FEAT-005/ui-prototype/README.md",
+      "revision": "9d4aff3baca0d7babb4e85110f38d6283decbd76"
+    }
+  ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver the Go backend and the React web application as independently verifiable tracks coordinated by the pinned FEAT-005 Place Activity operations in the OpenAPI contract. One maintainer owns both tracks, so they may run in sequence or interleave; neither waits on the other before integration. The backend track owns the first personal place activity migration with saved_places, place_check_ins with the generated local_date and the daily check-in key, place_reviews with the stars check and scoped check-in FK, and the saved-list index; the six Place Activity HTTP operations with active-member access, active-release guards, the 201 and 200 replay semantics, the follow-up read for concurrent same-day check-ins, the rating check order with 409 check-in-required, retired-place facts and Cache-Control: no-store; and the narrow places module operation that gives Itinerary Planning the distinct visited place IDs of run participants. It is verified with in-process HTTP contract tests and integration tests on disposable PostgreSQL 18 with an hcm-r1 import, a fixture release that retires a place, a controlled clock and contention cases, plus module-level tests for the planning operation that no HTTP check covers, without external network calls. The web track owns the Your activity card on place details, the My places page with its Want to go and Visited tabs, the visited map and its text list, the My places header link for active member sessions, the approved return to place details after sign-in started there, localization and accessibility. It is verified with component tests using contract-aligned controlled responses and Chromium checks. A separate integration ticket proves the joined boundary through the browser, the running API and isolated PostgreSQL with synthetic member accounts, covering save and removal, check-in with the same-day repeat, rating before and after a check-in, the visited map with real OpenStreetMap tiles, and a retired place. It also exercises direct API denials for signed-out, business and administrator sessions and for requests naming another member, repeats representative operations over HTTP with the live conformance or Postman checks, and runs the TS-08 accessibility and layout checks. Controlled-response checks do not count as integration evidence. The visit-history handoff is verified at the module boundary here; end-to-end evidence through the get_profile tool belongs to FEAT-006 acceptance. Operations verifies the release-only conditions in an authorized isolated environment before exposure.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-005/spec.md#nfr-004-real-boundary-acceptance-before-exposure",
+        "revision": "d43db06c0f292051806dd1253595eaebcdf743b2"
+      }
+    ],
+    "exposure-boundary": "Confine unfinished personal place activity, including the My places header link, the /my-places route, the Your activity card on place details, the post-sign-in return to place details and the Place Activity API operations, to isolated development, CI or authorized release verification. FEAT-002 discovery stays exposed as it is. Before public exposure, demonstrate the member part of UJ-01 on the release candidate through the browser and HTTP API with PostgreSQL seeded from hcm-r1, real member sessions and real OpenStreetMap tiles. Confirm that the activity migration is applied on the target store, that protected activity responses keep Cache-Control: no-store through any proxy or CDN, and that deployed logs and traces do not join ratings or check-in histories with member names or email addresses. Record the deployed revision, environment and journey outcomes, and obtain separate release authorization."
+  },
+  "tickets": [
+    {
+      "id": "FEAT-005-T01",
+      "native-ref": {
+        "number": 246,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/246"
+      }
+    },
+    {
+      "id": "FEAT-005-T02",
+      "native-ref": {
+        "number": 247,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/247"
+      }
+    },
+    {
+      "id": "FEAT-005-T03",
+      "native-ref": {
+        "number": 248,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/248"
+      }
+    },
+    {
+      "id": "FEAT-005-T04",
+      "native-ref": {
+        "number": 249,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/249"
+      }
+    },
+    {
+      "id": "FEAT-005-T05",
+      "native-ref": {
+        "number": 250,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/250"
+      }
+    },
+    {
+      "id": "FEAT-005-T06",
+      "native-ref": {
+        "number": 251,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/251"
+      }
+    },
+    {
+      "id": "FEAT-005-T07",
+      "native-ref": {
+        "number": 252,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/252"
+      }
     }
   ]
 }

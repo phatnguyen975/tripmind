@@ -13,6 +13,8 @@ tags:
     description: Registration, sign-in, sessions, recovery and member interests.
   - name: Places
     description: Public search and details of checked places.
+  - name: Place Activity
+    description: A member's own want-to-go list, check-ins, visited places and private ratings.
   - name: Groups
     description: Travel groups, invitation links, group budgets and personal caps.
 paths:
@@ -48,6 +50,18 @@ paths:
     $ref: ./paths/places/place.yaml
   /place-filter-options:
     $ref: ./paths/places/filter-options.yaml
+  /places/{placeId}/my-activity:
+    $ref: ./paths/places/my-activity.yaml
+  /places/{placeId}/check-ins:
+    $ref: ./paths/places/check-ins.yaml
+  /places/{placeId}/my-rating:
+    $ref: ./paths/places/my-rating.yaml
+  /saved-places:
+    $ref: ./paths/places/saved-places.yaml
+  /saved-places/{placeId}:
+    $ref: ./paths/places/saved-place.yaml
+  /visited-places:
+    $ref: ./paths/places/visited-places.yaml
   /groups:
     $ref: ./paths/groups/groups.yaml
   /groups/{groupId}:

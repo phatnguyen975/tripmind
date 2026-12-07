@@ -44,20 +44,22 @@ export function PricesSection({
             return (
               <li
                 key={view.id}
-                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-[var(--radius-control)] border border-[var(--line)]/40 p-3"
+                className="grid gap-x-4 gap-y-1 rounded-[var(--radius-control)] border border-[var(--line)]/40 p-3 min-[520px]:grid-cols-[minmax(0,1fr)_6.5rem_7.5rem_11rem] min-[520px]:items-center"
               >
                 <span className="font-semibold">{view.name}</span>
-                <span className="flex flex-wrap items-baseline gap-x-3">
-                  <span className="text-[var(--muted)]">{view.kindLabel}</span>
-                  <strong>{view.priceText}</strong>
-                </span>
-                {view.unavailableForPlanning ? (
-                  <StatusChip tone="pending" label={view.relationText} />
-                ) : (
-                  <span className="text-sm text-[var(--muted)]">
-                    {view.relationText}
-                  </span>
-                )}
+                <span className="text-[var(--muted)]">{view.kindLabel}</span>
+                <strong className="tabular-nums min-[520px]:text-end">
+                  {view.priceText}
+                </strong>
+                <div className="min-[520px]:text-end">
+                  {view.unavailableForPlanning ? (
+                    <StatusChip tone="pending" label={view.relationText} />
+                  ) : (
+                    <span className="text-sm text-[var(--muted)]">
+                      {view.relationText}
+                    </span>
+                  )}
+                </div>
               </li>
             );
           })}

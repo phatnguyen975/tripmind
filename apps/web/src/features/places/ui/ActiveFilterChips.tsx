@@ -84,7 +84,7 @@ export function ActiveFilterChips({
         {chips.map((chip) => (
           <li
             key={chip.key}
-            className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--line)] bg-[var(--soft)] ps-3 text-sm font-semibold"
+            className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-[var(--line)] bg-[var(--soft)] py-0.5 ps-3 pe-1 text-sm font-semibold"
           >
             {chip.label}
             <button
@@ -93,14 +93,18 @@ export function ActiveFilterChips({
                 name: chip.label,
               })}
               onClick={() => onChange(chip.remove())}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--surface)]"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:text-[var(--text)]"
             >
               <X size={16} aria-hidden="true" />
             </button>
           </li>
         ))}
       </ul>
-      <Button variant="ghost" onClick={onClear} className="text-sm">
+      <Button
+        variant="ghost"
+        onClick={onClear}
+        className="text-sm text-[var(--route)] hover:bg-transparent hover:underline"
+      >
         {messages.clearFilters}
       </Button>
     </div>

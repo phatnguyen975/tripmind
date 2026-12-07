@@ -220,3 +220,51 @@ export async function installGoogleScriptStub(
     });
   });
 }
+
+async function postPlaceControl(path: string, body?: unknown): Promise<void> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}${path}`, {
+    method: "POST",
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    throw new Error(`${path} failed with status ${res.status}`);
+  }
+}
+
+export async function restoreHcmR1(): Promise<void> {
+  await postPlaceControl("/places/restore-hcm-r1");
+}
+
+export async function activateHcmR2(): Promise<void> {
+  await postPlaceControl("/places/activate-hcm-r2");
+}
+
+export async function deactivateReleases(): Promise<void> {
+  await postPlaceControl("/places/deactivate-releases");
+}
+
+export async function setMediaFailure(
+  objectKey: string,
+  status = 404,
+): Promise<void> {
+  await postPlaceControl("/places/media-failure", { objectKey, status });
+}
+
+export async function clearMediaFailures(): Promise<void> {
+  await postPlaceControl("/places/media-failure", { clear: true });
+}
+
+const STAND_IN_OSM_TILE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#e8e0d0"/><path d="M0 128H256M128 0V256" stroke="#fff" stroke-width="8"/></svg>';
+
+export async function installOsmTileStub(page: Page): Promise<void> {
+  await page.route("https://tile.openstreetmap.org/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      body: STAND_IN_OSM_TILE,
+    });
+  });
+}

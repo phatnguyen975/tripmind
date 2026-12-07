@@ -1,0 +1,142 @@
+parameters:
+  - name: placeId
+    in: path
+    required: true
+    description: Stable place identifier.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 64
+    example: p900
+get:
+  operationId: getMyPlaceActivity
+  tags:
+    - Place Activity
+  summary: Read the signed-in member's own activity for a place
+  description: |-
+    ### Access
+
+    Requires an active member account. Returns only the requester's activity. Public place details at `GET /places/{placeId}` never include it; the web application combines the two.
+
+    ### Places
+
+    Works for any place published in some release, including a retired place and while no release is active. In those cases `available` and `canRate` are false.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The requester's activity for the place.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            examples:
+              - placeId: p900
+                available: true
+                savedAt: null
+                visitCount: 1
+                lastCheckedInAt: "2026-12-08T04:00:00Z"
+                checkedInToday: true
+                myRating: null
+                canRate: true
+            required:
+              - placeId
+              - available
+              - savedAt
+              - visitCount
+              - lastCheckedInAt
+              - checkedInToday
+              - myRating
+              - canRate
+            properties:
+              placeId:
+                $ref: ../../components/schemas/places/place-id.yaml
+              available:
+                $ref: ../../components/schemas/places/activity-availability.yaml
+              savedAt:
+                description: Time the place was saved, in UTC, or null when it is not in the want-to-go list.
+                examples:
+                  - "2026-12-01T01:00:00Z"
+                oneOf:
+                  - type: string
+                    format: date-time
+                  - type: "null"
+              visitCount:
+                type: integer
+                minimum: 0
+                description: Number of the requester's check-ins here.
+                examples:
+                  - 1
+              lastCheckedInAt:
+                description: Time of the most recent check-in, in UTC, or null without check-ins.
+                examples:
+                  - "2026-12-08T04:00:00Z"
+                oneOf:
+                  - type: string
+                    format: date-time
+                  - type: "null"
+              checkedInToday:
+                type: boolean
+                description: True when the requester has a check-in here on the current Ho Chi Minh City day.
+                examples:
+                  - true
+              myRating:
+                description: The requester's current rating, or null when unrated.
+                examples:
+                  - stars: 4
+                    ratedAt: "2026-12-08T05:30:00Z"
+                oneOf:
+                  - $ref: ../../components/schemas/places/my-rating.yaml
+                  - type: "null"
+              canRate:
+                type: boolean
+                description: True when the place is available and the requester has at least one check-in here. When false for lack of a check-in, explain that a check-in is required.
+                examples:
+                  - true
+          examples:
+            visitedAndRated:
+              value:
+                placeId: p900
+                available: true
+                savedAt: "2026-12-01T01:00:00Z"
+                visitCount: 2
+                lastCheckedInAt: "2026-12-08T04:00:00Z"
+                checkedInToday: true
+                myRating:
+                  stars: 4
+                  ratedAt: "2026-12-08T05:30:00Z"
+                canRate: true
+            notVisited:
+              value:
+                placeId: p900
+                available: true
+                savedAt: null
+                visitCount: 0
+                lastCheckedInAt: null
+                checkedInToday: false
+                myRating: null
+                canRate: false
+    "401":
+      $ref: ../../components/responses/places/member-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/places/member-forbidden.yaml
+    "404":
+      description: No release has ever published a place with this ID.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/places/private-no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:place-not-found
+            title: Place not found
+            status: 404
+            detail: This place is not in the checked places.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

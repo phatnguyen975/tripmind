@@ -1,0 +1,23 @@
+type: object
+additionalProperties: false
+description: The requester's current rating of a place. Ratings are private to the member who gave them.
+required:
+  - stars
+  - ratedAt
+properties:
+  stars:
+    type: integer
+    minimum: 1
+    maximum: 5
+    description: Whole stars from 1 to 5.
+    examples:
+      - 4
+  ratedAt:
+    type: string
+    format: date-time
+    description: Time of the latest rating, in UTC.
+    examples:
+      - "2026-12-08T05:30:00Z"
+examples:
+  - stars: 4
+    ratedAt: "2026-12-08T05:30:00Z"
