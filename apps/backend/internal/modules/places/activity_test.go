@@ -129,3 +129,54 @@ func TestSaveDoesNotMaskStoreErrors(t *testing.T) {
 		t.Fatalf("err = %v, want the store error", err)
 	}
 }
+
+type fakeRemoveStore struct {
+	removed []string
+	err     error
+}
+
+func (f *fakeRemoveStore) RemoveSavedPlace(_ context.Context, accountID, placeID string) error {
+	f.removed = append(f.removed, accountID+"/"+placeID)
+	return f.err
+}
+
+func TestRemoveChecksAccessAndDeletesOnlyTheActorsEntry(t *testing.T) {
+	store := &fakeRemoveStore{}
+	remover := PlaceRemover{Store: store}
+	for _, actor := range []Actor{
+		{AccountID: "a", Role: "business", Status: "active"}, {AccountID: "a", Role: "member", Status: "suspended"},
+		{AccountID: "a", Role: "admin", Status: "active"}, {Role: "member", Status: "active"},
+	} {
+		if err := remover.Remove(context.Background(), actor, "p001"); !errors.Is(err, ErrAccessDenied) {
+			t.Errorf("remove as %+v = %v, want ErrAccessDenied", actor, err)
+		}
+	}
+	if len(store.removed) != 0 {
+		t.Fatalf("store reached for an ineligible actor: %v", store.removed)
+	}
+	if err := remover.Remove(context.Background(), member, "p001"); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.removed) != 1 || store.removed[0] != "account-1/p001" {
+		t.Fatalf("store removals = %v, want the actor's own entry", store.removed)
+	}
+}
+
+func TestRemoveSucceedsForIdentifiersNoPlaceCanHave(t *testing.T) {
+	store := &fakeRemoveStore{}
+	for _, id := range []string{"", "   ", "p\x00", "p\xff", strings.Repeat("p", 65)} {
+		if err := (PlaceRemover{Store: store}).Remove(context.Background(), member, id); err != nil {
+			t.Errorf("remove %q = %v, want success", id, err)
+		}
+	}
+	if len(store.removed) != 0 {
+		t.Fatalf("a malformed identifier reached the store: %v", store.removed)
+	}
+}
+
+func TestRemoveDoesNotMaskStoreErrors(t *testing.T) {
+	boom := errors.New("database down")
+	if err := (PlaceRemover{Store: &fakeRemoveStore{err: boom}}).Remove(context.Background(), member, "p001"); !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want the store error", err)
+	}
+}

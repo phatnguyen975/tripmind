@@ -136,3 +136,35 @@ func (s PlaceSaver) Save(ctx context.Context, actor Actor, placeID string) (Save
 	record.Available = true
 	return SaveResult{Place: savedPlace(s.Media, record), Created: created}, nil
 }
+
+// RemoveStore removes entries from a member's want-to-go list.
+type RemoveStore interface {
+	// RemoveSavedPlace deletes the account's entry for the place. A place that
+	// is not saved, unknown or retired is not an error. It reads no release.
+	RemoveSavedPlace(ctx context.Context, accountID, placeID string) error
+}
+
+// PlaceRemover lets a member remove a place from their want-to-go list.
+type PlaceRemover struct {
+	Store RemoveStore
+}
+
+// Remove deletes the actor's entry for the place. It never consults the
+// active release, so it works while none is active and for a retired place.
+// Every outcome for an eligible member is success: an identifier that no place
+// can have names no entry and is not sent to storage.
+func (r PlaceRemover) Remove(ctx context.Context, actor Actor, placeID string) error {
+	if !EligibleMember(actor) {
+		return ErrAccessDenied
+	}
+	if r.Store == nil {
+		return errors.New("place remove store is not configured")
+	}
+	if !storablePlaceID(placeID) {
+		return nil
+	}
+	if err := r.Store.RemoveSavedPlace(ctx, actor.AccountID, placeID); err != nil {
+		return fmt.Errorf("remove saved place %q: %w", placeID, err)
+	}
+	return nil
+}

@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteSavedPlace = `-- name: DeleteSavedPlace :exec
+DELETE FROM saved_places
+WHERE account_id = $1 AND place_id = $2::text
+`
+
+type DeleteSavedPlaceParams struct {
+	AccountID pgtype.UUID
+	PlaceID   string
+}
+
+// Removes the account's entry for the place. A missing row is not an error.
+// It reads no release, so removal works for a retired place and while no
+// release is active.
+func (q *Queries) DeleteSavedPlace(ctx context.Context, arg DeleteSavedPlaceParams) error {
+	_, err := q.db.Exec(ctx, deleteSavedPlace, arg.AccountID, arg.PlaceID)
+	return err
+}
+
 const findReleaseSavedPlaceFacts = `-- name: FindReleaseSavedPlaceFacts :one
 SELECT cp.place_id AS id, cp.name_vi, cp.name AS name_en,
     cp.category AS type_code, cp.category_vi AS type_label_vi, cp.district,

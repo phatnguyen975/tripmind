@@ -27,6 +27,7 @@ func registerPlaceActivity(router *gin.Engine, pool *pgxpool.Pool, settings acco
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Save: places.PlaceSaver{Store: store, Media: urls},
+		Save:   places.PlaceSaver{Store: store, Media: urls},
+		Remove: places.PlaceRemover{Store: store},
 	})
 }

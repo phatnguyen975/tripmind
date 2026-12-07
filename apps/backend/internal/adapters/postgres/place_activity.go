@@ -101,3 +101,17 @@ func savedRecord(id, nameVI string, nameEN *string, typeCode, typeLabelVI, distr
 	}
 	return record
 }
+
+// RemoveSavedPlace deletes the account's entry for the place. It reads no
+// release and checks no place, so a retired, unknown or unsaved place is the
+// same successful no-op.
+func (a PlaceActivity) RemoveSavedPlace(ctx context.Context, accountID, placeID string) error {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return places.ErrAccessDenied
+	}
+	if err := placesql.New(a.Pool).DeleteSavedPlace(ctx, placesql.DeleteSavedPlaceParams{AccountID: account, PlaceID: placeID}); err != nil {
+		return fmt.Errorf("delete saved place: %w", err)
+	}
+	return nil
+}

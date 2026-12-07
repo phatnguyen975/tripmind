@@ -25,17 +25,24 @@ type SavedPlaceSaver interface {
 	Save(ctx context.Context, actor places.Actor, placeID string) (places.SaveResult, error)
 }
 
+// SavedPlaceRemover removes a place from the actor's want-to-go list.
+type SavedPlaceRemover interface {
+	Remove(ctx context.Context, actor places.Actor, placeID string) error
+}
+
 // ActivityServices supplies the Place Activity operations. Unlike public
 // discovery, every route requires an active member.
 type ActivityServices struct {
 	Authorization accounts.Authorization
 	Save          SavedPlaceSaver
+	Remove        SavedPlaceRemover
 }
 
 // RegisterActivityRoutes composes the Place Activity endpoints on the shared
 // router.
 func RegisterActivityRoutes(router *gin.Engine, services ActivityServices) {
 	registerSavePlace(router, services.Authorization, services.Save)
+	registerRemoveSavedPlace(router, services.Authorization, services.Remove)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the
@@ -124,4 +131,22 @@ func writeActivityError(c *gin.Context, err error) {
 		slog.Error("place activity request failed", "error", err)
 		httpapi.WriteInternalError(c)
 	}
+}
+
+// registerRemoveSavedPlace serves DELETE /saved-places/{placeId}: 204 whether
+// or not the place was saved, whatever the release.
+func registerRemoveSavedPlace(router *gin.Engine, auth accounts.Authorization, remover SavedPlaceRemover) {
+	router.DELETE(savedPlacePath, requireEligibleMember(auth), func(c *gin.Context) {
+		actor, ok := activityActor(c)
+		if !ok {
+			httpapi.WriteInternalError(c)
+			return
+		}
+		if err := remover.Remove(c.Request.Context(), actor, c.Param("placeId")); err != nil {
+			writeActivityError(c, err)
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.Status(http.StatusNoContent)
+	})
 }

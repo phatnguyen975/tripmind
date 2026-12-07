@@ -36,3 +36,10 @@ RETURNING saved_at;
 SELECT saved_at
 FROM saved_places
 WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text;
+
+-- name: DeleteSavedPlace :exec
+-- Removes the account's entry for the place. A missing row is not an error.
+-- It reads no release, so removal works for a retired place and while no
+-- release is active.
+DELETE FROM saved_places
+WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text;

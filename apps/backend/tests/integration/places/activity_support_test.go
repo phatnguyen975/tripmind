@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/media"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
+	"github.com/phatnguyen975/tripmind/backend/internal/dataimport"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi/placesapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
@@ -77,6 +79,7 @@ func newActivityServer(t *testing.T) *activityServer {
 	placesapi.RegisterActivityRoutes(router, placesapi.ActivityServices{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: store.pool}},
 		Save:          places.PlaceSaver{Store: activity, Media: mediaURLs(t), Now: clock.Now},
+		Remove:        places.PlaceRemover{Store: activity},
 	})
 	s := &activityServer{placesStore: store, tokens: tokens, clock: clock, contracts: contractschema.New(t), handler: router}
 	for id, spec := range map[string][3]string{
@@ -217,4 +220,40 @@ func mediaURLs(t *testing.T) media.PublicURLs {
 		t.Fatal(err)
 	}
 	return urls
+}
+
+// thirdRelease is the version of a release that omits one place of hcm-r1.
+const thirdRelease = "hcm-r3"
+
+// withoutPlace is hcm-r1 minus one place: the place, its options and its row
+// and column of the travel matrix are gone, so the release stays complete.
+func withoutPlace(t *testing.T, base dataimport.Checked, placeID string) dataimport.Checked {
+	t.Helper()
+	release := cloneRelease(t, base)
+	release.Version = thirdRelease
+	release.Prices.Version, release.Holidays.Version = thirdRelease, thirdRelease
+
+	release.Places = slices.DeleteFunc(release.Places, func(p dataimport.Place) bool { return p.ID == placeID })
+	release.Options = slices.DeleteFunc(release.Options, func(o dataimport.Option) bool { return o.PlaceID == placeID })
+	matrix := &release.Travel
+	drop := slices.Index(matrix.IDs, placeID)
+	if drop < 0 {
+		t.Fatalf("%s is not in the travel matrix", placeID)
+	}
+	matrix.IDs = slices.Delete(matrix.IDs, drop, drop+1)
+	matrix.Minutes = slices.Delete(matrix.Minutes, drop, drop+1)
+	matrix.Metres = slices.Delete(matrix.Metres, drop, drop+1)
+	for i := range matrix.Minutes {
+		matrix.Minutes[i] = slices.Delete(matrix.Minutes[i], drop, drop+1)
+		matrix.Metres[i] = slices.Delete(matrix.Metres[i], drop, drop+1)
+	}
+	return release
+}
+
+// retire publishes a release that omits the place and makes it the active one,
+// so the place is stored but outside the active release.
+func (s *activityServer) retire(placeID string) {
+	s.t.Helper()
+	s.publishRelease(withoutPlace(s.t, loadRepositoryRelease(s.t), placeID))
+	s.activate(thirdRelease)
 }
