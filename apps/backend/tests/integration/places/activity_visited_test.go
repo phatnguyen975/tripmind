@@ -176,6 +176,64 @@ func TestVisitedListOrdersByTheLatestVisitAndPages(t *testing.T) {
 	}
 }
 
+// TestVisitedListKeepsARatingOnItsOwnPlace covers T02.5-AC-01.
+func TestVisitedListKeepsARatingOnItsOwnPlace(t *testing.T) {
+	s := newActivityServer(t)
+	s.checkInAt(activityMember, "p079", visitEpoch)
+	s.checkInAt(activityMember, "p002", visitEpoch.Add(time.Hour))
+	s.rate(activityMember, "p079", 4, "2026-12-08T05:30:00Z")
+
+	page := s.visited(activityMember, "")
+	if !sameIDs(visitedIDs(page), "p002", "p079") {
+		t.Fatalf("list = %v; want p002 and p079 once each", visitedIDs(page))
+	}
+	if item := page.Items[0]; item.MyRating != nil {
+		t.Errorf("p002 rating = %+v; want null", *item.MyRating)
+	}
+	if item := page.Items[1]; item.MyRating == nil || item.MyRating.Stars != 4 {
+		t.Errorf("p079 = %+v; want its 4 stars", item)
+	}
+}
+
+// TestVisitedListOrdersTiedPlacesByPlaceID covers T02.5-AC-02. Pages are keyed
+// on the place identifier within one visit time, so any other order among tied
+// places skips or repeats some of them.
+func TestVisitedListOrdersTiedPlacesByPlaceID(t *testing.T) {
+	s := newActivityServer(t)
+	// Stored in descending order, so no plan returns them sorted by chance.
+	s.exec(`INSERT INTO place_check_ins (id, account_id, place_id, checked_in_at)
+		SELECT gen_random_uuid(), $1, place_id, $2::timestamptz
+		FROM (SELECT DISTINCT place_id FROM checked_places ORDER BY place_id LIMIT 25) tied
+		ORDER BY place_id DESC`, activityMember, visitEpoch)
+	var want []string
+	if err := s.conn.QueryRow(s.ctx, `SELECT array_agg(place_id ORDER BY place_id) FROM place_check_ins WHERE account_id = $1`,
+		activityMember).Scan(&want); err != nil {
+		t.Fatal(err)
+	}
+	if len(want) != 25 {
+		t.Fatalf("seeded places = %d; want 25", len(want))
+	}
+
+	var seen []string
+	query := "limit=3"
+	// 25 places make nine pages; the bound stops a cursor that never ends.
+	for range 12 {
+		page := s.visited(activityMember, query)
+		seen = append(seen, visitedIDs(page)...)
+		if page.NextCursor == nil {
+			query = ""
+			break
+		}
+		query = "limit=3&cursor=" + url.QueryEscape(*page.NextCursor)
+	}
+	if query != "" {
+		t.Fatalf("traversal did not end with a null cursor: %v", seen)
+	}
+	if !sameIDs(seen, want...) {
+		t.Fatalf("traversal = %v; want %v, each once in place ID order", seen, want)
+	}
+}
+
 // TestVisitedListRejectsInvalidQueries covers T02.3-AC-03.
 func TestVisitedListRejectsInvalidQueries(t *testing.T) {
 	s := newActivityServer(t)

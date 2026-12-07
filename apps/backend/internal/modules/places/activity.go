@@ -228,7 +228,7 @@ type ListPosition struct {
 	PlaceID string
 }
 
-// ListQuery is a validated request for one page of the want-to-go list.
+// ListQuery is a validated request for one page of an activity list.
 type ListQuery struct {
 	// Limit is the page size, from MinListLimit to MaxListLimit.
 	Limit int
