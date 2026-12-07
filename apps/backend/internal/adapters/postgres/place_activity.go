@@ -350,3 +350,31 @@ func (a PlaceActivity) ReadPlaceActivity(ctx context.Context, accountID, placeID
 	}
 	return activity, nil
 }
+
+// ListVisitedPlaceIDsByAccounts reads the distinct place identifiers each
+// requested account has checked in at directly from place_check_ins. It
+// requires no active checked release and excludes check-in times, visit
+// counts, ratings and saved places.
+func (a PlaceActivity) ListVisitedPlaceIDsByAccounts(ctx context.Context, accountIDs []string) (map[string][]string, error) {
+	if len(accountIDs) == 0 {
+		return map[string][]string{}, nil
+	}
+	uuids := make([]pgtype.UUID, len(accountIDs))
+	for i, raw := range accountIDs {
+		id, err := parseUUID(raw)
+		if err != nil {
+			return nil, places.ErrInvalidParticipantID
+		}
+		uuids[i] = id
+	}
+	rows, err := placesql.New(a.Pool).ListVisitedPlaceIDsByAccounts(ctx, uuids)
+	if err != nil {
+		return nil, fmt.Errorf("list visited place ids by accounts: %w", err)
+	}
+	history := make(map[string][]string, len(accountIDs))
+	for _, row := range rows {
+		key := row.AccountID.String()
+		history[key] = append(history[key], row.PlaceID)
+	}
+	return history, nil
+}
