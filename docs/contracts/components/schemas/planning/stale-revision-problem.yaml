@@ -1,0 +1,21 @@
+description: Problem for a revision-checked write based on an older revision. Nothing changes. `currentInputRevision` and `currentDraft` let the client rebase without another read.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    required:
+      - currentInputRevision
+      - currentDraft
+    properties:
+      currentInputRevision:
+        $ref: ./revision.yaml
+      currentDraft:
+        $ref: ./draft.yaml
+examples:
+  - type: urn:tripmind:problem:planning-revision-stale
+    title: This plan changed elsewhere
+    status: 409
+    detail: Your plan was changed in another tab. Review the latest version and try again.
+    currentInputRevision: 2
+    currentDraft:
+      draftRevision: 5
+      itinerary: []

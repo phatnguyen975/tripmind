@@ -1,0 +1,56 @@
+description: Problem for a rejected planning list query. `invalidParameters` is present for `invalid-planning-query`.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    properties:
+      invalidParameters:
+        type: array
+        description: Each rejected query parameter and the reason.
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required:
+            - name
+            - code
+            - message
+          properties:
+            name:
+              type: string
+              description: Query parameter name.
+              examples:
+                - groupId
+            code:
+              type: string
+              description: Stable reason code.
+              enum:
+                - unknownParameter
+                - invalidFormat
+                - outOfRange
+                - repeated
+              examples:
+                - invalidFormat
+            message:
+              type: string
+              minLength: 1
+              examples:
+                - Use a group identifier from your group list.
+if:
+  required:
+    - type
+  properties:
+    type:
+      const: urn:tripmind:problem:invalid-planning-query
+then:
+  type: object
+  required:
+    - invalidParameters
+examples:
+  - type: urn:tripmind:problem:invalid-planning-query
+    title: List parameters could not be accepted
+    status: 400
+    detail: Correct the listed parameters and try again.
+    invalidParameters:
+      - name: limit
+        code: outOfRange
+        message: Choose a page size from 1 to 50.

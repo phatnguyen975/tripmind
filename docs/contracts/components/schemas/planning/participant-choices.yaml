@@ -1,0 +1,52 @@
+type: object
+additionalProperties: false
+description: Members a group trip can select from, read when the session is returned. Selecting a member gives no access to their profile or personal cap.
+required:
+  - eligibleMembers
+  - unavailableMembers
+properties:
+  eligibleMembers:
+    type: array
+    description: Members whose accounts are currently active, with the organizer first when eligible and the rest in join order. A new session selects all of them.
+    maxItems: 20
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - memberId
+        - displayName
+        - isOrganizer
+      properties:
+        memberId:
+          $ref: ../groups/member-id.yaml
+        displayName:
+          type: string
+          minLength: 1
+          examples:
+            - Minh
+        isOrganizer:
+          type: boolean
+  unavailableMembers:
+    type: array
+    description: Members whose accounts are not currently active, in join order, without a reason. They cannot be added to the trip.
+    maxItems: 20
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - memberId
+        - displayName
+      properties:
+        memberId:
+          $ref: ../groups/member-id.yaml
+        displayName:
+          type: string
+          minLength: 1
+          examples:
+            - An
+examples:
+  - eligibleMembers:
+      - memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+        displayName: Linh
+        isOrganizer: true
+    unavailableMembers: []

@@ -1,0 +1,21 @@
+type: object
+additionalProperties: false
+description: A trip participant. An individual trip has exactly one, its creator.
+required:
+  - participantId
+  - displayName
+  - isCreator
+properties:
+  participantId:
+    $ref: ../groups/member-id.yaml
+  displayName:
+    type: string
+    minLength: 1
+    examples:
+      - Minh
+  isCreator:
+    type: boolean
+examples:
+  - participantId: a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13
+    displayName: Minh
+    isCreator: false

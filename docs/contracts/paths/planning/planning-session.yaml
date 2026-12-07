@@ -1,0 +1,194 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session identifier from the start response or the session list.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+get:
+  operationId: getPlanningSession
+  tags:
+    - Itinerary Planning
+  summary: Resume a planning session
+  description: |-
+    ### Access
+
+    Creator only. Any other requester, including members of the same group, receives `404 planning-session-not-found`.
+
+    ### Content
+
+    Returns the inputs, participant choices for a group trip, the draft with its revision and, for an open session, a current evaluation. While no checked release is active the read still succeeds with `evaluationStatus: unavailable`. Saved and cancelled sessions are returned read-only with `evaluationStatus: closed`; a saved session names its `scheduleId`.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The session.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/planning-session.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/session-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+patch:
+  operationId: changePlanningInputs
+  tags:
+    - Itinerary Planning
+  summary: Change the trip inputs of an open session
+  description: |-
+    ### Access
+
+    Creator only.
+
+    ### Fields
+
+    Send `inputRevision` and at least one other field. Omitted fields are unchanged. Scope and group cannot change.
+
+    - `days`: replaces all trip dates and windows. The dates must stay 1–7 consecutive dates and the windows follow the same rules as at start. The today and 365-day bounds apply only when the first date changes; resending the current first date, for example to change a window, never re-applies them.
+    - `startingPlaceId`: must be in the active checked release.
+    - `individualBudgetVnd`: individual trips only.
+    - `participantIds`: replaces the selection of a group trip. It must be non-empty and distinct. Each member added to the selection must currently be an eligible member of the group. Members already selected are not rechecked here. A selected member who has become ineligible stays in `inputs.participants`, also appears in `participantChoices.unavailableMembers`, and is reported by the evaluation as `participantIneligible` until removed.
+
+    Only the values sent are validated. A value accepted earlier that later fails, such as a first date that has passed (`tripDatePast`), is reported by the evaluation and prevents Save until corrected.
+
+    ### Effect on the draft
+
+    Stops are kept, including stops on dates no longer in the trip. Removing a participant discards their selections and advances `draftRevision`. An added participant starts with no selections. Every accepted change advances `inputRevision`.
+
+    ### Order of checks
+
+    `401`, `403`, `415`, `400 invalid-json`, `404`, `409 planning-session-closed`, `409 planning-revision-stale`, `503` when `startingPlaceId` is sent and no release is active, then `422 invalid-input`.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: The input revision you are changing and the fields to change.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - inputRevision
+          minProperties: 2
+          properties:
+            inputRevision:
+              $ref: ../../components/schemas/planning/revision.yaml
+            days:
+              type: array
+              minItems: 1
+              maxItems: 7
+              items:
+                $ref: ../../components/schemas/planning/trip-day.yaml
+            startingPlaceId:
+              $ref: ../../components/schemas/places/place-id.yaml
+            individualBudgetVnd:
+              $ref: ../../components/schemas/groups/vnd-amount.yaml
+            participantIds:
+              type: array
+              minItems: 1
+              maxItems: 20
+              uniqueItems: true
+              items:
+                $ref: ../../components/schemas/groups/member-id.yaml
+        examples:
+          shortenTrip:
+            value:
+              inputRevision: 2
+              days:
+                - date: "2026-12-12"
+                  opensAtMinute: 480
+                  closesAtMinute: 1260
+          deselectCreator:
+            value:
+              inputRevision: 1
+              participantIds:
+                - 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                - c7e9a1b3-5d7f-4a2c-9e4b-6f8a0c2e4d57
+  responses:
+    "200":
+      description: "Inputs changed. The response is the updated session with a current evaluation, or with `evaluationStatus: unavailable` while no checked release is active."
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/planning-session.yaml
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/session-not-found.yaml
+    "409":
+      description: |-
+        The change was not applied.
+
+        - `planning-session-closed`: the session is saved or cancelled.
+        - `planning-revision-stale`: `inputRevision` is not current. Rebase on `currentInputRevision` and `currentDraft`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            anyOf:
+              - $ref: ../../components/schemas/planning/session-closed-problem.yaml
+              - $ref: ../../components/schemas/planning/stale-revision-problem.yaml
+          examples:
+            stale:
+              value:
+                type: urn:tripmind:problem:planning-revision-stale
+                title: This plan changed elsewhere
+                status: 409
+                detail: Your plan was changed in another tab. Review the latest version and try again.
+                currentInputRevision: 3
+                currentDraft:
+                  draftRevision: 6
+                  itinerary: []
+            closed:
+              value:
+                type: urn:tripmind:problem:planning-session-closed
+                title: This planning session is closed
+                status: 409
+                detail: This planning session was cancelled.
+                state: cancelled
+                scheduleId: null
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The change could not be accepted
+
+        `invalid-input` lists each field error with code `required` or `invalid`: an unknown field such as `scope` or `groupId`, `individualBudgetVnd` on a group trip, `participantIds` on an individual trip, an empty, repeated or unknown participant, an added member who is not eligible, or dates, windows or a starting place outside the rules. Nothing changes.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Invalid request fields
+            status: 422
+            detail: Correct the listed fields and try again.
+            errors:
+              - pointer: /participantIds/1
+                code: invalid
+                message: This member cannot join the trip right now.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/planning/planning-unavailable.yaml

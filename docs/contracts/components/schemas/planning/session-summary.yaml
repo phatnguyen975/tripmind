@@ -1,0 +1,39 @@
+type: object
+additionalProperties: false
+description: An open planning session in the creator's list.
+required:
+  - sessionId
+  - mode
+  - scope
+  - group
+  - startDate
+  - endDate
+  - updatedAt
+properties:
+  sessionId:
+    $ref: ./session-id.yaml
+  mode:
+    $ref: ./planning-mode.yaml
+  scope:
+    $ref: ./trip-scope.yaml
+  group:
+    oneOf:
+      - $ref: ./group-ref.yaml
+      - type: "null"
+  startDate:
+    $ref: ./local-date.yaml
+  endDate:
+    $ref: ./local-date.yaml
+  updatedAt:
+    type: string
+    format: date-time
+    examples:
+      - "2026-12-07T03:00:00Z"
+examples:
+  - sessionId: 3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+    mode: manual
+    scope: individual
+    group: null
+    startDate: "2026-12-12"
+    endDate: "2026-12-13"
+    updatedAt: "2026-12-07T03:00:00Z"

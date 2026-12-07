@@ -1,0 +1,46 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session identifier.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+post:
+  operationId: cancelPlanningSession
+  tags:
+    - Itinerary Planning
+  summary: Cancel an open planning session
+  description: |-
+    ### Access
+
+    Creator only.
+
+    ### Effect
+
+    Cancels the open session. It leaves the open-session list, frees one of the 20 open-session slots and can no longer be changed or saved. It remains readable by its creator with `state: cancelled`. This operation does not depend on the active checked release.
+
+    ### Retries
+
+    A session can be cancelled once. Cancelling a session that is already cancelled or saved returns `409 planning-session-closed` with its `state`. After a lost response, treat `state: cancelled` as a completed cancellation.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Session cancelled.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/planning-session.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/session-not-found.yaml
+    "409":
+      $ref: ../../components/responses/planning/session-closed.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

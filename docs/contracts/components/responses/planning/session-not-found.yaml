@@ -1,0 +1,13 @@
+description: The planning session does not exist or belongs to another creator. The response is the same in both cases, including for members of the same group, and reveals nothing about the session.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:planning-session-not-found
+      title: Planning session not found
+      status: 404
+      detail: This planning session does not exist or is not yours.

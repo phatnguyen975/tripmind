@@ -1,0 +1,59 @@
+type: object
+additionalProperties: false
+description: The current trip inputs of a planning session.
+required:
+  - scope
+  - group
+  - days
+  - startingPlace
+  - individualBudgetVnd
+  - participants
+properties:
+  scope:
+    $ref: ./trip-scope.yaml
+  group:
+    description: The group of a group trip, or null for an individual trip.
+    oneOf:
+      - $ref: ./group-ref.yaml
+      - type: "null"
+  days:
+    type: array
+    description: Consecutive trip dates in order, each with its daily window.
+    minItems: 1
+    maxItems: 7
+    items:
+      $ref: ./trip-day.yaml
+  startingPlace:
+    $ref: ./place-ref.yaml
+  individualBudgetVnd:
+    description: The creator's budget for an individual trip, or null for a group trip. A group trip uses the group's current budget, reported in the evaluation.
+    oneOf:
+      - $ref: ../groups/vnd-amount.yaml
+      - type: "null"
+  participants:
+    type: array
+    description: Selected trip participants. Every participant attends every stop.
+    minItems: 1
+    maxItems: 20
+    items:
+      $ref: ./participant.yaml
+examples:
+  - scope: group
+    group:
+      groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+      name: Saigon Weekend
+    days:
+      - date: "2026-12-12"
+        opensAtMinute: 480
+        closesAtMinute: 1260
+    startingPlace:
+      placeId: p017
+      nameVi: Phố đi bộ Nguyễn Huệ
+      nameEn: Nguyen Hue Walking Street
+      indoorOutdoor: outdoor
+      available: true
+    individualBudgetVnd: null
+    participants:
+      - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+        displayName: Linh
+        isCreator: true

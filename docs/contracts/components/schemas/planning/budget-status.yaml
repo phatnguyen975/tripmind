@@ -1,0 +1,42 @@
+type: object
+additionalProperties: false
+description: |-
+  A saved group schedule's status against the group's current limits, derived on every read. The schedule is over budget when its accepted total exceeds the current group budget or an accepted estimate exceeds the current applicable cap: the lowest personal cap set among the recorded participants who are currently eligible members. The accepted schedule never changes.
+
+  The applicable cap's value, the amount over it and its holder are never included.
+required:
+  - state
+  - currentGroupBudgetVnd
+  - exceededLimits
+  - participantsOverCap
+properties:
+  state:
+    type: string
+    enum:
+      - withinLimits
+      - overBudget
+  currentGroupBudgetVnd:
+    $ref: ../groups/vnd-amount.yaml
+  exceededLimits:
+    type: array
+    description: Limit kinds currently exceeded. Empty when `state` is `withinLimits`.
+    uniqueItems: true
+    maxItems: 2
+    items:
+      type: string
+      enum:
+        - groupBudget
+        - applicableCap
+  participantsOverCap:
+    type: array
+    description: Participants whose accepted estimate exceeds the applicable cap.
+    uniqueItems: true
+    maxItems: 20
+    items:
+      $ref: ../groups/member-id.yaml
+examples:
+  - state: overBudget
+    currentGroupBudgetVnd: 2500000
+    exceededLimits:
+      - groupBudget
+    participantsOverCap: []

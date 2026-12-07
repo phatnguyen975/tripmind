@@ -15,6 +15,7 @@ The product owner approved these feature decisions on 2026-12-06:
 - The shareable link is the web origin followed by `/join#<token>`. The `/join` route is outside the signed-in guard. On load it reads the fragment, keeps the token in `sessionStorage` for that tab and removes it from the address with `history.replaceState`. The token is cleared once the join resolves, is unusable or is dismissed. It never goes to `localStorage`, a query string or a server URL.
 - A signed-out visitor on `/join` sees a sign-in prompt without group details, because preview requires a member session. After a successful sign-in in the same tab, the app returns to `/join` while an invitation is pending, instead of Account. This amends the FEAT-001 post-sign-in destination for that one case, recorded in the [FEAT-001 UI design](../../FEAT-001/ui-prototype/README.md#scope-and-foundations) with the product owner's approval; every other sign-in still opens Account.
 - The group page shows a read-only **Group trip** card: eligible participants marked as selected by default, unavailable members and the limits that apply. Changing the selection belongs to trip planning in [FEAT-004](../../FEAT-004/feature.agenix.json).
+- Amended on 2026-12-08 for FEAT-004: the **Group trip** card gains **Plan a group trip**, which opens `/plans/new?group={groupId}`, and **Group schedules**, which opens `/plans?tab=saved&group={groupId}`, as the [FEAT-004 UI design](../../FEAT-004/ui-prototype/README.md#scope-and-foundations) describes.
 
 ## Screens and Navigation
 

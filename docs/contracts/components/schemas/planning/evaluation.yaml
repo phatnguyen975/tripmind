@@ -1,0 +1,189 @@
+type: object
+additionalProperties: false
+description: |-
+  The backend's calculation of spending, violations and warnings for the session's current inputs and draft, using the active release, the holiday calendars, the current forecast, current eligibility and current limits. Client-supplied amounts never affect it.
+
+  Amounts are whole VND. A participant's cost at a stop is the selected option that covers the visit or, without one, the place's default visit charge, plus every selected add-on. A cost that cannot be established is null and is reported as a violation; known costs are still totalled.
+required:
+  - evaluatedAt
+  - release
+  - inputRevision
+  - draftRevision
+  - budget
+  - participants
+  - stops
+  - totalVnd
+  - violations
+  - warnings
+  - saveable
+  - estimateDigest
+properties:
+  evaluatedAt:
+    type: string
+    format: date-time
+    description: Instant of the evaluation. The forecast horizon is the seven days after it.
+    examples:
+      - "2026-12-07T03:00:00Z"
+  release:
+    $ref: ../places/release.yaml
+  inputRevision:
+    $ref: ./revision.yaml
+  draftRevision:
+    $ref: ./revision.yaml
+  budget:
+    type: object
+    additionalProperties: false
+    description: The applicable budget. For a group trip it is the group's current budget.
+    required:
+      - kind
+      - amountVnd
+    properties:
+      kind:
+        type: string
+        enum:
+          - individual
+          - group
+      amountVnd:
+        $ref: ../groups/vnd-amount.yaml
+  participants:
+    type: array
+    description: Each participant's estimate. The applicable cap's value, the amount over it and its holder are never included.
+    minItems: 1
+    maxItems: 20
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - participantId
+        - displayName
+        - estimateVnd
+        - complete
+        - exceedsApplicableCap
+      properties:
+        participantId:
+          $ref: ../groups/member-id.yaml
+        displayName:
+          type: string
+          minLength: 1
+          examples:
+            - Minh
+        estimateVnd:
+          type: integer
+          minimum: 0
+          description: Sum of this participant's known costs.
+          examples:
+            - 90000
+        complete:
+          type: boolean
+          description: False when at least one of this participant's costs cannot be established.
+        exceedsApplicableCap:
+          type: boolean
+          description: True when the estimate exceeds the lowest personal cap set among the trip's eligible participants. Always false for an individual trip.
+  stops:
+    type: array
+    description: Costs per stop and participant, in draft order.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - stopId
+        - costs
+      properties:
+        stopId:
+          type: string
+          format: uuid
+        costs:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - participantId
+              - visitChargeVnd
+              - addOnsVnd
+              - totalVnd
+            properties:
+              participantId:
+                $ref: ../groups/member-id.yaml
+              visitChargeVnd:
+                type:
+                  - integer
+                  - "null"
+                minimum: 0
+                description: The charge for entering or taking part, counted once, or null when it cannot be established.
+                examples:
+                  - 30000
+              addOnsVnd:
+                type: integer
+                minimum: 0
+                description: Sum of selected add-ons.
+                examples:
+                  - 5000
+              totalVnd:
+                type:
+                  - integer
+                  - "null"
+                minimum: 0
+                description: Visit charge plus add-ons, or null when the visit charge is null.
+                examples:
+                  - 35000
+  totalVnd:
+    type: integer
+    minimum: 0
+    description: Sum of all participants' known costs. For an individual trip it equals the creator's estimate.
+    examples:
+      - 180000
+  violations:
+    type: array
+    description: Every rule the draft breaks. Empty when the draft can be saved.
+    items:
+      $ref: ./violation.yaml
+  warnings:
+    type: array
+    description: Evidence warnings that Save would store with the schedule.
+    items:
+      $ref: ./warning.yaml
+  saveable:
+    type: boolean
+    description: True when `violations` is empty. Save still rechecks everything.
+  estimateDigest:
+    type: string
+    minLength: 1
+    maxLength: 128
+    description: Opaque fingerprint of the participant set and every per-stop, per-participant amount. It ignores violations and warnings. Send it with Save to confirm the estimate you reviewed.
+    examples:
+      - e1.2b9f0c7d4a6e8b1f3c5d7e9a0b2c4d6e
+examples:
+  - evaluatedAt: "2026-12-07T03:00:00Z"
+    release:
+      version: hcm-r1
+    inputRevision: 2
+    draftRevision: 5
+    budget:
+      kind: individual
+      amountVnd: 1000000
+    participants:
+      - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+        displayName: Linh
+        estimateVnd: 90000
+        complete: true
+        exceedsApplicableCap: false
+    stops:
+      - stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+        costs:
+          - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+            visitChargeVnd: 60000
+            addOnsVnd: 25000
+            totalVnd: 85000
+      - stopId: 8d0f2a4c-6e8a-4b0d-9f1e-5a7c9b1d3f46
+        costs:
+          - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+            visitChargeVnd: 0
+            addOnsVnd: 5000
+            totalVnd: 5000
+    totalVnd: 90000
+    violations: []
+    warnings: []
+    saveable: true
+    estimateDigest: e1.2b9f0c7d4a6e8b1f3c5d7e9a0b2c4d6e

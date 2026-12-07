@@ -1,0 +1,25 @@
+description: Problem for an operation on a planning session that is no longer open.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    required:
+      - state
+      - scheduleId
+    properties:
+      state:
+        type: string
+        enum:
+          - saved
+          - cancelled
+      scheduleId:
+        description: The saved schedule when `state` is `saved`, otherwise null.
+        oneOf:
+          - $ref: ./schedule-id.yaml
+          - type: "null"
+examples:
+  - type: urn:tripmind:problem:planning-session-closed
+    title: This planning session is closed
+    status: 409
+    detail: This trip has already been saved.
+    state: saved
+    scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e

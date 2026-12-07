@@ -1,0 +1,50 @@
+type: object
+additionalProperties: false
+description: A priced option selected for one participant at one stop. Facts come from the active release for open sessions and from the accepted release for saved schedules. When `available` is false, `name` comes from the most recently published release that contains the option and the price fields are null.
+required:
+  - optionId
+  - name
+  - priceVnd
+  - visitChargeRelation
+  - available
+properties:
+  optionId:
+    type: string
+    minLength: 1
+    description: Stable option identifier.
+    examples:
+      - p015-m2
+  name:
+    type: string
+    minLength: 1
+    examples:
+      - Gửi xe máy
+  priceVnd:
+    type:
+      - integer
+      - "null"
+    minimum: 0
+    description: Checked price in whole VND, or null when `available` is false.
+    examples:
+      - 5000
+  visitChargeRelation:
+    type:
+      - string
+      - "null"
+    enum:
+      - coversVisit
+      - addOn
+      - unresolved
+      - null
+    description: Effect on the visit charge, or null when `available` is false.
+    examples:
+      - addOn
+  available:
+    type: boolean
+    description: False when an open session refers to an option that the active release no longer contains.
+examples:
+  - optionId: p015-m2
+    name: Gửi xe máy
+    priceVnd: 5000
+    visitChargeRelation: addOn
+    available: true

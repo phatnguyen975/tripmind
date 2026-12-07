@@ -1,0 +1,357 @@
+get:
+  operationId: listMySchedules
+  tags:
+    - Itinerary Planning
+  summary: List saved schedules the requester can read
+  description: |-
+    ### Access
+
+    Requires an active member account. The list contains the requester's individual schedules and the group schedules of groups where the requester is currently an eligible member, whether or not they took part.
+
+    ### Filter
+
+    `groupId` limits the list to one group's schedules. A group the requester does not belong to returns an empty page, exactly as a group that does not exist. A malformed `groupId` is rejected.
+
+    ### Order and pages
+
+    Schedules are ordered by Save time, most recent first, then by `scheduleId`. Follow `nextCursor` unchanged with the same `groupId`; `limit` may change. `nextCursor` is null on the last page. This list does not depend on the active checked release.
+  security:
+    - accessToken: []
+  parameters:
+    - name: groupId
+      in: query
+      description: Only schedules of this group.
+      schema:
+        $ref: ../../components/schemas/groups/group-id.yaml
+    - name: limit
+      in: query
+      description: Page size. Values outside the range are rejected.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    - name: cursor
+      in: query
+      description: Opaque `nextCursor` from the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+  responses:
+    "200":
+      description: One page of saved schedules. An empty `items` list is a valid result.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Schedules on this page.
+                examples:
+                  - - scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+                      mode: manual
+                      scope: individual
+                      group: null
+                      startDate: "2026-12-12"
+                      endDate: "2026-12-12"
+                      creatorDisplayName: Linh
+                      savedAt: "2026-12-07T03:10:00Z"
+                      budgetStatus: null
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/planning/schedule-summary.yaml
+              nextCursor:
+                description: Cursor for the next page, or null on the last page.
+                examples:
+                  - eyJzIjoiMjAyNi0xMi0wN1QwMzoxMDowMFoifQ
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+          example:
+            items:
+              - scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+                mode: manual
+                scope: group
+                group:
+                  groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+                  name: Saigon Weekend
+                startDate: "2026-12-12"
+                endDate: "2026-12-13"
+                creatorDisplayName: Minh
+                savedAt: "2026-12-07T03:10:00Z"
+                budgetStatus:
+                  state: overBudget
+                  currentGroupBudgetVnd: 2500000
+                  exceededLimits:
+                    - groupBudget
+                  participantsOverCap: []
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/planning/invalid-list-query.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+post:
+  operationId: saveSchedule
+  tags:
+    - Itinerary Planning
+  summary: Save a reviewed draft as a schedule
+  description: |-
+    ### Access
+
+    Creator of the session only.
+
+    ### Submission
+
+    Send the session, the `inputRevision` and `draftRevision` you reviewed and the `estimateDigest` of the evaluation you reviewed. The backend recalculates and revalidates the exact submission against the current release, holiday calendars, forecast, eligibility, group budget and caps. Client-supplied amounts are never used.
+
+    ### Effect
+
+    On acceptance it stores, in one step, the schedule with its inputs, stops, selections, participant estimates, applicable budget, warnings and evidence; marks the session saved; records the Save key; and, for a group trip, makes the schedule visible to the group's current eligible members. Warnings do not prevent Save.
+
+    ### Idempotency
+
+    `Idempotency-Key` is scoped to the creator across all of their sessions. A key is bound only when a Save with it is accepted; a rejected Save binds nothing, so the same key may be reused after correcting the draft.
+
+    - Same key and same submission as an accepted Save: `200` with the original schedule. Nothing is created or shared again.
+    - Concurrent identical Saves commit at most one schedule. When the submission is accepted, every concurrent identical request returns that schedule, one with `201` and the rest with `200`; none receives `409`.
+    - Same key with a different submission: `409 idempotency-key-reused`.
+    - A different key for a session that is already saved: `409 planning-session-closed` with its `scheduleId`.
+
+    ### Order of checks
+
+    1. Access: `401`, then `403`.
+    2. Request: `415`, `400 invalid-json` or `invalid-idempotency-key`, then `422 invalid-input` for a malformed body.
+    3. Session lookup: `404 planning-session-not-found`, including another creator's session.
+    4. Save key: `200` replay or `409 idempotency-key-reused`.
+    5. Session state: `409 planning-session-closed`.
+    6. Active release: `503`.
+    7. Revisions: `409 planning-revision-stale`.
+    8. Rules: `422 schedule-invalid` with every violation.
+    9. Estimate: `409 estimate-changed` with the revised evaluation.
+
+    A rejected Save leaves saved schedules, limits and the session's inputs and draft unchanged.
+  security:
+    - accessToken: []
+  parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: Creator-chosen key for this Save, for example a UUID generated when the creator presses Save. Reuse it only to retry the same submission.
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+        pattern: "^[A-Za-z0-9_-]+$"
+      example: 7f3c9a2e-5b1d-4e8f-a6c4-2d9b0e7f1a35
+  requestBody:
+    required: true
+    description: The reviewed session revisions and estimate.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - sessionId
+            - inputRevision
+            - draftRevision
+            - estimateDigest
+          properties:
+            sessionId:
+              $ref: ../../components/schemas/planning/session-id.yaml
+            inputRevision:
+              $ref: ../../components/schemas/planning/revision.yaml
+            draftRevision:
+              $ref: ../../components/schemas/planning/revision.yaml
+            estimateDigest:
+              type: string
+              minLength: 1
+              maxLength: 128
+              description: "`estimateDigest` from the evaluation you reviewed."
+              examples:
+                - e1.2b9f0c7d4a6e8b1f3c5d7e9a0b2c4d6e
+        example:
+          sessionId: 3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+          inputRevision: 2
+          draftRevision: 5
+          estimateDigest: e1.2b9f0c7d4a6e8b1f3c5d7e9a0b2c4d6e
+  responses:
+    "200":
+      description: Replay of an accepted Save. The original schedule, unchanged.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/schedule.yaml
+    "201":
+      description: Schedule saved and, for a group trip, shared with the group's eligible members.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+        Location:
+          required: true
+          description: URL of the saved schedule.
+          schema:
+            type: string
+            format: uri-reference
+          example: /schedules/9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/schedule.yaml
+    "400":
+      description: |-
+        The request could not be read
+
+        - `invalid-json`: the body is not valid JSON.
+        - `invalid-idempotency-key`: `Idempotency-Key` is missing or malformed.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            invalidKey:
+              value:
+                type: urn:tripmind:problem:invalid-idempotency-key
+                title: A valid Idempotency-Key is required
+                status: 400
+                detail: Send an Idempotency-Key of 16–128 letters, digits, hyphens or underscores.
+            invalidJson:
+              value:
+                type: urn:tripmind:problem:invalid-json
+                title: Invalid JSON request
+                status: 400
+                detail: Send a valid JSON request body and try again.
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/session-not-found.yaml
+    "409":
+      description: |-
+        The Save was not accepted. Nothing is saved.
+
+        - `idempotency-key-reused`: the key belongs to an accepted Save with a different submission.
+        - `planning-session-closed`: the session is cancelled, or saved under another key; `scheduleId` names the saved schedule.
+        - `planning-revision-stale`: the submitted revisions are not current.
+        - `estimate-changed`: the recalculated estimate differs from the one reviewed. Review `evaluation` and save again with its `estimateDigest`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            anyOf:
+              - $ref: ../../components/schemas/planning/session-closed-problem.yaml
+              - $ref: ../../components/schemas/planning/stale-revision-problem.yaml
+              - $ref: ../../components/schemas/planning/evaluation-problem.yaml
+              - $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            keyReused:
+              value:
+                type: urn:tripmind:problem:idempotency-key-reused
+                title: This Save key was already used
+                status: 409
+                detail: Use a new key for a different plan.
+            alreadySaved:
+              value:
+                type: urn:tripmind:problem:planning-session-closed
+                title: This planning session is closed
+                status: 409
+                detail: This trip has already been saved.
+                state: saved
+                scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+            stale:
+              value:
+                type: urn:tripmind:problem:planning-revision-stale
+                title: This plan changed elsewhere
+                status: 409
+                detail: Your plan was changed in another tab. Review the latest version and try again.
+                currentInputRevision: 2
+                currentDraft:
+                  draftRevision: 6
+                  itinerary: []
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: |-
+        The Save could not be accepted. Nothing is saved.
+
+        - `invalid-input`: the body is malformed, with field errors coded `required` or `invalid`.
+        - `schedule-invalid`: the draft breaks planning rules. `violations` lists every one, including `scheduleEmpty` for a draft without stops and `participantIneligible` for a suspended participant.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            anyOf:
+              - $ref: ../../components/schemas/planning/evaluation-problem.yaml
+              - $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:schedule-invalid
+            title: This plan cannot be saved yet
+            status: 422
+            detail: Fix the listed problems and save again.
+            violations:
+              - code: travelGap
+                message: Leave at least 8 minutes to ride from War Remnants Museum to Museum of Vietnamese History.
+                date: "2026-12-12"
+                civilDate: null
+                stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                participantId: null
+                optionId: null
+            evaluation:
+              evaluatedAt: "2026-12-07T03:05:00Z"
+              release:
+                version: hcm-r1
+              inputRevision: 2
+              draftRevision: 5
+              budget:
+                kind: individual
+                amountVnd: 1000000
+              participants:
+                - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                  displayName: Linh
+                  estimateVnd: 120000
+                  complete: true
+                  exceedsApplicableCap: false
+              stops: []
+              totalVnd: 120000
+              violations:
+                - code: travelGap
+                  message: Leave at least 8 minutes to ride from War Remnants Museum to Museum of Vietnamese History.
+                  date: "2026-12-12"
+                  civilDate: null
+                  stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                  participantId: null
+                  optionId: null
+              warnings: []
+              saveable: false
+              estimateDigest: e1.9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/planning/planning-unavailable.yaml

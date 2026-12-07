@@ -1,0 +1,7 @@
+type: string
+enum:
+  - manual
+  - agent
+description: How the schedule is built. FEAT-004 creates only `manual` sessions. `agent` is reserved for Agent Mode.
+examples:
+  - manual

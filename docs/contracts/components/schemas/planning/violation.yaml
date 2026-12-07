@@ -1,0 +1,70 @@
+type: object
+additionalProperties: false
+description: |-
+  A planning rule the draft breaks. Any violation prevents Save. `code` is an open set; display `message` for codes you do not recognize. Known codes:
+
+  - `scheduleEmpty`: the draft has no stops.
+  - `tripDatePast`: the first trip date is before the current local date.
+  - `outsideTripDates`: a stop is on a date that is no longer in the trip.
+  - `outsideDailyWindow`: a stop is not inside its date's window.
+  - `stopOrder`, `stopOverlap`: a date's stops are out of time order or overlap.
+  - `placeNotInRelease`, `optionNotInRelease`: a place or option is not in the active release. `placeNotInRelease` with a null `stopId` means the starting place; the travel gap from it is then not checked.
+  - `optionWrongPlace`: an option belongs to another place.
+  - `openingPeriod`: a stop does not fit one opening period, including breaks and closed days.
+  - `holidayClosure`: the place has a verified closure on that public holiday.
+  - `travelGap`: the gap from the starting point or the previous stop is shorter than the motorbike travel time.
+  - `rain`: an outdoor stop overlaps an hour with rain probability above 60%.
+  - `visitChargeUnresolved`, `optionUnresolved`, `multipleVisitOptions`: a participant's cost at a stop cannot be established.
+  - `individualBudgetExceeded`, `groupBudgetExceeded`: the estimate or total exceeds the budget.
+  - `participantCapExceeded`: a participant's estimate exceeds the applicable cap. The cap's value and holder are never given.
+  - `participantIneligible`: a selected participant is no longer an eligible member.
+required:
+  - code
+  - message
+properties:
+  code:
+    type: string
+    minLength: 1
+    examples:
+      - travelGap
+  message:
+    type: string
+    minLength: 1
+    description: Safe, displayable explanation. For `participantCapExceeded` it never contains an amount or names the member who holds the cap.
+    examples:
+      - Leave at least 8 minutes to ride from War Remnants Museum to Museum of Vietnamese History.
+  date:
+    description: The trip date that owns the affected stop or window, when the rule concerns one. For `outsideTripDates`, it is the itinerary date that holds the stop.
+    oneOf:
+      - $ref: ./local-date.yaml
+      - type: "null"
+  civilDate:
+    description: The local calendar date on which the condition occurs, when it differs from `date`, for example an opening period or holiday after midnight in an overnight window. Otherwise null.
+    oneOf:
+      - $ref: ./local-date.yaml
+      - type: "null"
+  stopId:
+    description: Affected stop, when the rule concerns one.
+    oneOf:
+      - type: string
+        format: uuid
+      - type: "null"
+  participantId:
+    description: Affected participant, when the rule concerns one.
+    oneOf:
+      - $ref: ../groups/member-id.yaml
+      - type: "null"
+  optionId:
+    description: Affected option, when the rule concerns one.
+    oneOf:
+      - type: string
+        minLength: 1
+      - type: "null"
+examples:
+  - code: travelGap
+    message: Leave at least 8 minutes to ride from War Remnants Museum to Museum of Vietnamese History.
+    date: "2026-12-12"
+    civilDate: null
+    stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+    participantId: null
+    optionId: null

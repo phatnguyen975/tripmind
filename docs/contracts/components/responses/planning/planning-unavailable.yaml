@@ -1,0 +1,13 @@
+description: No checked release is active, so planning cannot evaluate or change a trip. Nothing changes. Session reads, session lists and saved schedules remain available.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:places-unavailable
+      title: Places are temporarily unavailable
+      status: 503
+      detail: Try again later.

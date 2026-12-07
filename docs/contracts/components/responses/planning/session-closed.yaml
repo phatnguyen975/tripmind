@@ -1,0 +1,28 @@
+description: |-
+  The planning session is no longer open, so it cannot be changed, evaluated, cancelled or saved again. Nothing changes.
+
+  `state` is `saved` or `cancelled`. `scheduleId` identifies the saved schedule when `state` is `saved`.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/planning/session-closed-problem.yaml
+    examples:
+      saved:
+        value:
+          type: urn:tripmind:problem:planning-session-closed
+          title: This planning session is closed
+          status: 409
+          detail: This trip has already been saved.
+          state: saved
+          scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+      cancelled:
+        value:
+          type: urn:tripmind:problem:planning-session-closed
+          title: This planning session is closed
+          status: 409
+          detail: This planning session was cancelled.
+          state: cancelled
+          scheduleId: null

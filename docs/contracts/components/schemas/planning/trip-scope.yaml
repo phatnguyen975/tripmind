@@ -1,0 +1,7 @@
+type: string
+enum:
+  - individual
+  - group
+description: "`individual` plans for the creator alone with their own budget. `group` plans for selected members of one group under its group budget. Fixed when the session starts."
+examples:
+  - group

@@ -1,0 +1,14 @@
+type: object
+additionalProperties: false
+description: The group of a group trip, as the requester sees it.
+required:
+  - groupId
+  - name
+properties:
+  groupId:
+    $ref: ../groups/group-id.yaml
+  name:
+    $ref: ../groups/group-name.yaml
+examples:
+  - groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+    name: Saigon Weekend

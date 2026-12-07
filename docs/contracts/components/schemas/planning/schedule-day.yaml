@@ -1,0 +1,17 @@
+type: object
+additionalProperties: false
+description: The stops of one trip date, in visit order.
+required:
+  - date
+  - stops
+properties:
+  date:
+    $ref: ./local-date.yaml
+  stops:
+    type: array
+    maxItems: 12
+    items:
+      $ref: ./stop.yaml
+examples:
+  - date: "2026-12-12"
+    stops: []

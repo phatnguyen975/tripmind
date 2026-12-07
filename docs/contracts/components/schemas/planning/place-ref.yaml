@@ -1,0 +1,39 @@
+type: object
+additionalProperties: false
+description: A checked place named by a trip. Facts come from the active release for open sessions and from the accepted release for saved schedules. When `available` is false, they come from the most recently published release that contains the place.
+required:
+  - placeId
+  - nameVi
+  - nameEn
+  - indoorOutdoor
+  - available
+properties:
+  placeId:
+    $ref: ../places/place-id.yaml
+  nameVi:
+    type: string
+    minLength: 1
+    examples:
+      - Nhà thờ Đức Bà Sài Gòn
+  nameEn:
+    type:
+      - string
+      - "null"
+    minLength: 1
+    examples:
+      - Saigon Notre-Dame Cathedral Basilica
+  indoorOutdoor:
+    type: string
+    enum:
+      - indoor
+      - outdoor
+    description: Outdoor places are checked against the rain forecast.
+  available:
+    type: boolean
+    description: False when an open session refers to a place that the active release no longer contains. Always true in a saved schedule, whose facts come from its accepted release.
+examples:
+  - placeId: p015
+    nameVi: Nhà thờ Đức Bà Sài Gòn
+    nameEn: Saigon Notre-Dame Cathedral Basilica
+    indoorOutdoor: outdoor
+    available: true
