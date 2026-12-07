@@ -103,3 +103,25 @@ func TestPlanningVisitHistoryCanonicalizesDeduplicatesAndValidates(t *testing.T)
 		t.Fatalf("Read(invalid) error = %v, want ErrInvalidParticipantID", err)
 	}
 }
+
+func TestPlanningVisitHistoryScopesOverlappingParticipants(t *testing.T) {
+	s := newActivityServer(t)
+
+	s.checkInAt(activityMember, "p002", visitEpoch)
+	s.checkInAt(activityMember, "p079", visitEpoch)
+	s.checkInAt(activityOther, "p019", visitEpoch)
+	s.checkInAt(activityOther, "p079", visitEpoch)
+
+	reader := places.VisitHistoryReader{Store: postgres.PlaceActivity{Pool: s.pool}}
+	got, err := reader.Read(s.ctx, []string{activityMember, activityOther})
+	if err != nil {
+		t.Fatalf("Read() error = %v", err)
+	}
+	want := map[string][]string{
+		activityMember: {"p002", "p079"},
+		activityOther:  {"p019", "p079"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Read() = %#v, want %#v", got, want)
+	}
+}
