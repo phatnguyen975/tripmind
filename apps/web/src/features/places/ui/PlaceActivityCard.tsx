@@ -105,7 +105,7 @@ export function PlaceActivityCard({
       activity.error.kind === "unauthenticated"
     ) {
       setPendingPlaceReturn(placeId);
-      void navigate("/sign-in");
+      void navigate("/signin");
     }
   }, [isMember, activity.isError, activity.error, placeId, navigate]);
 
@@ -135,7 +135,7 @@ export function PlaceActivityCard({
   function proceedToSignIn() {
     setPendingPlaceReturn(placeId);
     setSignInPromptOpen(false);
-    void navigate("/sign-in");
+    void navigate("/signin");
   }
 
   const data = activity.data;
@@ -183,7 +183,7 @@ export function PlaceActivityCard({
           : new PlaceActivityError("network", "Request failed");
       if (decoded.kind === "unauthenticated") {
         setPendingPlaceReturn(placeId);
-        void navigate("/sign-in");
+        void navigate("/signin");
         return;
       }
       setActionError({ error: decoded, retryAction: action, stars });
