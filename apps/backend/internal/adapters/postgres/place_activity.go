@@ -146,7 +146,7 @@ func (a PlaceActivity) ListSavedPlaces(ctx context.Context, accountID string, af
 	}
 	params := placesql.ListSavedPlacesParams{AccountID: account, RowLimit: int32(limit)}
 	if after != nil {
-		params.AfterSavedAt = pgtype.Timestamptz{Time: after.SavedAt, Valid: true}
+		params.AfterSavedAt = pgtype.Timestamptz{Time: after.At, Valid: true}
 		params.AfterPlaceID = &after.PlaceID
 	}
 	rows, err := placesql.New(a.Pool).ListSavedPlaces(ctx, params)
@@ -210,4 +210,35 @@ func (a PlaceActivity) CheckInActiveRelease(ctx context.Context, accountID, plac
 		return places.Visit{}, false, fmt.Errorf("check in: %w", err)
 	}
 	return visit, created, nil
+}
+
+// ListVisitedPlaces returns one keyset page of the account's visited places.
+// Like the want-to-go list it is served while no release is active.
+func (a PlaceActivity) ListVisitedPlaces(ctx context.Context, accountID string, after *places.ListPosition, limit int) ([]places.VisitedPlace, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return nil, places.ErrAccessDenied
+	}
+	params := placesql.ListVisitedPlacesParams{AccountID: account, RowLimit: int32(limit)}
+	if after != nil {
+		params.AfterCheckedInAt = pgtype.Timestamptz{Time: after.At, Valid: true}
+		params.AfterPlaceID = &after.PlaceID
+	}
+	rows, err := placesql.New(a.Pool).ListVisitedPlaces(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("list visited places: %w", err)
+	}
+	entries := make([]places.VisitedPlace, len(rows))
+	for i, row := range rows {
+		entries[i] = places.VisitedPlace{
+			ID: row.ID, NameVI: row.NameVi, NameEN: row.NameEn,
+			Location:   places.Location{Latitude: row.Latitude, Longitude: row.Longitude, Precision: row.CoordPrecision},
+			VisitCount: int(row.VisitCount), LastCheckedInAt: row.LastCheckedInAt.Time.UTC(), Available: row.Available,
+		}
+		// Both rating columns are null when the member has not rated the place.
+		if row.Stars != nil && row.RatedAt.Valid {
+			entries[i].Rating = &places.MyRating{Stars: int(*row.Stars), RatedAt: row.RatedAt.Time.UTC()}
+		}
+	}
+	return entries, nil
 }

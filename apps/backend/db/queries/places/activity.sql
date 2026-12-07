@@ -107,3 +107,35 @@ WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text
 SELECT count(*)
 FROM place_check_ins
 WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text;
+
+-- name: ListVisitedPlaces :many
+-- One page of the places the account has checked in at, one entry per place
+-- with its visit count, latest visit and the account's current rating, ordered
+-- by latest visit and then by place identifier, after an optional keyset
+-- position. Visits are grouped on read, and the position applies to the grouped
+-- rows. Facts are chosen as in ListSavedPlaces, so it needs no active release.
+-- The account comes from the caller.
+SELECT v.place_id AS id, v.visit_count, v.last_checked_in_at,
+    facts.name_vi, facts.name_en, facts.latitude, facts.longitude, facts.coord_precision,
+    facts.is_active AS available,
+    pr.stars, pr.rated_at
+FROM (
+    SELECT c.place_id, count(*) AS visit_count, max(c.checked_in_at)::timestamptz AS last_checked_in_at
+    FROM place_check_ins c
+    WHERE c.account_id = sqlc.arg(account_id)
+    GROUP BY c.place_id
+) v
+CROSS JOIN LATERAL (
+    SELECT cp.name_vi, cp.name AS name_en, cp.latitude, cp.longitude, cp.coord_precision, r.is_active
+    FROM checked_places cp
+    JOIN checked_releases r ON r.id = cp.release_id
+    WHERE cp.place_id = v.place_id
+    ORDER BY r.is_active DESC, r.published_at DESC, r.id
+    LIMIT 1
+) facts
+LEFT JOIN place_reviews pr ON pr.account_id = sqlc.arg(account_id) AND pr.place_id = v.place_id
+WHERE sqlc.narg(after_checked_in_at)::timestamptz IS NULL
+    OR v.last_checked_in_at < sqlc.narg(after_checked_in_at)::timestamptz
+    OR (v.last_checked_in_at = sqlc.narg(after_checked_in_at)::timestamptz AND v.place_id > sqlc.narg(after_place_id)::text)
+ORDER BY v.last_checked_in_at DESC, v.place_id
+LIMIT sqlc.arg(row_limit);

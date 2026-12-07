@@ -301,6 +301,97 @@ func (q *Queries) ListSavedPlaces(ctx context.Context, arg ListSavedPlacesParams
 	return items, nil
 }
 
+const listVisitedPlaces = `-- name: ListVisitedPlaces :many
+SELECT v.place_id AS id, v.visit_count, v.last_checked_in_at,
+    facts.name_vi, facts.name_en, facts.latitude, facts.longitude, facts.coord_precision,
+    facts.is_active AS available,
+    pr.stars, pr.rated_at
+FROM (
+    SELECT c.place_id, count(*) AS visit_count, max(c.checked_in_at)::timestamptz AS last_checked_in_at
+    FROM place_check_ins c
+    WHERE c.account_id = $1
+    GROUP BY c.place_id
+) v
+CROSS JOIN LATERAL (
+    SELECT cp.name_vi, cp.name AS name_en, cp.latitude, cp.longitude, cp.coord_precision, r.is_active
+    FROM checked_places cp
+    JOIN checked_releases r ON r.id = cp.release_id
+    WHERE cp.place_id = v.place_id
+    ORDER BY r.is_active DESC, r.published_at DESC, r.id
+    LIMIT 1
+) facts
+LEFT JOIN place_reviews pr ON pr.account_id = $1 AND pr.place_id = v.place_id
+WHERE $2::timestamptz IS NULL
+    OR v.last_checked_in_at < $2::timestamptz
+    OR (v.last_checked_in_at = $2::timestamptz AND v.place_id > $3::text)
+ORDER BY v.last_checked_in_at DESC, v.place_id
+LIMIT $4
+`
+
+type ListVisitedPlacesParams struct {
+	AccountID        pgtype.UUID
+	AfterCheckedInAt pgtype.Timestamptz
+	AfterPlaceID     *string
+	RowLimit         int32
+}
+
+type ListVisitedPlacesRow struct {
+	ID              string
+	VisitCount      int64
+	LastCheckedInAt pgtype.Timestamptz
+	NameVi          string
+	NameEn          *string
+	Latitude        float64
+	Longitude       float64
+	CoordPrecision  string
+	Available       bool
+	Stars           *int16
+	RatedAt         pgtype.Timestamptz
+}
+
+// One page of the places the account has checked in at, one entry per place
+// with its visit count, latest visit and the account's current rating, ordered
+// by latest visit and then by place identifier, after an optional keyset
+// position. Visits are grouped on read, and the position applies to the grouped
+// rows. Facts are chosen as in ListSavedPlaces, so it needs no active release.
+// The account comes from the caller.
+func (q *Queries) ListVisitedPlaces(ctx context.Context, arg ListVisitedPlacesParams) ([]ListVisitedPlacesRow, error) {
+	rows, err := q.db.Query(ctx, listVisitedPlaces,
+		arg.AccountID,
+		arg.AfterCheckedInAt,
+		arg.AfterPlaceID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVisitedPlacesRow
+	for rows.Next() {
+		var i ListVisitedPlacesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.VisitCount,
+			&i.LastCheckedInAt,
+			&i.NameVi,
+			&i.NameEn,
+			&i.Latitude,
+			&i.Longitude,
+			&i.CoordPrecision,
+			&i.Available,
+			&i.Stars,
+			&i.RatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockActivityMember = `-- name: LockActivityMember :one
 SELECT id
 FROM accounts

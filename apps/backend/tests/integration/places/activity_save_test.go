@@ -337,6 +337,9 @@ func TestPlaceActivityRoutesFollowAccountConfiguration(t *testing.T) {
 	if got := requestStatus(t, dsn, maps.Clone(account), http.MethodPost, checkIns); got != http.StatusUnauthorized {
 		t.Fatalf("with account settings, signed-out POST check-ins returned %d; want 401 from the registered route", got)
 	}
+	if got := requestStatus(t, dsn, maps.Clone(account), http.MethodGet, "/visited-places"); got != http.StatusUnauthorized {
+		t.Fatalf("with account settings, signed-out GET /visited-places returned %d; want 401 from the registered route", got)
+	}
 }
 
 // requestStatus builds the production handler from the settings and returns the

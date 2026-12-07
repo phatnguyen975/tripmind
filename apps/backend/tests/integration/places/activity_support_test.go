@@ -4,6 +4,7 @@ package placesintegration
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -40,6 +41,7 @@ const (
 	savedPlacePath  = "paths/places/saved-place.yaml"
 	savedPlacesPath = "paths/places/saved-places.yaml"
 	checkInsPath    = "paths/places/check-ins.yaml"
+	visitedPath     = "paths/places/visited-places.yaml"
 )
 
 // activityClock is a controlled clock for the activity operations.
@@ -87,6 +89,7 @@ func newActivityServer(t *testing.T) *activityServer {
 		Remove:        places.PlaceRemover{Store: activity},
 		List:          places.PlaceLister{Store: activity, Media: mediaURLs(t)},
 		CheckIn:       places.CheckInRecorder{Store: activity, Now: clock.Now},
+		Visited:       places.VisitedLister{Store: activity},
 	})
 	s := &activityServer{placesStore: store, tokens: tokens, clock: clock, contracts: contractschema.New(t), handler: router}
 	for id, spec := range map[string][3]string{
@@ -317,4 +320,14 @@ func (s *activityServer) retire(placeID string) {
 	s.t.Helper()
 	s.publishRelease(withoutPlace(s.t, loadRepositoryRelease(s.t), placeID))
 	s.activate(thirdRelease)
+}
+
+// rewriteCursor changes the text inside an opaque list cursor.
+func rewriteCursor(t *testing.T, cursor string, rewrite func(string) string) string {
+	t.Helper()
+	body, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return base64.RawURLEncoding.EncodeToString([]byte(rewrite(string(body))))
 }

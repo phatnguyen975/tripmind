@@ -31,5 +31,6 @@ func registerPlaceActivity(router *gin.Engine, pool *pgxpool.Pool, settings acco
 		Remove:  places.PlaceRemover{Store: store},
 		List:    places.PlaceLister{Store: store, Media: urls},
 		CheckIn: places.CheckInRecorder{Store: store},
+		Visited: places.VisitedLister{Store: store},
 	})
 }
