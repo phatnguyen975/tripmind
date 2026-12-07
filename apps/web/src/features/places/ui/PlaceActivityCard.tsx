@@ -1,4 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { Bookmark, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import type { HttpClient } from "@/shared/api";
@@ -105,7 +106,7 @@ export function PlaceActivityCard({
       activity.error.kind === "unauthenticated"
     ) {
       setPendingPlaceReturn(placeId);
-      void navigate("/sign-in");
+      void navigate("/signin");
     }
   }, [isMember, activity.isError, activity.error, placeId, navigate]);
 
@@ -135,7 +136,7 @@ export function PlaceActivityCard({
   function proceedToSignIn() {
     setPendingPlaceReturn(placeId);
     setSignInPromptOpen(false);
-    void navigate("/sign-in");
+    void navigate("/signin");
   }
 
   const data = activity.data;
@@ -183,7 +184,7 @@ export function PlaceActivityCard({
           : new PlaceActivityError("network", "Request failed");
       if (decoded.kind === "unauthenticated") {
         setPendingPlaceReturn(placeId);
-        void navigate("/sign-in");
+        void navigate("/signin");
         return;
       }
       setActionError({ error: decoded, retryAction: action, stars });
@@ -327,7 +328,11 @@ export function PlaceActivityCard({
               className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 whitespace-nowrap"
               onClick={() => void runSaveToggle(isSaved ? "remove" : "save")}
             >
-              <span aria-hidden="true">{isSaved ? "★" : "☆"}</span>
+              <Bookmark
+                className="h-4 w-4"
+                aria-hidden="true"
+                fill={isSaved ? "currentColor" : "none"}
+              />
               <span>
                 {isSaved ? messages.savedToWantToGo : messages.saveToWantToGo}
               </span>
@@ -377,16 +382,20 @@ export function PlaceActivityCard({
                 }}
                 className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,28rem)] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-lg"
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center justify-between gap-3">
                   <Dialog.Title className="text-lg font-bold">
                     {formatMessage(messages.checkInDialogTitle, {
                       place: placeName,
                     })}
                   </Dialog.Title>
                   <Dialog.Close asChild>
-                    <Button variant="secondary" aria-label={messages.close}>
-                      ×
-                    </Button>
+                    <button
+                      type="button"
+                      aria-label={messages.close}
+                      className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--soft)] hover:text-[var(--text)]"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
                   </Dialog.Close>
                 </div>
                 <Dialog.Description className="text-sm text-[var(--muted)]">
@@ -430,6 +439,7 @@ export function PlaceActivityCard({
                     <input
                       ref={star === 1 ? firstStarRef : undefined}
                       type="radio"
+                      className="sr-only"
                       name={`place-rating-${placeId}`}
                       value={star}
                       checked={selected === star}

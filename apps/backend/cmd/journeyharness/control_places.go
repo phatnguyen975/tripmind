@@ -4,13 +4,17 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap/importer"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
@@ -251,4 +255,115 @@ func registerPlaceControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn stri
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+
+	mux.HandleFunc("GET /places/activity-state", func(w http.ResponseWriter, r *http.Request) {
+		var accountID pgtype.UUID
+		if err := accountID.Scan(r.URL.Query().Get("accountId")); err != nil {
+			http.Error(w, "accountId must be a UUID", http.StatusBadRequest)
+			return
+		}
+		placeID := strings.TrimSpace(r.URL.Query().Get("placeId"))
+		if placeID == "" {
+			http.Error(w, "placeId is required", http.StatusBadRequest)
+			return
+		}
+		ctx := r.Context()
+
+		var savedAt *time.Time
+		err := pool.QueryRow(ctx, `
+			SELECT saved_at FROM saved_places WHERE account_id = $1 AND place_id = $2
+		`, accountID, placeID).Scan(&savedAt)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		var visitCount int
+		var latestCheckInAt *time.Time
+		var checkedInToday bool
+		err = pool.QueryRow(ctx, `
+			SELECT
+				COUNT(*)::int,
+				MAX(checked_in_at),
+				COALESCE(BOOL_OR(local_date = (NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), false)
+			FROM place_check_ins
+			WHERE account_id = $1 AND place_id = $2
+		`, accountID, placeID).Scan(&visitCount, &latestCheckInAt, &checkedInToday)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		type ratingState struct {
+			Stars   int       `json:"stars"`
+			RatedAt time.Time `json:"ratedAt"`
+		}
+		var rating *ratingState
+		var stars int
+		var ratedAt time.Time
+		err = pool.QueryRow(ctx, `
+			SELECT stars, rated_at FROM place_reviews WHERE account_id = $1 AND place_id = $2
+		`, accountID, placeID).Scan(&stars, &ratedAt)
+		if err == nil {
+			rating = &ratingState{Stars: stars, RatedAt: ratedAt}
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"saved":           savedAt != nil,
+			"savedAt":         savedAt,
+			"visitCount":      visitCount,
+			"latestCheckInAt": latestCheckInAt,
+			"checkedInToday":  checkedInToday,
+			"rating":          rating,
+		})
+	})
+
+	mux.HandleFunc("POST /places/activate-retired-fixture", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			PlaceID string `json:"placeId"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		placeID := strings.TrimSpace(req.PlaceID)
+		if placeID == "" {
+			placeID = "p001"
+		}
+		if err := activateRetiredFixture(r.Context(), pool, dsn, placeID); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
+func activateRetiredFixture(ctx context.Context, pool *pgxpool.Pool, dsn, retiredPlaceID string) error {
+	if err := activateHcmR2(ctx, pool, dsn); err != nil {
+		return err
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var releaseID pgtype.UUID
+	if err := tx.QueryRow(ctx, `SELECT id FROM checked_releases WHERE version = 'hcm-r2'`).Scan(&releaseID); err != nil {
+		return err
+	}
+	for _, q := range []string{
+		`DELETE FROM place_opening_periods WHERE release_id = $1 AND place_id = $2`,
+		`DELETE FROM place_holiday_hours WHERE release_id = $1 AND place_id = $2`,
+		`DELETE FROM place_images WHERE release_id = $1 AND place_id = $2`,
+		`DELETE FROM priced_options WHERE release_id = $1 AND place_id = $2`,
+		`DELETE FROM travel_legs WHERE release_id = $1 AND (origin_place_id = $2 OR destination_place_id = $2)`,
+		`DELETE FROM checked_places WHERE release_id = $1 AND place_id = $2`,
+	} {
+		if _, err := tx.Exec(ctx, q, releaseID, retiredPlaceID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }

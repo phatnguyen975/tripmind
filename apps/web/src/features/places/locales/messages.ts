@@ -155,7 +155,7 @@ export const placeMessages = {
     checkInDialogTitle: "Check-in tại {place}",
     checkInDialogBody:
       "Lượt check-in được ghi nhận ngay lúc này, không thể xóa và chỉ tính tối đa một lần mỗi ngày tại địa điểm này.",
-    checkInConfirm: "Xác nhận check-in",
+    checkInConfirm: "Xác nhận",
     checkInCancel: "Hủy",
     checkInNewAnnouncement: "Đã ghi nhận lượt check-in tại {place}.",
     checkInAlreadyAnnouncement: "Bạn đã check-in tại {place} hôm nay rồi.",
@@ -353,7 +353,7 @@ export const placeMessages = {
     checkInDialogTitle: "Check in at {place}",
     checkInDialogBody:
       "This visit is recorded now, cannot be deleted, and is limited to once per day at this place.",
-    checkInConfirm: "Confirm check-in",
+    checkInConfirm: "Confirm",
     checkInCancel: "Cancel",
     checkInNewAnnouncement: "Checked in at {place}.",
     checkInAlreadyAnnouncement: "Already checked in today at {place}.",

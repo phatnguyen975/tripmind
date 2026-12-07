@@ -1,0 +1,424 @@
+{
+  "info": {
+    "_postman_id": "c7e2a1b4-3d8f-4e9a-9b2c-1f4e5d6c7b8a",
+    "name": "TripMind Place Activity API",
+    "description": "Live HTTP checks for Place Activity operations against an isolated backend (FEAT-005-T07.2).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "memberToken", "value": "" },
+    { "key": "businessToken", "value": "" },
+    { "key": "adminToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Sign in as synthetic member",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Origin", "value": "http://127.0.0.1:5173" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"linh@activity.example.test\",\"password\":\"contract-fixture\"}"
+        },
+        "url": "{{baseUrl}}/accounts/session"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('member sign-in returns 200', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('memberToken', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in as synthetic business account",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Origin", "value": "http://127.0.0.1:5173" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"biz@activity.example.test\",\"password\":\"contract-fixture\"}"
+        },
+        "url": "{{baseUrl}}/accounts/session"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('business sign-in returns 200', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('businessToken', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in as synthetic admin account",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Origin", "value": "http://127.0.0.1:5173" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"admin@activity.example.test\",\"password\":\"contract-fixture\"}"
+        },
+        "url": "{{baseUrl}}/accounts/session"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('admin sign-in returns 200', function () { pm.response.to.have.status(200); });",
+              "pm.collectionVariables.set('adminToken', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Denial: GET /saved-places signed out (401 + no-store)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/saved-places"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 401', function () { pm.response.to.have.status(401); });",
+              "pm.test('has Cache-Control: no-store', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Denial: PUT /saved-places/p001 as business (403 + no-store)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{businessToken}}" }
+        ],
+        "url": "{{baseUrl}}/saved-places/p001"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 403', function () { pm.response.to.have.status(403); });",
+              "pm.test('has Cache-Control: no-store', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Denial: POST /places/p001/check-ins as admin (403 + no-store)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/places/p001/check-ins"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 403', function () { pm.response.to.have.status(403); });",
+              "pm.test('has Cache-Control: no-store', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Denial: GET /saved-places with another member accountId query param (400)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/saved-places?accountId=00000000-0000-0000-0000-000000000001"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('has Cache-Control: no-store', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save place p001 (201)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/saved-places/p001"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('has Cache-Control: no-store', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat save place p001 (200)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/saved-places/p001"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List saved places (200)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/saved-places"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200 with p001', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().items.some(i => (i.place ? i.place.id : i.placeId || i.id) === 'p001')).to.be.true;",
+              "});",
+              "pm.test('has Cache-Control: no-store', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rate before check-in (409 check-in-required)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"stars\":4}" },
+        "url": "{{baseUrl}}/places/p001/my-rating"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 409', function () { pm.response.to.have.status(409); });",
+              "pm.test('has Cache-Control: no-store', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check in at p001 (201 newVisit: true)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/places/p001/check-ins"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 201 with newVisit true', function () {",
+              "  pm.response.to.have.status(201);",
+              "  pm.expect(pm.response.json().newVisit).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Same-day repeat check-in at p001 (200 newVisit: false)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/places/p001/check-ins"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200 with newVisit false', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().newVisit).to.be.false;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rate p001 after check-in (200)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"stars\":5}" },
+        "url": "{{baseUrl}}/places/p001/my-rating"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200 with stars 5', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().stars).to.equal(5);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get visited places (200)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/visited-places"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200 with p001', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const item = pm.response.json().items.find(i => (i.place ? i.place.id : i.placeId || i.id) === 'p001');",
+              "  pm.expect(item).to.exist;",
+              "  pm.expect(item.myRating.stars).to.equal(5);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get my-activity for p001 (200)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/places/p001/my-activity"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200 with complete activity state', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const b = pm.response.json();",
+              "  pm.expect(b.savedAt).to.be.a('string').and.not.be.empty;",
+              "  pm.expect(b.visitCount).to.equal(1);",
+              "  pm.expect(b.checkedInToday).to.be.true;",
+              "  pm.expect(b.canRate).to.be.true;",
+              "  pm.expect(b.myRating.stars).to.equal(5);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Remove saved place p001 (204)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/saved-places/p001"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 204', function () { pm.response.to.have.status(204); });",
+              "pm.test('has Cache-Control: no-store', function () { pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

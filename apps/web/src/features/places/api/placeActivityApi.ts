@@ -128,7 +128,7 @@ export function usePlaceActivity(
       try {
         const raw = await httpClient.request<unknown>(
           `/places/${encodeURIComponent(placeId)}/my-activity`,
-          { signal },
+          { auth: true, signal },
         );
         const parsed = placeActivitySchema.safeParse(raw);
         if (!parsed.success) {
@@ -156,7 +156,7 @@ export function useSavePlaceMutation(
       try {
         const raw = await httpClient.request<unknown>(
           `/saved-places/${encodeURIComponent(placeId)}`,
-          { method: "PUT" },
+          { auth: true, method: "PUT" },
         );
         const parsed = savedPlaceSchema.safeParse(raw);
         if (!parsed.success) {
@@ -190,7 +190,7 @@ export function useRemoveSavedPlaceMutation(
       try {
         await httpClient.request<unknown>(
           `/saved-places/${encodeURIComponent(placeId)}`,
-          { method: "DELETE" },
+          { auth: true, method: "DELETE" },
         );
       } catch (error) {
         throw decodePlaceActivityError(error);
@@ -216,7 +216,7 @@ export function useCheckInMutation(
       try {
         const raw = await httpClient.request<unknown>(
           `/places/${encodeURIComponent(placeId)}/check-ins`,
-          { method: "POST" },
+          { auth: true, method: "POST" },
         );
         const parsed = checkInResultSchema.safeParse(raw);
         if (!parsed.success) {
@@ -260,6 +260,7 @@ export function useRatePlaceMutation(
         const raw = await httpClient.request<unknown>(
           `/places/${encodeURIComponent(placeId)}/my-rating`,
           {
+            auth: true,
             method: "PUT",
             body: { stars },
           },
@@ -307,7 +308,7 @@ export function useSavedPlaces(
         if (pageParam) params.set("cursor", pageParam);
         const raw = await httpClient.request<unknown>(
           `/saved-places?${params.toString()}`,
-          { signal },
+          { auth: true, signal },
         );
         const parsed = savedPlacesPageSchema.safeParse(raw);
         if (!parsed.success) {
@@ -344,7 +345,7 @@ export function useRemoveSavedPlaceFromListMutation(
       try {
         await httpClient.request<void>(
           `/saved-places/${encodeURIComponent(placeId)}`,
-          { method: "DELETE" },
+          { auth: true, method: "DELETE" },
         );
       } catch (error) {
         throw decodePlaceActivityError(error);
@@ -389,7 +390,7 @@ export function useVisitedPlaces(
           if (cursor) params.set("cursor", cursor);
           const raw = await httpClient.request<unknown>(
             `/visited-places?${params.toString()}`,
-            { signal },
+            { auth: true, signal },
           );
           const parsed = visitedPlacesPageSchema.safeParse(raw);
           if (!parsed.success) {

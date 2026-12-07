@@ -321,7 +321,7 @@ describe("Confirm and record a check-in (FEAT-005-T05.3)", () => {
 
     await user.click(checkInBtn);
     const confirmBtn = await screen.findByRole("button", {
-      name: "Confirm check-in",
+      name: "Confirm",
     });
     await user.click(confirmBtn);
 
@@ -365,9 +365,7 @@ describe("Confirm and record a check-in (FEAT-005-T05.3)", () => {
     renderDetails({ locale: "en" });
 
     await user.click(await screen.findByRole("button", { name: "Check in" }));
-    await user.click(
-      await screen.findByRole("button", { name: "Confirm check-in" }),
-    );
+    await user.click(await screen.findByRole("button", { name: "Confirm" }));
 
     expect(
       await screen.findByText(/Already checked in today/i),
