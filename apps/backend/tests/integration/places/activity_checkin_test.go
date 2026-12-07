@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -234,5 +235,144 @@ func TestCheckInRacingASuspensionIsDenied(t *testing.T) {
 	}
 	if got := s.checkInRows(); got != 0 {
 		t.Errorf("check-in rows for the suspended member = %d; want 0", got)
+	}
+}
+
+// TestCheckInRepeatOnTheSameDayReturnsTheExistingVisit covers T02.2-AC-01.
+func TestCheckInRepeatOnTheSameDayReturnsTheExistingVisit(t *testing.T) {
+	s := newActivityServer(t)
+	s.clock.Set(time.Date(2026, 12, 8, 2, 0, 0, 0, time.UTC))
+	s.checkedIn(http.StatusCreated, s.checkIn(activityMember, "p079"))
+
+	s.clock.Set(time.Date(2026, 12, 8, 11, 0, 0, 0, time.UTC))
+	body := s.checkedIn(http.StatusOK, s.checkIn(activityMember, "p079"))
+	if !body.is("2026-12-08T02:00:00Z", "2026-12-08", false, 1) {
+		t.Fatalf("repeat = %+v; want the 09:00 visit, unchanged", body)
+	}
+	if s.checkInRows() != 1 || s.visits(activityMember, "p079", "2026-12-08T02:00:00Z") != 1 {
+		t.Fatalf("check-in rows = %d; want the one visit of the day", s.checkInRows())
+	}
+}
+
+// TestCheckInStartsANewDayAtLocalMidnight covers T02.2-AC-02. Ho Chi Minh City
+// midnight is 17:00 UTC.
+func TestCheckInStartsANewDayAtLocalMidnight(t *testing.T) {
+	s := newActivityServer(t)
+	at := func(hour, minute, second int) {
+		s.clock.Set(time.Date(2026, 12, 8, hour, minute, second, 0, time.UTC))
+	}
+	expect := func(status int, placeID, checkedInAt, localDate string, visitCount int) {
+		t.Helper()
+		body := s.checkedIn(status, s.checkIn(activityMember, placeID))
+		if !body.is(checkedInAt, localDate, status == http.StatusCreated, visitCount) {
+			t.Fatalf("%s = %+v; want %s on %s with %d visits", placeID, body, checkedInAt, localDate, visitCount)
+		}
+	}
+
+	at(10, 0, 0)
+	expect(http.StatusCreated, "p002", "2026-12-08T10:00:00Z", "2026-12-08", 1)
+	at(16, 59, 59)
+	expect(http.StatusOK, "p002", "2026-12-08T10:00:00Z", "2026-12-08", 1)
+	at(17, 0, 0)
+	expect(http.StatusCreated, "p002", "2026-12-08T17:00:00Z", "2026-12-09", 2)
+
+	at(16, 50, 0)
+	expect(http.StatusCreated, "p079", "2026-12-08T16:50:00Z", "2026-12-08", 1)
+	at(17, 5, 0)
+	expect(http.StatusCreated, "p079", "2026-12-08T17:05:00Z", "2026-12-09", 2)
+	// A repeat returns the visit of its own day, not an earlier one.
+	at(17, 6, 0)
+	expect(http.StatusOK, "p079", "2026-12-08T17:05:00Z", "2026-12-09", 2)
+}
+
+// TestConcurrentCheckInsRecordOneVisit covers T02.2-AC-03: requests that reach
+// separate database sessions on one day all answer with one visit.
+func TestConcurrentCheckInsRecordOneVisit(t *testing.T) {
+	s := newActivityServer(t)
+	// Every request reads a different time, so equal answers come from the one
+	// stored visit.
+	s.clock.tick = time.Second
+	authorization := s.bearer(activityMember)
+
+	const writers = 8
+	responses := make([]*httptest.ResponseRecorder, writers)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range writers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			responses[i] = s.sendRequest(newRequest(http.MethodPost, "/places/p002/check-ins", authorization))
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	created := 0
+	var first checkInBody
+	for i, response := range responses {
+		status := http.StatusOK
+		if response.Code == http.StatusCreated {
+			status = http.StatusCreated
+			created++
+		}
+		body := s.checkedIn(status, response)
+		if i == 0 {
+			first = body
+		}
+		if body.CheckIn != first.CheckIn || body.VisitCount != 1 || body.NewVisit != (status == http.StatusCreated) {
+			t.Fatalf("response %d (%d) = %+v; want the visit %+v counted once", i, status, body, first.CheckIn)
+		}
+	}
+	if created != 1 {
+		t.Fatalf("%d responses were 201; want exactly one", created)
+	}
+	if got := s.checkInRows(); got != 1 {
+		t.Fatalf("check-in rows = %d; want 1", got)
+	}
+}
+
+// TestCheckInReturnsAWinnerThatCommitsWhileItWaits covers T02.2-AC-03 without
+// relying on timing: the day's visit is still uncommitted when the request
+// inserts, so only a later statement can read it, as D-01 requires.
+func TestCheckInReturnsAWinnerThatCommitsWhileItWaits(t *testing.T) {
+	s := newActivityServer(t)
+	response := s.sendWhileUncommitted(newRequest(http.MethodPost, "/places/p002/check-ins", s.bearer(activityMember)),
+		`INSERT INTO place_check_ins (id, account_id, place_id, checked_in_at) VALUES (gen_random_uuid(), $1, 'p002', '2026-12-08T01:00:00Z')`,
+		activityMember)
+
+	body := s.checkedIn(http.StatusOK, response)
+	if !body.is("2026-12-08T01:00:00Z", "2026-12-08", false, 1) {
+		t.Fatalf("check-in = %+v; want the winner's visit", body)
+	}
+	if got := s.checkInRows(); got != 1 {
+		t.Fatalf("check-in rows = %d; want 1", got)
+	}
+}
+
+// TestCheckInRepeatStillAppliesTheChecks covers T02.2-AC-04: an existing visit
+// for the day does not get a request past the checks.
+func TestCheckInRepeatStillAppliesTheChecks(t *testing.T) {
+	s := newActivityServer(t)
+	s.checkedIn(http.StatusCreated, s.checkIn(activityMember, "p019"))
+	s.checkedIn(http.StatusOK, s.checkIn(activityMember, "p019"))
+
+	refused := func(status int, problem string) {
+		t.Helper()
+		response := s.checkIn(activityMember, "p019")
+		s.documentedFor(checkInsPath, "post", status, response)
+		if got := problemType(t, response); got != problem {
+			t.Fatalf("problem = %s; want %s", got, problem)
+		}
+	}
+	s.retire("p019")
+	refused(http.StatusNotFound, "place-not-found")
+	s.exec(`UPDATE checked_releases SET is_active = false`)
+	refused(http.StatusServiceUnavailable, "places-unavailable")
+	s.exec(`UPDATE accounts SET status = 'suspended' WHERE id = $1`, activityMember)
+	refused(http.StatusForbidden, "access-denied")
+	if got := s.checkInRows(); got != 1 {
+		t.Fatalf("check-in rows = %d; want the one recorded visit", got)
 	}
 }

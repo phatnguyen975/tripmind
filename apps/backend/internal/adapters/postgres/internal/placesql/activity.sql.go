@@ -48,6 +48,34 @@ func (q *Queries) DeleteSavedPlace(ctx context.Context, arg DeleteSavedPlacePara
 	return err
 }
 
+const findDayCheckIn = `-- name: FindDayCheckIn :one
+SELECT checked_in_at, local_date
+FROM place_check_ins
+WHERE account_id = $1 AND place_id = $2::text
+    AND local_date = ($3::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+`
+
+type FindDayCheckInParams struct {
+	AccountID   pgtype.UUID
+	PlaceID     string
+	CheckedInAt pgtype.Timestamptz
+}
+
+type FindDayCheckInRow struct {
+	CheckedInAt pgtype.Timestamptz
+	LocalDate   pgtype.Date
+}
+
+// Reads the visit of the day the given time falls on, in a statement of its
+// own, so a concurrent winner that committed after the insert began is visible.
+// The day is derived as the local_date column derives it.
+func (q *Queries) FindDayCheckIn(ctx context.Context, arg FindDayCheckInParams) (FindDayCheckInRow, error) {
+	row := q.db.QueryRow(ctx, findDayCheckIn, arg.AccountID, arg.PlaceID, arg.CheckedInAt)
+	var i FindDayCheckInRow
+	err := row.Scan(&i.CheckedInAt, &i.LocalDate)
+	return i, err
+}
+
 const findReleaseSavedPlaceFacts = `-- name: FindReleaseSavedPlaceFacts :one
 SELECT cp.place_id AS id, cp.name_vi, cp.name AS name_en,
     cp.category AS type_code, cp.category_vi AS type_label_vi, cp.district,
@@ -127,6 +155,7 @@ func (q *Queries) FindSavedAt(ctx context.Context, arg FindSavedAtParams) (pgtyp
 const insertCheckIn = `-- name: InsertCheckIn :one
 INSERT INTO place_check_ins (id, account_id, place_id, checked_in_at)
 VALUES (gen_random_uuid(), $1, $2::text, $3)
+ON CONFLICT (account_id, place_id, local_date) DO NOTHING
 RETURNING checked_in_at, local_date
 `
 
@@ -142,7 +171,9 @@ type InsertCheckInRow struct {
 }
 
 // Records a visit. The database derives its Ho Chi Minh City day, so no caller
-// can store a day that disagrees with the visit time.
+// can store a day that disagrees with the visit time. It returns no row when
+// the day already has a visit, including one a concurrent request committed
+// while this insert waited for it.
 func (q *Queries) InsertCheckIn(ctx context.Context, arg InsertCheckInParams) (InsertCheckInRow, error) {
 	row := q.db.QueryRow(ctx, insertCheckIn, arg.AccountID, arg.PlaceID, arg.CheckedInAt)
 	var i InsertCheckInRow

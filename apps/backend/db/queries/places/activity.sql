@@ -85,10 +85,22 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: InsertCheckIn :one
 -- Records a visit. The database derives its Ho Chi Minh City day, so no caller
--- can store a day that disagrees with the visit time.
+-- can store a day that disagrees with the visit time. It returns no row when
+-- the day already has a visit, including one a concurrent request committed
+-- while this insert waited for it.
 INSERT INTO place_check_ins (id, account_id, place_id, checked_in_at)
 VALUES (gen_random_uuid(), sqlc.arg(account_id), sqlc.arg(place_id)::text, sqlc.arg(checked_in_at))
+ON CONFLICT (account_id, place_id, local_date) DO NOTHING
 RETURNING checked_in_at, local_date;
+
+-- name: FindDayCheckIn :one
+-- Reads the visit of the day the given time falls on, in a statement of its
+-- own, so a concurrent winner that committed after the insert began is visible.
+-- The day is derived as the local_date column derives it.
+SELECT checked_in_at, local_date
+FROM place_check_ins
+WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text
+    AND local_date = (sqlc.arg(checked_in_at)::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date;
 
 -- name: CountPlaceCheckIns :one
 -- The account's visits to one place, one per local day.

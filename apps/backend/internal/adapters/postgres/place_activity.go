@@ -166,21 +166,35 @@ func (a PlaceActivity) ListSavedPlaces(ctx context.Context, accountID string, af
 // guards, the insert and the count share one transaction, so the count includes
 // this visit and a check-in never lands on a release that was already inactive
 // when the check ran.
+//
+// When the insert returns no row the day already has a visit, possibly of a
+// concurrent request that committed first. It is then read in a separate
+// statement, which sees that winner. Visits are never edited or deleted, so the
+// read always finds it.
 func (a PlaceActivity) CheckInActiveRelease(ctx context.Context, accountID, placeID string, at time.Time) (places.Visit, bool, error) {
 	var account pgtype.UUID
 	if err := account.Scan(accountID); err != nil {
 		return places.Visit{}, false, places.ErrAccessDenied
 	}
 	var visit places.Visit
+	var created bool
 	err := pgx.BeginFunc(ctx, a.Pool, func(tx pgx.Tx) error {
 		queries := placesql.New(tx)
 		if _, err := guardActivityWrite(ctx, queries, account, placeID); err != nil {
 			return err
 		}
-		stored, err := queries.InsertCheckIn(ctx, placesql.InsertCheckInParams{
-			AccountID: account, PlaceID: placeID, CheckedInAt: pgtype.Timestamptz{Time: at, Valid: true},
-		})
-		if err != nil {
+		offered := pgtype.Timestamptz{Time: at, Valid: true}
+		stored, err := queries.InsertCheckIn(ctx, placesql.InsertCheckInParams{AccountID: account, PlaceID: placeID, CheckedInAt: offered})
+		switch {
+		case err == nil:
+			created = true
+		case errors.Is(err, pgx.ErrNoRows):
+			day, err := queries.FindDayCheckIn(ctx, placesql.FindDayCheckInParams{AccountID: account, PlaceID: placeID, CheckedInAt: offered})
+			if err != nil {
+				return fmt.Errorf("read the visit of a repeated check-in: %w", err)
+			}
+			stored = placesql.InsertCheckInRow(day)
+		default:
 			return err
 		}
 		count, err := queries.CountPlaceCheckIns(ctx, placesql.CountPlaceCheckInsParams{AccountID: account, PlaceID: placeID})
@@ -195,5 +209,5 @@ func (a PlaceActivity) CheckInActiveRelease(ctx context.Context, accountID, plac
 	if err != nil {
 		return places.Visit{}, false, fmt.Errorf("check in: %w", err)
 	}
-	return visit, true, nil
+	return visit, created, nil
 }
