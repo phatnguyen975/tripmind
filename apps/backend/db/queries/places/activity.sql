@@ -139,3 +139,24 @@ WHERE sqlc.narg(after_checked_in_at)::timestamptz IS NULL
     OR (v.last_checked_in_at = sqlc.narg(after_checked_in_at)::timestamptz AND v.place_id > sqlc.narg(after_place_id)::text)
 ORDER BY v.last_checked_in_at DESC, v.place_id
 LIMIT sqlc.arg(row_limit);
+
+-- name: FindLatestCheckInID :one
+-- Returns the identifier of the account's most recent check-in at the place.
+-- No row means the member has never checked in there.
+SELECT id
+FROM place_check_ins
+WHERE account_id = sqlc.arg(account_id) AND place_id = sqlc.arg(place_id)::text
+ORDER BY checked_in_at DESC, id DESC
+LIMIT 1;
+
+-- name: UpsertPlaceReview :one
+-- Sets or replaces the account's rating of the place, referencing the latest
+-- check-in. Concurrent ratings serialize on the primary key and leave the last
+-- applied value.
+INSERT INTO place_reviews (account_id, place_id, check_in_id, stars, rated_at)
+VALUES (sqlc.arg(account_id), sqlc.arg(place_id)::text, sqlc.arg(check_in_id), sqlc.arg(stars), sqlc.arg(rated_at))
+ON CONFLICT (account_id, place_id) DO UPDATE
+SET check_in_id = EXCLUDED.check_in_id,
+    stars = EXCLUDED.stars,
+    rated_at = EXCLUDED.rated_at
+RETURNING stars, rated_at;

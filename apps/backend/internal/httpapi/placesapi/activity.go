@@ -44,6 +44,7 @@ type ActivityServices struct {
 	List          SavedPlaceLister
 	CheckIn       PlaceCheckInRecorder
 	Visited       VisitedPlaceLister
+	Rate          PlaceRaterService
 }
 
 // RegisterActivityRoutes composes the Place Activity endpoints on the shared
@@ -54,6 +55,7 @@ func RegisterActivityRoutes(router *gin.Engine, services ActivityServices) {
 	registerListSavedPlaces(router, services.Authorization, services.List)
 	registerCheckIn(router, services.Authorization, services.CheckIn)
 	registerListVisitedPlaces(router, services.Authorization, services.Visited)
+	registerRatePlace(router, services.Authorization, services.Rate)
 }
 
 // requireEligibleMember authenticates the request and admits only accounts the
@@ -138,6 +140,12 @@ func writeActivityError(c *gin.Context, err error) {
 		httpapi.WriteProblemKind(c, http.StatusNotFound, "place-not-found", "Place not found", "This place is not in the current checked places.")
 	case errors.Is(err, places.ErrUnavailable):
 		httpapi.WriteProblemKind(c, http.StatusServiceUnavailable, "places-unavailable", "Places are temporarily unavailable", "Try again later.")
+	case errors.Is(err, places.ErrCheckInRequired):
+		httpapi.WriteProblemKind(c, http.StatusConflict, "check-in-required", "Check in before rating", "Check in at this place before you rate it.")
+	case errors.Is(err, places.ErrInvalidRating):
+		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{
+			Pointer: "/stars", Code: httpapi.FieldInvalid, Message: "Choose a whole number of stars from 1 to 5.",
+		}})
 	default:
 		slog.Error("place activity request failed", "error", err)
 		httpapi.WriteInternalError(c)

@@ -76,6 +76,28 @@ func (q *Queries) FindDayCheckIn(ctx context.Context, arg FindDayCheckInParams) 
 	return i, err
 }
 
+const findLatestCheckInID = `-- name: FindLatestCheckInID :one
+SELECT id
+FROM place_check_ins
+WHERE account_id = $1 AND place_id = $2::text
+ORDER BY checked_in_at DESC, id DESC
+LIMIT 1
+`
+
+type FindLatestCheckInIDParams struct {
+	AccountID pgtype.UUID
+	PlaceID   string
+}
+
+// Returns the identifier of the account's most recent check-in at the place.
+// No row means the member has never checked in there.
+func (q *Queries) FindLatestCheckInID(ctx context.Context, arg FindLatestCheckInIDParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, findLatestCheckInID, arg.AccountID, arg.PlaceID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const findReleaseSavedPlaceFacts = `-- name: FindReleaseSavedPlaceFacts :one
 SELECT cp.place_id AS id, cp.name_vi, cp.name AS name_en,
     cp.category AS type_code, cp.category_vi AS type_label_vi, cp.district,
@@ -409,4 +431,43 @@ func (q *Queries) LockActivityMember(ctx context.Context, accountID pgtype.UUID)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const upsertPlaceReview = `-- name: UpsertPlaceReview :one
+INSERT INTO place_reviews (account_id, place_id, check_in_id, stars, rated_at)
+VALUES ($1, $2::text, $3, $4, $5)
+ON CONFLICT (account_id, place_id) DO UPDATE
+SET check_in_id = EXCLUDED.check_in_id,
+    stars = EXCLUDED.stars,
+    rated_at = EXCLUDED.rated_at
+RETURNING stars, rated_at
+`
+
+type UpsertPlaceReviewParams struct {
+	AccountID pgtype.UUID
+	PlaceID   string
+	CheckInID pgtype.UUID
+	Stars     int16
+	RatedAt   pgtype.Timestamptz
+}
+
+type UpsertPlaceReviewRow struct {
+	Stars   int16
+	RatedAt pgtype.Timestamptz
+}
+
+// Sets or replaces the account's rating of the place, referencing the latest
+// check-in. Concurrent ratings serialize on the primary key and leave the last
+// applied value.
+func (q *Queries) UpsertPlaceReview(ctx context.Context, arg UpsertPlaceReviewParams) (UpsertPlaceReviewRow, error) {
+	row := q.db.QueryRow(ctx, upsertPlaceReview,
+		arg.AccountID,
+		arg.PlaceID,
+		arg.CheckInID,
+		arg.Stars,
+		arg.RatedAt,
+	)
+	var i UpsertPlaceReviewRow
+	err := row.Scan(&i.Stars, &i.RatedAt)
+	return i, err
 }

@@ -135,7 +135,11 @@ func (c *Contracts) Load(location string) (any, error) {
 }
 
 func (c *Contracts) url(file string) string {
-	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(c.root, file))}).String()
+	p := filepath.ToSlash(filepath.Join(c.root, file))
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return (&url.URL{Scheme: "file", Path: p}).String()
 }
 
 func (c *Contracts) read(t *testing.T, file string) map[string]any {
@@ -175,7 +179,11 @@ func (l localLoader) Load(location string) (any, error) {
 	if err != nil || parsed.Scheme != "file" {
 		return nil, fmt.Errorf("refusing to load %q: only files of docs/contracts are read", location)
 	}
-	file := filepath.Clean(parsed.Path)
+	p := parsed.Path
+	if runtime.GOOS == "windows" && len(p) >= 3 && p[0] == '/' && p[2] == ':' {
+		p = p[1:]
+	}
+	file := filepath.Clean(p)
 	if rel, err := filepath.Rel(l.root, file); err != nil || strings.HasPrefix(rel, "..") {
 		return nil, fmt.Errorf("refusing to load %q: outside docs/contracts", location)
 	}
