@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -161,6 +162,10 @@ func (r *RequestObject) RejectUnknown(allowed ...string) {
 		r.addIssue("/"+escapeJSONPointer(name), FieldInvalid, "Remove this unsupported field.")
 	}
 }
+
+// Issues returns a copy of the field issues collected so far, in the order they
+// were found.
+func (r *RequestObject) Issues() []RequestFieldIssue { return slices.Clone(r.issues) }
 
 // HasIssues reports whether any field issue has been collected so far.
 func (r *RequestObject) HasIssues() bool { return len(r.issues) > 0 }

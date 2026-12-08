@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"slices"
 	"time"
 )
@@ -36,6 +37,11 @@ func (d LocalDate) dayNumber() int {
 func (d LocalDate) AddDays(n int) LocalDate {
 	t := time.Date(d.Year, d.Month, d.Day+n, 0, 0, 0, 0, time.UTC)
 	return LocalDate{Year: t.Year(), Month: t.Month(), Day: t.Day()}
+}
+
+// String formats d as YYYY-MM-DD.
+func (d LocalDate) String() string {
+	return fmt.Sprintf("%04d-%02d-%02d", d.Year, int(d.Month), d.Day)
 }
 
 // Weekday returns the day of the week of d.
