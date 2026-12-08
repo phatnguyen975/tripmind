@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/planningsql"
@@ -23,6 +25,9 @@ var _ planning.ScheduleStore = PlanningSchedules{}
 type SavePoint string
 
 const (
+	// SavePointAfterValidation is reached when a Save, whose submission was
+	// evaluated and found valid, is about to start its transaction.
+	SavePointAfterValidation SavePoint = "after-validation"
 	// SavePointAfterReplayCheck is reached once a Save's replay pre-check found
 	// no mapping for its key, before the transaction starts.
 	SavePointAfterReplayCheck SavePoint = "after-replay-check"
@@ -44,9 +49,32 @@ const (
 // A holiday calendar's scope is its year.
 const publicationScopeChecked = 0
 
-// maxSaveAttempts is how often a Save transaction runs when a concurrent Save
-// binds its key first: once, and once more to resolve to a replay or a refusal.
-const maxSaveAttempts = 2
+const (
+	// maxKeyRetries is how often a Save transaction runs again when a concurrent
+	// Save binds its key first: once, which resolves to a replay or a refusal.
+	maxKeyRetries = 1
+	// maxTransientRetries is how often a Save transaction runs again after a
+	// deadlock or a serialization failure, with a growing pause between runs
+	// (transientPause, twice and three times that). The retries are bounded by
+	// this count and stop when the request's context is cancelled. No operation
+	// deadline is configured for the request, so the count is the bound.
+	maxTransientRetries = 3
+	// transientPause is the pause before the first such retry.
+	transientPause = 20 * time.Millisecond
+)
+
+// Retryable SQLSTATE classes of a transaction that lost to another one.
+const (
+	sqlStateDeadlock             = "40P01"
+	sqlStateSerializationFailure = "40001"
+)
+
+// retryable reports a transaction that failed because it lost to another one and
+// can run again from the start.
+func retryable(err error) bool {
+	var failure *pgconn.PgError
+	return errors.As(err, &failure) && (failure.Code == sqlStateDeadlock || failure.Code == sqlStateSerializationFailure)
+}
 
 // errSaveKeyLost reports that a concurrent Save bound the key between this
 // transaction's check and its insert. The transaction rolls back and runs again.
@@ -96,12 +124,25 @@ func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.Sa
 			return planning.SavedSchedule{}, fmt.Errorf("account identifier: %w", err)
 		}
 	}
-	for attempt := 1; ; attempt++ {
+	if err := s.reach(ctx, SavePointAfterValidation); err != nil {
+		return planning.SavedSchedule{}, err
+	}
+	keyRetries, transientRetries := 0, 0
+	for {
 		saved, err := s.saveOnce(ctx, command, decide, creator, session, accounts)
-		if errors.Is(err, errSaveKeyLost) && attempt < maxSaveAttempts {
-			continue
+		switch {
+		case errors.Is(err, errSaveKeyLost) && keyRetries < maxKeyRetries:
+			keyRetries++
+		case retryable(err) && transientRetries < maxTransientRetries:
+			transientRetries++
+			select {
+			case <-time.After(time.Duration(transientRetries) * transientPause):
+			case <-ctx.Done():
+				return planning.SavedSchedule{}, err
+			}
+		default:
+			return saved, err
 		}
-		return saved, err
 	}
 }
 

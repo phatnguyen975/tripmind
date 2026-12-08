@@ -44,6 +44,39 @@ func (p *saveProbe) hold(point postgres.SavePoint, n int) {
 	p.holdAt, p.holdFor, p.arrived, p.released = point, n, 0, make(chan struct{})
 }
 
+// pause holds every Save that reaches the point until resume.
+func (p *saveProbe) pause(point postgres.SavePoint) { p.hold(point, 1<<30) }
+
+// open lets the held Saves go. The caller holds the lock.
+func (p *saveProbe) open() {
+	select {
+	case <-p.released:
+	default:
+		close(p.released)
+	}
+}
+
+// resume lets the held Saves go, whether or not they have all arrived.
+func (p *saveProbe) resume() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.released != nil {
+		p.open()
+	}
+}
+
+// waitFor blocks until n Saves have reached the point.
+func (p *saveProbe) waitFor(t *testing.T, point postgres.SavePoint, n int) {
+	t.Helper()
+	deadline := time.Now().Add(gateTimeout)
+	for p.count(point) < n {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d Saves never reached %s", n, point)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func (p *saveProbe) hook(ctx context.Context, point postgres.SavePoint) error {
 	p.mu.Lock()
 	if p.reached == nil {
@@ -53,7 +86,7 @@ func (p *saveProbe) hook(ctx context.Context, point postgres.SavePoint) error {
 	var wait chan struct{}
 	if p.holdFor > 0 && point == p.holdAt {
 		if p.arrived++; p.arrived == p.holdFor {
-			close(p.released)
+			p.open()
 		}
 		wait = p.released
 	}
