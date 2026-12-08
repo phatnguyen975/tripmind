@@ -264,6 +264,84 @@ func (s BusinessInvitations) ReissueBusinessInvitation(ctx context.Context, reco
 	return summary, nil
 }
 
+// RevokeBusinessInvitation locks the target business account and marks its open
+// unexpired invitation as revoked while keeping the account in pending_activation.
+func (s BusinessInvitations) RevokeBusinessInvitation(ctx context.Context, accountID uuid.UUID, now time.Time) (accounts.BusinessInvitationSummary, error) {
+	var summary accounts.BusinessInvitationSummary
+	now = now.UTC()
+
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		q := accountsql.New(tx)
+		acc, err := q.LockBusinessAccountForInvitation(ctx, pgtype.UUID{Bytes: accountID, Valid: true})
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return accounts.ErrBusinessAccountNotFound
+			}
+			return err
+		}
+		if acc.Role != accounts.RoleBusiness {
+			return accounts.ErrBusinessAccountNotFound
+		}
+		if acc.Status != accounts.StatusPendingActivation {
+			return accounts.ErrBusinessInvitationNotOpen
+		}
+
+		inv, err := q.RevokeOpenBusinessInvitation(ctx, accountsql.RevokeOpenBusinessInvitationParams{
+			AccountID: pgtype.UUID{Bytes: accountID, Valid: true},
+			RevokedAt: pgtype.Timestamptz{Time: now, Valid: true},
+		})
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return accounts.ErrBusinessInvitationNotOpen
+			}
+			return err
+		}
+
+		stats, err := q.GetBusinessInvitationIssuanceStats(ctx, accountsql.GetBusinessInvitationIssuanceStatsParams{
+			AccountID: pgtype.UUID{Bytes: accountID, Valid: true},
+			CreatedAt: pgtype.Timestamptz{Time: now.Add(-accounts.BusinessInvitationWindow), Valid: true},
+		})
+		if err != nil {
+			return err
+		}
+
+		oldest24hIssuedAt := optionalAnyTime(stats.Oldest24hIssuedAt)
+		reissueAvailable := inv.CreatedAt.Time.UTC().Add(accounts.BusinessInvitationCooldown)
+		if stats.Trailing24hCount >= accounts.BusinessInvitationWindowMax && oldest24hIssuedAt != nil {
+			windowUnlock := oldest24hIssuedAt.Add(accounts.BusinessInvitationWindow)
+			if windowUnlock.After(reissueAvailable) {
+				reissueAvailable = windowUnlock
+			}
+		}
+
+		summary = accounts.BusinessInvitationSummary{
+			AccountID:          uuid.UUID(acc.ID.Bytes),
+			DisplayName:        acc.DisplayName,
+			Email:              acc.Email,
+			AccountStatus:      acc.Status,
+			CreatedAt:          acc.CreatedAt.Time.UTC(),
+			ActivatedAt:        optionalTime(acc.ActivatedAt),
+			ReissueAvailableAt: &reissueAvailable,
+			LatestInvitation: accounts.BusinessInvitationDetail{
+				ID:                uuid.UUID(inv.ID.Bytes),
+				Status:            effectiveInvitationStatus(inv.ConsumedAt, inv.RevokedAt, inv.ExpiresAt.Time.UTC(), now),
+				IssuedAt:          inv.CreatedAt.Time.UTC(),
+				ExpiresAt:         inv.ExpiresAt.Time.UTC(),
+				ConsumedAt:        optionalTime(inv.ConsumedAt),
+				RevokedAt:         optionalTime(inv.RevokedAt),
+				DeliveryState:     inv.DeliveryState,
+				DeliveryErrorCode: inv.DeliveryErrorCode,
+				IssuedByAdminID:   uuid.UUID(inv.AdminID.Bytes),
+			},
+		}
+		return nil
+	})
+	if err != nil {
+		return accounts.BusinessInvitationSummary{}, err
+	}
+	return summary, nil
+}
+
 func mapBusinessInvitationDetail(inv accountsql.UpdateBusinessInvitationDeliveryRow, now time.Time) accounts.BusinessInvitationDetail {
 	return accounts.BusinessInvitationDetail{
 		ID:                uuid.UUID(inv.ID.Bytes),

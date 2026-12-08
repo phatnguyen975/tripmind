@@ -208,3 +208,58 @@ func TestBusinessInvitationReissueLifecycleAndConcurrency(t *testing.T) {
 		t.Fatalf("expected ErrBusinessAccountNotPending, got %v", err)
 	}
 }
+
+func TestBusinessInvitationRevokeLifecycle(t *testing.T) {
+	ctx, _, migrations, dsn := integrationtest.Postgres(t)
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	store := postgres.BusinessInvitations{Pool: pool}
+
+	adminID := uuid.New()
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO accounts (id, email, display_name, role, status, auth_version, password_hash, activated_at)
+		VALUES ($1, 'admin-revoke@tripmind.example', 'Admin Revoke', 'admin', 'active', 1, 'hash', now())
+	`, adminID); err != nil {
+		t.Fatalf("seed admin: %v", err)
+	}
+
+	baseNow := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
+	clock := baseNow
+	delivery := &stubBusinessDelivery{}
+	provisioner := accounts.NewBusinessInvitationProvisioner(store, delivery, func() time.Time { return clock })
+	revoker := accounts.NewBusinessInvitationRevoker(store, func() time.Time { return clock })
+
+	s1, err := provisioner.Provision(ctx, adminID, "Revoke Biz", "revoke@biz.example")
+	if err != nil {
+		t.Fatalf("provision: %v", err)
+	}
+
+	// 1. Explicit revoke succeeds and leaves account pending_activation
+	clock = baseNow.Add(3 * time.Minute)
+	revoked, err := revoker.Revoke(ctx, s1.AccountID)
+	if err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	if revoked.AccountStatus != accounts.StatusPendingActivation || revoked.LatestInvitation.Status != accounts.InvitationStatusRevoked || revoked.LatestInvitation.RevokedAt == nil {
+		t.Fatalf("unexpected revoke result: %+v", revoked)
+	}
+
+	// 2. Revoking an already-revoked invitation returns ErrBusinessInvitationNotOpen
+	if _, err := revoker.Revoke(ctx, s1.AccountID); !errors.Is(err, accounts.ErrBusinessInvitationNotOpen) {
+		t.Fatalf("expected ErrBusinessInvitationNotOpen on already-revoked, got %v", err)
+	}
+
+	// 3. Nonexistent or non-business account -> ErrBusinessAccountNotFound
+	if _, err := revoker.Revoke(ctx, uuid.New()); !errors.Is(err, accounts.ErrBusinessAccountNotFound) {
+		t.Fatalf("expected ErrBusinessAccountNotFound, got %v", err)
+	}
+	if _, err := revoker.Revoke(ctx, adminID); !errors.Is(err, accounts.ErrBusinessAccountNotFound) {
+		t.Fatalf("expected ErrBusinessAccountNotFound for admin, got %v", err)
+	}
+}

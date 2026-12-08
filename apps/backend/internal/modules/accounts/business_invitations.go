@@ -42,6 +42,7 @@ var (
 	ErrInvalidBusinessInvitationQuery = errors.New("invalid business invitation query")
 	ErrBusinessAccountNotFound        = errors.New("business account not found")
 	ErrBusinessAccountNotPending      = errors.New("business account is not pending activation")
+	ErrBusinessInvitationNotOpen      = errors.New("business invitation is not open")
 )
 
 // BusinessInvitationRateLimitError describes a 60-second cooldown or 5-per-24-hour cap violation.
@@ -155,6 +156,7 @@ type BusinessInvitationStore interface {
 	UpdateBusinessInvitationDelivery(ctx context.Context, invitationID uuid.UUID, state string, errorCode *string) (BusinessInvitationDetail, error)
 	ListBusinessInvitations(ctx context.Context, filter ListBusinessInvitationsFilter) ([]ListBusinessInvitationsRow, error)
 	ReissueBusinessInvitation(ctx context.Context, record ReissueBusinessInvitationRecord) (BusinessInvitationSummary, error)
+	RevokeBusinessInvitation(ctx context.Context, accountID uuid.UUID, now time.Time) (BusinessInvitationSummary, error)
 }
 
 // BusinessInvitationDelivery sends an activation link to a business recipient.
@@ -287,6 +289,29 @@ func (r *BusinessInvitationReissuer) Reissue(ctx context.Context, adminID uuid.U
 		summary.LatestInvitation = updated
 	}
 	return summary, nil
+}
+
+// BusinessInvitationRevoker explicitly revokes an open invitation for a pending business account.
+type BusinessInvitationRevoker struct {
+	store BusinessInvitationStore
+	now   func() time.Time
+}
+
+// NewBusinessInvitationRevoker constructs a BusinessInvitationRevoker.
+func NewBusinessInvitationRevoker(store BusinessInvitationStore, now func() time.Time) *BusinessInvitationRevoker {
+	if now == nil {
+		now = time.Now
+	}
+	return &BusinessInvitationRevoker{
+		store: store,
+		now:   now,
+	}
+}
+
+// Revoke marks the target pending business account's open invitation as revoked
+// without altering account status.
+func (r *BusinessInvitationRevoker) Revoke(ctx context.Context, accountID uuid.UUID) (BusinessInvitationSummary, error) {
+	return r.store.RevokeBusinessInvitation(ctx, accountID, r.now().UTC())
 }
 
 // BusinessInvitationLister lists provisioned business accounts with keyset pagination.

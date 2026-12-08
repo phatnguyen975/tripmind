@@ -15,6 +15,7 @@ type fakeBusinessInvitationStore struct {
 	updateFn  func(ctx context.Context, invitationID uuid.UUID, state string, errorCode *string) (BusinessInvitationDetail, error)
 	listFn    func(ctx context.Context, filter ListBusinessInvitationsFilter) ([]ListBusinessInvitationsRow, error)
 	reissueFn func(ctx context.Context, record ReissueBusinessInvitationRecord) (BusinessInvitationSummary, error)
+	revokeFn  func(ctx context.Context, accountID uuid.UUID, now time.Time) (BusinessInvitationSummary, error)
 }
 
 func (f *fakeBusinessInvitationStore) CreateBusinessInvitation(ctx context.Context, record CreateBusinessInvitationRecord) (BusinessInvitationSummary, error) {
@@ -31,6 +32,10 @@ func (f *fakeBusinessInvitationStore) ListBusinessInvitations(ctx context.Contex
 
 func (f *fakeBusinessInvitationStore) ReissueBusinessInvitation(ctx context.Context, record ReissueBusinessInvitationRecord) (BusinessInvitationSummary, error) {
 	return f.reissueFn(ctx, record)
+}
+
+func (f *fakeBusinessInvitationStore) RevokeBusinessInvitation(ctx context.Context, accountID uuid.UUID, now time.Time) (BusinessInvitationSummary, error) {
+	return f.revokeFn(ctx, accountID, now)
 }
 
 type fakeBusinessInvitationDelivery struct {
@@ -332,6 +337,38 @@ func TestBusinessInvitationReissuer(t *testing.T) {
 		}
 		if delivery.sentToken != "" {
 			t.Fatal("expected delivery not to be called when store rejects reissue")
+		}
+	})
+}
+
+func TestBusinessInvitationRevoker(t *testing.T) {
+	now := time.Date(2026, 12, 8, 9, 3, 0, 0, time.UTC)
+	accountID := uuid.New()
+
+	t.Run("revokes open invitation and keeps account pending", func(t *testing.T) {
+		store := &fakeBusinessInvitationStore{
+			revokeFn: func(_ context.Context, id uuid.UUID, gotNow time.Time) (BusinessInvitationSummary, error) {
+				if id != accountID || !gotNow.Equal(now) {
+					t.Fatalf("unexpected args: id=%s now=%v", id, gotNow)
+				}
+				return BusinessInvitationSummary{
+					AccountID:     accountID,
+					AccountStatus: StatusPendingActivation,
+					LatestInvitation: BusinessInvitationDetail{
+						Status:    InvitationStatusRevoked,
+						RevokedAt: &now,
+					},
+				}, nil
+			},
+		}
+
+		r := NewBusinessInvitationRevoker(store, func() time.Time { return now })
+		res, err := r.Revoke(context.Background(), accountID)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if res.AccountStatus != StatusPendingActivation || res.LatestInvitation.Status != InvitationStatusRevoked {
+			t.Fatalf("unexpected revoke result: %+v", res)
 		}
 	})
 }
