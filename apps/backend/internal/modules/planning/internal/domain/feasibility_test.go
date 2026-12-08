@@ -65,6 +65,11 @@ func feasibilityFacts() domain.PriceFacts {
 		"p023": everyDay(period(at(7, 0), at(17, 0))),
 	}
 	delete(hours["p002"], time.Monday)
+	for _, id := range []domain.PlaceID{"p015", "p017", "p023"} {
+		place := facts.Places[id]
+		place.Outdoor = true
+		facts.Places[id] = place
+	}
 	for id, week := range hours {
 		place := facts.Places[id]
 		place.WeeklyPeriods = week

@@ -46,6 +46,8 @@ type OpeningPeriod struct {
 
 // PlaceFacts are the release facts of one checked place.
 type PlaceFacts struct {
+	// Outdoor is true for an outdoor place, which is rain-checked.
+	Outdoor bool
 	// WeeklyPeriods are the opening periods of each weekday. A weekday
 	// without periods is closed.
 	WeeklyPeriods map[time.Weekday][]OpeningPeriod

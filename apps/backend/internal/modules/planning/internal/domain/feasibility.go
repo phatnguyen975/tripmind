@@ -26,6 +26,11 @@ func (d LocalDate) Before(o LocalDate) bool {
 	return time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, time.UTC).Before(time.Date(o.Year, o.Month, o.Day, 0, 0, 0, 0, time.UTC))
 }
 
+// dayNumber counts the civil dates since 1970-01-01.
+func (d LocalDate) dayNumber() int {
+	return int(time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, time.UTC).Unix() / (minutesPerDay * 60))
+}
+
 // AddDays returns the civil date n days after d, or before it when n is
 // negative.
 func (d LocalDate) AddDays(n int) LocalDate {
@@ -57,6 +62,9 @@ const (
 	// ViolationTravelGap means the gap from the starting point or the
 	// previous stop is shorter than the motorbike travel time.
 	ViolationTravelGap ViolationCode = "travelGap"
+	// ViolationRain means an outdoor stop overlaps an hour inside the
+	// forecast horizon whose rain probability is above 60%.
+	ViolationRain ViolationCode = "rain"
 	// ViolationHolidayClosure means the place has a verified closure on a
 	// public holiday on which the stop occurs.
 	ViolationHolidayClosure ViolationCode = "holidayClosure"
@@ -91,6 +99,24 @@ type HolidayCalendar struct {
 	Holidays   []LocalDate
 }
 
+// LocalInstant is a local date and a minute counted from its midnight.
+type LocalInstant struct {
+	Date   LocalDate
+	Minute int
+}
+
+// minutes counts the minutes from 1970-01-01 00:00 local time.
+func (i LocalInstant) minutes() int { return i.Date.dayNumber()*minutesPerDay + i.Minute }
+
+// ForecastHour identifies the forecast for one clock hour at a place.
+type ForecastHour struct {
+	PlaceID PlaceID
+	// Date is the civil date of the hour.
+	Date LocalDate
+	// Hour is the local clock hour that starts the hour, from 0 to 23.
+	Hour int
+}
+
 // FeasibilityInput is everything the feasibility rules read.
 type FeasibilityInput struct {
 	// Days are the trip dates with their daily windows.
@@ -107,6 +133,12 @@ type FeasibilityInput struct {
 	// HolidayCalendars are the active calendar releases. A date no calendar
 	// covers is a date without calendar coverage.
 	HolidayCalendars []HolidayCalendar
+	// Now is the evaluation instant, which starts the seven day forecast
+	// horizon. The rules never read the clock.
+	Now LocalInstant
+	// RainPercent is the forecast rain probability, in percent, of each
+	// clock hour that has a forecast.
+	RainPercent map[ForecastHour]int
 }
 
 // WarningCode names the kind of a rule warning.
@@ -116,6 +148,9 @@ const (
 	// WarningHolidayHoursUnverified means a stop falls on a public holiday
 	// and its place has no verified holiday hours, so weekly hours were used.
 	WarningHolidayHoursUnverified WarningCode = "holidayHoursUnverified"
+	// WarningForecastUnavailable means an outdoor stop overlaps an hour
+	// inside the forecast horizon that has no forecast.
+	WarningForecastUnavailable WarningCode = "forecastUnavailable"
 	// WarningHolidayCalendarUnavailable means no holiday calendar covers a
 	// civil date on which a stop occurs, so weekly hours were used.
 	WarningHolidayCalendarUnavailable WarningCode = "holidayCalendarUnavailable"
@@ -179,6 +214,7 @@ func CheckFeasibility(in FeasibilityInput) FeasibilityResult {
 				c.checkHolidayWarnings()
 				c.checkOpeningPeriods()
 				c.checkTravelGap(previous, window)
+				c.checkRain()
 			}
 			previous = &itineraryDate.Stops[i]
 		}
@@ -418,4 +454,47 @@ func (c stopCheck) checkTravelGap(previous *Stop, window TripDay) {
 		return
 	}
 	c.add(ViolationTravelGap, "", "")
+}
+
+const (
+	// forecastHorizonMinutes is the seven days after the evaluation instant.
+	forecastHorizonMinutes = 7 * minutesPerDay
+	// rainLimitPercent is the highest rain probability a stop may overlap.
+	rainLimitPercent = 60
+)
+
+// checkRain rejects an outdoor stop that overlaps a clock hour inside the
+// forecast horizon with a rain probability above 60%, and warns when such an
+// hour has no forecast. Stops and hours are half-open, an hour that overlaps
+// the horizon counts as inside it, and each result is reported at most once
+// per stop for its first hour. Indoor stops are not checked.
+func (c stopCheck) checkRain() {
+	if !c.in.Facts.Places[c.stop.PlaceID].Outdoor {
+		return
+	}
+	horizonStart := c.in.Now.minutes()
+	horizonEnd := horizonStart + forecastHorizonMinutes
+	tripStart := c.date.dayNumber() * minutesPerDay
+	var rainDate, missingDate LocalDate
+	var rain, missing bool
+	for hour := c.stop.StartMinute / 60; hour <= (c.stop.EndMinute-1)/60; hour++ {
+		start := tripStart + hour*60
+		if start+60 <= horizonStart || start >= horizonEnd {
+			continue
+		}
+		civil := c.date.AddDays(hour * 60 / minutesPerDay)
+		percent, forecast := c.in.RainPercent[ForecastHour{PlaceID: c.stop.PlaceID, Date: civil, Hour: hour * 60 % minutesPerDay / 60}]
+		switch {
+		case !forecast && !missing:
+			missing, missingDate = true, civil
+		case forecast && percent > rainLimitPercent && !rain:
+			rain, rainDate = true, civil
+		}
+	}
+	if rain {
+		c.addOn(ViolationRain, "", "", rainDate)
+	}
+	if missing {
+		c.warn(WarningForecastUnavailable, c.stop.ID, missingDate)
+	}
 }
