@@ -3,7 +3,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query";
-import { useId, useRef } from "react";
+import { useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useLocale } from "@/shared/i18n";
 import {
@@ -22,6 +22,7 @@ import {
 } from "../model/planAccess";
 import { DraftsTab } from "../ui/DraftsTab";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
+import { SavedTab } from "../ui/SavedTab";
 import { usePageHeading } from "../ui/usePageHeading";
 
 export type PlansPageProps = PlanAccessProps;
@@ -46,7 +47,6 @@ export function PlansPage(props: PlansPageProps) {
   const copy = plansMessages[locale];
   const heading = usePageHeading(copy.plansTitle);
   const newPlanLink = useRef<HTMLAnchorElement>(null);
-  const savedHeading = useId();
   const [params] = useSearchParams();
   const onSessionProblem = useSessionProblemHandler(props);
   const queryClient = useQueryClient();
@@ -150,12 +150,7 @@ export function PlansPage(props: PlansPageProps) {
             newPlanLink={newPlanLink}
           />
         ) : (
-          // The saved schedules list fills this region (FEAT-004-T10).
-          <section aria-labelledby={savedHeading} className="space-y-4">
-            <h2 id={savedHeading} className="text-xl font-bold">
-              {copy.tabSaved}
-            </h2>
-          </section>
+          <SavedTab {...props} />
         )}
       </PlanAccessGate>
     </section>

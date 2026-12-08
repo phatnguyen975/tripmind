@@ -15,6 +15,7 @@ const requiredKeys = [
   "savedViewSchedule",
   "savedInvalidFilter",
   "savedLoadError",
+  "savedLoadedMore",
   "scheduleTitle",
   "scheduleReadOnly",
   "scheduleBudgetAtSave",

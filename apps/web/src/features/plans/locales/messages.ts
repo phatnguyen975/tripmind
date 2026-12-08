@@ -103,7 +103,8 @@ const vi = {
   savedViewSchedule: "Xem lịch trình",
   savedInvalidFilter:
     "Bộ lọc nhóm này không hợp lệ, nên chưa lọc được lịch trình.",
-  savedLoadError: "Không tải được lịch trình đã lưu. Hãy thử lại.",
+  savedLoadError: "Không tải thêm được lịch trình. Hãy thử lại.",
+  savedLoadedMore: "Đã tải thêm {count} lịch trình.",
   scheduleTitle: "Lịch trình đã lưu",
   scheduleReadOnly: "Lịch trình đã lưu chỉ để xem.",
   scheduleBudgetAtSave: "Ngân sách lúc lưu {amount}",
@@ -243,7 +244,8 @@ const en: PlansMessages = {
   savedViewSchedule: "View schedule",
   savedInvalidFilter:
     "This group filter isn't valid, so the schedules can't be filtered.",
-  savedLoadError: "Couldn't load saved schedules. Try again.",
+  savedLoadError: "Couldn't load more schedules. Try again.",
+  savedLoadedMore: "Loaded {count} more schedules.",
   scheduleTitle: "Saved schedule",
   scheduleReadOnly: "Saved schedules are read-only.",
   scheduleBudgetAtSave: "Budget when saved {amount}",
