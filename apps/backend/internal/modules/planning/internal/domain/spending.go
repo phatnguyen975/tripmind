@@ -5,6 +5,8 @@
 // the agent tools and the Evaluation Runner can all reuse it.
 package domain
 
+import "time"
+
 // Vnd is an amount of Vietnamese dong. Amounts are whole dong.
 type Vnd int64
 
@@ -34,8 +36,27 @@ const (
 	VisitEffectCoversVisit
 )
 
-// PlaceFacts are the release price facts of one checked place.
+// OpeningPeriod is one period during which a place is open, in minutes from
+// midnight at the start of its weekday. A close above 1440 carries over past
+// midnight into the next civil date.
+type OpeningPeriod struct {
+	OpensAtMinute  int
+	ClosesAtMinute int
+}
+
+// PlaceFacts are the release facts of one checked place.
 type PlaceFacts struct {
+	// Outdoor is true for an outdoor place, which is rain-checked.
+	Outdoor bool
+	// WeeklyPeriods are the opening periods of each weekday. A weekday
+	// without periods is closed.
+	WeeklyPeriods map[time.Weekday][]OpeningPeriod
+	// HolidayHours are the verified opening periods of public holidays.
+	// A date with a key replaces the weekly periods on that date, including
+	// periods carried over from the previous date, and a key with no
+	// periods is a verified closure. A date without a key has no verified
+	// hours. A key for a date the active calendar does not list is ignored.
+	HolidayHours map[LocalDate][]OpeningPeriod
 	// DefaultVisitChargeVnd is nil when the release establishes no default
 	// visit charge. A verified free place has a non-nil 0.
 	DefaultVisitChargeVnd *Vnd
@@ -48,10 +69,20 @@ type OptionFacts struct {
 	Effect   VisitEffect
 }
 
-// PriceFacts are the price facts of the active release.
+// Leg is a directed pair of places.
+type Leg struct {
+	From PlaceID
+	To   PlaceID
+}
+
+// PriceFacts are the facts of the active release the Schedule Rules read:
+// its places and priced options, and its directed motorbike travel times.
 type PriceFacts struct {
 	Places  map[PlaceID]PlaceFacts
 	Options map[OptionID]OptionFacts
+	// TravelMinutes are the motorbike travel times of the directed matrix.
+	// A pair without an entry is not checked.
+	TravelMinutes map[Leg]int
 }
 
 // Stop is one draft stop with the options each participant selected there.
@@ -59,6 +90,11 @@ type PriceFacts struct {
 type Stop struct {
 	ID      StopID
 	PlaceID PlaceID
+	// StartMinute and EndMinute count minutes from midnight at the start of
+	// the stop's trip date, so a value above 1440 falls on the next civil
+	// date. The spending calculator does not read them.
+	StartMinute int
+	EndMinute   int
 	// Selections lists the option IDs selected by each participant ID.
 	Selections map[ParticipantID][]OptionID
 }
@@ -128,12 +164,18 @@ type MemberLimit struct {
 }
 
 // Violation is one rule violation. StopID and ParticipantID name where it
-// applies. OptionID is set only when the violation concerns one option.
+// applies. OptionID is set only when the violation concerns one option. Date
+// is the trip date it concerns and is zero when it concerns none.
 type Violation struct {
 	Code          ViolationCode
 	StopID        StopID
 	ParticipantID ParticipantID
 	OptionID      OptionID
+	Date          LocalDate
+	// CivilDate is the local date on which the condition occurs when it
+	// differs from Date, as after midnight in an overnight window. It is
+	// zero otherwise.
+	CivilDate LocalDate
 }
 
 // ParticipantCost is one participant's cost at one stop.
