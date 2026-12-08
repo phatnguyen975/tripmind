@@ -1,11 +1,14 @@
 package accountsapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -22,6 +25,16 @@ type ManagedAccountListerService interface {
 // ManagedAccountInspectorService defines the inspect operation consumed by the HTTP layer.
 type ManagedAccountInspectorService interface {
 	Get(ctx context.Context, accountID uuid.UUID) (accounts.ManagedAccountDetail, error)
+}
+
+// ManagedAccountSuspenderService defines the suspend operation consumed by the HTTP layer.
+type ManagedAccountSuspenderService interface {
+	Suspend(ctx context.Context, input accounts.SuspendManagedAccountInput) (accounts.ManagedAccountDetail, error)
+}
+
+// ManagedAccountReactivatorService defines the reactivate operation consumed by the HTTP layer.
+type ManagedAccountReactivatorService interface {
+	Reactivate(ctx context.Context, input accounts.ReactivateManagedAccountInput) (accounts.ManagedAccountDetail, error)
 }
 
 type managedAccountSummaryWire struct {
@@ -80,10 +93,14 @@ func registerManagedAccounts(
 	auth accounts.Authorization,
 	lister ManagedAccountListerService,
 	inspector ManagedAccountInspectorService,
+	suspender ManagedAccountSuspenderService,
+	reactivator ManagedAccountReactivatorService,
 ) {
 	adminOnly := requireAdmin(auth, "managedAccountsAdmin")
 	router.GET("/admin/accounts", adminOnly, listManagedAccountsHandler(lister))
 	router.GET("/admin/accounts/:accountId", adminOnly, getManagedAccountHandler(inspector))
+	router.POST("/admin/accounts/:accountId/suspension", adminOnly, suspendManagedAccountHandler(suspender))
+	router.POST("/admin/accounts/:accountId/reactivation", adminOnly, reactivateManagedAccountHandler(reactivator))
 }
 
 func listManagedAccountsHandler(lister ManagedAccountListerService) gin.HandlerFunc {
@@ -262,4 +279,178 @@ func writeManagedAccountNotFound(c *gin.Context) {
 		"status": http.StatusNotFound,
 		"detail": "The requested managed account could not be found.",
 	})
+}
+
+func suspendManagedAccountHandler(suspender ManagedAccountSuspenderService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		accountID, err := uuid.Parse(c.Param("accountId"))
+		if err != nil {
+			writeManagedAccountNotFound(c)
+			return
+		}
+		admin, ok := memberActorFromContext(c, "managedAccountsAdmin")
+		if !ok {
+			httpapi.WriteProblem(c, http.StatusForbidden, gin.H{
+				"type":   "urn:tripmind:problem:access-denied",
+				"title":  "Access denied",
+				"status": http.StatusForbidden,
+				"detail": "An active administrator account is required.",
+			})
+			return
+		}
+		req, ok := httpapi.ReadRequestObject(c)
+		if !ok {
+			return
+		}
+		req.RejectUnknown("reason")
+		reason, ok := req.String("reason", 500, "Enter a suspension reason between 1 and 500 characters.")
+		trimmed := strings.TrimSpace(reason)
+		if ok && trimmed == "" {
+			req.AddIssue("/reason", httpapi.FieldRequired, "Enter a suspension reason between 1 and 500 characters.")
+		}
+		if req.WriteInvalidIfAny(c) {
+			return
+		}
+
+		adminID, err := uuid.Parse(admin.AccountID)
+		if err != nil {
+			httpapi.WriteInternalError(c)
+			return
+		}
+		detail, err := suspender.Suspend(c.Request.Context(), accounts.SuspendManagedAccountInput{
+			AccountID: accountID,
+			AdminID:   adminID,
+			Reason:    trimmed,
+		})
+		if err != nil {
+			switch {
+			case errors.Is(err, accounts.ErrManagedAccountNotFound):
+				writeManagedAccountNotFound(c)
+			case errors.Is(err, accounts.ErrAccountAlreadySuspended):
+				httpapi.WriteProblem(c, http.StatusConflict, gin.H{
+					"type":   "urn:tripmind:problem:account-already-suspended",
+					"title":  "Account is already suspended",
+					"status": http.StatusConflict,
+					"detail": "This account is already suspended.",
+				})
+			case errors.Is(err, accounts.ErrInvalidSuspensionReason):
+				httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{Pointer: "/reason", Code: httpapi.FieldInvalid, Message: "Enter a suspension reason between 1 and 500 characters."}})
+			default:
+				httpapi.WriteInternalError(c)
+			}
+			return
+		}
+		c.JSON(http.StatusOK, toManagedAccountDetailWire(detail))
+	}
+}
+
+func reactivateManagedAccountHandler(reactivator ManagedAccountReactivatorService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		accountID, err := uuid.Parse(c.Param("accountId"))
+		if err != nil {
+			writeManagedAccountNotFound(c)
+			return
+		}
+		admin, ok := memberActorFromContext(c, "managedAccountsAdmin")
+		if !ok {
+			httpapi.WriteProblem(c, http.StatusForbidden, gin.H{
+				"type":   "urn:tripmind:problem:access-denied",
+				"title":  "Access denied",
+				"status": http.StatusForbidden,
+				"detail": "An active administrator account is required.",
+			})
+			return
+		}
+		req, ok := httpapi.ReadRequestObject(c)
+		if !ok {
+			return
+		}
+		req.RejectUnknown("reason")
+		var reasonPtr *string
+		if raw, ok := req.Raw("reason"); ok && string(bytes.TrimSpace(raw)) != "null" {
+			reasonStr, ok := req.String("reason", 500, "Keep the reactivation reason within 500 characters.")
+			if ok {
+				trimmed := strings.TrimSpace(reasonStr)
+				if utf8.RuneCountInString(trimmed) > 500 {
+					req.AddIssue("/reason", httpapi.FieldTooLong, "Keep the reactivation reason within 500 characters.")
+				} else if trimmed != "" {
+					reasonPtr = &trimmed
+				}
+			}
+		}
+		if req.WriteInvalidIfAny(c) {
+			return
+		}
+
+		adminID, err := uuid.Parse(admin.AccountID)
+		if err != nil {
+			httpapi.WriteInternalError(c)
+			return
+		}
+		detail, err := reactivator.Reactivate(c.Request.Context(), accounts.ReactivateManagedAccountInput{
+			AccountID: accountID,
+			AdminID:   adminID,
+			Reason:    reasonPtr,
+		})
+		if err != nil {
+			switch {
+			case errors.Is(err, accounts.ErrManagedAccountNotFound):
+				writeManagedAccountNotFound(c)
+			case errors.Is(err, accounts.ErrAccountNotSuspended):
+				httpapi.WriteProblem(c, http.StatusConflict, gin.H{
+					"type":   "urn:tripmind:problem:account-not-suspended",
+					"title":  "Account is not suspended",
+					"status": http.StatusConflict,
+					"detail": "Only suspended accounts can be reactivated.",
+				})
+			case errors.Is(err, accounts.ErrInvalidReactivationReason):
+				httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{Pointer: "/reason", Code: httpapi.FieldTooLong, Message: "Keep the reactivation reason within 500 characters."}})
+			default:
+				httpapi.WriteInternalError(c)
+			}
+			return
+		}
+		c.JSON(http.StatusOK, toManagedAccountDetailWire(detail))
+	}
+}
+
+func toManagedAccountDetailWire(detail accounts.ManagedAccountDetail) managedAccountDetailWire {
+	providers := detail.SignInMethods.LinkedProviders
+	if providers == nil {
+		providers = []string{}
+	}
+	history := make([]statusActionEntryWire, len(detail.StatusHistory))
+	for i, h := range detail.StatusHistory {
+		history[i] = statusActionEntryWire{
+			ActionID: h.ActionID.String(),
+			Action:   h.Action,
+			Reason:   h.Reason,
+			ActedAt:  h.ActedAt.UTC().Format(time.RFC3339),
+			Actor: statusActionActorWire{
+				AccountID:   h.Actor.AccountID.String(),
+				DisplayName: h.Actor.DisplayName,
+				Email:       h.Actor.Email,
+			},
+			DeliveryState:     h.DeliveryState,
+			DeliveryErrorCode: h.DeliveryErrorCode,
+		}
+	}
+	return managedAccountDetailWire{
+		AccountID:   detail.AccountID.String(),
+		DisplayName: detail.DisplayName,
+		Email:       detail.Email,
+		AvatarURL:   detail.AvatarURL,
+		Role:        detail.Role,
+		Status:      detail.Status,
+		CreatedAt:   detail.CreatedAt.UTC().Format(time.RFC3339),
+		ActivatedAt: formatOptionalRFC3339(detail.ActivatedAt),
+		SignInMethods: signInMethodsWire{
+			HasLocalPassword: detail.SignInMethods.HasLocalPassword,
+			LinkedProviders:  providers,
+		},
+		ActiveSessionCount: detail.ActiveSessionCount,
+		StatusHistory:      history,
+	}
 }

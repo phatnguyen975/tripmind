@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -187,5 +188,98 @@ func TestListAndInspectManagedAccountsHTTP(t *testing.T) {
 	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 for malformed UUID, got %d", rec.Code)
+	}
+}
+
+type stubManagedAccountSuspender struct {
+	detail accounts.ManagedAccountDetail
+	err    error
+}
+
+func (s stubManagedAccountSuspender) Suspend(_ context.Context, _ accounts.SuspendManagedAccountInput) (accounts.ManagedAccountDetail, error) {
+	return s.detail, s.err
+}
+
+type stubManagedAccountReactivator struct {
+	detail accounts.ManagedAccountDetail
+	err    error
+}
+
+func (s stubManagedAccountReactivator) Reactivate(_ context.Context, _ accounts.ReactivateManagedAccountInput) (accounts.ManagedAccountDetail, error) {
+	return s.detail, s.err
+}
+
+func TestManagedAccountsSuspendAndReactivateHTTP(t *testing.T) {
+	t.Parallel()
+
+	adminID := uuid.New()
+	targetID := uuid.New()
+	now := time.Now().UTC()
+
+	tokens := accounts.NewAccessTokens([]byte("0123456789abcdef0123456789abcdef"))
+	adminTok, err := tokens.Issue(adminID.String(), 1, now)
+	if err != nil {
+		t.Fatalf("issue admin token: %v", err)
+	}
+	authStore := &stubAuthorityStore{
+		fn: func(_ context.Context, accountID string) (accounts.Authority, error) {
+			if accountID == adminID.String() {
+				return accounts.Authority{AccountID: adminID.String(), Role: accounts.RoleAdmin, Status: accounts.StatusActive, AuthVersion: 1}, nil
+			}
+			return accounts.Authority{}, accounts.ErrInvalidAccessToken
+		},
+	}
+
+	router := httpapi.NewRouter("http://localhost:5173")
+	accountsapi.RegisterRoutes(router, "https://tripmind.example", accountsapi.Services{
+		Authorization: accounts.Authorization{Tokens: tokens, Store: authStore},
+		ManagedAccountSuspender: stubManagedAccountSuspender{
+			detail: accounts.ManagedAccountDetail{
+				AccountID: targetID, DisplayName: "Linh", Email: "linh@example.com", Role: accounts.RoleMember,
+				Status: accounts.StatusSuspended, CreatedAt: now,
+			},
+		},
+		ManagedAccountReactivator: stubManagedAccountReactivator{
+			err: accounts.ErrAccountNotSuspended,
+		},
+	})
+
+	// 401 signed out
+	req := httptest.NewRequest(http.MethodPost, "/admin/accounts/"+targetID.String()+"/suspension", strings.NewReader(`{"reason":"spam"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", rec.Code)
+	}
+
+	// 422 blank reason
+	req = httptest.NewRequest(http.MethodPost, "/admin/accounts/"+targetID.String()+"/suspension", strings.NewReader(`{"reason":"   "}`))
+	req.Header.Set("Authorization", "Bearer "+adminTok)
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnprocessableEntity || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("expected 422 + no-store, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	// 200 suspend
+	req = httptest.NewRequest(http.MethodPost, "/admin/accounts/"+targetID.String()+"/suspension", strings.NewReader(`{"reason":"Repeated spam"}`))
+	req.Header.Set("Authorization", "Bearer "+adminTok)
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("expected 200 + no-store, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	// 409 reactivate when not suspended
+	req = httptest.NewRequest(http.MethodPost, "/admin/accounts/"+targetID.String()+"/reactivation", strings.NewReader(`{}`))
+	req.Header.Set("Authorization", "Bearer "+adminTok)
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusConflict || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("expected 409 + no-store, got %d (%s)", rec.Code, rec.Body.String())
 	}
 }
