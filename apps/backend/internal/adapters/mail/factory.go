@@ -51,3 +51,24 @@ func NewPasswordRecoveryDelivery(get config.Settings, client *http.Client) (acco
 		return nil, ErrDeliveryUnavailable
 	}
 }
+
+// NewBusinessInvitationDelivery validates configuration before constructing a business invitation sender.
+func NewBusinessInvitationDelivery(get config.Settings, webOrigin string, client *http.Client) (accounts.BusinessInvitationDelivery, error) {
+	settings, err := get.Mail()
+	if err != nil {
+		return nil, err
+	}
+	switch settings.Provider {
+	case "":
+		return nil, nil
+	case "mailpit":
+		return Mailpit{Address: settings.SMTPAddress, From: settings.From, WebOrigin: webOrigin}, nil
+	case "resend":
+		if client == nil {
+			client = http.DefaultClient
+		}
+		return Resend{Client: client, Endpoint: resendEndpoint, APIKey: settings.APIKey, From: settings.From, WebOrigin: webOrigin}, nil
+	default:
+		return nil, ErrDeliveryUnavailable
+	}
+}

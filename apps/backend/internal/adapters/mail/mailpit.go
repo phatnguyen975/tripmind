@@ -10,7 +10,12 @@ import (
 	"time"
 )
 
-type Mailpit struct{ Address, From string }
+type Mailpit struct{ Address, From, WebOrigin string }
+
+func (m Mailpit) SendBusinessInvitation(ctx context.Context, recipient, displayName, rawToken string, _ time.Time) error {
+	link := strings.TrimRight(m.WebOrigin, "/") + "/business-invitations/activate?token=" + rawToken
+	return m.send(ctx, recipient, "Activate your TripMind business account", "Activate "+displayName+" on TripMind: "+link)
+}
 
 func (m Mailpit) SendActivation(ctx context.Context, recipient, code string) error {
 	return m.send(ctx, recipient, "TripMind verification code", "Your TripMind verification code is: "+code)
