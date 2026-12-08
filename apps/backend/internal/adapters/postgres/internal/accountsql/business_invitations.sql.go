@@ -11,6 +11,151 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activateBusinessAccount = `-- name: ActivateBusinessAccount :one
+UPDATE accounts
+SET password_hash = $2,
+    avatar_url = $3,
+    status = 'active',
+    activated_at = $4
+WHERE id = $1
+RETURNING id, role, display_name, email, avatar_url
+`
+
+type ActivateBusinessAccountParams struct {
+	ID           pgtype.UUID
+	PasswordHash *string
+	AvatarUrl    *string
+	ActivatedAt  pgtype.Timestamptz
+}
+
+type ActivateBusinessAccountRow struct {
+	ID          pgtype.UUID
+	Role        string
+	DisplayName string
+	Email       string
+	AvatarUrl   *string
+}
+
+func (q *Queries) ActivateBusinessAccount(ctx context.Context, arg ActivateBusinessAccountParams) (ActivateBusinessAccountRow, error) {
+	row := q.db.QueryRow(ctx, activateBusinessAccount,
+		arg.ID,
+		arg.PasswordHash,
+		arg.AvatarUrl,
+		arg.ActivatedAt,
+	)
+	var i ActivateBusinessAccountRow
+	err := row.Scan(
+		&i.ID,
+		&i.Role,
+		&i.DisplayName,
+		&i.Email,
+		&i.AvatarUrl,
+	)
+	return i, err
+}
+
+const consumeBusinessInvitation = `-- name: ConsumeBusinessInvitation :exec
+UPDATE business_invitations
+SET consumed_at = $2
+WHERE id = $1
+`
+
+type ConsumeBusinessInvitationParams struct {
+	ID         pgtype.UUID
+	ConsumedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ConsumeBusinessInvitation(ctx context.Context, arg ConsumeBusinessInvitationParams) error {
+	_, err := q.db.Exec(ctx, consumeBusinessInvitation, arg.ID, arg.ConsumedAt)
+	return err
+}
+
+const getBusinessInvitationAccountIDByTokenDigest = `-- name: GetBusinessInvitationAccountIDByTokenDigest :one
+SELECT account_id
+FROM business_invitations
+WHERE token_digest = $1
+`
+
+func (q *Queries) GetBusinessInvitationAccountIDByTokenDigest(ctx context.Context, tokenDigest []byte) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getBusinessInvitationAccountIDByTokenDigest, tokenDigest)
+	var account_id pgtype.UUID
+	err := row.Scan(&account_id)
+	return account_id, err
+}
+
+const getBusinessInvitationByTokenDigest = `-- name: GetBusinessInvitationByTokenDigest :one
+SELECT
+    bi.id,
+    bi.account_id,
+    bi.expires_at,
+    bi.consumed_at,
+    bi.revoked_at,
+    a.display_name,
+    a.email,
+    a.role AS account_role,
+    a.status AS account_status
+FROM business_invitations bi
+JOIN accounts a ON a.id = bi.account_id
+WHERE bi.token_digest = $1
+`
+
+type GetBusinessInvitationByTokenDigestRow struct {
+	ID            pgtype.UUID
+	AccountID     pgtype.UUID
+	ExpiresAt     pgtype.Timestamptz
+	ConsumedAt    pgtype.Timestamptz
+	RevokedAt     pgtype.Timestamptz
+	DisplayName   string
+	Email         string
+	AccountRole   string
+	AccountStatus string
+}
+
+func (q *Queries) GetBusinessInvitationByTokenDigest(ctx context.Context, tokenDigest []byte) (GetBusinessInvitationByTokenDigestRow, error) {
+	row := q.db.QueryRow(ctx, getBusinessInvitationByTokenDigest, tokenDigest)
+	var i GetBusinessInvitationByTokenDigestRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.RevokedAt,
+		&i.DisplayName,
+		&i.Email,
+		&i.AccountRole,
+		&i.AccountStatus,
+	)
+	return i, err
+}
+
+const getBusinessInvitationIssuanceStats = `-- name: GetBusinessInvitationIssuanceStats :one
+SELECT
+    count(*)::integer AS trailing_24h_count,
+    min(created_at) AS oldest_24h_issued_at,
+    max(created_at) AS latest_issued_at
+FROM business_invitations
+WHERE account_id = $1
+  AND created_at > $2
+`
+
+type GetBusinessInvitationIssuanceStatsParams struct {
+	AccountID pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+type GetBusinessInvitationIssuanceStatsRow struct {
+	Trailing24hCount  int32
+	Oldest24hIssuedAt interface{}
+	LatestIssuedAt    interface{}
+}
+
+func (q *Queries) GetBusinessInvitationIssuanceStats(ctx context.Context, arg GetBusinessInvitationIssuanceStatsParams) (GetBusinessInvitationIssuanceStatsRow, error) {
+	row := q.db.QueryRow(ctx, getBusinessInvitationIssuanceStats, arg.AccountID, arg.CreatedAt)
+	var i GetBusinessInvitationIssuanceStatsRow
+	err := row.Scan(&i.Trailing24hCount, &i.Oldest24hIssuedAt, &i.LatestIssuedAt)
+	return i, err
+}
+
 const insertBusinessAccount = `-- name: InsertBusinessAccount :one
 INSERT INTO accounts (id, email, display_name, role, status, auth_version, created_at)
 VALUES ($1, $2, $3, 'business', 'pending_activation', 1, $4)
@@ -247,6 +392,128 @@ func (q *Queries) ListBusinessInvitations(ctx context.Context, arg ListBusinessI
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockBusinessAccountForInvitation = `-- name: LockBusinessAccountForInvitation :one
+SELECT id, email, display_name, role, status, created_at, activated_at
+FROM accounts
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockBusinessAccountForInvitationRow struct {
+	ID          pgtype.UUID
+	Email       string
+	DisplayName string
+	Role        string
+	Status      string
+	CreatedAt   pgtype.Timestamptz
+	ActivatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) LockBusinessAccountForInvitation(ctx context.Context, id pgtype.UUID) (LockBusinessAccountForInvitationRow, error) {
+	row := q.db.QueryRow(ctx, lockBusinessAccountForInvitation, id)
+	var i LockBusinessAccountForInvitationRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.Role,
+		&i.Status,
+		&i.CreatedAt,
+		&i.ActivatedAt,
+	)
+	return i, err
+}
+
+const lockBusinessInvitationByTokenDigest = `-- name: LockBusinessInvitationByTokenDigest :one
+SELECT id, account_id, expires_at, consumed_at, revoked_at
+FROM business_invitations
+WHERE token_digest = $1
+FOR UPDATE
+`
+
+type LockBusinessInvitationByTokenDigestRow struct {
+	ID         pgtype.UUID
+	AccountID  pgtype.UUID
+	ExpiresAt  pgtype.Timestamptz
+	ConsumedAt pgtype.Timestamptz
+	RevokedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) LockBusinessInvitationByTokenDigest(ctx context.Context, tokenDigest []byte) (LockBusinessInvitationByTokenDigestRow, error) {
+	row := q.db.QueryRow(ctx, lockBusinessInvitationByTokenDigest, tokenDigest)
+	var i LockBusinessInvitationByTokenDigestRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
+const revokeOpenBusinessInvitation = `-- name: RevokeOpenBusinessInvitation :one
+UPDATE business_invitations
+SET revoked_at = $2
+WHERE account_id = $1
+  AND consumed_at IS NULL
+  AND revoked_at IS NULL
+  AND expires_at > $2
+RETURNING id, account_id, admin_id, created_at, expires_at, consumed_at, revoked_at, delivery_state, delivery_error_code
+`
+
+type RevokeOpenBusinessInvitationParams struct {
+	AccountID pgtype.UUID
+	RevokedAt pgtype.Timestamptz
+}
+
+type RevokeOpenBusinessInvitationRow struct {
+	ID                pgtype.UUID
+	AccountID         pgtype.UUID
+	AdminID           pgtype.UUID
+	CreatedAt         pgtype.Timestamptz
+	ExpiresAt         pgtype.Timestamptz
+	ConsumedAt        pgtype.Timestamptz
+	RevokedAt         pgtype.Timestamptz
+	DeliveryState     string
+	DeliveryErrorCode *string
+}
+
+func (q *Queries) RevokeOpenBusinessInvitation(ctx context.Context, arg RevokeOpenBusinessInvitationParams) (RevokeOpenBusinessInvitationRow, error) {
+	row := q.db.QueryRow(ctx, revokeOpenBusinessInvitation, arg.AccountID, arg.RevokedAt)
+	var i RevokeOpenBusinessInvitationRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.AdminID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.RevokedAt,
+		&i.DeliveryState,
+		&i.DeliveryErrorCode,
+	)
+	return i, err
+}
+
+const revokeOpenBusinessInvitationsForAccount = `-- name: RevokeOpenBusinessInvitationsForAccount :exec
+UPDATE business_invitations
+SET revoked_at = $2
+WHERE account_id = $1
+  AND consumed_at IS NULL
+  AND revoked_at IS NULL
+`
+
+type RevokeOpenBusinessInvitationsForAccountParams struct {
+	AccountID pgtype.UUID
+	RevokedAt pgtype.Timestamptz
+}
+
+func (q *Queries) RevokeOpenBusinessInvitationsForAccount(ctx context.Context, arg RevokeOpenBusinessInvitationsForAccountParams) error {
+	_, err := q.db.Exec(ctx, revokeOpenBusinessInvitationsForAccount, arg.AccountID, arg.RevokedAt)
+	return err
 }
 
 const updateBusinessInvitationDelivery = `-- name: UpdateBusinessInvitationDelivery :one

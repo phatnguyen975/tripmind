@@ -4,11 +4,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ApiError } from "@/shared/api";
-import { useLocale } from "@/shared/i18n";
+import { formatVnd, parseVndAmount, useLocale } from "@/shared/i18n";
 import { Button, FormField } from "@/shared/ui";
-import { formatVnd } from "./formatVnd";
 import { groupMessages } from "./messages";
-import { parseVndAmount } from "./parseVndAmount";
 
 interface Props<T> {
   /** Names the trigger and the dialog heading. */

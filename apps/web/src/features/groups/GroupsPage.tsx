@@ -3,10 +3,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError, type HttpClient, type SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
-import { Button, Panel, StatusChip } from "@/shared/ui";
+import {
+  Button,
+  LiveAnnouncer,
+  Panel,
+  StatusChip,
+  type Announcement,
+} from "@/shared/ui";
 import { createGroup, listGroups } from "./api";
 import { GroupNameDialog } from "./GroupNameDialog";
-import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 import { formatMemberCount, groupMessages } from "./messages";
 import "./groups.css";
 
@@ -131,6 +136,7 @@ export function GroupsPage({
       {eligible && !accessDenied && !unauthenticated && <p>{copy.intro}</p>}
       <LiveAnnouncer
         announcement={announcement?.accountId === id ? announcement : null}
+        testId="group-announcer"
       />
       {eligible &&
         !accessDenied &&

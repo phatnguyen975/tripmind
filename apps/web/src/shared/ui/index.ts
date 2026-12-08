@@ -1,5 +1,11 @@
 export { Button, type ButtonProps, type ButtonVariant } from "./Button";
 export {
+  Combobox,
+  type ComboboxMessages,
+  type ComboboxOption,
+  type ComboboxProps,
+} from "./Combobox";
+export {
   FeedbackBanner,
   type FeedbackBannerProps,
   type FeedbackTone,
@@ -14,6 +20,7 @@ export {
   type FormSummaryError,
   type FormSummaryProps,
 } from "./FormSummary";
+export { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 export { Panel } from "./Panel";
 export {
   inputBaseClasses,

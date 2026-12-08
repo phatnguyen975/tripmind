@@ -1,9 +1,8 @@
 import { Dialog } from "radix-ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "@/shared/api";
-import { useLocale } from "@/shared/i18n";
+import { formatDateTime, useLocale } from "@/shared/i18n";
 import { Button } from "@/shared/ui";
-import { formatDateTime } from "./formatDateTime";
 import { groupMessages } from "./messages";
 
 type Days = 1 | 7 | 30;

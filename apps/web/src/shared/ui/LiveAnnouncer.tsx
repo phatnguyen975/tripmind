@@ -9,8 +9,10 @@ export interface Announcement {
 // region stays mounted and each announcement is written shortly after render.
 export function LiveAnnouncer({
   announcement,
+  testId,
 }: {
   announcement: Announcement | null;
+  testId?: string;
 }) {
   const [shown, setShown] = useState<Announcement | null>(null);
   useEffect(() => {
@@ -20,7 +22,7 @@ export function LiveAnnouncer({
   }, [announcement]);
   return (
     <div
-      data-testid="group-announcer"
+      data-testid={testId}
       className="sr-only"
       aria-live="polite"
       aria-atomic="true"

@@ -1,4 +1,4 @@
-import type { SupportedLocale } from "@/shared/i18n";
+import type { SupportedLocale } from "./locale";
 
 /** Shows an instant in Ho Chi Minh City time in the active locale. */
 export function formatDateTime(iso: string, locale: SupportedLocale): string {

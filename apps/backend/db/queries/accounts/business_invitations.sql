@@ -83,3 +83,74 @@ WHERE a.role = 'business'
   )
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT sqlc.arg(page_limit);
+
+-- name: LockBusinessAccountForInvitation :one
+SELECT id, email, display_name, role, status, created_at, activated_at
+FROM accounts
+WHERE id = $1
+FOR UPDATE;
+
+-- name: GetBusinessInvitationIssuanceStats :one
+SELECT
+    count(*)::integer AS trailing_24h_count,
+    min(created_at) AS oldest_24h_issued_at,
+    max(created_at) AS latest_issued_at
+FROM business_invitations
+WHERE account_id = $1
+  AND created_at > $2;
+
+-- name: RevokeOpenBusinessInvitationsForAccount :exec
+UPDATE business_invitations
+SET revoked_at = $2
+WHERE account_id = $1
+  AND consumed_at IS NULL
+  AND revoked_at IS NULL;
+
+-- name: RevokeOpenBusinessInvitation :one
+UPDATE business_invitations
+SET revoked_at = $2
+WHERE account_id = $1
+  AND consumed_at IS NULL
+  AND revoked_at IS NULL
+  AND expires_at > $2
+RETURNING id, account_id, admin_id, created_at, expires_at, consumed_at, revoked_at, delivery_state, delivery_error_code;
+
+-- name: GetBusinessInvitationByTokenDigest :one
+SELECT
+    bi.id,
+    bi.account_id,
+    bi.expires_at,
+    bi.consumed_at,
+    bi.revoked_at,
+    a.display_name,
+    a.email,
+    a.role AS account_role,
+    a.status AS account_status
+FROM business_invitations bi
+JOIN accounts a ON a.id = bi.account_id
+WHERE bi.token_digest = $1;
+
+-- name: GetBusinessInvitationAccountIDByTokenDigest :one
+SELECT account_id
+FROM business_invitations
+WHERE token_digest = $1;
+
+-- name: LockBusinessInvitationByTokenDigest :one
+SELECT id, account_id, expires_at, consumed_at, revoked_at
+FROM business_invitations
+WHERE token_digest = $1
+FOR UPDATE;
+
+-- name: ActivateBusinessAccount :one
+UPDATE accounts
+SET password_hash = $2,
+    avatar_url = $3,
+    status = 'active',
+    activated_at = $4
+WHERE id = $1
+RETURNING id, role, display_name, email, avatar_url;
+
+-- name: ConsumeBusinessInvitation :exec
+UPDATE business_invitations
+SET consumed_at = $2
+WHERE id = $1;

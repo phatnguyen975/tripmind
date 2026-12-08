@@ -1,7 +1,6 @@
 import { useId, type ReactNode, type RefObject } from "react";
-import { useLocale } from "@/shared/i18n";
+import { formatDateTime, useLocale } from "@/shared/i18n";
 import { Button, Panel } from "@/shared/ui";
-import { formatDateTime } from "./formatDateTime";
 import { groupMessages } from "./messages";
 
 export interface InvitationStatus {

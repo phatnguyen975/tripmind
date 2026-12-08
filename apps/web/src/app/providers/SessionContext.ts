@@ -18,6 +18,8 @@ export interface SessionContextValue {
   sessionVersion: number;
   isCurrentSession: (version: number) => boolean;
   denyGroups: (accountId: string) => void;
+  plansDenied: boolean;
+  denyPlans: (accountId: string) => void;
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null);

@@ -40,7 +40,20 @@ const (
 var (
 	ErrBusinessEmailAlreadyInUse      = errors.New("business email already in use")
 	ErrInvalidBusinessInvitationQuery = errors.New("invalid business invitation query")
+	ErrBusinessAccountNotFound        = errors.New("business account not found")
+	ErrBusinessAccountNotPending      = errors.New("business account is not pending activation")
+	ErrBusinessInvitationNotOpen      = errors.New("business invitation is not open")
 )
+
+// BusinessInvitationRateLimitError describes a 60-second cooldown or 5-per-24-hour cap violation.
+type BusinessInvitationRateLimitError struct {
+	RetryAfterSeconds int64
+	RetryAvailableAt  time.Time
+}
+
+func (e *BusinessInvitationRateLimitError) Error() string {
+	return "business invitation reissue rate limited"
+}
 
 // BusinessInvitationFieldError describes a field-level validation failure.
 type BusinessInvitationFieldError struct {
@@ -126,11 +139,24 @@ type ListBusinessInvitationsResult struct {
 	NextCursor *string
 }
 
+// ReissueBusinessInvitationRecord is the persistence payload for reissuing an invitation.
+type ReissueBusinessInvitationRecord struct {
+	AccountID    uuid.UUID
+	InvitationID uuid.UUID
+	AdminID      uuid.UUID
+	TokenDigest  []byte
+	IssuedAt     time.Time
+	ExpiresAt    time.Time
+	WindowStart  time.Time
+}
+
 // BusinessInvitationStore persists and queries business accounts and invitations.
 type BusinessInvitationStore interface {
 	CreateBusinessInvitation(ctx context.Context, record CreateBusinessInvitationRecord) (BusinessInvitationSummary, error)
 	UpdateBusinessInvitationDelivery(ctx context.Context, invitationID uuid.UUID, state string, errorCode *string) (BusinessInvitationDetail, error)
 	ListBusinessInvitations(ctx context.Context, filter ListBusinessInvitationsFilter) ([]ListBusinessInvitationsRow, error)
+	ReissueBusinessInvitation(ctx context.Context, record ReissueBusinessInvitationRecord) (BusinessInvitationSummary, error)
+	RevokeBusinessInvitation(ctx context.Context, accountID uuid.UUID, now time.Time) (BusinessInvitationSummary, error)
 }
 
 // BusinessInvitationDelivery sends an activation link to a business recipient.
@@ -204,6 +230,88 @@ func (p *BusinessInvitationProvisioner) Provision(ctx context.Context, adminID u
 		summary.LatestInvitation = updated
 	}
 	return summary, nil
+}
+
+// BusinessInvitationReissuer reissues 72-hour invitations for pending business accounts.
+type BusinessInvitationReissuer struct {
+	store    BusinessInvitationStore
+	delivery BusinessInvitationDelivery
+	now      func() time.Time
+}
+
+// NewBusinessInvitationReissuer constructs a BusinessInvitationReissuer.
+func NewBusinessInvitationReissuer(store BusinessInvitationStore, delivery BusinessInvitationDelivery, now func() time.Time) *BusinessInvitationReissuer {
+	if now == nil {
+		now = time.Now
+	}
+	return &BusinessInvitationReissuer{
+		store:    store,
+		delivery: delivery,
+		now:      now,
+	}
+}
+
+// Reissue revokes any open invitation, creates a replacement 72-hour invitation,
+// and delivers the raw token via the email provider out of transaction.
+func (r *BusinessInvitationReissuer) Reissue(ctx context.Context, adminID uuid.UUID, accountID uuid.UUID) (BusinessInvitationSummary, error) {
+	rawToken, digest, err := generateInvitationToken()
+	if err != nil {
+		return BusinessInvitationSummary{}, err
+	}
+
+	now := r.now().UTC()
+	expiresAt := now.Add(BusinessInvitationLifetime)
+	record := ReissueBusinessInvitationRecord{
+		AccountID:    accountID,
+		InvitationID: uuid.New(),
+		AdminID:      adminID,
+		TokenDigest:  digest,
+		IssuedAt:     now,
+		ExpiresAt:    expiresAt,
+		WindowStart:  now.Add(-BusinessInvitationWindow),
+	}
+
+	summary, err := r.store.ReissueBusinessInvitation(ctx, record)
+	if err != nil {
+		return BusinessInvitationSummary{}, err
+	}
+
+	deliveryState := DeliveryStateSent
+	var deliveryErrCode *string
+	if sendErr := r.delivery.SendBusinessInvitation(ctx, summary.Email, summary.DisplayName, rawToken, expiresAt); sendErr != nil {
+		deliveryState = DeliveryStateFailed
+		code := DeliveryErrorProviderUnavailable
+		deliveryErrCode = &code
+	}
+
+	updated, updateErr := r.store.UpdateBusinessInvitationDelivery(ctx, record.InvitationID, deliveryState, deliveryErrCode)
+	if updateErr == nil {
+		summary.LatestInvitation = updated
+	}
+	return summary, nil
+}
+
+// BusinessInvitationRevoker explicitly revokes an open invitation for a pending business account.
+type BusinessInvitationRevoker struct {
+	store BusinessInvitationStore
+	now   func() time.Time
+}
+
+// NewBusinessInvitationRevoker constructs a BusinessInvitationRevoker.
+func NewBusinessInvitationRevoker(store BusinessInvitationStore, now func() time.Time) *BusinessInvitationRevoker {
+	if now == nil {
+		now = time.Now
+	}
+	return &BusinessInvitationRevoker{
+		store: store,
+		now:   now,
+	}
+}
+
+// Revoke marks the target pending business account's open invitation as revoked
+// without altering account status.
+func (r *BusinessInvitationRevoker) Revoke(ctx context.Context, accountID uuid.UUID) (BusinessInvitationSummary, error) {
+	return r.store.RevokeBusinessInvitation(ctx, accountID, r.now().UTC())
 }
 
 // BusinessInvitationLister lists provisioned business accounts with keyset pagination.

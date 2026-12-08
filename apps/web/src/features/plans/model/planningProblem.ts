@@ -1,0 +1,54 @@
+import { z } from "zod";
+import { ApiError, type FieldError } from "@/shared/api";
+
+export type PlanningProblem =
+  | { kind: "unauthenticated" }
+  | { kind: "accessDenied" }
+  | { kind: "groupNotFound" }
+  | { kind: "sessionNotFound" }
+  | { kind: "groupBudgetRequired" }
+  | { kind: "openSessionLimit" }
+  | {
+      kind: "sessionClosed";
+      state: "saved" | "cancelled";
+      scheduleId: string | null;
+    }
+  | { kind: "invalidInput"; errors: FieldError[] }
+  | { kind: "unavailable" }
+  | { kind: "error" };
+
+const closedSession = z.object({
+  state: z.enum(["saved", "cancelled"]),
+  scheduleId: z.string().nullable(),
+});
+
+const problemType = (name: string) => `urn:tripmind:problem:${name}`;
+
+/**
+ * Decodes a failed planning request into the outcome a screen recovers from.
+ * Only the documented problems are recognized; anything else, including a
+ * network failure or an unexpected body, is a service error.
+ */
+export function describePlanningProblem(error: unknown): PlanningProblem {
+  if (!(error instanceof ApiError)) return { kind: "error" };
+  const { status, problem } = error;
+  if (status === 401) return { kind: "unauthenticated" };
+  const is = (name: string, expected: number) =>
+    status === expected && problem.type === problemType(name);
+  if (is("access-denied", 403)) return { kind: "accessDenied" };
+  if (is("group-not-found", 404)) return { kind: "groupNotFound" };
+  if (is("planning-session-not-found", 404)) return { kind: "sessionNotFound" };
+  if (is("group-budget-required", 409)) return { kind: "groupBudgetRequired" };
+  if (is("open-session-limit", 409)) return { kind: "openSessionLimit" };
+  if (is("planning-session-closed", 409)) {
+    const closed = closedSession.safeParse(problem);
+    return closed.success
+      ? { kind: "sessionClosed", ...closed.data }
+      : { kind: "error" };
+  }
+  if (is("invalid-input", 422)) {
+    return { kind: "invalidInput", errors: problem.errors ?? [] };
+  }
+  if (is("places-unavailable", 503)) return { kind: "unavailable" };
+  return { kind: "error" };
+}
