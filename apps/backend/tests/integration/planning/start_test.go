@@ -112,7 +112,7 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 		Schedules: planning.Saves{
 			Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: s.pool},
 			Store:    postgres.PlanningSchedules{Pool: s.pool, Hook: cfg.hook},
-			Releases: places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}},
+			Releases: places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}}, Choices: choices,
 		},
 	})
 	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast}

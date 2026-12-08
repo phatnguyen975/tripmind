@@ -402,6 +402,45 @@ func (q *Queries) LockPublicationShared(ctx context.Context, scope int32) error 
 	return err
 }
 
+const lockSaveAccounts = `-- name: LockSaveAccounts :many
+SELECT id, COALESCE(role = 'member' AND status = 'active', false)::boolean AS eligible
+FROM accounts
+WHERE id = ANY($1::uuid[])
+ORDER BY id
+FOR SHARE
+`
+
+type LockSaveAccountsRow struct {
+	ID       pgtype.UUID
+	Eligible bool
+}
+
+// Locks the account rows of a Save's creator and participants against a
+// concurrent suspension until the transaction ends, in ascending ID order so
+// that two Saves with overlapping participants cannot deadlock. A participant
+// who is not an active member is returned and not filtered out: the rules turn
+// that into a violation, and only the creator's row decides access. A missing
+// account returns no row.
+func (q *Queries) LockSaveAccounts(ctx context.Context, accountIds []pgtype.UUID) ([]LockSaveAccountsRow, error) {
+	rows, err := q.db.Query(ctx, lockSaveAccounts, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockSaveAccountsRow
+	for rows.Next() {
+		var i LockSaveAccountsRow
+		if err := rows.Scan(&i.ID, &i.Eligible); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markPlanningSessionSaved = `-- name: MarkPlanningSessionSaved :one
 UPDATE planning_sessions
 SET state = 'saved'

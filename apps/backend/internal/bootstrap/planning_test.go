@@ -120,7 +120,7 @@ func TestPlanningServicesBindTheSaveOperation(t *testing.T) {
 	if !ok {
 		t.Fatalf("schedules = %#v, want a planning.Saves", services.Schedules)
 	}
-	if saves.Sessions == nil || saves.Store == nil || saves.Releases == nil || saves.Evaluator.Groups == nil ||
+	if saves.Sessions == nil || saves.Store == nil || saves.Releases == nil || saves.Choices == nil || saves.Evaluator.Groups == nil ||
 		saves.Evaluator.Forecasts == nil || saves.Evaluator.Now == nil || saves.Evaluator.Evidence.Releases == nil {
 		t.Fatalf("saves = %+v, want the stores, release source, group inputs, forecasts and clock wired", saves)
 	}

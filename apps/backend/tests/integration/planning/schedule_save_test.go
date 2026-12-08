@@ -102,12 +102,20 @@ type reviewed struct {
 	warnings           []map[string]any
 	totalVnd           float64
 	estimateOfFirstVnd float64
+	// estimates are the participants' estimates by account.
+	estimates map[string]float64
 }
 
 // review reads the evaluation of the session as Linh would.
 func (s *startServer) review(t *testing.T, session string) reviewed {
 	t.Helper()
-	response := s.send(t, http.MethodGet, "/planning-sessions/"+session+"/evaluation", linhID)
+	return s.reviewAs(t, linhID, session)
+}
+
+// reviewAs reads the evaluation of the creator's session as that creator.
+func (s *startServer) reviewAs(t *testing.T, creator, session string) reviewed {
+	t.Helper()
+	response := s.send(t, http.MethodGet, "/planning-sessions/"+session+"/evaluation", creator)
 	if response.Code != http.StatusOK {
 		t.Fatalf("evaluation = %d %s", response.Code, response.Body.String())
 	}
@@ -119,8 +127,13 @@ func (s *startServer) review(t *testing.T, session string) reviewed {
 	for _, warning := range body["warnings"].([]any) {
 		out.warnings = append(out.warnings, warning.(map[string]any))
 	}
-	if participants := body["participants"].([]any); len(participants) > 0 {
-		out.estimateOfFirstVnd = participants[0].(map[string]any)["estimateVnd"].(float64)
+	out.estimates = map[string]float64{}
+	for i, participant := range body["participants"].([]any) {
+		row := participant.(map[string]any)
+		if i == 0 {
+			out.estimateOfFirstVnd = row["estimateVnd"].(float64)
+		}
+		out.estimates[row["participantId"].(string)] = row["estimateVnd"].(float64)
 	}
 	return out
 }

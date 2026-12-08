@@ -154,6 +154,12 @@ type AcceptedSchedule struct {
 type SaveCommand struct {
 	CreatorID string
 	SessionID string
+	// GroupID is the group of a group session, or nil. The Save locks the group
+	// and reads its limits on its own transaction.
+	GroupID *string
+	// AccountIDs are the accounts whose rows the Save locks: the creator and
+	// every selected participant, each once, in ascending order.
+	AccountIDs []string
 	// CoveredYears are the civil years the trip covers, ascending, whether or
 	// not a calendar release exists for them.
 	CoveredYears []int
@@ -170,6 +176,10 @@ type LockedSave struct {
 	// Evidence reads the release facts and calendars on the Save's own
 	// transaction, so they cannot change before it commits.
 	Evidence Evidence
+	// Group is the group's budget, members and caps as read once the group row
+	// was locked, for a group session, and nil for an individual one. The Save
+	// decides on it and on nothing read before the transaction.
+	Group *GroupInputs
 }
 
 // DecideSave runs inside the Save transaction, after its locks are held. It
@@ -252,6 +262,8 @@ type Schedule struct {
 	TotalVnd              Vnd
 	BudgetAtAcceptanceVnd int64
 	Warnings              []ScheduleWarning
+	// BudgetStatus is nil for an individual schedule.
+	BudgetStatus *BudgetStatus
 }
 
 // SaveOutcome is a Save that was accepted.
@@ -265,6 +277,8 @@ type Saves struct {
 	Sessions  SessionStore
 	Store     ScheduleStore
 	Releases  AcceptedReleaseSource
+	// Choices reads the name of a group schedule's group.
+	Choices GroupChoicesSource
 	// NewScheduleID makes the identity of a schedule. It defaults to a random
 	// version 4 UUID.
 	NewScheduleID func() string
@@ -275,9 +289,19 @@ type Saves struct {
 // belong to the order of checks of a Save.
 var (
 	errSaveRevisionStale   = errors.New("the submitted revisions are not the session's current ones")
-	errSaveViolations      = errors.New("the draft breaks a planning rule")
 	errSaveEstimateChanged = errors.New("the estimate is not the one that was reviewed")
 )
+
+// ScheduleInvalidError reports a draft that breaks planning rules when the
+// Save transaction reran them. Nothing was saved. It carries the evaluation the
+// transaction made, with every violation.
+type ScheduleInvalidError struct {
+	Evaluation    EvaluationResult
+	InputRevision int64
+	DraftRevision int64
+}
+
+func (e *ScheduleInvalidError) Error() string { return "the draft breaks a planning rule" }
 
 // errForecastNotRead reports a forecast the transaction needs and the
 // evaluation before it did not read.
@@ -332,7 +356,7 @@ func (s Saves) Save(ctx context.Context, actor Actor, request SaveRequest) (Save
 	if !Eligible(actor) {
 		return SaveOutcome{}, ErrAccessDenied
 	}
-	if s.Sessions == nil || s.Store == nil || s.Releases == nil || s.Evaluator.Now == nil {
+	if s.Sessions == nil || s.Store == nil || s.Releases == nil || s.Choices == nil || s.Evaluator.Now == nil {
 		return SaveOutcome{}, errors.New("planning save sources are not configured")
 	}
 	sessionID, ok := canonicalSessionID(request.SessionID)
@@ -358,7 +382,8 @@ func (s Saves) Save(ctx context.Context, actor Actor, request SaveRequest) (Save
 	}
 
 	command := SaveCommand{
-		CreatorID: actor.AccountID, SessionID: sessionID, SaveKey: request.IdempotencyKey, At: at,
+		CreatorID: actor.AccountID, SessionID: sessionID, GroupID: record.GroupID, AccountIDs: lockedAccounts(actor.AccountID, evaluation.Participants),
+		SaveKey: request.IdempotencyKey, At: at,
 		CoveredYears:  coveredYears(EvidenceRequest{Days: evaluation.Days, Itinerary: evaluation.Itinerary, StartPlaceID: evaluation.StartPlaceID}),
 		RequestDigest: request.RequestDigest(),
 	}
@@ -370,11 +395,21 @@ func (s Saves) Save(ctx context.Context, actor Actor, request SaveRequest) (Save
 	if err != nil {
 		return SaveOutcome{}, err
 	}
-	schedule, err := s.read(ctx, stored, request.Language)
+	schedule, err := s.read(ctx, actor, stored, request.Language)
 	if err != nil {
 		return SaveOutcome{}, err
 	}
 	return SaveOutcome{Schedule: schedule}, nil
+}
+
+// lockedAccounts are the creator and the participants, each once, ascending.
+func lockedAccounts(creator string, participants []ParticipantID) []string {
+	ids := []string{creator}
+	for _, participant := range participants {
+		ids = append(ids, string(participant))
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }
 
 func (s Saves) newScheduleID() string {
@@ -399,15 +434,25 @@ func (s Saves) accept(ctx context.Context, actor Actor, save SaveRequest, schedu
 		return AcceptedSchedule{}, err
 	}
 	evaluator := Evaluator{
-		Evidence: locked.Evidence, Groups: s.Evaluator.Groups, Forecasts: forecasts,
+		Evidence: locked.Evidence, Forecasts: forecasts,
 		Now: func() time.Time { return at },
+	}
+	if request.Mode == GroupTrip {
+		if locked.Group == nil {
+			return AcceptedSchedule{}, errors.New("the group was not locked for a group Save")
+		}
+		evaluator.Groups = lockedGroup{inputs: *locked.Group}
+	} else {
+		evaluator.Groups = lockedGroup{}
 	}
 	result, evidence, err := evaluator.evaluate(ctx, request)
 	if err != nil {
 		return AcceptedSchedule{}, err
 	}
 	if !result.Saveable {
-		return AcceptedSchedule{}, errSaveViolations
+		return AcceptedSchedule{}, &ScheduleInvalidError{
+			Evaluation: result, InputRevision: locked.Session.InputRevision, DraftRevision: locked.Session.DraftRevision,
+		}
 	}
 	if result.EstimateDigest != save.EstimateDigest {
 		return AcceptedSchedule{}, errSaveEstimateChanged
@@ -429,6 +474,7 @@ func (s Saves) accept(ctx context.Context, actor Actor, save SaveRequest, schedu
 	for _, participant := range result.Participants {
 		accepted.Participants = append(accepted.Participants, AcceptedParticipant{
 			AccountID: string(participant.ParticipantID), EstimateVnd: int64(participant.EstimateVnd),
+			CapVnd: locked.Group.capOf(participant.ParticipantID),
 		})
 	}
 	for _, date := range request.Itinerary {
@@ -446,6 +492,29 @@ func (s Saves) accept(ctx context.Context, actor Actor, save SaveRequest, schedu
 		accepted.CalendarVersions = append(accepted.CalendarVersions, calendar.Version)
 	}
 	return accepted, nil
+}
+
+// lockedGroup answers the evaluation inside the Save transaction with the group
+// inputs that were read under the group lock. An individual Save has none.
+type lockedGroup struct{ inputs GroupInputs }
+
+func (l lockedGroup) Read(context.Context, Actor, string) (GroupInputs, error) {
+	return l.inputs, nil
+}
+
+// capOf is the personal cap of an eligible member, nil for none. Called on nil
+// group inputs, it is nil.
+func (g *GroupInputs) capOf(id ParticipantID) *int64 {
+	if g == nil {
+		return nil
+	}
+	for _, member := range g.Members {
+		if member.AccountID == string(id) && member.Eligible && member.PersonalCapVnd != nil {
+			capVnd := *member.PersonalCapVnd
+			return &capVnd
+		}
+	}
+	return nil
 }
 
 // acceptedOptions lists the options a stop's participants selected, by
@@ -494,19 +563,20 @@ func weatherEvidence(forecasts []ForecastEvidence) WeatherEvidence {
 }
 
 // read builds the schedule from the rows the Save stored.
-func (s Saves) read(ctx context.Context, scheduleID string, language Language) (Schedule, error) {
+func (s Saves) read(ctx context.Context, actor Actor, scheduleID string, language Language) (Schedule, error) {
 	stored, err := s.Store.ReadSchedule(ctx, scheduleID)
 	if err != nil {
 		return Schedule{}, err
 	}
-	return s.project(ctx, stored, language)
+	return s.project(ctx, actor, stored, language)
 }
 
 // project describes a stored schedule as it is read. Names and prices come
 // from the release the schedule was accepted with, whichever release is active
-// now, and warning messages are made in the viewer's language. It never reads a
-// cap.
-func (s Saves) project(ctx context.Context, stored StoredSchedule, language Language) (Schedule, error) {
+// now, and warning messages are made in the viewer's language. A group
+// schedule also carries the group and its current budget status, which the
+// viewer's own view of the group supplies. It never returns a cap.
+func (s Saves) project(ctx context.Context, actor Actor, stored StoredSchedule, language Language) (Schedule, error) {
 	read, err := s.Releases.ReadRelease(ctx, stored.ReleaseID, scheduleReferences(stored))
 	if err != nil {
 		return Schedule{}, fmt.Errorf("read the release of schedule %s: %w", stored.ID, err)
@@ -566,6 +636,19 @@ func (s Saves) project(ctx context.Context, stored StoredSchedule, language Lang
 		}
 		day := &schedule.Itinerary[len(schedule.Itinerary)-1]
 		day.Stops = append(day.Stops, view)
+	}
+
+	if stored.GroupID != nil {
+		group, err := s.Choices.Read(ctx, actor, *stored.GroupID)
+		if err != nil {
+			return Schedule{}, fmt.Errorf("read the group of schedule %s: %w", stored.ID, err)
+		}
+		current, err := s.Evaluator.Groups.Read(ctx, actor, *stored.GroupID)
+		if err != nil {
+			return Schedule{}, fmt.Errorf("read the limits of the group of schedule %s: %w", stored.ID, err)
+		}
+		status := CurrentBudgetStatus(schedule.Participants, current, stored.BudgetVnd)
+		schedule.Scope, schedule.Group, schedule.BudgetStatus = GroupTrip, &StartedGroup{ID: group.GroupID, Name: group.Name}, &status
 	}
 
 	names := MessageNames{Places: evidence.PlaceNames, Options: evidence.OptionNames, StopPlaces: stopPlaces, OptionPlaces: map[OptionID]PlaceID{}}

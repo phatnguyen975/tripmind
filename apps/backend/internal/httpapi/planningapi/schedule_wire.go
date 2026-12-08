@@ -24,7 +24,16 @@ type scheduleResponse struct {
 	BudgetAtAcceptanceVnd int64                         `json:"budgetAtAcceptanceVnd"`
 	Warnings              []warningResponse             `json:"warnings"`
 	// BudgetStatus is null for an individual schedule.
-	BudgetStatus any `json:"budgetStatus"`
+	BudgetStatus *budgetStatusResponse `json:"budgetStatus"`
+}
+
+// budgetStatusResponse is the contract's budget status. It names who is over
+// the applicable cap and has no field for a cap, its value or its holder.
+type budgetStatusResponse struct {
+	State                 string   `json:"state"`
+	CurrentGroupBudgetVnd int64    `json:"currentGroupBudgetVnd"`
+	ExceededLimits        []string `json:"exceededLimits"`
+	ParticipantsOverCap   []string `json:"participantsOverCap"`
 }
 
 type scheduleParticipantResponse struct {
@@ -48,6 +57,19 @@ func scheduleBody(schedule planning.Schedule) scheduleResponse {
 	}
 	if schedule.Group != nil {
 		response.Group = &groupRefResponse{GroupID: schedule.Group.ID, Name: schedule.Group.Name}
+	}
+	if status := schedule.BudgetStatus; status != nil {
+		body := &budgetStatusResponse{
+			State: string(status.State), CurrentGroupBudgetVnd: status.CurrentGroupBudgetVnd,
+			ExceededLimits: make([]string, len(status.ExceededLimits)), ParticipantsOverCap: make([]string, len(status.ParticipantsOverCap)),
+		}
+		for i, limit := range status.ExceededLimits {
+			body.ExceededLimits[i] = string(limit)
+		}
+		for i, participant := range status.ParticipantsOverCap {
+			body.ParticipantsOverCap[i] = string(participant)
+		}
+		response.BudgetStatus = body
 	}
 	for i, day := range schedule.Days {
 		response.Days[i] = dayResponse{Date: day.Date.String(), OpensAtMinute: day.OpensAtMinute, ClosesAtMinute: day.ClosesAtMinute}

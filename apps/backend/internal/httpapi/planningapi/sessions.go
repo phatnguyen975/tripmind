@@ -262,6 +262,7 @@ func writeSessionError(c *gin.Context, err error) bool {
 	var closed *planning.SessionClosedError
 	var stale *planning.StaleRevisionError
 	var invalid *planning.InvalidInputError
+	var scheduleInvalid *planning.ScheduleInvalidError
 	switch {
 	case err == nil:
 		return false
@@ -273,6 +274,12 @@ func writeSessionError(c *gin.Context, err error) bool {
 		httpapi.WriteInvalidInput(c, issues)
 	case errors.As(err, &stale):
 		httpapi.WriteProblem(c, http.StatusConflict, staleBody(stale))
+	case errors.As(err, &scheduleInvalid):
+		evaluation := evaluationBody(scheduleInvalid.Evaluation, scheduleInvalid.InputRevision, scheduleInvalid.DraftRevision)
+		httpapi.WriteProblem(c, http.StatusUnprocessableEntity, gin.H{
+			"type": "urn:tripmind:problem:schedule-invalid", "title": "This plan cannot be saved yet",
+			"detail": "Fix the listed problems and save again.", "violations": evaluation.Violations, "evaluation": evaluation,
+		})
 	case errors.Is(err, planning.ErrSessionNotFound):
 		httpapi.WriteProblemKind(c, http.StatusNotFound, "planning-session-not-found", "Planning session not found", "This planning session does not exist or is not yours.")
 	case errors.As(err, &closed):

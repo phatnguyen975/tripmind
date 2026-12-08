@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/planningsql"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
@@ -53,10 +55,13 @@ func (s PlanningSchedules) reach(ctx context.Context, point SavePoint) error {
 
 // SaveSchedule runs one Save in a single transaction. It takes the shared
 // publication locks for the checked data and for every civil year the trip
-// covers, in ascending order, then the creator's account row FOR SHARE, which
-// also rechecks that the creator is still an active member, and then the
-// session row FOR UPDATE. With those held it reads the session and hands it,
-// with the release facts and calendars read on this transaction, to decide.
+// covers, in ascending order. It then takes the account rows of the creator and
+// every participant FOR SHARE, ordered by ID, which also rechecks that the
+// creator is still an active member, and, for a group trip, the group row FOR
+// UPDATE through the Travel Groups locked read, and last the session row FOR
+// UPDATE. With those held it reads the session and hands it, with the release
+// facts and calendars and the group's limits read on this transaction, to
+// decide.
 // What decide returns is inserted: the schedule and its first revision, the
 // participants, the stops, the options, the calendar uses and the replay
 // mapping. The session moves to saved and the save_accepted event is recorded
@@ -70,6 +75,12 @@ func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.Sa
 	if err != nil {
 		return "", planning.ErrSessionNotFound
 	}
+	accounts := make([]pgtype.UUID, len(command.AccountIDs))
+	for i, id := range command.AccountIDs {
+		if accounts[i], err = parseUUID(id); err != nil {
+			return "", fmt.Errorf("account identifier: %w", err)
+		}
+	}
 	var scheduleID string
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
@@ -82,10 +93,22 @@ func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.Sa
 				return err
 			}
 		}
-		if _, err := queries.LockEligibleCreator(ctx, creator); errors.Is(err, pgx.ErrNoRows) {
-			return planning.ErrAccessDenied
-		} else if err != nil {
+		locked, err := queries.LockSaveAccounts(ctx, accounts)
+		if err != nil {
 			return err
+		}
+		if !slices.ContainsFunc(locked, func(row planningsql.LockSaveAccountsRow) bool { return row.ID == creator && row.Eligible }) {
+			return planning.ErrAccessDenied
+		}
+		var group *planning.GroupInputs
+		if command.GroupID != nil {
+			inputs, err := LockedGroupPlanningInputs(ctx, tx, *command.GroupID, command.CreatorID)
+			if errors.Is(err, groups.ErrGroupNotFound) {
+				return planning.ErrGroupNotFound
+			} else if err != nil {
+				return err
+			}
+			group = planningGroupInputs(inputs)
 		}
 		if _, err := queries.LockPlanningSession(ctx, planningsql.LockPlanningSessionParams{SessionID: session, CreatorID: creator}); errors.Is(err, pgx.ErrNoRows) {
 			return planning.ErrSessionNotFound
@@ -105,6 +128,7 @@ func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.Sa
 				Releases:  places.PlanningFacts{Store: PlaceCatalog{tx: tx}},
 				Calendars: PlanningCalendars{tx: tx},
 			},
+			Group: group,
 		})
 		if err != nil {
 			return err
@@ -117,12 +141,24 @@ func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.Sa
 	})
 	if err != nil {
 		switch {
-		case errors.Is(err, planning.ErrAccessDenied), errors.Is(err, planning.ErrSessionNotFound):
+		case errors.Is(err, planning.ErrAccessDenied), errors.Is(err, planning.ErrSessionNotFound), errors.Is(err, planning.ErrGroupNotFound):
 			return "", err
 		}
 		return "", fmt.Errorf("save schedule: %w", err)
 	}
 	return scheduleID, nil
+}
+
+// planningGroupInputs maps the locked Travel Groups read to the group inputs of
+// Itinerary Planning.
+func planningGroupInputs(inputs groups.PlanningInputs) *planning.GroupInputs {
+	out := &planning.GroupInputs{GroupBudgetVnd: inputs.GroupBudgetVnd, Members: make([]planning.GroupMember, len(inputs.Members))}
+	for i, member := range inputs.Members {
+		out.Members[i] = planning.GroupMember{
+			AccountID: member.AccountID, DisplayName: member.DisplayName, Eligible: member.Eligible, PersonalCapVnd: member.PersonalCapVnd,
+		}
+	}
+	return out
 }
 
 // find reads the creator's session on the queries' connection.
