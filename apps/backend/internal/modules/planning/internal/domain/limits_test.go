@@ -13,16 +13,16 @@ import (
 
 // tripWith builds a one-stop draft in which every participant's estimate is
 // exactly the amount given, through a covering option priced at that amount.
-func tripWith(estimates map[string]int64, order []string, limits domain.SpendingLimits) domain.SpendingInput {
+func tripWith(estimates map[domain.ParticipantID]domain.Vnd, order []domain.ParticipantID, limits domain.SpendingLimits) domain.SpendingInput {
 	facts := domain.PriceFacts{
-		Places:  map[string]domain.PlaceFacts{"pq": {}},
-		Options: map[string]domain.OptionFacts{},
+		Places:  map[domain.PlaceID]domain.PlaceFacts{"pq": {}},
+		Options: map[domain.OptionID]domain.OptionFacts{},
 	}
-	selections := map[string][]string{}
+	selections := map[domain.ParticipantID][]domain.OptionID{}
 	for id, amount := range estimates {
-		opt := "pq-" + id
+		opt := domain.OptionID("pq-" + string(id))
 		facts.Options[opt] = domain.OptionFacts{PlaceID: "pq", PriceVnd: amount, Effect: domain.VisitEffectCoversVisit}
-		selections[id] = []string{opt}
+		selections[id] = []domain.OptionID{opt}
 	}
 	return domain.SpendingInput{
 		Participants: order,
@@ -36,12 +36,12 @@ func members(entries ...domain.MemberLimit) *domain.GroupLimits {
 	return &domain.GroupLimits{Members: entries}
 }
 
-func member(id string, eligible bool, cap *int64) domain.MemberLimit {
+func member(id domain.ParticipantID, eligible bool, cap *domain.Vnd) domain.MemberLimit {
 	return domain.MemberLimit{ParticipantID: id, Eligible: eligible, CapVnd: cap}
 }
 
-func flagged(res domain.SpendingResult) []string {
-	var out []string
+func flagged(res domain.SpendingResult) []domain.ParticipantID {
+	var out []domain.ParticipantID
 	for _, p := range res.Participants {
 		if p.ExceedsCap {
 			out = append(out, p.ParticipantID)
@@ -55,12 +55,12 @@ func flagged(res domain.SpendingResult) []string {
 func TestCheckLimitsIndividualBudget(t *testing.T) {
 	limits := domain.SpendingLimits{IndividualBudgetVnd: ptr(100000)}
 
-	at := domain.CalculateSpending(tripWith(map[string]int64{"linh": 100000}, []string{"linh"}, limits))
+	at := domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 100000}, []domain.ParticipantID{"linh"}, limits))
 	if len(at.Violations) != 0 || len(flagged(at)) != 0 {
 		t.Fatalf("estimate at the budget: violations %+v, flagged %v, want none", at.Violations, flagged(at))
 	}
 
-	over := domain.CalculateSpending(tripWith(map[string]int64{"linh": 100001}, []string{"linh"}, limits))
+	over := domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 100001}, []domain.ParticipantID{"linh"}, limits))
 	want := []domain.Violation{{Code: domain.ViolationIndividualBudgetExceeded, ParticipantID: "linh"}}
 	if !reflect.DeepEqual(over.Violations, want) {
 		t.Fatalf("violations = %+v, want %+v", over.Violations, want)
@@ -72,18 +72,18 @@ func TestCheckLimitsIndividualBudget(t *testing.T) {
 
 // T01.3-AC-02: the group budget is inclusive and applies to the total.
 func TestCheckLimitsGroupBudget(t *testing.T) {
-	order := []string{"linh", "minh", "an"}
+	order := []domain.ParticipantID{"linh", "minh", "an"}
 	limits := domain.SpendingLimits{Group: &domain.GroupLimits{
 		BudgetVnd: ptr(3000000),
 		Members:   members(member("linh", true, nil), member("minh", true, nil), member("an", true, nil)).Members,
 	}}
 
-	at := domain.CalculateSpending(tripWith(map[string]int64{"linh": 1000000, "minh": 1000000, "an": 1000000}, order, limits))
+	at := domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 1000000, "minh": 1000000, "an": 1000000}, order, limits))
 	if len(at.Violations) != 0 {
 		t.Fatalf("total at the budget: violations %+v, want none", at.Violations)
 	}
 
-	over := domain.CalculateSpending(tripWith(map[string]int64{"linh": 1000001, "minh": 1000000, "an": 1000000}, order, limits))
+	over := domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 1000001, "minh": 1000000, "an": 1000000}, order, limits))
 	want := []domain.Violation{{Code: domain.ViolationGroupBudgetExceeded}}
 	if !reflect.DeepEqual(over.Violations, want) {
 		t.Fatalf("violations = %+v, want %+v", over.Violations, want)
@@ -95,30 +95,30 @@ func TestCheckLimitsGroupBudget(t *testing.T) {
 
 // T01.3-AC-03: the lowest cap of the eligible participants applies to everyone.
 func TestCheckLimitsApplicableCapIsLowestEligibleCap(t *testing.T) {
-	order := []string{"linh", "minh"}
+	order := []domain.ParticipantID{"linh", "minh"}
 	limits := domain.SpendingLimits{Group: &domain.GroupLimits{
 		Members: []domain.MemberLimit{member("linh", true, nil), member("minh", true, ptr(800000))},
 	}}
 
-	res := domain.CalculateSpending(tripWith(map[string]int64{"linh": 850000, "minh": 100000}, order, limits))
+	res := domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 850000, "minh": 100000}, order, limits))
 	want := []domain.Violation{{Code: domain.ViolationParticipantCapExceeded, ParticipantID: "linh"}}
 	if !reflect.DeepEqual(res.Violations, want) {
 		t.Fatalf("violations = %+v, want %+v", res.Violations, want)
 	}
-	if got := flagged(res); !reflect.DeepEqual(got, []string{"linh"}) {
+	if got := flagged(res); !reflect.DeepEqual(got, []domain.ParticipantID{"linh"}) {
 		t.Fatalf("flagged = %v, want only linh", got)
 	}
 
-	order = []string{"linh", "minh", "an"}
+	order = []domain.ParticipantID{"linh", "minh", "an"}
 	lower := domain.SpendingLimits{Group: &domain.GroupLimits{
 		Members: []domain.MemberLimit{member("linh", true, nil), member("minh", true, ptr(800000)), member("an", true, ptr(600000))},
 	}}
-	within := domain.CalculateSpending(tripWith(map[string]int64{"linh": 600000, "minh": 500000, "an": 600000}, order, lower))
+	within := domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 600000, "minh": 500000, "an": 600000}, order, lower))
 	if len(within.Violations) != 0 || len(flagged(within)) != 0 {
 		t.Fatalf("estimates at the lowest cap: violations %+v, flagged %v, want none", within.Violations, flagged(within))
 	}
-	above := domain.CalculateSpending(tripWith(map[string]int64{"linh": 600001, "minh": 500000, "an": 600000}, order, lower))
-	if got := flagged(above); !reflect.DeepEqual(got, []string{"linh"}) {
+	above := domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 600001, "minh": 500000, "an": 600000}, order, lower))
+	if got := flagged(above); !reflect.DeepEqual(got, []domain.ParticipantID{"linh"}) {
 		t.Fatalf("flagged = %v, want only linh above the lowest cap", got)
 	}
 }
@@ -131,7 +131,7 @@ func TestCheckLimitsIgnoresCapsOutsideTripAndIneligible(t *testing.T) {
 			member("linh", true, nil), member("minh", true, ptr(900000)), member("an", true, ptr(300000)),
 		},
 	}}
-	res := domain.CalculateSpending(tripWith(map[string]int64{"linh": 850000, "minh": 850000}, []string{"linh", "minh"}, outside))
+	res := domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 850000, "minh": 850000}, []domain.ParticipantID{"linh", "minh"}, outside))
 	if len(res.Violations) != 0 || len(flagged(res)) != 0 {
 		t.Fatalf("cap of a member outside the trip: violations %+v, flagged %v, want none", res.Violations, flagged(res))
 	}
@@ -141,7 +141,7 @@ func TestCheckLimitsIgnoresCapsOutsideTripAndIneligible(t *testing.T) {
 			member("linh", true, nil), member("minh", true, ptr(900000)), member("an", false, ptr(300000)),
 		},
 	}}
-	res = domain.CalculateSpending(tripWith(map[string]int64{"linh": 850000, "minh": 850000, "an": 100000}, []string{"linh", "minh", "an"}, ineligible))
+	res = domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 850000, "minh": 850000, "an": 100000}, []domain.ParticipantID{"linh", "minh", "an"}, ineligible))
 	if len(res.Violations) != 0 || len(flagged(res)) != 0 {
 		t.Fatalf("cap of an ineligible participant: violations %+v, flagged %v, want none", res.Violations, flagged(res))
 	}
@@ -153,13 +153,13 @@ func TestCheckLimitsNeverAttributesCap(t *testing.T) {
 	limits := domain.SpendingLimits{Group: &domain.GroupLimits{
 		Members: []domain.MemberLimit{member("linh", true, nil), member("minh", true, ptr(800000))},
 	}}
-	res := domain.CalculateSpending(tripWith(map[string]int64{"linh": 850000, "minh": 700000}, []string{"linh", "minh"}, limits))
+	res := domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 850000, "minh": 700000}, []domain.ParticipantID{"linh", "minh"}, limits))
 
 	want := []domain.Violation{{Code: domain.ViolationParticipantCapExceeded, ParticipantID: "linh"}}
 	if !reflect.DeepEqual(res.Violations, want) {
 		t.Fatalf("violations = %+v, want %+v", res.Violations, want)
 	}
-	if got := flagged(res); !reflect.DeepEqual(got, []string{"linh"}) {
+	if got := flagged(res); !reflect.DeepEqual(got, []domain.ParticipantID{"linh"}) {
 		t.Fatalf("flagged = %v, want only linh", got)
 	}
 
@@ -226,7 +226,7 @@ func TestCheckLimitsNeverAttributesCap(t *testing.T) {
 // T01.3-AC-06: limits use the estimate of known costs even when it is incomplete.
 func TestCheckLimitsUseKnownCostsOfIncompleteEstimate(t *testing.T) {
 	in := domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
 			{ID: "s1", PlaceID: "p001"},
 			{ID: "s2", PlaceID: "p023"},
@@ -244,10 +244,10 @@ func TestCheckLimitsUseKnownCostsOfIncompleteEstimate(t *testing.T) {
 	}
 
 	group := domain.SpendingInput{
-		Participants: []string{"linh", "minh"},
+		Participants: []domain.ParticipantID{"linh", "minh"},
 		Stops: []domain.Stop{
 			{ID: "s1", PlaceID: "p001"},
-			{ID: "s2", PlaceID: "p023", Selections: map[string][]string{"minh": {"p023-k1"}}},
+			{ID: "s2", PlaceID: "p023", Selections: map[domain.ParticipantID][]domain.OptionID{"minh": {"p023-k1"}}},
 		},
 		Facts: specFacts(),
 		Limits: domain.SpendingLimits{Group: &domain.GroupLimits{
@@ -255,7 +255,7 @@ func TestCheckLimitsUseKnownCostsOfIncompleteEstimate(t *testing.T) {
 		}},
 	}
 	got := domain.CalculateSpending(group)
-	if flags := flagged(got); !reflect.DeepEqual(flags, []string{"linh", "minh"}) {
+	if flags := flagged(got); !reflect.DeepEqual(flags, []domain.ParticipantID{"linh", "minh"}) {
 		t.Fatalf("flagged = %v, want linh (known 60000, incomplete) and minh (310000)", flags)
 	}
 }

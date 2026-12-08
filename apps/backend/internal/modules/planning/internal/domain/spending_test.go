@@ -8,18 +8,18 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning/internal/domain"
 )
 
-func ptr(v int64) *int64 { return &v }
+func ptr(v domain.Vnd) *domain.Vnd { return &v }
 
 // specFacts are the controlled price facts of the FEAT-004 specification.
 func specFacts() domain.PriceFacts {
 	return domain.PriceFacts{
-		Places: map[string]domain.PlaceFacts{
+		Places: map[domain.PlaceID]domain.PlaceFacts{
 			"p001": {DefaultVisitChargeVnd: ptr(60000)},
 			"p002": {DefaultVisitChargeVnd: ptr(60000)},
 			"p015": {DefaultVisitChargeVnd: ptr(0)},
 			"p023": {},
 		},
-		Options: map[string]domain.OptionFacts{
+		Options: map[domain.OptionID]domain.OptionFacts{
 			"p002-m1": {PlaceID: "p002", PriceVnd: 60000, Effect: domain.VisitEffectCoversVisit},
 			"p002-m2": {PlaceID: "p002", PriceVnd: 30000, Effect: domain.VisitEffectCoversVisit},
 			"p015-m2": {PlaceID: "p015", PriceVnd: 5000, Effect: domain.VisitEffectAddOn},
@@ -30,7 +30,7 @@ func specFacts() domain.PriceFacts {
 	}
 }
 
-func costOf(t *testing.T, res domain.SpendingResult, stop int, participant string) domain.ParticipantCost {
+func costOf(t *testing.T, res domain.SpendingResult, stop int, participant domain.ParticipantID) domain.ParticipantCost {
 	t.Helper()
 	if stop >= len(res.Stops) {
 		t.Fatalf("result has %d stops, want a stop at index %d", len(res.Stops), stop)
@@ -44,7 +44,7 @@ func costOf(t *testing.T, res domain.SpendingResult, stop int, participant strin
 	return domain.ParticipantCost{}
 }
 
-func wantAmount(t *testing.T, what string, got *int64, want int64) {
+func wantAmount(t *testing.T, what string, got *domain.Vnd, want domain.Vnd) {
 	t.Helper()
 	if got == nil {
 		t.Fatalf("%s is nil, want %d", what, want)
@@ -54,7 +54,7 @@ func wantAmount(t *testing.T, what string, got *int64, want int64) {
 	}
 }
 
-func estimateOf(t *testing.T, res domain.SpendingResult, participant string) int64 {
+func estimateOf(t *testing.T, res domain.SpendingResult, participant domain.ParticipantID) domain.Vnd {
 	t.Helper()
 	for _, p := range res.Participants {
 		if p.ParticipantID == participant {
@@ -68,9 +68,9 @@ func estimateOf(t *testing.T, res domain.SpendingResult, participant string) int
 // T01.1-AC-01: the default visit charge is counted once and add-ons are added.
 func TestCalculateSpendingDefaultChargeOnceAndAddOn(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p001", Selections: map[string][]string{"linh": {"p001-d1"}}},
+			{ID: "s1", PlaceID: "p001", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p001-d1"}}},
 		},
 		Facts: specFacts(),
 	})
@@ -86,9 +86,9 @@ func TestCalculateSpendingDefaultChargeOnceAndAddOn(t *testing.T) {
 // T01.1-AC-01: a verified free default of 0 is a known charge, not a missing one.
 func TestCalculateSpendingVerifiedFreeDefaultIsKnown(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p015", Selections: map[string][]string{"linh": {"p015-m2"}}},
+			{ID: "s1", PlaceID: "p015", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p015-m2"}}},
 			{ID: "s2", PlaceID: "p015"},
 		},
 		Facts: specFacts(),
@@ -110,9 +110,9 @@ func TestCalculateSpendingVerifiedFreeDefaultIsKnown(t *testing.T) {
 // for the participant who selected it, and only for that participant.
 func TestCalculateSpendingCoveringOptionReplacesDefaultPerParticipant(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh", "minh"},
+		Participants: []domain.ParticipantID{"linh", "minh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p002", Selections: map[string][]string{"minh": {"p002-m2"}}},
+			{ID: "s1", PlaceID: "p002", Selections: map[domain.ParticipantID][]domain.OptionID{"minh": {"p002-m2"}}},
 		},
 		Facts: specFacts(),
 	})
@@ -133,9 +133,9 @@ func TestCalculateSpendingCoveringOptionReplacesDefaultPerParticipant(t *testing
 // option that covers the visit.
 func TestCalculateSpendingCoveringOptionEstablishesChargeWithoutDefault(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p023", Selections: map[string][]string{"linh": {"p023-k1"}}},
+			{ID: "s1", PlaceID: "p023", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p023-k1"}}},
 		},
 		Facts: specFacts(),
 	})
@@ -152,10 +152,10 @@ func TestCalculateSpendingCoveringOptionEstablishesChargeWithoutDefault(t *testi
 // total equals the participant estimates.
 func TestCalculateSpendingIndividualEstimateAndTripTotal(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p001", Selections: map[string][]string{"linh": {"p001-d1"}}},
-			{ID: "s2", PlaceID: "p015", Selections: map[string][]string{"linh": {"p015-m2"}}},
+			{ID: "s1", PlaceID: "p001", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p001-d1"}}},
+			{ID: "s2", PlaceID: "p015", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p015-m2"}}},
 		},
 		Facts: specFacts(),
 	})
@@ -172,9 +172,9 @@ func TestCalculateSpendingIndividualEstimateAndTripTotal(t *testing.T) {
 // and trip totals sum every participant.
 func TestCalculateSpendingGroupTotals(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh", "minh"},
+		Participants: []domain.ParticipantID{"linh", "minh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p002", Selections: map[string][]string{"minh": {"p002-m2"}}},
+			{ID: "s1", PlaceID: "p002", Selections: map[domain.ParticipantID][]domain.OptionID{"minh": {"p002-m2"}}},
 		},
 		Facts: specFacts(),
 	})
@@ -200,9 +200,9 @@ func TestCalculateSpendingAddOnDoesNotEstablishVisitCharge(t *testing.T) {
 	facts.Options["p023-x1"] = domain.OptionFacts{PlaceID: "p023", PriceVnd: 10000, Effect: domain.VisitEffectAddOn}
 
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p023", Selections: map[string][]string{"linh": {"p023-x1"}}},
+			{ID: "s1", PlaceID: "p023", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p023-x1"}}},
 		},
 		Facts: facts,
 	})
@@ -220,9 +220,9 @@ func TestCalculateSpendingAddOnDoesNotEstablishVisitCharge(t *testing.T) {
 // facts alone decide it, so a reviewed estimate cannot set it.
 func TestCalculateSpendingDependsOnlyOnDraftAndFacts(t *testing.T) {
 	in := domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p001", Selections: map[string][]string{"linh": {"p001-d1"}}},
+			{ID: "s1", PlaceID: "p001", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p001-d1"}}},
 		},
 		Facts: specFacts(),
 	}
@@ -274,7 +274,7 @@ func violationsOf(res domain.SpendingResult, code domain.ViolationCode) []domain
 	return out
 }
 
-func participantOf(t *testing.T, res domain.SpendingResult, participant string) domain.ParticipantSpending {
+func participantOf(t *testing.T, res domain.SpendingResult, participant domain.ParticipantID) domain.ParticipantSpending {
 	t.Helper()
 	for _, p := range res.Participants {
 		if p.ParticipantID == participant {
@@ -288,7 +288,7 @@ func participantOf(t *testing.T, res domain.SpendingResult, participant string) 
 // T01.2-AC-01: no default charge and no covering option leaves the cost null.
 func TestCalculateSpendingReportsMissingVisitCharge(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops:        []domain.Stop{{ID: "s1", PlaceID: "p023"}},
 		Facts:        specFacts(),
 	})
@@ -309,9 +309,9 @@ func TestCalculateSpendingReportsMissingVisitCharge(t *testing.T) {
 // T01.2-AC-02: an unresolved option is reported with its ID and not counted.
 func TestCalculateSpendingReportsUnresolvedOption(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p023", Selections: map[string][]string{"linh": {"p023-k1", "p023-k2"}}},
+			{ID: "s1", PlaceID: "p023", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p023-k1", "p023-k2"}}},
 		},
 		Facts: specFacts(),
 	})
@@ -332,9 +332,9 @@ func TestCalculateSpendingReportsUnresolvedOption(t *testing.T) {
 // T01.2-AC-02: more than one covering option is reported for the participant.
 func TestCalculateSpendingReportsMultipleVisitOptions(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p002", Selections: map[string][]string{"linh": {"p002-m1", "p002-m2"}}},
+			{ID: "s1", PlaceID: "p002", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p002-m1", "p002-m2"}}},
 		},
 		Facts: specFacts(),
 	})
@@ -353,10 +353,10 @@ func TestCalculateSpendingReportsMultipleVisitOptions(t *testing.T) {
 // participant is incomplete.
 func TestCalculateSpendingTotalsKnownCostsAroundUnresolvedOnes(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh", "minh"},
+		Participants: []domain.ParticipantID{"linh", "minh"},
 		Stops: []domain.Stop{
 			{ID: "s1", PlaceID: "p001"},
-			{ID: "s2", PlaceID: "p023", Selections: map[string][]string{"minh": {"p023-k1"}}},
+			{ID: "s2", PlaceID: "p023", Selections: map[domain.ParticipantID][]domain.OptionID{"minh": {"p023-k1"}}},
 		},
 		Facts: specFacts(),
 	})
@@ -384,9 +384,9 @@ func TestCalculateSpendingTotalsKnownCostsAroundUnresolvedOnes(t *testing.T) {
 // T01.2-AC-03: several violations at one stop keep their own participant.
 func TestCalculateSpendingKeepsStopAndParticipantPerViolation(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh", "minh"},
+		Participants: []domain.ParticipantID{"linh", "minh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p023", Selections: map[string][]string{"linh": {"p023-k2"}}},
+			{ID: "s1", PlaceID: "p023", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p023-k2"}}},
 		},
 		Facts: specFacts(),
 	})
@@ -406,9 +406,9 @@ func TestCalculateSpendingKeepsAddOnsOfUnresolvedParticipant(t *testing.T) {
 	facts := specFacts()
 	facts.Options["p023-x1"] = domain.OptionFacts{PlaceID: "p023", PriceVnd: 10000, Effect: domain.VisitEffectAddOn}
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p023", Selections: map[string][]string{"linh": {"p023-x1"}}},
+			{ID: "s1", PlaceID: "p023", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p023-x1"}}},
 		},
 		Facts: facts,
 	})
@@ -425,9 +425,9 @@ func TestCalculateSpendingKeepsAddOnsOfUnresolvedParticipant(t *testing.T) {
 // T01.2-AC-04: a covering option alone resolves the cost.
 func TestCalculateSpendingResolvedCostHasNoViolation(t *testing.T) {
 	res := domain.CalculateSpending(domain.SpendingInput{
-		Participants: []string{"linh"},
+		Participants: []domain.ParticipantID{"linh"},
 		Stops: []domain.Stop{
-			{ID: "s1", PlaceID: "p023", Selections: map[string][]string{"linh": {"p023-k1"}}},
+			{ID: "s1", PlaceID: "p023", Selections: map[domain.ParticipantID][]domain.OptionID{"linh": {"p023-k1"}}},
 		},
 		Facts: specFacts(),
 	})
