@@ -135,7 +135,6 @@ export function AdminBusinessInvitationsPage({
         if (signal?.aborted) return;
         setItems((prev) => (append ? [...prev, ...res.items] : res.items));
         setNextCursor(res.nextCursor);
-        setHasLoaded(true);
       } catch (error) {
         if (signal?.aborted) return;
         const problem = describeBusinessInvitationProblem(error);
@@ -150,6 +149,7 @@ export function AdminBusinessInvitationsPage({
         if (!signal?.aborted) {
           setLoading(false);
           setLoadingMore(false);
+          setHasLoaded(true);
         }
       }
     },
