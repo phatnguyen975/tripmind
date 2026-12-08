@@ -56,7 +56,7 @@ func TestCheckFeasibilityClosedWeekday(t *testing.T) {
 
 // nightFacts add a place open on Friday from 10:00 until 01:00 the next day
 // and on Saturday from 10:00 until 22:00.
-func nightFacts() domain.PriceFacts {
+func nightFacts() domain.ReleaseFacts {
 	facts := feasibilityFacts()
 	facts.Places["pnight"] = domain.PlaceFacts{
 		DefaultVisitChargeVnd: ptr(0),

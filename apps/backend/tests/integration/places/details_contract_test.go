@@ -198,3 +198,22 @@ func TestCredentialsNeverChangePlaceDetails(t *testing.T) {
 	assertCredentialsIgnored(t, fixture.router, fixture.cases, fixture.secrets, targets)
 	assertCredentialsIgnored(t, productionHandler(t, store), fixture.cases, fixture.secrets, targets)
 }
+
+// TestPlaceDetailsCarryTheTypicalDurationInTheContractShape covers
+// FEAT-004-T03.1-AC-02: the responses for p001 and p015 conform to the pinned
+// place details schema and carry typicalDurationMin.
+func TestPlaceDetailsCarryTheTypicalDurationInTheContractShape(t *testing.T) {
+	denyNetwork(t)
+	contracts := contractschema.New(t)
+	store := newPlacesStore(t)
+	store.seedHcmR1()
+
+	for id, want := range map[string]float64{"p001": 120, "p015": 30} {
+		response := store.getPlace(id, "")
+		documented(t, contracts, detailsPath, "200", response)
+		got, present := detailsBody(t, response.Body.String())["typicalDurationMin"]
+		if !present || got != want {
+			t.Errorf("%s typicalDurationMin = %v (present=%t), want %v", id, got, present, want)
+		}
+	}
+}

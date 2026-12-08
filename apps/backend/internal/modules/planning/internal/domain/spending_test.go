@@ -11,8 +11,8 @@ import (
 func ptr(v domain.Vnd) *domain.Vnd { return &v }
 
 // specFacts are the controlled price facts of the FEAT-004 specification.
-func specFacts() domain.PriceFacts {
-	return domain.PriceFacts{
+func specFacts() domain.ReleaseFacts {
+	return domain.ReleaseFacts{
 		Places: map[domain.PlaceID]domain.PlaceFacts{
 			"p001": {DefaultVisitChargeVnd: ptr(60000)},
 			"p002": {DefaultVisitChargeVnd: ptr(60000)},

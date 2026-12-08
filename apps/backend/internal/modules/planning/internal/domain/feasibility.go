@@ -138,7 +138,7 @@ type FeasibilityInput struct {
 	Participants []ParticipantID
 	// Facts are the release facts, the same maps the spending calculation
 	// reads.
-	Facts PriceFacts
+	Facts ReleaseFacts
 	// HolidayCalendars are the active calendar releases. A date no calendar
 	// covers is a date without calendar coverage.
 	HolidayCalendars []HolidayCalendar
@@ -501,23 +501,15 @@ func (c stopCheck) checkRain() {
 	if !c.in.Facts.Places[c.stop.PlaceID].Outdoor {
 		return
 	}
-	horizonStart := c.in.Now.minutes()
-	horizonEnd := horizonStart + forecastHorizonMinutes
-	tripStart := c.date.dayNumber() * minutesPerDay
 	var rainDate, missingDate LocalDate
 	var rain, missing bool
-	for hour := c.stop.StartMinute / 60; hour <= (c.stop.EndMinute-1)/60; hour++ {
-		start := tripStart + hour*60
-		if start+60 <= horizonStart || start >= horizonEnd {
-			continue
-		}
-		civil := c.date.AddDays(hour * 60 / minutesPerDay)
-		percent, forecast := c.in.RainPercent[ForecastHour{PlaceID: c.stop.PlaceID, Date: civil, Hour: hour * 60 % minutesPerDay / 60}]
+	for _, hour := range ForecastHoursInHorizon(c.stop.PlaceID, c.in.Now, c.date, c.stop) {
+		percent, forecast := c.in.RainPercent[hour]
 		switch {
 		case !forecast && !missing:
-			missing, missingDate = true, civil
+			missing, missingDate = true, hour.Date
 		case forecast && percent > rainLimitPercent && !rain:
-			rain, rainDate = true, civil
+			rain, rainDate = true, hour.Date
 		}
 	}
 	if rain {
@@ -526,6 +518,28 @@ func (c stopCheck) checkRain() {
 	if missing {
 		c.warn(WarningForecastUnavailable, c.stop.ID, missingDate)
 	}
+}
+
+// ForecastHoursInHorizon lists, in order, the clock hours of the stop that
+// overlap the forecast horizon, which is the seven days after now. The date
+// is the trip date that owns the stop, and an hour that overlaps the horizon
+// counts as inside it. Both the rain rule and the retrieval of forecasts use
+// it, so the rule and the forecasts requested for it cannot disagree.
+func ForecastHoursInHorizon(place PlaceID, now LocalInstant, date LocalDate, stop Stop) []ForecastHour {
+	horizonStart := now.minutes()
+	horizonEnd := horizonStart + forecastHorizonMinutes
+	tripStart := date.dayNumber() * minutesPerDay
+	var hours []ForecastHour
+	for hour := stop.StartMinute / 60; hour <= (stop.EndMinute-1)/60; hour++ {
+		start := tripStart + hour*60
+		if start+60 <= horizonStart || start >= horizonEnd {
+			continue
+		}
+		hours = append(hours, ForecastHour{
+			PlaceID: place, Date: date.AddDays(hour * 60 / minutesPerDay), Hour: hour * 60 % minutesPerDay / 60,
+		})
+	}
+	return hours
 }
 
 // checkOrder reports a stop that starts before the previous stop in visit

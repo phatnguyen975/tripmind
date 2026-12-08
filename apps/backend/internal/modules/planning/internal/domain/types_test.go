@@ -23,7 +23,7 @@ func TestScheduleRuleFieldsUseDomainTypes(t *testing.T) {
 		idTypes[name] = nil
 	}
 	structs := []any{
-		domain.SpendingInput{}, domain.Stop{}, domain.PriceFacts{}, domain.PlaceFacts{},
+		domain.SpendingInput{}, domain.Stop{}, domain.ReleaseFacts{}, domain.PlaceFacts{},
 		domain.OptionFacts{}, domain.SpendingLimits{}, domain.GroupLimits{}, domain.MemberLimit{},
 		domain.ParticipantCost{}, domain.StopSpending{}, domain.ParticipantSpending{},
 		domain.SpendingResult{}, domain.Violation{},
@@ -52,12 +52,12 @@ func TestScheduleRuleFieldsUseDomainTypes(t *testing.T) {
 		idTypes["StopID"] = f.Type
 	}
 
-	facts := reflect.TypeOf(domain.PriceFacts{})
+	facts := reflect.TypeOf(domain.ReleaseFacts{})
 	if got := facts.Field(0).Type.Key().Name(); got != "PlaceID" {
-		t.Errorf("PriceFacts.Places is keyed by %s, want PlaceID", got)
+		t.Errorf("ReleaseFacts.Places is keyed by %s, want PlaceID", got)
 	}
 	if got := facts.Field(1).Type.Key().Name(); got != "OptionID" {
-		t.Errorf("PriceFacts.Options is keyed by %s, want OptionID", got)
+		t.Errorf("ReleaseFacts.Options is keyed by %s, want OptionID", got)
 	}
 	sel := reflect.TypeOf(domain.Stop{}).FieldByName
 	if f, ok := sel("Selections"); !ok || f.Type.Key().Name() != "ParticipantID" || elemName(f.Type.Elem()) != "OptionID" {

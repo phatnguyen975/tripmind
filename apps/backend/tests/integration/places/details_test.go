@@ -44,6 +44,7 @@ type placeFacts struct {
 	OpeningHoursNote    *string                  `json:"openingHoursNote"`
 	ListedVisitPriceVnd int64                    `json:"listedVisitPriceVnd"`
 	PriceLevel          int                      `json:"priceLevel"`
+	TypicalDurationMin  int                      `json:"typicalDurationMin"`
 	Sources             []struct {
 		URL    string   `json:"url"`
 		Covers []string `json:"covers"`
@@ -138,7 +139,8 @@ func TestDetailsReturnTheCheckedFactsOfEveryPlace(t *testing.T) {
 			got.District != place.District, got.Address != place.Address, got.Description != place.Description,
 			got.Location.Latitude != *place.Lat, got.Location.Longitude != *place.Lon, got.Location.Precision != place.Precision,
 			!reflect.DeepEqual(got.OpeningHoursNote, place.HoursNote), got.ListedVisitPriceVnd != *place.Price,
-			got.PriceLevel != int(place.Level), !reflect.DeepEqual(got.Sources, sources), got.CheckedOn != place.CheckedAt:
+			got.PriceLevel != int(place.Level), got.TypicalDurationMin <= 0, got.TypicalDurationMin != int(place.Duration),
+			!reflect.DeepEqual(got.Sources, sources), got.CheckedOn != place.CheckedAt:
 			t.Fatalf("%s differs from the release:\n got %+v\nwant %+v", place.ID, got, place)
 		}
 	}
@@ -723,5 +725,25 @@ func TestDetailsListNoOptionsAndReadOnlyTheActiveRelease(t *testing.T) {
 	store.activate(secondRelease)
 	if got, want := store.facts("p002").PricedOptions, releaseOptions(release, "p002"); !reflect.DeepEqual(got, want) || reflect.DeepEqual(got, releaseOptions(base, "p002")) {
 		t.Fatalf("p002 options once hcm-r2 is active = %+v, want the changed hcm-r2 options %+v", got, want)
+	}
+}
+
+// TestDetailsReturnTheTypicalVisitDurationOfTheActiveRelease covers
+// FEAT-004-T03.1-AC-01: the value comes from the active release's
+// typical_duration_min, for the places the planning scenarios use and for
+// every hcm-r1 place.
+func TestDetailsReturnTheTypicalVisitDurationOfTheActiveRelease(t *testing.T) {
+	store := newPlacesStore(t)
+	base := store.seedHcmR1()
+
+	for id, want := range map[string]int{"p001": 120, "p015": 30, "p017": 60} {
+		if got := store.facts(id).TypicalDurationMin; got != want {
+			t.Errorf("%s typicalDurationMin = %d, want %d", id, got, want)
+		}
+	}
+	for _, place := range base.Places {
+		if got := store.facts(url.PathEscape(place.ID)).TypicalDurationMin; got <= 0 || got != int(place.Duration) {
+			t.Errorf("%s typicalDurationMin = %d, want the release value %d", place.ID, got, place.Duration)
+		}
 	}
 }
