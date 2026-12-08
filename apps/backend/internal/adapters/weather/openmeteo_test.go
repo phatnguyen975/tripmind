@@ -256,6 +256,195 @@ func TestForecastConcurrentCallersOfOneCellMakeOneRequest(t *testing.T) {
 	}
 }
 
+// heldServer is a forecast server that keeps every request open until release
+// is called, then answers with respond. arrived receives one signal per
+// request.
+func heldServer(t *testing.T, respond http.HandlerFunc) (server *forecastServer, arrived <-chan struct{}, release func()) {
+	t.Helper()
+	signals := make(chan struct{}, 16)
+	held := make(chan struct{})
+	release = sync.OnceFunc(func() { close(held) })
+	server = newForecastServer(t, func(w http.ResponseWriter, r *http.Request) {
+		signals <- struct{}{}
+		select {
+		case <-held:
+			respond(w, r)
+		case <-r.Context().Done():
+		}
+	})
+	// Registered after the server, so it runs before Close waits for the
+	// open requests.
+	t.Cleanup(release)
+	return server, signals, release
+}
+
+// result is what one caller of Forecast received.
+type result struct {
+	forecast weather.Forecast
+	err      error
+}
+
+func call(ctx context.Context, client *weather.Client) <-chan result {
+	done := make(chan result, 1)
+	go func() {
+		forecast, err := client.Forecast(ctx, p015Lat, p015Lon)
+		done <- result{forecast, err}
+	}()
+	return done
+}
+
+// receive returns the next value, or fails the test after two seconds so that
+// a stuck client does not hang the run.
+func receive[T any](t *testing.T, values <-chan T, what string) T {
+	t.Helper()
+	select {
+	case value := <-values:
+		return value
+	case <-time.After(2 * time.Second):
+		t.Fatalf("timed out waiting for %s", what)
+		panic("unreachable")
+	}
+}
+
+// joinTime lets callers reach the client while the server still holds the
+// shared request.
+const joinTime = 100 * time.Millisecond
+
+// FEAT-004-T04.1-AC-01: callers of one cell share one slow request.
+func TestForecastCallersOfOneCellShareASlowRequest(t *testing.T) {
+	server := newForecastServer(t, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(time.Second)
+		okBody()(w, r)
+	})
+	client := newClient(t, server, newClock())
+
+	// Five coordinates that all round to the 10.8, 106.7 cell.
+	coordinates := [][2]float64{{p015Lat, p015Lon}, {10.7501, 106.6501}, {10.8, 106.7}, {10.8499, 106.7499}, {10.76, 106.74}}
+	results := make(chan result, len(coordinates))
+	for _, at := range coordinates {
+		go func() {
+			forecast, err := client.Forecast(context.Background(), at[0], at[1])
+			results <- result{forecast, err}
+		}()
+	}
+
+	first := receive(t, results, "the first caller")
+	if first.err != nil {
+		t.Fatal(first.err)
+	}
+	if first.forecast.RainPercent[weather.Hour{Date: "2026-12-12", Hour: 14}] != 70 {
+		t.Errorf("forecast = %+v, want the server's hours", first.forecast)
+	}
+	for range len(coordinates) - 1 {
+		next := receive(t, results, "another caller")
+		if next.err != nil {
+			t.Fatal(next.err)
+		}
+		if !reflect.DeepEqual(next.forecast, first.forecast) {
+			t.Errorf("forecast = %+v, want the same as the first caller's %+v", next.forecast, first.forecast)
+		}
+	}
+	if n := server.count(); n != 1 {
+		t.Errorf("requests = %d for five concurrent callers of one cell, want 1", n)
+	}
+}
+
+// FEAT-004-T04.1-AC-02: a caller waits for a shared request only until its own
+// context ends.
+func TestForecastWaiterReturnsAtItsOwnDeadline(t *testing.T) {
+	server, arrived, release := heldServer(t, okBody())
+	client := newClient(t, server, newClock())
+
+	first := call(context.Background(), client)
+	receive(t, arrived, "the shared request")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+	second := receive(t, call(ctx, client), "the second caller to return before the server answers")
+	if late := time.Since(deadline); late > 200*time.Millisecond {
+		t.Errorf("the second caller returned %v after its deadline, want within 200ms", late)
+	}
+	if !errors.Is(second.err, context.DeadlineExceeded) || !errors.Is(second.err, weather.ErrUnavailable) {
+		t.Errorf("second error = %v, want context.DeadlineExceeded and weather.ErrUnavailable", second.err)
+	}
+
+	release()
+	got := receive(t, first, "the first caller")
+	if got.err != nil {
+		t.Fatalf("the first caller failed: %v", got.err)
+	}
+	if got.forecast.RainPercent[weather.Hour{Date: "2026-12-12", Hour: 14}] != 70 {
+		t.Errorf("first forecast = %+v, want the server's hours", got.forecast)
+	}
+}
+
+// FEAT-004-T04.1-AC-03: the caller that started a shared request can leave
+// without failing the others.
+func TestForecastStarterCancellationDoesNotFailOtherWaiters(t *testing.T) {
+	server, arrived, release := heldServer(t, okBody())
+	client := newClient(t, server, newClock())
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	starter := call(ctx, client)
+	receive(t, arrived, "the shared request")
+	other := call(context.Background(), client)
+	time.Sleep(joinTime)
+
+	cancel()
+	left := receive(t, starter, "the cancelled caller")
+	if !errors.Is(left.err, context.Canceled) {
+		t.Errorf("starter error = %v, want context.Canceled", left.err)
+	}
+
+	release()
+	got := receive(t, other, "the other caller")
+	if got.err != nil {
+		t.Fatalf("the other caller failed: %v", got.err)
+	}
+	if got.forecast.RainPercent[weather.Hour{Date: "2026-12-12", Hour: 14}] != 70 {
+		t.Errorf("other forecast = %+v, want the server's hours", got.forecast)
+	}
+	if n := server.count(); n != 1 {
+		t.Errorf("requests = %d, want the other caller to receive the shared request's result", n)
+	}
+}
+
+// FEAT-004-T04.1-AC-03: a failed shared request fails every waiter and is not
+// cached.
+func TestForecastSharedFailureReachesEveryWaiterAndIsNotCached(t *testing.T) {
+	server, arrived, release := heldServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+	client := newClient(t, server, newClock())
+
+	waiters := []<-chan result{call(context.Background(), client)}
+	receive(t, arrived, "the shared request")
+	for range 4 {
+		waiters = append(waiters, call(context.Background(), client))
+	}
+	time.Sleep(joinTime)
+	release()
+
+	for _, waiter := range waiters {
+		if got := receive(t, waiter, "a waiter"); !errors.Is(got.err, weather.ErrUnavailable) {
+			t.Errorf("waiter error = %v, want weather.ErrUnavailable", got.err)
+		}
+	}
+	if n := server.count(); n != 1 {
+		t.Fatalf("requests = %d for five waiters of a failing request, want 1", n)
+	}
+
+	server.set(okBody())
+	if _, err := client.Forecast(context.Background(), p015Lat, p015Lon); err != nil {
+		t.Fatalf("the next call failed: %v", err)
+	}
+	if n := server.count(); n != 2 {
+		t.Errorf("requests = %d after a failure, want the next call to make a new request", n)
+	}
+}
+
 // FEAT-004-T03.2-AC-03: each failure is an error that is not cached.
 func TestForecastFailuresReturnAnErrorAndAreNotCached(t *testing.T) {
 	hang := make(chan struct{})
