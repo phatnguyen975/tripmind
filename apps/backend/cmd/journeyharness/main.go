@@ -181,6 +181,10 @@ func run(webOrigin, migrationsDir, logFile string) error {
 		"EMAIL_FROM":                   "TripMind <noreply@example.test>",
 		"MAILPIT_SMTP_ADDR":            smtp.Address(),
 		"R2_PUBLIC_BASE_URL":           mediaURL,
+		"R2_ENDPOINT":                  mediaURL,
+		"R2_BUCKET":                    "tripmind-journey",
+		"R2_ACCESS_KEY_ID":             "journey-key",
+		"R2_SECRET_ACCESS_KEY":         "journey-secret",
 		// Explicit invitation limits at the documented defaults, so journeys
 		// that preview more than once stay under them.
 		"GROUP_INVITATION_ATTEMPT_WINDOW_MINUTES": "15",
