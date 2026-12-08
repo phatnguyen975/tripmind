@@ -68,7 +68,8 @@ type Config struct {
 	// BaseURL is the provider's base URL, without a trailing path.
 	BaseURL string
 	// HTTP is the client used for requests. Nil selects a client with a
-	// five-second timeout.
+	// five-second timeout. A supplied client needs its own timeout, because
+	// nothing else bounds a shared request.
 	HTTP *http.Client
 	// Now supplies the retrieval time and the cache clock. Nil selects the
 	// system clock.
@@ -78,12 +79,20 @@ type Config struct {
 // cell is a 0.1° cell, in tenths of a degree.
 type cell struct{ lat, lon int }
 
-// entry is the cached forecast of one cell. Its mutex is held during a
-// request, so concurrent callers of a cell share one request.
+// entry is the state of one cell: its cached forecast and the request in
+// flight, if any. The Client's mutex guards it.
 type entry struct {
-	mu       sync.Mutex
 	forecast Forecast
 	stored   bool
+	inFlight *flight
+}
+
+// flight is one request shared by the callers of a cell. forecast and err are
+// set before done is closed.
+type flight struct {
+	done     chan struct{}
+	forecast Forecast
+	err      error
 }
 
 // Client retrieves and caches Open-Meteo forecasts. It is safe for concurrent
@@ -110,28 +119,33 @@ func NewClient(cfg Config) *Client {
 }
 
 // Forecast returns the forecast of the 0.1° cell that contains the coordinate.
-// A successful result is reused for 60 minutes from its retrieval. A failure
-// is never cached and wraps ErrUnavailable.
+// A successful result is reused for 60 minutes from its retrieval. Concurrent
+// callers of a cell share one request, and each waits for it only until its own
+// context ends. A failure is never cached and wraps ErrUnavailable.
 func (c *Client) Forecast(ctx context.Context, latitude, longitude float64) (Forecast, error) {
 	key := cell{lat: tenths(latitude), lon: tenths(longitude)}
-	e := c.entryOf(key)
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.stored && c.now().Sub(e.forecast.RetrievedAt) < cacheLifetime {
-		return cloneForecast(e.forecast), nil
-	}
-	if err := ctx.Err(); err != nil {
-		return Forecast{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
-	}
-	forecast, err := c.retrieve(ctx, key)
+	cached, shared, err := c.cachedOrShared(ctx, key)
 	if err != nil {
 		return Forecast{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	e.forecast, e.stored = forecast, true
-	return cloneForecast(forecast), nil
+	if shared == nil {
+		return cached, nil
+	}
+	select {
+	case <-ctx.Done():
+		return Forecast{}, fmt.Errorf("%w: %w", ErrUnavailable, ctx.Err())
+	case <-shared.done:
+	}
+	if shared.err != nil {
+		return Forecast{}, fmt.Errorf("%w: %w", ErrUnavailable, shared.err)
+	}
+	return cloneForecast(shared.forecast), nil
 }
 
-func (c *Client) entryOf(key cell) *entry {
+// cachedOrShared returns the cached forecast of the cell while it is fresh.
+// Otherwise it returns the cell's request in flight, starting one if there is
+// none. It starts none for a context that has already ended.
+func (c *Client) cachedOrShared(ctx context.Context, key cell) (Forecast, *flight, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.cells[key]
@@ -139,7 +153,32 @@ func (c *Client) entryOf(key cell) *entry {
 		e = &entry{}
 		c.cells[key] = e
 	}
-	return e
+	if e.stored && c.now().Sub(e.forecast.RetrievedAt) < cacheLifetime {
+		return cloneForecast(e.forecast), nil, nil
+	}
+	if e.inFlight == nil {
+		if err := ctx.Err(); err != nil {
+			return Forecast{}, nil, err
+		}
+		e.inFlight = &flight{done: make(chan struct{})}
+		// The request outlives the caller that starts it, so that caller's
+		// cancellation does not fail the others.
+		go c.retrieveShared(context.WithoutCancel(ctx), key, e, e.inFlight)
+	}
+	return Forecast{}, e.inFlight, nil
+}
+
+// retrieveShared makes the request of a flight, caches a success and wakes the
+// waiters.
+func (c *Client) retrieveShared(ctx context.Context, key cell, e *entry, f *flight) {
+	f.forecast, f.err = c.retrieve(ctx, key)
+	c.mu.Lock()
+	if f.err == nil {
+		e.forecast, e.stored = f.forecast, true
+	}
+	e.inFlight = nil
+	c.mu.Unlock()
+	close(f.done)
 }
 
 // tenths rounds a coordinate to the nearest tenth of a degree.

@@ -281,7 +281,7 @@ func (q *Queries) ListRetiredOptions(ctx context.Context, arg ListRetiredOptions
 }
 
 const listRetiredPlaces = `-- name: ListRetiredPlaces :many
-SELECT DISTINCT ON (cp.place_id) cp.place_id AS id, cp.name_vi, cp.name AS name_en
+SELECT DISTINCT ON (cp.place_id) cp.place_id AS id, cp.name_vi, cp.name AS name_en, cp.indoor_outdoor
 FROM checked_places cp
 JOIN checked_releases r ON r.id = cp.release_id
 WHERE cp.place_id = ANY($1::text[]) AND cp.release_id <> $2
@@ -294,9 +294,10 @@ type ListRetiredPlacesParams struct {
 }
 
 type ListRetiredPlacesRow struct {
-	ID     string
-	NameVi string
-	NameEn *string
+	ID            string
+	NameVi        string
+	NameEn        *string
+	IndoorOutdoor string
 }
 
 // Display facts of each listed place from the most recently published release
@@ -310,7 +311,12 @@ func (q *Queries) ListRetiredPlaces(ctx context.Context, arg ListRetiredPlacesPa
 	var items []ListRetiredPlacesRow
 	for rows.Next() {
 		var i ListRetiredPlacesRow
-		if err := rows.Scan(&i.ID, &i.NameVi, &i.NameEn); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.NameVi,
+			&i.NameEn,
+			&i.IndoorOutdoor,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

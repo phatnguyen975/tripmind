@@ -133,6 +133,10 @@ const (
 	// ViolationParticipantCapExceeded means a participant's estimate exceeds
 	// the applicable cap. It never carries the cap, the excess or its holder.
 	ViolationParticipantCapExceeded ViolationCode = "participantCapExceeded"
+	// ViolationParticipantIneligible means a selected participant of a group
+	// trip is no longer an eligible member of the group. It carries only the
+	// participant.
+	ViolationParticipantIneligible ViolationCode = "participantIneligible"
 )
 
 // SpendingLimits are the limits that apply to a trip, read by the caller from
@@ -214,8 +218,10 @@ type SpendingResult struct {
 	// TotalVnd is the sum of the participant estimates.
 	TotalVnd Vnd
 	// Violations holds the unresolved-cost violations in draft order,
-	// followed by the budget and cap violations. Budget and cap violations
-	// name no stop, and a group-budget violation names no participant.
+	// followed by the budget and cap violations and then, in participant
+	// order, the ineligible participants. Budget, cap and eligibility
+	// violations name no stop, and a group-budget violation names no
+	// participant.
 	Violations []Violation
 }
 
@@ -252,7 +258,27 @@ func CalculateSpending(in SpendingInput) SpendingResult {
 		})
 	}
 	checkLimits(&res, in.Limits, in.Participants)
+	checkEligibility(&res, in.Limits, in.Participants)
 	return res
+}
+
+// checkEligibility reports each trip participant of a group trip who is not an
+// eligible member of the group now, whether the group lists them as ineligible
+// or no longer lists them. The violation names only the participant. The
+// participant's estimate stays calculated, and none of their cap counts.
+func checkEligibility(res *SpendingResult, limits SpendingLimits, participants []ParticipantID) {
+	if limits.Group == nil {
+		return
+	}
+	eligible := make(map[ParticipantID]bool, len(limits.Group.Members))
+	for _, m := range limits.Group.Members {
+		eligible[m.ParticipantID] = m.Eligible
+	}
+	for _, p := range participants {
+		if !eligible[p] {
+			res.Violations = append(res.Violations, Violation{Code: ViolationParticipantIneligible, ParticipantID: p})
+		}
+	}
 }
 
 // checkLimits adds the budget and cap violations for the calculated

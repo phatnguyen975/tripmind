@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning/internal/domain"
@@ -74,7 +76,8 @@ type CellForecast struct {
 }
 
 // ForecastSource retrieves the forecast of the cell that contains a
-// coordinate. A failure means there is no forecast for that cell.
+// coordinate. A failure means there is no forecast for that cell. It must be
+// safe for concurrent use.
 type ForecastSource interface {
 	Forecast(ctx context.Context, latitude, longitude float64) (CellForecast, error)
 }
@@ -205,25 +208,36 @@ var localZone = time.FixedZone("ICT", 7*60*60)
 // Evaluate evaluates the draft against the active checked release, the holiday
 // calendars, the forecast and the group's limits as they are now. It resolves
 // the evidence, reads the group at this evaluation, requests forecasts only
-// for the places of in-release outdoor stops inside the forecast horizon, and
+// for the cells of in-release outdoor stops inside the forecast horizon, and
 // calls the spending and feasibility rules. A forecast that cannot be
-// retrieved becomes forecastUnavailable warnings, not an error. With no active
-// release it returns ErrReleaseUnavailable.
+// retrieved becomes forecastUnavailable warnings, not an error, but a context
+// that ends during retrieval is returned as its error. With no active release
+// it returns ErrReleaseUnavailable.
 func (e Evaluator) Evaluate(ctx context.Context, request EvaluationRequest) (EvaluationResult, error) {
+	result, _, err := e.evaluate(ctx, request)
+	return result, err
+}
+
+// evaluate is Evaluate that also returns the evidence it read, so the caller
+// can name the draft's places and options from the same release.
+func (e Evaluator) evaluate(ctx context.Context, request EvaluationRequest) (EvaluationResult, EvidenceResult, error) {
 	if e.Groups == nil || e.Forecasts == nil || e.Now == nil {
-		return EvaluationResult{}, errors.New("planning evaluator sources are not configured")
+		return EvaluationResult{}, EvidenceResult{}, errors.New("planning evaluator sources are not configured")
 	}
 	now := e.Now()
 	instant := localInstant(now)
 	evidence, err := e.Evidence.Resolve(ctx, EvidenceRequest{Days: request.Days, Itinerary: request.Itinerary, StartPlaceID: request.StartPlaceID})
 	if err != nil {
-		return EvaluationResult{}, err
+		return EvaluationResult{}, EvidenceResult{}, err
 	}
 	trip, err := e.tripLimits(ctx, request)
 	if err != nil {
-		return EvaluationResult{}, err
+		return EvaluationResult{}, EvidenceResult{}, err
 	}
-	rain, forecasts := e.forecasts(ctx, request.Itinerary, evidence, instant)
+	rain, forecasts, err := e.forecasts(ctx, request.Itinerary, evidence, instant)
+	if err != nil {
+		return EvaluationResult{}, EvidenceResult{}, err
+	}
 
 	feasibility := domain.CheckFeasibility(domain.FeasibilityInput{
 		Days: request.Days, Itinerary: request.Itinerary, StartPlaceID: request.StartPlaceID, Participants: request.Participants,
@@ -265,7 +279,7 @@ func (e Evaluator) Evaluate(ctx context.Context, request EvaluationRequest) (Eva
 		result.Warnings = append(result.Warnings, ExplainedWarning{Warning: w, Message: messages.Warning(w)})
 	}
 	result.Saveable = len(result.Violations) == 0
-	return result, nil
+	return result, evidence, nil
 }
 
 // localInstant is the local civil date and minute of an instant.
@@ -325,12 +339,12 @@ func (e Evaluator) tripLimits(ctx context.Context, request EvaluationRequest) (t
 	}
 }
 
-// forecasts requests the forecast of each place that has an in-release outdoor
-// stop with an hour inside the horizon, once per place. A failed request
-// leaves every hour of that place missing, so the rules warn instead of the
-// evaluation failing. It returns the rain probabilities by hour and the
-// evidence of what was read.
-func (e Evaluator) forecasts(ctx context.Context, itinerary []ItineraryDate, evidence EvidenceResult, now domain.LocalInstant) (map[domain.ForecastHour]int, []ForecastEvidence) {
+// forecasts reads the forecast of each place that has an in-release outdoor
+// stop with an hour inside the horizon. A failed cell leaves every hour of its
+// places missing, so the rules warn instead of the evaluation failing. It
+// returns the rain probabilities by hour and the evidence of what was read, or
+// the context's error if the context ended during retrieval.
+func (e Evaluator) forecasts(ctx context.Context, itinerary []ItineraryDate, evidence EvidenceResult, now domain.LocalInstant) (map[domain.ForecastHour]int, []ForecastEvidence, error) {
 	var order []PlaceID
 	hours := map[PlaceID][]domain.ForecastHour{}
 	for _, date := range itinerary {
@@ -348,11 +362,15 @@ func (e Evaluator) forecasts(ctx context.Context, itinerary []ItineraryDate, evi
 			}
 		}
 	}
+	cells := e.cellForecasts(ctx, order, evidence.Coordinates)
+	if err := ctx.Err(); err != nil {
+		return nil, nil, fmt.Errorf("retrieve forecasts: %w", err)
+	}
 	rain := map[domain.ForecastHour]int{}
 	var recorded []ForecastEvidence
 	for _, place := range order {
-		where := evidence.Coordinates[place]
-		forecast, err := e.Forecasts.Forecast(ctx, where.Latitude, where.Longitude)
+		read := cells[cellOf(evidence.Coordinates[place])]
+		forecast, err := read.forecast, read.err
 		entry := ForecastEvidence{PlaceID: place, Available: err == nil}
 		if err == nil {
 			entry.Provider = forecast.Provider
@@ -372,7 +390,41 @@ func (e Evaluator) forecasts(ctx context.Context, itinerary []ItineraryDate, evi
 		}
 		recorded = append(recorded, entry)
 	}
-	return rain, recorded
+	return rain, recorded, nil
+}
+
+// forecastCell is a 0.1° cell, in tenths of a degree.
+type forecastCell struct{ lat, lon int }
+
+func cellOf(at Coordinates) forecastCell {
+	return forecastCell{lat: int(math.Round(at.Latitude * 10)), lon: int(math.Round(at.Longitude * 10))}
+}
+
+// cellRead is what the forecast source answered for one cell.
+type cellRead struct {
+	forecast CellForecast
+	err      error
+}
+
+// cellForecasts requests each cell of the places once, all cells at the same
+// time, so a hanging provider delays an evaluation by one request and not by
+// one per cell. The answers are used for this evaluation only.
+func (e Evaluator) cellForecasts(ctx context.Context, ids []PlaceID, coordinates map[PlaceID]Coordinates) map[forecastCell]*cellRead {
+	cells := map[forecastCell]*cellRead{}
+	var wg sync.WaitGroup
+	for _, place := range ids {
+		where := coordinates[place]
+		if _, requested := cells[cellOf(where)]; requested {
+			continue
+		}
+		read := &cellRead{}
+		cells[cellOf(where)] = read
+		wg.Go(func() {
+			read.forecast, read.err = e.Forecasts.Forecast(ctx, where.Latitude, where.Longitude)
+		})
+	}
+	wg.Wait()
+	return cells
 }
 
 // messageNames gives the messages the names of the draft's places and options

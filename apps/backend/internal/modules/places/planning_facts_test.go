@@ -305,3 +305,71 @@ func TestPlanningFactsRequiresAStore(t *testing.T) {
 		t.Fatal("a missing store must be an error")
 	}
 }
+
+// FEAT-004-T04.7-AC-05: a read for display names every reference from the
+// most recently published release when no release is active.
+func TestPlanningFactsReadForDisplayNamesEveryReferenceWithoutAnActiveRelease(t *testing.T) {
+	store := newFactsStore()
+	store.releaseErr = ErrUnavailable
+	store.retiredP = map[string]RetiredPlace{
+		"p001": {ID: "p001", NameVI: "Bảo tàng", NameEN: english("Museum"), Outdoor: false},
+		"p015": {ID: "p015", NameVI: "Chợ", Outdoor: true},
+	}
+	store.retiredO = map[string]RetiredOption{"p015-m2": {ID: "p015-m2", PlaceID: "p015", Name: "Nước"}}
+
+	got, err := PlanningFacts{Store: store}.ReadForDisplay(context.Background(), PlanningFactsRequest{
+		PlaceIDs: []string{"p001", "p015", "p404"}, OptionIDs: []string{"p015-m2"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Release != (Release{}) {
+		t.Errorf("release = %+v, want none", got.Release)
+	}
+	if len(got.Places) != 0 || len(got.Options) != 0 || len(got.TravelMinutes) != 0 {
+		t.Errorf("places %v, options %v, legs %v: no release holds anything as active", got.Places, got.Options, got.TravelMinutes)
+	}
+	if want := store.retiredP; !reflect.DeepEqual(got.RetiredPlaces, want) {
+		t.Errorf("retired places = %+v, want %+v", got.RetiredPlaces, want)
+	}
+	if want := store.retiredO; !reflect.DeepEqual(got.RetiredOptions, want) {
+		t.Errorf("retired options = %+v, want %+v", got.RetiredOptions, want)
+	}
+	wantReads := []string{"ActiveRelease", "RetiredPlaces:" + NoRelease + ":p001,p015,p404", "RetiredOptions:" + NoRelease + ":p015-m2"}
+	if !reflect.DeepEqual(store.reads, wantReads) {
+		t.Errorf("reads = %v, want %v", store.reads, wantReads)
+	}
+}
+
+// With an active release a read for display is the plain read.
+func TestPlanningFactsReadForDisplayWithAnActiveReleaseIsTheRead(t *testing.T) {
+	request := PlanningFactsRequest{PlaceIDs: []string{"p001", "p015", "p900"}, OptionIDs: []string{"p015-m2", "p002-m2"}}
+	want, err := PlanningFacts{Store: newFactsStore()}.Read(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := PlanningFacts{Store: newFactsStore()}.ReadForDisplay(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("display read = %+v, want %+v", got, want)
+	}
+}
+
+// A failed read or a missing store is an error, not an empty result.
+func TestPlanningFactsReadForDisplayReportsFailures(t *testing.T) {
+	if _, err := (PlanningFacts{}).ReadForDisplay(context.Background(), PlanningFactsRequest{}); err == nil {
+		t.Error("a missing store must be an error")
+	}
+	store := newFactsStore()
+	store.releaseErr = ErrUnavailable
+	store.failOn = "RetiredPlaces"
+	_, err := PlanningFacts{Store: store}.ReadForDisplay(context.Background(), PlanningFactsRequest{PlaceIDs: []string{"p001"}})
+	if !errors.Is(err, errStore) {
+		t.Errorf("error = %v, want the store failure", err)
+	}
+}

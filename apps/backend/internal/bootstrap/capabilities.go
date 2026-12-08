@@ -50,6 +50,11 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 			registerPlaceActivity(router, pool, accounts, places, placesEnabled)
 			return nil // place activity owns no background work to stop
 		})
+		// Itinerary Planning needs the same session and account records.
+		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
+			registerPlanning(router, pool, accounts)
+			return nil // planning owns no background work to stop
+		})
 	}
 
 	if placesEnabled {

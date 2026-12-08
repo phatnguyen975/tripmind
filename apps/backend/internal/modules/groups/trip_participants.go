@@ -6,6 +6,8 @@ import "context"
 // can take part, the members who currently cannot and the group's limits, all
 // from one read.
 type TripParticipants struct {
+	// Name is the group's name.
+	Name string
 	// Eligible are the members whose accounts are currently active members,
 	// the organizer first when eligible and the rest in join order.
 	Eligible []Member
@@ -34,6 +36,7 @@ func (g GroupTripParticipants) Read(ctx context.Context, actor Actor, groupID st
 		return TripParticipants{}, err
 	}
 	out := TripParticipants{
+		Name:        group.Name,
 		Eligible:    make([]Member, 0, len(group.Members)),
 		Unavailable: make([]Member, 0, len(group.Members)),
 		Limits:      group.Limits,

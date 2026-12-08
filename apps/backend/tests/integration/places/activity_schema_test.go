@@ -92,7 +92,7 @@ func seedSchemaAccounts(t *testing.T, ctx context.Context, db *sql.DB) {
 func migratedActivityDatabase(t *testing.T) (context.Context, *sql.DB, *goose.Provider, string) {
 	t.Helper()
 	ctx, db, migrations, dsn := integrationtest.Postgres(t)
-	if _, err := migrations.Up(ctx); err != nil {
+	if _, err := migrations.UpTo(ctx, activityVersion); err != nil {
 		t.Fatal(err)
 	}
 	seedSchemaAccounts(t, ctx, db)
@@ -112,7 +112,7 @@ func migratedActivityDatabase(t *testing.T) (context.Context, *sql.DB, *goose.Pr
 func TestActivitySchemaMigrates(t *testing.T) {
 	t.Run("empty database", func(t *testing.T) {
 		ctx, db, migrations, _ := integrationtest.Postgres(t)
-		if _, err := migrations.Up(ctx); err != nil {
+		if _, err := migrations.UpTo(ctx, activityVersion); err != nil {
 			t.Fatal(err)
 		}
 		if version := activityVersionOf(t, ctx, migrations); version != activityVersion {
@@ -172,7 +172,7 @@ func TestActivitySchemaUpgradeKeepsExistingRows(t *testing.T) {
 		t.Fatalf("seed counts = %v", before)
 	}
 
-	if _, err := migrations.Up(ctx); err != nil {
+	if _, err := migrations.UpTo(ctx, activityVersion); err != nil {
 		t.Fatal(err)
 	}
 	if version := activityVersionOf(t, ctx, migrations); version != activityVersion {

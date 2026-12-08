@@ -1,0 +1,73 @@
+// Package planningapi registers Itinerary Planning HTTP routes and maps
+// requests to planning operations. It owns the planning wire types and request
+// validation but no business rules.
+package planningapi
+
+import (
+	"context"
+
+	"github.com/gin-gonic/gin"
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
+)
+
+const (
+	planningActorKey = "planningActor"
+	sessionsPath     = "/planning-sessions"
+)
+
+// SessionStarter starts a Manual Mode planning session for an active member.
+type SessionStarter interface {
+	Start(ctx context.Context, actor planning.Actor, request planning.StartRequest) (planning.StartedSession, error)
+}
+
+// SessionReader lists, reads, evaluates and cancels the signed-in creator's
+// sessions.
+type SessionReader interface {
+	List(ctx context.Context, actor planning.Actor, query planning.ListQuery) (planning.SessionPage, error)
+	Get(ctx context.Context, actor planning.Actor, sessionID string, language planning.Language) (planning.Session, error)
+	Evaluate(ctx context.Context, actor planning.Actor, sessionID string, language planning.Language) (planning.SessionEvaluation, error)
+	Cancel(ctx context.Context, actor planning.Actor, sessionID string, language planning.Language) (planning.Session, error)
+	ReplaceDraft(ctx context.Context, actor planning.Actor, sessionID string, request planning.DraftEditRequest) (planning.Session, error)
+	ChangeInputs(ctx context.Context, actor planning.Actor, sessionID string, change planning.InputsChange) (planning.Session, error)
+}
+
+// Services supplies the planning operations exposed by this package. An
+// operation that is not supplied has no route.
+type Services struct {
+	Authorization accounts.Authorization
+	Start         SessionStarter
+	Sessions      SessionReader
+}
+
+// RegisterRoutes composes every planning endpoint on the shared router.
+func RegisterRoutes(router *gin.Engine, services Services) {
+	registerStartSession(router, services.Authorization, services.Start)
+	if services.Sessions != nil {
+		registerSessionReads(router, services.Authorization, services.Sessions)
+	}
+}
+
+// requireActiveMember authenticates the request and admits only active member
+// accounts, before any session, group or schedule is looked up. The signed-in
+// actor is kept for the handler; nothing in the request body can change it.
+func requireActiveMember(auth accounts.Authorization) gin.HandlerFunc {
+	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
+		actor := planning.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}
+		if !planning.Eligible(actor) {
+			return false
+		}
+		c.Set(planningActorKey, actor)
+		return true
+	})
+}
+
+func actorFromContext(c *gin.Context) (planning.Actor, bool) {
+	value, ok := c.Get(planningActorKey)
+	if !ok {
+		return planning.Actor{}, false
+	}
+	actor, ok := value.(planning.Actor)
+	return actor, ok
+}

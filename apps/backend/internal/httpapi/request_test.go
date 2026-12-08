@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -158,5 +159,36 @@ func TestHasIssuesReportsCollectedIssues(t *testing.T) {
 		if got["before"] || got["after"] != (body == `{"other":1}`) {
 			t.Errorf("%s: HasIssues before = %t, after = %t", body, got["before"], got["after"])
 		}
+	}
+}
+
+func TestIssuesListsTheCollectedIssuesInOrderAsACopy(t *testing.T) {
+	var got []RequestFieldIssue
+	router := gin.New()
+	router.POST("/", func(c *gin.Context) {
+		request, ok := ReadRequestObject(c)
+		if !ok {
+			return
+		}
+		request.RejectUnknown("known")
+		request.AddIssue("/known", FieldRequired, "Send it.")
+		got = request.Issues()
+		got[0].Pointer = "/changed"
+		if request.Issues()[0].Pointer == "/changed" {
+			t.Error("Issues returned the collected slice itself")
+		}
+		c.Status(http.StatusNoContent)
+	})
+	request := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"b":1,"a":2}`))
+	request.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(httptest.NewRecorder(), request)
+	want := []RequestFieldIssue{
+		{Pointer: "/changed", Code: FieldInvalid, Message: "Remove this unsupported field."},
+		{Pointer: "/b", Code: FieldInvalid, Message: "Remove this unsupported field."},
+		{Pointer: "/known", Code: FieldRequired, Message: "Send it."},
+	}
+	want[0].Pointer = "/changed"
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Issues() = %+v, want %+v", got, want)
 	}
 }

@@ -57,6 +57,8 @@ type RetiredPlace struct {
 	ID     string
 	NameVI string
 	NameEN *string
+	// Outdoor is true for an outdoor place.
+	Outdoor bool
 }
 
 // RetiredOption holds the display facts of an option that is not in the
@@ -139,14 +141,7 @@ func (p PlanningFacts) Read(ctx context.Context, request PlanningFactsRequest) (
 	if err != nil {
 		return PlanningFactsResult{}, err
 	}
-	result := PlanningFactsResult{
-		Release:        release,
-		Places:         map[string]PlanningPlace{},
-		Options:        map[string]PlanningOption{},
-		TravelMinutes:  map[TravelLeg]int{},
-		RetiredPlaces:  map[string]RetiredPlace{},
-		RetiredOptions: map[string]RetiredOption{},
-	}
+	result := newPlanningFactsResult(release)
 	placeIDs, optionIDs := storableIDs(request.PlaceIDs), storableIDs(request.OptionIDs)
 	if len(placeIDs) > 0 {
 		records, err := p.Store.PlanningPlaces(ctx, release.ID, placeIDs)
@@ -177,6 +172,38 @@ func (p PlanningFacts) Read(ctx context.Context, request PlanningFactsRequest) (
 		return PlanningFactsResult{}, err
 	}
 	return result, nil
+}
+
+// NoRelease stands for the active release in a read of retired display facts
+// when no release is active: it matches no stored release, so every published
+// release counts as an earlier one.
+const NoRelease = "00000000-0000-0000-0000-000000000000"
+
+// ReadForDisplay returns the facts Read does and, with no active release,
+// names every requested identifier from the most recently published release
+// that contains it instead of failing. The result then has no release and
+// holds no place or option as available.
+func (p PlanningFacts) ReadForDisplay(ctx context.Context, request PlanningFactsRequest) (PlanningFactsResult, error) {
+	result, err := p.Read(ctx, request)
+	if !errors.Is(err, ErrUnavailable) {
+		return result, err
+	}
+	result = newPlanningFactsResult(Release{})
+	if err := p.readRetired(ctx, Release{ID: NoRelease}, storableIDs(request.PlaceIDs), storableIDs(request.OptionIDs), &result); err != nil {
+		return PlanningFactsResult{}, err
+	}
+	return result, nil
+}
+
+func newPlanningFactsResult(release Release) PlanningFactsResult {
+	return PlanningFactsResult{
+		Release:        release,
+		Places:         map[string]PlanningPlace{},
+		Options:        map[string]PlanningOption{},
+		TravelMinutes:  map[TravelLeg]int{},
+		RetiredPlaces:  map[string]RetiredPlace{},
+		RetiredOptions: map[string]RetiredOption{},
+	}
 }
 
 // readTravel adds the directed legs between the places the release holds.

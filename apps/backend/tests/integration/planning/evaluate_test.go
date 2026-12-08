@@ -236,6 +236,55 @@ func TestEvaluateReportsAnOptionRemovedByANewRelease(t *testing.T) {
 	}
 }
 
+// FEAT-004-T04.3-AC-01: a cost the release does not establish is never counted
+// as established. p023 has no default visit charge in this fixture release, and
+// the effect of its option p023-k2 is unresolved.
+func TestEvaluateNeverTreatsAnUnestablishedCostAsEstablished(t *testing.T) {
+	s := newStore(t)
+	s.publishCalendars()
+	fixture := release1()
+	fixture.edit = func(r *dataimport.Checked) {
+		price := int64(35000)
+		r.Options = append(r.Options, dataimport.Option{ID: "p023-k2", PlaceID: "p023", Name: "Vé kết hợp", Kind: "ticket", Price: &price})
+	}
+	s.publishRelease(fixture)
+	saturday := date(2026, time.December, 12)
+
+	got, err := s.evaluator(at(2026, time.December, 7, 10, 0), &forecasts{}).Evaluate(s.ctx, linhDraft(window(saturday), onDate(saturday,
+		stopAt("s1", "p023", 11, 12, nil),
+		stopAt("s2", "p023", 13, 14, map[planning.ParticipantID][]planning.OptionID{linhID: {"p023-k2"}}))))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	type reported struct {
+		code        string
+		stop        planning.StopID
+		participant planning.ParticipantID
+		option      planning.OptionID
+	}
+	var violations []reported
+	for _, v := range got.Violations {
+		violations = append(violations, reported{string(v.Code), v.StopID, v.ParticipantID, v.OptionID})
+	}
+	// s2 selects nothing that covers the visit, so its visit charge is
+	// unresolved too. No other rule is broken.
+	want := []reported{
+		{"visitChargeUnresolved", "s1", linhID, ""},
+		{"optionUnresolved", "s2", linhID, "p023-k2"},
+		{"visitChargeUnresolved", "s2", linhID, ""},
+	}
+	if !slices.Equal(violations, want) {
+		t.Errorf("violations = %+v, want %+v", violations, want)
+	}
+	if len(got.Participants) != 1 || got.Participants[0].ParticipantID != linhID || got.Participants[0].Complete {
+		t.Errorf("participants = %+v, want Linh's estimate incomplete", got.Participants)
+	}
+	if got.Saveable {
+		t.Error("saveable = true, want false")
+	}
+}
+
 // FEAT-004-T03.6-AC-03: holiday warnings and the calendar used.
 func TestEvaluateWarnsAboutHolidayEvidence(t *testing.T) {
 	s := newStore(t)
@@ -323,6 +372,9 @@ func TestEvaluateRequestsNoForecastForAStopBeyondTheHorizonOrIndoors(t *testing.
 	}
 	if countOf(violationCodes(got), "rain") != 0 || countOf(warningCodes(got), "forecastUnavailable") != 0 {
 		t.Errorf("violations = %v warnings = %v, want no rain and no forecastUnavailable", violationCodes(got), warningCodes(got))
+	}
+	if len(got.Violations) != 0 || !got.Saveable {
+		t.Errorf("violations = %v saveable = %t, want none and saveable", violationCodes(got), got.Saveable)
 	}
 }
 

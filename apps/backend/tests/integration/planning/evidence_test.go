@@ -17,10 +17,8 @@ import (
 )
 
 func (s *store) evidence() planning.Evidence {
-	return planning.Evidence{
-		Releases:  places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}},
-		Calendars: postgres.PlanningCalendars{Pool: s.pool},
-	}
+	facts := places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}}
+	return planning.Evidence{Releases: facts, Calendars: postgres.PlanningCalendars{Pool: s.pool}, Display: facts}
 }
 
 func date(y int, m time.Month, d int) planning.LocalDate { return planning.NewLocalDate(y, m, d) }

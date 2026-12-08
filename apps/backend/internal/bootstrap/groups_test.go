@@ -34,8 +34,8 @@ func accountSettingsValues() map[string]string {
 func TestPrepareRouteGroupsRegistersGroupsWithAccounts(t *testing.T) {
 	const origin = "https://tripmind.example.test"
 	groups, err := prepareRouteGroups(settings(accountSettingsValues()), origin)
-	if err != nil || len(groups) != 3 {
-		t.Fatalf("prepareRouteGroups() with account settings = (%d registrations, %v), want accounts, groups and place activity", len(groups), err)
+	if err != nil || len(groups) != 4 {
+		t.Fatalf("prepareRouteGroups() with account settings = (%d registrations, %v), want accounts, groups, place activity and planning", len(groups), err)
 	}
 	groups, err = prepareRouteGroups(settings(map[string]string{}), origin)
 	if err != nil || len(groups) != 0 {
@@ -92,8 +92,8 @@ func TestPrepareRouteGroupsValidatesInvitationLimits(t *testing.T) {
 	}
 	values := accountSettingsValues()
 	values[join] = "5"
-	if registrations, err := prepareRouteGroups(settings(values), origin); err != nil || len(registrations) != 3 {
-		t.Fatalf("valid limits: (%d registrations, %v), want accounts, groups and place activity", len(registrations), err)
+	if registrations, err := prepareRouteGroups(settings(values), origin); err != nil || len(registrations) != 4 {
+		t.Fatalf("valid limits: (%d registrations, %v), want accounts, groups, place activity and planning", len(registrations), err)
 	}
 }
 
@@ -119,8 +119,8 @@ func TestGroupServicesAlwaysLimitInvitationAttempts(t *testing.T) {
 func TestGroupRegistrationStartsTheAttemptCleanup(t *testing.T) {
 	const origin = "https://tripmind.example.test"
 	registrations, err := prepareRouteGroups(settings(accountSettingsValues()), origin)
-	if err != nil || len(registrations) != 3 {
-		t.Fatalf("prepareRouteGroups() = (%d registrations, %v), want accounts, groups and place activity", len(registrations), err)
+	if err != nil || len(registrations) != 4 {
+		t.Fatalf("prepareRouteGroups() = (%d registrations, %v), want accounts, groups, place activity and planning", len(registrations), err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

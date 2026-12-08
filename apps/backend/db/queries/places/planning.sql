@@ -39,7 +39,7 @@ WHERE release_id = sqlc.arg(release_id)
 -- name: ListRetiredPlaces :many
 -- Display facts of each listed place from the most recently published release
 -- other than the active one that contains it.
-SELECT DISTINCT ON (cp.place_id) cp.place_id AS id, cp.name_vi, cp.name AS name_en
+SELECT DISTINCT ON (cp.place_id) cp.place_id AS id, cp.name_vi, cp.name AS name_en, cp.indoor_outdoor
 FROM checked_places cp
 JOIN checked_releases r ON r.id = cp.release_id
 WHERE cp.place_id = ANY(sqlc.arg(place_ids)::text[]) AND cp.release_id <> sqlc.arg(active_release_id)
