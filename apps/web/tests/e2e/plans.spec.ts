@@ -1,10 +1,30 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   expectNoOverflow,
   expectNoSeriousViolations,
   setPreferences,
 } from "./support/browserChecks.js";
-import { draft, mockPlanner, saigonWeekend } from "./support/planMocks.js";
+import {
+  draft,
+  mockPlanner,
+  mockStart,
+  saigonWeekend,
+  sessionId,
+} from "./support/planMocks.js";
+
+/** Moves focus forward with Tab until the target has it. */
+async function tabTo(page: Page, target: Locator) {
+  for (let step = 0; step < 40; step++) {
+    if (await target.evaluate((node) => node === document.activeElement)) {
+      return;
+    }
+    await page.keyboard.press("Tab");
+  }
+  await expect(target).toBeFocused();
+}
+
+// 2026-12-07 10:00 in Ho Chi Minh City.
+const clock = new Date("2026-12-07T03:00:00Z");
 
 const drafts = [
   draft(2, {
@@ -98,6 +118,125 @@ test.describe("In progress tab", () => {
         .first()
         .click();
       await expect(page.getByRole("dialog")).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+  }
+});
+
+test.describe("New plan form", () => {
+  test("completes and submits an individual trip with the keyboard only", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(clock);
+    await mockPlanner(page);
+    const bodies = await mockStart(page);
+    await page.goto("/plans/new");
+    await expect(
+      page.getByRole("radio", { name: "Một mình tôi" }),
+    ).toBeChecked();
+
+    await tabTo(page, page.getByLabel(/Ngày bắt đầu/));
+    // Chromium's date field takes month, day and year in the en-US order.
+    await page.keyboard.type("12122026");
+    await tabTo(page, page.getByLabel(/Số ngày/));
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("2");
+    const place = page.getByRole("combobox", { name: /Điểm xuất phát/ });
+    await tabTo(page, place);
+    await page.keyboard.type("ben");
+    await expect(
+      page.getByRole("option", { name: "Chợ Bến Thành" }),
+    ).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(place).toHaveValue("Chợ Bến Thành");
+    await tabTo(page, page.getByLabel(/Ngân sách của bạn/));
+    await page.keyboard.type("1000000");
+    await tabTo(page, page.getByRole("button", { name: "Bắt đầu lập lịch" }));
+    await page.keyboard.press("Enter");
+
+    await expect(page).toHaveURL(new RegExp(`/plans/${sessionId}$`));
+    expect(bodies).toEqual([
+      {
+        scope: "individual",
+        days: [
+          { date: "2026-12-12", opensAtMinute: 480, closesAtMinute: 1260 },
+          { date: "2026-12-13", opensAtMinute: 480, closesAtMinute: 1260 },
+        ],
+        startingPlaceId: "p017",
+        individualBudgetVnd: 1000000,
+      },
+    ]);
+  });
+
+  test("reflows at 320 CSS px with text at 200%", async ({ page }) => {
+    await page.clock.setFixedTime(clock);
+    await mockPlanner(page);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/plans/new");
+    await page.getByRole("button", { name: "Bắt đầu lập lịch" }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expectNoOverflow(page);
+    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+    await page
+      .getByRole("checkbox", { name: "Cùng khung giờ mọi ngày" })
+      .click();
+    await expectNoOverflow(page);
+  });
+
+  test("operates the scope and group radio groups with the keyboard", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(clock);
+    await mockPlanner(page);
+    await page.goto("/plans/new");
+    const individual = page.getByRole("radio", { name: "Một mình tôi" });
+    await tabTo(page, individual);
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("radio", { name: "Một nhóm" })).toBeChecked();
+    await page.keyboard.press("Tab");
+    const groups = page.getByRole("radiogroup", { name: "Nhóm" });
+    await expect(groups.getByRole("radio").first()).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(
+      groups.getByRole("radio", { name: /Saigon Weekend/ }),
+    ).toBeChecked();
+    await page.keyboard.press("ArrowDown");
+    await expect(
+      groups.getByRole("radio", { name: /Chưa có ngân sách/ }),
+    ).toBeChecked();
+  });
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    test(`has no axe violations with errors shown in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(clock);
+      await setPreferences(page, locale, theme);
+      await mockPlanner(page);
+      await page.goto("/plans/new");
+      await page
+        .getByRole("button", {
+          name: locale === "vi" ? "Bắt đầu lập lịch" : "Start planning",
+        })
+        .click();
+      await expect(page.getByRole("alert")).toBeVisible();
+      await expectNoSeriousViolations(page);
+      await page
+        .getByRole("checkbox", {
+          name:
+            locale === "vi"
+              ? "Cùng khung giờ mọi ngày"
+              : "Same hours every day",
+        })
+        .click();
+      await page
+        .getByRole("radio", { name: locale === "vi" ? "Một nhóm" : "A group" })
+        .click();
+      await expect(page.getByRole("radiogroup")).toBeVisible();
       await expectNoSeriousViolations(page);
     });
   }

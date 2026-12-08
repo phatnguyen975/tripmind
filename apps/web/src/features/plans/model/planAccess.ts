@@ -1,7 +1,10 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useNavigate } from "react-router";
 import type { HttpClient, SessionAccount } from "@/shared/api";
-import { describePlanningProblem } from "./planningProblem";
+import {
+  describePlanningProblem,
+  type PlanningProblem,
+} from "./planningProblem";
 
 export interface PlanAccessProps {
   status: "restoring" | "authenticated" | "unauthenticated";
@@ -46,4 +49,26 @@ export function usePlanRequestOutcome(
     }
   }, [kind, accountId, denyPlans, signOutLocal, isCurrent, navigate]);
   return kind;
+}
+
+/** Handles a denial or an expiry reported by a planning write. */
+export function useSessionProblemHandler({
+  account,
+  denyPlans,
+  signOutLocal,
+  isCurrent,
+}: PlanAccessProps) {
+  const navigate = useNavigate();
+  const accountId = account?.id ?? "";
+  return useCallback(
+    (problem: PlanningProblem) => {
+      if (!isCurrent()) return;
+      if (problem.kind === "accessDenied" && accountId) denyPlans(accountId);
+      if (problem.kind === "unauthenticated") {
+        signOutLocal("sessionExpired");
+        navigate("/signin", { replace: true });
+      }
+    },
+    [accountId, denyPlans, signOutLocal, isCurrent, navigate],
+  );
 }

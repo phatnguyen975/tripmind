@@ -107,3 +107,38 @@ export async function mockPlanner(
     });
   });
 }
+
+export const sessionId = "3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13";
+
+/** Serves place search with Ben Thanh Market and records start bodies. */
+export async function mockStart(page: Page) {
+  const bodies: unknown[] = [];
+  await page.route("**/places?*", (route) =>
+    route.fulfill({
+      json: {
+        release: { version: "hcm-r1" },
+        items: [
+          {
+            id: "p017",
+            nameVi: "Chợ Bến Thành",
+            nameEn: "Ben Thanh Market",
+            type: { code: "market", labelVi: "Chợ" },
+            district: "Quận 1",
+            priceLevel: 1,
+            primaryImage: null,
+          },
+        ],
+        nextCursor: null,
+      },
+    }),
+  );
+  await page.route("**/planning-sessions", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 201,
+      json: { sessionId, state: "open", evaluationStatus: "available" },
+    });
+  });
+  return bodies;
+}

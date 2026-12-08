@@ -4,7 +4,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { useId, useRef } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useLocale } from "@/shared/i18n";
 import {
   cancelPlanningSession,
@@ -17,6 +17,7 @@ import { plansMessages } from "../locales/messages";
 import {
   planAccess,
   usePlanRequestOutcome,
+  useSessionProblemHandler,
   type PlanAccessProps,
 } from "../model/planAccess";
 import { DraftsTab } from "../ui/DraftsTab";
@@ -40,14 +41,14 @@ function uniqueDrafts(pages: PlanningSessionPage[] | undefined) {
 }
 
 export function PlansPage(props: PlansPageProps) {
-  const { client, account, denyPlans, signOutLocal, isCurrent } = props;
+  const { client, account, isCurrent } = props;
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const heading = usePageHeading(copy.plansTitle);
   const newPlanLink = useRef<HTMLAnchorElement>(null);
   const savedHeading = useId();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
+  const onSessionProblem = useSessionProblemHandler(props);
   const queryClient = useQueryClient();
   const tab: Tab = params.get("tab") === "saved" ? "saved" : "drafts";
   const access = planAccess(props);
@@ -145,15 +146,7 @@ export function PlansPage(props: PlansPageProps) {
             onShowMore={showMore}
             onCancel={(sessionId) => cancelPlanningSession(client, sessionId)}
             onRemoved={removeDraft}
-            onSessionProblem={(problem) => {
-              if (!isCurrent()) return;
-              if (problem.kind === "accessDenied" && accountId) {
-                denyPlans(accountId);
-              } else if (problem.kind === "unauthenticated") {
-                signOutLocal("sessionExpired");
-                navigate("/signin", { replace: true });
-              }
-            }}
+            onSessionProblem={onSessionProblem}
             newPlanLink={newPlanLink}
           />
         ) : (

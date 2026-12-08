@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
 import { useLocale } from "@/shared/i18n";
 import { listMyGroupsWithBudgets, plansQueryKeys } from "../api/plansApi";
 import { plansMessages } from "../locales/messages";
 import {
   planAccess,
   usePlanRequestOutcome,
+  useSessionProblemHandler,
   type PlanAccessProps,
 } from "../model/planAccess";
+import { NewPlanForm } from "../ui/NewPlanForm";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { usePageHeading } from "../ui/usePageHeading";
 
@@ -19,6 +22,8 @@ export function NewPlanPage(props: NewPlanPageProps) {
   const heading = usePageHeading(copy.newTitle);
   const access = planAccess(props);
   const accountId = account?.id ?? "";
+  const [params] = useSearchParams();
+  const onSessionProblem = useSessionProblemHandler(props);
   const groups = useQuery({
     queryKey: plansQueryKeys.groups(accountId),
     queryFn: ({ signal }) => listMyGroupsWithBudgets(client, signal),
@@ -47,6 +52,14 @@ export function NewPlanPage(props: NewPlanPageProps) {
         onRetry={() => void groups.refetch()}
       >
         <p>{copy.newIntro}</p>
+        {groups.data && (
+          <NewPlanForm
+            client={client}
+            groups={groups.data}
+            preselectGroupId={params.get("group")}
+            onSessionProblem={onSessionProblem}
+          />
+        )}
       </PlanAccessGate>
     </section>
   );
