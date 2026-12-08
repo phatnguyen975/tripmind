@@ -32,6 +32,14 @@ type (
 	ReleaseFacts = domain.ReleaseFacts
 	// Leg is a directed pair of places.
 	Leg = domain.Leg
+	// Violation is one broken rule. Any violation prevents Save.
+	Violation = domain.Violation
+	// ViolationCode names the kind of a violation.
+	ViolationCode = domain.ViolationCode
+	// Warning is uncertain evidence that does not prevent Save.
+	Warning = domain.Warning
+	// WarningCode names the kind of a warning.
+	WarningCode = domain.WarningCode
 	// HolidayCalendar is the active public holiday calendar release of one year.
 	HolidayCalendar = domain.HolidayCalendar
 )
