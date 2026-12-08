@@ -68,5 +68,42 @@
       }
     ],
     "exposure-boundary": "Confine unfinished account administration behavior—including the /admin/accounts and /admin/accounts/:accountId routes, the Account administration header link, and all four Account Administration API operations—to isolated development, CI, or authorized release verification environments. Before public exposure, demonstrate administrator account search, filtering, detail inspection, suspension (verifying immediate rejection of an existing member or business session and retention of account data and personal caps), and reactivation through the browser, Go API, and PostgreSQL with real external suspension/reactivation email delivery in an authorized isolated environment, confirm Cache-Control: no-store on all protected responses, verify private interests, caps, hashes, and provider subjects never appear in responses or logs, and obtain separate release authorization."
-  }
+  },
+  "tickets": [
+    {
+      "id": "FEAT-010-T01",
+      "native-ref": {
+        "number": 439,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/439"
+      }
+    },
+    {
+      "id": "FEAT-010-T02",
+      "native-ref": {
+        "number": 440,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/440"
+      }
+    },
+    {
+      "id": "FEAT-010-T03",
+      "native-ref": {
+        "number": 441,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/441"
+      }
+    },
+    {
+      "id": "FEAT-010-T04",
+      "native-ref": {
+        "number": 442,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/442"
+      }
+    },
+    {
+      "id": "FEAT-010-T05",
+      "native-ref": {
+        "number": 443,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/443"
+      }
+    }
+  ]
 }
