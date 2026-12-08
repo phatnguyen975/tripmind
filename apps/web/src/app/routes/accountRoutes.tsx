@@ -5,6 +5,7 @@ import { useSession } from "@/app/providers/SessionContext";
 import { postSignInPath } from "@/app/routes/postSignIn";
 import {
   AccountPage,
+  AdminBusinessInvitationsPage,
   GoogleContactEmailPage,
   GoogleLinkPage,
   PasswordRecoveryRequestPage,
@@ -207,6 +208,17 @@ export function AccountRoute() {
         signOutLocal("signedOut");
         navigate("/signin", { replace: true });
       }}
+    />
+  );
+}
+
+export function AdminBusinessInvitationsRoute() {
+  const { status, account, httpClient } = useSession();
+  return (
+    <AdminBusinessInvitationsPage
+      httpClient={httpClient}
+      sessionStatus={status}
+      account={account}
     />
   );
 }
