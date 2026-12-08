@@ -11,6 +11,123 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activateBusinessAccount = `-- name: ActivateBusinessAccount :one
+UPDATE accounts
+SET password_hash = $2,
+    avatar_url = $3,
+    status = 'active',
+    activated_at = $4
+WHERE id = $1
+RETURNING id, role, display_name, email, avatar_url
+`
+
+type ActivateBusinessAccountParams struct {
+	ID           pgtype.UUID
+	PasswordHash *string
+	AvatarUrl    *string
+	ActivatedAt  pgtype.Timestamptz
+}
+
+type ActivateBusinessAccountRow struct {
+	ID          pgtype.UUID
+	Role        string
+	DisplayName string
+	Email       string
+	AvatarUrl   *string
+}
+
+func (q *Queries) ActivateBusinessAccount(ctx context.Context, arg ActivateBusinessAccountParams) (ActivateBusinessAccountRow, error) {
+	row := q.db.QueryRow(ctx, activateBusinessAccount,
+		arg.ID,
+		arg.PasswordHash,
+		arg.AvatarUrl,
+		arg.ActivatedAt,
+	)
+	var i ActivateBusinessAccountRow
+	err := row.Scan(
+		&i.ID,
+		&i.Role,
+		&i.DisplayName,
+		&i.Email,
+		&i.AvatarUrl,
+	)
+	return i, err
+}
+
+const consumeBusinessInvitation = `-- name: ConsumeBusinessInvitation :exec
+UPDATE business_invitations
+SET consumed_at = $2
+WHERE id = $1
+`
+
+type ConsumeBusinessInvitationParams struct {
+	ID         pgtype.UUID
+	ConsumedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ConsumeBusinessInvitation(ctx context.Context, arg ConsumeBusinessInvitationParams) error {
+	_, err := q.db.Exec(ctx, consumeBusinessInvitation, arg.ID, arg.ConsumedAt)
+	return err
+}
+
+const getBusinessInvitationAccountIDByTokenDigest = `-- name: GetBusinessInvitationAccountIDByTokenDigest :one
+SELECT account_id
+FROM business_invitations
+WHERE token_digest = $1
+`
+
+func (q *Queries) GetBusinessInvitationAccountIDByTokenDigest(ctx context.Context, tokenDigest []byte) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getBusinessInvitationAccountIDByTokenDigest, tokenDigest)
+	var account_id pgtype.UUID
+	err := row.Scan(&account_id)
+	return account_id, err
+}
+
+const getBusinessInvitationByTokenDigest = `-- name: GetBusinessInvitationByTokenDigest :one
+SELECT
+    bi.id,
+    bi.account_id,
+    bi.expires_at,
+    bi.consumed_at,
+    bi.revoked_at,
+    a.display_name,
+    a.email,
+    a.role AS account_role,
+    a.status AS account_status
+FROM business_invitations bi
+JOIN accounts a ON a.id = bi.account_id
+WHERE bi.token_digest = $1
+`
+
+type GetBusinessInvitationByTokenDigestRow struct {
+	ID            pgtype.UUID
+	AccountID     pgtype.UUID
+	ExpiresAt     pgtype.Timestamptz
+	ConsumedAt    pgtype.Timestamptz
+	RevokedAt     pgtype.Timestamptz
+	DisplayName   string
+	Email         string
+	AccountRole   string
+	AccountStatus string
+}
+
+func (q *Queries) GetBusinessInvitationByTokenDigest(ctx context.Context, tokenDigest []byte) (GetBusinessInvitationByTokenDigestRow, error) {
+	row := q.db.QueryRow(ctx, getBusinessInvitationByTokenDigest, tokenDigest)
+	var i GetBusinessInvitationByTokenDigestRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.RevokedAt,
+		&i.DisplayName,
+		&i.Email,
+		&i.AccountRole,
+		&i.AccountStatus,
+	)
+	return i, err
+}
+
 const getBusinessInvitationIssuanceStats = `-- name: GetBusinessInvitationIssuanceStats :one
 SELECT
     count(*)::integer AS trailing_24h_count,
@@ -305,6 +422,34 @@ func (q *Queries) LockBusinessAccountForInvitation(ctx context.Context, id pgtyp
 		&i.Status,
 		&i.CreatedAt,
 		&i.ActivatedAt,
+	)
+	return i, err
+}
+
+const lockBusinessInvitationByTokenDigest = `-- name: LockBusinessInvitationByTokenDigest :one
+SELECT id, account_id, expires_at, consumed_at, revoked_at
+FROM business_invitations
+WHERE token_digest = $1
+FOR UPDATE
+`
+
+type LockBusinessInvitationByTokenDigestRow struct {
+	ID         pgtype.UUID
+	AccountID  pgtype.UUID
+	ExpiresAt  pgtype.Timestamptz
+	ConsumedAt pgtype.Timestamptz
+	RevokedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) LockBusinessInvitationByTokenDigest(ctx context.Context, tokenDigest []byte) (LockBusinessInvitationByTokenDigestRow, error) {
+	row := q.db.QueryRow(ctx, lockBusinessInvitationByTokenDigest, tokenDigest)
+	var i LockBusinessInvitationByTokenDigestRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.RevokedAt,
 	)
 	return i, err
 }

@@ -61,3 +61,30 @@ func (get Settings) PublicMediaBaseURL() (string, error) {
 	}
 	return value, nil
 }
+
+// OptionalR2Upload returns R2 configuration when all five R2 settings are
+// provided for server-side media uploads (such as business avatars). When no
+// upload settings are provided, it returns enabled=false without an error;
+// partial or invalid configuration fails startup.
+func (get Settings) OptionalR2Upload() (R2Config, bool, error) {
+	cfg := R2Config{
+		Endpoint:        get("R2_ENDPOINT"),
+		Bucket:          get("R2_BUCKET"),
+		AccessKeyID:     get("R2_ACCESS_KEY_ID"),
+		SecretAccessKey: get("R2_SECRET_ACCESS_KEY"),
+		PublicBaseURL:   get("R2_PUBLIC_BASE_URL"),
+	}
+	if cfg.Endpoint == "" && cfg.Bucket == "" && cfg.AccessKeyID == "" && cfg.SecretAccessKey == "" {
+		return R2Config{}, false, nil
+	}
+	if !validR2URL(cfg.Endpoint, false) {
+		return R2Config{}, false, errors.New("R2_ENDPOINT must be an HTTPS origin or a loopback HTTP origin")
+	}
+	if strings.TrimSpace(cfg.Bucket) == "" || strings.TrimSpace(cfg.AccessKeyID) == "" || strings.TrimSpace(cfg.SecretAccessKey) == "" {
+		return R2Config{}, false, errors.New("R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are required for object storage access")
+	}
+	if !validR2URL(cfg.PublicBaseURL, true) {
+		return R2Config{}, false, errors.New("R2_PUBLIC_BASE_URL must be an HTTPS origin or a loopback HTTP bucket URL")
+	}
+	return cfg, true, nil
+}

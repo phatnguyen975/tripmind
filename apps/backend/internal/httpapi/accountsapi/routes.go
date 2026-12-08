@@ -48,6 +48,8 @@ type Services struct {
 	BusinessInvitations BusinessInvitationListerService
 	BusinessReissuer    BusinessInvitationReissuerService
 	BusinessRevoker     BusinessInvitationRevokerService
+	BusinessPreviewer   BusinessInvitationPreviewService
+	BusinessActivator   BusinessAccountActivationService
 }
 
 // RegisterRoutes composes every account endpoint on the shared router.
@@ -65,4 +67,5 @@ func RegisterRoutes(router *gin.Engine, origin string, services Services) {
 	registerGoogleContactEmail(router, origin, services.GoogleContactEmail)
 	registerGoogleIdentityLink(router, services.Authorization, services.GoogleLink)
 	registerBusinessInvitations(router, services.Authorization, services.BusinessProvisioner, services.BusinessInvitations, services.BusinessReissuer, services.BusinessRevoker)
+	registerBusinessInvitationActivation(router, origin, services.BusinessPreviewer, services.BusinessActivator)
 }
