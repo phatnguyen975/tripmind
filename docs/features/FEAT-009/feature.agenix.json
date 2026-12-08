@@ -56,6 +56,10 @@
     {
       "target": "docs/blueprint/database-design.md",
       "revision": "be4ad171f1672186a0601984e7999c45a229c1b4"
+    },
+    {
+      "target": "docs/features/FEAT-009/ui-prototype/README.md",
+      "revision": "876a4870d42d0b54561d287bddc395b26f3eee9d"
     }
   ]
 }
