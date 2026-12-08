@@ -4,7 +4,6 @@ package accountintegration
 
 import (
 	"errors"
-	"fmt"
 	"testing"
 	"time"
 
@@ -150,5 +149,4 @@ func TestManagedAccountsListAndInspect(t *testing.T) {
 	if _, err := inspectSvc.Get(ctx, adminID); !errors.Is(err, accounts.ErrManagedAccountNotFound) {
 		t.Fatalf("expected ErrManagedAccountNotFound for admin, got %v", err)
 	}
-	_ = fmt.Sprintf("verified")
 }
