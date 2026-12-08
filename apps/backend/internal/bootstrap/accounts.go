@@ -84,6 +84,7 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 	recoveries := postgres.PasswordRecoveryRequests{Pool: pool}
 	googleAccounts := postgres.AccountGoogle{Pool: pool}
 	businessInvitations := postgres.BusinessInvitations{Pool: pool}
+	managedAccountStore := postgres.NewManagedAccountStore(pool)
 	tokens := accounts.NewAccessTokens(settings.accessTokenKey)
 	passwords := accounts.NewPasswords()
 	references := accounts.NewRegistrationReferences(settings.registration.ReferenceSigning)
@@ -126,14 +127,16 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 			Store: googleAccounts, Verifier: googleProofs, Continuations: continuations,
 			ContactEmail: googleContactEmail, Tokens: tokens,
 		},
-		GoogleContactEmail:  googleContactEmail,
-		GoogleLink:          accounts.GoogleLink{Store: googleAccounts, Continuations: continuations},
-		BusinessProvisioner: accounts.NewBusinessInvitationProvisioner(businessInvitations, settings.businessDelivery, nil),
-		BusinessInvitations: accounts.NewBusinessInvitationLister(businessInvitations, nil),
-		BusinessReissuer:    accounts.NewBusinessInvitationReissuer(businessInvitations, settings.businessDelivery, nil),
-		BusinessRevoker:     accounts.NewBusinessInvitationRevoker(businessInvitations, nil),
-		BusinessPreviewer:   accounts.NewBusinessInvitationPreviewer(businessInvitations, nil),
-		BusinessActivator:   accounts.NewBusinessAccountActivator(businessInvitations, settings.businessAvatars, passwords, tokens, nil),
+		GoogleContactEmail:      googleContactEmail,
+		GoogleLink:              accounts.GoogleLink{Store: googleAccounts, Continuations: continuations},
+		BusinessProvisioner:     accounts.NewBusinessInvitationProvisioner(businessInvitations, settings.businessDelivery, nil),
+		BusinessInvitations:     accounts.NewBusinessInvitationLister(businessInvitations, nil),
+		ManagedAccountLister:    accounts.NewManagedAccountListService(managedAccountStore),
+		ManagedAccountInspector: accounts.NewManagedAccountInspectService(managedAccountStore),
+		BusinessReissuer:        accounts.NewBusinessInvitationReissuer(businessInvitations, settings.businessDelivery, nil),
+		BusinessRevoker:         accounts.NewBusinessInvitationRevoker(businessInvitations, nil),
+		BusinessPreviewer:       accounts.NewBusinessInvitationPreviewer(businessInvitations, nil),
+		BusinessActivator:       accounts.NewBusinessAccountActivator(businessInvitations, settings.businessAvatars, passwords, tokens, nil),
 	})
 	stopRecovery := startPasswordRecoveryCleanup(ctx, postgres.PasswordRecoveryChallengeCleaner{Pool: pool})
 	stopGoogle := startGoogleAttemptCleanup(ctx, googleAccounts)
