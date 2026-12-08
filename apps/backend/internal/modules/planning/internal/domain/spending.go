@@ -55,6 +55,8 @@ type SpendingInput struct {
 	// Participants are the trip participant IDs.
 	Participants []string
 	Facts        PriceFacts
+	// Limits are the budgets and caps the estimates are checked against.
+	Limits SpendingLimits
 }
 
 // ViolationCode names the kind of a rule violation.
@@ -71,7 +73,44 @@ const (
 	// ViolationMultipleVisitOptions means the participant selected more than
 	// one visit-covering option.
 	ViolationMultipleVisitOptions ViolationCode = "multipleVisitOptions"
+	// ViolationIndividualBudgetExceeded means an individual trip's estimate
+	// exceeds the individual budget.
+	ViolationIndividualBudgetExceeded ViolationCode = "individualBudgetExceeded"
+	// ViolationGroupBudgetExceeded means a group trip's total exceeds the
+	// group budget.
+	ViolationGroupBudgetExceeded ViolationCode = "groupBudgetExceeded"
+	// ViolationParticipantCapExceeded means a participant's estimate exceeds
+	// the applicable cap. It never carries the cap, the excess or its holder.
+	ViolationParticipantCapExceeded ViolationCode = "participantCapExceeded"
 )
+
+// SpendingLimits are the limits that apply to a trip, read by the caller from
+// the current budget and cap facts. At most one of its fields is set.
+type SpendingLimits struct {
+	// IndividualBudgetVnd is the budget of an individual trip, nil for none.
+	IndividualBudgetVnd *int64
+	// Group holds the limits of a group trip, nil for an individual trip.
+	Group *GroupLimits
+}
+
+// GroupLimits are the limits of a group trip.
+type GroupLimits struct {
+	// BudgetVnd is the group budget, nil for none.
+	BudgetVnd *int64
+	// Members lists the trip participants with their eligibility and cap.
+	// Entries for accounts outside the trip are ignored.
+	Members []MemberLimit
+}
+
+// MemberLimit is one trip participant's eligibility and personal cap.
+type MemberLimit struct {
+	ParticipantID string
+	// Eligible reports whether the participant is currently eligible. The
+	// cap of an ineligible participant is ignored.
+	Eligible bool
+	// CapVnd is the participant's personal cap, nil for none.
+	CapVnd *int64
+}
 
 // Violation is one rule violation. StopID and ParticipantID name where it
 // applies. OptionID is set only when the violation concerns one option.
@@ -107,6 +146,8 @@ type ParticipantSpending struct {
 	// Incomplete is true when at least one of the participant's stop costs
 	// is unresolved, so the estimate covers only the known costs.
 	Incomplete bool
+	// ExceedsCap is true when the estimate exceeds the applicable cap.
+	ExceedsCap bool
 }
 
 // SpendingResult is the calculated spending of a draft.
@@ -119,9 +160,11 @@ type SpendingResult struct {
 	Violations []Violation
 }
 
-// CalculateSpending calculates each participant's spending at each stop. A
-// participant's estimate and the trip total sum only the known stop totals,
-// and every cost that cannot be established is reported as a violation.
+// CalculateSpending calculates each participant's spending at each stop and
+// checks it against the limits. A participant's estimate and the trip total
+// sum only the known stop totals, and every cost that cannot be established
+// is reported as a violation. Limits are checked against those known
+// estimates even when they are incomplete.
 func CalculateSpending(in SpendingInput) SpendingResult {
 	var res SpendingResult
 	estimates := make(map[string]int64, len(in.Participants))
@@ -149,7 +192,59 @@ func CalculateSpending(in SpendingInput) SpendingResult {
 			Incomplete:    incomplete[participant],
 		})
 	}
+	checkLimits(&res, in.Limits, in.Participants)
 	return res
+}
+
+// checkLimits adds the budget and cap violations for the calculated
+// estimates. A participant is flagged as exceeding the applicable cap, but no
+// result carries the cap, the excess or the member who set the cap.
+func checkLimits(res *SpendingResult, limits SpendingLimits, participants []string) {
+	if budget := limits.IndividualBudgetVnd; budget != nil {
+		for _, p := range res.Participants {
+			if p.EstimateVnd > *budget {
+				res.Violations = append(res.Violations, Violation{Code: ViolationIndividualBudgetExceeded, ParticipantID: p.ParticipantID})
+			}
+		}
+	}
+	group := limits.Group
+	if group == nil {
+		return
+	}
+	if group.BudgetVnd != nil && res.TotalVnd > *group.BudgetVnd {
+		res.Violations = append(res.Violations, Violation{Code: ViolationGroupBudgetExceeded})
+	}
+	limit, ok := applicableCap(group.Members, participants)
+	if !ok {
+		return
+	}
+	for i := range res.Participants {
+		if res.Participants[i].EstimateVnd > limit {
+			res.Participants[i].ExceedsCap = true
+			res.Violations = append(res.Violations, Violation{Code: ViolationParticipantCapExceeded, ParticipantID: res.Participants[i].ParticipantID})
+		}
+	}
+}
+
+// applicableCap is the lowest cap among the trip participants who are
+// currently eligible. It reports false when none of them has a cap. Entries
+// for accounts outside the trip and ineligible participants are ignored.
+func applicableCap(members []MemberLimit, participants []string) (int64, bool) {
+	inTrip := make(map[string]bool, len(participants))
+	for _, p := range participants {
+		inTrip[p] = true
+	}
+	var lowest int64
+	found := false
+	for _, m := range members {
+		if m.CapVnd == nil || !m.Eligible || !inTrip[m.ParticipantID] {
+			continue
+		}
+		if !found || *m.CapVnd < lowest {
+			lowest, found = *m.CapVnd, true
+		}
+	}
+	return lowest, found
 }
 
 // participantCost is one participant's cost at one stop and the violations

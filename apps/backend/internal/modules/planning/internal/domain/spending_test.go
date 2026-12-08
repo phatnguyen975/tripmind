@@ -251,7 +251,8 @@ func TestSpendingDraftInputsCarryNoClientAmounts(t *testing.T) {
 	} {
 		for i := 0; i < typ.NumField(); i++ {
 			name := strings.ToLower(typ.Field(i).Name)
-			if name == "facts" {
+			// Release facts and limits are read by the server, not the client.
+			if name == "facts" || name == "limits" {
 				continue
 			}
 			for _, banned := range []string{"price", "total", "estimate", "vnd", "amount", "cost"} {
