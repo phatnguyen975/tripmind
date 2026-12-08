@@ -258,3 +258,68 @@ func TestManagedAccountSuspendIntegration(t *testing.T) {
 		t.Fatalf("expected revoked_at set on business_invitations, got %v (err=%v)", revokedAt, err)
 	}
 }
+
+func TestManagedAccountReactivateIntegration(t *testing.T) {
+	ctx, _, migrations, dsn := integrationtest.Postgres(t)
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open pgxpool: %v", err)
+	}
+	defer pool.Close()
+	store := postgres.NewManagedAccountStore(pool)
+	now := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
+
+	adminID := uuid.New()
+	memberID := uuid.New()
+	pendingBizID := uuid.New()
+
+	_, err = pool.Exec(ctx, `
+		INSERT INTO accounts (id, email, display_name, role, status, password_hash, created_at, activated_at)
+		VALUES
+			($1, 'admin.react@tripmind.example', 'Admin React', 'admin', 'active', 'hash', $4, $4),
+			($2, 'member.react@example.com', 'Member React', 'member', 'suspended', 'hash', $4, $4),
+			($3, 'biz.react@example.com', 'Pending Biz React', 'business', 'suspended', NULL, $4, NULL)
+	`, adminID, memberID, pendingBizID, now)
+	if err != nil {
+		t.Fatalf("seed accounts: %v", err)
+	}
+
+	svc := accounts.NewManagedAccountReactivateService(store, fakeAccountStatusDelivery{})
+
+	// 1. Reactivate previously activated member -> active.
+	note := "Appeal approved"
+	memberDetail, err := svc.Reactivate(ctx, accounts.ReactivateManagedAccountInput{
+		AccountID: memberID,
+		AdminID:   adminID,
+		Reason:    &note,
+	})
+	if err != nil {
+		t.Fatalf("reactivate member: %v", err)
+	}
+	if memberDetail.Status != accounts.StatusActive || memberDetail.StatusHistory[0].DeliveryState != accounts.DeliveryStateSent {
+		t.Fatalf("unexpected member reactivate detail: %+v", memberDetail)
+	}
+
+	// 2. Reactivating non-suspended member -> ErrAccountNotSuspended.
+	if _, err := svc.Reactivate(ctx, accounts.ReactivateManagedAccountInput{
+		AccountID: memberID,
+		AdminID:   adminID,
+	}); !errors.Is(err, accounts.ErrAccountNotSuspended) {
+		t.Fatalf("expected ErrAccountNotSuspended, got %v", err)
+	}
+
+	// 3. Reactivate unactivated business without reason -> pending_activation with NULL reason.
+	bizDetail, err := svc.Reactivate(ctx, accounts.ReactivateManagedAccountInput{
+		AccountID: pendingBizID,
+		AdminID:   adminID,
+	})
+	if err != nil {
+		t.Fatalf("reactivate pending business: %v", err)
+	}
+	if bizDetail.Status != accounts.StatusPendingActivation || bizDetail.ActivatedAt != nil || bizDetail.StatusHistory[0].Reason != nil {
+		t.Fatalf("unexpected pending biz reactivate detail: %+v", bizDetail)
+	}
+}
