@@ -3,6 +3,7 @@ package planning
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
@@ -79,17 +80,139 @@ func TestViewCanonicalizesTheIdentifierAndPassesAnUnknownScheduleThrough(t *test
 
 // Access is decided on the stored schedule before any release fact is read, so
 // a schedule the viewer may not read is not described.
-func TestViewHidesSchedulesTheViewerMayNotReadBeforeProjecting(t *testing.T) {
-	group := viewGroupID
-	for name, stored := range map[string]StoredSchedule{
-		"another member's individual schedule": {ID: viewedScheduleID, CreatorID: viewOtherID},
-		"a group schedule of the viewer":       {ID: viewedScheduleID, CreatorID: viewCreatorID, GroupID: &group},
-		"a group schedule of another creator":  {ID: viewedScheduleID, CreatorID: viewOtherID, GroupID: &group},
+func TestViewHidesAnotherMembersIndividualScheduleBeforeProjecting(t *testing.T) {
+	store, releases := &viewStoreStub{stored: StoredSchedule{ID: viewedScheduleID, CreatorID: viewOtherID}}, &viewReleaseStub{}
+	got, err := Saves{Store: store, Releases: releases}.View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English)
+	if !errors.Is(err, ErrScheduleNotFound) || got.ID != "" || releases.reads != 0 {
+		t.Fatalf("View = (%+v, %v), release reads %d; want ErrScheduleNotFound and no projection", got, err, releases.reads)
+	}
+}
+
+// viewGroupStub is the group side of a View: the access read, which names the
+// group, and the read of its current limits. Both record their order.
+type viewGroupStub struct {
+	calls  *[]string
+	choice GroupChoices
+	access error
+	limits GroupInputs
+	read   error
+}
+
+func (g viewGroupStub) Read(_ context.Context, actor Actor, groupID string) (GroupChoices, error) {
+	*g.calls = append(*g.calls, "access:"+actor.AccountID+":"+groupID)
+	return g.choice, g.access
+}
+
+type viewLimitsStub struct{ viewGroupStub }
+
+func (g viewLimitsStub) Read(_ context.Context, actor Actor, groupID string) (GroupInputs, error) {
+	*g.calls = append(*g.calls, "limits:"+actor.AccountID+":"+groupID)
+	return g.limits, g.read
+}
+
+// orderedReleaseStub records that the release was read, and reads nothing.
+type orderedReleaseStub struct{ calls *[]string }
+
+func (r orderedReleaseStub) ReadRelease(context.Context, string, places.PlanningFactsRequest) (places.PlanningFactsResult, error) {
+	*r.calls = append(*r.calls, "release")
+	return places.PlanningFactsResult{}, nil
+}
+
+func groupViewSources(group viewGroupStub) (Saves, *[]string) {
+	calls := &[]string{}
+	group.calls = calls
+	budget := int64(3_000_000)
+	if group.limits.GroupBudgetVnd == nil {
+		group.limits.GroupBudgetVnd = &budget
+	}
+	stored := StoredSchedule{
+		ID: viewedScheduleID, CreatorID: viewOtherID, CreatorDisplayName: "Minh", GroupID: ptrTo(viewGroupID),
+		BudgetVnd: 3_000_000, StartingPlaceID: "p017",
+		Participants: []StoredParticipant{
+			{AccountID: viewCreatorID, DisplayName: "Linh", EstimateVnd: 900_000},
+			{AccountID: viewOtherID, DisplayName: "Minh", EstimateVnd: 900_000},
+		},
+	}
+	saves := Saves{
+		Store: &viewStoreStub{stored: stored}, Releases: orderedReleaseStub{calls: calls},
+		Choices: group, Evaluator: Evaluator{Groups: viewLimitsStub{group}},
+	}
+	return saves, calls
+}
+
+func ptrTo[T any](v T) *T { return &v }
+
+// A current member reads a group schedule of someone else, whether or not they
+// took part. The group is read through Travel Groups before anything is
+// projected, and the status comes from the limits read now.
+func TestViewServesAGroupScheduleToACurrentMemberAfterTheAccessCheck(t *testing.T) {
+	saves, calls := groupViewSources(viewGroupStub{
+		choice: GroupChoices{GroupID: viewGroupID, Name: "Saigon Weekend"},
+		limits: GroupInputs{Members: []GroupMember{{AccountID: viewCreatorID, Eligible: true}, {AccountID: viewOtherID, Eligible: true}}},
+	})
+
+	got, err := saves.View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Scope != GroupTrip || got.Group == nil || *got.Group != (StartedGroup{ID: viewGroupID, Name: "Saigon Weekend"}) {
+		t.Fatalf("scope %v, group %+v, want a group schedule of Saigon Weekend", got.Scope, got.Group)
+	}
+	if got.CreatorDisplayName != "Minh" || got.TotalVnd != 1_800_000 || got.BudgetAtAcceptanceVnd != 3_000_000 {
+		t.Errorf("creator %q, total %d, budget at acceptance %d; want Minh, 1800000, 3000000", got.CreatorDisplayName, got.TotalVnd, got.BudgetAtAcceptanceVnd)
+	}
+	if got.BudgetStatus == nil || got.BudgetStatus.State != WithinLimits || got.BudgetStatus.CurrentGroupBudgetVnd != 3_000_000 {
+		t.Errorf("budget status = %+v, want withinLimits under 3000000", got.BudgetStatus)
+	}
+	access := "access:" + viewCreatorID + ":" + viewGroupID
+	if len(*calls) != 3 || (*calls)[0] != access || !slices.Contains(*calls, "limits:"+viewCreatorID+":"+viewGroupID) || !slices.Contains(*calls, "release") {
+		t.Errorf("reads = %v, want the access check first, then the limits and the release", *calls)
+	}
+}
+
+// A viewer who is not a current member of the group, the creator after leaving
+// included, is refused by Travel Groups before the release is read.
+func TestViewHidesAGroupScheduleFromAViewerTheGroupRefusesBeforeProjecting(t *testing.T) {
+	saves, calls := groupViewSources(viewGroupStub{access: ErrGroupNotFound})
+
+	got, err := saves.View(context.Background(), viewActor(viewOtherID), viewedScheduleID, English)
+	if !errors.Is(err, ErrScheduleNotFound) || got.ID != "" {
+		t.Fatalf("View = (%+v, %v), want ErrScheduleNotFound", got, err)
+	}
+	if len(*calls) != 1 {
+		t.Fatalf("reads = %v, want only the refused access check", *calls)
+	}
+}
+
+// FEAT-004-T06.3-AC-04: the access check grants the viewer and the read of the
+// limits then refuses them, for example because they left the group in between.
+// The answer is not found, never a schedule without its group or its status.
+func TestViewNeverReturnsAGroupScheduleWithoutItsGroupOrStatus(t *testing.T) {
+	saves, _ := groupViewSources(viewGroupStub{choice: GroupChoices{GroupID: viewGroupID, Name: "Saigon Weekend"}, read: ErrGroupNotFound})
+
+	got, err := saves.View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English)
+	if !errors.Is(err, ErrScheduleNotFound) || got.ID != "" || got.Group != nil || got.BudgetStatus != nil {
+		t.Fatalf("View = (%+v, %v), want ErrScheduleNotFound and no schedule", got, err)
+	}
+}
+
+func TestViewNeedsItsGroupSourcesForAGroupSchedule(t *testing.T) {
+	saves, _ := groupViewSources(viewGroupStub{})
+	saves.Choices = nil
+	if _, err := saves.View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English); err == nil || errors.Is(err, ErrScheduleNotFound) {
+		t.Fatalf("View = %v, want a configuration error", err)
+	}
+}
+
+func TestViewPassesGroupReadFailuresThrough(t *testing.T) {
+	failure := errors.New("connection refused")
+	for name, group := range map[string]viewGroupStub{
+		"access check": {access: failure},
+		"limits read":  {choice: GroupChoices{GroupID: viewGroupID, Name: "Saigon Weekend"}, read: failure},
 	} {
-		store, releases := &viewStoreStub{stored: stored}, &viewReleaseStub{}
-		got, err := Saves{Store: store, Releases: releases}.View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English)
-		if !errors.Is(err, ErrScheduleNotFound) || got.ID != "" || releases.reads != 0 {
-			t.Errorf("%s: (%+v, %v), release reads %d; want ErrScheduleNotFound and no projection", name, got, err, releases.reads)
+		saves, _ := groupViewSources(group)
+		if got, err := saves.View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English); !errors.Is(err, failure) || got.ID != "" {
+			t.Errorf("%s: (%+v, %v), want the failure and no data", name, got, err)
 		}
 	}
 }
