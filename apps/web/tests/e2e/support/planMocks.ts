@@ -1,4 +1,8 @@
 import type { Page, Route } from "@playwright/test";
+import {
+  plannerSession,
+  plannerSessionId,
+} from "../../support/plannerFixtures.ts";
 
 export const saigonWeekend = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
 export const noBudgetGroup = "c7e9a1b3-5d7f-4a2c-9e4b-6f8a0c2e4d57";
@@ -143,4 +147,53 @@ export async function mockStart(page: Page) {
     });
   });
   return bodies;
+}
+
+export { plannerSession, plannerSessionId };
+
+interface DraftRequest {
+  draftRevision: number;
+  itinerary: {
+    date: string;
+    stops: { stopId?: string; startMinute: number; endMinute: number }[];
+  }[];
+}
+
+/**
+ * Serves one planning session for any session address and stores each
+ * draft it receives, answering with the session at the next revision.
+ */
+export async function mockSession(
+  page: Page,
+  body: ReturnType<typeof plannerSession> = plannerSession(),
+) {
+  let current = body;
+  const drafts: DraftRequest[] = [];
+  await page.route(/\/planning-sessions\/[0-9a-f-]{36}$/, (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: current })
+      : route.fallback(),
+  );
+  await page.route(/\/planning-sessions\/[0-9a-f-]{36}\/draft$/, (route) => {
+    const request = route.request().postDataJSON() as DraftRequest;
+    drafts.push(request);
+    const stops = current.draft.itinerary.flatMap((day) => day.stops);
+    current = {
+      ...current,
+      updatedAt: "2026-12-07T03:05:00.000Z",
+      draft: {
+        draftRevision: request.draftRevision + 1,
+        itinerary: request.itinerary.map((day) => ({
+          date: day.date,
+          stops: day.stops.map((stop) => ({
+            ...stops.find((item) => item.stopId === stop.stopId)!,
+            startMinute: stop.startMinute,
+            endMinute: stop.endMinute,
+          })),
+        })),
+      },
+    };
+    return route.fulfill({ json: current });
+  });
+  return drafts;
 }

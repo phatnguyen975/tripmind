@@ -20,7 +20,7 @@ export function PlanAccessGate({
   children,
 }: {
   access: PlanAccess;
-  load: "pending" | "error" | "denied" | "ready";
+  load: "pending" | "error" | "denied" | "notFound" | "ready";
   onRetry: () => void;
   children: ReactNode;
 }) {
@@ -46,6 +46,16 @@ export function PlanAccessGate({
         body={copy.ineligibleBody}
         to="/places"
         label={copy.discover}
+      />
+    );
+  }
+  if (load === "notFound") {
+    return (
+      <PlanStatePanelLink
+        title={copy.notFoundTitle}
+        body={copy.notFoundBody}
+        to="/plans"
+        label={copy.backToPlans}
       />
     );
   }

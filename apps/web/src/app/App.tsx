@@ -20,7 +20,11 @@ import {
   MyPlacesRoute,
   PlaceDetailsRoute,
 } from "@/app/routes/placesRoutes";
-import { NewPlanRoute, PlansRoute } from "@/app/routes/plansRoutes";
+import {
+  NewPlanRoute,
+  PlannerRoute,
+  PlansRoute,
+} from "@/app/routes/plansRoutes";
 import { RedirectIfAuthenticated, RequireAuth } from "@/app/routes/RouteGuards";
 import { signOutSession } from "@/features/accounts";
 import { CreditsPage } from "@/features/places";
@@ -57,6 +61,7 @@ export function AppRoutes() {
         <Route path="/join" element={<JoinRoute />} />
         <Route path="/plans" element={<PlansRoute />} />
         <Route path="/plans/new" element={<NewPlanRoute />} />
+        <Route path="/plans/:sessionId" element={<PlannerRoute />} />
 
         <Route
           path="/forgot-password"

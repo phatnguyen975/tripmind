@@ -7,9 +7,9 @@ import {
 import {
   draft,
   mockPlanner,
+  mockSession,
   mockStart,
   saigonWeekend,
-  sessionId,
 } from "./support/planMocks.js";
 import {
   groupDetails,
@@ -27,24 +27,6 @@ async function tabTo(page: Page, target: Locator) {
     await page.keyboard.press("Tab");
   }
   await expect(target).toBeFocused();
-}
-
-declare global {
-  interface Window {
-    __visitedPaths: string[];
-  }
-}
-
-/** Records every client-side navigation, including ones redirected away. */
-async function recordNavigation(page: Page) {
-  await page.addInitScript(() => {
-    window.__visitedPaths = [];
-    const push = history.pushState.bind(history);
-    history.pushState = (state, unused, url) => {
-      if (url) window.__visitedPaths.push(new URL(url, location.href).pathname);
-      return push(state, unused, url);
-    };
-  });
 }
 
 // 2026-12-07 10:00 in Ho Chi Minh City.
@@ -153,8 +135,8 @@ test.describe("New plan form", () => {
     page,
   }) => {
     await page.clock.setFixedTime(clock);
-    await recordNavigation(page);
     await mockPlanner(page);
+    await mockSession(page);
     const bodies = await mockStart(page);
     await page.goto("/plans/new");
     await expect(
@@ -181,11 +163,9 @@ test.describe("New plan form", () => {
     await tabTo(page, page.getByRole("button", { name: "Bắt đầu lập lịch" }));
     await page.keyboard.press("Enter");
 
-    // Until the planner route exists, the address falls through to the
-    // catch-all redirect, so check the navigation history instead.
-    await expect
-      .poll(() => page.evaluate(() => window.__visitedPaths))
-      .toContain(`/plans/${sessionId}`);
+    await expect(
+      page.getByRole("heading", { name: "Lập lịch trình", level: 1 }),
+    ).toBeFocused();
     expect(bodies).toEqual([
       {
         scope: "individual",
