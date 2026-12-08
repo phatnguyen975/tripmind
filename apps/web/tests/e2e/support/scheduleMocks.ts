@@ -157,12 +157,15 @@ export function scheduleDetail() {
 }
 
 /** Serves one saved schedule and records place and release requests. */
-export async function mockSchedule(page: Page) {
+export async function mockSchedule(
+  page: Page,
+  body: object = scheduleDetail(),
+) {
   const placeRequests: string[] = [];
   await page.route("**/schedules/*", (route) => {
     // The page itself is served by the dev server.
     if (route.request().resourceType() === "document") return route.fallback();
-    return route.fulfill({ json: scheduleDetail() });
+    return route.fulfill({ json: body });
   });
   // Only the API's place and release endpoints: the dev server also serves
   // source files whose paths contain "places".
@@ -176,4 +179,18 @@ export async function mockSchedule(page: Page) {
     },
   );
   return placeRequests;
+}
+
+/** The same schedule, over both the group budget and the applicable cap. */
+export function overBudgetDetail() {
+  const detail = scheduleDetail();
+  return {
+    ...detail,
+    budgetStatus: {
+      state: "overBudget" as const,
+      currentGroupBudgetVnd: 2500000,
+      exceededLimits: ["groupBudget", "applicableCap"],
+      participantsOverCap: [detail.participants[0]!.participantId],
+    },
+  };
 }

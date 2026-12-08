@@ -1,10 +1,17 @@
 import { useId } from "react";
 import { formatVnd, useLocale } from "@/shared/i18n";
-import type { Schedule } from "../api/scheduleSchemas";
+import type { BudgetStatus, Schedule } from "../api/scheduleSchemas";
 import { plansMessages } from "../locales/messages";
 
 /** Each participant's accepted estimate, the total, the budget at Save and the release. */
-export function ScheduleSpending({ schedule }: { schedule: Schedule }) {
+export function ScheduleSpending({
+  schedule,
+  status,
+}: {
+  schedule: Schedule;
+  /** Marks each participant whose estimate exceeds the applicable cap. */
+  status: BudgetStatus | null;
+}) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const headingId = useId();
@@ -26,6 +33,11 @@ export function ScheduleSpending({ schedule }: { schedule: Schedule }) {
             <span className="font-semibold">
               {formatVnd(person.estimateVnd, locale)}
             </span>
+            {status?.participantsOverCap.includes(person.participantId) && (
+              <span className="basis-full text-sm font-semibold text-[var(--error)]">
+                {copy.scheduleOverCapFlag}
+              </span>
+            )}
           </li>
         ))}
       </ul>

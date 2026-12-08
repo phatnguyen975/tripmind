@@ -13,6 +13,7 @@ import { describeTrip } from "../model/tripLabels";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { ScheduleItinerary } from "../ui/ScheduleItinerary";
 import { ScheduleSpending } from "../ui/ScheduleSpending";
+import { ScheduleStatus } from "../ui/ScheduleStatus";
 import { usePageHeading } from "../ui/usePageHeading";
 
 export type SchedulePageProps = PlanAccessProps;
@@ -122,7 +123,16 @@ export function SchedulePage(props: SchedulePageProps) {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
               <ScheduleItinerary schedule={schedule} />
               <div className="space-y-4">
-                <ScheduleSpending schedule={schedule} />
+                {schedule.budgetStatus && (
+                  <ScheduleStatus
+                    status={schedule.budgetStatus}
+                    participants={schedule.participants}
+                  />
+                )}
+                <ScheduleSpending
+                  schedule={schedule}
+                  status={schedule.budgetStatus}
+                />
               </div>
             </div>
           </>

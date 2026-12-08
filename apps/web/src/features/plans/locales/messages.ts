@@ -126,6 +126,7 @@ const vi = {
   scheduleOutdoor: "Ngoài trời",
   scheduleTotal: "Tổng",
   scheduleRelease: "Dữ liệu {version}",
+  scheduleOverCapFlag: "vượt mức chi tiêu cá nhân áp dụng",
 
   "e.required": "Hãy nhập mục này.",
   "e.daysCount": "Chọn từ 1 đến 7 ngày.",
@@ -272,6 +273,7 @@ const en: PlansMessages = {
   scheduleOutdoor: "Outdoor",
   scheduleTotal: "Total",
   scheduleRelease: "Data release {version}",
+  scheduleOverCapFlag: "over the applicable personal cap",
 
   "e.required": "Fill in this field.",
   "e.daysCount": "Choose from 1 to 7 days.",

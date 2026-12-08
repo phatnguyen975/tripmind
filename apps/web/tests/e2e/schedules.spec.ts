@@ -10,6 +10,7 @@ import {
   groupSchedule,
   mockSchedule,
   mockSchedules,
+  overBudgetDetail,
   scheduleSummary,
 } from "./support/scheduleMocks.js";
 
@@ -124,8 +125,12 @@ test.describe("Saved schedule page", () => {
       name: "Lịch trình",
       level: 2,
     });
-    const spending = page.getByRole("heading", { name: "Chi phí dự kiến" });
+    // The status card leads the cards beside the timeline.
+    const spending = page.getByRole("heading", { name: "Trong giới hạn" });
     await expect(spending).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Chi phí dự kiến" }),
+    ).toBeVisible();
     for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expectNoOverflow(page);
@@ -166,6 +171,30 @@ test.describe("Saved schedule page", () => {
       await expect(
         page.getByRole("heading", { level: 2 }).first(),
       ).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+  }
+});
+
+test.describe("Saved schedule status", () => {
+  for (const [locale, theme, over, cap] of [
+    ["vi", "light", "Vượt ngân sách", "vượt mức chi tiêu cá nhân áp dụng"],
+    ["en", "dark", "Over budget", "over the applicable personal cap"],
+  ] as const) {
+    test(`reads as text and has no axe violations when over budget in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await mockPlanner(page);
+      await mockSchedule(page, overBudgetDetail());
+      await page.goto(`/schedules/${detailId}`);
+      const card = page
+        .getByRole("heading", { name: over, level: 2 })
+        .locator("xpath=ancestor::section[1]");
+      await expect(card).toBeVisible();
+      // The status is words, so it stays readable without any color.
+      await expect(card).toContainText(cap);
+      await expect(page.getByText(cap).nth(1)).toBeVisible();
       await expectNoSeriousViolations(page);
     });
   }

@@ -14,6 +14,8 @@ import {
 import {
   blockPlaceRequests,
   cathedralStopId,
+  linhId,
+  minhId,
   scheduleDetail,
   serveSchedule,
 } from "../../tests/support/schedules";
@@ -278,5 +280,150 @@ describe("Saved schedule page", () => {
     await loaded();
     expect(screen.getAllByRole("list", { name: /^Ngày \d/ })).toHaveLength(2);
     expect(placeRequests).toEqual([]);
+  });
+
+  describe("current budget status", () => {
+    const anId = "b3d5f7a9-2c4e-4a6b-9d8f-1e3a5c7e9b11";
+    const threePeople = [
+      { participantId: linhId, displayName: "Linh", estimateVnd: 15000 },
+      { participantId: minhId, displayName: "Minh", estimateVnd: 5000 },
+      { participantId: anId, displayName: "An", estimateVnd: 0 },
+    ];
+    const status = (
+      state: "withinLimits" | "overBudget",
+      exceededLimits: string[],
+      participantsOverCap: string[] = [],
+      currentGroupBudgetVnd = 2500000,
+    ) => ({
+      state,
+      currentGroupBudgetVnd,
+      exceededLimits,
+      participantsOverCap,
+    });
+
+    it("shows Over budget, the current budget and the group-budget statement, leaving accepted amounts unchanged", async () => {
+      serveSession("member");
+      serveSchedule(
+        scheduleDetail({ budgetStatus: status("overBudget", ["groupBudget"]) }),
+      );
+      renderSchedule();
+      await loaded();
+      const card = section("Vượt ngân sách");
+      expect(card).toHaveTextContent(/Ngân sách nhóm hiện tại 2\.500\.000\s?₫/);
+      expect(card).toHaveTextContent(
+        "Tổng chi phí vượt ngân sách nhóm hiện tại.",
+      );
+      expect(card).not.toHaveTextContent("vượt mức chi tiêu cá nhân");
+      const spending = section("Chi phí dự kiến");
+      expect(spending).toHaveTextContent(/Ngân sách lúc lưu 3\.000\.000\s?₫/);
+      expect(spending).toHaveTextContent(/Tổng\s*20\.000\s?₫/);
+      expect(spending).not.toHaveTextContent("vượt mức chi tiêu cá nhân");
+    });
+
+    it("names every participant over the applicable cap and flags each, with no cap amount or holder", async () => {
+      serveSession("member");
+      serveSchedule(
+        scheduleDetail({
+          participants: threePeople,
+          budgetStatus: status(
+            "overBudget",
+            ["applicableCap"],
+            [linhId, minhId, anId],
+          ),
+        }),
+      );
+      renderSchedule();
+      await loaded();
+      const card = section("Vượt ngân sách");
+      expect(card).toHaveTextContent(
+        "Linh, Minh, An vượt mức chi tiêu cá nhân áp dụng.",
+      );
+      expect(card).not.toHaveTextContent("vượt ngân sách nhóm hiện tại");
+      const spending = section("Chi phí dự kiến");
+      for (const name of ["Linh", "Minh", "An"]) {
+        expect(
+          within(spending).getByText(name).closest("li"),
+        ).toHaveTextContent("vượt mức chi tiêu cá nhân áp dụng");
+      }
+      // Only budgets, estimates, the total and option prices are amounts.
+      const amounts = (screen.getByRole("main").textContent ?? "").match(
+        /\d[\d.]*\s?₫/g,
+      );
+      expect(new Set(amounts?.map((text) => text.replace(/\s/g, "")))).toEqual(
+        new Set([
+          "5.000₫",
+          "15.000₫",
+          "20.000₫",
+          "0₫",
+          "3.000.000₫",
+          "2.500.000₫",
+        ]),
+      );
+      expect(screen.getByRole("main").textContent).not.toMatch(
+        /đặt bởi|người đặt|set by|holder/i,
+      );
+    });
+
+    it("shows both statements when both limits are exceeded", async () => {
+      serveSession("member");
+      serveSchedule(
+        scheduleDetail({
+          participants: threePeople,
+          budgetStatus: status(
+            "overBudget",
+            ["groupBudget", "applicableCap"],
+            [minhId],
+          ),
+        }),
+      );
+      renderSchedule("en");
+      await loaded(/Dec 12, 2026/);
+      const card = section("Over budget");
+      expect(card).toHaveTextContent(
+        "The total is above the current group budget.",
+      );
+      expect(card).toHaveTextContent("Minh over the applicable personal cap.");
+    });
+
+    it("shows Within limits with no exceeded-limit text and still totals every estimate", async () => {
+      serveSession("member");
+      serveSchedule(
+        scheduleDetail({
+          participants: threePeople,
+          budgetStatus: status("withinLimits", [], [], 3000000),
+        }),
+      );
+      renderSchedule();
+      await loaded();
+      const card = section("Trong giới hạn");
+      expect(card).toHaveTextContent(/Ngân sách nhóm hiện tại 3\.000\.000\s?₫/);
+      expect(card).not.toHaveTextContent(/vượt/);
+      expect(section("Chi phí dự kiến")).toHaveTextContent(
+        /Tổng\s*20\.000\s?₫/,
+      );
+      expect(
+        screen.queryByRole("heading", { name: "Vượt ngân sách" }),
+      ).toBeNull();
+    });
+
+    it("has no status card for an individual schedule", async () => {
+      serveSession("member");
+      serveSchedule(
+        scheduleDetail({
+          scope: "individual",
+          group: null,
+          budgetStatus: null,
+        }),
+      );
+      renderSchedule();
+      await loaded();
+      expect(
+        screen.queryByRole("heading", { name: "Trong giới hạn" }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole("heading", { name: "Vượt ngân sách" }),
+      ).toBeNull();
+      expect(screen.queryByText(/Ngân sách nhóm hiện tại/)).toBeNull();
+    });
   });
 });

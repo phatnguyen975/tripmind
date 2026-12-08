@@ -37,6 +37,7 @@ const requiredKeys = [
   "scheduleOutdoor",
   "scheduleTotal",
   "scheduleRelease",
+  "scheduleOverCapFlag",
 ] as const;
 
 describe("saved schedule messages", () => {
