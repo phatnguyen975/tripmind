@@ -59,6 +59,11 @@ type PriceFacts struct {
 type Stop struct {
 	ID      StopID
 	PlaceID PlaceID
+	// StartMinute and EndMinute count minutes from midnight at the start of
+	// the stop's trip date, so a value above 1440 falls on the next civil
+	// date. The spending calculator does not read them.
+	StartMinute int
+	EndMinute   int
 	// Selections lists the option IDs selected by each participant ID.
 	Selections map[ParticipantID][]OptionID
 }
@@ -128,12 +133,14 @@ type MemberLimit struct {
 }
 
 // Violation is one rule violation. StopID and ParticipantID name where it
-// applies. OptionID is set only when the violation concerns one option.
+// applies. OptionID is set only when the violation concerns one option. Date
+// is the trip date it concerns and is zero when it concerns none.
 type Violation struct {
 	Code          ViolationCode
 	StopID        StopID
 	ParticipantID ParticipantID
 	OptionID      OptionID
+	Date          LocalDate
 }
 
 // ParticipantCost is one participant's cost at one stop.
