@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { HttpClient } from "@/shared/api";
 import type { SupportedLocale } from "@/shared/i18n";
+import { listMyGroupNames } from "./schedulesApi";
 
 // The plans feature reads only the fields its screens use. Objects are not
 // strict, so other fields of a real body never cause a rejection; the
@@ -23,11 +24,6 @@ const sessionSummary = z.object({
 
 const sessionPage = z.object({
   items: z.array(sessionSummary).max(50),
-  nextCursor: z.string().min(1).max(512).nullable(),
-});
-
-const groupPage = z.object({
-  items: z.array(z.object({ groupId: z.uuid(), name: z.string().min(1) })),
   nextCursor: z.string().min(1).max(512).nullable(),
 });
 
@@ -81,7 +77,6 @@ export interface PlanningGroup {
 
 /** Page size of the open-session list; one page holds all 20 open drafts. */
 export const SESSION_PAGE_SIZE = 50;
-const GROUP_PAGE_SIZE = 50;
 const PLACE_SUGGESTIONS = 10;
 
 export const plansQueryKeys = {
@@ -166,20 +161,7 @@ export async function listMyGroupsWithBudgets(
   client: HttpClient,
   signal: AbortSignal,
 ): Promise<PlanningGroup[]> {
-  const groups: { groupId: string; name: string }[] = [];
-  let cursor: string | null = null;
-  do {
-    const params = new URLSearchParams({ limit: String(GROUP_PAGE_SIZE) });
-    if (cursor !== null) params.set("cursor", cursor);
-    const page: z.infer<typeof groupPage> = groupPage.parse(
-      await client.request<unknown>(`/groups?${params}`, {
-        auth: true,
-        signal,
-      }),
-    );
-    groups.push(...page.items);
-    cursor = page.nextCursor;
-  } while (cursor !== null);
+  const groups = await listMyGroupNames(client, signal);
   return Promise.all(
     groups.map(async ({ groupId, name }) => ({
       groupId,

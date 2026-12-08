@@ -1,5 +1,5 @@
 import { useSession } from "@/app/providers/SessionContext";
-import { NewPlanPage, PlansPage } from "@/features/plans";
+import { NewPlanPage, PlansPage, SchedulePage } from "@/features/plans";
 
 function usePlanPageProps() {
   const {
@@ -34,4 +34,9 @@ export function PlansRoute() {
 export function NewPlanRoute() {
   const { key, props } = usePlanPageProps();
   return <NewPlanPage key={key} {...props} />;
+}
+
+export function ScheduleRoute() {
+  const { key, props } = usePlanPageProps();
+  return <SchedulePage key={key} {...props} />;
 }
