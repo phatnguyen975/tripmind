@@ -94,12 +94,12 @@ func registerBusinessInvitationActivation(
 
 		token := strings.TrimSpace(c.PostForm("token"))
 		password := c.PostForm("password")
-		var issues []httpapi.FieldError
+		var issues []httpapi.RequestFieldIssue
 		if token == "" {
-			issues = append(issues, httpapi.FieldError{Pointer: "/token", Code: httpapi.FieldRequired, Message: "Invitation token is required."})
+			issues = append(issues, httpapi.RequestFieldIssue{Pointer: "/token", Code: httpapi.FieldRequired, Message: "Invitation token is required."})
 		}
 		if password == "" {
-			issues = append(issues, httpapi.FieldError{Pointer: "/password", Code: httpapi.FieldRequired, Message: "Password is required."})
+			issues = append(issues, httpapi.RequestFieldIssue{Pointer: "/password", Code: httpapi.FieldRequired, Message: "Password is required."})
 		}
 		if len(issues) > 0 {
 			httpapi.WriteInvalidInput(c, issues)
@@ -143,15 +143,15 @@ func registerBusinessInvitationActivation(
 		var valErr *accounts.BusinessInvitationValidationError
 		switch {
 		case errors.As(err, &valErr):
-			fieldIssues := make([]httpapi.FieldError, 0, len(valErr.Fields))
+			fieldIssues := make([]httpapi.RequestFieldIssue, 0, len(valErr.Fields))
 			for _, f := range valErr.Fields {
-				fieldIssues = append(fieldIssues, httpapi.FieldError{Pointer: f.Pointer, Code: f.Code, Message: f.Message})
+				fieldIssues = append(fieldIssues, httpapi.RequestFieldIssue{Pointer: f.Pointer, Code: f.Code, Message: f.Message})
 			}
 			httpapi.WriteInvalidInput(c, fieldIssues)
 		case errors.Is(err, accounts.ErrBusinessAvatarTooLarge):
 			httpapi.WriteProblemKind(c, http.StatusRequestEntityTooLarge, "payload-too-large", "Avatar image is too large", "Choose a JPEG, PNG, or WebP image of 2 MiB or smaller and try again.")
 		case errors.Is(err, accounts.ErrBusinessAvatarInvalid):
-			httpapi.WriteInvalidInput(c, []httpapi.FieldError{{Pointer: "/avatar", Code: httpapi.FieldInvalid, Message: "Upload a JPEG, PNG, or WebP image."}})
+			httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{Pointer: "/avatar", Code: httpapi.FieldInvalid, Message: "Upload a JPEG, PNG, or WebP image."}})
 		case errors.Is(err, accounts.ErrBusinessAvatarUploadUnavailable):
 			httpapi.WriteProblemKind(c, http.StatusServiceUnavailable, "avatar-upload-unavailable", "Avatar upload is temporarily unavailable", "Could not save your avatar right now. Try again shortly or activate without an avatar.")
 		case errors.Is(err, accounts.ErrBusinessInvitationExpired):
