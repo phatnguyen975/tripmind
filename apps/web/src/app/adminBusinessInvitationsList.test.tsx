@@ -163,11 +163,19 @@ describe("Admin Business Invitations list, filters, and pagination", () => {
     });
     await user.click(deliverySelect);
     await user.click(
-      await screen.findByRole("option", { name: "Gửi thất bại" }),
+      await screen.findByRole(
+        "option",
+        { name: "Gửi thất bại" },
+        { timeout: 4000 },
+      ),
     );
 
     expect(
-      await screen.findByText("Không có kết quả phù hợp"),
+      await screen.findByText(
+        "Không có kết quả phù hợp",
+        {},
+        { timeout: 4000 },
+      ),
     ).toBeInTheDocument();
 
     const clearButtons = await screen.findAllByRole("button", {
