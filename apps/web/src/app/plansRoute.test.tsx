@@ -237,7 +237,7 @@ describe("Plans page titles and focus", () => {
     );
     expect(document.title).toBe("Kế hoạch của tôi · TripMind");
     await userEvent.click(
-      screen.getByRole("link", { name: "Lập kế hoạch mới" }),
+      screen.getAllByRole("link", { name: "Lập kế hoạch mới" })[0]!,
     );
     await waitFor(() =>
       expect(

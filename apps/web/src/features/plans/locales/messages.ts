@@ -33,9 +33,7 @@ const vi = {
   dates: "{start} – {end}",
   updatedAt: "Cập nhật {when}",
   resume: "Tiếp tục",
-  resumeLabel: "Tiếp tục kế hoạch {dates}",
   cancelDraft: "Huỷ bản nháp",
-  cancelDraftLabel: "Huỷ bản nháp {dates}",
   cancelDraftTitle: "Huỷ bản nháp này?",
   cancelDraftBody:
     "Bản nháp sẽ đóng lại và không lưu được nữa. Thao tác này không hoàn tác được.",
@@ -145,9 +143,7 @@ const en: PlansMessages = {
   dates: "{start} – {end}",
   updatedAt: "Updated {when}",
   resume: "Resume",
-  resumeLabel: "Resume the plan for {dates}",
   cancelDraft: "Cancel draft",
-  cancelDraftLabel: "Cancel the draft for {dates}",
   cancelDraftTitle: "Cancel this draft?",
   cancelDraftBody:
     "The draft closes and can no longer be saved. This can't be undone.",
