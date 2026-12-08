@@ -23,3 +23,18 @@ JOIN accounts AS a ON a.id = m.account_id
 WHERE g.id = $1
   AND EXISTS (SELECT 1 FROM group_memberships AS r WHERE r.group_id = g.id AND r.account_id = $2)
 ORDER BY is_organizer DESC, m.joined_at, m.account_id;
+
+-- name: LockGroupForPlanning :one
+-- Takes the group row FOR UPDATE on the caller's transaction for Itinerary
+-- Planning's Save, so group budget, cap and membership writes, which lock the
+-- same row, wait until that transaction ends. The row is locked only when the
+-- requesting account belongs to the group; otherwise nothing is returned and
+-- nothing is locked, so an unknown group and a group the account is not in look
+-- the same. The members are read by a separate statement after this one, so
+-- under READ COMMITTED they come from a snapshot taken once the lock is held.
+-- This query serves no HTTP route.
+SELECT g.id
+FROM travel_groups AS g
+WHERE g.id = $1
+  AND EXISTS (SELECT 1 FROM group_memberships AS r WHERE r.group_id = g.id AND r.account_id = $2)
+FOR UPDATE OF g;

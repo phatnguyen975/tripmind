@@ -426,14 +426,54 @@ func (s TravelGroups) CountInvitationAttempt(ctx context.Context, accountID stri
 // selects a cap only for a member whose account is an active member. Nothing
 // here is cached or reserved; the caller rechecks under its own lock.
 func (s TravelGroups) PlanningInputsForMember(ctx context.Context, groupID, accountID string) (groups.PlanningInputs, error) {
-	var group, requester pgtype.UUID
-	if err := group.Scan(groupID); err != nil {
+	group, requester, ok := planningIdentifiers(groupID, accountID)
+	if !ok {
 		return groups.PlanningInputs{}, groups.ErrGroupNotFound
+	}
+	return readPlanningInputs(ctx, groupsql.New(s.Pool), group, requester)
+}
+
+// LockedGroupPlanningInputs is the transaction-bound form of
+// PlanningInputsForMember for Itinerary Planning's Save. It runs on the
+// caller's transaction: it takes the group row FOR UPDATE, so group budget,
+// cap and membership writes wait until that transaction ends, and then reads
+// the budget, the members, their eligibility and the caps of eligible members
+// from a snapshot taken after the lock is held. It returns
+// groups.ErrGroupNotFound, with no data and no lock, unless the account
+// belongs to the group. Travel Groups owns this query so that planning SQL
+// never reads group memberships or personal caps. The transaction must run
+// under READ COMMITTED; a stricter level fixes its snapshot before the lock.
+func LockedGroupPlanningInputs(ctx context.Context, tx pgx.Tx, groupID, accountID string) (groups.PlanningInputs, error) {
+	group, requester, ok := planningIdentifiers(groupID, accountID)
+	if !ok {
+		return groups.PlanningInputs{}, groups.ErrGroupNotFound
+	}
+	queries := groupsql.New(tx)
+	if _, err := queries.LockGroupForPlanning(ctx, groupsql.LockGroupForPlanningParams{ID: group, AccountID: requester}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return groups.PlanningInputs{}, groups.ErrGroupNotFound
+		}
+		return groups.PlanningInputs{}, fmt.Errorf("lock group for planning: %w", err)
+	}
+	return readPlanningInputs(ctx, queries, group, requester)
+}
+
+// planningIdentifiers parses the group and requesting account identifiers. A
+// malformed one reports false, which callers treat as an unknown group.
+func planningIdentifiers(groupID, accountID string) (group, requester pgtype.UUID, ok bool) {
+	if err := group.Scan(groupID); err != nil {
+		return group, requester, false
 	}
 	if err := requester.Scan(accountID); err != nil {
-		return groups.PlanningInputs{}, groups.ErrGroupNotFound
+		return group, requester, false
 	}
-	rows, err := groupsql.New(s.Pool).ListGroupPlanningMembers(ctx, groupsql.ListGroupPlanningMembersParams{ID: group, AccountID: requester})
+	return group, requester, true
+}
+
+// readPlanningInputs runs the planning members statement and maps its rows. It
+// returns groups.ErrGroupNotFound when the requester is not in the group.
+func readPlanningInputs(ctx context.Context, queries *groupsql.Queries, group, requester pgtype.UUID) (groups.PlanningInputs, error) {
+	rows, err := queries.ListGroupPlanningMembers(ctx, groupsql.ListGroupPlanningMembersParams{ID: group, AccountID: requester})
 	if err != nil {
 		return groups.PlanningInputs{}, fmt.Errorf("read group planning inputs: %w", err)
 	}
