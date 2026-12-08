@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatVnd } from "./formatVnd";
 
-describe("group VND amounts", () => {
+describe("VND amounts", () => {
   it.each([
     ["vi", 4000000, "4.000.000\u00a0₫"],
     ["en", 4000000, "₫4,000,000"],

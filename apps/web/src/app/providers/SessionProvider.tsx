@@ -26,6 +26,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<SessionAccount | null>(null);
   const [notice, setNotice] = useState<SessionNotice>(null);
   const [deniedAccount, setDeniedAccount] = useState<string | null>(null);
+  const [plansDeniedAccount, setPlansDeniedAccount] = useState<string | null>(
+    null,
+  );
   const [sessionVersion, setSessionVersion] = useState(0);
   const sessionVersionRef = useRef(0);
   const currentAccountId = useRef<string | null>(null);
@@ -59,7 +62,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ) {
         void queryClient.cancelQueries({ queryKey: ["groups"] });
         queryClient.removeQueries({ queryKey: ["groups"] });
+        void queryClient.cancelQueries({ queryKey: ["plans"] });
+        queryClient.removeQueries({ queryKey: ["plans"] });
         setDeniedAccount(null);
+        setPlansDeniedAccount(null);
         sessionVersionRef.current++;
         setSessionVersion(sessionVersionRef.current);
       }
@@ -89,6 +95,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setDeniedAccount(accountId);
       void queryClient.cancelQueries({ queryKey: ["groups", accountId] });
       queryClient.removeQueries({ queryKey: ["groups", accountId] });
+    },
+    [queryClient],
+  );
+
+  const denyPlans = useCallback(
+    (accountId: string) => {
+      if (currentAccountId.current !== accountId) return;
+      setPlansDeniedAccount(accountId);
+      void queryClient.cancelQueries({ queryKey: ["plans", accountId] });
+      queryClient.removeQueries({ queryKey: ["plans", accountId] });
     },
     [queryClient],
   );
@@ -133,6 +149,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       sessionVersion,
       isCurrentSession,
       denyGroups,
+      plansDenied: !!account && plansDeniedAccount === account.id,
+      denyPlans,
     }),
     [
       status,
@@ -146,6 +164,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       sessionVersion,
       isCurrentSession,
       denyGroups,
+      plansDeniedAccount,
+      denyPlans,
     ],
   );
 

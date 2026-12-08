@@ -5,6 +5,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useSession } from "@/app/providers/SessionContext";
 import { groupMessages } from "@/features/groups";
 import { getPlaceMessages } from "@/features/places";
+import { plansMessages } from "@/features/plans";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
 import { Select, SkipLink, useTheme, type ThemePreference } from "@/shared/ui";
 
@@ -47,7 +48,8 @@ export interface AppShellProps {
 export function AppShell({ onSignOut }: AppShellProps) {
   const { t, locale, setLocale } = useLocale();
   const { theme, setTheme } = useTheme();
-  const { status, account, signOutLocal, groupsDenied } = useSession();
+  const { status, account, signOutLocal, groupsDenied, plansDenied } =
+    useSession();
   const navigate = useNavigate();
 
   const localeOptions = useMemo(
@@ -133,6 +135,18 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   {getPlaceMessages(locale).myPlacesNav}
                 </NavLink>
               )}
+              {status === "authenticated" &&
+                account?.role === "member" &&
+                !plansDenied && (
+                  <NavLink
+                    to="/plans"
+                    className={({ isActive }) =>
+                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                    }
+                  >
+                    {plansMessages[locale].nav}
+                  </NavLink>
+                )}
             </nav>
           </div>
 
