@@ -215,11 +215,18 @@ type StoredSchedule struct {
 // ScheduleStore saves and reads schedules. It is bound to the PostgreSQL
 // adapter.
 type ScheduleStore interface {
+	// FindSaveRequest returns the accepted Save the creator's key is bound to,
+	// and false when the key is not bound.
+	FindSaveRequest(ctx context.Context, creatorID, key string) (SaveMapping, bool, error)
 	// SaveSchedule runs one Save transaction. It takes the shared publication
-	// locks, the creator's account row and the session row in that order, calls
-	// decide, and stores what decide returns together with the replay mapping
-	// and the session's move to saved. It returns the new schedule's ID.
-	SaveSchedule(ctx context.Context, command SaveCommand, decide DecideSave) (string, error)
+	// locks, the creator's account row and the session row in that order and
+	// resolves the key again: a key bound to the same submission answers with
+	// that schedule, replayed, and a key bound to another one returns a
+	// *KeyReusedError, either way storing nothing. Otherwise it calls decide and
+	// stores what decide returns together with the replay mapping and the
+	// session's move to saved. When a concurrent Save bound the key first, it
+	// rolls back and runs the transaction once more.
+	SaveSchedule(ctx context.Context, command SaveCommand, decide DecideSave) (SavedSchedule, error)
 	// ReadSchedule returns the stored schedule.
 	ReadSchedule(ctx context.Context, scheduleID string) (StoredSchedule, error)
 	// RecordRejectedSave records a rejected Save in a transaction of its own,
@@ -228,8 +235,36 @@ type ScheduleStore interface {
 	RecordRejectedSave(ctx context.Context, rejected RejectedSave) error
 }
 
+// SaveMapping is the accepted Save an idempotency key is bound to.
+type SaveMapping struct {
+	ScheduleID    string
+	RequestDigest [32]byte
+}
+
+// Matches reports whether the key was bound to the submission with the digest,
+// and not to another submission.
+func (m SaveMapping) Matches(digest [32]byte) bool { return m.RequestDigest == digest }
+
+// SavedSchedule is the schedule a Save transaction answers with.
+type SavedSchedule struct {
+	ScheduleID string
+	// Replayed is true when the key was already bound to this submission and the
+	// transaction stored nothing.
+	Replayed bool
+}
+
+// KeyReusedError reports an Idempotency-Key that is bound to an accepted Save
+// of another submission. Nothing was saved. It carries the creator's session as
+// it was read, for the event that records the rejection.
+type KeyReusedError struct{ Session SessionRecord }
+
+func (e *KeyReusedError) Error() string {
+	return "the idempotency key belongs to another submission"
+}
+
 // The reasons a rejected Save records: the last segment of the problem type.
 const (
+	rejectionKeyReused       = "idempotency-key-reused"
 	rejectionStale           = "planning-revision-stale"
 	rejectionScheduleInvalid = "schedule-invalid"
 	rejectionEstimateChanged = "estimate-changed"
@@ -298,9 +333,11 @@ type Schedule struct {
 	BudgetStatus *BudgetStatus
 }
 
-// SaveOutcome is a Save that was accepted.
+// SaveOutcome is a Save that was accepted, now or earlier under the same key.
 type SaveOutcome struct {
 	Schedule Schedule
+	// Replayed is true when the key had already been bound to this submission.
+	Replayed bool
 }
 
 // Saves saves reviewed drafts as schedules.
@@ -412,8 +449,17 @@ func (s Saves) Save(ctx context.Context, actor Actor, request SaveRequest) (Save
 	if err != nil {
 		return SaveOutcome{}, err
 	}
-	// A session that is not open is closed. A repeated Save of an accepted
-	// submission is answered before this check once replay exists.
+	// One instant serves both evaluations and every time the Save stores.
+	at := s.Evaluator.Now().UTC().Truncate(time.Microsecond)
+	// A key that is already bound answers before the state of the session, the
+	// release and the draft are looked at.
+	mapping, bound, err := s.Store.FindSaveRequest(ctx, actor.AccountID, request.IdempotencyKey)
+	if err != nil {
+		return SaveOutcome{}, err
+	}
+	if bound {
+		return s.resolveKey(ctx, actor, request, at, record, mapping)
+	}
 	if record.State != StateOpen {
 		return SaveOutcome{}, &SessionClosedError{State: record.State, ScheduleID: record.ScheduleID}
 	}
@@ -422,8 +468,6 @@ func (s Saves) Save(ctx context.Context, actor Actor, request SaveRequest) (Save
 		return SaveOutcome{}, err
 	}
 
-	// One instant serves both evaluations and every time the Save stores.
-	at := s.Evaluator.Now().UTC().Truncate(time.Microsecond)
 	forecasts := &recordedForecasts{source: s.Evaluator.Forecasts}
 	before := s.Evaluator
 	before.Now, before.Forecasts = func() time.Time { return at }, forecasts
@@ -445,11 +489,25 @@ func (s Saves) Save(ctx context.Context, actor Actor, request SaveRequest) (Save
 	if err != nil {
 		return SaveOutcome{}, s.refuse(ctx, actor, request, at, err)
 	}
-	schedule, err := s.read(ctx, actor, stored, request.Language)
+	schedule, err := s.read(ctx, actor, stored.ScheduleID, request.Language)
 	if err != nil {
 		return SaveOutcome{}, err
 	}
-	return SaveOutcome{Schedule: schedule}, nil
+	return SaveOutcome{Schedule: schedule, Replayed: stored.Replayed}, nil
+}
+
+// resolveKey answers a Save whose key is bound before any rule is looked at: the
+// schedule of the accepted Save when the submission is the same, and a refusal
+// when the key belongs to another one.
+func (s Saves) resolveKey(ctx context.Context, actor Actor, request SaveRequest, at time.Time, record SessionRecord, mapping SaveMapping) (SaveOutcome, error) {
+	if !mapping.Matches(request.RequestDigest()) {
+		return SaveOutcome{}, s.refuse(ctx, actor, request, at, &KeyReusedError{Session: record})
+	}
+	schedule, err := s.read(ctx, actor, mapping.ScheduleID, request.Language)
+	if err != nil {
+		return SaveOutcome{}, err
+	}
+	return SaveOutcome{Schedule: schedule, Replayed: true}, nil
 }
 
 // refuse records the rejection a Save transaction returned, when it is one the
@@ -462,9 +520,12 @@ func (s Saves) refuse(ctx context.Context, actor Actor, request SaveRequest, at 
 		stale   *staleSave
 		invalid *ScheduleInvalidError
 		changed *EstimateChangedError
+		reused  *KeyReusedError
 		answer  = err
 	)
 	switch {
+	case errors.As(err, &reused):
+		rejected.Reason, rejected.InputRevision, rejected.DraftRevision = rejectionKeyReused, reused.Session.InputRevision, reused.Session.DraftRevision
 	case errors.As(err, &stale):
 		rejected.Reason, rejected.InputRevision, rejected.DraftRevision = rejectionStale, stale.current.InputRevision, stale.current.DraftRevision
 		answer = Sessions{Evaluator: s.Evaluator}.stale(ctx, actor, stale.current)
@@ -506,10 +567,13 @@ func (s Saves) newScheduleID() string {
 // accept checks the submission against the session as the transaction locked
 // it, reruns the rules on the release facts and calendars it reads there and
 // the forecast read before it, and maps an accepted result to the rows a Save
-// stores. It refuses, storing nothing, a submission whose revisions are no
-// longer current, a draft that breaks a rule and an estimate that is not the
+// stores. It refuses, storing nothing, a session that is no longer open, a
+// submission whose revisions are no longer current, a draft that breaks a rule and an estimate that is not the
 // one that was reviewed.
 func (s Saves) accept(ctx context.Context, actor Actor, save SaveRequest, scheduleID string, at time.Time, forecasts replayedForecasts, locked LockedSave) (AcceptedSchedule, error) {
+	if locked.Session.State != StateOpen {
+		return AcceptedSchedule{}, &SessionClosedError{State: locked.Session.State, ScheduleID: locked.Session.ScheduleID}
+	}
 	if locked.Session.InputRevision != save.InputRevision || locked.Session.DraftRevision != save.DraftRevision {
 		return AcceptedSchedule{}, &staleSave{current: locked.Session}
 	}

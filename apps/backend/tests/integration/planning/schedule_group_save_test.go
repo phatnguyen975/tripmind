@@ -3,6 +3,7 @@
 package planningintegration
 
 import (
+	"context"
 	"net/http"
 	"reflect"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/dataimport"
 )
 
@@ -37,9 +39,16 @@ func groupSaveRelease() *release {
 // after Linh and Minh, and a group budget of 3,000,000 VND. Nobody has a cap.
 func newGroupSaveServer(t *testing.T) *startServer {
 	t.Helper()
+	return newGroupSaveServerWith(t, nil)
+}
+
+// newGroupSaveServerWith is newGroupSaveServer with a hook at the points of a
+// Save transaction.
+func newGroupSaveServerWith(t *testing.T, hook func(context.Context, postgres.SavePoint) error) *startServer {
+	t.Helper()
 	s := newConfiguredServer(t, serverConfig{
 		published: true, now: at(2026, time.December, 7, 10, 0), release: groupSaveRelease(),
-		source: &forecasts{forecast: forecastOn(controlledNow)},
+		source: &forecasts{forecast: forecastOn(controlledNow)}, hook: hook,
 	})
 	s.exec(`INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at)
 		VALUES ($1, 'an@example.test', 'An', 'member', 'active', 'hash', now())`, anID)

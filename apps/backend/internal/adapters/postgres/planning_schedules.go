@@ -23,6 +23,9 @@ var _ planning.ScheduleStore = PlanningSchedules{}
 type SavePoint string
 
 const (
+	// SavePointAfterReplayCheck is reached once a Save's replay pre-check found
+	// no mapping for its key, before the transaction starts.
+	SavePointAfterReplayCheck SavePoint = "after-replay-check"
 	// SavePointAfterLocks is reached once the Save holds all of its locks.
 	SavePointAfterLocks SavePoint = "after-locks"
 	// SavePointBeforeReplayMapping is reached after the schedule rows are
@@ -40,6 +43,14 @@ const (
 // publicationScopeChecked is the publication lock scope of the checked data.
 // A holiday calendar's scope is its year.
 const publicationScopeChecked = 0
+
+// maxSaveAttempts is how often a Save transaction runs when a concurrent Save
+// binds its key first: once, and once more to resolve to a replay or a refusal.
+const maxSaveAttempts = 2
+
+// errSaveKeyLost reports that a concurrent Save bound the key between this
+// transaction's check and its insert. The transaction rolls back and runs again.
+var errSaveKeyLost = errors.New("a concurrent Save bound the key first")
 
 // PlanningSchedules persists accepted schedules.
 type PlanningSchedules struct {
@@ -70,23 +81,34 @@ func (s PlanningSchedules) reach(ctx context.Context, point SavePoint) error {
 // participants, the stops, the options, the calendar uses and the replay
 // mapping. The session moves to saved and the save_accepted event is recorded
 // in the same transaction, so a failure anywhere leaves nothing.
-func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.SaveCommand, decide planning.DecideSave) (string, error) {
+func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.SaveCommand, decide planning.DecideSave) (planning.SavedSchedule, error) {
 	creator, err := parseUUID(command.CreatorID)
 	if err != nil {
-		return "", planning.ErrAccessDenied
+		return planning.SavedSchedule{}, planning.ErrAccessDenied
 	}
 	session, err := parseUUID(command.SessionID)
 	if err != nil {
-		return "", planning.ErrSessionNotFound
+		return planning.SavedSchedule{}, planning.ErrSessionNotFound
 	}
 	accounts := make([]pgtype.UUID, len(command.AccountIDs))
 	for i, id := range command.AccountIDs {
 		if accounts[i], err = parseUUID(id); err != nil {
-			return "", fmt.Errorf("account identifier: %w", err)
+			return planning.SavedSchedule{}, fmt.Errorf("account identifier: %w", err)
 		}
 	}
-	var scheduleID string
-	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+	for attempt := 1; ; attempt++ {
+		saved, err := s.saveOnce(ctx, command, decide, creator, session, accounts)
+		if errors.Is(err, errSaveKeyLost) && attempt < maxSaveAttempts {
+			continue
+		}
+		return saved, err
+	}
+}
+
+// saveOnce runs one attempt of the Save transaction.
+func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCommand, decide planning.DecideSave, creator, session pgtype.UUID, accounts []pgtype.UUID) (planning.SavedSchedule, error) {
+	var saved planning.SavedSchedule
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
 		scopes := []int32{publicationScopeChecked}
 		for _, year := range command.CoveredYears {
@@ -126,6 +148,18 @@ func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.Sa
 		if err := s.reach(ctx, SavePointAfterLocks); err != nil {
 			return err
 		}
+		// The key is resolved again under the session lock: a Save that committed
+		// while this one waited has bound it.
+		mapping, err := queries.GetScheduleSaveRequest(ctx, planningsql.GetScheduleSaveRequestParams{ActorID: creator, SaveKey: command.SaveKey})
+		if err == nil {
+			if !saveMapping(mapping).Matches(command.RequestDigest) {
+				return &planning.KeyReusedError{Session: record}
+			}
+			saved = planning.SavedSchedule{ScheduleID: mapping.ScheduleID.String(), Replayed: true}
+			return nil
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
 		accepted, err := decide(ctx, planning.LockedSave{
 			Session: record,
 			Evidence: planning.Evidence{
@@ -140,17 +174,41 @@ func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.Sa
 		if err := s.insertAccepted(ctx, tx, command, creator, session, accepted); err != nil {
 			return err
 		}
-		scheduleID = accepted.ScheduleID
+		saved = planning.SavedSchedule{ScheduleID: accepted.ScheduleID}
 		return nil
 	})
 	if err != nil {
 		switch {
-		case errors.Is(err, planning.ErrAccessDenied), errors.Is(err, planning.ErrSessionNotFound), errors.Is(err, planning.ErrGroupNotFound):
-			return "", err
+		case errors.Is(err, planning.ErrAccessDenied), errors.Is(err, planning.ErrSessionNotFound), errors.Is(err, planning.ErrGroupNotFound), errors.Is(err, errSaveKeyLost):
+			return planning.SavedSchedule{}, err
 		}
-		return "", fmt.Errorf("save schedule: %w", err)
+		return planning.SavedSchedule{}, fmt.Errorf("save schedule: %w", err)
 	}
-	return scheduleID, nil
+	return saved, nil
+}
+
+// FindSaveRequest returns the accepted Save the creator's key is bound to. A key
+// that is not bound is the replay pre-check passing.
+func (s PlanningSchedules) FindSaveRequest(ctx context.Context, creatorID, key string) (planning.SaveMapping, bool, error) {
+	creator, err := parseUUID(creatorID)
+	if err != nil {
+		return planning.SaveMapping{}, false, planning.ErrAccessDenied
+	}
+	row, err := planningsql.New(s.Pool).GetScheduleSaveRequest(ctx, planningsql.GetScheduleSaveRequestParams{ActorID: creator, SaveKey: key})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return planning.SaveMapping{}, false, s.reach(ctx, SavePointAfterReplayCheck)
+	} else if err != nil {
+		return planning.SaveMapping{}, false, fmt.Errorf("read the save key: %w", err)
+	}
+	return saveMapping(row), true, nil
+}
+
+// saveMapping is the stored binding of a key as the module sees it. The column
+// holds exactly 32 bytes.
+func saveMapping(row planningsql.GetScheduleSaveRequestRow) planning.SaveMapping {
+	mapping := planning.SaveMapping{ScheduleID: row.ScheduleID.String()}
+	copy(mapping.RequestDigest[:], row.RequestDigest)
+	return mapping
 }
 
 // RecordRejectedSave records a rejected Save in a transaction of its own. It
@@ -305,10 +363,14 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 	if err := s.reach(ctx, SavePointBeforeReplayMapping); err != nil {
 		return err
 	}
-	if err := queries.InsertScheduleSaveRequest(ctx, planningsql.InsertScheduleSaveRequestParams{
+	bound, err := queries.InsertScheduleSaveRequest(ctx, planningsql.InsertScheduleSaveRequestParams{
 		ActorID: creator, SaveKey: command.SaveKey, RequestDigest: command.RequestDigest[:], ScheduleID: schedule,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
+	}
+	if bound == 0 {
+		return errSaveKeyLost
 	}
 	revisions, err := queries.MarkPlanningSessionSaved(ctx, planningsql.MarkPlanningSessionSavedParams{SessionID: session, CreatorID: creator})
 	if err != nil {

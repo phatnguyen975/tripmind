@@ -69,10 +69,18 @@ SELECT gen_random_uuid(), sqlc.arg(schedule_id), 1, r.id, r.calendar_year
 FROM holiday_calendar_releases r
 WHERE r.version = ANY(sqlc.arg(versions)::text[]);
 
--- name: InsertScheduleSaveRequest :exec
--- Binds the creator's idempotency key to the accepted Save and its digest.
+-- name: GetScheduleSaveRequest :one
+-- The accepted Save an idempotency key of the creator is bound to.
+SELECT schedule_id, request_digest
+FROM schedule_save_requests
+WHERE actor_id = sqlc.arg(actor_id) AND save_key = sqlc.arg(save_key);
+
+-- name: InsertScheduleSaveRequest :execrows
+-- Binds the creator's idempotency key to the accepted Save and its digest. It
+-- writes no row, and reports zero, when a concurrent Save bound the key first.
 INSERT INTO schedule_save_requests (actor_id, save_key, request_digest, schedule_id, revision_no)
-VALUES (sqlc.arg(actor_id), sqlc.arg(save_key), sqlc.arg(request_digest), sqlc.arg(schedule_id), 1);
+VALUES (sqlc.arg(actor_id), sqlc.arg(save_key), sqlc.arg(request_digest), sqlc.arg(schedule_id), 1)
+ON CONFLICT (actor_id, save_key) DO NOTHING;
 
 -- name: MarkPlanningSessionSaved :one
 -- Closes the creator's open session as saved. The update time stays the time of

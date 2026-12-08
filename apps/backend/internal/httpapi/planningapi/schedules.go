@@ -97,6 +97,11 @@ func registerSaveSchedule(router *gin.Engine, auth accounts.Authorization, saves
 			return
 		}
 		c.Header("Cache-Control", "no-store")
+		if outcome.Replayed {
+			// A repeated Save returns the original schedule and creates nothing.
+			c.JSON(http.StatusOK, scheduleBody(outcome.Schedule))
+			return
+		}
 		c.Header("Location", schedulesPath+"/"+outcome.Schedule.ID)
 		c.JSON(http.StatusCreated, scheduleBody(outcome.Schedule))
 	})

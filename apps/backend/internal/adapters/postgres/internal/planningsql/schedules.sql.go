@@ -58,6 +58,30 @@ func (q *Queries) GetSchedule(ctx context.Context, scheduleID pgtype.UUID) (GetS
 	return i, err
 }
 
+const getScheduleSaveRequest = `-- name: GetScheduleSaveRequest :one
+SELECT schedule_id, request_digest
+FROM schedule_save_requests
+WHERE actor_id = $1 AND save_key = $2
+`
+
+type GetScheduleSaveRequestParams struct {
+	ActorID pgtype.UUID
+	SaveKey string
+}
+
+type GetScheduleSaveRequestRow struct {
+	ScheduleID    pgtype.UUID
+	RequestDigest []byte
+}
+
+// The accepted Save an idempotency key of the creator is bound to.
+func (q *Queries) GetScheduleSaveRequest(ctx context.Context, arg GetScheduleSaveRequestParams) (GetScheduleSaveRequestRow, error) {
+	row := q.db.QueryRow(ctx, getScheduleSaveRequest, arg.ActorID, arg.SaveKey)
+	var i GetScheduleSaveRequestRow
+	err := row.Scan(&i.ScheduleID, &i.RequestDigest)
+	return i, err
+}
+
 const insertPlanningCalendarUses = `-- name: InsertPlanningCalendarUses :exec
 INSERT INTO planning_calendar_uses (id, schedule_id, revision_no, calendar_release_id, calendar_year)
 SELECT gen_random_uuid(), $1, 1, r.id, r.calendar_year
@@ -169,9 +193,10 @@ func (q *Queries) InsertScheduleRevision(ctx context.Context, arg InsertSchedule
 	return err
 }
 
-const insertScheduleSaveRequest = `-- name: InsertScheduleSaveRequest :exec
+const insertScheduleSaveRequest = `-- name: InsertScheduleSaveRequest :execrows
 INSERT INTO schedule_save_requests (actor_id, save_key, request_digest, schedule_id, revision_no)
 VALUES ($1, $2, $3, $4, 1)
+ON CONFLICT (actor_id, save_key) DO NOTHING
 `
 
 type InsertScheduleSaveRequestParams struct {
@@ -181,15 +206,19 @@ type InsertScheduleSaveRequestParams struct {
 	ScheduleID    pgtype.UUID
 }
 
-// Binds the creator's idempotency key to the accepted Save and its digest.
-func (q *Queries) InsertScheduleSaveRequest(ctx context.Context, arg InsertScheduleSaveRequestParams) error {
-	_, err := q.db.Exec(ctx, insertScheduleSaveRequest,
+// Binds the creator's idempotency key to the accepted Save and its digest. It
+// writes no row, and reports zero, when a concurrent Save bound the key first.
+func (q *Queries) InsertScheduleSaveRequest(ctx context.Context, arg InsertScheduleSaveRequestParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertScheduleSaveRequest,
 		arg.ActorID,
 		arg.SaveKey,
 		arg.RequestDigest,
 		arg.ScheduleID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertScheduleStop = `-- name: InsertScheduleStop :exec

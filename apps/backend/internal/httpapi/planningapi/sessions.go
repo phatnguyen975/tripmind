@@ -264,6 +264,7 @@ func writeSessionError(c *gin.Context, err error) bool {
 	var invalid *planning.InvalidInputError
 	var scheduleInvalid *planning.ScheduleInvalidError
 	var estimateChanged *planning.EstimateChangedError
+	var keyReused *planning.KeyReusedError
 	switch {
 	case err == nil:
 		return false
@@ -287,6 +288,8 @@ func writeSessionError(c *gin.Context, err error) bool {
 			"type": "urn:tripmind:problem:schedule-invalid", "title": "This plan cannot be saved yet",
 			"detail": "Fix the listed problems and save again.", "violations": evaluation.Violations, "evaluation": evaluation,
 		})
+	case errors.As(err, &keyReused):
+		httpapi.WriteProblemKind(c, http.StatusConflict, "idempotency-key-reused", "This Save key was already used", "Use a new key for a different plan.")
 	case errors.Is(err, planning.ErrSessionNotFound):
 		httpapi.WriteProblemKind(c, http.StatusNotFound, "planning-session-not-found", "Planning session not found", "This planning session does not exist or is not yours.")
 	case errors.As(err, &closed):
