@@ -18,7 +18,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "READY",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -26,6 +26,12 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify account access, suspension of existing sessions, reactivation, data retention and member-only cap changes."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-010/spec.md",
+      "revision": "54d7ea612490a3be01c1c499d9a34bc918d75cd3"
     }
   ]
 }
