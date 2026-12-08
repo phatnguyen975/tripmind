@@ -90,6 +90,7 @@ func registerSessionReads(router *gin.Engine, auth accounts.Authorization, sessi
 		c.JSON(http.StatusOK, evaluationBody(evaluated.Result, evaluated.InputRevision, evaluated.DraftRevision))
 	})
 	registerReplaceDraft(router, auth, sessions)
+	registerChangeInputs(router, auth, sessions)
 	router.POST(sessionsPath+"/:sessionId/cancellation", requireActiveMember(auth), func(c *gin.Context) {
 		actor, ok := actorFromContext(c)
 		if !ok {

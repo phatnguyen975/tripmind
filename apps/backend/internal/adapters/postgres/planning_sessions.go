@@ -218,7 +218,9 @@ func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionI
 // EditSession applies an accepted change of an open session in one
 // transaction. One conditional update on the revision the client edited
 // advances the revisions and replaces the documents, and the row stays locked,
-// so the events that follow take consecutive sequence numbers. When the update
+// so the events that follow take consecutive sequence numbers. A change that
+// names the draft revision it was evaluated against also needs that one to be
+// current. When the update
 // changes nothing, a read tells a session that is not the creator's or does not
 // exist (planning.ErrSessionNotFound) from one that is not open
 // (*planning.SessionClosedError) and from a revision that is no longer current
@@ -235,6 +237,9 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 	params := planningsql.EditPlanningSessionParams{
 		SessionID: id, CreatorID: creator, Basis: string(edit.Basis), Expected: edit.ExpectedRevision,
 		At: pgtype.Timestamptz{Time: edit.At, Valid: true},
+	}
+	if edit.ExpectedDraftRevision != 0 {
+		params.ExpectedDraft = &edit.ExpectedDraftRevision
 	}
 	if edit.Request != nil {
 		if params.Request, err = json.Marshal(edit.Request); err != nil {

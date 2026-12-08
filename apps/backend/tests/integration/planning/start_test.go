@@ -52,6 +52,11 @@ func newStartServer(t *testing.T) *startServer { return newServerWith(t, true) }
 // newServerWith is newStartServer with no published release when published is
 // false.
 func newServerWith(t *testing.T, published bool) *startServer {
+	return newServerAtClock(t, published, at(2026, time.December, 7, 10, 0))
+}
+
+// newServerAtClock is newServerWith with the clock set to now.
+func newServerAtClock(t *testing.T, published bool, now func() time.Time) *startServer {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	s := newStore(t)
@@ -69,7 +74,7 @@ func newServerWith(t *testing.T, published bool) *startServer {
 	forecast := &forecasts{}
 	tokens := accounts.NewAccessTokens(bytes.Repeat([]byte{0x6b}, 32))
 	router := httpapi.NewRouter("")
-	evaluator := s.evaluator(at(2026, time.December, 7, 10, 0), forecast)
+	evaluator := s.evaluator(now, forecast)
 	choices := bootstrap.PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: s.pool}})
 	planningapi.RegisterRoutes(router, planningapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: s.pool}},

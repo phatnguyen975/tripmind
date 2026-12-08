@@ -58,6 +58,10 @@ type SessionEdit struct {
 	// Basis and ExpectedRevision are the revision the client edited.
 	Basis            RevisionBasis
 	ExpectedRevision int64
+	// ExpectedDraftRevision, when not 0, is a draft revision the change must
+	// also find. A change of the inputs that rewrites the draft sets it, so an
+	// edit of the draft that lands between the read and the write is not lost.
+	ExpectedDraftRevision int64
 	// Request and Draft replace the stored documents when not nil.
 	Request *RequestDocument
 	Draft   *DraftDocument

@@ -73,8 +73,10 @@ RETURNING id;
 
 -- name: EditPlanningSession :one
 -- Applies one accepted change to the creator's open session when the revision
--- the client edited is still current, and finds nothing otherwise. The
--- revisions advance by the steps given, and the update time never moves
+-- the client edited is still current, and finds nothing otherwise. A change
+-- that was evaluated against a draft also names its revision, which must be
+-- current too, so an edit of the draft that committed in between is not lost.
+-- The revisions advance by the steps given, and the update time never moves
 -- backwards. The row stays locked until the transaction ends, which orders the
 -- events of one session.
 UPDATE planning_sessions
@@ -85,6 +87,7 @@ SET request = COALESCE(sqlc.narg(request)::jsonb, request),
     updated_at = GREATEST(updated_at, sqlc.arg(at)::timestamptz)
 WHERE id = sqlc.arg(session_id) AND creator_id = sqlc.arg(creator_id) AND state = 'open'
     AND CASE sqlc.arg(basis)::text WHEN 'input' THEN input_revision ELSE draft_revision END = sqlc.arg(expected)::bigint
+    AND (sqlc.narg(expected_draft)::bigint IS NULL OR draft_revision = sqlc.narg(expected_draft)::bigint)
 RETURNING input_revision, draft_revision;
 
 -- name: AppendPlanningEvent :exec

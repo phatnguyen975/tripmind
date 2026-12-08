@@ -73,7 +73,8 @@ func TestPlanningServicesBindTheGroupOperations(t *testing.T) {
 	}
 }
 
-// FEAT-004-T04.7: the session list, read, evaluation and cancellation are
+// FEAT-004-T04.7, FEAT-004-T04.9: the session list, read, evaluation,
+// cancellation and input change are
 // bound to the planning store, the display read of the places operation and
 // the group operations, and their routes are registered with the others.
 func TestPlanningServicesBindTheSessionOperations(t *testing.T) {
@@ -99,6 +100,7 @@ func TestRegisterPlanningExposesTheSessionRoutes(t *testing.T) {
 		{http.MethodGet, "/planning-sessions/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13"},
 		{http.MethodGet, "/planning-sessions/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13/evaluation"},
 		{http.MethodPost, "/planning-sessions/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13/cancellation"},
+		{http.MethodPatch, "/planning-sessions/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13"},
 	} {
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, httptest.NewRequest(route[0], route[1], nil))

@@ -142,8 +142,10 @@ func TestCheckLimitsIgnoresCapsOutsideTripAndIneligible(t *testing.T) {
 		},
 	}}
 	res = domain.CalculateSpending(tripWith(map[domain.ParticipantID]domain.Vnd{"linh": 850000, "minh": 850000, "an": 100000}, []domain.ParticipantID{"linh", "minh", "an"}, ineligible))
-	if len(res.Violations) != 0 || len(flagged(res)) != 0 {
-		t.Fatalf("cap of an ineligible participant: violations %+v, flagged %v, want none", res.Violations, flagged(res))
+	// An's cap lowers nothing: the only violation is that An is ineligible.
+	wantIneligible := []domain.Violation{{Code: domain.ViolationParticipantIneligible, ParticipantID: "an"}}
+	if !reflect.DeepEqual(res.Violations, wantIneligible) || len(flagged(res)) != 0 {
+		t.Fatalf("cap of an ineligible participant: violations %+v, flagged %v, want only %+v", res.Violations, flagged(res), wantIneligible)
 	}
 }
 

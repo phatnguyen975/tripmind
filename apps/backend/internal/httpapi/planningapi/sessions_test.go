@@ -33,6 +33,7 @@ type readerCall struct {
 	language  planning.Language
 	query     planning.ListQuery
 	edit      *planning.DraftEditRequest
+	change    *planning.InputsChange
 }
 
 // fakeReader answers the session operations with a canned result and records
@@ -69,6 +70,14 @@ func (f *fakeReader) ReplaceDraft(_ context.Context, actor planning.Actor, id st
 	f.calls = append(f.calls, readerCall{operation: "replaceDraft", actor: actor, id: id, language: request.Language, edit: &request})
 	if f.err == nil && len(request.Issues) > 0 {
 		return planning.Session{}, &planning.InvalidInputError{Issues: request.Issues}
+	}
+	return f.session, f.err
+}
+
+func (f *fakeReader) ChangeInputs(_ context.Context, actor planning.Actor, id string, change planning.InputsChange) (planning.Session, error) {
+	f.calls = append(f.calls, readerCall{operation: "changeInputs", actor: actor, id: id, language: change.Language, change: &change})
+	if f.err == nil && len(change.Issues) > 0 {
+		return planning.Session{}, &planning.InvalidInputError{Issues: change.Issues}
 	}
 	return f.session, f.err
 }

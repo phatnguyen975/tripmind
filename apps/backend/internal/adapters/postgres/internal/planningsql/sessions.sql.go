@@ -116,19 +116,21 @@ SET request = COALESCE($1::jsonb, request),
     updated_at = GREATEST(updated_at, $5::timestamptz)
 WHERE id = $6 AND creator_id = $7 AND state = 'open'
     AND CASE $8::text WHEN 'input' THEN input_revision ELSE draft_revision END = $9::bigint
+    AND ($10::bigint IS NULL OR draft_revision = $10::bigint)
 RETURNING input_revision, draft_revision
 `
 
 type EditPlanningSessionParams struct {
-	Request   []byte
-	Draft     []byte
-	InputStep int64
-	DraftStep int64
-	At        pgtype.Timestamptz
-	SessionID pgtype.UUID
-	CreatorID pgtype.UUID
-	Basis     string
-	Expected  int64
+	Request       []byte
+	Draft         []byte
+	InputStep     int64
+	DraftStep     int64
+	At            pgtype.Timestamptz
+	SessionID     pgtype.UUID
+	CreatorID     pgtype.UUID
+	Basis         string
+	Expected      int64
+	ExpectedDraft *int64
 }
 
 type EditPlanningSessionRow struct {
@@ -137,8 +139,10 @@ type EditPlanningSessionRow struct {
 }
 
 // Applies one accepted change to the creator's open session when the revision
-// the client edited is still current, and finds nothing otherwise. The
-// revisions advance by the steps given, and the update time never moves
+// the client edited is still current, and finds nothing otherwise. A change
+// that was evaluated against a draft also names its revision, which must be
+// current too, so an edit of the draft that committed in between is not lost.
+// The revisions advance by the steps given, and the update time never moves
 // backwards. The row stays locked until the transaction ends, which orders the
 // events of one session.
 func (q *Queries) EditPlanningSession(ctx context.Context, arg EditPlanningSessionParams) (EditPlanningSessionRow, error) {
@@ -152,6 +156,7 @@ func (q *Queries) EditPlanningSession(ctx context.Context, arg EditPlanningSessi
 		arg.CreatorID,
 		arg.Basis,
 		arg.Expected,
+		arg.ExpectedDraft,
 	)
 	var i EditPlanningSessionRow
 	err := row.Scan(&i.InputRevision, &i.DraftRevision)

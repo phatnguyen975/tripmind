@@ -776,3 +776,51 @@ func TestEvaluateReturnsTheContextErrorFromForecastRetrieval(t *testing.T) {
 		})
 	}
 }
+
+// FEAT-004-T04.9-AC-05: a selected participant who is no longer an eligible
+// member is reported, in both languages, without a cap or an amount. Saving is
+// blocked until the participant is removed.
+func TestEvaluateReportsASelectedParticipantWhoIsNoLongerEligible(t *testing.T) {
+	r := newRig()
+	const an = "acct-an"
+	capVnd := int64(10000)
+	r.groups.inputs.Members = append(r.groups.inputs.Members, planning.GroupMember{AccountID: an, DisplayName: "An", Eligible: false, PersonalCapVnd: &capVnd})
+	request := groupRequest(oneDay(day(2026, time.December, 12), stopAt("s1", "p001", 9, 10, nil)))
+	request.Participants = []planning.ParticipantID{linh, minh, an}
+
+	for _, lang := range []planning.Language{planning.English, planning.Vietnamese} {
+		request.Language = lang
+		got, err := r.evaluator(at(2026, time.December, 7, 10, 0)).Evaluate(context.Background(), request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var found []planning.ExplainedViolation
+		for _, v := range got.Violations {
+			if v.Code == "participantIneligible" {
+				found = append(found, v)
+			}
+		}
+		if len(found) != 1 || found[0].ParticipantID != an {
+			t.Fatalf("%s violations = %v, want one participantIneligible naming An", lang, got.Violations)
+		}
+		if found[0].Message == "" || strings.IndexFunc(found[0].Message, unicode.IsDigit) >= 0 || strings.Contains(found[0].Message, "An") {
+			t.Errorf("%s message %q is empty or reveals a number or a member", lang, found[0].Message)
+		}
+		if got.Saveable {
+			t.Errorf("%s: saveable = true with an ineligible participant", lang)
+		}
+		if len(got.Participants) != 3 {
+			t.Errorf("%s: %d estimates, want one per selected participant", lang, len(got.Participants))
+		}
+	}
+
+	// Removed from the selection, the participant no longer blocks Save.
+	request.Participants = []planning.ParticipantID{linh, minh}
+	got, err := r.evaluator(at(2026, time.December, 7, 10, 0)).Evaluate(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count(violationCodes(got), "participantIneligible") != 0 || !got.Saveable {
+		t.Fatalf("after removal: violations %v, saveable %v, want none and true", violationCodes(got), got.Saveable)
+	}
+}

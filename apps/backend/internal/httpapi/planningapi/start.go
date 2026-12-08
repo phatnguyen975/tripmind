@@ -60,7 +60,11 @@ func decodeStart(body *httpapi.RequestObject) planning.StartRequest {
 			body.AddIssue("/groupId", httpapi.FieldInvalid, messageFor("/groupId"))
 		}
 	}
-	decodeDays(body, &request)
+	if days, present := decodeDayInputs(body); present {
+		request.Days = days
+	} else {
+		body.AddIssue("/days", httpapi.FieldRequired, messageFor("/days"))
+	}
 	if raw, found := body.Raw("startingPlaceId"); !found {
 		body.AddIssue("/startingPlaceId", httpapi.FieldRequired, messageFor("/startingPlaceId"))
 	} else {
@@ -85,20 +89,20 @@ func decodeStart(body *httpapi.RequestObject) planning.StartRequest {
 	return request
 }
 
-// decodeDays reads the trip days. A part of a day that cannot be decoded stays
-// nil and is reported.
-func decodeDays(body *httpapi.RequestObject, request *planning.StartRequest) {
+// decodeDayInputs reads the trip days and reports whether the body has them. A
+// part of a day that cannot be decoded stays nil and is reported, and days that
+// are not a list are reported and come back empty.
+func decodeDayInputs(body *httpapi.RequestObject) ([]planning.DayInput, bool) {
 	raw, found := body.Raw("days")
 	if !found {
-		body.AddIssue("/days", httpapi.FieldRequired, messageFor("/days"))
-		return
+		return nil, false
 	}
 	var entries []json.RawMessage
 	if json.Unmarshal(raw, &entries) != nil || entries == nil {
 		body.AddIssue("/days", httpapi.FieldInvalid, messageFor("/days"))
-		return
+		return nil, true
 	}
-	request.Days = make([]planning.DayInput, len(entries))
+	days := make([]planning.DayInput, len(entries))
 	for i, entry := range entries {
 		at := fmt.Sprintf("/days/%d", i)
 		var fields map[string]json.RawMessage
@@ -113,7 +117,7 @@ func decodeDays(body *httpapi.RequestObject, request *planning.StartRequest) {
 				body.AddIssue(at+"/"+name, httpapi.FieldInvalid, "Remove this unsupported field.")
 			}
 		}
-		day := &request.Days[i]
+		day := &days[i]
 		if value, ok := fields["date"]; !ok {
 			body.AddIssue(at+"/date", httpapi.FieldRequired, messageFor(at+"/date"))
 		} else if date, ok := decodeDate(value); ok {
@@ -124,6 +128,7 @@ func decodeDays(body *httpapi.RequestObject, request *planning.StartRequest) {
 		day.OpensAtMinute = decodeMinute(body, fields, at, "opensAtMinute")
 		day.ClosesAtMinute = decodeMinute(body, fields, at, "closesAtMinute")
 	}
+	return days, true
 }
 
 func decodeMinute(body *httpapi.RequestObject, fields map[string]json.RawMessage, at, name string) *int {

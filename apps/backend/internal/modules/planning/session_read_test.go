@@ -52,6 +52,9 @@ type readStore struct {
 	// the read and the write.
 	race     *planning.SessionRecord
 	notFound bool
+	// beforeEdit runs when a write arrives, before the store checks it, as another
+	// request that commits first would.
+	beforeEdit func(*readStore)
 }
 
 type listCall struct {

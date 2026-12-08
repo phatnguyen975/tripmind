@@ -438,12 +438,8 @@ func startIssues(request StartRequest, today LocalDate, read EvidenceResult) []F
 	default:
 		issues.add("/scope", IssueInvalid)
 	}
-	dayIssues(issues, request.Days, today)
-	if place := request.StartPlaceID; !placeIDPattern.MatchString(string(place)) {
-		issues.add("/startingPlaceId", IssueInvalid)
-	} else if _, found := read.Facts.Places[place]; !found {
-		issues.add("/startingPlaceId", IssueInvalid)
-	}
+	dayIssues(issues, request.Days, today, nil)
+	startPlaceIssue(issues, request.StartPlaceID, read)
 	if request.Scope == string(IndividualTrip) {
 		switch budget := request.IndividualBudgetVnd; {
 		case budget == nil:
@@ -455,9 +451,21 @@ func startIssues(request StartRequest, today LocalDate, read EvidenceResult) []F
 	return issues.items
 }
 
+// startPlaceIssue checks that the starting place is a stable identifier of a
+// place in the active release.
+func startPlaceIssue(issues *issueList, place PlaceID, read EvidenceResult) {
+	if !placeIDPattern.MatchString(string(place)) {
+		issues.add("/startingPlaceId", IssueInvalid)
+	} else if _, found := read.Facts.Places[place]; !found {
+		issues.add("/startingPlaceId", IssueInvalid)
+	}
+}
+
 // dayIssues checks the trip dates and their windows. A window that runs past
-// midnight must end before the next date's window opens.
-func dayIssues(issues *issueList, days []DayInput, today LocalDate) {
+// midnight must end before the next date's window opens. The first date must be
+// from today to MaxDaysAhead days ahead, unless it is the first date the session
+// already has (stored), as when only a window changes.
+func dayIssues(issues *issueList, days []DayInput, today LocalDate, stored *LocalDate) {
 	if len(days) < 1 || len(days) > MaxTripDays {
 		issues.add("/days", IssueInvalid)
 	}
@@ -466,7 +474,7 @@ func dayIssues(issues *issueList, days []DayInput, today LocalDate) {
 		at := fmt.Sprintf("/days/%d", i)
 		if day.Date != nil {
 			switch {
-			case i == 0 && (day.Date.Before(today) || today.AddDays(MaxDaysAhead).Before(*day.Date)):
+			case i == 0 && (stored == nil || *day.Date != *stored) && (day.Date.Before(today) || today.AddDays(MaxDaysAhead).Before(*day.Date)):
 				issues.add(at+"/date", IssueInvalid)
 			case i > 0 && days[i-1].Date != nil && *day.Date != days[i-1].Date.AddDays(1):
 				issues.add(at+"/date", IssueInvalid)

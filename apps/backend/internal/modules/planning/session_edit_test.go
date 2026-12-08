@@ -18,6 +18,9 @@ import (
 // does to the stored session, unless a race or a refusal is configured.
 func (s *readStore) EditSession(_ context.Context, edit planning.SessionEdit) (planning.SessionRecord, error) {
 	s.edits = append(s.edits, edit)
+	if s.beforeEdit != nil {
+		s.beforeEdit(s)
+	}
 	switch {
 	case s.notFound || edit.CreatorID != s.record.CreatorID || edit.SessionID != s.record.ID:
 		return planning.SessionRecord{}, planning.ErrSessionNotFound
@@ -25,6 +28,8 @@ func (s *readStore) EditSession(_ context.Context, edit planning.SessionEdit) (p
 		return *s.race, planning.ErrRevisionStale
 	case s.closed != nil:
 		return planning.SessionRecord{}, s.closed
+	case edit.ExpectedDraftRevision != 0 && edit.ExpectedDraftRevision != s.record.DraftRevision:
+		return s.record, planning.ErrRevisionStale
 	}
 	record := s.record
 	if edit.Draft != nil {
