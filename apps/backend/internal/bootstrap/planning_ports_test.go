@@ -26,6 +26,10 @@ func (s *groupPlanningStore) PlanningInputsForMember(_ context.Context, groupID,
 	return s.inputs, s.err
 }
 
+func (s *groupPlanningStore) MemberGroupIDs(context.Context, string) ([]string, error) {
+	return nil, nil
+}
+
 const groupID = "7b0d6a5e-3f4a-4a31-9d3a-0c3b6d2f9e11"
 
 func ptr[T any](v T) *T { return &v }
