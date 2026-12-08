@@ -233,6 +233,47 @@ describe("useDraftWrites", () => {
     expect(result.current.focusRequest?.key).toBe(putDraft.focusKey);
   });
 
+  it("reports a rejection or failure of an inline write only to its caller", async () => {
+    server.use(
+      http.patch(`${api}/planning-sessions/:id`, () =>
+        problem("invalid-input", 422, {
+          errors: [
+            { pointer: "/startingPlaceId", code: "invalid", message: "No." },
+          ],
+        }),
+      ),
+    );
+    const { result } = renderWrites(parse(plannerSession({ scope: "group" })));
+    const inline = { ...patchParticipants, inline: true };
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.submit(inline);
+    });
+    expect(outcome).toEqual({
+      kind: "rejected",
+      errors: [
+        { pointer: "/startingPlaceId", code: "invalid", message: "No." },
+      ],
+    });
+    expect(result.current.notice).toBeNull();
+    expect(result.current.focusRequest).toBeNull();
+    expect(result.current.rejections).toBe(0);
+
+    server.use(
+      http.patch(`${api}/planning-sessions/:id`, () =>
+        problem("internal-error", 500),
+      ),
+    );
+    await act(async () => {
+      outcome = await result.current.submit(inline);
+    });
+    expect(outcome).toEqual({ kind: "failed", unavailable: false });
+    expect(result.current.notice).toBeNull();
+    // Nothing is left for Try again.
+    act(() => result.current.retry());
+    expect(result.current.busy).toBe(false);
+  });
+
   it("hands a closed session to the page", async () => {
     server.use(
       http.put(`${api}/planning-sessions/:id/draft`, () =>

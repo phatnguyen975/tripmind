@@ -4,7 +4,11 @@ import type { HttpClient } from "@/shared/api";
 import { formatVnd, useLocale, type SupportedLocale } from "@/shared/i18n";
 import { Button, FeedbackBanner, LiveAnnouncer, Panel } from "@/shared/ui";
 import type { PlanningSession } from "../api/planningSchemas";
-import { replacePlanningDraft, startingPlaceName } from "../api/plansApi";
+import {
+  changePlanningInputs,
+  replacePlanningDraft,
+  startingPlaceName,
+} from "../api/plansApi";
 import { plansMessages } from "../locales/messages";
 import {
   setStopTimes,
@@ -16,9 +20,11 @@ import {
 import { stopFocusKey } from "../model/focusKeys";
 import { formatLocalDate } from "../model/formatLocalDate";
 import type { PlanningProblem } from "../model/planningProblem";
-import { useDraftWrites } from "../model/useDraftWrites";
+import type { TripChanges } from "../model/tripForm";
+import { useDraftWrites, type WriteOutcome } from "../model/useDraftWrites";
 import { DayCard } from "./DayCard";
 import type { TimeCommit } from "./StopCard";
+import { TripDetailsDialog } from "./TripDetailsDialog";
 
 const linkClass =
   "inline-flex min-h-11 items-center font-semibold text-[var(--route)] underline underline-offset-4";
@@ -158,6 +164,23 @@ export function Planner({
     return stored ? "accepted" : "refused";
   };
 
+  /** Sends changed trip details; the dialog shows field errors itself. */
+  const changeTrip = (changes: TripChanges): Promise<WriteOutcome> => {
+    if (writes.isBusy()) return Promise.resolve({ kind: "skipped" });
+    return writes.submit({
+      send: (current) =>
+        changePlanningInputs(
+          client,
+          current.sessionId,
+          { inputRevision: current.inputRevision, ...changes },
+          locale,
+        ),
+      focusKey: "edit-trip",
+      message: copy.tripUpdated,
+      inline: true,
+    });
+  };
+
   const loadLatest = async () => {
     if (await onReload()) writes.resume();
   };
@@ -248,9 +271,19 @@ export function Planner({
       )}
       <section aria-labelledby={summaryHeading}>
         <Panel className="space-y-2">
-          <h2 id={summaryHeading} className="text-xl font-bold">
-            {copy.tripDetails}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id={summaryHeading} className="text-xl font-bold">
+              {copy.tripDetails}
+            </h2>
+            {open && (
+              <TripDetailsDialog
+                session={session}
+                client={client}
+                disabled={disabled}
+                onSubmit={changeTrip}
+              />
+            )}
+          </div>
           <p className="font-semibold">
             {inputs.group
               ? copy.groupScope.replace("{name}", inputs.group.name)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { FieldError } from "@/shared/api";
 import type { Announcement } from "@/shared/ui";
 import type { PlanningSession } from "../api/planningSchemas";
 import {
@@ -13,7 +14,22 @@ export interface DraftWrite {
   focusKey: string;
   /** What the polite live region says after the write. */
   message: string;
+  /**
+   * The caller shows a rejection or a failure itself, as a dialog does, so
+   * the planner shows no notice and offers no Try again for it.
+   */
+  inline?: boolean;
 }
+
+/** What happened to one write. */
+export type WriteOutcome =
+  | { kind: "stored" }
+  | { kind: "rejected"; errors: FieldError[] }
+  | { kind: "failed"; unavailable: boolean }
+  | { kind: "stale" }
+  | { kind: "closed" }
+  | { kind: "sessionProblem" }
+  | { kind: "skipped" };
 
 export type WriteNotice =
   | { kind: "stale" }
@@ -72,11 +88,11 @@ export function useDraftWrites({
   }, [session]);
 
   const execute = useCallback(
-    async ({ run, write }: Attempt) => {
+    async ({ run, write }: Attempt): Promise<WriteOutcome> => {
       try {
         beforeSend?.();
         const next = await run();
-        if (!isCurrent()) return;
+        if (!isCurrent()) return { kind: "skipped" };
         latest.current = next;
         failed.current = null;
         onStored(next);
@@ -84,59 +100,70 @@ export function useDraftWrites({
         counter.current += 1;
         setFocusRequest({ id: counter.current, key: write.focusKey });
         setAnnouncement({ id: counter.current, message: write.message });
+        return { kind: "stored" };
       } catch (error) {
-        if (!isCurrent()) return;
+        if (!isCurrent()) return { kind: "skipped" };
         const problem = describePlanningProblem(error);
         switch (problem.kind) {
           case "revisionStale":
             halted.current = true;
             setNotice({ kind: "stale" });
-            break;
+            return { kind: "stale" };
           case "sessionClosed":
             halted.current = true;
             setNotice(null);
             onClosed(problem.state, problem.scheduleId);
-            break;
+            return { kind: "closed" };
           case "invalidInput":
-            setNotice({ kind: "rejected" });
-            setRejections((count) => count + 1);
-            counter.current += 1;
-            setFocusRequest({ id: counter.current, key: write.focusKey });
-            break;
+            if (!write.inline) {
+              setNotice({ kind: "rejected" });
+              setRejections((count) => count + 1);
+              counter.current += 1;
+              setFocusRequest({ id: counter.current, key: write.focusKey });
+            }
+            return { kind: "rejected", errors: problem.errors };
           case "accessDenied":
           case "unauthenticated":
             halted.current = true;
             onSessionProblem(problem);
-            break;
-          default:
-            failed.current = { run, write };
-            setNotice({
-              kind: "failed",
-              unavailable: problem.kind === "unavailable",
-            });
+            return { kind: "sessionProblem" };
+          default: {
+            const unavailable = problem.kind === "unavailable";
+            if (!write.inline) {
+              failed.current = { run, write };
+              setNotice({ kind: "failed", unavailable });
+            }
+            return { kind: "failed", unavailable };
+          }
         }
       }
     },
     [isCurrent, onStored, onClosed, onSessionProblem, beforeSend],
   );
 
-  const enqueue = useCallback((task: () => Promise<void>) => {
-    running.current += 1;
-    setPending((count) => count + 1);
-    const done = queue.current.then(task).finally(() => {
-      running.current -= 1;
-      setPending((count) => count - 1);
-    });
-    queue.current = done.catch(() => undefined);
-    return done;
-  }, []);
+  const enqueue = useCallback(
+    (task: () => Promise<WriteOutcome>): Promise<WriteOutcome> => {
+      running.current += 1;
+      setPending((count) => count + 1);
+      const done = queue.current.then(task).finally(() => {
+        running.current -= 1;
+        setPending((count) => count - 1);
+      });
+      queue.current = done.then(
+        () => undefined,
+        () => undefined,
+      );
+      return done;
+    },
+    [],
+  );
 
   const submit = useCallback(
     (write: DraftWrite) =>
       enqueue(async () => {
-        if (halted.current) return;
+        if (halted.current) return { kind: "skipped" };
         const current = latest.current;
-        await execute({ run: () => write.send(current), write });
+        return execute({ run: () => write.send(current), write });
       }),
     [enqueue, execute],
   );

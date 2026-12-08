@@ -113,12 +113,21 @@ test.describe("Planner", () => {
     ["vi", "light"],
     ["en", "dark"],
   ] as const) {
-    test(`has no axe violations in ${locale} ${theme}`, async ({ page }) => {
+    test(`has no axe violations in ${locale} ${theme}, including Edit details`, async ({
+      page,
+    }) => {
       await setPreferences(page, locale, theme);
       await mockPlanner(page);
       await mockSession(page, session);
       await page.goto(plannerPath);
       await expect(page.getByRole("listitem")).toHaveCount(3);
+      await expectNoSeriousViolations(page);
+      await page
+        .getByRole("button", {
+          name: locale === "vi" ? "Sửa thông tin" : "Edit details",
+        })
+        .click();
+      await expect(page.getByRole("dialog")).toBeVisible();
       await expectNoSeriousViolations(page);
     });
   }
