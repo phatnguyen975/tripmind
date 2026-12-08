@@ -10,6 +10,7 @@ export interface AccountPageProps {
   account: SessionAccount;
   httpClient: HttpClient;
   onSignedOut: () => void;
+  welcomeBanner?: string;
 }
 
 type AccountTabId = "account" | "interests";
@@ -18,6 +19,7 @@ export function AccountPage({
   account,
   httpClient,
   onSignedOut,
+  welcomeBanner,
 }: AccountPageProps) {
   const { locale } = useLocale();
   const msg = getAccountMessages(locale);
@@ -74,6 +76,15 @@ export function AccountPage({
         </h1>
         <p className="text-[var(--muted)]">{msg.accountIntro}</p>
       </div>
+
+      {welcomeBanner ? (
+        <div
+          role="status"
+          className="rounded-[var(--radius-md)] border border-[var(--success)] bg-[var(--surface)] px-4 py-3 text-sm font-medium text-[var(--success)]"
+        >
+          {welcomeBanner}
+        </div>
+      ) : null}
 
       <div className="grid items-start gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
         <div

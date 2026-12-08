@@ -6,6 +6,7 @@ import { useSession } from "@/app/providers/SessionContext";
 import {
   AccountRoute,
   AdminBusinessInvitationsRoute,
+  BusinessInvitationActivateRoute,
   GoogleContactEmailRoute,
   GoogleLinkRoute,
   HomeRedirect,
@@ -61,6 +62,10 @@ export function AppRoutes() {
         <Route
           path="/admin/business-invitations"
           element={<AdminBusinessInvitationsRoute />}
+        />
+        <Route
+          path="/business-invitations/activate"
+          element={<BusinessInvitationActivateRoute />}
         />
 
         <Route

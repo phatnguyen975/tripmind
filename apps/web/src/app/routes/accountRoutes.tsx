@@ -1,4 +1,4 @@
-import { Navigate, useNavigate } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { getAppEnv } from "@/app/config/env";
 import { AuthPageLayout } from "@/app/layouts/AuthPageLayout";
 import { useSession } from "@/app/providers/SessionContext";
@@ -6,6 +6,8 @@ import { postSignInPath } from "@/app/routes/postSignIn";
 import {
   AccountPage,
   AdminBusinessInvitationsPage,
+  businessActivationMessages,
+  BusinessInvitationActivatePage,
   GoogleContactEmailPage,
   GoogleLinkPage,
   PasswordRecoveryRequestPage,
@@ -196,17 +198,47 @@ export function PasswordResetRoute() {
 
 export function AccountRoute() {
   const { account, httpClient, signOutLocal } = useSession();
+  const { locale } = useLocale();
+  const location = useLocation();
   const navigate = useNavigate();
 
   if (!account) return null;
+
+  const businessActivated =
+    (location.state as { businessActivated?: boolean } | null)
+      ?.businessActivated === true;
 
   return (
     <AccountPage
       account={account}
       httpClient={httpClient}
+      welcomeBanner={
+        businessActivated
+          ? businessActivationMessages[locale].welcomeBanner
+          : undefined
+      }
       onSignedOut={() => {
         signOutLocal("signedOut");
         navigate("/signin", { replace: true });
+      }}
+    />
+  );
+}
+
+export function BusinessInvitationActivateRoute() {
+  const { status, httpClient, applySignedIn } = useSession();
+  const navigate = useNavigate();
+
+  return (
+    <BusinessInvitationActivatePage
+      httpClient={httpClient}
+      isAuthenticated={status === "authenticated"}
+      onActivated={(payload) => {
+        applySignedIn(payload);
+        navigate("/account", {
+          replace: true,
+          state: { businessActivated: true },
+        });
       }}
     />
   );

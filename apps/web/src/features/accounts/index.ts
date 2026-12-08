@@ -1,9 +1,16 @@
 export { signOutSession } from "./api/accountsApi";
-export { businessInvitationMessages } from "./locales/businessInvitationsMessages";
+export {
+  businessActivationMessages,
+  businessInvitationMessages,
+} from "./locales/businessInvitationsMessages";
 export {
   AdminBusinessInvitationsPage,
   type AdminBusinessInvitationsPageProps,
 } from "./pages/AdminBusinessInvitationsPage";
+export {
+  BusinessInvitationActivatePage,
+  type BusinessInvitationActivatePageProps,
+} from "./pages/BusinessInvitationActivatePage";
 export { AccountPage, type AccountPageProps } from "./pages/AccountPage";
 export {
   GoogleContactEmailPage,
