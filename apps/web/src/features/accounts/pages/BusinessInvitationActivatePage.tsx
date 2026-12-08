@@ -550,7 +550,7 @@ export function BusinessInvitationActivatePage({
             type="submit"
             variant="primary"
             disabled={mutation.isPending}
-            className="min-h-[44px] w-full bg-[var(--brand)] text-white hover:opacity-95"
+            className="w-full"
           >
             {mutation.isPending ? msg.submittingButton : msg.submitButton}
           </Button>
