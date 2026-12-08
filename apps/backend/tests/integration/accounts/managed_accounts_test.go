@@ -1,0 +1,154 @@
+//go:build integration
+
+package accountintegration
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
+)
+
+func TestManagedAccountsListAndInspect(t *testing.T) {
+	ctx, db, migrations, dsn := integrationtest.Postgres(t)
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("open pgxpool: %v", err)
+	}
+	defer pool.Close()
+
+	adminID := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	linhID := uuid.MustParse("22222222-2222-4222-8222-222222222222")
+	saigonID := uuid.MustParse("33333333-3333-4333-8333-333333333333")
+	namID := uuid.MustParse("44444444-4444-4444-8444-444444444444")
+	base := time.Date(2026, 12, 9, 5, 0, 0, 0, time.UTC)
+
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO accounts (id, email, display_name, role, status, password_hash, auth_version, created_at, activated_at)
+		 VALUES ($1, 'lan@tripmind.example', 'Admin Lan', 'admin', 'active', 'hash', 1, $5, $5),
+		        ($2, 'linh@example.com', 'Linh Tran', 'member', 'active', 'hash', 1, $6, $6),
+		        ($3, 'hello@saigoncraft.example', 'Saigon Craft', 'business', 'pending_activation', NULL, 1, $7, NULL),
+		        ($4, 'nam@example.com', 'Nam Le', 'member', 'suspended', 'hash', 2, $8, $8)`,
+		adminID, linhID, saigonID, namID,
+		base, base.Add(time.Minute), base.Add(2*time.Minute), base.Add(3*time.Minute),
+	); err != nil {
+		t.Fatalf("seed accounts: %v", err)
+	}
+
+	// Link Google identity and active + revoked refresh grants for Linh.
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO account_identities (account_id, provider_key, provider_subject, linked_at)
+		 VALUES ($1, 'google', 'google-sub-secret', $2)`,
+		linhID, base,
+	); err != nil {
+		t.Fatalf("seed identity: %v", err)
+	}
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO refresh_grants (id, account_id, expires_at, revoked_at)
+		 VALUES ('66666666-6666-4666-8666-666666666661', $1, $2, NULL),
+		        ('66666666-6666-4666-8666-666666666662', $1, $2, $3)`,
+		linhID, time.Now().UTC().Add(24*time.Hour), base,
+	); err != nil {
+		t.Fatalf("seed refresh grants: %v", err)
+	}
+
+	// Seed 52 status actions for Linh to verify 50-row cap and newest-first order.
+	for i := 0; i < 52; i++ {
+		action := "suspend"
+		reason := any("Violation")
+		if i%2 == 1 {
+			action = "reactivate"
+			reason = nil
+		}
+		if _, err := db.ExecContext(ctx,
+			`INSERT INTO account_status_actions (id, account_id, admin_id, action, reason, acted_at, delivery_state)
+			 VALUES ($1, $2, $3, $4, $5, $6, 'sent')`,
+			uuid.New(), linhID, adminID, action, reason, base.Add(time.Duration(i)*time.Second),
+		); err != nil {
+			t.Fatalf("seed status action %d: %v", i, err)
+		}
+	}
+
+	store := postgres.NewManagedAccountStore(pool)
+	listSvc := accounts.NewManagedAccountListService(store)
+	inspectSvc := accounts.NewManagedAccountInspectService(store)
+
+	// Browse page 1 (limit 2) excludes admin and returns nextCursor.
+	page1, err := listSvc.List(ctx, accounts.ListManagedAccountsInput{Limit: 2})
+	if err != nil {
+		t.Fatalf("list page 1: %v", err)
+	}
+	if len(page1.Items) != 2 || page1.Items[0].AccountID != namID || page1.Items[1].AccountID != saigonID || page1.NextCursor == nil {
+		t.Fatalf("unexpected page 1: %+v", page1)
+	}
+
+	// Browse page 2 returns remaining 1 managed account and null nextCursor.
+	page2, err := listSvc.List(ctx, accounts.ListManagedAccountsInput{Limit: 2, Cursor: *page1.NextCursor})
+	if err != nil {
+		t.Fatalf("list page 2: %v", err)
+	}
+	if len(page2.Items) != 1 || page2.Items[0].AccountID != linhID || page2.NextCursor != nil {
+		t.Fatalf("unexpected page 2: %+v", page2)
+	}
+
+	// Search by keyword "Saigon" returns Saigon Craft only.
+	searchRes, err := listSvc.List(ctx, accounts.ListManagedAccountsInput{Q: "Saigon", Limit: 20})
+	if err != nil {
+		t.Fatalf("search Saigon: %v", err)
+	}
+	if len(searchRes.Items) != 1 || searchRes.Items[0].AccountID != saigonID {
+		t.Fatalf("unexpected search result: %+v", searchRes.Items)
+	}
+
+	// Filter by role=member & status=suspended returns Nam Le.
+	filtered, err := listSvc.List(ctx, accounts.ListManagedAccountsInput{Role: "member", Status: "suspended", Limit: 20})
+	if err != nil {
+		t.Fatalf("filter member suspended: %v", err)
+	}
+	if len(filtered.Items) != 1 || filtered.Items[0].AccountID != namID {
+		t.Fatalf("unexpected filtered result: %+v", filtered.Items)
+	}
+
+	// Empty result for role=business & status=active.
+	emptyRes, err := listSvc.List(ctx, accounts.ListManagedAccountsInput{Role: "business", Status: "active", Limit: 20})
+	if err != nil {
+		t.Fatalf("filter empty: %v", err)
+	}
+	if len(emptyRes.Items) != 0 || emptyRes.NextCursor != nil {
+		t.Fatalf("expected empty result, got %+v", emptyRes)
+	}
+
+	// Inspect Linh returns signInMethods, activeSessionCount=1, and 50 newest statusHistory rows.
+	detail, err := inspectSvc.Get(ctx, linhID)
+	if err != nil {
+		t.Fatalf("inspect linh: %v", err)
+	}
+	if !detail.SignInMethods.HasLocalPassword || len(detail.SignInMethods.LinkedProviders) != 1 || detail.SignInMethods.LinkedProviders[0] != "google" {
+		t.Fatalf("unexpected signInMethods: %+v", detail.SignInMethods)
+	}
+	if detail.ActiveSessionCount != 1 {
+		t.Fatalf("expected activeSessionCount=1, got %d", detail.ActiveSessionCount)
+	}
+	if len(detail.StatusHistory) != 50 {
+		t.Fatalf("expected 50 statusHistory rows, got %d", len(detail.StatusHistory))
+	}
+	if !detail.StatusHistory[0].ActedAt.After(detail.StatusHistory[49].ActedAt) {
+		t.Fatal("expected statusHistory ordered newest first")
+	}
+
+	// Inspecting an admin account returns ErrManagedAccountNotFound.
+	if _, err := inspectSvc.Get(ctx, adminID); !errors.Is(err, accounts.ErrManagedAccountNotFound) {
+		t.Fatalf("expected ErrManagedAccountNotFound for admin, got %v", err)
+	}
+	_ = fmt.Sprintf("verified")
+}
