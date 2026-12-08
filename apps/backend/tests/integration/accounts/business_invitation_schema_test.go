@@ -69,8 +69,8 @@ func TestBusinessInvitationSchema(t *testing.T) {
 		t.Fatal("expected check violation for non-32-byte token_digest")
 	}
 
-	// Down guard rejects non-empty table
-	if _, err := migrations.Down(ctx); err == nil {
+	// Down guard rejects non-empty table (target migration 10 specifically so newer migrations don't mask it)
+	if _, err := migrations.DownTo(ctx, 9); err == nil {
 		t.Fatal("expected rollback to fail when business_invitations is populated")
 	}
 	_ = sql.ErrNoRows
