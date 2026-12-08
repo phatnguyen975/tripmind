@@ -7,6 +7,7 @@ package planningintegration
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
 	"github.com/phatnguyen975/tripmind/backend/internal/dataimport"
 	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
+	"github.com/pressly/goose/v3"
 )
 
 var (
@@ -28,17 +30,33 @@ var (
 
 // store is a migrated disposable database.
 type store struct {
-	t        *testing.T
-	ctx      context.Context
-	conn     *pgx.Conn
-	pool     *pgxpool.Pool
-	database config.PostgreSQLConfig
+	t          *testing.T
+	ctx        context.Context
+	db         *sql.DB
+	migrations *goose.Provider
+	conn       *pgx.Conn
+	pool       *pgxpool.Pool
+	database   config.PostgreSQLConfig
 }
 
 func newStore(t *testing.T) *store {
 	t.Helper()
-	ctx, _, migrations, dsn := integrationtest.Postgres(t)
-	if _, err := migrations.Up(ctx); err != nil {
+	return newStoreAt(t, 0)
+}
+
+// newStoreAt is a disposable database migrated up to the given version, or to
+// the latest one for 0. The store keeps the goose provider for tests that move
+// the schema further.
+func newStoreAt(t *testing.T, version int64) *store {
+	t.Helper()
+	ctx, db, migrations, dsn := integrationtest.Postgres(t)
+	var err error
+	if version == 0 {
+		_, err = migrations.Up(ctx)
+	} else {
+		_, err = migrations.UpTo(ctx, version)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	conn, err := pgx.Connect(ctx, dsn)
@@ -51,7 +69,7 @@ func newStore(t *testing.T) *store {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	return &store{t: t, ctx: ctx, conn: conn, pool: pool, database: config.PostgreSQLConfig{DSN: dsn}}
+	return &store{t: t, ctx: ctx, db: db, migrations: migrations, conn: conn, pool: pool, database: config.PostgreSQLConfig{DSN: dsn}}
 }
 
 func (s *store) exec(query string, args ...any) {
