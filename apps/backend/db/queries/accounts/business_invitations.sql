@@ -114,3 +114,43 @@ WHERE account_id = $1
   AND revoked_at IS NULL
   AND expires_at > $2
 RETURNING id, account_id, admin_id, created_at, expires_at, consumed_at, revoked_at, delivery_state, delivery_error_code;
+
+-- name: GetBusinessInvitationByTokenDigest :one
+SELECT
+    bi.id,
+    bi.account_id,
+    bi.expires_at,
+    bi.consumed_at,
+    bi.revoked_at,
+    a.display_name,
+    a.email,
+    a.role AS account_role,
+    a.status AS account_status
+FROM business_invitations bi
+JOIN accounts a ON a.id = bi.account_id
+WHERE bi.token_digest = $1;
+
+-- name: GetBusinessInvitationAccountIDByTokenDigest :one
+SELECT account_id
+FROM business_invitations
+WHERE token_digest = $1;
+
+-- name: LockBusinessInvitationByTokenDigest :one
+SELECT id, account_id, expires_at, consumed_at, revoked_at
+FROM business_invitations
+WHERE token_digest = $1
+FOR UPDATE;
+
+-- name: ActivateBusinessAccount :one
+UPDATE accounts
+SET password_hash = $2,
+    avatar_url = $3,
+    status = 'active',
+    activated_at = $4
+WHERE id = $1
+RETURNING id, role, display_name, email, avatar_url;
+
+-- name: ConsumeBusinessInvitation :exec
+UPDATE business_invitations
+SET consumed_at = $2
+WHERE id = $1;
