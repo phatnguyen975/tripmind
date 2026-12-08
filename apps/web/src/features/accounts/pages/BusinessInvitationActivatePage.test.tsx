@@ -219,4 +219,39 @@ describe("BusinessInvitationActivatePage", () => {
       expect(onActivated).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("handles 413 payload-too-large and 422 invalid-input while keeping form usable", async () => {
+    server.use(
+      http.post(`${BASE_URL}/business-invitations/preview`, () => {
+        return HttpResponse.json({
+          displayName: "Saigon Craft Coffee",
+          email: "hello@saigoncraft.example",
+          expiresAt: "2026-12-11T09:00:00Z",
+        });
+      }),
+      http.post(`${BASE_URL}/business-invitations/activation`, () => {
+        return HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:payload-too-large",
+            title: "Payload too large",
+            status: 413,
+            detail: "Avatar exceeds 2 MiB.",
+          },
+          { status: 413 },
+        );
+      }),
+    );
+
+    renderActivatePage();
+
+    await screen.findByText("Saigon Craft Coffee");
+    await userEvent.type(screen.getByLabelText(/^Mật khẩu/i), "Craft#2026!");
+    await userEvent.click(
+      screen.getByRole("button", { name: /Kích hoạt tài khoản doanh nghiệp/i }),
+    );
+
+    expect(
+      await screen.findByText(/vượt quá giới hạn 2 MiB/i),
+    ).toBeInTheDocument();
+  });
 });

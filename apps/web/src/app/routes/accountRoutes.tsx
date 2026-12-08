@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { getAppEnv } from "@/app/config/env";
 import { AuthPageLayout } from "@/app/layouts/AuthPageLayout";
@@ -227,6 +228,7 @@ export function AccountRoute() {
 
 export function BusinessInvitationActivateRoute() {
   const { status, httpClient, applySignedIn } = useSession();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   return (
@@ -234,6 +236,7 @@ export function BusinessInvitationActivateRoute() {
       httpClient={httpClient}
       isAuthenticated={status === "authenticated"}
       onActivated={(payload) => {
+        queryClient.clear();
         applySignedIn(payload);
         navigate("/account", {
           replace: true,
