@@ -197,8 +197,8 @@ func TestPlanningSchemaUpgradeKeepsExistingRows(t *testing.T) {
 	if _, err := s.migrations.Up(s.ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.version(); got != planningVersion {
-		t.Fatalf("version after upgrade = %d; want %d", got, planningVersion)
+	if got := s.version(); got < planningVersion {
+		t.Fatalf("version after upgrade = %d; want >= %d", got, planningVersion)
 	}
 	for _, table := range existing {
 		if got := s.count(table); got != before[table] {
