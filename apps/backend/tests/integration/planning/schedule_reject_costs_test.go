@@ -10,6 +10,9 @@ import (
 	"net/http"
 	"reflect"
 	"testing"
+	"time"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/dataimport"
 )
 
 // estimateEntry is one [stopId, participantId, visitChargeVnd, addOnsVnd] entry
@@ -180,5 +183,156 @@ func TestSaveRefusesADigestThatClaimsAnEstimateTheBackendDoesNotCalculate(t *tes
 	participants = decode(t, saved)["participants"].([]any)
 	if len(participants) != 1 || participants[0].(map[string]any)["estimateVnd"] != float64(90_000) {
 		t.Errorf("participants = %v, want Linh at 90000", participants)
+	}
+}
+
+const (
+	// optionP023K1 and optionP023K2 are the spec's fixture options at p023: a
+	// ticket that covers the visit and one whose effect is not established.
+	optionP023K1 = "p023-k1"
+	optionP023K2 = "p023-k2"
+)
+
+// unresolvedCostsRelease is the Save fixture release with the spec's p023-k1
+// (250,000 VND, covers the visit) and p023-k2 (35,000 VND, effect unresolved)
+// at p023, and p002-m1 given the covers-the-visit effect. p023 keeps no
+// established default visit charge.
+func unresolvedCostsRelease() *release {
+	spec := saveRelease()
+	addSaveOptions := spec.edit
+	spec.edit = func(r *dataimport.Checked) {
+		addSaveOptions(r)
+		covering, unresolved := int64(250_000), int64(35_000)
+		r.Options = append(r.Options,
+			dataimport.Option{ID: optionP023K1, PlaceID: "p023", Name: "Vé tham quan", Kind: "ticket", Price: &covering},
+			dataimport.Option{ID: optionP023K2, PlaceID: "p023", Name: "Vé kết hợp", Kind: "ticket", Price: &unresolved})
+	}
+	spec.effects[optionP023K1] = "covers_visit"
+	spec.effects["p002-m1"] = "covers_visit"
+	return spec
+}
+
+func newUnresolvedCostsServer(t *testing.T) *startServer {
+	t.Helper()
+	return newConfiguredServer(t, serverConfig{
+		published: true, now: at(2026, time.December, 7, 10, 0), release: unresolvedCostsRelease(),
+		source: &forecasts{forecast: forecastOn(controlledNow)},
+	})
+}
+
+// selectingAll is Linh's selection of every option given.
+func selectingAll(participant string, options ...string) string {
+	list := ""
+	for i, option := range options {
+		if i > 0 {
+			list += ","
+		}
+		list += `"` + option + `"`
+	}
+	return `[{"participantId":"` + participant + `","optionIds":[` + list + `]}]`
+}
+
+// onlyStop starts Linh's session and gives it a draft of one stop on the
+// saturday from startMinute for an hour, which the caller picks inside the
+// place's opening hours so that no other rule applies.
+func (s *startServer) onlyStop(t *testing.T, place string, startMinute int, selections string) string {
+	t.Helper()
+	session := s.startSession(t)
+	response := s.put(t, linhID, session, edit(1, saturday, stopJSON("", place, startMinute, startMinute+60, selections)))
+	if response.Code != http.StatusOK {
+		t.Fatalf("draft = %d %s", response.Code, response.Body.String())
+	}
+	return session
+}
+
+// violationsOf lists the violations of an evaluation or a problem.
+func violationsOf(body map[string]any) []map[string]any {
+	var out []map[string]any
+	for _, violation := range body["violations"].([]any) {
+		out = append(out, violation.(map[string]any))
+	}
+	return out
+}
+
+// FEAT-004-T12.2-AC-01: the fixture release adds the options without making p023
+// unresolved by itself. Linh's one stop at p023 that selects only p023-k1 is
+// saveable.
+func TestUnresolvedCostsFixtureReleaseDoesNotMakeP023UnresolvedByItself(t *testing.T) {
+	s := newUnresolvedCostsServer(t)
+	session := s.onlyStop(t, "p023", 660, selecting(linhID, optionP023K1))
+
+	evaluation := s.evaluationOf(t, session)
+
+	if evaluation["saveable"] != true || len(violationsOf(evaluation)) != 0 || evaluation["totalVnd"] != float64(250_000) {
+		t.Errorf("saveable %v, violations %v, total %v; want saveable at 250000 with no violation",
+			evaluation["saveable"], evaluation["violations"], evaluation["totalVnd"])
+	}
+}
+
+// FEAT-004-T12.2-AC-02, AC-03 and AC-04: each unresolved cost of AC-024 is
+// reported by the evaluation, and a Save of that draft is a 422 schedule-invalid
+// with that one violation. Nothing is stored and the key is not bound.
+func TestSaveRefusesEachUnresolvedCostWithItsViolation(t *testing.T) {
+	tests := []struct {
+		name, place  string
+		startMinute  int
+		selections   string
+		code, option string
+	}{
+		{"p023 with no options", "p023", 660, "", "visitChargeUnresolved", ""},
+		{"p023 with p023-k1 and p023-k2", "p023", 660, selectingAll(linhID, optionP023K1, optionP023K2), "optionUnresolved", optionP023K2},
+		// p002 is closed from 11:30 to 13:00, so its stop is in the morning.
+		{"p002 with p002-m1 and p002-m2", "p002", 600, selectingAll(linhID, "p002-m1", "p002-m2"), "multipleVisitOptions", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// Each example has its own server, so one that is wrongly saved cannot
+			// bind the key or fill the tables for the others.
+			s := newUnresolvedCostsServer(t)
+			session := s.onlyStop(t, tc.place, tc.startMinute, tc.selections)
+			evaluation := s.evaluationOf(t, session)
+			stopID := stopsOf(t, decode(t, s.send(t, http.MethodGet, "/planning-sessions/"+session, linhID)))[0]["stopId"].(string)
+
+			// AC-02: the evaluation reports exactly this violation for Linh.
+			violations := violationsOf(evaluation)
+			if evaluation["saveable"] != false || len(violations) != 1 {
+				t.Fatalf("saveable %v, violations %v; want one violation and not saveable", evaluation["saveable"], evaluation["violations"])
+			}
+			assertViolation := func(where string, violation map[string]any) {
+				if violation["code"] != tc.code || violation["stopId"] != stopID || violation["participantId"] != linhID {
+					t.Errorf("%s: violation %v, want %s at stop %s for Linh", where, violation, tc.code, stopID)
+				}
+				if tc.option != "" && violation["optionId"] != tc.option {
+					t.Errorf("%s: violation names option %v, want %s", where, violation["optionId"], tc.option)
+				}
+			}
+			assertViolation("evaluation", violations[0])
+			participants := evaluation["participants"].([]any)
+			if len(participants) != 1 || participants[0].(map[string]any)["participantId"] != linhID || participants[0].(map[string]any)["complete"] != false {
+				t.Errorf("participants = %v, want Linh incomplete", participants)
+			}
+			costs := evaluation["stops"].([]any)[0].(map[string]any)["costs"].([]any)
+			if len(costs) != 1 || costs[0].(map[string]any)["visitChargeVnd"] != nil || costs[0].(map[string]any)["totalVnd"] != nil {
+				t.Errorf("costs = %v, want Linh's visit charge and total null", costs)
+			}
+
+			// AC-03: the Save of the draft at its reviewed state is refused.
+			review := s.review(t, session)
+			before := s.snapshot(session)
+			response := s.save(t, linhID, saveKey, review.body())
+
+			s.documentedAs(t, schedulesItem, "post", "422", response)
+			body := decode(t, response)
+			if got := problemType(t, response); got != "schedule-invalid" || !reflect.DeepEqual(problemViolationCodes(body), []string{tc.code}) {
+				t.Fatalf("problem %s with %v, want schedule-invalid with %s alone", got, problemViolationCodes(body), tc.code)
+			}
+			assertViolation("save", violationsOf(body)[0])
+			if body["evaluation"].(map[string]any)["saveable"] != false {
+				t.Errorf("the evaluation of the refused Save is saveable")
+			}
+
+			// AC-04: nothing is stored, so the key is not bound.
+			s.assertUntouched(t, review, before)
+		})
 	}
 }
