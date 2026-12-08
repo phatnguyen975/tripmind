@@ -107,3 +107,72 @@ JOIN accounts adm ON adm.id = a.admin_id
 WHERE a.account_id = $1
 ORDER BY a.acted_at DESC, a.id DESC
 LIMIT 50;
+
+-- name: LockManagedAccountForUpdate :one
+SELECT
+    id,
+    display_name,
+    email,
+    avatar_url,
+    role,
+    status,
+    created_at,
+    activated_at,
+    auth_version,
+    (password_hash IS NOT NULL) AS has_local_password
+FROM accounts
+WHERE id = $1
+  AND role IN ('member', 'business')
+FOR UPDATE;
+
+-- name: SuspendManagedAccount :exec
+UPDATE accounts
+SET status = 'suspended',
+    auth_version = auth_version + 1
+WHERE id = $1;
+
+-- name: ReactivateManagedAccount :one
+UPDATE accounts
+SET status = CASE
+    WHEN activated_at IS NOT NULL THEN 'active'
+    ELSE 'pending_activation'
+END
+WHERE id = $1
+RETURNING status;
+
+-- name: RevokeAccountRefreshGrants :exec
+UPDATE refresh_grants
+SET revoked_at = now()
+WHERE account_id = $1
+  AND revoked_at IS NULL;
+
+-- name: RevokeOpenBusinessInvitations :exec
+UPDATE business_invitations
+SET revoked_at = now()
+WHERE account_id = $1
+  AND revoked_at IS NULL
+  AND consumed_at IS NULL;
+
+-- name: RevokeOpenMemberActivationChallenges :exec
+UPDATE member_activation_challenges
+SET revoked_at = now()
+WHERE account_id = $1
+  AND revoked_at IS NULL
+  AND consumed_at IS NULL;
+
+-- name: InsertAccountStatusAction :exec
+INSERT INTO account_status_actions (
+    id,
+    account_id,
+    admin_id,
+    action,
+    reason,
+    acted_at,
+    delivery_state
+) VALUES ($1, $2, $3, $4, $5, $6, 'pending');
+
+-- name: UpdateAccountStatusActionDelivery :exec
+UPDATE account_status_actions
+SET delivery_state = $2,
+    delivery_error_code = $3
+WHERE id = $1;

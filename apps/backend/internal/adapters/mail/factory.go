@@ -72,3 +72,24 @@ func NewBusinessInvitationDelivery(get config.Settings, webOrigin string, client
 		return nil, ErrDeliveryUnavailable
 	}
 }
+
+// NewAccountStatusDelivery validates configuration before constructing an account status notification sender.
+func NewAccountStatusDelivery(get config.Settings, client *http.Client) (accounts.AccountStatusDelivery, error) {
+	settings, err := get.Mail()
+	if err != nil {
+		return nil, err
+	}
+	switch settings.Provider {
+	case "":
+		return nil, nil
+	case "mailpit":
+		return Mailpit{Address: settings.SMTPAddress, From: settings.From}, nil
+	case "resend":
+		if client == nil {
+			client = http.DefaultClient
+		}
+		return Resend{Client: client, Endpoint: resendEndpoint, APIKey: settings.APIKey, From: settings.From}, nil
+	default:
+		return nil, ErrDeliveryUnavailable
+	}
+}

@@ -71,6 +71,39 @@ func (q *Queries) GetManagedAccountByID(ctx context.Context, id pgtype.UUID) (Ge
 	return i, err
 }
 
+const insertAccountStatusAction = `-- name: InsertAccountStatusAction :exec
+INSERT INTO account_status_actions (
+    id,
+    account_id,
+    admin_id,
+    action,
+    reason,
+    acted_at,
+    delivery_state
+) VALUES ($1, $2, $3, $4, $5, $6, 'pending')
+`
+
+type InsertAccountStatusActionParams struct {
+	ID        pgtype.UUID
+	AccountID pgtype.UUID
+	AdminID   pgtype.UUID
+	Action    string
+	Reason    *string
+	ActedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) InsertAccountStatusAction(ctx context.Context, arg InsertAccountStatusActionParams) error {
+	_, err := q.db.Exec(ctx, insertAccountStatusAction,
+		arg.ID,
+		arg.AccountID,
+		arg.AdminID,
+		arg.Action,
+		arg.Reason,
+		arg.ActedAt,
+	)
+	return err
+}
+
 const listAccountStatusActions = `-- name: ListAccountStatusActions :many
 SELECT
     a.id,
@@ -339,4 +372,138 @@ func (q *Queries) ListManagedAccountsSearch(ctx context.Context, arg ListManaged
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockManagedAccountForUpdate = `-- name: LockManagedAccountForUpdate :one
+SELECT
+    id,
+    display_name,
+    email,
+    avatar_url,
+    role,
+    status,
+    created_at,
+    activated_at,
+    auth_version,
+    (password_hash IS NOT NULL) AS has_local_password
+FROM accounts
+WHERE id = $1
+  AND role IN ('member', 'business')
+FOR UPDATE
+`
+
+type LockManagedAccountForUpdateRow struct {
+	ID               pgtype.UUID
+	DisplayName      string
+	Email            string
+	AvatarUrl        *string
+	Role             string
+	Status           string
+	CreatedAt        pgtype.Timestamptz
+	ActivatedAt      pgtype.Timestamptz
+	AuthVersion      int64
+	HasLocalPassword interface{}
+}
+
+func (q *Queries) LockManagedAccountForUpdate(ctx context.Context, id pgtype.UUID) (LockManagedAccountForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, lockManagedAccountForUpdate, id)
+	var i LockManagedAccountForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.DisplayName,
+		&i.Email,
+		&i.AvatarUrl,
+		&i.Role,
+		&i.Status,
+		&i.CreatedAt,
+		&i.ActivatedAt,
+		&i.AuthVersion,
+		&i.HasLocalPassword,
+	)
+	return i, err
+}
+
+const reactivateManagedAccount = `-- name: ReactivateManagedAccount :one
+UPDATE accounts
+SET status = CASE
+    WHEN activated_at IS NOT NULL THEN 'active'
+    ELSE 'pending_activation'
+END
+WHERE id = $1
+RETURNING status
+`
+
+func (q *Queries) ReactivateManagedAccount(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, reactivateManagedAccount, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
+const revokeAccountRefreshGrants = `-- name: RevokeAccountRefreshGrants :exec
+UPDATE refresh_grants
+SET revoked_at = now()
+WHERE account_id = $1
+  AND revoked_at IS NULL
+`
+
+func (q *Queries) RevokeAccountRefreshGrants(ctx context.Context, accountID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, revokeAccountRefreshGrants, accountID)
+	return err
+}
+
+const revokeOpenBusinessInvitations = `-- name: RevokeOpenBusinessInvitations :exec
+UPDATE business_invitations
+SET revoked_at = now()
+WHERE account_id = $1
+  AND revoked_at IS NULL
+  AND consumed_at IS NULL
+`
+
+func (q *Queries) RevokeOpenBusinessInvitations(ctx context.Context, accountID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, revokeOpenBusinessInvitations, accountID)
+	return err
+}
+
+const revokeOpenMemberActivationChallenges = `-- name: RevokeOpenMemberActivationChallenges :exec
+UPDATE member_activation_challenges
+SET revoked_at = now()
+WHERE account_id = $1
+  AND revoked_at IS NULL
+  AND consumed_at IS NULL
+`
+
+func (q *Queries) RevokeOpenMemberActivationChallenges(ctx context.Context, accountID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, revokeOpenMemberActivationChallenges, accountID)
+	return err
+}
+
+const suspendManagedAccount = `-- name: SuspendManagedAccount :exec
+UPDATE accounts
+SET status = 'suspended',
+    auth_version = auth_version + 1
+WHERE id = $1
+`
+
+func (q *Queries) SuspendManagedAccount(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, suspendManagedAccount, id)
+	return err
+}
+
+const updateAccountStatusActionDelivery = `-- name: UpdateAccountStatusActionDelivery :exec
+UPDATE account_status_actions
+SET delivery_state = $2,
+    delivery_error_code = $3
+WHERE id = $1
+`
+
+type UpdateAccountStatusActionDeliveryParams struct {
+	ID                pgtype.UUID
+	DeliveryState     string
+	DeliveryErrorCode *string
+}
+
+func (q *Queries) UpdateAccountStatusActionDelivery(ctx context.Context, arg UpdateAccountStatusActionDeliveryParams) error {
+	_, err := q.db.Exec(ctx, updateAccountStatusActionDelivery, arg.ID, arg.DeliveryState, arg.DeliveryErrorCode)
+	return err
 }
