@@ -69,12 +69,17 @@ type Names struct {
 	Available bool
 }
 
+// Coordinates locate a place for forecasts.
+type Coordinates struct{ Latitude, Longitude float64 }
+
 // EvidenceResult is the evidence one evaluation reads.
 type EvidenceResult struct {
 	// ReleaseVersion is the version of the active checked release.
 	ReleaseVersion string
 	// Facts are the active release's facts for the draft's places and options.
 	Facts ReleaseFacts
+	// Coordinates locate each requested place of the active release.
+	Coordinates map[PlaceID]Coordinates
 	// Calendars are the active holiday calendar releases of the covered years.
 	Calendars []HolidayCalendar
 	// PlaceNames and OptionNames name every requested place and option that
@@ -106,6 +111,7 @@ func (e Evidence) Resolve(ctx context.Context, request EvidenceRequest) (Evidenc
 	result := EvidenceResult{
 		ReleaseVersion: read.Release.Version,
 		Facts:          facts,
+		Coordinates:    coordinates(read),
 		PlaceNames:     placeNames(read),
 		OptionNames:    optionNames(read),
 	}
@@ -227,6 +233,14 @@ func visitEffect(relation string) domain.VisitEffect {
 	default:
 		return domain.VisitEffectUnresolved
 	}
+}
+
+func coordinates(read places.PlanningFactsResult) map[PlaceID]Coordinates {
+	out := make(map[PlaceID]Coordinates, len(read.Places))
+	for id, place := range read.Places {
+		out[PlaceID(id)] = Coordinates{Latitude: place.Latitude, Longitude: place.Longitude}
+	}
+	return out
 }
 
 func placeNames(read places.PlanningFactsResult) map[PlaceID]Names {

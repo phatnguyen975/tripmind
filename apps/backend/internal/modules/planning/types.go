@@ -40,6 +40,10 @@ type (
 	Warning = domain.Warning
 	// WarningCode names the kind of a warning.
 	WarningCode = domain.WarningCode
+	// StopSpending is the cost of one stop for every participant.
+	StopSpending = domain.StopSpending
+	// CalendarUse is the holiday calendar release used for one civil date.
+	CalendarUse = domain.CalendarUse
 	// HolidayCalendar is the active public holiday calendar release of one year.
 	HolidayCalendar = domain.HolidayCalendar
 )

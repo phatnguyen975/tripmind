@@ -182,6 +182,25 @@ func TestEvidenceMapsReleaseFactsForTheRules(t *testing.T) {
 	}
 }
 
+// Places are located for forecasts by their coordinates in the release.
+func TestEvidenceLocatesTheReleasePlaces(t *testing.T) {
+	result := facts()
+	p015 := result.Places["p015"]
+	p015.Latitude, p015.Longitude = 10.779722, 106.699167
+	result.Places["p015"] = p015
+
+	got, err := newEvidence(&releaseSource{result: result}, &calendarSource{releases: calendars()}).Resolve(context.Background(), request())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (planning.Coordinates{Latitude: 10.779722, Longitude: 106.699167}); got.Coordinates["p015"] != want {
+		t.Errorf("p015 coordinates = %+v, want %+v", got.Coordinates["p015"], want)
+	}
+	if _, ok := got.Coordinates["p002"]; ok {
+		t.Error("p002 is not in the active release and has no coordinates")
+	}
+}
+
 // FEAT-004-T03.3-AC-01, AC-02: retired references keep their display names,
 // marked unavailable, and unknown ones have none.
 func TestEvidenceNamesRetiredReferencesAsUnavailable(t *testing.T) {
