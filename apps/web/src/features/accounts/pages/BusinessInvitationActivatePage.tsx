@@ -359,7 +359,7 @@ export function BusinessInvitationActivatePage({
             id="page-heading"
             ref={headingRef}
             tabIndex={-1}
-            className="text-[var(--font-title)] font-bold text-[var(--text)]"
+            className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl"
           >
             {msg.pageTitle}
           </h1>
@@ -414,7 +414,7 @@ export function BusinessInvitationActivatePage({
               className="block text-sm font-medium text-[var(--text)]"
             >
               {msg.passwordLabel}{" "}
-              <span aria-hidden="true" className="text-[var(--danger)]">
+              <span aria-hidden="true" className="text-[var(--error)]">
                 *
               </span>
             </label>
@@ -548,8 +548,9 @@ export function BusinessInvitationActivatePage({
 
           <Button
             type="submit"
+            variant="primary"
             disabled={mutation.isPending}
-            className="min-h-[44px] w-full"
+            className="min-h-[44px] w-full bg-[var(--brand)] text-white hover:opacity-95"
           >
             {mutation.isPending ? msg.submittingButton : msg.submitButton}
           </Button>
