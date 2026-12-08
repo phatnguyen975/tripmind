@@ -1,5 +1,11 @@
 export { Button, type ButtonProps, type ButtonVariant } from "./Button";
 export {
+  Combobox,
+  type ComboboxMessages,
+  type ComboboxOption,
+  type ComboboxProps,
+} from "./Combobox";
+export {
   FeedbackBanner,
   type FeedbackBannerProps,
   type FeedbackTone,

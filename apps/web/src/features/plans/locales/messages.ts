@@ -107,7 +107,6 @@ const vi = {
     noMatches: "Không có địa điểm phù hợp.",
     matches: "{count} kết quả.",
     searching: "Đang tìm…",
-    showOptions: "Hiện gợi ý",
   },
 };
 
@@ -219,7 +218,6 @@ const en: PlansMessages = {
     noMatches: "No places match.",
     matches: "{count} results.",
     searching: "Searching…",
-    showOptions: "Show suggestions",
   },
 };
 
