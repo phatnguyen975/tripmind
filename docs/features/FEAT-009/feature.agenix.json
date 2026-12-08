@@ -61,5 +61,16 @@
       "target": "docs/features/FEAT-009/ui-prototype/README.md",
       "revision": "876a4870d42d0b54561d287bddc395b26f3eee9d"
     }
-  ]
+  ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver the Go backend and React web application as independently verifiable tracks coordinated by the pinned FEAT-009 Business Invitations OpenAPI contract. One maintainer owns both tracks, so they may run in sequence or interleave without blocking each other before integration. The backend track owns the additive Goose migration creating business_invitations with its single-open-invitation uniqueness and list/history indexes, sqlc bindings, the accounts capability operations and HTTP endpoints (provision, paginated/filtered list, reissue with 60-second cooldown and 5-per-24-hour cap, explicit revocation, non-consuming preview, and multipart/form-data activation with Argon2id hashing and automatic session issuance), email delivery tracking with safe error codes, and out-of-transaction R2 avatar upload/cleanup; verified with Go unit tests, in-process HTTP contract tests, and disposable PostgreSQL 18 concurrency/clock integration tests using fake email and media adapters. The web track owns the role-gated Business invitations navigation link in AppShell, the /admin/business-invitations workspace (custom Select filters, keyset Show more pagination, Invite business modal, Revoke confirmation dialog, sticky filter bar), the /business-invitations/activate page (URL token extraction and stripping, live password checklist with eye toggle, optional avatar preview/removal, recoverable error handling), post-activation session replacement to /account, localization (vi/en), and accessibility; verified with Vitest/React Testing Library component tests and MSW using contract-aligned responses. A final integration ticket proves the joined boundary through Chromium, the running Go API, isolated PostgreSQL 18, Mailpit, and controlled media storage with synthetic accounts, exercises direct 401/403/409/422/429 API denials and live OpenAPI conformance, and runs TS-08 WCAG 2.2 AA and responsive layout checks. Operations verifies real external email delivery and R2 storage on the release candidate in an authorized isolated environment before public exposure.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-009/spec.md#nfr-003-real-boundary-acceptance-and-exposure-isolation",
+        "revision": "abdc3aecbc2f507ea60ef45e7abd27e924b07f3a"
+      }
+    ],
+    "exposure-boundary": "Confine unfinished business invitation behavior—including the /admin/business-invitations route, the Business invitations header link, the /business-invitations/activate route, and all six Business Invitations API operations—to isolated development, CI, or authorized release verification environments. Before public exposure, demonstrate administrator provisioning, delivery-failure recovery, reissuance, revocation, and recipient activation (with and without optional avatar) through the browser, Go API, and PostgreSQL with real external invitation email delivery and controlled R2 media storage in an authorized isolated environment, confirm Cache-Control: no-store on all protected responses, verify raw tokens never appear in logs or traces, and obtain separate release authorization."
+  }
 }
