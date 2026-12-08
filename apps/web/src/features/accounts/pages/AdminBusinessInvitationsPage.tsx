@@ -389,10 +389,10 @@ export function AdminBusinessInvitationsPage({
       <div
         role="search"
         aria-label={copy.filtersLabel}
-        className="sticky top-0 z-10 rounded-[var(--radius-card)] border border-[var(--line)]/60 bg-[var(--surface)]/95 p-3 backdrop-blur-sm"
+        className="sticky top-0 z-10 rounded-[var(--radius-surface)] border border-[var(--line)]/60 bg-[var(--surface)]/95 p-4 backdrop-blur-sm sm:p-5"
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-          <div className="space-y-1">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+          <div className="w-full space-y-1.5">
             <label
               id="filter-account-status-label"
               htmlFor="filter-account-status"
@@ -412,7 +412,7 @@ export function AdminBusinessInvitationsPage({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="w-full space-y-1.5">
             <label
               id="filter-invitation-status-label"
               htmlFor="filter-invitation-status"
@@ -432,7 +432,7 @@ export function AdminBusinessInvitationsPage({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="w-full space-y-1.5">
             <label
               id="filter-delivery-state-label"
               htmlFor="filter-delivery-state"
@@ -452,10 +452,11 @@ export function AdminBusinessInvitationsPage({
             />
           </div>
 
-          <div className="flex items-end">
+          <div className="flex w-full items-end">
             <Button
               type="button"
               variant="secondary"
+              className="w-full"
               disabled={!filtered}
               onClick={() => setFilters(DEFAULT_FILTERS)}
             >
@@ -512,7 +513,7 @@ export function AdminBusinessInvitationsPage({
               role="region"
               aria-label={copy.tableRegionLabel}
               tabIndex={0}
-              className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--line)]/60 bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--route)]"
+              className="overflow-x-auto rounded-[var(--radius-surface)] border border-[var(--line)]/60 bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--route)]"
             >
               <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
                 <thead>

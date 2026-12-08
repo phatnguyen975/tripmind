@@ -97,7 +97,7 @@ export function InviteBusinessDialog({
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs" />
         <Dialog.Content
           aria-modal="true"
-          className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,30rem)] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xl focus:outline-none"
+          className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,30rem)] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-xl focus:outline-none"
         >
           <div className="flex items-center justify-between gap-3">
             <Dialog.Title className="text-lg font-bold text-[var(--text)]">
