@@ -83,6 +83,7 @@ export function AdminBusinessInvitationsPage({
   const [items, setItems] = useState<BusinessInvitationSummary[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [banner, setBanner] = useState<{
@@ -134,6 +135,7 @@ export function AdminBusinessInvitationsPage({
         if (signal?.aborted) return;
         setItems((prev) => (append ? [...prev, ...res.items] : res.items));
         setNextCursor(res.nextCursor);
+        setHasLoaded(true);
       } catch (error) {
         if (signal?.aborted) return;
         const problem = describeBusinessInvitationProblem(error);
@@ -463,7 +465,7 @@ export function AdminBusinessInvitationsPage({
         </div>
       </div>
 
-      {loading ? (
+      {loading || !hasLoaded ? (
         <div className="grid min-h-[24dvh] place-items-center">
           <Spinner label={copy.loadingList} />
         </div>
