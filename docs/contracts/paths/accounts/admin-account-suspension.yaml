@@ -1,0 +1,170 @@
+parameters:
+  - name: accountId
+    in: path
+    required: true
+    description: Identifier of the managed `member` or `business` account to suspend.
+    schema:
+      type: string
+      format: uuid
+    example: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+
+post:
+  operationId: suspendManagedAccount
+  tags:
+    - Account Administration
+  summary: Suspend a managed member or business account
+  description: |-
+    ### Access
+
+    Requires an active `admin` account authenticated with a bearer access token. Signed-out callers receive `401`, and non-administrator or suspended callers receive `403 access-denied`. Targeting a nonexistent or `admin` account returns `404 managed-account-not-found`.
+
+    ### Effect
+
+    Locks the target account row and atomically:
+
+    - Transitions `status` from `active` or `pending_activation` to `suspended` (preserving `activatedAt`, whether non-null or `null`).
+    - Increments `auth_version` so existing access tokens and protected streams (including SSE) are immediately rejected.
+    - Revokes all unrevoked `refresh_grants` (`activeSessionCount` becomes `0`).
+    - Revokes any open business invitation or active member activation challenge when the account was `pending_activation`.
+    - Persists the `suspend` action record with the trimmed `reason` and initial `deliveryState: "pending"`.
+
+    All account data (saved places, check-ins, ratings, linked identities, private interests, group memberships, personal caps, schedules, and promotional history) is retained intact.
+
+    ### Email Delivery
+
+    Notification email containing the suspension `reason` is sent **after** the database transaction commits. Both `sent` and `failed` delivery outcomes return `200` with the updated account detail so the frontend can immediately display `statusHistory[0].deliveryState` and `deliveryErrorCode`. Delivery failure never rolls back suspension.
+
+    ### Concurrency and Conflicts
+
+    Competing mutations serialize under the account row lock. If the account is already `suspended`, returns `409 account-already-suspended` without incrementing `auth_version`, recording a duplicate action, or sending an email.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Mandatory suspension reason to record and include in the notification email.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - reason
+          properties:
+            reason:
+              type: string
+              minLength: 1
+              maxLength: 500
+              description: Mandatory explanation for suspending the account (trimmed, `1`–`500` characters). Included in the suspension notification email and persisted in `statusHistory`.
+              examples:
+                - Repeated spam reports verified by moderation
+        example:
+          reason: Repeated spam reports verified by moderation
+  responses:
+    "200":
+      description: Account suspended and existing access revoked. Inspect `statusHistory[0].deliveryState` to confirm whether the notification email was `sent` or `failed`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/accounts/managed-account-detail.yaml
+          examples:
+            suspendedEmailSent:
+              summary: Account suspended and notification email sent
+              value:
+                accountId: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+                displayName: Linh Tran
+                email: linh@example.com
+                avatarUrl: null
+                role: member
+                status: suspended
+                createdAt: "2026-12-01T08:00:00Z"
+                activatedAt: "2026-12-01T08:05:00Z"
+                signInMethods:
+                  hasLocalPassword: true
+                  linkedProviders:
+                    - google
+                activeSessionCount: 0
+                statusHistory:
+                  - id: 4c8d1e2f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
+                    action: suspend
+                    reason: Repeated spam reports verified by moderation
+                    actedBy:
+                      accountId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                      displayName: Admin Minh
+                      email: minh@tripmind.example
+                    actedAt: "2026-12-09T02:00:00Z"
+                    deliveryState: sent
+                    deliveryErrorCode: null
+            suspendedEmailFailed:
+              summary: Account suspended but notification email delivery failed
+              value:
+                accountId: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+                displayName: Linh Tran
+                email: linh@example.com
+                avatarUrl: null
+                role: member
+                status: suspended
+                createdAt: "2026-12-01T08:00:00Z"
+                activatedAt: "2026-12-01T08:05:00Z"
+                signInMethods:
+                  hasLocalPassword: true
+                  linkedProviders:
+                    - google
+                activeSessionCount: 0
+                statusHistory:
+                  - id: 4c8d1e2f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
+                    action: suspend
+                    reason: Repeated spam reports verified by moderation
+                    actedBy:
+                      accountId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                      displayName: Admin Minh
+                      email: minh@tripmind.example
+                    actedAt: "2026-12-09T02:00:00Z"
+                    deliveryState: failed
+                    deliveryErrorCode: provider_unavailable
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/accounts/admin-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/accounts/admin-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/accounts/managed-account-not-found.yaml
+    "409":
+      description: The target account is already `suspended`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:account-already-suspended
+            title: Account is already suspended
+            status: 409
+            detail: This account is already suspended.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: Request fields failed validation (missing, blank, or >500-character `reason`).
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Request fields could not be accepted
+            status: 422
+            detail: Check the highlighted fields.
+            errors:
+              - pointer: /reason
+                code: required
+                message: Enter a suspension reason between 1 and 500 characters.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
