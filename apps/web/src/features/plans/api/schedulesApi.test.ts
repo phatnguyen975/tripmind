@@ -230,13 +230,17 @@ describe("saved schedules API", () => {
           { participantId: linhId, displayName: "Linh", estimateVnd: 0 },
           { participantId: minhId, displayName: "Minh", estimateVnd: 0 },
         ],
+        release: { version: "hcm-r1" },
         totalVnd: 0,
         budgetAtAcceptanceVnd: 3000000,
         budgetStatus: { state: "withinLimits", exceededLimits: [] },
       });
       expect(result.itinerary[0]?.stops[0]).toMatchObject({
         stopId,
-        place: { nameVi: "Nhà thờ Đức Bà Sài Gòn" },
+        place: {
+          nameVi: "Nhà thờ Đức Bà Sài Gòn",
+          indoorOutdoor: "outdoor",
+        },
         startMinute: 540,
         endMinute: 600,
       });

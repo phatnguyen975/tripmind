@@ -32,6 +32,11 @@ const requiredKeys = [
   "scheduleNotFoundTitle",
   "scheduleNotFoundBody",
   "scheduleBackToSaved",
+  "scheduleDocumentTitle",
+  "scheduleIndoor",
+  "scheduleOutdoor",
+  "scheduleTotal",
+  "scheduleRelease",
 ] as const;
 
 describe("saved schedule messages", () => {

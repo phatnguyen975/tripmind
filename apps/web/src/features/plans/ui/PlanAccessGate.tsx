@@ -17,11 +17,14 @@ export function PlanAccessGate({
   access,
   load,
   onRetry,
+  notFound,
   children,
 }: {
   access: PlanAccess;
-  load: "pending" | "error" | "denied" | "ready";
+  load: "pending" | "error" | "denied" | "notFound" | "ready";
   onRetry: () => void;
+  /** The page's own not-found page, for a resource that is missing or unreadable. */
+  notFound?: { title: string; body: string; to: string; label: string };
   children: ReactNode;
 }) {
   const { locale } = useLocale();
@@ -48,6 +51,9 @@ export function PlanAccessGate({
         label={copy.discover}
       />
     );
+  }
+  if (load === "notFound" && notFound) {
+    return <PlanStatePanelLink {...notFound} />;
   }
   if (load === "error") {
     return (

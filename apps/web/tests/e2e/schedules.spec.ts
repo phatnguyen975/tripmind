@@ -6,7 +6,9 @@ import {
 } from "./support/browserChecks.js";
 import { mockPlanner } from "./support/planMocks.js";
 import {
+  detailId,
   groupSchedule,
+  mockSchedule,
   mockSchedules,
   scheduleSummary,
 } from "./support/scheduleMocks.js";
@@ -87,6 +89,83 @@ test.describe("Saved tab", () => {
       await mockSchedules(page, schedules);
       await page.goto("/plans?tab=saved");
       await expect(page.getByRole("listitem")).toHaveCount(4);
+      await expectNoSeriousViolations(page);
+    });
+  }
+});
+
+test.describe("Saved schedule page", () => {
+  test("focuses the heading and names the schedule in the title after opening a card", async ({
+    page,
+  }) => {
+    await mockPlanner(page);
+    await mockSchedules(page, [scheduleSummary(1)]);
+    await mockSchedule(page);
+    await page.goto("/plans?tab=saved");
+    await page.getByRole("link", { name: /^Xem lịch trình/ }).click();
+    const heading = page.getByRole("heading", {
+      level: 1,
+      name: /12 thg 12, 2026/,
+    });
+    await expect(heading).toBeFocused();
+    await expect(page).toHaveTitle(
+      "Lịch trình 12 thg 12, 2026 – 13 thg 12, 2026 · TripMind",
+    );
+    await expect(page).toHaveURL(new RegExp(`/schedules/${detailId}$`));
+  });
+
+  test("puts the timeline beside the cards from 1024 px and stacks them below", async ({
+    page,
+  }) => {
+    await mockPlanner(page);
+    const placeRequests = await mockSchedule(page);
+    await page.goto(`/schedules/${detailId}`);
+    const timeline = page.getByRole("heading", {
+      name: "Lịch trình",
+      level: 2,
+    });
+    const spending = page.getByRole("heading", { name: "Chi phí dự kiến" });
+    await expect(spending).toBeVisible();
+    for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectNoOverflow(page);
+      const a = await timeline.boundingBox();
+      const b = await spending.boundingBox();
+      const sideBySide = b!.x > a!.x && Math.abs(b!.y - a!.y) < 40;
+      expect(sideBySide, `side by side at ${width}px`).toBe(width >= 1024);
+    }
+    expect(placeRequests).toEqual([]);
+  });
+
+  test("reflows at 320 CSS px with text at 200%", async ({ page }) => {
+    await mockPlanner(page);
+    await mockSchedule(page);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`/schedules/${detailId}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "12 thg 12",
+    );
+    // A wide font stands in for the Linux fonts in CI, so a local run on
+    // another platform catches the same overflow.
+    await page.addStyleTag({
+      content:
+        "html { font-size: 200%; } *, input { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }",
+    });
+    await expectNoOverflow(page);
+  });
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    test(`has no axe violations in ${locale} ${theme}`, async ({ page }) => {
+      await setPreferences(page, locale, theme);
+      await mockPlanner(page);
+      await mockSchedule(page);
+      await page.goto(`/schedules/${detailId}`);
+      await expect(
+        page.getByRole("heading", { level: 2 }).first(),
+      ).toBeVisible();
       await expectNoSeriousViolations(page);
     });
   }

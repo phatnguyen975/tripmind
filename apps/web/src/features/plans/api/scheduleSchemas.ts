@@ -20,6 +20,7 @@ const placeRef = z.object({
   placeId: z.string().min(1),
   nameVi: z.string().min(1),
   nameEn: z.string().min(1).nullable(),
+  indoorOutdoor: z.enum(["indoor", "outdoor"]),
   available: z.boolean(),
 });
 
@@ -77,6 +78,7 @@ export const schedule = z.object({
   group: groupRef.nullable(),
   creatorDisplayName: z.string().min(1),
   savedAt: dateTime,
+  release: z.object({ version: z.string().min(1) }),
   days: z.array(
     z.object({
       date: localDate,
@@ -107,6 +109,7 @@ export const groupNamePage = z.object({
 export type BudgetStatus = z.infer<typeof budgetStatus>;
 export type ScheduleSummary = z.infer<typeof scheduleSummary>;
 export type SchedulePage = z.infer<typeof schedulePage>;
+export type SchedulePlace = z.infer<typeof placeRef>;
 export type ScheduleStop = z.infer<typeof stop>;
 export type ScheduleWarning = z.infer<typeof warning>;
 export type Schedule = z.infer<typeof schedule>;
