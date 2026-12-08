@@ -388,3 +388,114 @@ func optionalAnyTime(v any) *time.Time {
 		return nil
 	}
 }
+
+// GetBusinessInvitationPreview returns non-consuming invitation and account metadata for a token digest.
+func (s BusinessInvitations) GetBusinessInvitationPreview(ctx context.Context, tokenDigest []byte) (accounts.BusinessInvitationPreviewRecord, error) {
+	q := accountsql.New(s.Pool)
+	row, err := q.GetBusinessInvitationByTokenDigest(ctx, tokenDigest)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return accounts.BusinessInvitationPreviewRecord{}, accounts.ErrBusinessInvitationUnusable
+		}
+		return accounts.BusinessInvitationPreviewRecord{}, err
+	}
+	return accounts.BusinessInvitationPreviewRecord{
+		InvitationID:  uuid.UUID(row.ID.Bytes),
+		AccountID:     uuid.UUID(row.AccountID.Bytes),
+		DisplayName:   row.DisplayName,
+		Email:         row.Email,
+		AccountRole:   row.AccountRole,
+		AccountStatus: row.AccountStatus,
+		ExpiresAt:     row.ExpiresAt.Time.UTC(),
+		ConsumedAt:    optionalTime(row.ConsumedAt),
+		RevokedAt:     optionalTime(row.RevokedAt),
+	}, nil
+}
+
+// ActivateBusinessAccount locks the target account then invitation, reverifies eligibility
+// and expiry, activates the account, consumes the invitation, and issues a refresh grant.
+func (s BusinessInvitations) ActivateBusinessAccount(ctx context.Context, record accounts.ActivateBusinessAccountRecord) (accounts.SessionAccount, error) {
+	var sessionAccount accounts.SessionAccount
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		q := accountsql.New(tx)
+		accountID, err := q.GetBusinessInvitationAccountIDByTokenDigest(ctx, record.TokenDigest)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return accounts.ErrBusinessInvitationUnusable
+			}
+			return err
+		}
+
+		acc, err := q.LockBusinessAccountForInvitation(ctx, accountID)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return accounts.ErrBusinessInvitationUnusable
+			}
+			return err
+		}
+		if acc.Role != accounts.RoleBusiness || acc.Status != accounts.StatusPendingActivation {
+			return accounts.ErrBusinessInvitationUnusable
+		}
+
+		inv, err := q.LockBusinessInvitationByTokenDigest(ctx, record.TokenDigest)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return accounts.ErrBusinessInvitationUnusable
+			}
+			return err
+		}
+		if inv.ConsumedAt.Valid || inv.RevokedAt.Valid {
+			return accounts.ErrBusinessInvitationUnusable
+		}
+		if !record.Now.Before(inv.ExpiresAt.Time) {
+			return accounts.ErrBusinessInvitationExpired
+		}
+
+		nowTS := pgtype.Timestamptz{Time: record.Now.UTC(), Valid: true}
+		activated, err := q.ActivateBusinessAccount(ctx, accountsql.ActivateBusinessAccountParams{
+			ID:           accountID,
+			PasswordHash: &record.PasswordHash,
+			AvatarUrl:    record.AvatarURL,
+			ActivatedAt:  nowTS,
+		})
+		if err != nil {
+			return err
+		}
+
+		if err := q.ConsumeBusinessInvitation(ctx, accountsql.ConsumeBusinessInvitationParams{
+			ID:         inv.ID,
+			ConsumedAt: nowTS,
+		}); err != nil {
+			return err
+		}
+
+		deadline := pgtype.Timestamptz{Time: record.RefreshExpiresAt.UTC(), Valid: true}
+		grantID, err := q.InsertRefreshGrant(ctx, accountsql.InsertRefreshGrantParams{
+			AccountID: accountID,
+			ExpiresAt: deadline,
+		})
+		if err != nil {
+			return err
+		}
+		if err := q.InsertRefreshToken(ctx, accountsql.InsertRefreshTokenParams{
+			TokenDigest: record.RefreshDigest[:],
+			GrantID:     grantID,
+			ExpiresAt:   deadline,
+		}); err != nil {
+			return err
+		}
+
+		sessionAccount = accounts.SessionAccount{
+			ID:          uuid.UUID(activated.ID.Bytes).String(),
+			Role:        activated.Role,
+			DisplayName: activated.DisplayName,
+			Email:       activated.Email,
+			AvatarURL:   activated.AvatarUrl,
+		}
+		return nil
+	})
+	if err != nil {
+		return accounts.SessionAccount{}, err
+	}
+	return sessionAccount, nil
+}
