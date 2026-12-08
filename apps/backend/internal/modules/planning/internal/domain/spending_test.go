@@ -262,3 +262,179 @@ func TestSpendingDraftInputsCarryNoClientAmounts(t *testing.T) {
 		}
 	}
 }
+
+func violationsOf(res domain.SpendingResult, code domain.ViolationCode) []domain.Violation {
+	var out []domain.Violation
+	for _, v := range res.Violations {
+		if v.Code == code {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+func participantOf(t *testing.T, res domain.SpendingResult, participant string) domain.ParticipantSpending {
+	t.Helper()
+	for _, p := range res.Participants {
+		if p.ParticipantID == participant {
+			return p
+		}
+	}
+	t.Fatalf("result has no participant %s", participant)
+	return domain.ParticipantSpending{}
+}
+
+// T01.2-AC-01: no default charge and no covering option leaves the cost null.
+func TestCalculateSpendingReportsMissingVisitCharge(t *testing.T) {
+	res := domain.CalculateSpending(domain.SpendingInput{
+		Participants: []string{"linh"},
+		Stops:        []domain.Stop{{ID: "s1", PlaceID: "p023"}},
+		Facts:        specFacts(),
+	})
+
+	c := costOf(t, res, 0, "linh")
+	if c.VisitChargeVnd != nil || c.TotalVnd != nil {
+		t.Fatalf("cost = %+v, want a null visit charge and total", c)
+	}
+	want := []domain.Violation{{Code: domain.ViolationVisitChargeUnresolved, StopID: "s1", ParticipantID: "linh"}}
+	if !reflect.DeepEqual(res.Violations, want) {
+		t.Fatalf("violations = %+v, want %+v", res.Violations, want)
+	}
+	if !participantOf(t, res, "linh").Incomplete {
+		t.Fatal("Linh is complete, want incomplete")
+	}
+}
+
+// T01.2-AC-02: an unresolved option is reported with its ID and not counted.
+func TestCalculateSpendingReportsUnresolvedOption(t *testing.T) {
+	res := domain.CalculateSpending(domain.SpendingInput{
+		Participants: []string{"linh"},
+		Stops: []domain.Stop{
+			{ID: "s1", PlaceID: "p023", Selections: map[string][]string{"linh": {"p023-k1", "p023-k2"}}},
+		},
+		Facts: specFacts(),
+	})
+
+	want := []domain.Violation{{Code: domain.ViolationOptionUnresolved, StopID: "s1", ParticipantID: "linh", OptionID: "p023-k2"}}
+	if !reflect.DeepEqual(res.Violations, want) {
+		t.Fatalf("violations = %+v, want %+v", res.Violations, want)
+	}
+	c := costOf(t, res, 0, "linh")
+	if c.VisitChargeVnd != nil || c.TotalVnd != nil {
+		t.Fatalf("cost = %+v, want a null visit charge and total", c)
+	}
+	if c.AddOnsVnd != 0 {
+		t.Fatalf("add-ons = %d, want the unresolved option's price not counted", c.AddOnsVnd)
+	}
+}
+
+// T01.2-AC-02: more than one covering option is reported for the participant.
+func TestCalculateSpendingReportsMultipleVisitOptions(t *testing.T) {
+	res := domain.CalculateSpending(domain.SpendingInput{
+		Participants: []string{"linh"},
+		Stops: []domain.Stop{
+			{ID: "s1", PlaceID: "p002", Selections: map[string][]string{"linh": {"p002-m1", "p002-m2"}}},
+		},
+		Facts: specFacts(),
+	})
+
+	want := []domain.Violation{{Code: domain.ViolationMultipleVisitOptions, StopID: "s1", ParticipantID: "linh"}}
+	if !reflect.DeepEqual(res.Violations, want) {
+		t.Fatalf("violations = %+v, want %+v", res.Violations, want)
+	}
+	c := costOf(t, res, 0, "linh")
+	if c.VisitChargeVnd != nil || c.TotalVnd != nil {
+		t.Fatalf("cost = %+v, want a null visit charge and total", c)
+	}
+}
+
+// T01.2-AC-03: known costs are still totalled, and only the affected
+// participant is incomplete.
+func TestCalculateSpendingTotalsKnownCostsAroundUnresolvedOnes(t *testing.T) {
+	res := domain.CalculateSpending(domain.SpendingInput{
+		Participants: []string{"linh", "minh"},
+		Stops: []domain.Stop{
+			{ID: "s1", PlaceID: "p001"},
+			{ID: "s2", PlaceID: "p023", Selections: map[string][]string{"minh": {"p023-k1"}}},
+		},
+		Facts: specFacts(),
+	})
+
+	linh := participantOf(t, res, "linh")
+	if linh.EstimateVnd != 60000 || !linh.Incomplete {
+		t.Fatalf("Linh = %+v, want estimate 60000 and incomplete", linh)
+	}
+	minh := participantOf(t, res, "minh")
+	if minh.EstimateVnd != 310000 || minh.Incomplete {
+		t.Fatalf("Minh = %+v, want estimate 310000 and complete", minh)
+	}
+	if res.TotalVnd != 370000 {
+		t.Fatalf("trip total = %d, want 370000", res.TotalVnd)
+	}
+	if got := res.Stops[1].TotalVnd; got != 250000 {
+		t.Fatalf("unresolved stop total = %d, want only Minh's 250000", got)
+	}
+	want := []domain.Violation{{Code: domain.ViolationVisitChargeUnresolved, StopID: "s2", ParticipantID: "linh"}}
+	if !reflect.DeepEqual(res.Violations, want) {
+		t.Fatalf("violations = %+v, want %+v", res.Violations, want)
+	}
+}
+
+// T01.2-AC-03: several violations at one stop keep their own participant.
+func TestCalculateSpendingKeepsStopAndParticipantPerViolation(t *testing.T) {
+	res := domain.CalculateSpending(domain.SpendingInput{
+		Participants: []string{"linh", "minh"},
+		Stops: []domain.Stop{
+			{ID: "s1", PlaceID: "p023", Selections: map[string][]string{"linh": {"p023-k2"}}},
+		},
+		Facts: specFacts(),
+	})
+
+	if got := violationsOf(res, domain.ViolationOptionUnresolved); len(got) != 1 ||
+		got[0].StopID != "s1" || got[0].ParticipantID != "linh" || got[0].OptionID != "p023-k2" {
+		t.Fatalf("optionUnresolved violations = %+v, want one naming s1, linh and p023-k2", got)
+	}
+	if got := violationsOf(res, domain.ViolationVisitChargeUnresolved); len(got) != 2 ||
+		got[0].ParticipantID != "linh" || got[1].ParticipantID != "minh" {
+		t.Fatalf("visitChargeUnresolved violations = %+v, want one each for linh and minh", got)
+	}
+}
+
+// T01.2-AC-03: an unresolved participant keeps the add-ons that are known.
+func TestCalculateSpendingKeepsAddOnsOfUnresolvedParticipant(t *testing.T) {
+	facts := specFacts()
+	facts.Options["p023-x1"] = domain.OptionFacts{PlaceID: "p023", PriceVnd: 10000, Effect: domain.VisitEffectAddOn}
+	res := domain.CalculateSpending(domain.SpendingInput{
+		Participants: []string{"linh"},
+		Stops: []domain.Stop{
+			{ID: "s1", PlaceID: "p023", Selections: map[string][]string{"linh": {"p023-x1"}}},
+		},
+		Facts: facts,
+	})
+
+	c := costOf(t, res, 0, "linh")
+	if c.AddOnsVnd != 10000 || c.TotalVnd != nil {
+		t.Fatalf("cost = %+v, want add-ons 10000 and a null total", c)
+	}
+	if len(violationsOf(res, domain.ViolationVisitChargeUnresolved)) != 1 || !participantOf(t, res, "linh").Incomplete {
+		t.Fatalf("result = %+v, want one visitChargeUnresolved violation and Linh incomplete", res)
+	}
+}
+
+// T01.2-AC-04: a covering option alone resolves the cost.
+func TestCalculateSpendingResolvedCostHasNoViolation(t *testing.T) {
+	res := domain.CalculateSpending(domain.SpendingInput{
+		Participants: []string{"linh"},
+		Stops: []domain.Stop{
+			{ID: "s1", PlaceID: "p023", Selections: map[string][]string{"linh": {"p023-k1"}}},
+		},
+		Facts: specFacts(),
+	})
+
+	if len(res.Violations) != 0 {
+		t.Fatalf("violations = %+v, want none", res.Violations)
+	}
+	if participantOf(t, res, "linh").Incomplete {
+		t.Fatal("Linh is incomplete, want complete")
+	}
+}
