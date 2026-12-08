@@ -31,6 +31,10 @@ const (
 	// SavePointAfterReplayCheck is reached once a Save's replay pre-check found
 	// no mapping for its key, before the transaction starts.
 	SavePointAfterReplayCheck SavePoint = "after-replay-check"
+	// SavePointAfterCommit is reached when a Save's transaction has committed and
+	// the response is still to be built. The hook's error is ignored here: there
+	// is nothing left to fail.
+	SavePointAfterCommit SavePoint = "after-commit"
 	// SavePointAfterLocks is reached once the Save holds all of its locks.
 	SavePointAfterLocks SavePoint = "after-locks"
 	// SavePointBeforeReplayMapping is reached after the schedule rows are
@@ -225,6 +229,7 @@ func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCo
 		}
 		return planning.SavedSchedule{}, fmt.Errorf("save schedule: %w", err)
 	}
+	_ = s.reach(ctx, SavePointAfterCommit)
 	return saved, nil
 }
 

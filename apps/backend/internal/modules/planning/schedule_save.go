@@ -725,7 +725,8 @@ func (s Saves) read(ctx context.Context, actor Actor, scheduleID string, languag
 // from the release the schedule was accepted with, whichever release is active
 // now, and warning messages are made in the viewer's language. A group
 // schedule also carries the group and its current budget status, which the
-// viewer's own view of the group supplies. It never returns a cap.
+// viewer's own view of the group supplies; a viewer who no longer belongs to
+// the group gets the schedule without either. It never returns a cap.
 func (s Saves) project(ctx context.Context, actor Actor, stored StoredSchedule, language Language) (Schedule, error) {
 	read, err := s.Releases.ReadRelease(ctx, stored.ReleaseID, scheduleReferences(stored))
 	if err != nil {
@@ -789,16 +790,24 @@ func (s Saves) project(ctx context.Context, actor Actor, stored StoredSchedule, 
 	}
 
 	if stored.GroupID != nil {
+		schedule.Scope = GroupTrip
 		group, err := s.Choices.Read(ctx, actor, *stored.GroupID)
-		if err != nil {
+		switch {
+		case errors.Is(err, ErrGroupNotFound):
+			// The viewer, the creator, is no longer a member of the group. The
+			// schedule stays theirs and is returned whole, as a replay of their
+			// accepted Save must be, but the group's name and its current status
+			// are the members' to see: both are left out.
+		case err != nil:
 			return Schedule{}, fmt.Errorf("read the group of schedule %s: %w", stored.ID, err)
+		default:
+			current, err := s.Evaluator.Groups.Read(ctx, actor, *stored.GroupID)
+			if err != nil {
+				return Schedule{}, fmt.Errorf("read the limits of the group of schedule %s: %w", stored.ID, err)
+			}
+			status := CurrentBudgetStatus(schedule.Participants, current, stored.BudgetVnd)
+			schedule.Group, schedule.BudgetStatus = &StartedGroup{ID: group.GroupID, Name: group.Name}, &status
 		}
-		current, err := s.Evaluator.Groups.Read(ctx, actor, *stored.GroupID)
-		if err != nil {
-			return Schedule{}, fmt.Errorf("read the limits of the group of schedule %s: %w", stored.ID, err)
-		}
-		status := CurrentBudgetStatus(schedule.Participants, current, stored.BudgetVnd)
-		schedule.Scope, schedule.Group, schedule.BudgetStatus = GroupTrip, &StartedGroup{ID: group.GroupID, Name: group.Name}, &status
 	}
 
 	names := MessageNames{Places: evidence.PlaceNames, Options: evidence.OptionNames, StopPlaces: stopPlaces, OptionPlaces: map[OptionID]PlaceID{}}
