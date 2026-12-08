@@ -2,8 +2,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ApiError } from "@/shared/api";
-import { useLocale } from "@/shared/i18n";
-import { Button, Panel, StatusChip } from "@/shared/ui";
+import { formatVnd, useLocale } from "@/shared/i18n";
+import {
+  Button,
+  LiveAnnouncer,
+  Panel,
+  StatusChip,
+  type Announcement,
+} from "@/shared/ui";
 import {
   getGroup,
   getInvitationStatus,
@@ -15,7 +21,6 @@ import {
   setGroupBudget,
 } from "./api";
 import { AmountDialog } from "./AmountDialog";
-import { formatVnd } from "./formatVnd";
 import { GroupLayout } from "./GroupLayout";
 import { GroupTripCard, type TripCardState } from "./GroupTripCard";
 import { GroupNameDialog } from "./GroupNameDialog";
@@ -25,7 +30,6 @@ import {
 } from "./InvitationLinkCard";
 import type { GroupsPageProps } from "./GroupsPage";
 import { IssueInvitationDialog } from "./IssueInvitationDialog";
-import { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 import { formatMemberCount, groupMessages } from "./messages";
 import { RevokeInvitationDialog } from "./RevokeInvitationDialog";
 import { SpendingLimits } from "./SpendingLimits";
@@ -228,7 +232,7 @@ export function GroupDetailsPage({
       >
         {title}
       </h1>
-      <LiveAnnouncer announcement={announcement} />
+      <LiveAnnouncer announcement={announcement} testId="group-announcer" />
       {created && <p>{copy.created}</p>}
       {joinedText && <p>{joinedText}</p>}
       {notice && <p>{noticeText(notice)}</p>}

@@ -1,7 +1,6 @@
 import { useId, type ReactNode } from "react";
-import { useLocale } from "@/shared/i18n";
+import { formatVnd, useLocale } from "@/shared/i18n";
 import { Panel } from "@/shared/ui";
-import { formatVnd } from "./formatVnd";
 import { groupMessages } from "./messages";
 
 export interface GroupLimits {

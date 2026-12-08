@@ -14,6 +14,7 @@ export {
   type FormSummaryError,
   type FormSummaryProps,
 } from "./FormSummary";
+export { LiveAnnouncer, type Announcement } from "./LiveAnnouncer";
 export { Panel } from "./Panel";
 export {
   inputBaseClasses,

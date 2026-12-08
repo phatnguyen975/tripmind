@@ -1,4 +1,4 @@
-import type { SupportedLocale } from "@/shared/i18n";
+import type { SupportedLocale } from "./locale";
 
 export function formatVnd(amount: number, locale: SupportedLocale): string {
   return new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {

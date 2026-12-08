@@ -1,7 +1,6 @@
 import { useId } from "react";
-import { useLocale } from "@/shared/i18n";
+import { formatVnd, useLocale } from "@/shared/i18n";
 import { Button, Panel, StatusChip } from "@/shared/ui";
-import { formatVnd } from "./formatVnd";
 import { groupMessages } from "./messages";
 import type { GroupLimits } from "./SpendingLimits";
 
