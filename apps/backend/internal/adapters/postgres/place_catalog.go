@@ -116,7 +116,7 @@ func (c PlaceCatalog) PlaceFacts(ctx context.Context, releaseID, placeID string)
 		Address: row.Address, Description: row.Description,
 		Location:         places.Location{Latitude: row.Latitude, Longitude: row.Longitude, Precision: row.CoordPrecision},
 		OpeningHoursNote: row.OpeningHoursNote, ListedVisitPriceVND: row.ListedVisitPriceVnd, PriceLevel: int(row.PriceLevel),
-		Sources: sources, CheckedOn: row.CheckedAt.Time.Format(time.DateOnly),
+		TypicalDurationMin: int(row.TypicalDurationMin), Sources: sources, CheckedOn: row.CheckedAt.Time.Format(time.DateOnly),
 	}, nil
 }
 

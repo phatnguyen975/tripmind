@@ -16,7 +16,7 @@ SELECT cp.place_id AS id, cp.name_vi, cp.name AS name_en,
     cp.category AS type_code, cp.category_vi AS type_label_vi,
     cp.district, cp.address, cp.description,
     cp.latitude, cp.longitude, cp.coord_precision,
-    cp.opening_hours_note, cp.listed_visit_price_vnd, cp.price_level,
+    cp.opening_hours_note, cp.listed_visit_price_vnd, cp.price_level, cp.typical_duration_min,
     cp.sources, cp.checked_at
 FROM checked_places cp
 WHERE cp.release_id = $1 AND cp.place_id = $2::text
@@ -42,6 +42,7 @@ type FindPlaceFactsRow struct {
 	OpeningHoursNote    *string
 	ListedVisitPriceVnd int64
 	PriceLevel          int16
+	TypicalDurationMin  int32
 	Sources             []byte
 	CheckedAt           pgtype.Date
 }
@@ -66,6 +67,7 @@ func (q *Queries) FindPlaceFacts(ctx context.Context, arg FindPlaceFactsParams) 
 		&i.OpeningHoursNote,
 		&i.ListedVisitPriceVnd,
 		&i.PriceLevel,
+		&i.TypicalDurationMin,
 		&i.Sources,
 		&i.CheckedAt,
 	)

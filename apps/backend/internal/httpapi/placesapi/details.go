@@ -66,6 +66,7 @@ type detailsBody struct {
 	OpeningHoursNote    *string            `json:"openingHoursNote"`
 	ListedVisitPriceVND int64              `json:"listedVisitPriceVnd"`
 	PriceLevel          int                `json:"priceLevel"`
+	TypicalDurationMin  int                `json:"typicalDurationMin"`
 	Sources             []sourceBody       `json:"sources"`
 	CheckedOn           string             `json:"checkedOn"`
 }
@@ -98,7 +99,8 @@ func detailsResponse(details places.PlaceDetails) detailsBody {
 		Images:           imagesResponse(details.Images),
 		PricedOptions:    pricedOptionsResponse(details.PricedOptions),
 		OpeningHoursNote: details.OpeningHoursNote, ListedVisitPriceVND: details.ListedVisitPriceVND, PriceLevel: details.PriceLevel,
-		Sources: make([]sourceBody, 0, len(details.Sources)), CheckedOn: details.CheckedOn,
+		TypicalDurationMin: details.TypicalDurationMin,
+		Sources:            make([]sourceBody, 0, len(details.Sources)), CheckedOn: details.CheckedOn,
 	}
 	for _, source := range details.Sources {
 		body.Sources = append(body.Sources, sourceBody{URL: source.URL, Covers: append(make([]string, 0, len(source.Covers)), source.Covers...)})

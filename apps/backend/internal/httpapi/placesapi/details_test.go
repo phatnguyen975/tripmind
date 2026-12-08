@@ -67,7 +67,7 @@ func sampleDetails() places.PlaceDetails {
 			{ID: "m902", Name: "Nước suối", Kind: "drink", PriceVND: 15000, VisitChargeRelation: places.AddOn},
 			{ID: "m903", Name: "Phí chụp ảnh chuyên nghiệp", Kind: "service", PriceVND: 100000, VisitChargeRelation: places.Unresolved},
 		},
-		OpeningHoursNote: &note, ListedVisitPriceVND: 60000, PriceLevel: 2,
+		OpeningHoursNote: &note, ListedVisitPriceVND: 60000, PriceLevel: 2, TypicalDurationMin: 90,
 		Sources:   []places.Source{{URL: "https://example.org/sample-fine-arts-museum", Covers: []string{"address", "hours", "menu"}}},
 		CheckedOn: "2026-11-24",
 	}
@@ -113,7 +113,7 @@ func TestDetailsReturnsTheCheckedFactsInTheDocumentedShape(t *testing.T) {
 			map[string]any{"id": "m902", "name": "Nước suối", "kind": "drink", "priceVnd": 15000.0, "visitChargeRelation": "addOn"},
 			map[string]any{"id": "m903", "name": "Phí chụp ảnh chuyên nghiệp", "kind": "service", "priceVnd": 100000.0, "visitChargeRelation": "unresolved"},
 		},
-		"openingHoursNote": "Quầy vé đóng lúc 16:30.", "listedVisitPriceVnd": 60000.0, "priceLevel": 2.0,
+		"openingHoursNote": "Quầy vé đóng lúc 16:30.", "listedVisitPriceVnd": 60000.0, "priceLevel": 2.0, "typicalDurationMin": 90.0,
 		"sources":   []any{map[string]any{"url": "https://example.org/sample-fine-arts-museum", "covers": []any{"address", "hours", "menu"}}},
 		"checkedOn": "2026-11-24",
 	}

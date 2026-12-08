@@ -74,7 +74,7 @@ func samplePlace(id string) PlaceDetails {
 		ID: id, NameVI: "Bảo tàng Mỹ thuật Mẫu", NameEN: &english,
 		Type: PlaceType{Code: "museum", LabelVI: "Bảo tàng"}, District: "Quận 1",
 		Address: "1 Đường Mẫu", Description: "Bảo tàng mẫu.",
-		Location: Location{Latitude: 10.77, Longitude: 106.7, Precision: "poi"}, ListedVisitPriceVND: 60000, PriceLevel: 2,
+		Location: Location{Latitude: 10.77, Longitude: 106.7, Precision: "poi"}, ListedVisitPriceVND: 60000, PriceLevel: 2, TypicalDurationMin: 90,
 		Sources: []Source{{URL: "https://example.org/a", Covers: []string{"address", "hours"}}}, CheckedOn: "2026-11-24",
 	}
 }

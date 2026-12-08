@@ -80,6 +80,7 @@ type PlaceDetails struct {
 	OpeningHoursNote    *string
 	ListedVisitPriceVND int64
 	PriceLevel          int
+	TypicalDurationMin  int // typical visit duration in minutes, positive
 	Sources             []Source
 	CheckedOn           string // YYYY-MM-DD
 }
