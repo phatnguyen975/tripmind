@@ -39,6 +39,22 @@ func (s stubLister) List(ctx context.Context, input accounts.ListBusinessInvitat
 	return s.fn(ctx, input)
 }
 
+type stubReissuer struct {
+	fn func(ctx context.Context, adminID uuid.UUID, accountID uuid.UUID) (accounts.BusinessInvitationSummary, error)
+}
+
+func (s stubReissuer) Reissue(ctx context.Context, adminID uuid.UUID, accountID uuid.UUID) (accounts.BusinessInvitationSummary, error) {
+	return s.fn(ctx, adminID, accountID)
+}
+
+type stubRevoker struct {
+	fn func(ctx context.Context, accountID uuid.UUID) (accounts.BusinessInvitationSummary, error)
+}
+
+func (s stubRevoker) Revoke(ctx context.Context, accountID uuid.UUID) (accounts.BusinessInvitationSummary, error) {
+	return s.fn(ctx, accountID)
+}
+
 func TestBusinessInvitationsHTTP(t *testing.T) {
 	adminID := uuid.New()
 	now := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
@@ -57,6 +73,8 @@ func TestBusinessInvitationsHTTP(t *testing.T) {
 			Authorization:       auth,
 			BusinessProvisioner: prov,
 			BusinessInvitations: lister,
+			BusinessReissuer:    stubReissuer{},
+			BusinessRevoker:     stubRevoker{},
 		})
 		return r, tokens
 	}
@@ -134,6 +152,110 @@ func TestBusinessInvitationsHTTP(t *testing.T) {
 		_ = json.Unmarshal(rec.Body.Bytes(), &body)
 		if body["type"] != "urn:tripmind:problem:invalid-business-invitation-query" {
 			t.Fatalf("unexpected problem type: %v", body["type"])
+		}
+	})
+}
+
+func TestBusinessInvitationsReissueAndRevokeHTTP(t *testing.T) {
+	adminID := uuid.New()
+	accountID := uuid.New()
+	now := time.Date(2026, 12, 8, 9, 5, 0, 0, time.UTC)
+
+	newReissueRevokeRouter := func(authority accounts.Authority, reissuer BusinessInvitationReissuerService, revoker BusinessInvitationRevokerService) (*gin.Engine, accounts.AccessTokens) {
+		gin.SetMode(gin.TestMode)
+		r := gin.New()
+		tokens := accounts.NewAccessTokens(make([]byte, 32))
+		auth := accounts.Authorization{Tokens: tokens, Store: businessAuthStoreStub{authority: authority}}
+		registerBusinessInvitations(r, auth, stubProvisioner{}, stubLister{}, reissuer, revoker)
+		return r, tokens
+	}
+
+	t.Run("reissue returns 200 with Cache-Control no-store", func(t *testing.T) {
+		reissuer := stubReissuer{
+			fn: func(_ context.Context, gotAdmin, gotAccount uuid.UUID) (accounts.BusinessInvitationSummary, error) {
+				if gotAdmin != adminID || gotAccount != accountID {
+					t.Fatalf("unexpected IDs: admin=%s account=%s", gotAdmin, gotAccount)
+				}
+				return accounts.BusinessInvitationSummary{
+					AccountID:     accountID,
+					DisplayName:   "Saigon Craft Coffee",
+					Email:         "hello@saigoncraft.example",
+					AccountStatus: accounts.StatusPendingActivation,
+					CreatedAt:     now.Add(-5 * time.Minute),
+					LatestInvitation: accounts.BusinessInvitationDetail{
+						ID:              uuid.New(),
+						Status:          accounts.InvitationStatusOpen,
+						IssuedAt:        now,
+						ExpiresAt:       now.Add(72 * time.Hour),
+						DeliveryState:   accounts.DeliveryStateSent,
+						IssuedByAdminID: adminID,
+					},
+				}, nil
+			},
+		}
+		r, tokens := newReissueRevokeRouter(accounts.Authority{AccountID: adminID.String(), Role: accounts.RoleAdmin, Status: accounts.StatusActive, AuthVersion: 1}, reissuer, stubRevoker{})
+		tok := memberInterestsToken(t, tokens, adminID.String(), 1)
+		req := httptest.NewRequest(http.MethodPost, "/admin/business-invitations/"+accountID.String()+"/reissue", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("expected 200 with no-store, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("reissue maps 429 with Retry-After and retryAvailableAt", func(t *testing.T) {
+		retryAt := now.Add(45 * time.Second)
+		reissuer := stubReissuer{
+			fn: func(_ context.Context, _, _ uuid.UUID) (accounts.BusinessInvitationSummary, error) {
+				return accounts.BusinessInvitationSummary{}, &accounts.BusinessInvitationRateLimitError{
+					RetryAfterSeconds: 45,
+					RetryAvailableAt:  retryAt,
+				}
+			},
+		}
+		r, tokens := newReissueRevokeRouter(accounts.Authority{AccountID: adminID.String(), Role: accounts.RoleAdmin, Status: accounts.StatusActive, AuthVersion: 1}, reissuer, stubRevoker{})
+		tok := memberInterestsToken(t, tokens, adminID.String(), 1)
+		req := httptest.NewRequest(http.MethodPost, "/admin/business-invitations/"+accountID.String()+"/reissue", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("expected 429, got %d", rec.Code)
+		}
+		if rec.Header().Get("Retry-After") != "45" || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("unexpected headers: Retry-After=%q Cache-Control=%q", rec.Header().Get("Retry-After"), rec.Header().Get("Cache-Control"))
+		}
+		var body map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		if body["type"] != "urn:tripmind:problem:reissue-rate-limited" || body["retryAvailableAt"] != retryAt.Format(time.RFC3339) {
+			t.Fatalf("unexpected 429 body: %+v", body)
+		}
+	})
+
+	t.Run("revoke maps 200, 404, and 409", func(t *testing.T) {
+		revoker := stubRevoker{
+			fn: func(_ context.Context, _ uuid.UUID) (accounts.BusinessInvitationSummary, error) {
+				return accounts.BusinessInvitationSummary{}, accounts.ErrBusinessInvitationNotOpen
+			},
+		}
+		r, tokens := newReissueRevokeRouter(accounts.Authority{AccountID: adminID.String(), Role: accounts.RoleAdmin, Status: accounts.StatusActive, AuthVersion: 1}, stubReissuer{}, revoker)
+		tok := memberInterestsToken(t, tokens, adminID.String(), 1)
+
+		req := httptest.NewRequest(http.MethodPost, "/admin/business-invitations/"+accountID.String()+"/revocation", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("expected 409, got %d", rec.Code)
+		}
+
+		reqBadUUID := httptest.NewRequest(http.MethodPost, "/admin/business-invitations/not-a-uuid/revocation", nil)
+		reqBadUUID.Header.Set("Authorization", "Bearer "+tok)
+		recBadUUID := httptest.NewRecorder()
+		r.ServeHTTP(recBadUUID, reqBadUUID)
+		if recBadUUID.Code != http.StatusNotFound {
+			t.Fatalf("expected 404 for invalid uuid, got %d", recBadUUID.Code)
 		}
 	})
 }
