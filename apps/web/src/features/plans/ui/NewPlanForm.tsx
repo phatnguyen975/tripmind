@@ -302,7 +302,7 @@ export function NewPlanForm({
           </fieldset>
         ))}
 
-      <div className="grid items-start gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
         <FormField
           id="start-date"
           label={copy.startDate}
@@ -318,7 +318,7 @@ export function NewPlanForm({
               max={addDays(today, 365)}
               value={values.startDate}
               onChange={(event) => update({ startDate: event.target.value })}
-              className={inputBaseClasses}
+              className={`${inputBaseClasses} min-w-0`}
             />
           )}
         </FormField>
@@ -338,7 +338,7 @@ export function NewPlanForm({
               max={MAX_TRIP_DAYS}
               value={values.dayCount}
               onChange={(event) => update({ dayCount: event.target.value })}
-              className={inputBaseClasses}
+              className={`${inputBaseClasses} min-w-0`}
             />
           )}
         </FormField>
@@ -378,7 +378,7 @@ export function NewPlanForm({
         const row = values.hours[index]!;
         return (
           <Fieldset key={index} legend={legend}>
-            <div className="grid items-start gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
               <FormField
                 id={`opens-${index}`}
                 label={copy.opensAt}
@@ -392,7 +392,7 @@ export function NewPlanForm({
                     onChange={(event) =>
                       updateRow(index, { opensAt: event.target.value })
                     }
-                    className={inputBaseClasses}
+                    className={`${inputBaseClasses} min-w-0`}
                   />
                 )}
               </FormField>
@@ -409,7 +409,7 @@ export function NewPlanForm({
                     onChange={(event) =>
                       updateRow(index, { closesAt: event.target.value })
                     }
-                    className={inputBaseClasses}
+                    className={`${inputBaseClasses} min-w-0`}
                   />
                 )}
               </FormField>
@@ -457,7 +457,7 @@ export function NewPlanForm({
               autoComplete="off"
               value={values.budget}
               onChange={(event) => update({ budget: event.target.value })}
-              className={inputBaseClasses}
+              className={`${inputBaseClasses} min-w-0`}
             />
           )}
         </FormField>

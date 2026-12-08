@@ -207,7 +207,12 @@ test.describe("New plan form", () => {
     await page.getByRole("button", { name: "Bắt đầu lập lịch" }).click();
     await expect(page.getByRole("alert")).toBeVisible();
     await expectNoOverflow(page);
-    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+    // A wide font stands in for the Linux fonts in CI, so a local run on
+    // another platform catches the same overflow.
+    await page.addStyleTag({
+      content:
+        "html { font-size: 200%; } *, input { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }",
+    });
     await page
       .getByRole("checkbox", { name: "Cùng khung giờ mọi ngày" })
       .click();
