@@ -13,8 +13,13 @@ import (
 var ErrDeliveryUnavailable = errors.New("activation email delivery unavailable")
 
 type Resend struct {
-	Client                 *http.Client
-	Endpoint, APIKey, From string
+	Client                            *http.Client
+	Endpoint, APIKey, From, WebOrigin string
+}
+
+func (r Resend) SendBusinessInvitation(ctx context.Context, recipient, displayName, rawToken string, _ time.Time) error {
+	link := r.WebOrigin + "/business-invitations/activate?token=" + rawToken
+	return r.send(ctx, recipient, "Activate your TripMind business account", "Activate "+displayName+" on TripMind: "+link)
 }
 
 func (r Resend) SendActivation(ctx context.Context, recipient, code string) error {

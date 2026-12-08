@@ -51,10 +51,14 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 	if recoveryDelivery == nil {
 		return accountSettings{}, false, errors.New("email delivery must be configured when account recovery is enabled")
 	}
+	businessDelivery, err := mail.NewBusinessInvitationDelivery(get, webOrigin, nil)
+	if err != nil {
+		return accountSettings{}, false, fmt.Errorf("configure business invitation email delivery: %w", err)
+	}
 	return accountSettings{
 		accessTokenKey: key, registration: registrationKeys,
 		google:   googleSettings,
-		delivery: delivery, recoveryDelivery: recoveryDelivery,
+		delivery: delivery, recoveryDelivery: recoveryDelivery, businessDelivery: businessDelivery,
 	}, true, nil
 }
 
@@ -66,6 +70,7 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 	registrations := postgres.AccountRegistrations{Pool: pool}
 	recoveries := postgres.PasswordRecoveryRequests{Pool: pool}
 	googleAccounts := postgres.AccountGoogle{Pool: pool}
+	businessInvitations := postgres.BusinessInvitations{Pool: pool}
 	tokens := accounts.NewAccessTokens(settings.accessTokenKey)
 	passwords := accounts.NewPasswords()
 	references := accounts.NewRegistrationReferences(settings.registration.ReferenceSigning)
@@ -108,8 +113,10 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 			Store: googleAccounts, Verifier: googleProofs, Continuations: continuations,
 			ContactEmail: googleContactEmail, Tokens: tokens,
 		},
-		GoogleContactEmail: googleContactEmail,
-		GoogleLink:         accounts.GoogleLink{Store: googleAccounts, Continuations: continuations},
+		GoogleContactEmail:  googleContactEmail,
+		GoogleLink:          accounts.GoogleLink{Store: googleAccounts, Continuations: continuations},
+		BusinessProvisioner: accounts.NewBusinessInvitationProvisioner(businessInvitations, settings.businessDelivery, nil),
+		BusinessInvitations: accounts.NewBusinessInvitationLister(businessInvitations, nil),
 	})
 	stopRecovery := startPasswordRecoveryCleanup(ctx, postgres.PasswordRecoveryChallengeCleaner{Pool: pool})
 	stopGoogle := startGoogleAttemptCleanup(ctx, googleAccounts)
@@ -125,4 +132,5 @@ type accountSettings struct {
 	google           config.GoogleSettings
 	delivery         accounts.ActivationDelivery
 	recoveryDelivery accounts.PasswordRecoveryDelivery
+	businessDelivery accounts.BusinessInvitationDelivery
 }

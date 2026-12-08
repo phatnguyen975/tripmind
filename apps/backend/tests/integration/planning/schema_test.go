@@ -146,8 +146,8 @@ func (s *store) fullGraph() {
 // database, and its Down removes every planning table while none holds a row.
 func TestPlanningSchemaMigrates(t *testing.T) {
 	s := newStore(t)
-	if got := s.version(); got != planningVersion {
-		t.Fatalf("version after Up = %d; want %d", got, planningVersion)
+	if got := s.version(); got < planningVersion {
+		t.Fatalf("version after Up = %d; want >= %d", got, planningVersion)
 	}
 	for _, table := range planningTables {
 		if !s.tableExists(table) {
@@ -155,7 +155,7 @@ func TestPlanningSchemaMigrates(t *testing.T) {
 		}
 	}
 
-	if _, err := s.migrations.Down(s.ctx); err != nil {
+	if _, err := s.migrations.DownTo(s.ctx, planningVersion-1); err != nil {
 		t.Fatalf("Down of empty planning tables: %v", err)
 	}
 	for _, table := range planningTables {
@@ -197,8 +197,8 @@ func TestPlanningSchemaUpgradeKeepsExistingRows(t *testing.T) {
 	if _, err := s.migrations.Up(s.ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.version(); got != planningVersion {
-		t.Fatalf("version after upgrade = %d; want %d", got, planningVersion)
+	if got := s.version(); got < planningVersion {
+		t.Fatalf("version after upgrade = %d; want >= %d", got, planningVersion)
 	}
 	for _, table := range existing {
 		if got := s.count(table); got != before[table] {
@@ -231,6 +231,9 @@ func TestPlanningSchemaGuardedDown(t *testing.T) {
 			s := newStore(t)
 			s.seedGroup(3_000_000)
 			fill(s)
+			if _, err := s.migrations.DownTo(s.ctx, planningVersion); err != nil {
+				t.Fatalf("step down to planning schema: %v", err)
+			}
 			if _, err := s.migrations.Down(s.ctx); err == nil {
 				t.Fatal("Down accepted a database that holds planning rows")
 			}
