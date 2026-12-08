@@ -72,5 +72,49 @@
       }
     ],
     "exposure-boundary": "Confine unfinished business invitation behavior—including the /admin/business-invitations route, the Business invitations header link, the /business-invitations/activate route, and all six Business Invitations API operations—to isolated development, CI, or authorized release verification environments. Before public exposure, demonstrate administrator provisioning, delivery-failure recovery, reissuance, revocation, and recipient activation (with and without optional avatar) through the browser, Go API, and PostgreSQL with real external invitation email delivery and controlled R2 media storage in an authorized isolated environment, confirm Cache-Control: no-store on all protected responses, verify raw tokens never appear in logs or traces, and obtain separate release authorization."
-  }
+  },
+  "tickets": [
+    {
+      "id": "FEAT-009-T01",
+      "native-ref": {
+        "number": 338,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/338"
+      }
+    },
+    {
+      "id": "FEAT-009-T02",
+      "native-ref": {
+        "number": 339,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/339"
+      }
+    },
+    {
+      "id": "FEAT-009-T03",
+      "native-ref": {
+        "number": 340,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/340"
+      }
+    },
+    {
+      "id": "FEAT-009-T04",
+      "native-ref": {
+        "number": 341,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/341"
+      }
+    },
+    {
+      "id": "FEAT-009-T05",
+      "native-ref": {
+        "number": 342,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/342"
+      }
+    },
+    {
+      "id": "FEAT-009-T06",
+      "native-ref": {
+        "number": 343,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/343"
+      }
+    }
+  ]
 }
