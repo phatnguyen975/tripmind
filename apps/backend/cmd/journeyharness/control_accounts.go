@@ -35,6 +35,7 @@ func registerAccountControlRoutes(
 		passwords: passwords,
 	}
 	mux.HandleFunc("GET /emails/latest", c.handleLatestEmail)
+	mux.HandleFunc("POST /emails/reject", c.handleRejectEmail)
 	mux.HandleFunc("POST /google/sign-token", c.handleSignGoogleToken)
 	mux.HandleFunc("POST /accounts/seed-member", c.handleSeedMember)
 	mux.HandleFunc("POST /accounts/seed-backdated-failures", c.handleSeedBackdatedFailures)
@@ -47,6 +48,23 @@ func registerAccountControlRoutes(
 func (c *accountControl) handleLatestEmail(w http.ResponseWriter, r *http.Request) {
 	email := r.URL.Query().Get("email")
 	writeJSON(w, http.StatusOK, c.smtp.Latest(email))
+}
+
+func (c *accountControl) handleRejectEmail(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email  string `json:"email"`
+		Reject bool   `json:"reject"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(req.Email) == "" {
+		http.Error(w, "email required", http.StatusBadRequest)
+		return
+	}
+	c.smtp.RejectNext(req.Email, req.Reject)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (c *accountControl) handleSignGoogleToken(w http.ResponseWriter, r *http.Request) {

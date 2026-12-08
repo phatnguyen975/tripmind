@@ -83,11 +83,12 @@ export async function backdateLatestChallenge(
 export interface CapturedEmail {
   code?: string;
   recoveryLink?: string;
+  businessInvitationLink?: string;
 }
 
 export async function waitForLatestEmail(
   email: string,
-  expectField: "code" | "recoveryLink",
+  expectField: "code" | "recoveryLink" | "businessInvitationLink",
   timeoutMs = 10_000,
 ): Promise<CapturedEmail> {
   const { controlUrl } = getJourneyEnv();
@@ -115,6 +116,21 @@ export interface DbAccountCheck {
   avatarUrl?: string | null;
   interestTags?: string[];
   googleLinked?: boolean;
+}
+
+export async function setEmailRejection(
+  email: string,
+  reject: boolean,
+): Promise<void> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}/emails/reject`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, reject }),
+  });
+  if (!res.ok) {
+    throw new Error(`setEmailRejection failed: ${res.status}`);
+  }
 }
 
 export async function checkDbAccount(email: string): Promise<DbAccountCheck> {

@@ -359,7 +359,7 @@ export function BusinessInvitationActivatePage({
             id="page-heading"
             ref={headingRef}
             tabIndex={-1}
-            className="text-[var(--font-title)] font-bold text-[var(--text)]"
+            className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl"
           >
             {msg.pageTitle}
           </h1>
@@ -414,7 +414,7 @@ export function BusinessInvitationActivatePage({
               className="block text-sm font-medium text-[var(--text)]"
             >
               {msg.passwordLabel}{" "}
-              <span aria-hidden="true" className="text-[var(--danger)]">
+              <span aria-hidden="true" className="text-[var(--error)]">
                 *
               </span>
             </label>
@@ -443,7 +443,7 @@ export function BusinessInvitationActivatePage({
                 aria-label={showPassword ? msg.hidePassword : msg.showPassword}
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 items-center justify-center border-0 bg-transparent text-[var(--muted)] transition-colors hover:text-[var(--text)] focus:outline-none"
+                className="absolute top-1/2 right-1 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center border-0 bg-transparent text-[var(--muted)] transition-colors hover:text-[var(--text)] focus:outline-none"
               >
                 <EyeIcon open={showPassword} />
               </button>
@@ -521,14 +521,14 @@ export function BusinessInvitationActivatePage({
                   onChange={handleAvatarChange}
                   aria-invalid={avatarError ? "true" : undefined}
                   aria-describedby={avatarError ? avatarErrorId : undefined}
-                  className="block w-full text-xs text-[var(--muted)] file:mr-3 file:min-h-[36px] file:rounded-[var(--radius-sm)] file:border file:border-[var(--border)] file:bg-[var(--surface)] file:px-3 file:py-1 file:text-xs file:font-medium file:text-[var(--text)]"
+                  className="block w-full cursor-pointer text-xs text-[var(--muted)] file:mr-3 file:min-h-[36px] file:cursor-pointer file:rounded-[var(--radius-sm)] file:border file:border-[var(--border)] file:bg-[var(--surface)] file:px-3 file:py-1 file:text-xs file:font-medium file:text-[var(--text)]"
                 />
                 <p className="text-xs text-[var(--muted)]">{msg.avatarHint}</p>
                 {avatarFile ? (
                   <button
                     type="button"
                     onClick={handleRemoveAvatar}
-                    className="min-h-[36px] text-xs font-medium text-[var(--danger)] underline"
+                    className="min-h-[36px] cursor-pointer text-xs font-medium text-[var(--danger)] underline"
                   >
                     {msg.removeAvatar}
                   </button>
@@ -548,8 +548,9 @@ export function BusinessInvitationActivatePage({
 
           <Button
             type="submit"
+            variant="primary"
             disabled={mutation.isPending}
-            className="min-h-[44px] w-full"
+            className="w-full cursor-pointer disabled:cursor-not-allowed"
           >
             {mutation.isPending ? msg.submittingButton : msg.submitButton}
           </Button>

@@ -33,7 +33,8 @@ func TestLiveContracts(t *testing.T) {
 		encoding.EncodeToString(argon2.IDKey([]byte("contract-fixture"), salt, 2, 19456, 1, 32))
 	if _, err := db.ExecContext(ctx, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at)
 		VALUES (gen_random_uuid(), 'contract-member@example.test', 'Contract Member', 'member', 'active', $1, now()),
-		       (gen_random_uuid(), 'recovery-member@example.test', 'Recovery Member', 'member', 'active', $1, now())`, hash); err != nil {
+		       (gen_random_uuid(), 'recovery-member@example.test', 'Recovery Member', 'member', 'active', $1, now()),
+		       (gen_random_uuid(), 'contract-admin@example.test', 'Contract Admin', 'admin', 'active', $1, now())`, hash); err != nil {
 		t.Fatalf("prepare synthetic contract fixture: %v", err)
 	}
 	codeFile := filepath.Join(t.TempDir(), "registration-code")

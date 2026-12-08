@@ -1,0 +1,188 @@
+{
+  "info": {
+    "name": "TripMind Business Invitations API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Admin Sign In",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Origin", "value": "{{webOrigin}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/accounts/session",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"contract-admin@example.test\",\"password\":\"contract-fixture\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set(\"adminToken\", json.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List Business Invitations",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Origin", "value": "{{webOrigin}}" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/business-invitations"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"no-store cache-control\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.eql(\"no-store\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create Business Invitation",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Origin", "value": "{{webOrigin}}" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/admin/business-invitations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"displayName\":\"Postman Business\",\"email\":\"postman-business@example.test\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set(\"businessAccountId\", json.accountId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reissue Business Invitation (Cooldown 429)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Origin", "value": "{{webOrigin}}" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/business-invitations/{{businessAccountId}}/reissue"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"returns 429\", () => pm.response.to.have.status(429));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Revoke Business Invitation",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Origin", "value": "{{webOrigin}}" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/business-invitations/{{businessAccountId}}/revocation"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Preview Unusable Business Invitation",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Origin", "value": "{{webOrigin}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/business-invitations/preview",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"token\":\"unknown-postman-token\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"returns 422\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Activate Unusable Business Invitation",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Origin", "value": "{{webOrigin}}" }],
+        "url": "{{baseUrl}}/business-invitations/activation",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "token",
+              "value": "unknown-postman-token",
+              "type": "text"
+            },
+            { "key": "password", "value": "ValidPass!2026", "type": "text" }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"returns 422\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
