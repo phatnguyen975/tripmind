@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 
 /**
@@ -9,12 +9,14 @@ import { useLocation } from "react-router";
 export function usePageHeading(title: string) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { key } = useLocation();
+  // The router gives the initial entry the key "default". Only arriving on
+  // the page counts: switching its tabs keeps focus on the chosen tab.
+  const [navigated] = useState(() => key !== "default");
   useEffect(() => {
     document.title = `${title} · TripMind`;
   }, [title]);
   useEffect(() => {
-    // The router gives the initial entry the key "default".
-    if (key !== "default") heading.current?.focus();
-  }, [key]);
+    if (navigated) heading.current?.focus();
+  }, [navigated]);
   return heading;
 }

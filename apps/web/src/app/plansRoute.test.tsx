@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
@@ -245,5 +245,21 @@ describe("Plans page titles and focus", () => {
       ).toHaveFocus(),
     );
     expect(document.title).toBe("Lập kế hoạch mới · TripMind");
+  });
+
+  it("keeps focus on a tab link when switching tabs", async () => {
+    serveSession("member");
+    serveDrafts([]);
+    serveGroups([]);
+    renderApp("/places");
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Kế hoạch" }),
+    );
+    const tabs = await screen.findByRole("navigation", { name: "Kế hoạch" });
+    const saved = within(tabs).getByRole("link", { name: "Đã lưu" });
+    saved.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(saved).toHaveAttribute("aria-current", "page"));
+    expect(saved).toHaveFocus();
   });
 });

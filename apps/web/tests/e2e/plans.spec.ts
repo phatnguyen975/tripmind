@@ -116,11 +116,12 @@ test.describe("In progress tab", () => {
       // One column below 768 CSS px, two from 768 px.
       expect(a!.y === b!.y, `two columns at ${width}px`).toBe(width >= 768);
     }
-    await tabs.getByRole("link", { name: "Đã lưu" }).click();
-    await expect(tabs.getByRole("link", { name: "Đã lưu" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    const saved = tabs.getByRole("link", { name: "Đã lưu" });
+    await saved.focus();
+    await page.keyboard.press("Enter");
+    await expect(saved).toHaveAttribute("aria-current", "page");
+    // Switching tabs keeps focus on the chosen tab.
+    await expect(saved).toBeFocused();
   });
 
   for (const [locale, theme] of [

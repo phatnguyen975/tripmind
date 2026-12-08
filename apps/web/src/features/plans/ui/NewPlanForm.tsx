@@ -59,6 +59,7 @@ export function NewPlanForm({
   const copy = plansMessages[locale];
   const navigate = useNavigate();
   const groupHintId = useId();
+  const groupErrorId = useId();
   const [values, setValues] = useState<TripFormValues>(() => {
     const preselected = groups.some(
       (group) => group.groupId === preselectGroupId,
@@ -220,8 +221,14 @@ export function NewPlanForm({
 
       {values.scope === "group" &&
         (groups.length === 0 ? (
-          <div className="space-y-2">
+          // Holds the group error's focus target when there is no group.
+          <div id="group" tabIndex={-1} className="space-y-2">
             <p>{copy.noGroups}</p>
+            {errorFor("group") && (
+              <p className="text-sm font-medium text-[var(--error)]">
+                {errorFor("group")}
+              </p>
+            )}
             <Link
               to="/groups"
               className="inline-flex min-h-11 items-center font-semibold text-[var(--route)] underline underline-offset-4"
@@ -232,7 +239,9 @@ export function NewPlanForm({
         ) : (
           <fieldset
             role="radiogroup"
-            aria-describedby={groupHintId}
+            aria-describedby={
+              errorFor("group") ? `${groupHintId} ${groupErrorId}` : groupHintId
+            }
             aria-invalid={errorFor("group") ? true : undefined}
             className="space-y-2"
           >
@@ -283,7 +292,10 @@ export function NewPlanForm({
               {copy.groupHint}
             </p>
             {errorFor("group") && (
-              <p className="text-sm font-medium text-[var(--error)]">
+              <p
+                id={groupErrorId}
+                className="text-sm font-medium text-[var(--error)]"
+              >
                 {errorFor("group")}
               </p>
             )}

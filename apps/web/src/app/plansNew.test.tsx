@@ -362,6 +362,11 @@ describe("New plan: group trip", () => {
     // Text matching normalizes the no-break space of the VND format.
     expect(groups).toHaveTextContent("Ngân sách nhóm 3.000.000 ₫");
     expect(groups).toHaveTextContent("Chưa có ngân sách nhóm");
+    await user.click(startButton());
+    expect(groups).toHaveAccessibleDescription(
+      expect.stringContaining("Chọn một nhóm."),
+    );
+    expect(within(groups).getAllByRole("radio")[0]).toHaveFocus();
     expect(screen.queryByLabelText(/Ngân sách của bạn/)).toBeNull();
     await user.click(
       within(groups).getByRole("radio", { name: /Saigon Weekend/ }),
@@ -445,5 +450,14 @@ describe("New plan: group trip", () => {
       "href",
       "/groups",
     );
+    await user.click(startButton());
+    const summary = await screen.findByRole("alert");
+    expect(within(summary).getAllByRole("link")[0]).toHaveAttribute(
+      "href",
+      "#group",
+    );
+    const target = document.getElementById("group");
+    expect(target).toHaveFocus();
+    expect(target).toHaveTextContent("Chọn một nhóm.");
   });
 });
