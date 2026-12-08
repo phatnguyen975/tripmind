@@ -2,7 +2,7 @@ export const businessInvitationMessages = {
   vi: {
     navLabel: "Lời mời doanh nghiệp",
     pageTitle: "Lời mời doanh nghiệp",
-    documentTitle: "Lời mời doanh nghiệp — TripMind",
+    documentTitle: "Lời mời doanh nghiệp · TripMind",
     pageSubtitle:
       "Tạo tài khoản doanh nghiệp và theo dõi trạng thái kích hoạt, gửi email.",
     inviteButton: "Mời doanh nghiệp",
@@ -119,7 +119,7 @@ export const businessInvitationMessages = {
   en: {
     navLabel: "Business invitations",
     pageTitle: "Business invitations",
-    documentTitle: "Business invitations — TripMind",
+    documentTitle: "Business invitations · TripMind",
     pageSubtitle:
       "Provision business accounts and monitor activation and email delivery status.",
     inviteButton: "Invite business",
@@ -239,7 +239,7 @@ export const businessInvitationMessages = {
 export const businessActivationMessages = {
   vi: {
     pageTitle: "Kích hoạt tài khoản doanh nghiệp",
-    documentTitle: "Kích hoạt tài khoản doanh nghiệp — TripMind",
+    documentTitle: "Kích hoạt tài khoản doanh nghiệp · TripMind",
     pageSubtitle:
       "Thiết lập mật khẩu và ảnh đại diện tùy chọn để hoàn tất kích hoạt.",
     loadingPreview: "Đang kiểm tra liên kết kích hoạt…",
@@ -292,7 +292,7 @@ export const businessActivationMessages = {
   },
   en: {
     pageTitle: "Activate business account",
-    documentTitle: "Activate business account — TripMind",
+    documentTitle: "Activate business account · TripMind",
     pageSubtitle:
       "Choose your password and optional avatar to complete activation.",
     loadingPreview: "Checking activation link…",
