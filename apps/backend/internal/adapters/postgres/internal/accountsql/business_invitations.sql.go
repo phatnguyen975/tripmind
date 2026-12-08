@@ -11,6 +11,34 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getBusinessInvitationIssuanceStats = `-- name: GetBusinessInvitationIssuanceStats :one
+SELECT
+    count(*)::integer AS trailing_24h_count,
+    min(created_at) AS oldest_24h_issued_at,
+    max(created_at) AS latest_issued_at
+FROM business_invitations
+WHERE account_id = $1
+  AND created_at > $2
+`
+
+type GetBusinessInvitationIssuanceStatsParams struct {
+	AccountID pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+type GetBusinessInvitationIssuanceStatsRow struct {
+	Trailing24hCount  int32
+	Oldest24hIssuedAt interface{}
+	LatestIssuedAt    interface{}
+}
+
+func (q *Queries) GetBusinessInvitationIssuanceStats(ctx context.Context, arg GetBusinessInvitationIssuanceStatsParams) (GetBusinessInvitationIssuanceStatsRow, error) {
+	row := q.db.QueryRow(ctx, getBusinessInvitationIssuanceStats, arg.AccountID, arg.CreatedAt)
+	var i GetBusinessInvitationIssuanceStatsRow
+	err := row.Scan(&i.Trailing24hCount, &i.Oldest24hIssuedAt, &i.LatestIssuedAt)
+	return i, err
+}
+
 const insertBusinessAccount = `-- name: InsertBusinessAccount :one
 INSERT INTO accounts (id, email, display_name, role, status, auth_version, created_at)
 VALUES ($1, $2, $3, 'business', 'pending_activation', 1, $4)
@@ -247,6 +275,100 @@ func (q *Queries) ListBusinessInvitations(ctx context.Context, arg ListBusinessI
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockBusinessAccountForInvitation = `-- name: LockBusinessAccountForInvitation :one
+SELECT id, email, display_name, role, status, created_at, activated_at
+FROM accounts
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockBusinessAccountForInvitationRow struct {
+	ID          pgtype.UUID
+	Email       string
+	DisplayName string
+	Role        string
+	Status      string
+	CreatedAt   pgtype.Timestamptz
+	ActivatedAt pgtype.Timestamptz
+}
+
+func (q *Queries) LockBusinessAccountForInvitation(ctx context.Context, id pgtype.UUID) (LockBusinessAccountForInvitationRow, error) {
+	row := q.db.QueryRow(ctx, lockBusinessAccountForInvitation, id)
+	var i LockBusinessAccountForInvitationRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.Role,
+		&i.Status,
+		&i.CreatedAt,
+		&i.ActivatedAt,
+	)
+	return i, err
+}
+
+const revokeOpenBusinessInvitation = `-- name: RevokeOpenBusinessInvitation :one
+UPDATE business_invitations
+SET revoked_at = $2
+WHERE account_id = $1
+  AND consumed_at IS NULL
+  AND revoked_at IS NULL
+  AND expires_at > $2
+RETURNING id, account_id, admin_id, created_at, expires_at, consumed_at, revoked_at, delivery_state, delivery_error_code
+`
+
+type RevokeOpenBusinessInvitationParams struct {
+	AccountID pgtype.UUID
+	RevokedAt pgtype.Timestamptz
+}
+
+type RevokeOpenBusinessInvitationRow struct {
+	ID                pgtype.UUID
+	AccountID         pgtype.UUID
+	AdminID           pgtype.UUID
+	CreatedAt         pgtype.Timestamptz
+	ExpiresAt         pgtype.Timestamptz
+	ConsumedAt        pgtype.Timestamptz
+	RevokedAt         pgtype.Timestamptz
+	DeliveryState     string
+	DeliveryErrorCode *string
+}
+
+func (q *Queries) RevokeOpenBusinessInvitation(ctx context.Context, arg RevokeOpenBusinessInvitationParams) (RevokeOpenBusinessInvitationRow, error) {
+	row := q.db.QueryRow(ctx, revokeOpenBusinessInvitation, arg.AccountID, arg.RevokedAt)
+	var i RevokeOpenBusinessInvitationRow
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.AdminID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.RevokedAt,
+		&i.DeliveryState,
+		&i.DeliveryErrorCode,
+	)
+	return i, err
+}
+
+const revokeOpenBusinessInvitationsForAccount = `-- name: RevokeOpenBusinessInvitationsForAccount :exec
+UPDATE business_invitations
+SET revoked_at = $2
+WHERE account_id = $1
+  AND consumed_at IS NULL
+  AND revoked_at IS NULL
+`
+
+type RevokeOpenBusinessInvitationsForAccountParams struct {
+	AccountID pgtype.UUID
+	RevokedAt pgtype.Timestamptz
+}
+
+func (q *Queries) RevokeOpenBusinessInvitationsForAccount(ctx context.Context, arg RevokeOpenBusinessInvitationsForAccountParams) error {
+	_, err := q.db.Exec(ctx, revokeOpenBusinessInvitationsForAccount, arg.AccountID, arg.RevokedAt)
+	return err
 }
 
 const updateBusinessInvitationDelivery = `-- name: UpdateBusinessInvitationDelivery :one

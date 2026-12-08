@@ -83,3 +83,34 @@ WHERE a.role = 'business'
   )
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT sqlc.arg(page_limit);
+
+-- name: LockBusinessAccountForInvitation :one
+SELECT id, email, display_name, role, status, created_at, activated_at
+FROM accounts
+WHERE id = $1
+FOR UPDATE;
+
+-- name: GetBusinessInvitationIssuanceStats :one
+SELECT
+    count(*)::integer AS trailing_24h_count,
+    min(created_at) AS oldest_24h_issued_at,
+    max(created_at) AS latest_issued_at
+FROM business_invitations
+WHERE account_id = $1
+  AND created_at > $2;
+
+-- name: RevokeOpenBusinessInvitationsForAccount :exec
+UPDATE business_invitations
+SET revoked_at = $2
+WHERE account_id = $1
+  AND consumed_at IS NULL
+  AND revoked_at IS NULL;
+
+-- name: RevokeOpenBusinessInvitation :one
+UPDATE business_invitations
+SET revoked_at = $2
+WHERE account_id = $1
+  AND consumed_at IS NULL
+  AND revoked_at IS NULL
+  AND expires_at > $2
+RETURNING id, account_id, admin_id, created_at, expires_at, consumed_at, revoked_at, delivery_state, delivery_error_code;

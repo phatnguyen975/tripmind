@@ -2,6 +2,7 @@ package accountsapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -23,6 +24,16 @@ type BusinessInvitationProvisionerService interface {
 // BusinessInvitationListerService lists provisioned business accounts and their latest invitations.
 type BusinessInvitationListerService interface {
 	List(ctx context.Context, input accounts.ListBusinessInvitationsInput) (accounts.ListBusinessInvitationsResult, error)
+}
+
+// BusinessInvitationReissuerService reissues invitations for pending business accounts.
+type BusinessInvitationReissuerService interface {
+	Reissue(ctx context.Context, adminID uuid.UUID, accountID uuid.UUID) (accounts.BusinessInvitationSummary, error)
+}
+
+// BusinessInvitationRevokerService explicitly revokes open invitations for pending business accounts.
+type BusinessInvitationRevokerService interface {
+	Revoke(ctx context.Context, accountID uuid.UUID) (accounts.BusinessInvitationSummary, error)
 }
 
 type businessInvitationDetailResponse struct {
@@ -68,13 +79,91 @@ func registerBusinessInvitations(
 	auth accounts.Authorization,
 	provisioner BusinessInvitationProvisionerService,
 	lister BusinessInvitationListerService,
+	reissuer BusinessInvitationReissuerService,
+	revoker BusinessInvitationRevokerService,
 ) {
-	if provisioner == nil || lister == nil {
+	if provisioner == nil || lister == nil || reissuer == nil || revoker == nil {
 		return
 	}
 	adminOnly := requireAdmin(auth, adminActorContextKey)
 	router.GET("/admin/business-invitations", adminOnly, handleListBusinessInvitations(lister))
 	router.POST("/admin/business-invitations", adminOnly, handleCreateBusinessInvitation(provisioner))
+	router.POST("/admin/business-invitations/:accountId/reissue", adminOnly, handleReissueBusinessInvitation(reissuer))
+	router.POST("/admin/business-invitations/:accountId/revocation", adminOnly, handleRevokeBusinessInvitation(revoker))
+}
+
+func handleReissueBusinessInvitation(reissuer BusinessInvitationReissuerService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		actor, ok := memberActorFromContext(c, adminActorContextKey)
+		if !ok {
+			httpapi.WriteProblemKind(c, http.StatusForbidden, "access-denied", "Access denied", "An active administrator account is required.")
+			return
+		}
+		adminID, err := uuid.Parse(actor.AccountID)
+		if err != nil {
+			httpapi.WriteProblemKind(c, http.StatusForbidden, "access-denied", "Access denied", "An active administrator account is required.")
+			return
+		}
+		accountID, err := uuid.Parse(c.Param("accountId"))
+		if err != nil {
+			httpapi.WriteProblemKind(c, http.StatusNotFound, "business-account-not-found", "Business account not found", "The requested business account does not exist.")
+			return
+		}
+
+		summary, err := reissuer.Reissue(c.Request.Context(), adminID, accountID)
+		if err != nil {
+			var rateErr *accounts.BusinessInvitationRateLimitError
+			switch {
+			case errors.Is(err, accounts.ErrBusinessAccountNotFound):
+				httpapi.WriteProblemKind(c, http.StatusNotFound, "business-account-not-found", "Business account not found", "The requested business account does not exist.")
+			case errors.Is(err, accounts.ErrBusinessAccountNotPending):
+				httpapi.WriteProblemKind(c, http.StatusConflict, "business-account-not-pending", "Business account is not pending activation", "Invitations can only be reissued for pending business accounts.")
+			case errors.As(err, &rateErr):
+				c.Header("Cache-Control", "no-store")
+				c.Header("Retry-After", strconv.FormatInt(rateErr.RetryAfterSeconds, 10))
+				payload, _ := json.Marshal(gin.H{
+					"type":             "urn:tripmind:problem:reissue-rate-limited",
+					"title":            "Wait before reissuing this invitation",
+					"status":           http.StatusTooManyRequests,
+					"detail":           "Another invitation cannot be issued for this account yet. Wait until the listed time and try again.",
+					"retryAvailableAt": rateErr.RetryAvailableAt.UTC().Format(time.RFC3339),
+				})
+				c.Data(http.StatusTooManyRequests, "application/problem+json", payload)
+			default:
+				httpapi.WriteInternalError(c)
+			}
+			return
+		}
+
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, mapBusinessInvitationSummary(summary))
+	}
+}
+
+func handleRevokeBusinessInvitation(revoker BusinessInvitationRevokerService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		accountID, err := uuid.Parse(c.Param("accountId"))
+		if err != nil {
+			httpapi.WriteProblemKind(c, http.StatusNotFound, "business-account-not-found", "Business account not found", "The requested business account does not exist.")
+			return
+		}
+
+		summary, err := revoker.Revoke(c.Request.Context(), accountID)
+		if err != nil {
+			switch {
+			case errors.Is(err, accounts.ErrBusinessAccountNotFound):
+				httpapi.WriteProblemKind(c, http.StatusNotFound, "business-account-not-found", "Business account not found", "The requested business account does not exist.")
+			case errors.Is(err, accounts.ErrBusinessInvitationNotOpen):
+				httpapi.WriteProblemKind(c, http.StatusConflict, "business-invitation-not-open", "Invitation is not open", "There is no open invitation to revoke for this business account.")
+			default:
+				httpapi.WriteInternalError(c)
+			}
+			return
+		}
+
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, mapBusinessInvitationSummary(summary))
+	}
 }
 
 func handleCreateBusinessInvitation(provisioner BusinessInvitationProvisionerService) gin.HandlerFunc {

@@ -117,6 +117,8 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 		GoogleLink:          accounts.GoogleLink{Store: googleAccounts, Continuations: continuations},
 		BusinessProvisioner: accounts.NewBusinessInvitationProvisioner(businessInvitations, settings.businessDelivery, nil),
 		BusinessInvitations: accounts.NewBusinessInvitationLister(businessInvitations, nil),
+		BusinessReissuer:    accounts.NewBusinessInvitationReissuer(businessInvitations, settings.businessDelivery, nil),
+		BusinessRevoker:     accounts.NewBusinessInvitationRevoker(businessInvitations, nil),
 	})
 	stopRecovery := startPasswordRecoveryCleanup(ctx, postgres.PasswordRecoveryChallengeCleaner{Pool: pool})
 	stopGoogle := startGoogleAttemptCleanup(ctx, googleAccounts)
