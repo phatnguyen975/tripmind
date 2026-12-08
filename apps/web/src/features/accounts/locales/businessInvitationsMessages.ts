@@ -2,7 +2,7 @@ export const businessInvitationMessages = {
   vi: {
     navLabel: "Lời mời doanh nghiệp",
     pageTitle: "Lời mời doanh nghiệp",
-    documentTitle: "Lời mời doanh nghiệp — TripMind",
+    documentTitle: "Lời mời doanh nghiệp · TripMind",
     pageSubtitle:
       "Tạo tài khoản doanh nghiệp và theo dõi trạng thái kích hoạt, gửi email.",
     inviteButton: "Mời doanh nghiệp",
@@ -119,7 +119,7 @@ export const businessInvitationMessages = {
   en: {
     navLabel: "Business invitations",
     pageTitle: "Business invitations",
-    documentTitle: "Business invitations — TripMind",
+    documentTitle: "Business invitations · TripMind",
     pageSubtitle:
       "Provision business accounts and monitor activation and email delivery status.",
     inviteButton: "Invite business",
@@ -233,5 +233,113 @@ export const businessInvitationMessages = {
     revokeSuccess: (name: string) => `Revoked the open invitation for ${name}.`,
     revokeNotOpen: "This invitation is no longer open to revoke.",
     accountNotFound: "Business account not found.",
+  },
+} as const;
+
+export const businessActivationMessages = {
+  vi: {
+    pageTitle: "Kích hoạt tài khoản doanh nghiệp",
+    documentTitle: "Kích hoạt tài khoản doanh nghiệp · TripMind",
+    pageSubtitle:
+      "Thiết lập mật khẩu và ảnh đại diện tùy chọn để hoàn tất kích hoạt.",
+    loadingPreview: "Đang kiểm tra liên kết kích hoạt…",
+    summaryHeading: "Thông tin doanh nghiệp",
+    displayNameLabel: "Tên hiển thị",
+    emailLabel: "Email",
+    expiresAtLabel: "Liên kết hết hạn",
+    passwordLabel: "Mật khẩu",
+    passwordRequired: "Vui lòng nhập mật khẩu.",
+    passwordWeak: "Mật khẩu chưa đáp ứng đủ các điều kiện bên dưới.",
+    showPassword: "Hiện mật khẩu",
+    hidePassword: "Ẩn mật khẩu",
+    checklistLabel: "Yêu cầu mật khẩu",
+    rules: {
+      length: "Từ 8 đến 128 ký tự",
+      uppercase: "Ít nhất 1 chữ cái viết hoa",
+      lowercase: "Ít nhất 1 chữ cái viết thường",
+      digit: "Ít nhất 1 chữ số",
+      special: "Ít nhất 1 ký tự đặc biệt",
+    },
+    avatarLabel: "Ảnh đại diện doanh nghiệp (tùy chọn)",
+    avatarHint: "Hỗ trợ JPEG, PNG hoặc WebP, tối đa 2 MiB.",
+    avatarInvalidType: "Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP.",
+    avatarTooLarge: "Ảnh đại diện vượt quá giới hạn 2 MiB.",
+    removeAvatar: "Xóa ảnh đã chọn",
+    submitButton: "Kích hoạt tài khoản doanh nghiệp",
+    submittingButton: "Đang kích hoạt…",
+    missingTitle: "Thiếu liên kết kích hoạt",
+    missingBody:
+      "Liên kết kích hoạt không có mã xác thực. Vui lòng mở lại liên kết đầy đủ từ email của bạn.",
+    expiredTitle: "Liên kết kích hoạt đã hết hạn",
+    expiredBody:
+      "Liên kết kích hoạt chỉ có hiệu lực trong 72 giờ. Vui lòng liên hệ quản trị viên để được gửi lại lời mời mới.",
+    unusableTitle: "Liên kết lời mời không còn hợp lệ",
+    unusableBody:
+      "Liên kết này đã được sử dụng, đã bị thu hồi hoặc không thể kích hoạt. Vui lòng liên hệ quản trị viên nếu bạn cần hỗ trợ.",
+    previewErrorTitle: "Không thể kiểm tra liên kết kích hoạt",
+    previewErrorBody: "Đã xảy ra lỗi tạm thời. Vui lòng thử lại sau.",
+    retryPreview: "Thử lại",
+    goToAccount: "Đi tới tài khoản",
+    goToSignIn: "Đi tới đăng nhập",
+    avatarUnavailableError:
+      "Dịch vụ lưu trữ ảnh tạm thời không khả dụng. Bạn có thể thử lại hoặc xóa ảnh đã chọn để kích hoạt với ảnh mặc định.",
+    avatarServerTooLargeError:
+      "Ảnh đại diện vượt quá giới hạn 2 MiB. Vui lòng chọn ảnh nhỏ hơn hoặc xóa ảnh.",
+    genericActivationError:
+      "Không thể kích hoạt tài khoản lúc này. Vui lòng kiểm tra lại thông tin và thử lại.",
+    welcomeBanner:
+      "Tài khoản doanh nghiệp của bạn đã được kích hoạt và đăng nhập thành công.",
+  },
+  en: {
+    pageTitle: "Activate business account",
+    documentTitle: "Activate business account · TripMind",
+    pageSubtitle:
+      "Choose your password and optional avatar to complete activation.",
+    loadingPreview: "Checking activation link…",
+    summaryHeading: "Business details",
+    displayNameLabel: "Display name",
+    emailLabel: "Email",
+    expiresAtLabel: "Link expires",
+    passwordLabel: "Password",
+    passwordRequired: "Please enter a password.",
+    passwordWeak: "Password does not meet all requirements below.",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+    checklistLabel: "Password requirements",
+    rules: {
+      length: "8 to 128 characters",
+      uppercase: "At least 1 uppercase letter",
+      lowercase: "At least 1 lowercase letter",
+      digit: "At least 1 number",
+      special: "At least 1 special character",
+    },
+    avatarLabel: "Business avatar (optional)",
+    avatarHint: "Supports JPEG, PNG, or WebP up to 2 MiB.",
+    avatarInvalidType: "Only JPEG, PNG, or WebP images are supported.",
+    avatarTooLarge: "Avatar image exceeds the 2 MiB limit.",
+    removeAvatar: "Remove selected image",
+    submitButton: "Activate business account",
+    submittingButton: "Activating…",
+    missingTitle: "Activation link missing",
+    missingBody:
+      "This activation link is missing its token. Please open the full link from your invitation email.",
+    expiredTitle: "Invitation link expired",
+    expiredBody:
+      "Activation links expire after 72 hours. Please contact an administrator to reissue a new invitation.",
+    unusableTitle: "Invitation link is no longer valid",
+    unusableBody:
+      "This invitation has already been used, was revoked, or cannot be activated. Contact an administrator if you need help.",
+    previewErrorTitle: "Unable to verify activation link",
+    previewErrorBody: "A temporary error occurred. Please try again.",
+    retryPreview: "Try again",
+    goToAccount: "Go to account",
+    goToSignIn: "Go to sign in",
+    avatarUnavailableError:
+      "Avatar storage is temporarily unavailable. You can retry or remove the selected image to activate with the default avatar.",
+    avatarServerTooLargeError:
+      "Avatar image exceeds the 2 MiB limit. Choose a smaller image or remove it.",
+    genericActivationError:
+      "Unable to activate the account right now. Please check your details and try again.",
+    welcomeBanner: "Your business account is now active and you are signed in.",
   },
 } as const;

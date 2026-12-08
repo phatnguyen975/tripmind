@@ -517,15 +517,23 @@ export function AdminBusinessInvitationsPage({
             >
               <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[var(--line)]/60 text-xs font-semibold text-[var(--muted)]">
-                    <th className="px-4 py-3">{copy.columns.business}</th>
-                    <th className="px-4 py-3">{copy.columns.accountStatus}</th>
-                    <th className="px-4 py-3">
+                  <tr className="border-b border-[var(--line)]/60 text-sm font-semibold text-[var(--muted)]">
+                    <th className="px-4 py-3 text-left">
+                      {copy.columns.business}
+                    </th>
+                    <th className="px-4 py-3 text-left">
+                      {copy.columns.accountStatus}
+                    </th>
+                    <th className="px-4 py-3 text-left">
                       {copy.columns.invitationStatus}
                     </th>
-                    <th className="px-4 py-3">{copy.columns.deliveryState}</th>
-                    <th className="px-4 py-3">{copy.columns.expiresAt}</th>
-                    <th className="px-4 py-3 text-right">
+                    <th className="px-4 py-3 text-left">
+                      {copy.columns.deliveryState}
+                    </th>
+                    <th className="px-4 py-3 text-left">
+                      {copy.columns.expiresAt}
+                    </th>
+                    <th className="px-4 py-3 text-left">
                       {copy.columns.actions}
                     </th>
                   </tr>
@@ -580,8 +588,8 @@ export function AdminBusinessInvitationsPage({
                           locale,
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right align-middle">
-                        <div className="inline-flex items-center justify-end gap-2">
+                      <td className="px-4 py-3 text-left align-middle">
+                        <div className="inline-flex items-center justify-start gap-2">
                           <Button
                             type="button"
                             variant="secondary"

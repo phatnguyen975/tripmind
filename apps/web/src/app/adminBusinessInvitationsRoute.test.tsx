@@ -110,7 +110,7 @@ describe("Admin Business Invitations route and navigation", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(heading);
     });
-    expect(document.title).toBe("Lời mời doanh nghiệp — TripMind");
+    expect(document.title).toBe("Lời mời doanh nghiệp · TripMind");
     expect(
       screen.getByRole("link", { name: "Lời mời doanh nghiệp" }),
     ).toHaveAttribute("href", "/admin/business-invitations");

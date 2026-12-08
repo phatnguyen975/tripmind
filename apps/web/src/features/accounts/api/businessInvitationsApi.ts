@@ -1,5 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
-import type { HttpClient } from "@/shared/api";
+import {
+  sessionPayloadSchema,
+  type HttpClient,
+  type SessionPayload,
+} from "@/shared/api";
+import {
+  businessInvitationPreviewSchema,
+  type BusinessInvitationPreview,
+} from "../model/businessActivationSchema";
 import {
   buildBusinessInvitationsQuery,
   businessInvitationListResponseSchema,
@@ -90,5 +98,60 @@ export function useRevokeBusinessInvitationMutation(httpClient: HttpClient) {
   return useMutation({
     mutationFn: (accountId: string) =>
       revokeBusinessInvitation(httpClient, accountId),
+  });
+}
+
+export async function previewBusinessInvitation(
+  httpClient: HttpClient,
+  token: string,
+  signal?: AbortSignal,
+): Promise<BusinessInvitationPreview> {
+  const response = await httpClient.request<unknown>(
+    "/business-invitations/preview",
+    {
+      method: "POST",
+      body: { token },
+      signal,
+    },
+  );
+  return businessInvitationPreviewSchema.parse(response);
+}
+
+export interface ActivateBusinessAccountInput {
+  token: string;
+  password: string;
+  avatar?: File | null;
+}
+
+export async function activateBusinessAccount(
+  httpClient: HttpClient,
+  input: ActivateBusinessAccountInput,
+): Promise<SessionPayload> {
+  const formData = new FormData();
+  formData.append("token", input.token);
+  formData.append("password", input.password);
+  if (input.avatar) {
+    formData.append("avatar", input.avatar);
+  }
+
+  const response = await httpClient.request<unknown>(
+    "/business-invitations/activation",
+    {
+      method: "POST",
+      body: formData,
+      credentials: "include",
+    },
+  );
+  return sessionPayloadSchema.parse(response);
+}
+
+export function useActivateBusinessAccountMutation(
+  httpClient: HttpClient,
+  onSuccess: (payload: SessionPayload) => void,
+) {
+  return useMutation({
+    mutationFn: (input: ActivateBusinessAccountInput) =>
+      activateBusinessAccount(httpClient, input),
+    onSuccess,
   });
 }

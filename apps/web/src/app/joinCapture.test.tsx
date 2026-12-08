@@ -74,7 +74,9 @@ describe("capturing the invitation on /join", () => {
       recorder.urls.filter((url) => /group-invitations|groups/.test(url)),
     ).toEqual([]);
     expect(recorder.urls.join("\n")).not.toContain(joinToken);
-    expect(document.title).toBe(`${text.signedOutTitle} · TripMind`);
+    await waitFor(() => {
+      expect(document.title).toBe(`${text.signedOutTitle} · TripMind`);
+    });
     expect(heading()).toHaveFocus();
   });
 
