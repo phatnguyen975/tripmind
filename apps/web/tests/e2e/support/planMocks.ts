@@ -1,0 +1,109 @@
+import type { Page, Route } from "@playwright/test";
+
+export const saigonWeekend = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
+export const noBudgetGroup = "c7e9a1b3-5d7f-4a2c-9e4b-6f8a0c2e4d57";
+
+export interface DraftSummary {
+  sessionId: string;
+  mode: "manual";
+  scope: "individual" | "group";
+  group: { groupId: string; name: string } | null;
+  startDate: string;
+  endDate: string;
+  updatedAt: string;
+}
+
+export function draft(index: number, overrides: Partial<DraftSummary> = {}) {
+  return {
+    sessionId: `3a5c7e9b-1d2f-4a6b-8c0e-${String(index).padStart(12, "0")}`,
+    mode: "manual" as const,
+    scope: "individual" as const,
+    group: null,
+    startDate: "2026-12-12",
+    endDate: "2026-12-13",
+    updatedAt: "2026-12-07T03:00:00Z",
+    ...overrides,
+  };
+}
+
+export const groups = [
+  { groupId: saigonWeekend, name: "Saigon Weekend", groupBudgetVnd: 3000000 },
+  { groupId: noBudgetGroup, name: "Chưa có ngân sách", groupBudgetVnd: null },
+];
+
+export function problem(route: Route, type: string, status: number) {
+  return route.fulfill({
+    status,
+    contentType: "application/problem+json",
+    json: {
+      type: `urn:tripmind:problem:${type}`,
+      title: "Problem",
+      status,
+      detail: "Problem",
+    },
+  });
+}
+
+/** Serves an active member's open drafts and groups with their budgets. */
+export async function mockPlanner(
+  page: Page,
+  { drafts = [] as DraftSummary[], memberGroups = groups } = {},
+) {
+  await page.route("**/accounts/session/renewal", (route) =>
+    route.fulfill({
+      json: {
+        outcome: "signedIn",
+        accessToken: "test",
+        expiresIn: 3600,
+        account: {
+          id: "member-1",
+          role: "member",
+          displayName: "Linh",
+          avatarUrl: null,
+        },
+      },
+    }),
+  );
+  await page.route("**/planning-sessions?*", (route) =>
+    route.fulfill({ json: { items: drafts, nextCursor: null } }),
+  );
+  await page.route("**/groups?*", (route) =>
+    route.fulfill({
+      json: {
+        items: memberGroups.map(({ groupId, name }) => ({
+          groupId,
+          name,
+          isOrganizer: true,
+          memberCount: 3,
+        })),
+        nextCursor: null,
+      },
+    }),
+  );
+  await page.route(/\/groups\/[0-9a-f-]{36}$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").pop();
+    const group = memberGroups.find((item) => item.groupId === id);
+    if (!group) return problem(route, "group-not-found", 404);
+    return route.fulfill({
+      json: {
+        groupId: group.groupId,
+        name: group.name,
+        isOrganizer: true,
+        memberCount: 1,
+        members: [
+          {
+            memberId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+            displayName: "Linh",
+            isOrganizer: true,
+            availableForTrips: true,
+          },
+        ],
+        limits: {
+          groupBudgetVnd: group.groupBudgetVnd,
+          myCapVnd: null,
+          effectiveCapVnd: null,
+        },
+      },
+    });
+  });
+}
