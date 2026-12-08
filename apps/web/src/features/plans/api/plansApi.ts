@@ -52,10 +52,23 @@ const placePage = z.object({
   ),
 });
 
+// The place picker also shows each match's district.
+const pickerPlacePage = z.object({
+  items: z.array(
+    z.object({
+      id: z.string().min(1),
+      nameVi: z.string().min(1),
+      nameEn: z.string().min(1).nullable(),
+      district: z.string().min(1),
+    }),
+  ),
+});
+
 export type PlanningSessionRef = z.infer<typeof session>;
 export type PlanningSessionSummary = z.infer<typeof sessionSummary>;
 export type PlanningSessionPage = z.infer<typeof sessionPage>;
 export type StartingPlace = z.infer<typeof placePage>["items"][number];
+export type PickerPlace = z.infer<typeof pickerPlacePage>["items"][number];
 
 export interface TripDay {
   date: string;
@@ -99,6 +112,7 @@ export interface PlanningGroup {
 export const SESSION_PAGE_SIZE = 50;
 const GROUP_PAGE_SIZE = 50;
 const PLACE_SUGGESTIONS = 10;
+const PICKER_PLACES = 20;
 
 export const plansQueryKeys = {
   all: (accountId: string) => ["plans", accountId] as const,
@@ -108,6 +122,8 @@ export const plansQueryKeys = {
   session: (accountId: string, sessionId: string, locale: SupportedLocale) =>
     ["plans", accountId, "session", sessionId, locale] as const,
   place: (placeId: string) => ["plans", "place", placeId] as const,
+  placeSearch: (query: string, locale: SupportedLocale) =>
+    ["plans", "placeSearch", locale, query] as const,
 };
 
 const sessionPath = (sessionId: string) =>
@@ -287,6 +303,27 @@ export async function searchStartingPlaces(
     limit: String(PLACE_SUGGESTIONS),
   });
   const { items } = placePage.parse(
+    await client.request<unknown>(`/places?${params}`, { signal }),
+  );
+  return items;
+}
+
+/**
+ * Lists places for the place picker. A blank query browses the active
+ * release by name. Place search is public.
+ */
+export async function searchPlannerPlaces(
+  client: HttpClient,
+  query: string,
+  locale: SupportedLocale,
+  signal: AbortSignal,
+): Promise<PickerPlace[]> {
+  const params = new URLSearchParams({
+    q: query.trim(),
+    lang: locale,
+    limit: String(PICKER_PLACES),
+  });
+  const { items } = pickerPlacePage.parse(
     await client.request<unknown>(`/places?${params}`, { signal }),
   );
   return items;

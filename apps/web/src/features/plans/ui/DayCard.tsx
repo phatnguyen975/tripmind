@@ -1,8 +1,10 @@
 import { useId } from "react";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
-import { Panel } from "@/shared/ui";
+import { Button, Panel } from "@/shared/ui";
 import type { DraftStop, TripWindow } from "../api/planningSchemas";
 import { plansMessages } from "../locales/messages";
+import { MAX_STOPS_PER_DATE, type StopPosition } from "../model/draftEdits";
+import { addStopFocusKey } from "../model/focusKeys";
 import { clockTime, formatMinute } from "../model/stopTime";
 import { StopCard, type TimeCommit } from "./StopCard";
 
@@ -33,6 +35,9 @@ interface Props {
   disabled: boolean;
   syncToken: string;
   onCommitTimes: TimeCommit;
+  onAddStop: (date: string) => void;
+  onReplace: (position: StopPosition) => void;
+  onRemove: (position: StopPosition) => void;
 }
 
 /** One trip date with its stops; a date no longer in the trip is dashed. */
@@ -44,11 +49,16 @@ export function DayCard({
   disabled,
   syncToken,
   onCommitTimes,
+  onAddStop,
+  onReplace,
+  onRemove,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const headingId = useId();
+  const fullId = useId();
   const outside = window === null;
+  const full = stops.length >= MAX_STOPS_PER_DATE;
   return (
     <section aria-labelledby={headingId}>
       <Panel
@@ -81,11 +91,31 @@ export function DayCard({
                 disabled={disabled}
                 syncToken={syncToken}
                 onCommitTimes={onCommitTimes}
+                onReplace={onReplace}
+                onRemove={onRemove}
               />
             ))}
           </ol>
         ) : (
           <p className="text-[var(--muted)]">{copy.noStops}</p>
+        )}
+        {/* A date no longer in the trip takes no new stops. */}
+        {window && (
+          <div className="space-y-2">
+            {full && (
+              <p id={fullId} className="text-sm text-[var(--muted)]">
+                {copy.dateFull}
+              </p>
+            )}
+            <Button
+              data-focus-key={addStopFocusKey(date)}
+              aria-describedby={full ? fullId : undefined}
+              disabled={disabled || full}
+              onClick={() => onAddStop(date)}
+            >
+              {copy.addStop}
+            </Button>
+          </div>
         )}
       </Panel>
     </section>

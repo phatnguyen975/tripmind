@@ -6,3 +6,6 @@ import type { StopPosition } from "./draftEdits";
  */
 export const stopFocusKey = ({ date, index }: StopPosition, control: string) =>
   `stop:${date}:${index}:${control}`;
+
+/** The focus key of a trip date's Add a stop. */
+export const addStopFocusKey = (date: string) => `add-stop:${date}`;

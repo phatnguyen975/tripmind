@@ -3,8 +3,12 @@ import {
   an,
   linh,
   minh,
+  placeRef,
+  placeSummary,
+  plannedPlace,
   plannerSession,
   plannerSessionId,
+  stopUuid,
 } from "../../support/plannerFixtures.ts";
 
 export const saigonWeekend = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
@@ -158,8 +162,36 @@ interface DraftRequest {
   draftRevision: number;
   itinerary: {
     date: string;
-    stops: { stopId?: string; startMinute: number; endMinute: number }[];
+    stops: {
+      stopId?: string;
+      placeId: string;
+      startMinute: number;
+      endMinute: number;
+    }[];
   }[];
+}
+
+/**
+ * Serves the place picker: search lists Ben Thanh Market and the War
+ * Remnants Museum, and their details give a typical duration.
+ */
+export async function mockPlacePicker(page: Page) {
+  const places = ["p079", "p001"];
+  await page.route("**/places?*", (route) =>
+    route.fulfill({
+      json: {
+        release: { version: "hcm-r1" },
+        items: places.map(placeSummary),
+        nextCursor: null,
+      },
+    }),
+  );
+  await page.route(/\/places\/p\d+$/, (route) => {
+    // A place page itself is served by the dev server.
+    if (route.request().resourceType() === "document") return route.fallback();
+    const id = new URL(route.request().url()).pathname.split("/").pop()!;
+    return route.fulfill({ json: plannedPlace(id, 90) });
+  });
 }
 
 interface ParticipantsRequest {
@@ -211,10 +243,21 @@ export async function mockSession(
     };
     return route.fulfill({ json: current });
   });
+  let issued = 0;
   await page.route(/\/planning-sessions\/[0-9a-f-]{36}\/draft$/, (route) => {
     const request = route.request().postDataJSON() as DraftRequest;
     drafts.push(request);
     const stops = current.draft.itinerary.flatMap((day) => day.stops);
+    // A new stop, or a stop whose place changed, gets a new identity.
+    const stored = (stop: DraftRequest["itinerary"][number]["stops"][number]) =>
+      stops.find(
+        (item) =>
+          item.stopId === stop.stopId && item.place.placeId === stop.placeId,
+      ) ?? {
+        stopId: stopUuid(++issued),
+        place: placeRef(stop.placeId),
+        selections: [],
+      };
     current = {
       ...current,
       updatedAt: "2026-12-07T03:05:00.000Z",
@@ -223,7 +266,7 @@ export async function mockSession(
         itinerary: request.itinerary.map((day) => ({
           date: day.date,
           stops: day.stops.map((stop) => ({
-            ...stops.find((item) => item.stopId === stop.stopId)!,
+            ...stored(stop),
             startMinute: stop.startMinute,
             endMinute: stop.endMinute,
           })),

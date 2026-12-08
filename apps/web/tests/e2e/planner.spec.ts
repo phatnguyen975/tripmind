@@ -9,6 +9,7 @@ import {
   draft,
   linh,
   minh,
+  mockPlacePicker,
   mockPlanner,
   mockSession,
   plannerSession,
@@ -115,6 +116,40 @@ test.describe("Planner", () => {
     }
   });
 
+  test("adds a stop with the keyboard alone", async ({ page }) => {
+    await mockPlanner(page);
+    await mockPlacePicker(page);
+    const { drafts } = await mockSession(page, session);
+    await page.goto(plannerPath);
+    const day = page.getByRole("region", { name: /13\/12/ });
+    const add = day.getByRole("button", { name: "Thêm điểm dừng" });
+    await add.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Chọn địa điểm" });
+    const search = dialog.getByRole("searchbox", { name: "Tìm địa điểm" });
+    await expect(search).toBeFocused();
+    await page.keyboard.type("ben");
+    await expect(dialog.getByRole("status")).toHaveText("2 địa điểm");
+    await page.keyboard.press("Tab");
+    await expect(
+      dialog.getByRole("button", { name: /Chợ Bến Thành/ }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    await expect(dialog).toBeHidden();
+    await expect(
+      day.getByRole("heading", { name: /Chợ Bến Thành/ }),
+    ).toBeVisible();
+    await expect(add).toBeFocused();
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.itinerary.at(-2)).toEqual({
+      date: "2026-12-13",
+      stops: [
+        { placeId: "p079", startMinute: 480, endMinute: 570, selections: [] },
+      ],
+    });
+  });
+
   test("updates the participants with the keyboard alone", async ({ page }) => {
     await mockPlanner(page);
     const { participantChanges } = await mockSession(page, groupSession);
@@ -172,6 +207,29 @@ test.describe("Planner", () => {
     ["vi", "light"],
     ["en", "dark"],
   ] as const) {
+    test(`has no axe violations with the place picker open in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await mockPlanner(page);
+      await mockPlacePicker(page);
+      await mockSession(page, session);
+      await page.goto(plannerPath);
+      await page
+        .getByRole("region", { name: /13\/12/ })
+        .getByRole("button", {
+          name: locale === "vi" ? "Thêm điểm dừng" : "Add a stop",
+        })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(2);
+      await expectNoSeriousViolations(page);
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectNoOverflow(page);
+      }
+    });
+
     test(`has no axe violations for a group trip in ${locale} ${theme}`, async ({
       page,
     }) => {

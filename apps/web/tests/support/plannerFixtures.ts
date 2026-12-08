@@ -16,33 +16,99 @@ const people: Record<string, string> = {
 
 const plannerPlaces: Record<
   string,
-  { nameVi: string; nameEn: string; indoorOutdoor: "indoor" | "outdoor" }
+  {
+    nameVi: string;
+    nameEn: string;
+    district: string;
+    indoorOutdoor: "indoor" | "outdoor";
+  }
 > = {
   p001: {
     nameVi: "Bảo tàng Chứng tích Chiến tranh",
     nameEn: "War Remnants Museum",
+    district: "Quận 3",
     indoorOutdoor: "indoor",
   },
   p002: {
     nameVi: "Bảo tàng Lịch sử Thành phố Hồ Chí Minh",
     nameEn: "Museum of Vietnamese History - Ho Chi Minh City",
+    district: "Quận 1",
     indoorOutdoor: "indoor",
   },
   p015: {
     nameVi: "Nhà thờ Đức Bà Sài Gòn",
     nameEn: "Saigon Notre-Dame Cathedral Basilica",
+    district: "Quận 1",
     indoorOutdoor: "outdoor",
   },
   p017: {
     nameVi: "Phố đi bộ Nguyễn Huệ",
     nameEn: "Nguyen Hue Walking Street",
+    district: "Quận 1",
+    indoorOutdoor: "outdoor",
+  },
+  p023: {
+    nameVi: "Khu di tích Địa đạo Củ Chi - Bến Đình",
+    nameEn: "Cu Chi Tunnels (Ben Dinh)",
+    district: "Củ Chi",
+    indoorOutdoor: "outdoor",
+  },
+  p079: {
+    nameVi: "Chợ Bến Thành",
+    nameEn: "Ben Thanh Market",
+    district: "Quận 1",
+    indoorOutdoor: "indoor",
+  },
+  p080: {
+    nameVi: "Chợ đêm Bến Thành",
+    nameEn: "Ben Thanh Night Market",
+    district: "Quận 1",
     indoorOutdoor: "outdoor",
   },
 };
 
 export function placeRef(placeId: string, available = true) {
-  return { placeId, ...plannerPlaces[placeId], available };
+  const place = plannerPlaces[placeId];
+  if (place === undefined) {
+    throw new Error(`Add place ${placeId} to the planner fixtures`);
+  }
+  const { nameVi, nameEn, indoorOutdoor } = place;
+  return { placeId, nameVi, nameEn, indoorOutdoor, available };
 }
+
+/** A place search item, as `GET /places` lists it. */
+export function placeSummary(placeId: string) {
+  const { nameVi, nameEn, district } = plannerPlaces[placeId]!;
+  return {
+    id: placeId,
+    nameVi,
+    nameEn,
+    type: { code: "museum", labelVi: "Bảo tàng" },
+    district,
+    priceLevel: 1,
+    primaryImage: null,
+  };
+}
+
+/** A place's details; `typicalDurationMin` is left out when null. */
+export function plannedPlace(
+  placeId: string,
+  typicalDurationMin: number | null,
+) {
+  const { nameVi, nameEn } = plannerPlaces[placeId]!;
+  return {
+    release: { version: "hcm-r1" },
+    id: placeId,
+    nameVi,
+    nameEn,
+    ...(typicalDurationMin === null ? {} : { typicalDurationMin }),
+    pricedOptions: [],
+  };
+}
+
+/** A stop identity the server could issue, numbered for tests. */
+export const stopUuid = (n: number) =>
+  `c0ffee00-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 export interface StopFixture {
   stopId: string;

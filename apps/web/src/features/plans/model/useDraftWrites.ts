@@ -12,6 +12,11 @@ export interface DraftWrite {
   send: (session: PlanningSession) => Promise<PlanningSession>;
   /** The control that gets focus back once the controls are enabled. */
   focusKey: string;
+  /**
+   * The control focused after a rejection, when the stored draft would
+   * have put focus on a stop that the rejected draft does not have.
+   */
+  rejectedFocusKey?: string;
   /** What the polite live region says after the write. */
   message: string;
   /**
@@ -39,6 +44,12 @@ export type WriteNotice =
 export interface FocusRequest {
   id: number;
   key: string;
+  /**
+   * The revisions of a stored write's response. Focus waits until the shown
+   * session has them, because the target may be a stop that the response
+   * renders anew.
+   */
+  revisions?: { input: number; draft: number };
 }
 
 interface Options {
@@ -98,7 +109,14 @@ export function useDraftWrites({
         onStored(next);
         setNotice(null);
         counter.current += 1;
-        setFocusRequest({ id: counter.current, key: write.focusKey });
+        setFocusRequest({
+          id: counter.current,
+          key: write.focusKey,
+          revisions: {
+            input: next.inputRevision,
+            draft: next.draft.draftRevision,
+          },
+        });
         setAnnouncement({ id: counter.current, message: write.message });
         return { kind: "stored" };
       } catch (error) {
@@ -119,7 +137,10 @@ export function useDraftWrites({
               setNotice({ kind: "rejected" });
               setRejections((count) => count + 1);
               counter.current += 1;
-              setFocusRequest({ id: counter.current, key: write.focusKey });
+              setFocusRequest({
+                id: counter.current,
+                key: write.rejectedFocusKey ?? write.focusKey,
+              });
             }
             return { kind: "rejected", errors: problem.errors };
           case "accessDenied":

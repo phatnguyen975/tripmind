@@ -1,6 +1,6 @@
 import { useId, useState, type KeyboardEvent } from "react";
 import { useLocale } from "@/shared/i18n";
-import { inputBaseClasses, StatusChip } from "@/shared/ui";
+import { Button, inputBaseClasses, StatusChip } from "@/shared/ui";
 import type { DraftStop, TripWindow } from "../api/planningSchemas";
 import { startingPlaceName } from "../api/plansApi";
 import { plansMessages } from "../locales/messages";
@@ -27,6 +27,8 @@ interface Props {
   /** Changes when the fields must show the stored times again. */
   syncToken: string;
   onCommitTimes: TimeCommit;
+  onReplace: (position: StopPosition) => void;
+  onRemove: (position: StopPosition) => void;
 }
 
 export function StopCard({
@@ -37,6 +39,8 @@ export function StopCard({
   disabled,
   syncToken,
   onCommitTimes,
+  onReplace,
+  onRemove,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -76,6 +80,24 @@ export function StopCard({
         <p>
           {copy.endsAt.replace("{time}", formatMinute(stop.endMinute, locale))}
         </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            data-focus-key={stopFocusKey(position, "replace")}
+            disabled={disabled}
+            onClick={() => onReplace(position)}
+          >
+            {copy.replace}
+          </Button>
+          <Button
+            variant="destructive"
+            aria-label={copy.removeName.replace("{place}", name)}
+            data-focus-key={stopFocusKey(position, "remove")}
+            disabled={disabled}
+            onClick={() => onRemove(position)}
+          >
+            {copy.remove}
+          </Button>
+        </div>
         {/* FEAT-004-T09 lists this stop's violations and warnings here. */}
         <div data-stop-problems={stop.stopId} />
       </div>
@@ -90,7 +112,7 @@ function StopTimes({
   disabled,
   syncToken,
   onCommitTimes,
-}: Omit<Props, "number">) {
+}: Omit<Props, "number" | "onReplace" | "onRemove">) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const id = useId();
