@@ -24,8 +24,6 @@ const requiredKeys = [
   "scheduleOverBudgetCap",
   "scheduleWarnings",
   "scheduleSpending",
-  "schedulePerson",
-  "scheduleEstimate",
   "scheduleItinerary",
   "scheduleOrigin",
   "scheduleSelectionsOf",
