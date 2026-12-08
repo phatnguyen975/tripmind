@@ -59,6 +59,8 @@ test.describe("Saved tab", () => {
       filters.getByRole("link", { name: "Tất cả" }),
     ).not.toHaveAttribute("aria-current");
     await expect(list.getByRole("listitem")).toHaveCount(2);
+    // The keyboard user keeps their place in the filter row.
+    await expect(group).toBeFocused();
   });
 
   test("reflows without horizontal overflow in one or two columns", async ({

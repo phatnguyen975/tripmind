@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "@/app/App";
@@ -311,5 +311,83 @@ describe("Saved tab", () => {
     renderSaved();
     expect(await cards()).toHaveLength(2);
     expect(placeRequests).toEqual([]);
+  });
+
+  it("keeps the filter row mounted and the chosen link focused while a filter loads", async () => {
+    serveSession("member");
+    serveGroupNames();
+    server.use(
+      http.get(`${api}/schedules`, async ({ request }) => {
+        const groupId = new URL(request.url).searchParams.get("groupId");
+        if (groupId !== null) await delay(50);
+        return HttpResponse.json({
+          items: groupId === null ? [individual, overBudget] : [overBudget],
+          nextCursor: null,
+        });
+      }),
+    );
+    renderSaved();
+    await cards();
+    const filters = screen.getByRole("navigation", { name: "Lọc theo nhóm" });
+    const link = within(filters).getByRole("link", { name: "Saigon Weekend" });
+    await userEvent.click(link);
+    // The row and the link survive the loading state.
+    expect(screen.getByRole("navigation", { name: "Lọc theo nhóm" })).toBe(
+      filters,
+    );
+    expect(link).toHaveFocus();
+    await waitFor(async () => expect(await cards()).toHaveLength(1));
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(link).toHaveFocus();
+  });
+
+  it("moves focus to the heading when All is chosen from the invalid-filter notice", async () => {
+    serveSession("member");
+    serveGroupNames();
+    server.use(
+      http.get(`${api}/schedules`, ({ request }) =>
+        new URL(request.url).searchParams.has("groupId")
+          ? problem("invalid-planning-query", 400, {
+              invalidParameters: [
+                { name: "groupId", code: "invalidFormat", message: "Invalid" },
+              ],
+            })
+          : HttpResponse.json({ items: [individual], nextCursor: null }),
+      ),
+    );
+    renderSaved("/plans?tab=saved&group=not-a-uuid");
+    const notice = await screen.findByRole("alert");
+    await userEvent.click(within(notice).getByRole("link", { name: "Tất cả" }));
+    expect(await cards()).toHaveLength(1);
+    expect(
+      screen.getByRole("heading", { name: "Đã lưu", level: 2 }),
+    ).toHaveFocus();
+  });
+
+  it("moves focus to the first new card when Show more loads the last page", async () => {
+    serveSession("member");
+    serveGroupNames();
+    server.use(
+      http.get(`${api}/schedules`, ({ request }) =>
+        HttpResponse.json(
+          new URL(request.url).searchParams.has("cursor")
+            ? { items: [overBudget, withinLimits], nextCursor: null }
+            : { items: [overBudget], nextCursor: "page-2" },
+        ),
+      ),
+    );
+    renderSaved();
+    await cards();
+    const button = screen.getByRole("button", { name: "Xem thêm" });
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(async () => expect(await cards()).toHaveLength(2));
+    expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
+    const [, second] = await cards();
+    await waitFor(() =>
+      expect(
+        within(second!).getByRole("link", { name: /^Xem lịch trình/ }),
+      ).toHaveFocus(),
+    );
   });
 });

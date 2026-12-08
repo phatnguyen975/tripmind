@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { formatDateTime, useLocale } from "@/shared/i18n";
 import {
@@ -47,6 +47,8 @@ export function SavedTab(props: PlanAccessProps) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const [params] = useSearchParams();
   // Sent unchanged: the server decides whether the filter is valid.
   const groupId = params.get("group");
@@ -91,6 +93,14 @@ export function SavedTab(props: PlanAccessProps) {
       id: (previous?.id ?? 0) + 1,
       message: copy.savedLoadedMore.replace("{count}", String(added)),
     }));
+    // The button leaves with the last page, so focus goes to the first new
+    // card instead of the document start.
+    if (!result.hasNextPage) {
+      window.requestAnimationFrame(() => {
+        const cards = list.current?.querySelectorAll("li");
+        cards?.[before]?.querySelector<HTMLElement>("a")?.focus();
+      });
+    }
   };
 
   const filterLink = (to: string, label: string, current: boolean) => (
@@ -120,6 +130,8 @@ export function SavedTab(props: PlanAccessProps) {
         action={
           <Link
             to={SAVED_PATH}
+            // The notice leaves with the filter, so focus moves to the heading.
+            onClick={() => heading.current?.focus()}
             className="font-semibold text-[var(--route)] underline underline-offset-4"
           >
             {copy.savedFilterAll}
@@ -143,6 +155,7 @@ export function SavedTab(props: PlanAccessProps) {
     content = (
       <>
         <ul
+          ref={list}
           aria-label={copy.tabSaved}
           className="grid grid-cols-1 gap-4 md:grid-cols-2"
         >
@@ -202,34 +215,41 @@ export function SavedTab(props: PlanAccessProps) {
     );
   }
 
+  // The heading and the filter row stay mounted while a filter loads, so a
+  // focused link keeps focus; only the list region waits.
   return (
-    <PlanAccessGate
-      access="eligible"
-      load={load}
-      onRetry={() => void schedules.refetch()}
-    >
-      <section aria-labelledby={headingId} className="space-y-4">
-        <h2 id={headingId} className="text-xl font-bold">
-          {copy.tabSaved}
-        </h2>
-        <LiveAnnouncer announcement={announcement} testId="plans-announcer" />
-        {showFilters && (
-          <nav
-            aria-label={copy.savedFilterLabel}
-            className="flex flex-wrap gap-2"
-          >
-            {filterLink(SAVED_PATH, copy.savedFilterAll, groupId === null)}
-            {groups.data?.map((group) =>
-              filterLink(
-                `${SAVED_PATH}&group=${encodeURIComponent(group.groupId)}`,
-                group.name,
-                groupId === group.groupId,
-              ),
-            )}
-          </nav>
-        )}
+    <section aria-labelledby={headingId} className="space-y-4">
+      <h2
+        id={headingId}
+        ref={heading}
+        tabIndex={-1}
+        className="text-xl font-bold"
+      >
+        {copy.tabSaved}
+      </h2>
+      <LiveAnnouncer announcement={announcement} testId="plans-announcer" />
+      {showFilters && (
+        <nav
+          aria-label={copy.savedFilterLabel}
+          className="flex flex-wrap gap-2"
+        >
+          {filterLink(SAVED_PATH, copy.savedFilterAll, groupId === null)}
+          {groups.data?.map((group) =>
+            filterLink(
+              `${SAVED_PATH}&group=${encodeURIComponent(group.groupId)}`,
+              group.name,
+              groupId === group.groupId,
+            ),
+          )}
+        </nav>
+      )}
+      <PlanAccessGate
+        access="eligible"
+        load={load}
+        onRetry={() => void schedules.refetch()}
+      >
         {content}
-      </section>
-    </PlanAccessGate>
+      </PlanAccessGate>
+    </section>
   );
 }
