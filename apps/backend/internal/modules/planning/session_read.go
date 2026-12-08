@@ -93,6 +93,13 @@ type SessionStore interface {
 	// update and returns it. It returns ErrSessionNotFound, or a
 	// *SessionClosedError for a session that is not open.
 	CancelSession(ctx context.Context, creatorID, sessionID string) (SessionRecord, error)
+	// EditSession applies an accepted change in one transaction: a single
+	// conditional update on the revision the client edited, the event of the
+	// change and, when it has violations, the violations event of the new
+	// revision pair. It returns the updated session. It returns
+	// ErrSessionNotFound, a *SessionClosedError for a session that is not
+	// open, or ErrRevisionStale with the current record.
+	EditSession(ctx context.Context, edit SessionEdit) (SessionRecord, error)
 }
 
 // Page size bounds of the session list.
@@ -142,6 +149,9 @@ type Sessions struct {
 	Store     SessionStore
 	// Choices reads the members of the group of a group session.
 	Choices GroupChoicesSource
+	// NewStopID makes the identity of a new stop. It defaults to a random
+	// version 4 UUID.
+	NewStopID func() string
 }
 
 // sessionIDPattern is the hyphenated 8-4-4-4-12 form of a session identifier.
@@ -273,6 +283,39 @@ func (s Sessions) Cancel(ctx context.Context, actor Actor, sessionID string, lan
 	return s.view(ctx, actor, record, language)
 }
 
+// assessment is what one evaluation of a session established: the evaluation
+// when there is one, the evidence its places and options are named from, and
+// the status that says why there is no evaluation otherwise.
+type assessment struct {
+	evaluation *EvaluationResult
+	evidence   EvidenceResult
+	status     string
+}
+
+// assess evaluates an open session against the active release. A session that
+// is closed, or that is open while no release is active, is only described:
+// its places and options are named from earlier releases.
+func (s Sessions) assess(ctx context.Context, record SessionRecord, request EvaluationRequest) (assessment, error) {
+	out := assessment{status: EvaluationClosed}
+	if record.State == StateOpen {
+		result, resolved, err := s.Evaluator.evaluate(ctx, request)
+		switch {
+		case err == nil:
+			return assessment{evaluation: &result, evidence: resolved, status: EvaluationAvailable}, nil
+		case errors.Is(err, ErrReleaseUnavailable):
+			out.status = EvaluationUnavailable
+		default:
+			return assessment{}, err
+		}
+	}
+	evidence, err := s.Evaluator.Evidence.Describe(ctx, EvidenceRequest{Days: request.Days, Itinerary: request.Itinerary, StartPlaceID: request.StartPlaceID})
+	if err != nil {
+		return assessment{}, err
+	}
+	out.evidence = evidence
+	return out, nil
+}
+
 // view builds the session as its creator reads it: the inputs, the members a
 // group trip can select from as they are now, the draft with the facts of each
 // place and option, and for an open session a current evaluation. With no
@@ -282,11 +325,21 @@ func (s Sessions) view(ctx context.Context, actor Actor, record SessionRecord, l
 	if err != nil {
 		return Session{}, err
 	}
+	outcome, err := s.assess(ctx, record, request)
+	if err != nil {
+		return Session{}, err
+	}
+	return s.compose(ctx, actor, record, request, outcome)
+}
+
+// compose builds the response of a session from its evaluation outcome.
+func (s Sessions) compose(ctx context.Context, actor Actor, record SessionRecord, request EvaluationRequest, outcome assessment) (Session, error) {
 	session := Session{
 		ID: record.ID, Mode: ManualMode, State: record.State, ScheduleID: record.ScheduleID,
 		CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt,
 		InputRevision: record.InputRevision, DraftRevision: record.DraftRevision,
 		Scope: request.Mode, Days: request.Days,
+		EvaluationStatus: outcome.status, Evaluation: outcome.evaluation,
 	}
 	names := map[string]string{record.CreatorID: record.CreatorDisplayName}
 	if record.GroupID != nil {
@@ -314,28 +367,8 @@ func (s Sessions) view(ctx context.Context, actor Actor, record SessionRecord, l
 		}
 		session.Participants = append(session.Participants, SessionParticipant{ID: ParticipantID(id), DisplayName: name, IsCreator: id == record.CreatorID})
 	}
-
-	var evidence EvidenceResult
-	describe := EvidenceRequest{Days: request.Days, Itinerary: request.Itinerary, StartPlaceID: request.StartPlaceID}
-	session.EvaluationStatus = EvaluationClosed
-	if record.State == StateOpen {
-		result, resolved, err := s.Evaluator.evaluate(ctx, request)
-		switch {
-		case err == nil:
-			session.EvaluationStatus, session.Evaluation, evidence = EvaluationAvailable, &result, resolved
-		case errors.Is(err, ErrReleaseUnavailable):
-			session.EvaluationStatus = EvaluationUnavailable
-		default:
-			return Session{}, err
-		}
-	}
-	if session.Evaluation == nil {
-		if evidence, err = s.Evaluator.Evidence.Describe(ctx, describe); err != nil {
-			return Session{}, err
-		}
-	}
-	session.StartingPlace = placeView(evidence, request.StartPlaceID)
-	session.Itinerary = itineraryView(record.Draft, request.Itinerary, evidence)
+	session.StartingPlace = placeView(outcome.evidence, request.StartPlaceID)
+	session.Itinerary = itineraryView(record.Draft, request.Itinerary, outcome.evidence)
 	return session, nil
 }
 

@@ -51,10 +51,10 @@ type FieldIssue struct {
 	Code string
 }
 
-// InvalidInputError lists every rejected input of a start request.
+// InvalidInputError lists every rejected input of a request.
 type InvalidInputError struct{ Issues []FieldIssue }
 
-func (e *InvalidInputError) Error() string { return "the start request has invalid inputs" }
+func (e *InvalidInputError) Error() string { return "the request has invalid inputs" }
 
 // DayInput is one trip day as the transport decoded it. A part that could not
 // be decoded is nil: the transport has already reported it.

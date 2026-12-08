@@ -70,3 +70,38 @@ UPDATE planning_sessions
 SET state = 'cancelled'
 WHERE id = sqlc.arg(session_id) AND creator_id = sqlc.arg(creator_id) AND state = 'open'
 RETURNING id;
+
+-- name: EditPlanningSession :one
+-- Applies one accepted change to the creator's open session when the revision
+-- the client edited is still current, and finds nothing otherwise. The
+-- revisions advance by the steps given, and the update time never moves
+-- backwards. The row stays locked until the transaction ends, which orders the
+-- events of one session.
+UPDATE planning_sessions
+SET request = COALESCE(sqlc.narg(request)::jsonb, request),
+    draft = COALESCE(sqlc.narg(draft)::jsonb, draft),
+    input_revision = input_revision + sqlc.arg(input_step)::bigint,
+    draft_revision = draft_revision + sqlc.arg(draft_step)::bigint,
+    updated_at = GREATEST(updated_at, sqlc.arg(at)::timestamptz)
+WHERE id = sqlc.arg(session_id) AND creator_id = sqlc.arg(creator_id) AND state = 'open'
+    AND CASE sqlc.arg(basis)::text WHEN 'input' THEN input_revision ELSE draft_revision END = sqlc.arg(expected)::bigint
+RETURNING input_revision, draft_revision;
+
+-- name: AppendPlanningEvent :exec
+-- Records an event as the next of its session. The caller holds the session
+-- row, so two writers never take the same sequence number.
+INSERT INTO planning_events (session_id, sequence_no, kind, occurred_at, input_revision, draft_revision, detail)
+SELECT sqlc.arg(session_id), COALESCE(max(sequence_no), 0) + 1, sqlc.arg(kind), sqlc.arg(occurred_at),
+    sqlc.arg(input_revision), sqlc.arg(draft_revision), sqlc.arg(detail)::jsonb
+FROM planning_events
+WHERE session_id = sqlc.arg(session_id);
+
+-- name: AppendViolationsObserved :exec
+-- Records that a revision pair was observed with violations, once: a pair that
+-- has the event already gets no second one.
+INSERT INTO planning_events (session_id, sequence_no, kind, occurred_at, input_revision, draft_revision, detail)
+SELECT sqlc.arg(session_id), COALESCE(max(sequence_no), 0) + 1, 'violations_observed', sqlc.arg(occurred_at),
+    sqlc.arg(input_revision), sqlc.arg(draft_revision), sqlc.arg(detail)::jsonb
+FROM planning_events
+WHERE session_id = sqlc.arg(session_id)
+ON CONFLICT (session_id, input_revision, draft_revision) WHERE kind = 'violations_observed' DO NOTHING;

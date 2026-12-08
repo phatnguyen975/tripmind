@@ -11,6 +11,67 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const appendPlanningEvent = `-- name: AppendPlanningEvent :exec
+INSERT INTO planning_events (session_id, sequence_no, kind, occurred_at, input_revision, draft_revision, detail)
+SELECT $1, COALESCE(max(sequence_no), 0) + 1, $2, $3,
+    $4, $5, $6::jsonb
+FROM planning_events
+WHERE session_id = $1
+`
+
+type AppendPlanningEventParams struct {
+	SessionID     pgtype.UUID
+	Kind          string
+	OccurredAt    pgtype.Timestamptz
+	InputRevision int64
+	DraftRevision int64
+	Detail        []byte
+}
+
+// Records an event as the next of its session. The caller holds the session
+// row, so two writers never take the same sequence number.
+func (q *Queries) AppendPlanningEvent(ctx context.Context, arg AppendPlanningEventParams) error {
+	_, err := q.db.Exec(ctx, appendPlanningEvent,
+		arg.SessionID,
+		arg.Kind,
+		arg.OccurredAt,
+		arg.InputRevision,
+		arg.DraftRevision,
+		arg.Detail,
+	)
+	return err
+}
+
+const appendViolationsObserved = `-- name: AppendViolationsObserved :exec
+INSERT INTO planning_events (session_id, sequence_no, kind, occurred_at, input_revision, draft_revision, detail)
+SELECT $1, COALESCE(max(sequence_no), 0) + 1, 'violations_observed', $2,
+    $3, $4, $5::jsonb
+FROM planning_events
+WHERE session_id = $1
+ON CONFLICT (session_id, input_revision, draft_revision) WHERE kind = 'violations_observed' DO NOTHING
+`
+
+type AppendViolationsObservedParams struct {
+	SessionID     pgtype.UUID
+	OccurredAt    pgtype.Timestamptz
+	InputRevision int64
+	DraftRevision int64
+	Detail        []byte
+}
+
+// Records that a revision pair was observed with violations, once: a pair that
+// has the event already gets no second one.
+func (q *Queries) AppendViolationsObserved(ctx context.Context, arg AppendViolationsObservedParams) error {
+	_, err := q.db.Exec(ctx, appendViolationsObserved,
+		arg.SessionID,
+		arg.OccurredAt,
+		arg.InputRevision,
+		arg.DraftRevision,
+		arg.Detail,
+	)
+	return err
+}
+
 const cancelPlanningSession = `-- name: CancelPlanningSession :one
 UPDATE planning_sessions
 SET state = 'cancelled'
@@ -44,6 +105,57 @@ func (q *Queries) CountOpenPlanningSessions(ctx context.Context, creatorID pgtyp
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const editPlanningSession = `-- name: EditPlanningSession :one
+UPDATE planning_sessions
+SET request = COALESCE($1::jsonb, request),
+    draft = COALESCE($2::jsonb, draft),
+    input_revision = input_revision + $3::bigint,
+    draft_revision = draft_revision + $4::bigint,
+    updated_at = GREATEST(updated_at, $5::timestamptz)
+WHERE id = $6 AND creator_id = $7 AND state = 'open'
+    AND CASE $8::text WHEN 'input' THEN input_revision ELSE draft_revision END = $9::bigint
+RETURNING input_revision, draft_revision
+`
+
+type EditPlanningSessionParams struct {
+	Request   []byte
+	Draft     []byte
+	InputStep int64
+	DraftStep int64
+	At        pgtype.Timestamptz
+	SessionID pgtype.UUID
+	CreatorID pgtype.UUID
+	Basis     string
+	Expected  int64
+}
+
+type EditPlanningSessionRow struct {
+	InputRevision int64
+	DraftRevision int64
+}
+
+// Applies one accepted change to the creator's open session when the revision
+// the client edited is still current, and finds nothing otherwise. The
+// revisions advance by the steps given, and the update time never moves
+// backwards. The row stays locked until the transaction ends, which orders the
+// events of one session.
+func (q *Queries) EditPlanningSession(ctx context.Context, arg EditPlanningSessionParams) (EditPlanningSessionRow, error) {
+	row := q.db.QueryRow(ctx, editPlanningSession,
+		arg.Request,
+		arg.Draft,
+		arg.InputStep,
+		arg.DraftStep,
+		arg.At,
+		arg.SessionID,
+		arg.CreatorID,
+		arg.Basis,
+		arg.Expected,
+	)
+	var i EditPlanningSessionRow
+	err := row.Scan(&i.InputRevision, &i.DraftRevision)
+	return i, err
 }
 
 const findPlanningSession = `-- name: FindPlanningSession :one

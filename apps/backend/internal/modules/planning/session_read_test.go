@@ -41,12 +41,16 @@ func (d rigDisplay) ReadForDisplay(_ context.Context, _ places.PlanningFactsRequ
 
 // readStore is a controlled session store that records what it is asked.
 type readStore struct {
-	record   planning.SessionRecord
-	closed   *planning.SessionClosedError
-	items    []planning.SessionListItem
-	finds    [][2]string
-	lists    []listCall
-	cancels  [][2]string
+	record  planning.SessionRecord
+	closed  *planning.SessionClosedError
+	items   []planning.SessionListItem
+	finds   [][2]string
+	lists   []listCall
+	cancels [][2]string
+	edits   []planning.SessionEdit
+	// race is the record of a session that another request changed between
+	// the read and the write.
+	race     *planning.SessionRecord
 	notFound bool
 }
 

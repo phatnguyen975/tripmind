@@ -89,6 +89,7 @@ func registerSessionReads(router *gin.Engine, auth accounts.Authorization, sessi
 		c.Header("Cache-Control", "no-store")
 		c.JSON(http.StatusOK, evaluationBody(evaluated.Result, evaluated.InputRevision, evaluated.DraftRevision))
 	})
+	registerReplaceDraft(router, auth, sessions)
 	router.POST(sessionsPath+"/:sessionId/cancellation", requireActiveMember(auth), func(c *gin.Context) {
 		actor, ok := actorFromContext(c)
 		if !ok {
@@ -258,9 +259,19 @@ func splitRawQuery(raw string, reject func(name, code, message string)) url.Valu
 // answer.
 func writeSessionError(c *gin.Context, err error) bool {
 	var closed *planning.SessionClosedError
+	var stale *planning.StaleRevisionError
+	var invalid *planning.InvalidInputError
 	switch {
 	case err == nil:
 		return false
+	case errors.As(err, &invalid):
+		issues := make([]httpapi.RequestFieldIssue, len(invalid.Issues))
+		for i, issue := range invalid.Issues {
+			issues[i] = httpapi.RequestFieldIssue{Pointer: issue.Pointer, Code: issue.Code, Message: messageFor(issue.Pointer)}
+		}
+		httpapi.WriteInvalidInput(c, issues)
+	case errors.As(err, &stale):
+		httpapi.WriteProblem(c, http.StatusConflict, staleBody(stale))
 	case errors.Is(err, planning.ErrSessionNotFound):
 		httpapi.WriteProblemKind(c, http.StatusNotFound, "planning-session-not-found", "Planning session not found", "This planning session does not exist or is not yours.")
 	case errors.As(err, &closed):

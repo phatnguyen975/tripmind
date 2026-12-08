@@ -29,6 +29,7 @@ type SessionReader interface {
 	Get(ctx context.Context, actor planning.Actor, sessionID string, language planning.Language) (planning.Session, error)
 	Evaluate(ctx context.Context, actor planning.Actor, sessionID string, language planning.Language) (planning.SessionEvaluation, error)
 	Cancel(ctx context.Context, actor planning.Actor, sessionID string, language planning.Language) (planning.Session, error)
+	ReplaceDraft(ctx context.Context, actor planning.Actor, sessionID string, request planning.DraftEditRequest) (planning.Session, error)
 }
 
 // Services supplies the planning operations exposed by this package. An

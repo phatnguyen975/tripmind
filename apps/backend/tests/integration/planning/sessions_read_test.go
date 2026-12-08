@@ -62,7 +62,10 @@ func (s *startServer) insert(row sessionRow) {
 		row.state = "open"
 	}
 	if row.inputRevision == 0 {
-		row.inputRevision, row.draftRevision = 1, 1
+		row.inputRevision = 1
+	}
+	if row.draftRevision == 0 {
+		row.draftRevision = 1
 	}
 	if row.request == "" {
 		row.request = individualRequest

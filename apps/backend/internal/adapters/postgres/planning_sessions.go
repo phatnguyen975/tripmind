@@ -214,3 +214,95 @@ func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionI
 	}
 	return record, nil
 }
+
+// EditSession applies an accepted change of an open session in one
+// transaction. One conditional update on the revision the client edited
+// advances the revisions and replaces the documents, and the row stays locked,
+// so the events that follow take consecutive sequence numbers. When the update
+// changes nothing, a read tells a session that is not the creator's or does not
+// exist (planning.ErrSessionNotFound) from one that is not open
+// (*planning.SessionClosedError) and from a revision that is no longer current
+// (planning.ErrRevisionStale, with the current record).
+func (s PlanningSessions) EditSession(ctx context.Context, edit planning.SessionEdit) (planning.SessionRecord, error) {
+	creator, err := parseUUID(edit.CreatorID)
+	if err != nil {
+		return planning.SessionRecord{}, planning.ErrSessionNotFound
+	}
+	id, err := parseUUID(edit.SessionID)
+	if err != nil {
+		return planning.SessionRecord{}, planning.ErrSessionNotFound
+	}
+	params := planningsql.EditPlanningSessionParams{
+		SessionID: id, CreatorID: creator, Basis: string(edit.Basis), Expected: edit.ExpectedRevision,
+		At: pgtype.Timestamptz{Time: edit.At, Valid: true},
+	}
+	if edit.Request != nil {
+		if params.Request, err = json.Marshal(edit.Request); err != nil {
+			return planning.SessionRecord{}, fmt.Errorf("encode session request: %w", err)
+		}
+	}
+	if edit.Draft != nil {
+		if params.Draft, err = json.Marshal(edit.Draft); err != nil {
+			return planning.SessionRecord{}, fmt.Errorf("encode session draft: %w", err)
+		}
+	}
+	if edit.AdvanceInput {
+		params.InputStep = 1
+	}
+	if edit.AdvanceDraft {
+		params.DraftStep = 1
+	}
+	violations, err := json.Marshal(struct {
+		Codes []string `json:"codes"`
+	}{edit.ViolationCodes})
+	if err != nil {
+		return planning.SessionRecord{}, fmt.Errorf("encode violation codes: %w", err)
+	}
+
+	var record planning.SessionRecord
+	var current *planning.SessionRecord
+	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		queries := planningsql.New(tx)
+		revisions, err := queries.EditPlanningSession(ctx, params)
+		if errors.Is(err, pgx.ErrNoRows) {
+			found, findErr := s.find(ctx, queries, edit.CreatorID, edit.SessionID)
+			if findErr != nil {
+				return findErr
+			}
+			if found.State != planning.StateOpen {
+				return &planning.SessionClosedError{State: found.State, ScheduleID: found.ScheduleID}
+			}
+			current = &found
+			return planning.ErrRevisionStale
+		}
+		if err != nil {
+			return err
+		}
+		event := planningsql.AppendPlanningEventParams{
+			SessionID: id, Kind: edit.Event, OccurredAt: params.At,
+			InputRevision: revisions.InputRevision, DraftRevision: revisions.DraftRevision, Detail: []byte(`{}`),
+		}
+		if err := queries.AppendPlanningEvent(ctx, event); err != nil {
+			return err
+		}
+		if len(edit.ViolationCodes) > 0 {
+			if err := queries.AppendViolationsObserved(ctx, planningsql.AppendViolationsObservedParams{
+				SessionID: id, OccurredAt: params.At, InputRevision: revisions.InputRevision, DraftRevision: revisions.DraftRevision, Detail: violations,
+			}); err != nil {
+				return err
+			}
+		}
+		record, err = s.find(ctx, queries, edit.CreatorID, edit.SessionID)
+		return err
+	})
+	var closed *planning.SessionClosedError
+	switch {
+	case errors.Is(err, planning.ErrRevisionStale):
+		return *current, planning.ErrRevisionStale
+	case errors.Is(err, planning.ErrSessionNotFound), errors.As(err, &closed):
+		return planning.SessionRecord{}, err
+	case err != nil:
+		return planning.SessionRecord{}, fmt.Errorf("edit planning session: %w", err)
+	}
+	return record, nil
+}
