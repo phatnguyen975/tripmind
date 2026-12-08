@@ -435,6 +435,19 @@ func (r replayedForecasts) Forecast(_ context.Context, latitude, longitude float
 // forecast it already has, and stores the result. The response is built from
 // the rows the transaction stored.
 func (s Saves) Save(ctx context.Context, actor Actor, request SaveRequest) (SaveOutcome, error) {
+	outcome, err := s.save(ctx, actor, request)
+	if errors.Is(err, ErrGroupNotFound) {
+		// The creator of a group session no longer belongs to the group, whether
+		// they left before the evaluation or before the transaction locked the
+		// group. The session is no longer theirs to reach, so it is not found,
+		// the answer anyone else gets. Nothing was saved and no key was bound.
+		return SaveOutcome{}, ErrSessionNotFound
+	}
+	return outcome, err
+}
+
+// save is Save before the mapping of a group the creator left.
+func (s Saves) save(ctx context.Context, actor Actor, request SaveRequest) (SaveOutcome, error) {
 	if !Eligible(actor) {
 		return SaveOutcome{}, ErrAccessDenied
 	}

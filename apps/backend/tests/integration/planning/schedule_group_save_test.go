@@ -273,8 +273,9 @@ func TestSaveAGroupScheduleRefusesAParticipantSuspendedAfterTheEvaluation(t *tes
 }
 
 // FEAT-004-T05.3-AC-06: a Save by a creator who has left the group saves
-// nothing. The creator is Linh, so the fixture hands the organizer role to Minh
-// first: an organizer cannot leave.
+// nothing and answers 404 planning-session-not-found: the group's session is no
+// longer theirs to reach. The creator is Linh, so the fixture hands the
+// organizer role to Minh first: an organizer cannot leave.
 func TestSaveAGroupScheduleOfACreatorWhoLeftTheGroupSavesNothing(t *testing.T) {
 	s := newGroupSaveServer(t)
 	session := s.groupDraft(t, linhID, []string{linhID, minhID}, "p015", "")
@@ -284,8 +285,9 @@ func TestSaveAGroupScheduleOfACreatorWhoLeftTheGroupSavesNothing(t *testing.T) {
 
 	response := s.save(t, linhID, groupSaveKey, review.body())
 
-	if response.Code < 400 {
-		t.Fatalf("save after leaving the group = %d %s, want a refusal", response.Code, response.Body.String())
+	s.documentedAs(t, schedulesItem, "post", "404", response)
+	if got := problemType(t, response); got != "planning-session-not-found" {
+		t.Errorf("save after leaving the group: %s, want planning-session-not-found", got)
 	}
 	s.assertNothingSaved(t, review)
 }

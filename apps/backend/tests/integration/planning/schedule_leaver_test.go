@@ -92,3 +92,25 @@ func TestSaveResponseForACreatorWhoLeftTheGroupBeforeItIsBuilt(t *testing.T) {
 	s.documentedAs(t, schedulesItem, "post", "200", replay)
 	assertScheduleForALeaver(t, "the response", response, replay)
 }
+
+// A creator who leaves after the Save validated, before its transaction locks
+// the group, gets the same 404 and nothing is saved.
+func TestSaveByACreatorWhoLeftTheGroupAfterValidationIsNotFound(t *testing.T) {
+	probe := &saveProbe{}
+	s := newGroupSaveServerWith(t, probe.hook)
+	session := s.groupDraft(t, linhID, []string{linhID, minhID}, "p015", "")
+	review := s.reviewAs(t, linhID, session)
+	probe.pause(postgres.SavePointAfterValidation)
+	saved := asyncSave(func() *httptest.ResponseRecorder { return s.save(t, linhID, groupSaveKey, review.body()) })
+	probe.waitFor(t, postgres.SavePointAfterValidation, 1)
+
+	s.creatorLeavesTheGroup()
+	probe.resume()
+
+	response := awaitSave(t, saved)
+	s.documentedAs(t, schedulesItem, "post", "404", response)
+	if got := problemType(t, response); got != "planning-session-not-found" {
+		t.Errorf("answer = %s, want planning-session-not-found", got)
+	}
+	s.assertNothingSaved(t, review)
+}
