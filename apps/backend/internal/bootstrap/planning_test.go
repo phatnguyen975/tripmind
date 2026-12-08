@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
 // FEAT-004-T04.5-AC-06: the planning routes are registered with the account
@@ -53,5 +54,21 @@ func TestForecastConfigCallsOpenMeteoWithABoundedRequest(t *testing.T) {
 	}
 	if config.HTTP != nil && config.HTTP.Timeout <= 0 {
 		t.Fatalf("HTTP client has no timeout")
+	}
+}
+
+// FEAT-004-T04.6-AC-01: a group start needs the group reader, and every group
+// source is bound to the group operations, so group data has no other path.
+func TestPlanningServicesBindTheGroupOperations(t *testing.T) {
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	start, ok := services.Start.(planning.SessionStart)
+	if !ok {
+		t.Fatalf("start = %#v, want a planning.SessionStart", services.Start)
+	}
+	if start.Choices == nil || start.Store == nil || start.Evaluator.Groups == nil || start.Evaluator.Forecasts == nil || start.Evaluator.Now == nil {
+		t.Fatalf("start = %+v, want the group reader, store, group inputs, forecasts and clock wired", start)
+	}
+	if _, ok := start.Choices.(planningGroupChoices); !ok {
+		t.Fatalf("choices = %#v, want groups.GroupTripParticipants behind the port", start.Choices)
 	}
 }

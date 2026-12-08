@@ -195,6 +195,13 @@ func writeStartError(c *gin.Context, err error) bool {
 			issues[i] = httpapi.RequestFieldIssue{Pointer: issue.Pointer, Code: issue.Code, Message: messageFor(issue.Pointer)}
 		}
 		httpapi.WriteInvalidInput(c, issues)
+	case errors.Is(err, planning.ErrGroupNotFound):
+		// One fixed response for a missing group and a group the requester
+		// does not belong to, the same as the group routes give.
+		httpapi.WriteProblemKind(c, http.StatusNotFound, "group-not-found", "Group not found", "This group does not exist or you are not a member.")
+	case errors.Is(err, planning.ErrGroupBudgetRequired):
+		httpapi.WriteProblemKind(c, http.StatusConflict, "group-budget-required", "The group needs a budget first",
+			"Ask the group organizer to set a group budget before planning.")
 	case errors.Is(err, planning.ErrOpenSessionLimit):
 		httpapi.WriteProblemKind(c, http.StatusConflict, "open-session-limit", "Too many open plans",
 			fmt.Sprintf("You have %d open plans. Save or cancel one to start another.", planning.OpenSessionLimit))

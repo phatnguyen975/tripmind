@@ -17,7 +17,7 @@ type sessionResponse struct {
 	UpdatedAt          time.Time           `json:"updatedAt"`
 	InputRevision      int64               `json:"inputRevision"`
 	Inputs             inputsResponse      `json:"inputs"`
-	ParticipantChoices *struct{}           `json:"participantChoices"`
+	ParticipantChoices *choicesResponse    `json:"participantChoices"`
 	Draft              draftResponse       `json:"draft"`
 	EvaluationStatus   string              `json:"evaluationStatus"`
 	Evaluation         *evaluationResponse `json:"evaluation"`
@@ -25,11 +25,35 @@ type sessionResponse struct {
 
 type inputsResponse struct {
 	Scope               string                `json:"scope"`
-	Group               *struct{}             `json:"group"`
+	Group               *groupRefResponse     `json:"group"`
 	Days                []dayResponse         `json:"days"`
 	StartingPlace       placeRefResponse      `json:"startingPlace"`
 	IndividualBudgetVnd *int64                `json:"individualBudgetVnd"`
 	Participants        []participantResponse `json:"participants"`
+}
+
+type groupRefResponse struct {
+	GroupID string `json:"groupId"`
+	Name    string `json:"name"`
+}
+
+// choicesResponse is the contract's participant-choices schema. Its members
+// have no field for a cap, an email address or a reason, so none can reach the
+// wire.
+type choicesResponse struct {
+	EligibleMembers    []eligibleMemberResponse    `json:"eligibleMembers"`
+	UnavailableMembers []unavailableMemberResponse `json:"unavailableMembers"`
+}
+
+type eligibleMemberResponse struct {
+	MemberID    string `json:"memberId"`
+	DisplayName string `json:"displayName"`
+	IsOrganizer bool   `json:"isOrganizer"`
+}
+
+type unavailableMemberResponse struct {
+	MemberID    string `json:"memberId"`
+	DisplayName string `json:"displayName"`
 }
 
 type dayResponse struct {
@@ -83,6 +107,22 @@ func sessionBody(started planning.StartedSession) sessionResponse {
 		},
 		Draft:            draftResponse{DraftRevision: started.DraftRevision, Itinerary: []struct{}{}},
 		EvaluationStatus: "unavailable",
+	}
+	if started.Group != nil {
+		response.Inputs.Group = &groupRefResponse{GroupID: started.Group.ID, Name: started.Group.Name}
+	}
+	if started.Choices != nil {
+		choices := &choicesResponse{
+			EligibleMembers:    make([]eligibleMemberResponse, len(started.Choices.Eligible)),
+			UnavailableMembers: make([]unavailableMemberResponse, len(started.Choices.Unavailable)),
+		}
+		for i, member := range started.Choices.Eligible {
+			choices.EligibleMembers[i] = eligibleMemberResponse{MemberID: member.AccountID, DisplayName: member.DisplayName, IsOrganizer: member.IsOrganizer}
+		}
+		for i, member := range started.Choices.Unavailable {
+			choices.UnavailableMembers[i] = unavailableMemberResponse{MemberID: member.AccountID, DisplayName: member.DisplayName}
+		}
+		response.ParticipantChoices = choices
 	}
 	if started.Evaluation != nil {
 		response.EvaluationStatus = "available"

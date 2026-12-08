@@ -43,6 +43,12 @@ func (s PlanningSessions) StartSession(ctx context.Context, session planning.New
 		return planning.StoredSession{}, fmt.Errorf("encode session draft: %w", err)
 	}
 	at := pgtype.Timestamptz{Time: session.At, Valid: true}
+	var group pgtype.UUID
+	if session.GroupID != nil {
+		if group, err = parseUUID(*session.GroupID); err != nil {
+			return planning.StoredSession{}, fmt.Errorf("group of the new session: %w", err)
+		}
+	}
 
 	var stored planning.StoredSession
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
@@ -65,7 +71,7 @@ func (s PlanningSessions) StartSession(ctx context.Context, session planning.New
 			return planning.ErrOpenSessionLimit
 		}
 		id, err := queries.InsertPlanningSession(ctx, planningsql.InsertPlanningSessionParams{
-			CreatorID: creator, Request: request, Draft: draft, At: at,
+			CreatorID: creator, GroupID: group, Request: request, Draft: draft, At: at,
 		})
 		if err != nil {
 			return err

@@ -131,3 +131,81 @@ func TestPlanningForecastsReturnsTheProviderFailure(t *testing.T) {
 		t.Fatalf("error = %v, want weather.ErrUnavailable", err)
 	}
 }
+
+// viewStore is a controlled group store for the trip participants operation.
+type viewStore struct {
+	group    groups.Group
+	err      error
+	requests []string
+}
+
+func (s *viewStore) GroupForMember(_ context.Context, groupID, accountID string) (groups.Group, error) {
+	s.requests = append(s.requests, groupID+"/"+accountID)
+	return s.group, s.err
+}
+
+// FEAT-004-T04.6-AC-01: the choices carry the group's name, the eligible
+// members in the order the group gives them, and the others apart.
+func TestPlanningGroupChoicesMapsTheTripParticipantsOfTheGroup(t *testing.T) {
+	store := &viewStore{group: groups.Group{
+		ID: groupID, Name: "Saigon Weekend",
+		Members: []groups.Member{
+			{ID: "linh", DisplayName: "Linh", IsOrganizer: true, AvailableForTrips: true},
+			{ID: "an", DisplayName: "An"},
+			{ID: "minh", DisplayName: "Minh", AvailableForTrips: true},
+		},
+	}}
+	port := PlanningGroupChoices(groups.GroupTripParticipants{Store: store})
+
+	got, err := port.Read(context.Background(), planning.Actor{AccountID: "minh", Role: "member", Status: "active"}, "7B0D6A5E-3F4A-4A31-9D3A-0C3B6D2F9E11")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := planning.GroupChoices{
+		GroupID: groupID, Name: "Saigon Weekend",
+		Eligible:    []planning.GroupChoice{{AccountID: "linh", DisplayName: "Linh", IsOrganizer: true}, {AccountID: "minh", DisplayName: "Minh"}},
+		Unavailable: []planning.GroupChoice{{AccountID: "an", DisplayName: "An"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("choices = %+v, want %+v", got, want)
+	}
+	if !reflect.DeepEqual(store.requests, []string{groupID + "/minh"}) {
+		t.Errorf("store reads = %v, want one for Minh with the canonical group ID", store.requests)
+	}
+}
+
+// FEAT-004-T04.6-AC-02: a group the actor cannot see is the planning error
+// and still the group error, and an actor groups refuses is refused unread.
+func TestPlanningGroupPortsMapGroupErrorsToPlanningErrors(t *testing.T) {
+	member := planning.Actor{AccountID: "minh", Role: "member", Status: "active"}
+	ctx := context.Background()
+
+	view := &viewStore{err: groups.ErrGroupNotFound}
+	_, err := PlanningGroupChoices(groups.GroupTripParticipants{Store: view}).Read(ctx, member, groupID)
+	if !errors.Is(err, planning.ErrGroupNotFound) || !errors.Is(err, groups.ErrGroupNotFound) {
+		t.Errorf("choices of an unknown group: %v, want both ErrGroupNotFound errors", err)
+	}
+	_, err = PlanningGroupChoices(groups.GroupTripParticipants{Store: &viewStore{}}).Read(ctx, member, "not-a-group")
+	if !errors.Is(err, planning.ErrGroupNotFound) {
+		t.Errorf("choices of a malformed ID: %v, want planning.ErrGroupNotFound", err)
+	}
+
+	suspended := planning.Actor{AccountID: "minh", Role: "member", Status: "suspended"}
+	view = &viewStore{}
+	_, err = PlanningGroupChoices(groups.GroupTripParticipants{Store: view}).Read(ctx, suspended, groupID)
+	if !errors.Is(err, planning.ErrAccessDenied) || !errors.Is(err, groups.ErrAccessDenied) || len(view.requests) != 0 {
+		t.Errorf("choices for a suspended actor: %v after %d reads, want both ErrAccessDenied errors and no read", err, len(view.requests))
+	}
+
+	store := &groupPlanningStore{err: groups.ErrGroupNotFound}
+	_, err = PlanningGroups(groups.GroupPlanning{Store: store}).Read(ctx, member, groupID)
+	if !errors.Is(err, planning.ErrGroupNotFound) || !errors.Is(err, groups.ErrGroupNotFound) {
+		t.Errorf("planning inputs of an unknown group: %v, want both ErrGroupNotFound errors", err)
+	}
+
+	failure := errors.New("connection refused")
+	_, err = PlanningGroups(groups.GroupPlanning{Store: &groupPlanningStore{err: failure}}).Read(ctx, member, groupID)
+	if !errors.Is(err, failure) || errors.Is(err, planning.ErrGroupNotFound) || errors.Is(err, planning.ErrAccessDenied) {
+		t.Errorf("planning inputs after a storage failure: %v, want the failure alone", err)
+	}
+}

@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -22,7 +23,7 @@ type planningGroups struct{ source groups.GroupPlanning }
 func (p planningGroups) Read(ctx context.Context, actor planning.Actor, groupID string) (planning.GroupInputs, error) {
 	inputs, err := p.source.Read(ctx, groups.Actor{AccountID: actor.AccountID, Role: actor.Role, Status: actor.Status}, groupID)
 	if err != nil {
-		return planning.GroupInputs{}, err
+		return planning.GroupInputs{}, planningGroupError(err)
 	}
 	out := planning.GroupInputs{GroupBudgetVnd: inputs.GroupBudgetVnd, Members: make([]planning.GroupMember, len(inputs.Members))}
 	for i, member := range inputs.Members {
@@ -61,3 +62,52 @@ func (p planningForecasts) Forecast(ctx context.Context, latitude, longitude flo
 		RetrievedAt: forecast.RetrievedAt, RainPercent: hours,
 	}, nil
 }
+
+// PlanningGroupChoices binds groups.GroupTripParticipants to the group reader
+// of a planning session start. Membership, eligibility and the group's name
+// come only from there.
+func PlanningGroupChoices(source groups.GroupTripParticipants) planning.GroupChoicesSource {
+	return planningGroupChoices{source: source}
+}
+
+type planningGroupChoices struct{ source groups.GroupTripParticipants }
+
+func (p planningGroupChoices) Read(ctx context.Context, actor planning.Actor, groupID string) (planning.GroupChoices, error) {
+	participants, err := p.source.Read(ctx, groups.Actor{AccountID: actor.AccountID, Role: actor.Role, Status: actor.Status}, groupID)
+	if err != nil {
+		return planning.GroupChoices{}, planningGroupError(err)
+	}
+	// The read succeeded, so the identifier is well formed.
+	canonical, _ := groups.CanonicalGroupID(groupID)
+	choices := planning.GroupChoices{GroupID: canonical, Name: participants.Name}
+	for _, member := range participants.Eligible {
+		choices.Eligible = append(choices.Eligible, planning.GroupChoice{AccountID: member.ID, DisplayName: member.DisplayName, IsOrganizer: member.IsOrganizer})
+	}
+	for _, member := range participants.Unavailable {
+		choices.Unavailable = append(choices.Unavailable, planning.GroupChoice{AccountID: member.ID, DisplayName: member.DisplayName})
+	}
+	return choices, nil
+}
+
+// planningGroupError tells planning what a group refusal means without hiding
+// the group error: the result matches both with errors.Is. Any other error
+// passes through.
+func planningGroupError(err error) error {
+	switch {
+	case errors.Is(err, groups.ErrGroupNotFound):
+		return groupRefusal{error: err, meaning: planning.ErrGroupNotFound}
+	case errors.Is(err, groups.ErrAccessDenied):
+		return groupRefusal{error: err, meaning: planning.ErrAccessDenied}
+	}
+	return err
+}
+
+// groupRefusal is a group error that also is the planning error of the same
+// meaning.
+type groupRefusal struct {
+	error
+	meaning error
+}
+
+func (e groupRefusal) Unwrap() error        { return e.error }
+func (e groupRefusal) Is(target error) bool { return target == e.meaning }

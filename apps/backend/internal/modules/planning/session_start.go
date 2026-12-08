@@ -29,6 +29,12 @@ var (
 	// ErrOpenSessionLimit reports a creator who already has the most open
 	// sessions.
 	ErrOpenSessionLimit = errors.New("the creator has the most open sessions")
+	// ErrGroupNotFound reports a group the actor cannot see: it does not
+	// exist or the actor is not a member. The two are one error so no caller
+	// can tell them apart.
+	ErrGroupNotFound = errors.New("group not found")
+	// ErrGroupBudgetRequired reports a group that has no group budget.
+	ErrGroupBudgetRequired = errors.New("the group has no budget")
 )
 
 // Field issue codes of an invalid start.
@@ -104,11 +110,41 @@ type DraftDate struct {
 	Date string `json:"date"`
 }
 
+// GroupChoice is one member a group trip can or cannot select.
+type GroupChoice struct {
+	AccountID   string
+	DisplayName string
+	IsOrganizer bool
+}
+
+// GroupChoices are the group a trip is for and the members it can select from,
+// read for one of the group's members.
+type GroupChoices struct {
+	// GroupID is the canonical (lower-case) group identifier.
+	GroupID string
+	Name    string
+	// Eligible are the currently active members, the organizer first and the
+	// rest in join order. A new session selects all of them.
+	Eligible []GroupChoice
+	// Unavailable are the other members, in join order.
+	Unavailable []GroupChoice
+}
+
+// GroupChoicesSource reads a group's name, membership and eligibility for one
+// of its members. It is bound to groups.GroupTripParticipants and returns
+// ErrGroupNotFound for a group the actor does not belong to, a missing group
+// and a malformed identifier alike.
+type GroupChoicesSource interface {
+	Read(ctx context.Context, actor Actor, groupID string) (GroupChoices, error)
+}
+
 // NewSession is a session to store, with its start event.
 type NewSession struct {
 	CreatorID string
-	Request   RequestDocument
-	Draft     DraftDocument
+	// GroupID is the group of a group session, or nil.
+	GroupID *string
+	Request RequestDocument
+	Draft   DraftDocument
 	// At is the creation and update time, and the time of the start event.
 	At time.Time
 	// OpenLimit is the most open sessions the creator can have.
@@ -149,20 +185,31 @@ type SessionParticipant struct {
 	IsCreator   bool
 }
 
+// StartedGroup is the group of a started session.
+type StartedGroup struct {
+	ID   string
+	Name string
+}
+
 // StartedSession is a session as it is returned after the start.
 type StartedSession struct {
-	ID                  string
-	Mode                string
-	State               string
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-	InputRevision       int64
-	DraftRevision       int64
-	Scope               TripMode
+	ID            string
+	Mode          string
+	State         string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	InputRevision int64
+	DraftRevision int64
+	Scope         TripMode
+	// Group is the group of a group session, or nil.
+	Group               *StartedGroup
 	Days                []TripDay
 	StartingPlace       StartingPlace
 	IndividualBudgetVnd *int64
 	Participants        []SessionParticipant
+	// Choices are the members a group session can select from, or nil for an
+	// individual session.
+	Choices *GroupChoices
 	// Evaluation is nil when no checked release is active.
 	Evaluation *EvaluationResult
 }
@@ -171,6 +218,8 @@ type StartedSession struct {
 type SessionStart struct {
 	Evaluator Evaluator
 	Store     SessionStartStore
+	// Choices reads the members of the group of a group session.
+	Choices GroupChoicesSource
 }
 
 // Eligible reports whether the actor may plan trips: an active member account.
@@ -181,18 +230,36 @@ func Eligible(actor Actor) bool {
 // placeIDPattern is the form of a stable place identifier.
 var placeIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
+// groupIDPattern is the hyphenated 8-4-4-4-12 form of a group identifier.
+var groupIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
 // Start starts a session for the actor. It checks, in order, that the actor is
-// an active member, that a checked release is active, the field values, and
-// the open-session limit. The session and its start event are stored in one
+// an active member, the actor's membership of the group of a group session, that
+// a checked release is active, the field values, that the group has a budget,
+// and the open-session limit. The session and its start event are stored in one
 // transaction and the session is returned with its first evaluation. A release
 // that ends between the two leaves the session started with no evaluation.
 func (s SessionStart) Start(ctx context.Context, actor Actor, request StartRequest) (StartedSession, error) {
 	if !Eligible(actor) {
 		return StartedSession{}, ErrAccessDenied
 	}
-	if s.Store == nil || s.Evaluator.Now == nil {
+	if s.Store == nil || s.Evaluator.Now == nil || s.Evaluator.Groups == nil {
 		return StartedSession{}, errors.New("planning session sources are not configured")
 	}
+	// The group is looked up before anything else, so a group the actor cannot
+	// see is answered the same whatever else is wrong with the request.
+	var choices *GroupChoices
+	if request.Scope == string(GroupTrip) && request.GroupID != nil && groupIDPattern.MatchString(*request.GroupID) {
+		if s.Choices == nil {
+			return StartedSession{}, errors.New("planning group source is not configured")
+		}
+		read, err := s.Choices.Read(ctx, actor, *request.GroupID)
+		if err != nil {
+			return StartedSession{}, err
+		}
+		choices = &read
+	}
+
 	now := s.Evaluator.Now()
 	read, err := s.Evaluator.Evidence.Resolve(ctx, EvidenceRequest{StartPlaceID: request.StartPlaceID})
 	if err != nil {
@@ -201,45 +268,68 @@ func (s SessionStart) Start(ctx context.Context, actor Actor, request StartReque
 	if issues := startIssues(request, localInstant(now).Date, read); len(issues) > 0 {
 		return StartedSession{}, &InvalidInputError{Issues: issues}
 	}
-
-	days := tripDays(request.Days)
-	stored, err := s.Store.StartSession(ctx, NewSession{
-		CreatorID: actor.AccountID,
-		Request: RequestDocument{
-			V: 1, Days: dayDocuments(days), StartingPlaceID: string(request.StartPlaceID),
-			IndividualBudgetVnd: request.IndividualBudgetVnd, ParticipantIDs: []string{actor.AccountID},
-		},
-		Draft:     DraftDocument{V: 1, Itinerary: []DraftDate{}},
-		At:        now,
-		OpenLimit: OpenSessionLimit,
-	})
-	if err != nil {
-		return StartedSession{}, err
+	if choices != nil {
+		inputs, err := s.Evaluator.Groups.Read(ctx, actor, choices.GroupID)
+		if err != nil {
+			return StartedSession{}, err
+		}
+		if inputs.GroupBudgetVnd == nil {
+			return StartedSession{}, ErrGroupBudgetRequired
+		}
 	}
 
-	creator := ParticipantID(actor.AccountID)
+	days := tripDays(request.Days)
 	started := StartedSession{
-		ID: stored.ID, Mode: ManualMode, State: "open", CreatedAt: now, UpdatedAt: now,
-		InputRevision: 1, DraftRevision: 1, Scope: IndividualTrip, Days: days,
+		Mode: ManualMode, State: "open", CreatedAt: now, UpdatedAt: now, InputRevision: 1, DraftRevision: 1,
+		Scope: IndividualTrip, Days: days,
 		StartingPlace: StartingPlace{
 			ID: request.StartPlaceID, NameVI: read.PlaceNames[request.StartPlaceID].VI, NameEN: read.PlaceNames[request.StartPlaceID].EN,
 			Outdoor: read.Facts.Places[request.StartPlaceID].Outdoor, Available: true,
 		},
-		IndividualBudgetVnd: request.IndividualBudgetVnd,
-		Participants:        []SessionParticipant{{ID: creator, DisplayName: stored.CreatorDisplayName, IsCreator: true}},
 	}
-	budget := Vnd(*request.IndividualBudgetVnd)
-	evaluation, err := s.Evaluator.Evaluate(ctx, EvaluationRequest{
-		Mode: IndividualTrip, Days: days, StartPlaceID: request.StartPlaceID, Participants: []ParticipantID{creator},
-		IndividualBudgetVnd: &budget, CreatorDisplayName: stored.CreatorDisplayName, Language: request.Language,
-	})
+	session := NewSession{
+		CreatorID: actor.AccountID,
+		Request:   RequestDocument{V: 1, Days: dayDocuments(days), StartingPlaceID: string(request.StartPlaceID)},
+		Draft:     DraftDocument{V: 1, Itinerary: []DraftDate{}},
+		At:        now, OpenLimit: OpenSessionLimit,
+	}
+	evaluation := EvaluationRequest{Mode: IndividualTrip, Days: days, StartPlaceID: request.StartPlaceID, Language: request.Language}
+	creator := ParticipantID(actor.AccountID)
+	if choices != nil {
+		started.Scope, started.Group, started.Choices = GroupTrip, &StartedGroup{ID: choices.GroupID, Name: choices.Name}, choices
+		session.GroupID = &choices.GroupID
+		evaluation.Mode, evaluation.GroupID, evaluation.Actor = GroupTrip, choices.GroupID, actor
+		for _, member := range choices.Eligible {
+			started.Participants = append(started.Participants, SessionParticipant{
+				ID: ParticipantID(member.AccountID), DisplayName: member.DisplayName, IsCreator: member.AccountID == actor.AccountID,
+			})
+			session.Request.ParticipantIDs = append(session.Request.ParticipantIDs, member.AccountID)
+			evaluation.Participants = append(evaluation.Participants, ParticipantID(member.AccountID))
+		}
+	} else {
+		budget := Vnd(*request.IndividualBudgetVnd)
+		started.IndividualBudgetVnd, session.Request.IndividualBudgetVnd = request.IndividualBudgetVnd, request.IndividualBudgetVnd
+		session.Request.ParticipantIDs = []string{actor.AccountID}
+		evaluation.Participants, evaluation.IndividualBudgetVnd = []ParticipantID{creator}, &budget
+	}
+
+	stored, err := s.Store.StartSession(ctx, session)
+	if err != nil {
+		return StartedSession{}, err
+	}
+	started.ID = stored.ID
+	if choices == nil {
+		started.Participants = []SessionParticipant{{ID: creator, DisplayName: stored.CreatorDisplayName, IsCreator: true}}
+		evaluation.CreatorDisplayName = stored.CreatorDisplayName
+	}
+	result, err := s.Evaluator.Evaluate(ctx, evaluation)
 	switch {
 	case errors.Is(err, ErrReleaseUnavailable):
 		return started, nil
 	case err != nil:
 		return StartedSession{}, fmt.Errorf("evaluate the new session: %w", err)
 	}
-	started.Evaluation = &evaluation
+	started.Evaluation = &result
 	return started, nil
 }
 
@@ -269,6 +359,16 @@ func startIssues(request StartRequest, today LocalDate, read EvidenceResult) []F
 	case string(IndividualTrip):
 		if request.GroupID != nil {
 			issues.add("/groupId", IssueInvalid)
+		}
+	case string(GroupTrip):
+		switch {
+		case request.GroupID == nil:
+			issues.add("/groupId", IssueRequired)
+		case !groupIDPattern.MatchString(*request.GroupID):
+			issues.add("/groupId", IssueInvalid)
+		}
+		if request.IndividualBudgetVnd != nil {
+			issues.add("/individualBudgetVnd", IssueInvalid)
 		}
 	default:
 		issues.add("/scope", IssueInvalid)

@@ -27,6 +27,9 @@ func TestTripParticipantsSplitsMembersByEligibilityKeepingOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if got.Name != "Da Lat Trip" {
+		t.Fatalf("Name = %q, want the group's name from the same read", got.Name)
+	}
 	if len(got.Eligible) != 3 || got.Eligible[0].ID != "linh" || got.Eligible[1].ID != "minh" || got.Eligible[2].ID != "bao" {
 		t.Fatalf("Eligible = %+v, want Linh, Minh and Bao in stored order", got.Eligible)
 	}

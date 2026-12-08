@@ -368,17 +368,232 @@ func TestStartKeepsTheSessionWhenTheReleaseEndsBeforeItsEvaluation(t *testing.T)
 	}
 }
 
-// FEAT-004-T04.5-AC-03: only the scope the individual start supports is
-// accepted for now, and a group scope is reported as a field issue.
-func TestStartDoesNotYetStartGroupSessions(t *testing.T) {
+// choicesSource is a controlled group reader that records each read.
+type choicesSource struct {
+	choices planning.GroupChoices
+	err     error
+	reads   []readOf
+}
+
+func (c *choicesSource) Read(_ context.Context, actor planning.Actor, groupID string) (planning.GroupChoices, error) {
+	c.reads = append(c.reads, readOf{actor, groupID})
+	return c.choices, c.err
+}
+
+const saigonWeekend = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51"
+
+// saigonChoices is "Saigon Weekend": Linh organizes it and Minh and An are
+// active members, in join order.
+func saigonChoices() planning.GroupChoices {
+	return planning.GroupChoices{
+		GroupID: saigonWeekend, Name: "Saigon Weekend",
+		Eligible: []planning.GroupChoice{
+			{AccountID: linh, DisplayName: "Linh", IsOrganizer: true},
+			{AccountID: minh, DisplayName: "Minh"},
+			{AccountID: "acct-an", DisplayName: "An"},
+		},
+	}
+}
+
+func newGroupStart(r *rig, store *sessionStore, choices *choicesSource) planning.SessionStart {
+	return planning.SessionStart{Evaluator: r.evaluator(startNow), Store: store, Choices: choices}
+}
+
+// groupStart is Minh's start for "Saigon Weekend": no budget is sent, because
+// the group's own applies.
+func groupStart() planning.StartRequest {
 	request := individualStart()
 	request.Scope = "group"
+	request.GroupID = ptr(saigonWeekend)
 	request.IndividualBudgetVnd = nil
-	request.GroupID = ptr("0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51")
+	return request
+}
+
+// FEAT-004-T04.6-AC-01: any eligible member starts a group session that
+// selects every eligible member, the organizer first, under the group budget.
+func TestStartStoresAGroupSessionWithEveryEligibleMember(t *testing.T) {
+	r := newRig()
 	store := newSessionStore()
-	_, err := newStart(newRig(), store, startNow).Start(context.Background(), linhActor, request)
+	store.stored = planning.StoredSession{ID: sessionID, CreatorDisplayName: "Minh"}
+	choices := &choicesSource{choices: saigonChoices()}
+	request := groupStart()
+	request.GroupID = ptr(strings.ToUpper(saigonWeekend)) // as sent, in capitals
+
+	started, err := newGroupStart(r, store, choices).Start(context.Background(), minhActor, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(store.started) != 1 {
+		t.Fatalf("sessions stored = %d, want 1", len(store.started))
+	}
+	stored := store.started[0]
+	if stored.CreatorID != minh || stored.GroupID == nil || *stored.GroupID != saigonWeekend {
+		t.Fatalf("stored creator %q, group %v; want Minh and the canonical group ID", stored.CreatorID, stored.GroupID)
+	}
+	if want := []string{linh, minh, "acct-an"}; !reflect.DeepEqual(stored.Request.ParticipantIDs, want) || stored.Request.IndividualBudgetVnd != nil {
+		t.Fatalf("stored participants %v, budget %v; want %v and no budget", stored.Request.ParticipantIDs, stored.Request.IndividualBudgetVnd, want)
+	}
+	if started.Scope != planning.GroupTrip || started.Group == nil || *started.Group != (planning.StartedGroup{ID: saigonWeekend, Name: "Saigon Weekend"}) {
+		t.Fatalf("scope %q, group %+v; want the group of Saigon Weekend", started.Scope, started.Group)
+	}
+	if started.IndividualBudgetVnd != nil {
+		t.Fatalf("individual budget = %v, want none", *started.IndividualBudgetVnd)
+	}
+	want := []planning.SessionParticipant{
+		{ID: linh, DisplayName: "Linh"}, {ID: minh, DisplayName: "Minh", IsCreator: true}, {ID: "acct-an", DisplayName: "An"},
+	}
+	if !reflect.DeepEqual(started.Participants, want) {
+		t.Fatalf("participants = %+v, want %+v", started.Participants, want)
+	}
+	if started.Choices == nil || len(started.Choices.Eligible) != 3 || len(started.Choices.Unavailable) != 0 {
+		t.Fatalf("choices = %+v, want three eligible members and none unavailable", started.Choices)
+	}
+	if started.Evaluation == nil || started.Evaluation.Budget == nil || *started.Evaluation.Budget != (planning.Budget{Kind: planning.GroupBudget, AmountVnd: 3_000_000}) {
+		t.Fatalf("evaluation = %+v, want the group budget of 3000000", started.Evaluation)
+	}
+	if len(choices.reads) != 1 || choices.reads[0].actor != minhActor || choices.reads[0].groupID != strings.ToUpper(saigonWeekend) {
+		t.Fatalf("group reads = %+v, want one for Minh", choices.reads)
+	}
+}
+
+// FEAT-004-T04.6-AC-04: a member whose account is not active is listed apart
+// and not selected.
+func TestStartGroupSessionLeavesOutUnavailableMembers(t *testing.T) {
+	r := newRig()
+	store := newSessionStore()
+	choices := &choicesSource{choices: saigonChoices()}
+	choices.choices.Eligible = choices.choices.Eligible[:2]
+	choices.choices.Unavailable = []planning.GroupChoice{{AccountID: "acct-an", DisplayName: "An"}}
+
+	started, err := newGroupStart(r, store, choices).Start(context.Background(), linhActor, groupStart())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{linh, minh}; !reflect.DeepEqual(store.started[0].Request.ParticipantIDs, want) {
+		t.Fatalf("stored participants = %v, want %v", store.started[0].Request.ParticipantIDs, want)
+	}
+	if len(started.Participants) != 2 || len(started.Choices.Unavailable) != 1 || started.Choices.Unavailable[0].DisplayName != "An" {
+		t.Fatalf("participants %+v, unavailable %+v; want Linh and Minh, and An apart", started.Participants, started.Choices.Unavailable)
+	}
+}
+
+// FEAT-004-T04.6-AC-02: the group is looked up right after the access check,
+// before the release, and a group the actor cannot see is one error.
+func TestStartGroupSessionReportsAnUnknownGroupBeforeTheRelease(t *testing.T) {
+	for name, release := range map[string]error{"release active": nil, "no release": places.ErrUnavailable} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig()
+			r.releases.err = release
+			store := newSessionStore()
+			choices := &choicesSource{err: planning.ErrGroupNotFound}
+			request := groupStart()
+			request.IndividualBudgetVnd = ptr(int64(999)) // an invalid field is not reported first
+			_, err := newGroupStart(r, store, choices).Start(context.Background(), minhActor, request)
+			if !errors.Is(err, planning.ErrGroupNotFound) {
+				t.Fatalf("err = %v, want ErrGroupNotFound", err)
+			}
+			if len(r.releases.requests) != 0 || len(store.started) != 0 {
+				t.Fatalf("release reads %d, sessions stored %d; want none", len(r.releases.requests), len(store.started))
+			}
+		})
+	}
+}
+
+// FEAT-004-T04.6-AC-02: a group ID that is missing or malformed is a field
+// issue that reads no group, and an account that is not an active member reads
+// none either.
+func TestStartGroupSessionReadsNoGroupForAMissingOrMalformedID(t *testing.T) {
+	for name, groupID := range map[string]*string{
+		"missing": nil, "malformed": ptr("not-a-group"), "unhyphenated": ptr("0b9c3c1e6f2a4d5e9a872f1c7d3e4b51"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig()
+			store := newSessionStore()
+			choices := &choicesSource{choices: saigonChoices()}
+			request := groupStart()
+			request.GroupID = groupID
+			_, err := newGroupStart(r, store, choices).Start(context.Background(), minhActor, request)
+			var invalid *planning.InvalidInputError
+			code := "invalid"
+			if groupID == nil {
+				code = "required"
+			}
+			if !errors.As(err, &invalid) || !reflect.DeepEqual(invalid.Issues, []planning.FieldIssue{{Pointer: "/groupId", Code: code}}) {
+				t.Fatalf("err = %v, want only a /groupId %s issue", err, code)
+			}
+			if len(choices.reads) != 0 || len(store.started) != 0 {
+				t.Fatalf("group reads %d, sessions stored %d; want none", len(choices.reads), len(store.started))
+			}
+		})
+	}
+	t.Run("not an active member", func(t *testing.T) {
+		choices := &choicesSource{choices: saigonChoices()}
+		suspended := planning.Actor{AccountID: minh, Role: "member", Status: "suspended"}
+		_, err := newGroupStart(newRig(), newSessionStore(), choices).Start(context.Background(), suspended, groupStart())
+		if !errors.Is(err, planning.ErrAccessDenied) || len(choices.reads) != 0 {
+			t.Fatalf("err = %v, group reads %d; want ErrAccessDenied and no read", err, len(choices.reads))
+		}
+	})
+}
+
+// FEAT-004-T04.6-AC-03: after the release, a group start that sends a budget
+// is a field issue.
+func TestStartGroupSessionRejectsABudgetInTheRequest(t *testing.T) {
+	r := newRig()
+	store := newSessionStore()
+	request := groupStart()
+	request.IndividualBudgetVnd = ptr(int64(1_000_000))
+	_, err := newGroupStart(r, store, &choicesSource{choices: saigonChoices()}).Start(context.Background(), minhActor, request)
 	var invalid *planning.InvalidInputError
-	if !errors.As(err, &invalid) || !strings.Contains(invalid.Issues[0].Pointer, "/scope") || len(store.started) != 0 {
-		t.Fatalf("err = %v, stored %d; want a /scope issue and nothing stored", err, len(store.started))
+	if !errors.As(err, &invalid) || !reflect.DeepEqual(invalid.Issues, []planning.FieldIssue{{Pointer: "/individualBudgetVnd", Code: "invalid"}}) {
+		t.Fatalf("err = %v, want an /individualBudgetVnd issue", err)
+	}
+	if len(store.started) != 0 {
+		t.Fatalf("sessions stored = %d, want 0", len(store.started))
+	}
+	// With no release the start is unavailable first, as for an individual start.
+	r.releases.err = places.ErrUnavailable
+	if _, err := newGroupStart(r, store, &choicesSource{choices: saigonChoices()}).Start(context.Background(), minhActor, request); !errors.Is(err, planning.ErrReleaseUnavailable) {
+		t.Fatalf("err = %v, want ErrReleaseUnavailable", err)
+	}
+}
+
+// FEAT-004-T04.6-AC-03: a group without a budget cannot start, and that is
+// reported before the open-session limit.
+func TestStartGroupSessionNeedsAGroupBudgetBeforeTheLimit(t *testing.T) {
+	r := newRig()
+	r.groups.inputs.GroupBudgetVnd = nil
+	store := newSessionStore()
+	store.err = planning.ErrOpenSessionLimit
+	_, err := newGroupStart(r, store, &choicesSource{choices: saigonChoices()}).Start(context.Background(), minhActor, groupStart())
+	if !errors.Is(err, planning.ErrGroupBudgetRequired) {
+		t.Fatalf("err = %v, want ErrGroupBudgetRequired", err)
+	}
+	if len(store.started) != 0 {
+		t.Fatalf("sessions stored = %d, want 0", len(store.started))
+	}
+}
+
+// FEAT-004-T04.6-AC-03: the group's budget is read from the group source, not
+// the request, and the limit still applies to a group session.
+func TestStartGroupSessionReportsTheOpenSessionLimit(t *testing.T) {
+	store := newSessionStore()
+	store.err = planning.ErrOpenSessionLimit
+	_, err := newGroupStart(newRig(), store, &choicesSource{choices: saigonChoices()}).Start(context.Background(), minhActor, groupStart())
+	if !errors.Is(err, planning.ErrOpenSessionLimit) {
+		t.Fatalf("err = %v, want ErrOpenSessionLimit", err)
+	}
+}
+
+// FEAT-004-T04.6-AC-01: without a group reader a group start cannot run, and
+// an individual start still can.
+func TestStartGroupSessionNeedsAGroupReader(t *testing.T) {
+	start := planning.SessionStart{Evaluator: newRig().evaluator(startNow), Store: newSessionStore()}
+	if _, err := start.Start(context.Background(), minhActor, groupStart()); err == nil || errors.Is(err, planning.ErrGroupNotFound) {
+		t.Fatalf("err = %v, want a configuration error", err)
+	}
+	if _, err := start.Start(context.Background(), linhActor, individualStart()); err != nil {
+		t.Fatalf("individual start: %v", err)
 	}
 }

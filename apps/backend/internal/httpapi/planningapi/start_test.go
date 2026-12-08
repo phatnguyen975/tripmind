@@ -72,11 +72,26 @@ func (s *calendarSource) ActiveHolidayCalendars(context.Context, []int) ([]plann
 	return nil, nil
 }
 
-type groupSource struct{ requests int }
+type groupSource struct {
+	requests int
+	inputs   planning.GroupInputs
+}
 
 func (s *groupSource) Read(context.Context, planning.Actor, string) (planning.GroupInputs, error) {
 	s.requests++
-	return planning.GroupInputs{}, nil
+	return s.inputs, nil
+}
+
+// choicesSource is the group reader of a start, recording its calls.
+type choicesSource struct {
+	requests int
+	choices  planning.GroupChoices
+	err      error
+}
+
+func (s *choicesSource) Read(context.Context, planning.Actor, string) (planning.GroupChoices, error) {
+	s.requests++
+	return s.choices, s.err
 }
 
 type forecastSource struct{ requests int }
@@ -103,6 +118,7 @@ type rig struct {
 	releases  *releaseSource
 	calendars *calendarSource
 	groups    *groupSource
+	choices   *choicesSource
 	forecasts *forecastSource
 	store     *sessionStore
 }
@@ -111,7 +127,8 @@ func newRig(authority accounts.Authority) *rig {
 	gin.SetMode(gin.TestMode)
 	r := &rig{
 		tokens:   accounts.NewAccessTokens(bytes.Repeat([]byte{0x47}, 32)),
-		releases: &releaseSource{}, calendars: &calendarSource{}, groups: &groupSource{}, forecasts: &forecastSource{}, store: &sessionStore{},
+		releases: &releaseSource{}, calendars: &calendarSource{}, groups: &groupSource{}, choices: &choicesSource{},
+		forecasts: &forecastSource{}, store: &sessionStore{},
 	}
 	r.router = httpapi.NewRouter("")
 	RegisterRoutes(r.router, Services{
@@ -121,7 +138,7 @@ func newRig(authority accounts.Authority) *rig {
 				Evidence: planning.Evidence{Releases: r.releases, Calendars: r.calendars},
 				Groups:   r.groups, Forecasts: r.forecasts, Now: startNow,
 			},
-			Store: r.store,
+			Store: r.store, Choices: r.choices,
 		},
 	})
 	return r
@@ -129,7 +146,7 @@ func newRig(authority accounts.Authority) *rig {
 
 // calls counts every read and write of a source of planning.
 func (r *rig) calls() int {
-	return r.releases.requests + r.calendars.requests + r.groups.requests + r.forecasts.requests + len(r.store.started)
+	return r.releases.requests + r.calendars.requests + r.groups.requests + r.choices.requests + r.forecasts.requests + len(r.store.started)
 }
 
 // post sends POST /planning-sessions as the signed-in account, or signed out
@@ -638,4 +655,199 @@ func TestPlanningSessionsRouteAcceptsOnlyPost(t *testing.T) {
 	}) {
 		t.Fatalf("routes = %v, want POST /planning-sessions", r.router.Routes())
 	}
+}
+
+const (
+	minhID        = "a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13"
+	anID          = "c3d5f7a9-2c4e-4a6b-9d8f-1e3c5a7b9d24"
+	saigonWeekend = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51"
+)
+
+// groupRig is Minh's router for "Saigon Weekend": Linh organizes it with Minh
+// and An, its budget is 3,000,000 VND and Linh has a personal cap of 500,000.
+func groupRig(status string) *rig {
+	r := newRig(accounts.Authority{AccountID: minhID, Role: "member", Status: status, AuthVersion: 1})
+	r.choices.choices = planning.GroupChoices{
+		GroupID: saigonWeekend, Name: "Saigon Weekend",
+		Eligible: []planning.GroupChoice{
+			{AccountID: linhID, DisplayName: "Linh", IsOrganizer: true}, {AccountID: minhID, DisplayName: "Minh"}, {AccountID: anID, DisplayName: "An"},
+		},
+	}
+	budget, cap := int64(3_000_000), int64(500_000)
+	r.groups.inputs = planning.GroupInputs{GroupBudgetVnd: &budget, Members: []planning.GroupMember{
+		{AccountID: linhID, DisplayName: "Linh", Eligible: true, PersonalCapVnd: &cap},
+		{AccountID: minhID, DisplayName: "Minh", Eligible: true}, {AccountID: anID, DisplayName: "An", Eligible: true},
+	}}
+	return r
+}
+
+const groupBody = `{"scope":"group","groupId":"` + saigonWeekend + `","days":[` +
+	`{"date":"2026-12-12","opensAtMinute":480,"closesAtMinute":1260}],"startingPlaceId":"p017"}`
+
+// FEAT-004-T04.6-AC-01, AC-05: a group start returns the group, every eligible
+// member and the member choices, under the group budget, and no cap value or
+// email address appears anywhere in the body.
+func TestStartReturnsTheGroupSession(t *testing.T) {
+	r := groupRig("active")
+	response := r.post(t, minhID, "application/json", groupBody)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body %s", response.Code, response.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	inputs, _ := body["inputs"].(map[string]any)
+	if inputs["scope"] != "group" || inputs["individualBudgetVnd"] != nil ||
+		!reflect.DeepEqual(inputs["group"], map[string]any{"groupId": saigonWeekend, "name": "Saigon Weekend"}) {
+		t.Errorf("inputs = %#v", inputs)
+	}
+	wantParticipants := []any{
+		map[string]any{"participantId": linhID, "displayName": "Linh", "isCreator": false},
+		map[string]any{"participantId": minhID, "displayName": "Minh", "isCreator": true},
+		map[string]any{"participantId": anID, "displayName": "An", "isCreator": false},
+	}
+	if !reflect.DeepEqual(inputs["participants"], wantParticipants) {
+		t.Errorf("participants = %#v, want %#v", inputs["participants"], wantParticipants)
+	}
+	wantChoices := map[string]any{
+		"eligibleMembers": []any{
+			map[string]any{"memberId": linhID, "displayName": "Linh", "isOrganizer": true},
+			map[string]any{"memberId": minhID, "displayName": "Minh", "isOrganizer": false},
+			map[string]any{"memberId": anID, "displayName": "An", "isOrganizer": false},
+		},
+		"unavailableMembers": []any{},
+	}
+	if !reflect.DeepEqual(body["participantChoices"], wantChoices) {
+		t.Errorf("participantChoices = %#v, want %#v", body["participantChoices"], wantChoices)
+	}
+	evaluation, _ := body["evaluation"].(map[string]any)
+	if !reflect.DeepEqual(evaluation["budget"], map[string]any{"kind": "group", "amountVnd": float64(3_000_000)}) {
+		t.Errorf("budget = %#v, want the group budget", evaluation["budget"])
+	}
+	for _, leak := range []string{"500000", "email", "@", "personalCap", "cap\""} {
+		if strings.Contains(response.Body.String(), leak) {
+			t.Errorf("the body contains %q: %s", leak, response.Body.String())
+		}
+	}
+	if len(r.store.started) != 1 || r.store.started[0].GroupID == nil || *r.store.started[0].GroupID != saigonWeekend {
+		t.Fatalf("stored sessions = %+v, want one for the group", r.store.started)
+	}
+}
+
+// FEAT-004-T04.6-AC-04: an unavailable member is listed apart.
+func TestStartReturnsUnavailableMembersApart(t *testing.T) {
+	r := groupRig("active")
+	r.choices.choices.Eligible = r.choices.choices.Eligible[:2]
+	r.choices.choices.Unavailable = []planning.GroupChoice{{AccountID: anID, DisplayName: "An"}}
+	response := r.post(t, minhID, "application/json", groupBody)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("status = %d, body %s", response.Code, response.Body.String())
+	}
+	var body struct {
+		Choices struct {
+			Unavailable []map[string]any `json:"unavailableMembers"`
+		} `json:"participantChoices"`
+		Inputs struct {
+			Participants []map[string]any `json:"participants"`
+		} `json:"inputs"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Inputs.Participants) != 2 || len(body.Choices.Unavailable) != 1 ||
+		!reflect.DeepEqual(body.Choices.Unavailable[0], map[string]any{"memberId": anID, "displayName": "An"}) {
+		t.Fatalf("participants %v, unavailable %v; want Linh and Minh, and An apart", body.Inputs.Participants, body.Choices.Unavailable)
+	}
+}
+
+// FEAT-004-T04.6-AC-02: a group the requester cannot see is one 404 whatever
+// the reason, a malformed ID is a 422, and an account that is not an active
+// member is denied without any group read.
+func TestStartGroupRefusals(t *testing.T) {
+	t.Run("a group the requester cannot see is one response", func(t *testing.T) {
+		outsider := groupRig("active")
+		outsider.choices.err = planning.ErrGroupNotFound
+		first := outsider.post(t, minhID, "application/json", groupBody)
+		unknown := groupRig("active")
+		unknown.choices.err = planning.ErrGroupNotFound
+		second := unknown.post(t, minhID, "application/json", strings.Replace(groupBody, saigonWeekend, "5d1e8a2c-7b3f-4c9d-8e6a-1f2b3c4d5e6f", 1))
+		if p := requireProblem(t, first, http.StatusNotFound); p.Type != "group-not-found" {
+			t.Fatalf("problem = %q, want group-not-found", p.Type)
+		}
+		requireProblem(t, second, http.StatusNotFound)
+		if first.Body.String() != second.Body.String() {
+			t.Fatalf("bodies differ:\n%s\n%s", first.Body.String(), second.Body.String())
+		}
+		if len(outsider.store.started) != 0 {
+			t.Fatalf("sessions stored = %d, want 0", len(outsider.store.started))
+		}
+	})
+	t.Run("a malformed group ID", func(t *testing.T) {
+		r := groupRig("active")
+		response := r.post(t, minhID, "application/json", strings.Replace(groupBody, saigonWeekend, "not-a-group", 1))
+		p := requireProblem(t, response, http.StatusUnprocessableEntity)
+		if len(p.Errors) != 1 || p.Errors[0].Pointer != "/groupId" || r.choices.requests != 0 {
+			t.Fatalf("issues = %+v after %d group reads; want /groupId alone and no read", p.Errors, r.choices.requests)
+		}
+	})
+	t.Run("a group ID that is missing", func(t *testing.T) {
+		r := groupRig("active")
+		response := r.post(t, minhID, "application/json", strings.Replace(groupBody, `"groupId":"`+saigonWeekend+`",`, "", 1))
+		p := requireProblem(t, response, http.StatusUnprocessableEntity)
+		if len(p.Errors) != 1 || p.Errors[0].Pointer != "/groupId" || p.Errors[0].Code != "required" {
+			t.Fatalf("issues = %+v, want /groupId required", p.Errors)
+		}
+	})
+	for name, authority := range map[string]accounts.Authority{
+		"suspended": {AccountID: minhID, Role: "member", Status: "suspended", AuthVersion: 1}, "administrator": {AccountID: minhID, Role: "admin", Status: "active", AuthVersion: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := groupRig("active")
+			r.router = newRigWith(r, authority).router
+			response := r.post(t, minhID, "application/json", groupBody)
+			requireProblem(t, response, http.StatusForbidden)
+			if r.choices.requests != 0 || r.calls() != 0 {
+				t.Fatalf("group reads %d, calls %d; want none", r.choices.requests, r.calls())
+			}
+		})
+	}
+}
+
+// newRigWith is a router over the sources of r for another signed-in account.
+func newRigWith(r *rig, authority accounts.Authority) *rig {
+	other := newRig(authority)
+	other.router = httpapi.NewRouter("")
+	RegisterRoutes(other.router, Services{
+		Authorization: accounts.Authorization{Tokens: r.tokens, Store: authorityStub{authority}},
+		Start: planning.SessionStart{
+			Evaluator: planning.Evaluator{
+				Evidence: planning.Evidence{Releases: r.releases, Calendars: r.calendars},
+				Groups:   r.groups, Forecasts: r.forecasts, Now: startNow,
+			},
+			Store: r.store, Choices: r.choices,
+		},
+	})
+	return other
+}
+
+// FEAT-004-T04.6-AC-03: a group without a budget is a 409, and a budget in a
+// group start is a 422 after the group check.
+func TestStartGroupBudgetRules(t *testing.T) {
+	t.Run("group without a budget", func(t *testing.T) {
+		r := groupRig("active")
+		r.groups.inputs.GroupBudgetVnd = nil
+		p := requireProblem(t, r.post(t, minhID, "application/json", groupBody), http.StatusConflict)
+		if p.Type != "group-budget-required" || len(r.store.started) != 0 {
+			t.Fatalf("problem = %q, sessions stored %d; want group-budget-required and none", p.Type, len(r.store.started))
+		}
+	})
+	t.Run("a budget sent with a group", func(t *testing.T) {
+		r := groupRig("active")
+		body := strings.Replace(groupBody, `"startingPlaceId":"p017"`, `"startingPlaceId":"p017","individualBudgetVnd":1000000`, 1)
+		p := requireProblem(t, r.post(t, minhID, "application/json", body), http.StatusUnprocessableEntity)
+		if len(p.Errors) != 1 || p.Errors[0].Pointer != "/individualBudgetVnd" || len(r.store.started) != 0 {
+			t.Fatalf("issues = %+v, sessions stored %d; want /individualBudgetVnd alone and none", p.Errors, len(r.store.started))
+		}
+	})
 }

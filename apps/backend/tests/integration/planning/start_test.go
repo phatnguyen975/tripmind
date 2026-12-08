@@ -15,9 +15,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
+	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi/planningapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 	"github.com/phatnguyen975/tripmind/backend/tests/internal/contractschema"
 )
@@ -69,7 +71,10 @@ func newServerWith(t *testing.T, published bool) *startServer {
 	router := httpapi.NewRouter("")
 	planningapi.RegisterRoutes(router, planningapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: s.pool}},
-		Start:         planning.SessionStart{Evaluator: s.evaluator(at(2026, time.December, 7, 10, 0), forecast), Store: postgres.PlanningSessions{Pool: s.pool}},
+		Start: planning.SessionStart{
+			Evaluator: s.evaluator(at(2026, time.December, 7, 10, 0), forecast), Store: postgres.PlanningSessions{Pool: s.pool},
+			Choices: bootstrap.PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: s.pool}}),
+		},
 	})
 	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast}
 }

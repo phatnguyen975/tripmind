@@ -30,6 +30,11 @@ func forecastConfig() weather.Config { return weather.Config{BaseURL: openMeteoB
 // server without account settings expose no planning route. The server calls
 // Open-Meteo for rain forecasts when it evaluates an outdoor stop.
 func registerPlanning(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings) {
+	planningapi.RegisterRoutes(router, planningServices(pool, settings))
+}
+
+// planningServices composes the planning operations.
+func planningServices(pool *pgxpool.Pool, settings accountSettings) planningapi.Services {
 	evaluator := planning.Evaluator{
 		Evidence: planning.Evidence{
 			Releases:  places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: pool}},
@@ -39,11 +44,14 @@ func registerPlanning(router *gin.Engine, pool *pgxpool.Pool, settings accountSe
 		Forecasts: PlanningForecasts(weather.NewClient(forecastConfig())),
 		Now:       time.Now,
 	}
-	planningapi.RegisterRoutes(router, planningapi.Services{
+	return planningapi.Services{
 		Authorization: accounts.Authorization{
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Start: planning.SessionStart{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}},
-	})
+		Start: planning.SessionStart{
+			Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool},
+			Choices: PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: pool}}),
+		},
+	}
 }
