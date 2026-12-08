@@ -98,5 +98,84 @@
       }
     ],
     "exposure-boundary": "Confine unfinished planning behavior, including the My plans header link, the /plans, /plans/new, /plans/{sessionId} and /schedules/{scheduleId} routes, the Plan a group trip and Group schedules entry points on the group page and the planning API operations, to isolated development, CI or authorized release verification. FEAT-002 discovery, FEAT-003 groups and FEAT-005 place activity stay exposed as they are; the optional typicalDurationMin on place details is compatible with their clients. Before public exposure, demonstrate UJ-04 and the participant and over-budget parts of UJ-02 on the release candidate through the browser and HTTP API with PostgreSQL seeded from hcm-r1 and the published holiday calendars, real member sessions and the real Open-Meteo endpoint. Confirm that migration 00009 is applied on the target store, that protected planning responses keep Cache-Control: no-store through any proxy or CDN, and that deployed logs, traces and planning events contain no personal caps, member names or email addresses. Record the deployed revision, environment, checked release and calendar versions and journey outcomes, and obtain separate release authorization. Open-Meteo free-tier eligibility for the public deployment belongs to FEAT-013 under data impact D-09."
-  }
+  },
+  "tickets": [
+    {
+      "id": "FEAT-004-T01",
+      "native-ref": {
+        "number": 321,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/321"
+      }
+    },
+    {
+      "id": "FEAT-004-T02",
+      "native-ref": {
+        "number": 322,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/322"
+      }
+    },
+    {
+      "id": "FEAT-004-T03",
+      "native-ref": {
+        "number": 323,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/323"
+      }
+    },
+    {
+      "id": "FEAT-004-T04",
+      "native-ref": {
+        "number": 324,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/324"
+      }
+    },
+    {
+      "id": "FEAT-004-T05",
+      "native-ref": {
+        "number": 325,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/325"
+      }
+    },
+    {
+      "id": "FEAT-004-T06",
+      "native-ref": {
+        "number": 326,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/326"
+      }
+    },
+    {
+      "id": "FEAT-004-T07",
+      "native-ref": {
+        "number": 327,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/327"
+      }
+    },
+    {
+      "id": "FEAT-004-T08",
+      "native-ref": {
+        "number": 328,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/328"
+      }
+    },
+    {
+      "id": "FEAT-004-T09",
+      "native-ref": {
+        "number": 329,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/329"
+      }
+    },
+    {
+      "id": "FEAT-004-T10",
+      "native-ref": {
+        "number": 330,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/330"
+      }
+    },
+    {
+      "id": "FEAT-004-T11",
+      "native-ref": {
+        "number": 331,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/331"
+      }
+    }
+  ]
 }
