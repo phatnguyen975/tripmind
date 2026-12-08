@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode"
@@ -41,10 +42,13 @@ func (g *groupSource) Read(_ context.Context, actor planning.Actor, groupID stri
 type forecastSource struct {
 	forecast planning.CellForecast
 	err      error
+	mu       sync.Mutex
 	requests [][2]float64
 }
 
 func (f *forecastSource) Forecast(_ context.Context, latitude, longitude float64) (planning.CellForecast, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.requests = append(f.requests, [2]float64{latitude, longitude})
 	return f.forecast, f.err
 }
@@ -453,9 +457,10 @@ func TestEvaluateRequestsNoForecastBeyondTheHorizonOrForIndoorStops(t *testing.T
 	}
 }
 
-// The forecast is used: a likely rain rejects the stop, each place is asked
-// once at its own coordinates, and the evidence records the hours read.
-func TestEvaluateUsesTheForecastOncePerPlace(t *testing.T) {
+// The forecast is used: a likely rain rejects the stop, a place with two stops
+// is asked once at its own coordinates, and the evidence records the hours
+// read.
+func TestEvaluateUsesTheForecastOfAPlaceOnce(t *testing.T) {
 	r := newRig()
 	r.forecasts.forecast = planning.CellForecast{
 		Provider: "open-meteo", RequestedLatitude: 10.8, RequestedLongitude: 106.7, GridLatitude: 10.78, GridLongitude: 106.7,
@@ -575,5 +580,199 @@ func TestEvaluateRequiresItsSources(t *testing.T) {
 		if _, err := evaluator.Evaluate(context.Background(), request); err == nil {
 			t.Errorf("%s: a missing source must be an error", name)
 		}
+	}
+}
+
+// forecastFunc is a controlled forecast source with its own behavior.
+type forecastFunc func(ctx context.Context, latitude, longitude float64) (planning.CellForecast, error)
+
+func (f forecastFunc) Forecast(ctx context.Context, latitude, longitude float64) (planning.CellForecast, error) {
+	return f(ctx, latitude, longitude)
+}
+
+// withOutdoorPlaces adds outdoor places that are open all day to the release,
+// five minutes from every other place.
+func withOutdoorPlaces(result places.PlanningFactsResult, at map[string]planning.Coordinates) places.PlanningFactsResult {
+	for id, where := range at {
+		result.Places[id] = places.PlanningPlace{
+			ID: id, NameVI: id, Outdoor: true, Latitude: where.Latitude, Longitude: where.Longitude,
+			WeeklyHours: everyDay(places.Period{OpensAt: 0, ClosesAt: 1440}), DefaultVisitChargeVND: ptr(int64(0)),
+		}
+	}
+	for from := range result.Places {
+		for to := range result.Places {
+			if from != to {
+				result.TravelMinutes[places.TravelLeg{From: from, To: to}] = 5
+			}
+		}
+	}
+	return result
+}
+
+// threeInOneCell are outdoor stops on 2026-12-12 at p015, p017 and p030, whose
+// coordinates all round to the 10.8, 106.7 cell.
+func threeInOneCell(r *rig) planning.EvaluationRequest {
+	r.releases.result = withOutdoorPlaces(evalFacts(), map[string]planning.Coordinates{"p030": {Latitude: 10.7769, Longitude: 106.7009}})
+	request := groupRequest(oneDay(day(2026, time.December, 12),
+		stopAt("s1", "p015", 9, 10, nil),
+		stopAt("s2", "p017", 11, 12, nil),
+		stopAt("s3", "p030", 13, 14, nil),
+	))
+	request.Participants = []planning.ParticipantID{linh}
+	return request
+}
+
+func warnedStops(result planning.EvaluationResult, code string) []string {
+	var out []string
+	for _, w := range result.Warnings {
+		if string(w.Code) == code {
+			out = append(out, string(w.StopID))
+		}
+	}
+	return out
+}
+
+// FEAT-004-T04.2-AC-01: a failing cell is requested once per evaluation, warns
+// for each of its stops and is not remembered afterwards.
+func TestEvaluateRequestsAFailingCellOncePerEvaluation(t *testing.T) {
+	r := newRig()
+	r.forecasts.err = errors.New("forecast provider is down")
+	request := threeInOneCell(r)
+	evaluator := r.evaluator(at(2026, time.December, 7, 10, 0))
+
+	got, err := evaluator.Evaluate(context.Background(), request)
+	if err != nil {
+		t.Fatalf("a failed forecast must not fail the evaluation: %v", err)
+	}
+	if n := len(r.forecasts.requests); n != 1 {
+		t.Errorf("requests = %d for three places of one cell, want 1", n)
+	}
+	if stops := warnedStops(got, "forecastUnavailable"); !slices.Equal(stops, []string{"s1", "s2", "s3"}) {
+		t.Errorf("forecastUnavailable stops = %v, want one for each of s1, s2 and s3", stops)
+	}
+	if len(got.Forecasts) != 3 || got.Forecasts[0].Available || got.Forecasts[1].Available || got.Forecasts[2].Available {
+		t.Errorf("forecast evidence = %+v, want the three places recorded as unavailable", got.Forecasts)
+	}
+
+	r.forecasts.requests = nil
+	if _, err := evaluator.Evaluate(context.Background(), request); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(r.forecasts.requests); n != 1 {
+		t.Errorf("requests = %d in a second evaluation, want its own one request", n)
+	}
+}
+
+// FEAT-004-T04.2-AC-01: the one forecast of a cell applies to every place in it.
+func TestEvaluateAppliesTheForecastOfACellToEachOfItsPlaces(t *testing.T) {
+	r := newRig()
+	saturday := day(2026, time.December, 12)
+	r.forecasts.forecast = planning.CellForecast{Provider: "open-meteo", RainPercent: map[planning.LocalHour]int{
+		{Date: saturday, Hour: 9}: 80, {Date: saturday, Hour: 11}: 80, {Date: saturday, Hour: 13}: 80,
+	}}
+
+	got, err := r.evaluator(at(2026, time.December, 7, 10, 0)).Evaluate(context.Background(), threeInOneCell(r))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(r.forecasts.requests); n != 1 {
+		t.Errorf("requests = %d for three places of one cell, want 1", n)
+	}
+	if n := count(violationCodes(got), "rain"); n != 3 {
+		t.Errorf("violations = %v, want rain at each of the three stops", violationCodes(got))
+	}
+	for _, evidence := range got.Forecasts {
+		if !evidence.Available || evidence.Provider != "open-meteo" || len(evidence.Hours) != 1 || evidence.Hours[0].RainPercent == nil {
+			t.Errorf("evidence = %+v, want the cell's forecast recorded for the place", evidence)
+		}
+	}
+}
+
+// FEAT-004-T04.2-AC-02: different cells are requested concurrently, so a
+// hanging provider delays an evaluation once, not once per cell.
+func TestEvaluateRequestsDifferentCellsConcurrently(t *testing.T) {
+	r := newRig()
+	r.releases.result = withOutdoorPlaces(evalFacts(), map[string]planning.Coordinates{
+		"p031": {Latitude: 10.88, Longitude: 106.70}, // the 10.9, 106.7 cell
+		"p032": {Latitude: 10.78, Longitude: 106.82}, // the 10.8, 106.8 cell
+	})
+	var mu sync.Mutex
+	var requests [][2]float64
+	evaluator := r.evaluator(at(2026, time.December, 7, 10, 0))
+	evaluator.Forecasts = forecastFunc(func(_ context.Context, latitude, longitude float64) (planning.CellForecast, error) {
+		mu.Lock()
+		requests = append(requests, [2]float64{latitude, longitude})
+		mu.Unlock()
+		time.Sleep(300 * time.Millisecond)
+		return planning.CellForecast{}, errors.New("forecast provider is hanging")
+	})
+	request := groupRequest(oneDay(day(2026, time.December, 12),
+		stopAt("s1", "p015", 9, 10, nil),
+		stopAt("s2", "p031", 11, 12, nil),
+		stopAt("s3", "p032", 13, 14, nil),
+	))
+	request.Participants = []planning.ParticipantID{linh}
+
+	start := time.Now()
+	got, err := evaluator.Evaluate(context.Background(), request)
+	took := time.Since(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if took >= 600*time.Millisecond {
+		t.Errorf("evaluation took %v with three cells of 300ms each, want under 600ms", took)
+	}
+	slices.SortFunc(requests, func(a, b [2]float64) int { return slices.Compare(a[:], b[:]) })
+	if want := [][2]float64{{10.779722, 106.699167}, {10.78, 106.82}, {10.88, 106.70}}; !slices.Equal(requests, want) {
+		t.Errorf("requests = %v, want each cell once", requests)
+	}
+	if stops := warnedStops(got, "forecastUnavailable"); !slices.Equal(stops, []string{"s1", "s2", "s3"}) {
+		t.Errorf("forecastUnavailable stops = %v, want s1, s2 and s3", stops)
+	}
+}
+
+// FEAT-004-T04.2-AC-03: a context that ends during forecast retrieval is the
+// evaluation's error, not a forecast warning.
+func TestEvaluateReturnsTheContextErrorFromForecastRetrieval(t *testing.T) {
+	// The source returns a plain error, so the evaluator cannot rely on it to
+	// carry the context error.
+	failed := errors.New("request failed")
+	for name, tc := range map[string]struct {
+		context func() (context.Context, context.CancelFunc)
+		during  func(ctx context.Context, cancel context.CancelFunc)
+		want    error
+	}{
+		"cancelled": {
+			context: func() (context.Context, context.CancelFunc) { return context.WithCancel(context.Background()) },
+			during:  func(_ context.Context, cancel context.CancelFunc) { cancel() },
+			want:    context.Canceled,
+		},
+		"deadline passed": {
+			context: func() (context.Context, context.CancelFunc) {
+				return context.WithTimeout(context.Background(), 50*time.Millisecond)
+			},
+			during: func(ctx context.Context, _ context.CancelFunc) { <-ctx.Done() },
+			want:   context.DeadlineExceeded,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig()
+			ctx, cancel := tc.context()
+			defer cancel()
+			evaluator := r.evaluator(at(2026, time.December, 7, 10, 0))
+			evaluator.Forecasts = forecastFunc(func(ctx context.Context, _, _ float64) (planning.CellForecast, error) {
+				tc.during(ctx, cancel)
+				return planning.CellForecast{}, failed
+			})
+
+			got, err := evaluator.Evaluate(ctx, threeInOneCell(r))
+
+			if !errors.Is(err, tc.want) {
+				t.Errorf("error = %v, want %v", err, tc.want)
+			}
+			if got.EstimateDigest != "" || len(got.Warnings) != 0 {
+				t.Errorf("result = %+v, want none with the error", got)
+			}
+		})
 	}
 }
