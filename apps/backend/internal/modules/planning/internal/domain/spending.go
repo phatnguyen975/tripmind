@@ -5,6 +5,8 @@
 // the agent tools and the Evaluation Runner can all reuse it.
 package domain
 
+import "time"
+
 // Vnd is an amount of Vietnamese dong. Amounts are whole dong.
 type Vnd int64
 
@@ -34,8 +36,19 @@ const (
 	VisitEffectCoversVisit
 )
 
-// PlaceFacts are the release price facts of one checked place.
+// OpeningPeriod is one period during which a place is open, in minutes from
+// midnight at the start of its weekday. A close above 1440 carries over past
+// midnight into the next civil date.
+type OpeningPeriod struct {
+	OpensAtMinute  int
+	ClosesAtMinute int
+}
+
+// PlaceFacts are the release facts of one checked place.
 type PlaceFacts struct {
+	// WeeklyPeriods are the opening periods of each weekday. A weekday
+	// without periods is closed.
+	WeeklyPeriods map[time.Weekday][]OpeningPeriod
 	// DefaultVisitChargeVnd is nil when the release establishes no default
 	// visit charge. A verified free place has a non-nil 0.
 	DefaultVisitChargeVnd *Vnd
@@ -48,10 +61,20 @@ type OptionFacts struct {
 	Effect   VisitEffect
 }
 
-// PriceFacts are the price facts of the active release.
+// Leg is a directed pair of places.
+type Leg struct {
+	From PlaceID
+	To   PlaceID
+}
+
+// PriceFacts are the facts of the active release the Schedule Rules read:
+// its places and priced options, and its directed motorbike travel times.
 type PriceFacts struct {
 	Places  map[PlaceID]PlaceFacts
 	Options map[OptionID]OptionFacts
+	// TravelMinutes are the motorbike travel times of the directed matrix.
+	// A pair without an entry is not checked.
+	TravelMinutes map[Leg]int
 }
 
 // Stop is one draft stop with the options each participant selected there.
@@ -141,6 +164,10 @@ type Violation struct {
 	ParticipantID ParticipantID
 	OptionID      OptionID
 	Date          LocalDate
+	// CivilDate is the local date on which the condition occurs when it
+	// differs from Date, as after midnight in an overnight window. It is
+	// zero otherwise.
+	CivilDate LocalDate
 }
 
 // ParticipantCost is one participant's cost at one stop.

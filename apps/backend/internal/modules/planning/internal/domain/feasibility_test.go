@@ -38,11 +38,45 @@ func withOptions(s domain.Stop, participant domain.ParticipantID, options ...dom
 	return s
 }
 
+// everyDay gives the same opening periods on every weekday.
+func everyDay(periods ...domain.OpeningPeriod) map[time.Weekday][]domain.OpeningPeriod {
+	week := map[time.Weekday][]domain.OpeningPeriod{}
+	for d := time.Sunday; d <= time.Saturday; d++ {
+		week[d] = periods
+	}
+	return week
+}
+
+func period(open, closes int) domain.OpeningPeriod {
+	return domain.OpeningPeriod{OpensAtMinute: open, ClosesAtMinute: closes}
+}
+
 // feasibilityFacts are the release facts of the FEAT-004 specification, with
-// p017 added as the starting point.
+// p017 added as the starting point. The listed Saturday hours apply on every
+// weekday except that p002 is closed on Mondays.
 func feasibilityFacts() domain.PriceFacts {
 	facts := specFacts()
 	facts.Places["p017"] = domain.PlaceFacts{DefaultVisitChargeVnd: ptr(0)}
+	hours := map[domain.PlaceID]map[time.Weekday][]domain.OpeningPeriod{
+		"p001": everyDay(period(at(7, 30), at(17, 30))),
+		"p002": everyDay(period(at(8, 0), at(11, 30)), period(at(13, 0), at(17, 0))),
+		"p015": everyDay(period(at(8, 0), at(11, 0)), period(at(14, 0), at(16, 0))),
+		"p017": everyDay(period(at(0, 0), at(24, 0))),
+		"p023": everyDay(period(at(7, 0), at(17, 0))),
+	}
+	delete(hours["p002"], time.Monday)
+	for id, week := range hours {
+		place := facts.Places[id]
+		place.WeeklyPeriods = week
+		facts.Places[id] = place
+	}
+	facts.TravelMinutes = map[domain.Leg]int{
+		{From: "p017", To: "p001"}: 8,
+		{From: "p001", To: "p017"}: 8,
+		{From: "p001", To: "p002"}: 8,
+		{From: "p002", To: "p015"}: 7,
+		{From: "p001", To: "p015"}: 7,
+	}
 	return facts
 }
 
@@ -79,7 +113,7 @@ func TestCheckFeasibilityStopMustLieWithinDailyWindow(t *testing.T) {
 		{"ends after the window closes", "p001", at(16, 30), at(17, 15), true},
 		{"starts before the window opens", "p017", at(7, 0), at(7, 30), true},
 		{"ends exactly when the window closes", "p001", at(16, 0), at(17, 0), false},
-		{"starts exactly when the window opens", "p001", at(8, 0), at(9, 0), false},
+		{"starts exactly when the window opens", "p017", at(8, 0), at(9, 0), false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -96,7 +130,7 @@ func TestCheckFeasibilityStopMustLieWithinDailyWindow(t *testing.T) {
 // T02.1-AC-01: an overnight window runs into the next civil date.
 func TestCheckFeasibilityOvernightWindow(t *testing.T) {
 	trip := func(start, end int) domain.FeasibilityInput {
-		in := individualTrip(stopAt("s1", "p001", start, end))
+		in := individualTrip(stopAt("s1", "p017", start, end))
 		in.Days = []domain.TripDay{day(dec12, at(18, 0), at(26, 0))}
 		return in
 	}
