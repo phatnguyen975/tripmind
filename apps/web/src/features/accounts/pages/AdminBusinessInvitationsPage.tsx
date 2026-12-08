@@ -5,6 +5,7 @@ import { formatDateTime, useLocale } from "@/shared/i18n";
 import {
   Button,
   FeedbackBanner,
+  LiveAnnouncer,
   Panel,
   Select,
   Spinner,
@@ -12,7 +13,12 @@ import {
   useMediaQuery,
   type StatusTone,
 } from "@/shared/ui";
-import { listBusinessInvitations } from "../api/businessInvitationsApi";
+import {
+  listBusinessInvitations,
+  useReissueBusinessInvitationMutation,
+} from "../api/businessInvitationsApi";
+import { InviteBusinessDialog } from "../components/InviteBusinessDialog";
+import { RevokeInvitationDialog } from "../components/RevokeInvitationDialog";
 import { businessInvitationMessages } from "../locales/businessInvitationsMessages";
 import {
   describeBusinessInvitationProblem,
@@ -83,6 +89,16 @@ export function AdminBusinessInvitationsPage({
     tone: "success" | "error" | "info";
     message: string;
   } | null>(null);
+  const [announcement, setAnnouncement] = useState<{
+    id: number;
+    message: string;
+  } | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [revokeTarget, setRevokeTarget] =
+    useState<BusinessInvitationSummary | null>(null);
+  const [reissuingId, setReissuingId] = useState<string | null>(null);
+
+  const reissueMutation = useReissueBusinessInvitationMutation(httpClient);
 
   const isAdmin =
     sessionStatus === "authenticated" && account?.role === "admin";
@@ -259,8 +275,87 @@ export function AdminBusinessInvitationsPage({
     );
   };
 
+  const announce = (message: string) => {
+    setAnnouncement((prev) => ({ id: (prev?.id ?? 0) + 1, message }));
+  };
+
+  const handleCreated = (created: BusinessInvitationSummary) => {
+    setItems((prev) => [created, ...prev]);
+    if (created.latestInvitation.deliveryState === "failed") {
+      const reason =
+        copy.deliveryErrors[
+          created.latestInvitation.deliveryErrorCode ?? "delivery_failed"
+        ] ??
+        created.latestInvitation.deliveryErrorCode ??
+        copy.deliveryErrors.delivery_failed;
+      const msg = copy.inviteCreatedFailed(created.displayName, reason);
+      setBanner({ tone: "error", message: msg });
+      announce(msg);
+    } else {
+      const msg = copy.inviteCreatedSent(created.displayName, created.email);
+      setBanner({ tone: "success", message: msg });
+      announce(msg);
+    }
+  };
+
+  const handleRevoked = (updated: BusinessInvitationSummary) => {
+    setItems((prev) =>
+      prev.map((row) => (row.accountId === updated.accountId ? updated : row)),
+    );
+    const msg = copy.revokeSuccess(updated.displayName);
+    setBanner({ tone: "success", message: msg });
+    announce(msg);
+  };
+
+  const handleReissue = async (item: BusinessInvitationSummary) => {
+    setReissuingId(item.accountId);
+    try {
+      const updated = await reissueMutation.mutateAsync(item.accountId);
+      setItems((prev) =>
+        prev.map((row) =>
+          row.accountId === updated.accountId ? updated : row,
+        ),
+      );
+      if (updated.latestInvitation.deliveryState === "failed") {
+        const reason =
+          copy.deliveryErrors[
+            updated.latestInvitation.deliveryErrorCode ?? "delivery_failed"
+          ] ??
+          updated.latestInvitation.deliveryErrorCode ??
+          copy.deliveryErrors.delivery_failed;
+        const msg = copy.reissueFailed(updated.displayName, reason);
+        setBanner({ tone: "error", message: msg });
+        announce(msg);
+      } else {
+        const msg = copy.reissueSent(updated.displayName);
+        setBanner({ tone: "success", message: msg });
+        announce(msg);
+      }
+    } catch (error) {
+      const problem = describeBusinessInvitationProblem(error);
+      if (problem.kind === "rateLimited") {
+        const formatted = problem.retryAvailableAt
+          ? formatDateTime(problem.retryAvailableAt, locale)
+          : undefined;
+        const msg = copy.reissueRateLimited(formatted);
+        setBanner({ tone: "error", message: msg });
+        announce(msg);
+      } else if (problem.kind === "accountNotPending") {
+        setBanner({ tone: "error", message: copy.reissueNotPending });
+        announce(copy.reissueNotPending);
+      } else {
+        setBanner({ tone: "error", message: copy.genericSubmitError });
+        announce(copy.genericSubmitError);
+      }
+    } finally {
+      setReissuingId(null);
+    }
+  };
+
   return (
     <section className="mx-auto w-full max-w-[94rem] space-y-4 px-[var(--gutter)] py-6">
+      <LiveAnnouncer announcement={announcement} />
+
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1
@@ -275,6 +370,14 @@ export function AdminBusinessInvitationsPage({
             {copy.pageSubtitle}
           </p>
         </div>
+        <Button
+          id="invite-business-trigger"
+          type="button"
+          variant="primary"
+          onClick={() => setInviteOpen(true)}
+        >
+          {copy.inviteButton}
+        </Button>
       </div>
 
       {banner ? (
@@ -480,19 +583,32 @@ export function AdminBusinessInvitationsPage({
                             type="button"
                             variant="secondary"
                             disabled={
-                              item.accountStatus !== "pending_activation"
+                              item.accountStatus !== "pending_activation" ||
+                              reissuingId === item.accountId
                             }
+                            onClick={() => void handleReissue(item)}
                           >
-                            {copy.reissueButton}
+                            {reissuingId === item.accountId
+                              ? copy.reissuing
+                              : copy.reissueButton}
                           </Button>
                           <Button
                             type="button"
                             variant="destructive"
                             disabled={item.latestInvitation.status !== "open"}
+                            onClick={() => setRevokeTarget(item)}
                           >
                             {copy.revokeButton}
                           </Button>
                         </div>
+                        {item.reissueAvailableAt &&
+                        item.accountStatus === "pending_activation" ? (
+                          <p className="mt-1 text-xs text-[var(--muted)]">
+                            {copy.cooldownHint(
+                              formatDateTime(item.reissueAvailableAt, locale),
+                            )}
+                          </p>
+                        ) : null}
                       </td>
                     </tr>
                   ))}
@@ -540,14 +656,21 @@ export function AdminBusinessInvitationsPage({
                     <Button
                       type="button"
                       variant="secondary"
-                      disabled={item.accountStatus !== "pending_activation"}
+                      disabled={
+                        item.accountStatus !== "pending_activation" ||
+                        reissuingId === item.accountId
+                      }
+                      onClick={() => void handleReissue(item)}
                     >
-                      {copy.reissueButton}
+                      {reissuingId === item.accountId
+                        ? copy.reissuing
+                        : copy.reissueButton}
                     </Button>
                     <Button
                       type="button"
                       variant="destructive"
                       disabled={item.latestInvitation.status !== "open"}
+                      onClick={() => setRevokeTarget(item)}
                     >
                       {copy.revokeButton}
                     </Button>
@@ -571,6 +694,29 @@ export function AdminBusinessInvitationsPage({
           ) : null}
         </>
       )}
+
+      <InviteBusinessDialog
+        httpClient={httpClient}
+        open={inviteOpen}
+        onOpenChange={(open) => {
+          setInviteOpen(open);
+          if (!open) {
+            requestAnimationFrame(() =>
+              document.getElementById("invite-business-trigger")?.focus(),
+            );
+          }
+        }}
+        onCreated={handleCreated}
+      />
+
+      <RevokeInvitationDialog
+        httpClient={httpClient}
+        target={revokeTarget}
+        onOpenChange={(open) => {
+          if (!open) setRevokeTarget(null);
+        }}
+        onRevoked={handleRevoked}
+      />
     </section>
   );
 }
