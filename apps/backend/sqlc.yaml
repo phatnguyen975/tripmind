@@ -42,3 +42,13 @@ sql:
         sql_package: *driver
         emit_pointers_for_null_types: true
         omit_unused_structs: true
+  - engine: *engine
+    schema: *schema
+    queries: db/queries/planning
+    gen:
+      go:
+        package: planningsql
+        out: internal/adapters/postgres/internal/planningsql
+        sql_package: *driver
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true
