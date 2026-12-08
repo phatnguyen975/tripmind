@@ -38,7 +38,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -61,5 +61,42 @@
       },
       "responsibility": "NFR-06. Record Manual Mode planning starts, saves, edits and intermediate validation violations for time-to-save measurement."
     }
-  ]
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-004/spec.md",
+      "revision": "e2b0a97673396cb20cd2b09a492d030b460d6d8f"
+    },
+    {
+      "target": "docs/features/FEAT-004/api-contract.md",
+      "revision": "f50e7c82a04799fa5f495834aaa6f8379b5b4c3e"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "f50e7c82a04799fa5f495834aaa6f8379b5b4c3e"
+    },
+    {
+      "target": "docs/features/FEAT-004/data-impact.md",
+      "revision": "8e229b68d34a38409832722be53c782d45f39438"
+    },
+    {
+      "target": "docs/blueprint/database-design.md",
+      "revision": "8e229b68d34a38409832722be53c782d45f39438"
+    },
+    {
+      "target": "docs/features/FEAT-004/ui-prototype/README.md",
+      "revision": "f50e7c82a04799fa5f495834aaa6f8379b5b4c3e"
+    }
+  ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver the Go backend and the React web application as independently verifiable tracks coordinated by the pinned FEAT-004 Itinerary Planning operations in the OpenAPI contract. One maintainer owns both tracks, so they may run in sequence or interleave; neither waits on the other before integration. The backend track owns the Itinerary Planning capability with Schedule Rules, Planning Evidence, Schedule Acceptance and Planning Persistence; the first planning migration 00009 with the tables, keys, scoped and deferred foreign keys and planning_events that data impact D-01 to D-11 define, and the open-session limit; the ten planning HTTP operations with active-member access, creator-only sessions, revision-checked writes, the estimate digest, the documented order of Save checks, creator-scoped Idempotency-Key replay, the D-05 lock order, over-budget status computed on read, Accept-Language messages, the unavailable-release behavior, RFC 9457 problems and Cache-Control: no-store; pure Schedule Rules with explicit inputs for reuse by FEAT-006 and FEAT-007; the Open-Meteo adapter with its 60-minute cache per 0.1 degree cell; Manual Mode planning events; reads of group data only through GroupPlanning and GroupTripParticipants, without places.VisitHistoryReader; and the optional typicalDurationMin on FEAT-002 place details. It is verified with TS-01 unit tests of the rules with fixed evidence and a controlled clock, in-process HTTP contract tests, and integration tests on disposable PostgreSQL 18 with an hcm-r1 import, the published holiday calendars, a fixture release that retires an option and contention cases for Save against budget, cap, eligibility and suspension changes, with Open-Meteo replaced by a controlled forecast and without external network calls. The web track owns My plans with its In progress and Saved tabs, the start form, the planner with participant selection, stop editing with keyboard-operable reordering, the spending and checks panel, the Save dialogs with one Idempotency-Key per dialog, the saved schedule view with budget status, the No Active Release state, the My plans header link for active member sessions, the Plan a group trip and Group schedules entry points on the FEAT-003 group page, localization and accessibility. It is verified with component tests using contract-aligned controlled responses and Chromium checks. A separate integration ticket proves the joined boundary through the browser, the running API and isolated PostgreSQL seeded through the importer with hcm-r1 and the published holiday calendars, using synthetic member accounts in separate sessions and the real Open-Meteo endpoint. It covers an individual and a group trip planned, reloaded, corrected after a violation and saved, the saved group schedule seen by another member, and a later budget change shown as over budget. It also exercises draft access by another member, Save without a session, and repeated, concurrent and invalid Saves directly over HTTP with Postman CLI, verifies forecast coverage and the warning under a simulated provider outage, confirms the recorded Manual Mode event sequence without personal fields, and runs the TS-08 accessibility and layout checks with manual keyboard and screen-reader checks. Controlled-response checks do not count as integration evidence. Operations verifies the release-only conditions in an authorized isolated environment before exposure.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-004/spec.md#nfr-005-real-boundary-acceptance-before-exposure",
+        "revision": "e2b0a97673396cb20cd2b09a492d030b460d6d8f"
+      }
+    ],
+    "exposure-boundary": "Confine unfinished planning behavior, including the My plans header link, the /plans, /plans/new, /plans/{sessionId} and /schedules/{scheduleId} routes, the Plan a group trip and Group schedules entry points on the group page and the planning API operations, to isolated development, CI or authorized release verification. FEAT-002 discovery, FEAT-003 groups and FEAT-005 place activity stay exposed as they are; the optional typicalDurationMin on place details is compatible with their clients. Before public exposure, demonstrate UJ-04 and the participant and over-budget parts of UJ-02 on the release candidate through the browser and HTTP API with PostgreSQL seeded from hcm-r1 and the published holiday calendars, real member sessions and the real Open-Meteo endpoint. Confirm that migration 00009 is applied on the target store, that protected planning responses keep Cache-Control: no-store through any proxy or CDN, and that deployed logs, traces and planning events contain no personal caps, member names or email addresses. Record the deployed revision, environment, checked release and calendar versions and journey outcomes, and obtain separate release authorization. Open-Meteo free-tier eligibility for the public deployment belongs to FEAT-013 under data impact D-09."
+  }
 }
