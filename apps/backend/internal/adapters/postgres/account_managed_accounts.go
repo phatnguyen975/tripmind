@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -168,4 +169,70 @@ func (s *ManagedAccountStore) GetManagedAccount(ctx context.Context, accountID u
 		ActiveSessionCount: activeCount,
 		StatusHistory:      history,
 	}, nil
+}
+
+// SuspendManagedAccount atomically suspends a managed account, revokes sessions/invitations, and logs the action.
+func (r *ManagedAccountStore) SuspendManagedAccount(
+	ctx context.Context,
+	input accounts.SuspendManagedAccountInput,
+	actionID uuid.UUID,
+	actedAt time.Time,
+) (accounts.ManagedAccountDetail, error) {
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return accounts.ManagedAccountDetail{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := r.queries.WithTx(tx)
+	pgAccountID := pgtype.UUID{Bytes: input.AccountID, Valid: true}
+	locked, err := q.LockManagedAccountForUpdate(ctx, pgAccountID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return accounts.ManagedAccountDetail{}, accounts.ErrManagedAccountNotFound
+		}
+		return accounts.ManagedAccountDetail{}, err
+	}
+	if locked.Status == accounts.StatusSuspended {
+		return accounts.ManagedAccountDetail{}, accounts.ErrAccountAlreadySuspended
+	}
+
+	if err := q.SuspendManagedAccount(ctx, pgAccountID); err != nil {
+		return accounts.ManagedAccountDetail{}, err
+	}
+	if err := q.RevokeAccountRefreshGrants(ctx, pgAccountID); err != nil {
+		return accounts.ManagedAccountDetail{}, err
+	}
+	if locked.Status == accounts.StatusPendingActivation {
+		if err := q.RevokeOpenBusinessInvitations(ctx, pgAccountID); err != nil {
+			return accounts.ManagedAccountDetail{}, err
+		}
+		if err := q.RevokeOpenMemberActivationChallenges(ctx, pgAccountID); err != nil {
+			return accounts.ManagedAccountDetail{}, err
+		}
+	}
+	reason := input.Reason
+	if err := q.InsertAccountStatusAction(ctx, accountsql.InsertAccountStatusActionParams{
+		ID:        pgtype.UUID{Bytes: actionID, Valid: true},
+		AccountID: pgAccountID,
+		AdminID:   pgtype.UUID{Bytes: input.AdminID, Valid: true},
+		Action:    "suspend",
+		Reason:    &reason,
+		ActedAt:   pgtype.Timestamptz{Time: actedAt.UTC(), Valid: true},
+	}); err != nil {
+		return accounts.ManagedAccountDetail{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return accounts.ManagedAccountDetail{}, err
+	}
+	return r.GetManagedAccount(ctx, input.AccountID)
+}
+
+// UpdateStatusActionDelivery records the post-commit email delivery outcome for a status action.
+func (r *ManagedAccountStore) UpdateStatusActionDelivery(ctx context.Context, actionID uuid.UUID, state string, errorCode *string) error {
+	return r.queries.UpdateAccountStatusActionDelivery(ctx, accountsql.UpdateAccountStatusActionDeliveryParams{
+		ID:                pgtype.UUID{Bytes: actionID, Valid: true},
+		DeliveryState:     state,
+		DeliveryErrorCode: errorCode,
+	})
 }
