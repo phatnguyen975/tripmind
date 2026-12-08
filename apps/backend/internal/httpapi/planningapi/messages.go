@@ -29,6 +29,12 @@ func messageFor(pointer string) string {
 		return "Send a JSON object."
 	case "/draftRevision":
 		return "Send the draft revision you edited."
+	case "/sessionId":
+		return "Send the identifier of your planning session."
+	case "/inputRevision":
+		return "Send the input revision you reviewed."
+	case "/estimateDigest":
+		return "Send the estimateDigest of the evaluation you reviewed."
 	case "/itinerary":
 		return "Send a list of the dates that have stops."
 	}

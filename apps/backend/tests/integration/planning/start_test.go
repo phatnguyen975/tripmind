@@ -4,6 +4,7 @@ package planningintegration
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,7 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi/planningapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 	"github.com/phatnguyen975/tripmind/backend/tests/internal/contractschema"
 )
@@ -58,6 +60,25 @@ func newServerWith(t *testing.T, published bool) *startServer {
 // newServerAtClock is newServerWith with the clock set to now.
 func newServerAtClock(t *testing.T, published bool, now func() time.Time) *startServer {
 	t.Helper()
+	return newConfiguredServer(t, serverConfig{published: published, now: now})
+}
+
+// serverConfig varies what a startServer is built from. The zero value is the
+// default server: the hcm-r1 release, a controlled forecast that has nothing to
+// say and no Save hook.
+type serverConfig struct {
+	published bool
+	now       func() time.Time
+	// source replaces the controlled forecast when it is not nil.
+	source planning.ForecastSource
+	// release replaces release1 as the published release when it is not nil.
+	release *release
+	// hook is called at the points of a Save transaction.
+	hook func(context.Context, postgres.SavePoint) error
+}
+
+func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	s := newStore(t)
 	s.seedGroup(3_000_000)
@@ -67,19 +88,32 @@ func newServerAtClock(t *testing.T, published bool, now func() time.Time) *start
 		($3, 'admin@example.test', 'Admin', 'admin', 'active', 'hash', now())`, suspendedID, businessID, adminID)
 	s.exec(`INSERT INTO accounts (id, email, display_name, role, status, registration_started_at)
 		VALUES ($1, 'pending@example.test', 'Pending', 'member', 'pending_activation', now())`, pendingID)
-	if published {
-		s.publishRelease(release1())
+	if cfg.published {
+		published := release1()
+		if cfg.release != nil {
+			published = *cfg.release
+		}
+		s.publishRelease(published)
 		s.publishCalendars()
 	}
 	forecast := &forecasts{}
+	var source planning.ForecastSource = forecast
+	if cfg.source != nil {
+		source = cfg.source
+	}
 	tokens := accounts.NewAccessTokens(bytes.Repeat([]byte{0x6b}, 32))
 	router := httpapi.NewRouter("")
-	evaluator := s.evaluator(now, forecast)
+	evaluator := s.evaluator(cfg.now, source)
 	choices := bootstrap.PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: s.pool}})
 	planningapi.RegisterRoutes(router, planningapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: s.pool}},
 		Start:         planning.SessionStart{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: s.pool}, Choices: choices},
 		Sessions:      planning.Sessions{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: s.pool}, Choices: choices},
+		Schedules: planning.Saves{
+			Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: s.pool},
+			Store:    postgres.PlanningSchedules{Pool: s.pool, Hook: cfg.hook},
+			Releases: places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}}, Choices: choices,
+		},
 	})
 	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast}
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
@@ -107,5 +108,36 @@ func TestRegisterPlanningExposesTheSessionRoutes(t *testing.T) {
 		if response.Code != http.StatusUnauthorized || response.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("signed-out %s %s = %d, Cache-Control %q; want 401 from the registered route", route[0], route[1], response.Code, response.Header().Get("Cache-Control"))
 		}
+	}
+}
+
+// FEAT-004-T05.2: Save is bound to the planning stores, the group inputs, the
+// forecast source and the places operation that reads the accepted release,
+// and the Save hook that tests use is not set.
+func TestPlanningServicesBindTheSaveOperation(t *testing.T) {
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	saves, ok := services.Schedules.(planning.Saves)
+	if !ok {
+		t.Fatalf("schedules = %#v, want a planning.Saves", services.Schedules)
+	}
+	if saves.Sessions == nil || saves.Store == nil || saves.Releases == nil || saves.Choices == nil || saves.Evaluator.Groups == nil ||
+		saves.Evaluator.Forecasts == nil || saves.Evaluator.Now == nil || saves.Evaluator.Evidence.Releases == nil {
+		t.Fatalf("saves = %+v, want the stores, release source, group inputs, forecasts and clock wired", saves)
+	}
+	store, ok := saves.Store.(postgres.PlanningSchedules)
+	if !ok || store.Hook != nil {
+		t.Fatalf("store = %#v, want the PostgreSQL schedule store without a test hook", saves.Store)
+	}
+}
+
+func TestRegisterPlanningExposesTheSaveRoute(t *testing.T) {
+	router := httpapi.NewRouter("")
+	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	response := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/schedules", strings.NewReader(`{}`))
+	request.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusUnauthorized || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("signed-out POST /schedules = %d, Cache-Control %q; want 401 from the registered route", response.Code, response.Header().Get("Cache-Control"))
 	}
 }

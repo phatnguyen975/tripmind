@@ -50,6 +50,8 @@ func (d LocalDate) Weekday() time.Weekday {
 }
 
 const (
+	// ViolationScheduleEmpty means the draft has no stop on any date.
+	ViolationScheduleEmpty ViolationCode = "scheduleEmpty"
 	// ViolationTripDatePast means the first trip date is before the
 	// evaluation instant's local date.
 	ViolationTripDatePast ViolationCode = "tripDatePast"
@@ -206,6 +208,9 @@ type FeasibilityResult struct {
 func CheckFeasibility(in FeasibilityInput) FeasibilityResult {
 	var res FeasibilityResult
 	ev := &evaluation{unavailable: map[LocalDate]bool{}, used: map[LocalDate]bool{}}
+	if !hasStops(in.Itinerary) {
+		res.Violations = append(res.Violations, Violation{Code: ViolationScheduleEmpty})
+	}
 	if first, ok := firstTripDate(in.Days); ok && first.Before(in.Now.Date) {
 		res.Violations = append(res.Violations, Violation{Code: ViolationTripDatePast, Date: first})
 	}
@@ -241,6 +246,16 @@ func CheckFeasibility(in FeasibilityInput) FeasibilityResult {
 		}
 	}
 	return res
+}
+
+// hasStops reports whether any date of the itinerary has a stop.
+func hasStops(itinerary []ItineraryDate) bool {
+	for _, date := range itinerary {
+		if len(date.Stops) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // evaluation holds what is reported once per civil date across the draft.

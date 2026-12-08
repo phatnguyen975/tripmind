@@ -54,5 +54,9 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings) planningapi.
 		},
 		Start:    planning.SessionStart{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
 		Sessions: planning.Sessions{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
+		Schedules: planning.Saves{
+			Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: pool},
+			Store: postgres.PlanningSchedules{Pool: pool}, Releases: facts, Choices: choices,
+		},
 	}
 }

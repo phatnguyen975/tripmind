@@ -174,6 +174,41 @@ func (p PlanningFacts) Read(ctx context.Context, request PlanningFactsRequest) (
 	return result, nil
 }
 
+// ReadRelease returns the requested places and options as the release with the
+// given identifier holds them, whether or not it is the active one, so a
+// schedule accepted against a release keeps its names after later releases. It
+// reads no travel legs and names nothing from another release: an identifier
+// the release lacks is simply absent.
+func (p PlanningFacts) ReadRelease(ctx context.Context, releaseID string, request PlanningFactsRequest) (PlanningFactsResult, error) {
+	if p.Store == nil {
+		return PlanningFactsResult{}, errors.New("planning facts store is not configured")
+	}
+	result := newPlanningFactsResult(Release{ID: releaseID})
+	if placeIDs := storableIDs(request.PlaceIDs); len(placeIDs) > 0 {
+		records, err := p.Store.PlanningPlaces(ctx, releaseID, placeIDs)
+		if err != nil {
+			return PlanningFactsResult{}, fmt.Errorf("read places of release %s: %w", releaseID, err)
+		}
+		for _, record := range records {
+			place := record.Place
+			if place.WeeklyHours, err = weeklyHours(record.Periods); err != nil {
+				return PlanningFactsResult{}, fmt.Errorf("place %q of release %s: %w", place.ID, releaseID, err)
+			}
+			result.Places[place.ID] = place
+		}
+	}
+	if optionIDs := storableIDs(request.OptionIDs); len(optionIDs) > 0 {
+		options, err := p.Store.PlanningOptions(ctx, releaseID, optionIDs)
+		if err != nil {
+			return PlanningFactsResult{}, fmt.Errorf("read options of release %s: %w", releaseID, err)
+		}
+		for _, option := range options {
+			result.Options[option.ID] = option
+		}
+	}
+	return result, nil
+}
+
 // NoRelease stands for the active release in a read of retired display facts
 // when no release is active: it matches no stored release, so every published
 // release counts as an earlier one.

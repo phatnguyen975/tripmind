@@ -7,3 +7,11 @@
 7ec52dd69bfe7cfa6a0b55652a7206168b6398bb:docs/features/FEAT-003/ui-prototype/data/fixtures.js:generic-api-key:56
 7ec52dd69bfe7cfa6a0b55652a7206168b6398bb:docs/features/FEAT-003/ui-prototype/data/fixtures.js:generic-api-key:85
 7ec52dd69bfe7cfa6a0b55652a7206168b6398bb:docs/features/FEAT-003/ui-prototype/data/fixtures.js:generic-api-key:86
+
+# Verified false positives: fabricated Idempotency-Key values in FEAT-004 Save
+# integration tests (save-key-linh-0001 and save-key-linh-0002). No system
+# issued these values; they are fixed strings that the tests send to a
+# disposable database. Format: commit:file:rule:line.
+380df5f5cd92e882c14f2583900ffb65320668ef:apps/backend/tests/integration/planning/schedule_save_test.go:generic-api-key:28
+dbb6091a2aec9656ed8a9dd9b394426017a0f0b9:apps/backend/tests/integration/planning/schedule_replay_test.go:generic-api-key:424
+a62853b871944e7a04d8ad1f84711283b58b45cb:apps/backend/tests/integration/planning/schedule_concurrency_test.go:generic-api-key:416

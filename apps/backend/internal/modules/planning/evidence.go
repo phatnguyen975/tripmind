@@ -86,7 +86,8 @@ type Coordinates struct{ Latitude, Longitude float64 }
 
 // EvidenceResult is the evidence one evaluation reads.
 type EvidenceResult struct {
-	// ReleaseVersion is the version of the active checked release.
+	// ReleaseID and ReleaseVersion identify the active checked release.
+	ReleaseID      string
 	ReleaseVersion string
 	// Facts are the active release's facts for the draft's places and options.
 	Facts ReleaseFacts
@@ -156,6 +157,7 @@ func evidenceOf(read places.PlanningFactsResult) (EvidenceResult, error) {
 		return EvidenceResult{}, err
 	}
 	return EvidenceResult{
+		ReleaseID:      read.Release.ID,
 		ReleaseVersion: read.Release.Version,
 		Facts:          facts,
 		Coordinates:    coordinates(read),

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/planningsql"
@@ -16,6 +17,16 @@ var _ planning.HolidayCalendarSource = PlanningCalendars{}
 // capability of their own, so planning's adapter reads them.
 type PlanningCalendars struct {
 	Pool *pgxpool.Pool
+	// tx, when set, runs every read on that transaction instead of the pool.
+	tx pgx.Tx
+}
+
+// db is what the calendar queries run on.
+func (c PlanningCalendars) db() planningsql.DBTX {
+	if c.tx != nil {
+		return c.tx
+	}
+	return c.Pool
 }
 
 // ActiveHolidayCalendars returns the active release of each requested year
@@ -28,7 +39,7 @@ func (c PlanningCalendars) ActiveHolidayCalendars(ctx context.Context, years []i
 	for i, year := range years {
 		requested[i] = int32(year)
 	}
-	q := planningsql.New(c.Pool)
+	q := planningsql.New(c.db())
 	rows, err := q.ListActiveHolidayCalendars(ctx, requested)
 	if err != nil {
 		return nil, err

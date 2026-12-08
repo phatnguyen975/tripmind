@@ -236,3 +236,30 @@ func TestCheckFeasibilityViolationOrder(t *testing.T) {
 		}
 	}
 }
+
+// FEAT-004-T05.4-AC-07: a draft without a stop on any date breaks the schedule
+// rule, reported first, whether it has no date at all or only dates without stops.
+func TestCheckFeasibilityDraftWithoutStops(t *testing.T) {
+	noDates := individualTrip()
+	noDates.Itinerary = nil
+	pastEmpty := individualTrip()
+	pastEmpty.Now = domain.LocalInstant{Date: dec13, Minute: at(10, 0)}
+
+	tests := []struct {
+		name string
+		in   domain.FeasibilityInput
+		want []domain.Violation
+	}{
+		{"no itinerary date", noDates, []domain.Violation{{Code: domain.ViolationScheduleEmpty}}},
+		{"an itinerary date without stops", individualTrip(), []domain.Violation{{Code: domain.ViolationScheduleEmpty}}},
+		{"it comes before every other violation", pastEmpty, []domain.Violation{
+			{Code: domain.ViolationScheduleEmpty},
+			{Code: domain.ViolationTripDatePast, Date: dec12},
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			wantViolations(t, domain.CheckFeasibility(tc.in), tc.want...)
+		})
+	}
+}
