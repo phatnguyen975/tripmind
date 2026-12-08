@@ -48,6 +48,14 @@
     {
       "target": "docs/contracts/openapi.yaml",
       "revision": "b394094ad2b89c6cfabf7fca44773f5b6fdf9425"
+    },
+    {
+      "target": "docs/features/FEAT-009/data-impact.md",
+      "revision": "be4ad171f1672186a0601984e7999c45a229c1b4"
+    },
+    {
+      "target": "docs/blueprint/database-design.md",
+      "revision": "be4ad171f1672186a0601984e7999c45a229c1b4"
     }
   ]
 }
