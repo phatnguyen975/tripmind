@@ -13,6 +13,8 @@ tags:
     description: Registration, sign-in, sessions, recovery and member interests.
   - name: Business Invitations
     description: Administrator provisioning, management, and recipient activation of business accounts.
+  - name: Account Administration
+    description: Administrator search, inspection, suspension, and reactivation of member and business accounts.
   - name: Places
     description: Public search and details of checked places.
   - name: Place Activity
@@ -58,6 +60,14 @@ paths:
     $ref: ./paths/accounts/business-invitation-preview.yaml
   /business-invitations/activation:
     $ref: ./paths/accounts/business-invitation-activation.yaml
+  /admin/accounts:
+    $ref: ./paths/accounts/admin-accounts.yaml
+  /admin/accounts/{accountId}:
+    $ref: ./paths/accounts/admin-account.yaml
+  /admin/accounts/{accountId}/suspension:
+    $ref: ./paths/accounts/admin-account-suspension.yaml
+  /admin/accounts/{accountId}/reactivation:
+    $ref: ./paths/accounts/admin-account-reactivation.yaml
   /places:
     $ref: ./paths/places/places.yaml
   /places/{placeId}:

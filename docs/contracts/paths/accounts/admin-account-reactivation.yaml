@@ -1,0 +1,181 @@
+parameters:
+  - name: accountId
+    in: path
+    required: true
+    description: Identifier of the suspended `member` or `business` account to reactivate.
+    schema:
+      type: string
+      format: uuid
+    example: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+
+post:
+  operationId: reactivateManagedAccount
+  tags:
+    - Account Administration
+  summary: Reactivate a suspended member or business account
+  description: |-
+    ### Access
+
+    Requires an active `admin` account authenticated with a bearer access token. Signed-out callers receive `401`, and non-administrator or suspended callers receive `403 access-denied`. Targeting a nonexistent or `admin` account returns `404 managed-account-not-found`.
+
+    ### Effect
+
+    Locks the target account row and atomically:
+
+    - Restores `status` to `active` when `activatedAt` is non-null, or to `pending_activation` when `activatedAt` is `null`.
+    - Persists the `reactivate` action record with the optional trimmed `reason` (normalized to `null` when omitted or blank) and initial `deliveryState: "pending"`.
+
+    Reactivation never revives previously revoked `refresh_grants`, business invitations, or member activation challenges. An activated account must sign in again; a pending account requires a fresh activation challenge or a reissued business invitation.
+
+    ### Email Delivery
+
+    Notification email informing the user that account access has been restored is sent **after** the database transaction commits. Both `sent` and `failed` delivery outcomes return `200` with the updated account detail so the frontend can display `statusHistory[0].deliveryState` and `deliveryErrorCode`. Delivery failure never rolls back reactivation.
+
+    ### Concurrency and Conflicts
+
+    Competing mutations serialize under the account row lock. If the account is not currently `suspended` (`active` or `pending_activation`), returns `409 account-not-suspended` without recording a duplicate action or sending an email.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Optional reactivation reason to record in the account status history. Send `{}` when omitting the reason.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          properties:
+            reason:
+              type:
+                - string
+                - "null"
+              maxLength: 500
+              description: Optional explanation for reactivating the account (trimmed, up to `500` characters). Omitted, `null`, or blank values are persisted as `null`.
+              examples:
+                - Appeal reviewed and approved
+        examples:
+          withReason:
+            summary: Reactivate with an optional reason
+            value:
+              reason: Appeal reviewed and approved
+          withoutReason:
+            summary: Reactivate without a reason
+            value: {}
+  responses:
+    "200":
+      description: Account reactivated to `active` or `pending_activation`. Inspect `statusHistory[0].deliveryState` to confirm whether the notification email was `sent` or `failed`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/accounts/managed-account-detail.yaml
+          examples:
+            restoredActive:
+              summary: Previously activated member restored to active
+              value:
+                accountId: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+                displayName: Linh Tran
+                email: linh@example.com
+                avatarUrl: null
+                role: member
+                status: active
+                createdAt: "2026-12-01T08:00:00Z"
+                activatedAt: "2026-12-01T08:05:00Z"
+                signInMethods:
+                  hasLocalPassword: true
+                  linkedProviders:
+                    - google
+                activeSessionCount: 0
+                statusHistory:
+                  - id: 5d9e2f3a-7b8c-4d9e-0f1a-2b3c4d5e6f7a
+                    action: reactivate
+                    reason: Appeal reviewed and approved
+                    actedBy:
+                      accountId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                      displayName: Admin Minh
+                      email: minh@tripmind.example
+                    actedAt: "2026-12-09T03:00:00Z"
+                    deliveryState: sent
+                    deliveryErrorCode: null
+                  - id: 4c8d1e2f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
+                    action: suspend
+                    reason: Repeated spam reports verified by moderation
+                    actedBy:
+                      accountId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                      displayName: Admin Minh
+                      email: minh@tripmind.example
+                    actedAt: "2026-12-09T02:00:00Z"
+                    deliveryState: sent
+                    deliveryErrorCode: null
+            restoredPending:
+              summary: Unactivated business restored to pending_activation without a reason
+              value:
+                accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                displayName: Saigon Craft Coffee
+                email: hello@saigoncraft.example
+                avatarUrl: null
+                role: business
+                status: pending_activation
+                createdAt: "2026-12-08T09:00:00Z"
+                activatedAt: null
+                signInMethods:
+                  hasLocalPassword: false
+                  linkedProviders: []
+                activeSessionCount: 0
+                statusHistory:
+                  - id: 6e0f3a4b-8c9d-4e0f-1a2b-3c4d5e6f7a8b
+                    action: reactivate
+                    reason: null
+                    actedBy:
+                      accountId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                      displayName: Admin Minh
+                      email: minh@tripmind.example
+                    actedAt: "2026-12-09T03:15:00Z"
+                    deliveryState: sent
+                    deliveryErrorCode: null
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/accounts/admin-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/accounts/admin-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/accounts/managed-account-not-found.yaml
+    "409":
+      description: The target account is not currently `suspended`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:account-not-suspended
+            title: Account is not suspended
+            status: 409
+            detail: Only suspended accounts can be reactivated.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: Request fields failed validation (`reason` exceeds 500 characters).
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Request fields could not be accepted
+            status: 422
+            detail: Check the highlighted fields.
+            errors:
+              - pointer: /reason
+                code: tooLong
+                message: Keep the reactivation reason within 500 characters.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -18,7 +18,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -26,6 +26,36 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify account access, suspension of existing sessions, reactivation, data retention and member-only cap changes."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-010/spec.md",
+      "revision": "54d7ea612490a3be01c1c499d9a34bc918d75cd3"
+    },
+    {
+      "target": "docs/features/FEAT-010/api-contract.md",
+      "revision": "fda4e0d2184e711512f09c5eb659b6ac36f0bc61"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "5881e0012bd88f340be81aeae839008191916b48"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "fda4e0d2184e711512f09c5eb659b6ac36f0bc61"
+    },
+    {
+      "target": "docs/features/FEAT-010/data-impact.md",
+      "revision": "f9807e423f9e07dd429afaf3fde6701fe1602126"
+    },
+    {
+      "target": "docs/blueprint/database-design.md",
+      "revision": "f9807e423f9e07dd429afaf3fde6701fe1602126"
+    },
+    {
+      "target": "docs/features/FEAT-010/ui-prototype/README.md",
+      "revision": "5cccb5e39b9a98e80cd7bf868f963a246e40258f"
     }
   ]
 }
