@@ -40,7 +40,12 @@ export function createHttpClient({
     overrideToken?: string | null,
   ): Promise<Response> => {
     const headers = new Headers(options.headers);
-    if (options.body !== undefined && !headers.has("Content-Type")) {
+    const isFormData = options.body instanceof FormData;
+    if (
+      options.body !== undefined &&
+      !isFormData &&
+      !headers.has("Content-Type")
+    ) {
       headers.set("Content-Type", "application/json");
     }
 
@@ -51,13 +56,19 @@ export function createHttpClient({
       }
     }
 
+    const requestBody =
+      options.body === undefined
+        ? undefined
+        : isFormData
+          ? (options.body as FormData)
+          : JSON.stringify(options.body);
+
     return fetchImpl(`${baseUrl}${path}`, {
       method: options.method ?? "GET",
       headers,
       credentials: options.credentials,
       signal: options.signal,
-      body:
-        options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: requestBody,
     });
   };
 
