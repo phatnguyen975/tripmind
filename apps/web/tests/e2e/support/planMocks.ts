@@ -1,5 +1,8 @@
 import type { Page, Route } from "@playwright/test";
 import {
+  an,
+  linh,
+  minh,
   plannerSession,
   plannerSessionId,
 } from "../../support/plannerFixtures.ts";
@@ -149,7 +152,7 @@ export async function mockStart(page: Page) {
   return bodies;
 }
 
-export { plannerSession, plannerSessionId };
+export { an, linh, minh, plannerSession, plannerSessionId };
 
 interface DraftRequest {
   draftRevision: number;
@@ -159,9 +162,15 @@ interface DraftRequest {
   }[];
 }
 
+interface ParticipantsRequest {
+  inputRevision: number;
+  participantIds?: string[];
+}
+
 /**
  * Serves one planning session for any session address and stores each
- * draft it receives, answering with the session at the next revision.
+ * draft and participant change it receives, answering with the session at
+ * the next revision.
  */
 export async function mockSession(
   page: Page,
@@ -169,11 +178,39 @@ export async function mockSession(
 ) {
   let current = body;
   const drafts: DraftRequest[] = [];
-  await page.route(/\/planning-sessions\/[0-9a-f-]{36}$/, (route) =>
-    route.request().method() === "GET"
-      ? route.fulfill({ json: current })
-      : route.fallback(),
-  );
+  const participantChanges: ParticipantsRequest[] = [];
+  await page.route(/\/planning-sessions\/[0-9a-f-]{36}$/, (route) => {
+    const method = route.request().method();
+    if (method === "GET") return route.fulfill({ json: current });
+    if (method !== "PATCH") return route.fallback();
+    const request = route.request().postDataJSON() as ParticipantsRequest;
+    if (!request.participantIds) return route.fallback();
+    participantChanges.push(request);
+    const members = [
+      ...(current.participantChoices?.eligibleMembers ?? []),
+      ...(current.participantChoices?.unavailableMembers ?? []),
+    ];
+    current = {
+      ...current,
+      inputRevision: request.inputRevision + 1,
+      inputs: {
+        ...current.inputs,
+        participants: request.participantIds.map((participantId) => ({
+          participantId,
+          displayName: members.find((item) => item.memberId === participantId)!
+            .displayName,
+          isCreator: current.inputs.participants.some(
+            (item) => item.participantId === participantId && item.isCreator,
+          ),
+        })),
+      },
+      draft: {
+        ...current.draft,
+        draftRevision: current.draft.draftRevision + 1,
+      },
+    };
+    return route.fulfill({ json: current });
+  });
   await page.route(/\/planning-sessions\/[0-9a-f-]{36}\/draft$/, (route) => {
     const request = route.request().postDataJSON() as DraftRequest;
     drafts.push(request);
@@ -195,5 +232,5 @@ export async function mockSession(
     };
     return route.fulfill({ json: current });
   });
-  return drafts;
+  return { drafts, participantChanges };
 }

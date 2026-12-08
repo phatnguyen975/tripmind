@@ -23,6 +23,7 @@ import type { PlanningProblem } from "../model/planningProblem";
 import type { TripChanges } from "../model/tripForm";
 import { useDraftWrites, type WriteOutcome } from "../model/useDraftWrites";
 import { DayCard } from "./DayCard";
+import { ParticipantsCard } from "./ParticipantsCard";
 import type { TimeCommit } from "./StopCard";
 import { TripDetailsDialog } from "./TripDetailsDialog";
 
@@ -181,6 +182,25 @@ export function Planner({
     });
   };
 
+  /** Replaces a group trip's participants; the card shows errors itself. */
+  const changeParticipants = (
+    participantIds: string[],
+  ): Promise<WriteOutcome> => {
+    if (writes.isBusy()) return Promise.resolve({ kind: "skipped" });
+    return writes.submit({
+      send: (current) =>
+        changePlanningInputs(
+          client,
+          current.sessionId,
+          { inputRevision: current.inputRevision, participantIds },
+          locale,
+        ),
+      focusKey: "participants",
+      message: copy.participantsUpdated,
+      inline: true,
+    });
+  };
+
   const loadLatest = async () => {
     if (await onReload()) writes.resume();
   };
@@ -302,6 +322,14 @@ export function Planner({
           </p>
           <p>{budget}</p>
           {open && <p className="text-sm text-[var(--muted)]">{status}</p>}
+          {open && session.participantChoices && (
+            <ParticipantsCard
+              session={session}
+              choices={session.participantChoices}
+              disabled={disabled}
+              onSubmit={changeParticipants}
+            />
+          )}
         </Panel>
       </section>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-5">

@@ -5,7 +5,10 @@ import {
   setPreferences,
 } from "./support/browserChecks.js";
 import {
+  an,
   draft,
+  linh,
+  minh,
   mockPlanner,
   mockSession,
   plannerSession,
@@ -40,6 +43,9 @@ const session = plannerSession({
   },
 });
 
+// An was suspended after being selected, so An can only be deselected.
+const groupSession = plannerSession({ scope: "group", unavailable: [an] });
+
 const plannerPath = `/plans/${plannerSessionId}`;
 
 test.describe("Planner", () => {
@@ -62,7 +68,7 @@ test.describe("Planner", () => {
     page,
   }) => {
     await mockPlanner(page);
-    const drafts = await mockSession(page, session);
+    const { drafts } = await mockSession(page, session);
     await page.goto(plannerPath);
     const start = page.getByLabel("Giờ bắt đầu").first();
     await expect(start).toHaveValue("09:00");
@@ -109,10 +115,84 @@ test.describe("Planner", () => {
     }
   });
 
+  test("updates the participants with the keyboard alone", async ({ page }) => {
+    await mockPlanner(page);
+    const { participantChanges } = await mockSession(page, groupSession);
+    await page.goto(plannerPath);
+    const participants = page.getByRole("group", { name: "Người tham gia" });
+    const minhBox = participants.getByRole("checkbox", { name: "Minh" });
+    await expect(minhBox).toBeChecked();
+    await participants
+      .getByRole("checkbox", { name: "Linh · Trưởng nhóm" })
+      .focus();
+    await page.keyboard.press("Tab");
+    await expect(minhBox).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(minhBox).not.toBeChecked();
+    // An's box comes next: still checked and enabled until An is removed.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Tab");
+    const update = page.getByRole("button", {
+      name: "Cập nhật người tham gia",
+    });
+    await expect(update).toBeFocused();
+    let stored = page.waitForResponse(
+      (response) => response.request().method() === "PATCH",
+    );
+    await page.keyboard.press("Enter");
+    await stored;
+
+    await expect(
+      participants.getByRole("checkbox", { name: "An · không khả dụng" }),
+    ).toBeDisabled();
+    await expect(update).toBeFocused();
+    expect(participantChanges).toEqual([
+      { inputRevision: 1, participantIds: [linh] },
+    ]);
+    await page.keyboard.press("Shift+Tab");
+    await expect(minhBox).toBeFocused();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Tab");
+    stored = page.waitForResponse(
+      (response) => response.request().method() === "PATCH",
+    );
+    await page.keyboard.press("Enter");
+    await stored;
+    await expect(update).toBeEnabled();
+    await expect(minhBox).toBeChecked();
+    await expect(update).toBeFocused();
+    expect(participantChanges).toEqual([
+      { inputRevision: 1, participantIds: [linh] },
+      { inputRevision: 2, participantIds: [linh, minh] },
+    ]);
+  });
+
   for (const [locale, theme] of [
     ["vi", "light"],
     ["en", "dark"],
   ] as const) {
+    test(`has no axe violations for a group trip in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await mockPlanner(page);
+      await mockSession(page, groupSession);
+      await page.goto(plannerPath);
+      const participants = page.getByRole("group", {
+        name: locale === "vi" ? "Người tham gia" : "Participants",
+      });
+      await expect(participants.getByRole("checkbox")).toHaveCount(3);
+      await expectNoSeriousViolations(page);
+      // The required-selection error below the group.
+      for (const box of await participants.getByRole("checkbox").all()) {
+        if (await box.isChecked()) await box.uncheck();
+      }
+      await participants.getByRole("button").click();
+      await expect(participants.getByRole("alert")).toBeVisible();
+      await expectNoSeriousViolations(page);
+    });
+
     test(`has no axe violations in ${locale} ${theme}, including Edit details`, async ({
       page,
     }) => {

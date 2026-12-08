@@ -113,6 +113,8 @@ export interface PlannerSessionFixture {
   /** Stops per itinerary date, in visit order. */
   itinerary?: Record<string, StopFixture[]>;
   participants?: string[];
+  /** The participant who started the session; Linh unless set. */
+  creator?: string;
   unavailable?: string[];
   violations?: { code: string; message: string; stopId?: string | null }[];
 }
@@ -131,6 +133,7 @@ export function plannerSession({
   days = twoTripDays,
   itinerary = {},
   participants = scope === "group" ? [linh, minh, an] : [linh],
+  creator = linh,
   unavailable = [],
   violations = [],
 }: PlannerSessionFixture = {}) {
@@ -190,7 +193,7 @@ export function plannerSession({
       participants: participants.map((id) => ({
         participantId: id,
         displayName: people[id],
-        isCreator: id === linh,
+        isCreator: id === creator,
       })),
     },
     participantChoices:
