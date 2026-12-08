@@ -30,8 +30,12 @@ const (
 	SavePointBeforeReplayMapping SavePoint = "before-replay-mapping"
 )
 
-// eventSaveAccepted is the kind of the event an accepted Save records.
-const eventSaveAccepted = "save_accepted"
+// The kinds of event a Save records.
+const (
+	eventSaveAccepted       = "save_accepted"
+	eventSaveRejected       = "save_rejected"
+	eventViolationsObserved = "violations_observed"
+)
 
 // publicationScopeChecked is the publication lock scope of the checked data.
 // A holiday calendar's scope is its year.
@@ -147,6 +151,56 @@ func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.Sa
 		return "", fmt.Errorf("save schedule: %w", err)
 	}
 	return scheduleID, nil
+}
+
+// RecordRejectedSave records a rejected Save in a transaction of its own. It
+// takes the session row FOR UPDATE, which orders its sequence number after the
+// session's other writers, and writes nothing unless the session is still open.
+// The session row itself is not changed. A violation the Save observed is
+// recorded once for its revision pair.
+func (s PlanningSchedules) RecordRejectedSave(ctx context.Context, rejected planning.RejectedSave) error {
+	creator, err := parseUUID(rejected.CreatorID)
+	if err != nil {
+		return fmt.Errorf("creator identifier: %w", err)
+	}
+	session, err := parseUUID(rejected.SessionID)
+	if err != nil {
+		return fmt.Errorf("session identifier: %w", err)
+	}
+	detail := map[string]any{"reason": rejected.Reason}
+	if rejected.Codes != nil {
+		detail["codes"] = rejected.Codes
+	}
+	rejection, err := json.Marshal(detail)
+	if err != nil {
+		return fmt.Errorf("encode the rejection: %w", err)
+	}
+	observed, err := json.Marshal(map[string]any{"codes": rejected.ObservedCodes})
+	if err != nil {
+		return fmt.Errorf("encode the observed violations: %w", err)
+	}
+	at := pgtype.Timestamptz{Time: rejected.At, Valid: true}
+	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		queries := planningsql.New(tx)
+		state, err := queries.LockPlanningSession(ctx, planningsql.LockPlanningSessionParams{SessionID: session, CreatorID: creator})
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && state != string(planning.StateOpen)) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		if err := queries.AppendPlanningEvent(ctx, planningsql.AppendPlanningEventParams{
+			SessionID: session, Kind: eventSaveRejected, OccurredAt: at,
+			InputRevision: rejected.InputRevision, DraftRevision: rejected.DraftRevision, Detail: rejection,
+		}); err != nil {
+			return err
+		}
+		if len(rejected.ObservedCodes) == 0 {
+			return nil
+		}
+		return queries.AppendViolationsObserved(ctx, planningsql.AppendViolationsObservedParams{
+			SessionID: session, OccurredAt: at, InputRevision: rejected.InputRevision, DraftRevision: rejected.DraftRevision, Detail: observed,
+		})
+	})
 }
 
 // planningGroupInputs maps the locked Travel Groups read to the group inputs of

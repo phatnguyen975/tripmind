@@ -263,6 +263,7 @@ func writeSessionError(c *gin.Context, err error) bool {
 	var stale *planning.StaleRevisionError
 	var invalid *planning.InvalidInputError
 	var scheduleInvalid *planning.ScheduleInvalidError
+	var estimateChanged *planning.EstimateChangedError
 	switch {
 	case err == nil:
 		return false
@@ -274,6 +275,12 @@ func writeSessionError(c *gin.Context, err error) bool {
 		httpapi.WriteInvalidInput(c, issues)
 	case errors.As(err, &stale):
 		httpapi.WriteProblem(c, http.StatusConflict, staleBody(stale))
+	case errors.As(err, &estimateChanged):
+		httpapi.WriteProblem(c, http.StatusConflict, gin.H{
+			"type": "urn:tripmind:problem:estimate-changed", "title": "The estimated spending changed",
+			"detail":     "Prices changed since you reviewed this plan. Review the new estimate and save again.",
+			"evaluation": evaluationBody(estimateChanged.Evaluation, estimateChanged.InputRevision, estimateChanged.DraftRevision),
+		})
 	case errors.As(err, &scheduleInvalid):
 		evaluation := evaluationBody(scheduleInvalid.Evaluation, scheduleInvalid.InputRevision, scheduleInvalid.DraftRevision)
 		httpapi.WriteProblem(c, http.StatusUnprocessableEntity, gin.H{

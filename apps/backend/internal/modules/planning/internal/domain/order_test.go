@@ -87,11 +87,13 @@ func TestCheckFeasibilityTripDatePast(t *testing.T) {
 		return in
 	}
 
-	wantViolations(t, domain.CheckFeasibility(trip(dec7)))
+	// A draft without stops always reports scheduleEmpty (FEAT-004-T05.4-AC-07).
+	empty := domain.Violation{Code: domain.ViolationScheduleEmpty}
+	wantViolations(t, domain.CheckFeasibility(trip(dec7)), empty)
 	wantViolations(t, domain.CheckFeasibility(trip(dec7, stopAt("s1", "p001", at(9, 0), at(10, 0)))))
 
 	past := domain.Violation{Code: domain.ViolationTripDatePast, Date: dec6}
-	wantViolations(t, domain.CheckFeasibility(trip(dec6)), past)
+	wantViolations(t, domain.CheckFeasibility(trip(dec6)), empty, past)
 
 	withStops := trip(dec6, stopAt("s1", "p404", at(9, 0), at(10, 0)))
 	withStops.StartPlaceID = "p405"
@@ -106,10 +108,11 @@ func TestCheckFeasibilityTripDatePastUsesFirstTripDate(t *testing.T) {
 	in := dayTrip(dec7)
 	in.Now = domain.LocalInstant{Date: dec7, Minute: at(10, 0)}
 	in.Days = []domain.TripDay{day(dec7, at(0, 0), at(24, 0)), day(dec7.AddDays(1), at(0, 0), at(24, 0))}
-	wantViolations(t, domain.CheckFeasibility(in))
+	empty := domain.Violation{Code: domain.ViolationScheduleEmpty}
+	wantViolations(t, domain.CheckFeasibility(in), empty)
 
 	in.Now = domain.LocalInstant{Date: dec7.AddDays(1), Minute: at(10, 0)}
-	wantViolations(t, domain.CheckFeasibility(in), domain.Violation{Code: domain.ViolationTripDatePast, Date: dec7})
+	wantViolations(t, domain.CheckFeasibility(in), empty, domain.Violation{Code: domain.ViolationTripDatePast, Date: dec7})
 }
 
 // T02.5-AC-02: the earliest trip date decides whatever the order of the days,
@@ -119,9 +122,10 @@ func TestCheckFeasibilityTripDatePastIgnoresDayOrderAndEmptyTrip(t *testing.T) {
 	in := dayTrip(dec7)
 	in.Now = domain.LocalInstant{Date: dec7.AddDays(1), Minute: at(10, 0)}
 	in.Days = []domain.TripDay{day(dec7.AddDays(2), at(0, 0), at(24, 0)), day(dec7, at(0, 0), at(24, 0))}
-	wantViolations(t, domain.CheckFeasibility(in), domain.Violation{Code: domain.ViolationTripDatePast, Date: dec7})
+	empty := domain.Violation{Code: domain.ViolationScheduleEmpty}
+	wantViolations(t, domain.CheckFeasibility(in), empty, domain.Violation{Code: domain.ViolationTripDatePast, Date: dec7})
 
 	in.Days = nil
 	in.Itinerary = nil
-	wantViolations(t, domain.CheckFeasibility(in))
+	wantViolations(t, domain.CheckFeasibility(in), empty)
 }

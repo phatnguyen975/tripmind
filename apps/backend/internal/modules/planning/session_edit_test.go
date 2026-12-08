@@ -532,3 +532,46 @@ func TestReplaceDraftMakesRandomIdentitiesByDefault(t *testing.T) {
 }
 
 func regexpMatch(pattern, text string) bool { return regexp.MustCompile(pattern).MatchString(text) }
+
+// FEAT-004-T05.4-AC-10, AC-11 (D-10): a draft without stops is reported but its
+// violation is not recorded as an event, and the other violations of a draft
+// are recorded without it.
+func TestReplaceDraftRecordsNoViolationForAnEmptyDraft(t *testing.T) {
+	store := &readStore{record: linhSession()}
+
+	got, err := replace(newEditor(newRig(), store), editOf(5))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.Evaluation == nil || got.Evaluation.Saveable || len(got.Evaluation.Violations) != 1 || got.Evaluation.Violations[0].Code != "scheduleEmpty" {
+		t.Fatalf("evaluation = %+v, want only scheduleEmpty", got.Evaluation)
+	}
+	if len(store.edits) != 1 || len(store.edits[0].ViolationCodes) != 0 {
+		t.Errorf("recorded violation codes = %v, want none for scheduleEmpty alone", store.edits)
+	}
+}
+
+// FEAT-004-T05.4-AC-01: an account that is not an active member is denied by a
+// Save before the session store is called.
+func TestSaveIsDeniedBeforeAnySessionLookup(t *testing.T) {
+	for name, actor := range map[string]planning.Actor{
+		"suspended":     {AccountID: linh, Role: "member", Status: "suspended"},
+		"pending":       {AccountID: linh, Role: "member", Status: "pending_activation"},
+		"business":      {AccountID: linh, Role: "business", Status: "active"},
+		"administrator": {AccountID: linh, Role: "admin", Status: "active"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := &readStore{record: linhSession()}
+			saves := planning.Saves{Sessions: store}
+
+			_, err := saves.Save(context.Background(), actor, planning.SaveRequest{SaveSubmission: planning.SaveSubmission{
+				SessionID: sessionID, InputRevision: 1, DraftRevision: 1, EstimateDigest: "e1.x",
+			}})
+
+			if !errors.Is(err, planning.ErrAccessDenied) || len(store.finds) != 0 {
+				t.Errorf("err = %v after %d session lookups, want access denied and none", err, len(store.finds))
+			}
+		})
+	}
+}

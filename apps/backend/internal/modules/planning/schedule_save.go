@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"sync"
@@ -221,6 +222,37 @@ type ScheduleStore interface {
 	SaveSchedule(ctx context.Context, command SaveCommand, decide DecideSave) (string, error)
 	// ReadSchedule returns the stored schedule.
 	ReadSchedule(ctx context.Context, scheduleID string) (StoredSchedule, error)
+	// RecordRejectedSave records a rejected Save in a transaction of its own,
+	// after the Save's transaction rolled back. It takes the session row and
+	// records nothing unless the session is still open.
+	RecordRejectedSave(ctx context.Context, rejected RejectedSave) error
+}
+
+// The reasons a rejected Save records: the last segment of the problem type.
+const (
+	rejectionStale           = "planning-revision-stale"
+	rejectionScheduleInvalid = "schedule-invalid"
+	rejectionEstimateChanged = "estimate-changed"
+)
+
+// RejectedSave is what a rejected Save records (data impact D-10). It holds the
+// reason and violation codes only, never a name, an email address or a cap.
+type RejectedSave struct {
+	CreatorID string
+	SessionID string
+	// Reason is the last segment of the problem type.
+	Reason string
+	// Codes are the violation codes the save_rejected event carries. They are
+	// nil, and left out of the event, for a rejection that is not a violation.
+	Codes []string
+	// ObservedCodes are the codes of violations_observed for the revision pair,
+	// recorded once per pair. Empty records nothing.
+	ObservedCodes []string
+	// InputRevision and DraftRevision are the session's revisions when the Save
+	// was decided.
+	InputRevision int64
+	DraftRevision int64
+	At            time.Time
 }
 
 // AcceptedReleaseSource reads the facts of the release a schedule was
@@ -284,13 +316,26 @@ type Saves struct {
 	NewScheduleID func() string
 }
 
-// What the transaction refuses. They are plain errors on purpose: the
-// transport answers them as a failure, and the documented problems for them
-// belong to the order of checks of a Save.
-var (
-	errSaveRevisionStale   = errors.New("the submitted revisions are not the session's current ones")
-	errSaveEstimateChanged = errors.New("the estimate is not the one that was reviewed")
-)
+// EstimateChangedError reports a Save whose recalculated estimate is not the
+// one that was reviewed, for example after a price change. Nothing was saved.
+// It carries the evaluation the transaction made, whose digest the creator
+// saves with after reviewing it.
+type EstimateChangedError struct {
+	Evaluation    EvaluationResult
+	InputRevision int64
+	DraftRevision int64
+}
+
+func (e *EstimateChangedError) Error() string { return "the estimate is not the one that was reviewed" }
+
+// staleSave is the refusal of a Save whose revisions are not the locked
+// session's. It carries that session, from which the Save builds the problem
+// once the transaction has rolled back.
+type staleSave struct{ current SessionRecord }
+
+func (e *staleSave) Error() string {
+	return "the submitted revisions are not the session's current ones"
+}
 
 // ScheduleInvalidError reports a draft that breaks planning rules when the
 // Save transaction reran them. Nothing was saved. It carries the evaluation the
@@ -367,6 +412,11 @@ func (s Saves) Save(ctx context.Context, actor Actor, request SaveRequest) (Save
 	if err != nil {
 		return SaveOutcome{}, err
 	}
+	// A session that is not open is closed. A repeated Save of an accepted
+	// submission is answered before this check once replay exists.
+	if record.State != StateOpen {
+		return SaveOutcome{}, &SessionClosedError{State: record.State, ScheduleID: record.ScheduleID}
+	}
 	evaluation, err := record.evaluationRequest(actor, request.Language)
 	if err != nil {
 		return SaveOutcome{}, err
@@ -393,13 +443,47 @@ func (s Saves) Save(ctx context.Context, actor Actor, request SaveRequest) (Save
 		return s.accept(ctx, actor, request, scheduleID, at, replay, locked)
 	})
 	if err != nil {
-		return SaveOutcome{}, err
+		return SaveOutcome{}, s.refuse(ctx, actor, request, at, err)
 	}
 	schedule, err := s.read(ctx, actor, stored, request.Language)
 	if err != nil {
 		return SaveOutcome{}, err
 	}
 	return SaveOutcome{Schedule: schedule}, nil
+}
+
+// refuse records the rejection a Save transaction returned, when it is one the
+// events keep, and returns the error to answer with. The stale refusal becomes
+// the current draft the creator rebases onto. Any other error passes through.
+// A failure to record never hides the rejection.
+func (s Saves) refuse(ctx context.Context, actor Actor, request SaveRequest, at time.Time, err error) error {
+	rejected := RejectedSave{CreatorID: actor.AccountID, SessionID: request.SessionID, At: at}
+	var (
+		stale   *staleSave
+		invalid *ScheduleInvalidError
+		changed *EstimateChangedError
+		answer  = err
+	)
+	switch {
+	case errors.As(err, &stale):
+		rejected.Reason, rejected.InputRevision, rejected.DraftRevision = rejectionStale, stale.current.InputRevision, stale.current.DraftRevision
+		answer = Sessions{Evaluator: s.Evaluator}.stale(ctx, actor, stale.current)
+	case errors.As(err, &invalid):
+		rejected.Reason, rejected.InputRevision, rejected.DraftRevision = rejectionScheduleInvalid, invalid.InputRevision, invalid.DraftRevision
+		rejected.Codes = violationCodes(&invalid.Evaluation)
+		rejected.ObservedCodes = rejected.Codes
+		if rejected.Codes == nil {
+			rejected.Codes = []string{}
+		}
+	case errors.As(err, &changed):
+		rejected.Reason, rejected.InputRevision, rejected.DraftRevision = rejectionEstimateChanged, changed.InputRevision, changed.DraftRevision
+	default:
+		return err
+	}
+	if recordErr := s.Store.RecordRejectedSave(ctx, rejected); recordErr != nil {
+		slog.Error("record a rejected save", "reason", rejected.Reason, "error", recordErr)
+	}
+	return answer
 }
 
 // lockedAccounts are the creator and the participants, each once, ascending.
@@ -427,7 +511,7 @@ func (s Saves) newScheduleID() string {
 // one that was reviewed.
 func (s Saves) accept(ctx context.Context, actor Actor, save SaveRequest, scheduleID string, at time.Time, forecasts replayedForecasts, locked LockedSave) (AcceptedSchedule, error) {
 	if locked.Session.InputRevision != save.InputRevision || locked.Session.DraftRevision != save.DraftRevision {
-		return AcceptedSchedule{}, errSaveRevisionStale
+		return AcceptedSchedule{}, &staleSave{current: locked.Session}
 	}
 	request, err := locked.Session.evaluationRequest(actor, save.Language)
 	if err != nil {
@@ -455,7 +539,9 @@ func (s Saves) accept(ctx context.Context, actor Actor, save SaveRequest, schedu
 		}
 	}
 	if result.EstimateDigest != save.EstimateDigest {
-		return AcceptedSchedule{}, errSaveEstimateChanged
+		return AcceptedSchedule{}, &EstimateChangedError{
+			Evaluation: result, InputRevision: locked.Session.InputRevision, DraftRevision: locked.Session.DraftRevision,
+		}
 	}
 	if result.Budget == nil {
 		return AcceptedSchedule{}, errors.New("an accepted schedule needs an applicable budget")

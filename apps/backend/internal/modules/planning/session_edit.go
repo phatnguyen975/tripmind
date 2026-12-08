@@ -168,15 +168,16 @@ func (s Sessions) ReplaceDraft(ctx context.Context, actor Actor, sessionID strin
 }
 
 // violationCodes lists the distinct codes of an evaluation's violations in the
-// order they are reported. It is nil when there is no evaluation or no
-// violation.
+// order they are reported, as events record them: scheduleEmpty is left out, so
+// an evaluation whose only violation is an empty draft has none (D-10). It is
+// nil when there is no evaluation or nothing to record.
 func violationCodes(evaluation *EvaluationResult) []string {
 	if evaluation == nil {
 		return nil
 	}
 	var codes []string
 	for _, violation := range evaluation.Violations {
-		if !slices.Contains(codes, string(violation.Code)) {
+		if violation.Code != "scheduleEmpty" && !slices.Contains(codes, string(violation.Code)) {
 			codes = append(codes, string(violation.Code))
 		}
 	}
