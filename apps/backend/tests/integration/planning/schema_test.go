@@ -155,10 +155,7 @@ func TestPlanningSchemaMigrates(t *testing.T) {
 		}
 	}
 
-	if _, err := s.migrations.Down(s.ctx); err != nil {
-		s.t.Fatalf("remove empty business invitation schema: %v", err)
-	}
-	if _, err := s.migrations.Down(s.ctx); err != nil {
+	if _, err := s.migrations.DownTo(s.ctx, planningVersion-1); err != nil {
 		t.Fatalf("Down of empty planning tables: %v", err)
 	}
 	for _, table := range planningTables {
@@ -234,8 +231,8 @@ func TestPlanningSchemaGuardedDown(t *testing.T) {
 			s := newStore(t)
 			s.seedGroup(3_000_000)
 			fill(s)
-			if _, err := s.migrations.Down(s.ctx); err != nil {
-				t.Fatalf("remove empty business invitation schema: %v", err)
+			if _, err := s.migrations.DownTo(s.ctx, planningVersion); err != nil {
+				t.Fatalf("step down to planning schema: %v", err)
 			}
 			if _, err := s.migrations.Down(s.ctx); err == nil {
 				t.Fatal("Down accepted a database that holds planning rows")

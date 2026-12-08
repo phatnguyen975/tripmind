@@ -60,20 +60,8 @@ func TestInitialAdministratorSkipsAndPublicBoundary(t *testing.T) {
 			t.Fatalf("setup with completion marker = %t, %v; want skipped", provisioned, err)
 		}
 		assertInitialAdministratorCounts(t, ctx, db, 0, 1)
-		if _, err := migrations.Down(ctx); err != nil {
-			t.Fatalf("remove empty business invitation schema: %v", err)
-		}
-		if _, err := migrations.Down(ctx); err != nil {
-			t.Fatalf("remove empty planning schema: %v", err)
-		}
-		if _, err := migrations.Down(ctx); err != nil {
-			t.Fatalf("remove empty place activity schema: %v", err)
-		}
-		if _, err := migrations.Down(ctx); err != nil {
-			t.Fatalf("remove empty travel group schema: %v", err)
-		}
-		if _, err := migrations.Down(ctx); err != nil {
-			t.Fatalf("remove empty Google identity schema: %v", err)
+		if _, err := migrations.DownTo(ctx, 5); err != nil {
+			t.Fatalf("step down to bootstrap schema: %v", err)
 		}
 		if _, err := migrations.Down(ctx); err == nil {
 			t.Fatal("migration rollback removed a recorded administrator setup marker")
