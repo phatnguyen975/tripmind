@@ -6,9 +6,11 @@ import (
 	"fmt"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	googleadapter "github.com/phatnguyen975/tripmind/backend/internal/adapters/google"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/mail"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/media"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi/accountsapi"
@@ -55,10 +57,21 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 	if err != nil {
 		return accountSettings{}, false, fmt.Errorf("configure business invitation email delivery: %w", err)
 	}
+	var businessAvatars accounts.BusinessAvatarStorage
+	if r2Cfg, r2Enabled, err := get.OptionalR2Upload(); err != nil {
+		return accountSettings{}, false, fmt.Errorf("configure business avatar storage: %w", err)
+	} else if r2Enabled {
+		store, err := media.NewAvatarStore(r2Cfg)
+		if err != nil {
+			return accountSettings{}, false, fmt.Errorf("configure business avatar storage: %w", err)
+		}
+		businessAvatars = businessAvatarAdapter{store: store}
+	}
 	return accountSettings{
 		accessTokenKey: key, registration: registrationKeys,
 		google:   googleSettings,
 		delivery: delivery, recoveryDelivery: recoveryDelivery, businessDelivery: businessDelivery,
+		businessAvatars: businessAvatars,
 	}, true, nil
 }
 
@@ -119,6 +132,8 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 		BusinessInvitations: accounts.NewBusinessInvitationLister(businessInvitations, nil),
 		BusinessReissuer:    accounts.NewBusinessInvitationReissuer(businessInvitations, settings.businessDelivery, nil),
 		BusinessRevoker:     accounts.NewBusinessInvitationRevoker(businessInvitations, nil),
+		BusinessPreviewer:   accounts.NewBusinessInvitationPreviewer(businessInvitations, nil),
+		BusinessActivator:   accounts.NewBusinessAccountActivator(businessInvitations, settings.businessAvatars, passwords, tokens, nil),
 	})
 	stopRecovery := startPasswordRecoveryCleanup(ctx, postgres.PasswordRecoveryChallengeCleaner{Pool: pool})
 	stopGoogle := startGoogleAttemptCleanup(ctx, googleAccounts)
@@ -135,4 +150,27 @@ type accountSettings struct {
 	delivery         accounts.ActivationDelivery
 	recoveryDelivery accounts.PasswordRecoveryDelivery
 	businessDelivery accounts.BusinessInvitationDelivery
+	businessAvatars  accounts.BusinessAvatarStorage
+}
+
+type businessAvatarAdapter struct {
+	store *media.AvatarStore
+}
+
+func (a businessAvatarAdapter) UploadBusinessAvatar(ctx context.Context, accountID uuid.UUID, contentType string, data []byte) (string, string, error) {
+	url, key, err := a.store.UploadBusinessAvatar(ctx, accountID, contentType, data)
+	switch {
+	case errors.Is(err, media.ErrAvatarTooLarge):
+		return "", "", accounts.ErrBusinessAvatarTooLarge
+	case errors.Is(err, media.ErrInvalidAvatarFormat):
+		return "", "", accounts.ErrBusinessAvatarInvalid
+	case errors.Is(err, media.ErrAvatarUploadUnavailable):
+		return "", "", accounts.ErrBusinessAvatarUploadUnavailable
+	default:
+		return url, key, err
+	}
+}
+
+func (a businessAvatarAdapter) DeleteObject(ctx context.Context, objectKey string) error {
+	return a.store.DeleteObject(ctx, objectKey)
 }
