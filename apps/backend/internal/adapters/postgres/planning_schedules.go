@@ -437,8 +437,7 @@ func nonNil[T any](items []T) []T {
 }
 
 // ReadSchedule returns the stored schedule, current revision only. A missing
-// schedule is an error, not a value: callers reach it through a key they were
-// given.
+// schedule is planning.ErrScheduleNotFound, not a value.
 func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) (planning.StoredSchedule, error) {
 	id, err := parseUUID(scheduleID)
 	if err != nil {
@@ -446,6 +445,9 @@ func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) 
 	}
 	queries := planningsql.New(s.Pool)
 	row, err := queries.GetSchedule(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return planning.StoredSchedule{}, planning.ErrScheduleNotFound
+	}
 	if err != nil {
 		return planning.StoredSchedule{}, fmt.Errorf("read schedule %s: %w", scheduleID, err)
 	}

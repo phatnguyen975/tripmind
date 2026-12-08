@@ -227,7 +227,8 @@ type ScheduleStore interface {
 	// session's move to saved. When a concurrent Save bound the key first, it
 	// rolls back and runs the transaction once more.
 	SaveSchedule(ctx context.Context, command SaveCommand, decide DecideSave) (SavedSchedule, error)
-	// ReadSchedule returns the stored schedule.
+	// ReadSchedule returns the stored schedule, or ErrScheduleNotFound when no
+	// schedule has the identifier.
 	ReadSchedule(ctx context.Context, scheduleID string) (StoredSchedule, error)
 	// RecordRejectedSave records a rejected Save in a transaction of its own,
 	// after the Save's transaction rolled back. It takes the session row and
@@ -861,4 +862,38 @@ func scheduleReferences(stored StoredSchedule) places.PlanningFactsRequest {
 		}
 	}
 	return request
+}
+
+// ErrScheduleNotFound reports a saved schedule that does not exist or that the
+// viewer may not read. It is one error for both, so it reveals nothing.
+var ErrScheduleNotFound = errors.New("schedule not found")
+
+// View returns a saved schedule to a viewer who may read it, from the rows it
+// was saved with: names and prices come from the release it was accepted with,
+// never from the active release, so it keeps working while no release is
+// active. Access is decided on the stored schedule before anything is projected,
+// and an individual schedule is readable only by its creator. A malformed
+// identifier, an unknown schedule and a schedule the viewer may not read are one
+// ErrScheduleNotFound. A group schedule is not served yet: it is read through
+// its group's current members, which this operation does not do, so it is not
+// found for anyone.
+func (s Saves) View(ctx context.Context, actor Actor, scheduleID string, language Language) (Schedule, error) {
+	if !Eligible(actor) {
+		return Schedule{}, ErrAccessDenied
+	}
+	if s.Store == nil || s.Releases == nil {
+		return Schedule{}, errors.New("planning schedule sources are not configured")
+	}
+	id, ok := canonicalSessionID(scheduleID)
+	if !ok {
+		return Schedule{}, ErrScheduleNotFound
+	}
+	stored, err := s.Store.ReadSchedule(ctx, id)
+	if err != nil {
+		return Schedule{}, err
+	}
+	if stored.GroupID != nil || stored.CreatorID != actor.AccountID {
+		return Schedule{}, ErrScheduleNotFound
+	}
+	return s.project(ctx, actor, stored, language)
 }

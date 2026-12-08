@@ -41,6 +41,9 @@ type Services struct {
 	Sessions      SessionReader
 	// Schedules saves reviewed drafts. Without it POST /schedules has no route.
 	Schedules ScheduleSaver
+	// ScheduleViews reads saved schedules. Without it GET /schedules/{scheduleId}
+	// has no route.
+	ScheduleViews ScheduleViewer
 }
 
 // RegisterRoutes composes every planning endpoint on the shared router.
@@ -51,6 +54,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.Schedules != nil {
 		registerSaveSchedule(router, services.Authorization, services.Schedules)
+	}
+	if services.ScheduleViews != nil {
+		registerViewSchedule(router, services.Authorization, services.ScheduleViews)
 	}
 }
 

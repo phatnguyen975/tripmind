@@ -290,6 +290,8 @@ func writeSessionError(c *gin.Context, err error) bool {
 		})
 	case errors.As(err, &keyReused):
 		httpapi.WriteProblemKind(c, http.StatusConflict, "idempotency-key-reused", "This Save key was already used", "Use a new key for a different plan.")
+	case errors.Is(err, planning.ErrScheduleNotFound):
+		httpapi.WriteProblemKind(c, http.StatusNotFound, "schedule-not-found", "Schedule not found", "This schedule does not exist or you cannot view it.")
 	case errors.Is(err, planning.ErrSessionNotFound):
 		httpapi.WriteProblemKind(c, http.StatusNotFound, "planning-session-not-found", "Planning session not found", "This planning session does not exist or is not yours.")
 	case errors.As(err, &closed):

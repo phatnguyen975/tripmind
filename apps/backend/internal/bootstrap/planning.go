@@ -47,16 +47,18 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings) planningapi.
 		Now:       time.Now,
 	}
 	choices := PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: pool}})
+	saves := planning.Saves{
+		Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: pool},
+		Store: postgres.PlanningSchedules{Pool: pool}, Releases: facts, Choices: choices,
+	}
 	return planningapi.Services{
 		Authorization: accounts.Authorization{
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Start:    planning.SessionStart{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
-		Sessions: planning.Sessions{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
-		Schedules: planning.Saves{
-			Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: pool},
-			Store: postgres.PlanningSchedules{Pool: pool}, Releases: facts, Choices: choices,
-		},
+		Start:         planning.SessionStart{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
+		Sessions:      planning.Sessions{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
+		Schedules:     saves,
+		ScheduleViews: saves,
 	}
 }

@@ -106,3 +106,27 @@ func registerSaveSchedule(router *gin.Engine, auth accounts.Authorization, saves
 		c.JSON(http.StatusCreated, scheduleBody(outcome.Schedule))
 	})
 }
+
+// ScheduleViewer reads a saved schedule for a viewer who may read it.
+type ScheduleViewer interface {
+	View(ctx context.Context, actor planning.Actor, scheduleID string, language planning.Language) (planning.Schedule, error)
+}
+
+// registerViewSchedule registers GET /schedules/{scheduleId}. Whether the
+// schedule is readable is for the operation: an identifier that is malformed,
+// unknown or not the viewer's is one 404.
+func registerViewSchedule(router *gin.Engine, auth accounts.Authorization, views ScheduleViewer) {
+	router.GET(schedulesPath+"/:scheduleId", requireActiveMember(auth), func(c *gin.Context) {
+		actor, ok := actorFromContext(c)
+		if !ok {
+			httpapi.WriteInternalError(c)
+			return
+		}
+		schedule, err := views.View(c.Request.Context(), actor, c.Param("scheduleId"), languageOf(c.GetHeader("Accept-Language")))
+		if writeSessionError(c, err) {
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, scheduleBody(schedule))
+	})
+}
