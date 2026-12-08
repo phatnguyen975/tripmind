@@ -187,6 +187,21 @@ Tracks activation links and delivery.
 | Invitation lifetime    | `consumed_at` and `revoked_at` are mutually exclusive. Activation requires a live, unconsumed, unrevoked invitation and an eligible pending business.                                   |
 | One open invitation    | Partial unique key on `account_id` where `consumed_at` is null and `revoked_at` is null. Reissuing revokes any open invitation under the account lock before inserting the replacement. |
 
+#### `account_status_actions`
+
+Records administrator suspension and reactivation decisions and their notification email delivery state for `member` and `business` accounts.
+
+| Column                | Type          | Nullable | Default / Generation | Constraint / Rule                                                                | Meaning                                                |
+| --------------------- | ------------- | -------- | -------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `id`                  | `uuid`        | No       | —                    | PK                                                                               | Status action identity.                                |
+| `account_id`          | `uuid`        | No       | —                    | FK to `accounts`                                                                 | Target managed `member` or `business` account.         |
+| `admin_id`            | `uuid`        | No       | —                    | FK to `accounts`                                                                 | Administrator who performed the action.                |
+| `action`              | `text`        | No       | —                    | `suspend` or `reactivate`                                                        | Administrative transition applied.                     |
+| `reason`              | `text`        | Yes      | —                    | Nonblank 1–500 chars for `suspend`; null or nonblank ≤500 chars for `reactivate` | Recorded explanation; included in suspension email.    |
+| `acted_at`            | `timestamptz` | No       | `now()`              | —                                                                                | Commit timestamp of the status transition.             |
+| `delivery_state`      | `text`        | No       | —                    | `pending`, `sent`, or `failed`                                                   | Notification email delivery state.                     |
+| `delivery_error_code` | `text`        | Yes      | —                    | Nonblank ≤64 chars when `delivery_state = 'failed'`; null otherwise              | Safe failure classification when email delivery fails. |
+
 Only authorized administrators provision businesses or change access for member and business accounts. When provisioning a business, the administrator supplies its email address and required display name. The invitation opens the web activation form, where the recipient optionally provides an avatar and chooses their initial password.
 
 Opening the form leaves the invitation available for submission.
@@ -197,7 +212,7 @@ Delivery retries can issue a replacement invitation, revoke superseded links whi
 
 Refresh checks the current account and locks the grant before consuming a token and inserting its successor. Reuse of a consumed token revokes that family.
 
-Suspension updates account state and increments `auth_version` while revoking its refresh grants in one transaction. Operational telemetry records the administrative action.
+Suspension updates account state, increments `auth_version`, revokes active refresh grants and any open business invitation or member activation challenge, and inserts an `account_status_actions` row in one transaction. Notification email delivery runs after commit and records `sent` or `failed` with a safe error code without rolling back suspension. Operational telemetry records the administrative action.
 
 Access tokens carry the account's `auth_version` at issuance. Protected requests and SSE require an active account and a matching token version. Reactivation preserves the incremented version and restores the applicable active or pending state.
 
@@ -1062,6 +1077,7 @@ Primary and unique keys already support exact identity, replay, versioned detail
 | Find a member's groups                                 | B-tree on `group_memberships(account_id, joined_at DESC, group_id)`.                                                                                                                                                                              |
 | Revoke an account's grants and clean up expired tokens | B-tree on `refresh_grants(account_id)` for revocation, and on `refresh_tokens(grant_id)` to find both consumed and current tokens in an expired family.                                                                                           |
 | List business accounts and check invitation limits     | Partial B-tree on `accounts(created_at DESC, id DESC)` where `role = 'business'`, and B-tree on `business_invitations(account_id, created_at DESC, id DESC)` for latest invitation lookup and 24-hour issuance-limit accounting.                  |
+| List managed accounts and inspect status history       | Partial B-tree on `accounts(created_at DESC, id DESC)` where `role IN ('member', 'business')`, and B-tree on `account_status_actions(account_id, acted_at DESC, id DESC)` for account detail history.                                             |
 | Resume the creator's latest open planning work         | Partial B-tree on `planning_sessions(creator_id, updated_at DESC, id)` for open sessions.                                                                                                                                                         |
 | Claim pending or expired agent work                    | Partial B-trees on `agent_runs(queued_at, id)` for queued work and `agent_runs(claim_expires_at, id)` for processing work. Use the unique start key for replay. The run event primary key supports ordered evidence retrieval.                    |
 | List personal or shared saved schedules                | Partial B-tree on `schedules(creator_id, created_at DESC, id)` for individual scope and on `schedules(group_id, created_at DESC, id)` for group scope, in Save order.                                                                             |
