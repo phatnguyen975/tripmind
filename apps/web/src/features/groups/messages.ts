@@ -55,6 +55,8 @@ export const groupMessages = {
     effectiveNote:
       "Giới hạn cá nhân thấp nhất trong các thành viên khả dụng, áp dụng cho mọi người tham gia. Không hiển thị ai đặt.",
     tripTitle: "Chuyến đi nhóm",
+    planGroupTrip: "Lập kế hoạch nhóm",
+    groupSchedules: "Lịch trình của nhóm",
     tripIntro:
       "Khi lập lịch trình nhóm, mọi thành viên khả dụng được chọn sẵn. Việc đổi người tham gia sẽ có khi lập lịch trình.",
     selectedByDefault: "Được chọn sẵn",
@@ -207,6 +209,8 @@ export const groupMessages = {
     effectiveNote:
       "The lowest personal cap among available members, applied to every participant. Who set it is not shown.",
     tripTitle: "Group trip",
+    planGroupTrip: "Plan a group trip",
+    groupSchedules: "Group schedules",
     tripIntro:
       "When planning a group trip, every available member starts selected. Changing participants comes with trip planning.",
     selectedByDefault: "Selected by default",

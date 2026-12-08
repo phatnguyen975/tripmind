@@ -447,7 +447,7 @@ export function GroupDetailsPage({
             }
             main={
               <div className="space-y-6">
-                <GroupTripCard state={tripState} />
+                <GroupTripCard groupId={groupId} state={tripState} />
                 <Panel>
                   <h2 className="text-xl font-bold">{copy.membersHeading}</h2>
                   <ul className="mt-4 space-y-3">

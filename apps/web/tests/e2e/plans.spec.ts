@@ -11,6 +11,12 @@ import {
   saigonWeekend,
   sessionId,
 } from "./support/planMocks.js";
+import {
+  groupDetails,
+  groupId,
+  mockGroupDetails,
+  mockTripParticipants,
+} from "./support/groupMocks.js";
 
 /** Moves focus forward with Tab until the target has it. */
 async function tabTo(page: Page, target: Locator) {
@@ -21,6 +27,24 @@ async function tabTo(page: Page, target: Locator) {
     await page.keyboard.press("Tab");
   }
   await expect(target).toBeFocused();
+}
+
+declare global {
+  interface Window {
+    __visitedPaths: string[];
+  }
+}
+
+/** Records every client-side navigation, including ones redirected away. */
+async function recordNavigation(page: Page) {
+  await page.addInitScript(() => {
+    window.__visitedPaths = [];
+    const push = history.pushState.bind(history);
+    history.pushState = (state, unused, url) => {
+      if (url) window.__visitedPaths.push(new URL(url, location.href).pathname);
+      return push(state, unused, url);
+    };
+  });
 }
 
 // 2026-12-07 10:00 in Ho Chi Minh City.
@@ -128,6 +152,7 @@ test.describe("New plan form", () => {
     page,
   }) => {
     await page.clock.setFixedTime(clock);
+    await recordNavigation(page);
     await mockPlanner(page);
     const bodies = await mockStart(page);
     await page.goto("/plans/new");
@@ -155,7 +180,11 @@ test.describe("New plan form", () => {
     await tabTo(page, page.getByRole("button", { name: "Bắt đầu lập lịch" }));
     await page.keyboard.press("Enter");
 
-    await expect(page).toHaveURL(new RegExp(`/plans/${sessionId}$`));
+    // Until the planner route exists, the address falls through to the
+    // catch-all redirect, so check the navigation history instead.
+    await expect
+      .poll(() => page.evaluate(() => window.__visitedPaths))
+      .toContain(`/plans/${sessionId}`);
     expect(bodies).toEqual([
       {
         scope: "individual",
@@ -240,4 +269,34 @@ test.describe("New plan form", () => {
       await expectNoSeriousViolations(page);
     });
   }
+});
+
+test.describe("Group page entry points", () => {
+  test("Plan a group trip opens New plan with the group preselected", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(clock);
+    await mockPlanner(page);
+    await mockGroupDetails(page, () =>
+      groupDetails({
+        groupBudgetVnd: 3000000,
+        myCapVnd: null,
+        effectiveCapVnd: null,
+      }),
+    );
+    await mockTripParticipants(page);
+    await page.goto(`/groups/${groupId}`);
+    const card = page.getByRole("region", { name: "Chuyến đi nhóm" });
+    await expect(
+      card.getByRole("link", { name: "Lịch trình của nhóm" }),
+    ).toHaveAttribute("href", `/plans?tab=saved&group=${groupId}`);
+    await card.getByRole("link", { name: "Lập kế hoạch nhóm" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Lập kế hoạch mới", level: 1 }),
+    ).toBeFocused();
+    await expect(page.getByRole("radio", { name: "Một nhóm" })).toBeChecked();
+    await expect(
+      page.getByRole("radio", { name: /Saigon Weekend/ }),
+    ).toBeChecked();
+  });
 });

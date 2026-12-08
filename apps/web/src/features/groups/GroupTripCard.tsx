@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Link } from "react-router";
 import { formatVnd, useLocale } from "@/shared/i18n";
 import { Button, Panel, StatusChip } from "@/shared/ui";
 import { groupMessages } from "./messages";
@@ -19,7 +20,16 @@ export type TripCardState =
   | { status: "error"; retry: () => void }
   | { status: "ready"; data: TripParticipants };
 
-export function GroupTripCard({ state }: { state: TripCardState }) {
+const linkClass =
+  "inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] border px-3.5 py-2 font-semibold no-underline";
+
+export function GroupTripCard({
+  groupId,
+  state,
+}: {
+  groupId: string;
+  state: TripCardState;
+}) {
   const { locale } = useLocale();
   const copy = groupMessages[locale];
   const headingId = useId();
@@ -99,6 +109,21 @@ export function GroupTripCard({ state }: { state: TripCardState }) {
           </p>
         </>
       )}
+      {/* Planning routes are built here: the groups feature cannot import plans. */}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link
+          to={`/plans/new?group=${encodeURIComponent(groupId)}`}
+          className={`${linkClass} border-[var(--action)] bg-[var(--action)] text-[var(--on-action)] hover:brightness-90`}
+        >
+          {copy.planGroupTrip}
+        </Link>
+        <Link
+          to={`/plans?tab=saved&group=${encodeURIComponent(groupId)}`}
+          className={`${linkClass} border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]`}
+        >
+          {copy.groupSchedules}
+        </Link>
+      </div>
     </Panel>
   );
 }

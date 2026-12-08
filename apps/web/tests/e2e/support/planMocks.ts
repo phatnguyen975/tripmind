@@ -81,6 +81,8 @@ export async function mockPlanner(
     }),
   );
   await page.route(/\/groups\/[0-9a-f-]{36}$/, (route) => {
+    // The group page itself is served by the dev server.
+    if (route.request().resourceType() === "document") return route.fallback();
     const id = new URL(route.request().url()).pathname.split("/").pop();
     const group = memberGroups.find((item) => item.groupId === id);
     if (!group) return problem(route, "group-not-found", 404);

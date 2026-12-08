@@ -348,3 +348,23 @@ describe("Group trip card", () => {
     expect(screen.queryByText("OldPerson")).toBeNull();
   });
 });
+
+describe("Group trip planning entry points", () => {
+  it.each([
+    ["vi", "Chuyến đi nhóm", "Lập kế hoạch nhóm", "Lịch trình của nhóm"],
+    ["en", "Group trip", "Plan a group trip", "Group schedules"],
+  ] as const)(
+    "links to a new group plan and the group's schedules in %s",
+    async (locale, title, plan, schedules) => {
+      renderGroupPage({ locale, isOrganizer: false });
+      const card = await tripCard(title);
+      expect(within(card).getByRole("link", { name: plan })).toHaveAttribute(
+        "href",
+        `/plans/new?group=${groupId}`,
+      );
+      expect(
+        within(card).getByRole("link", { name: schedules }),
+      ).toHaveAttribute("href", `/plans?tab=saved&group=${groupId}`);
+    },
+  );
+});
