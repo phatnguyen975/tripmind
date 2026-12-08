@@ -109,6 +109,7 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 		Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: s.pool},
 		Store:    postgres.PlanningSchedules{Pool: s.pool, Hook: cfg.hook},
 		Releases: places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}}, Choices: choices,
+		MemberGroups: bootstrap.PlanningMemberGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: s.pool}}),
 	}
 	planningapi.RegisterRoutes(router, planningapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: s.pool}},
@@ -116,6 +117,7 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 		Sessions:      planning.Sessions{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: s.pool}, Choices: choices},
 		Schedules:     saves,
 		ScheduleViews: saves,
+		ScheduleList:  saves,
 	})
 	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast}
 }

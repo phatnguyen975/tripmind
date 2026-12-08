@@ -50,6 +50,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings) planningapi.
 	saves := planning.Saves{
 		Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: pool},
 		Store: postgres.PlanningSchedules{Pool: pool}, Releases: facts, Choices: choices,
+		MemberGroups: PlanningMemberGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: pool}}),
 	}
 	return planningapi.Services{
 		Authorization: accounts.Authorization{
@@ -60,5 +61,6 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings) planningapi.
 		Sessions:      planning.Sessions{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
 		Schedules:     saves,
 		ScheduleViews: saves,
+		ScheduleList:  saves,
 	}
 }

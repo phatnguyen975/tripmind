@@ -497,3 +497,72 @@ func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) 
 	}
 	return stored, nil
 }
+
+// ListSchedules returns up to request.Limit schedules of the list, in list order,
+// with the travelers of each. The groups come from the caller, who read them
+// from Travel Groups, so this read never touches group memberships. It never
+// reads a checked release and never selects a cap.
+func (s PlanningSchedules) ListSchedules(ctx context.Context, request planning.ScheduleListRequest) ([]planning.ScheduleListRow, error) {
+	account, err := parseUUID(request.AccountID)
+	if err != nil {
+		return nil, fmt.Errorf("account of the list: %w", err)
+	}
+	groupIDs := make([]pgtype.UUID, len(request.GroupIDs))
+	for i, id := range request.GroupIDs {
+		if groupIDs[i], err = parseUUID(id); err != nil {
+			return nil, fmt.Errorf("group of the list: %w", err)
+		}
+	}
+	queries := planningsql.New(s.Pool)
+	var rows []planningsql.ListReadableSchedulesFirstPageRow
+	if request.After == nil {
+		rows, err = queries.ListReadableSchedulesFirstPage(ctx, planningsql.ListReadableSchedulesFirstPageParams{
+			IncludeIndividual: request.IncludeIndividual, AccountID: account, GroupIds: groupIDs, PageSize: int32(request.Limit),
+		})
+	} else {
+		var afterID pgtype.UUID
+		if afterID, err = parseUUID(request.After.ID); err != nil {
+			return nil, fmt.Errorf("position of the list: %w", err)
+		}
+		var after []planningsql.ListReadableSchedulesAfterRow
+		after, err = queries.ListReadableSchedulesAfter(ctx, planningsql.ListReadableSchedulesAfterParams{
+			IncludeIndividual: request.IncludeIndividual, AccountID: account, GroupIds: groupIDs, PageSize: int32(request.Limit),
+			AfterCreatedAt: pgtype.Timestamptz{Time: request.After.UpdatedAt, Valid: true}, AfterID: afterID,
+		})
+		for _, row := range after {
+			rows = append(rows, planningsql.ListReadableSchedulesFirstPageRow(row))
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list schedules: %w", err)
+	}
+
+	items := make([]planning.ScheduleListRow, len(rows))
+	ids := make([]pgtype.UUID, len(rows))
+	position := make(map[string]int, len(rows))
+	for i, row := range rows {
+		items[i] = planning.ScheduleListRow{
+			ID: row.ID.String(), Mode: row.Mode, SavedAt: row.CreatedAt.Time, CreatorDisplayName: row.CreatorDisplayName,
+			StartDate: row.StartDate.Time.Format(time.DateOnly), EndDate: row.EndDate.Time.Format(time.DateOnly), BudgetVnd: row.BudgetVnd,
+		}
+		if row.GroupID.Valid {
+			group := row.GroupID.String()
+			items[i].GroupID = &group
+		}
+		ids[i], position[items[i].ID] = row.ID, i
+	}
+	if len(ids) == 0 {
+		return items, nil
+	}
+	participants, err := queries.ListSchedulesParticipants(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read the travelers of the list: %w", err)
+	}
+	for _, participant := range participants {
+		i := position[participant.ScheduleID.String()]
+		items[i].Participants = append(items[i].Participants, planning.StoredParticipant{
+			AccountID: participant.AccountID.String(), DisplayName: participant.DisplayName, EstimateVnd: participant.EstimatedSpendVnd,
+		})
+	}
+	return items, nil
+}

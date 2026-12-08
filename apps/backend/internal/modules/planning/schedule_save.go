@@ -230,6 +230,8 @@ type ScheduleStore interface {
 	// ReadSchedule returns the stored schedule, or ErrScheduleNotFound when no
 	// schedule has the identifier.
 	ReadSchedule(ctx context.Context, scheduleID string) (StoredSchedule, error)
+	// ListSchedules returns up to request.Limit schedules of the list.
+	ListSchedules(ctx context.Context, request ScheduleListRequest) ([]ScheduleListRow, error)
 	// RecordRejectedSave records a rejected Save in a transaction of its own,
 	// after the Save's transaction rolled back. It takes the session row and
 	// records nothing unless the session is still open.
@@ -349,6 +351,8 @@ type Saves struct {
 	Releases  AcceptedReleaseSource
 	// Choices reads the name of a group schedule's group.
 	Choices GroupChoicesSource
+	// MemberGroups reads the groups the actor belongs to, for the list.
+	MemberGroups MemberGroupsSource
 	// NewScheduleID makes the identity of a schedule. It defaults to a random
 	// version 4 UUID.
 	NewScheduleID func() string

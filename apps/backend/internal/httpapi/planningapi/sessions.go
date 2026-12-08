@@ -154,59 +154,83 @@ func writeInvalidListQuery(c *gin.Context, parameters []invalidParameterBody) {
 	})
 }
 
-// readListQuery reads the documented parameters from the raw query string and
-// reports every parameter it rejects, so one response names them all.
-func readListQuery(raw string) (planning.ListQuery, []invalidParameterBody) {
-	rejected := map[string]invalidParameterBody{}
-	reject := func(name, code, message string) {
-		if _, seen := rejected[name]; !seen {
-			rejected[name] = invalidParameterBody{Name: name, Code: code, Message: message}
-		}
-	}
+// listParameters reads the query string of a list: the pagination parameters
+// every list accepts and the filters one list adds. It reports every parameter
+// it rejects, so one response names them all.
+type listParameters struct {
+	values   url.Values
+	rejected map[string]invalidParameterBody
+}
 
-	values := splitRawQuery(raw, reject)
-	for name := range values {
-		if name != "limit" && name != "cursor" {
-			reject(name, codeUnknownParameter, "This parameter is not supported.")
+// readListParameters splits the raw query string and rejects any parameter that
+// is neither a pagination parameter nor one of the filters.
+func readListParameters(raw string, filters ...string) *listParameters {
+	p := &listParameters{rejected: map[string]invalidParameterBody{}}
+	p.values = splitRawQuery(raw, p.reject)
+	for name := range p.values {
+		if name != "limit" && name != "cursor" && !slices.Contains(filters, name) {
+			p.reject(name, codeUnknownParameter, "This parameter is not supported.")
 		}
 	}
-	// single returns the one value of a parameter, or false when it is absent
-	// or was rejected for being sent more than once.
-	single := func(name string) (string, bool) {
-		given := values[name]
-		switch {
-		case len(given) == 0:
-			return "", false
-		case len(given) > 1:
-			reject(name, codeRepeated, "Send this parameter once.")
-			return "", false
-		}
-		return given[0], true
-	}
+	return p
+}
 
+func (p *listParameters) reject(name, code, message string) {
+	if _, seen := p.rejected[name]; !seen {
+		p.rejected[name] = invalidParameterBody{Name: name, Code: code, Message: message}
+	}
+}
+
+// single returns the one value of a parameter, or false when it is absent or
+// was rejected for being sent more than once.
+func (p *listParameters) single(name string) (string, bool) {
+	given := p.values[name]
+	switch {
+	case len(given) == 0:
+		return "", false
+	case len(given) > 1:
+		p.reject(name, codeRepeated, "Send this parameter once.")
+		return "", false
+	}
+	return given[0], true
+}
+
+// pagination reads `limit` and `cursor`.
+func (p *listParameters) pagination() planning.ListQuery {
 	query := planning.ListQuery{Limit: planning.DefaultListLimit}
-	if value, present := single("limit"); present {
-		if limit, valid := readLimit(value, reject); valid {
+	if value, present := p.single("limit"); present {
+		if limit, valid := readLimit(value, p.reject); valid {
 			query.Limit = limit
 		}
 	}
-	if value, present := single("cursor"); present {
+	if value, present := p.single("cursor"); present {
 		switch position, err := planning.DecodeListCursor(value); {
 		case utf8.RuneCountInString(value) > maxCursorLength:
-			reject("cursor", codeOutOfRange, fmt.Sprintf("The cursor is longer than %d characters. %s", maxCursorLength, cursorFormatMessage))
+			p.reject("cursor", codeOutOfRange, fmt.Sprintf("The cursor is longer than %d characters. %s", maxCursorLength, cursorFormatMessage))
 		case err != nil:
-			reject("cursor", codeInvalidFormat, cursorFormatMessage)
+			p.reject("cursor", codeInvalidFormat, cursorFormatMessage)
 		default:
 			query.After = &position
 		}
 	}
+	return query
+}
 
-	problems := make([]invalidParameterBody, 0, len(rejected))
-	for _, problem := range rejected {
+// problems lists the rejected parameters by name.
+func (p *listParameters) problems() []invalidParameterBody {
+	problems := make([]invalidParameterBody, 0, len(p.rejected))
+	for _, problem := range p.rejected {
 		problems = append(problems, problem)
 	}
 	slices.SortFunc(problems, func(a, b invalidParameterBody) int { return strings.Compare(a.Name, b.Name) })
-	return query, problems
+	return problems
+}
+
+// readListQuery reads the documented parameters of the session list.
+func readListQuery(raw string) (planning.ListQuery, []invalidParameterBody) {
+	p := readListParameters(raw)
+	query := p.pagination()
+	return query, p.problems()
 }
 
 func readLimit(value string, reject func(name, code, message string)) (int, bool) {
