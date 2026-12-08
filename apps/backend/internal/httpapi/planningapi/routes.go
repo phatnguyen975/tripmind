@@ -22,15 +22,29 @@ type SessionStarter interface {
 	Start(ctx context.Context, actor planning.Actor, request planning.StartRequest) (planning.StartedSession, error)
 }
 
-// Services supplies the planning operations exposed by this package.
+// SessionReader lists, reads, evaluates and cancels the signed-in creator's
+// sessions.
+type SessionReader interface {
+	List(ctx context.Context, actor planning.Actor, query planning.ListQuery) (planning.SessionPage, error)
+	Get(ctx context.Context, actor planning.Actor, sessionID string, language planning.Language) (planning.Session, error)
+	Evaluate(ctx context.Context, actor planning.Actor, sessionID string, language planning.Language) (planning.SessionEvaluation, error)
+	Cancel(ctx context.Context, actor planning.Actor, sessionID string, language planning.Language) (planning.Session, error)
+}
+
+// Services supplies the planning operations exposed by this package. An
+// operation that is not supplied has no route.
 type Services struct {
 	Authorization accounts.Authorization
 	Start         SessionStarter
+	Sessions      SessionReader
 }
 
 // RegisterRoutes composes every planning endpoint on the shared router.
 func RegisterRoutes(router *gin.Engine, services Services) {
 	registerStartSession(router, services.Authorization, services.Start)
+	if services.Sessions != nil {
+		registerSessionReads(router, services.Authorization, services.Sessions)
+	}
 }
 
 // requireActiveMember authenticates the request and admits only active member

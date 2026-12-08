@@ -209,7 +209,7 @@ func TestEvidenceNamesRetiredReferencesAsUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := (planning.Names{VI: "Chợ", Available: true}); got.PlaceNames["p015"] != want {
+	if want := (planning.Names{VI: "Chợ", Available: true, Outdoor: true}); got.PlaceNames["p015"] != want {
 		t.Errorf("p015 names = %+v, want %+v", got.PlaceNames["p015"], want)
 	}
 	if n := got.PlaceNames["p001"]; n.VI != "Bảo tàng" || n.EN == nil || *n.EN != "Museum" || !n.Available {
@@ -367,5 +367,110 @@ func TestEvidenceRejectsAMalformedHolidayHoursDate(t *testing.T) {
 	_, err := newEvidence(&releaseSource{result: result}, &calendarSource{releases: calendars()}).Resolve(context.Background(), request())
 	if !errors.Is(err, planning.ErrIncompleteRelease) {
 		t.Fatalf("error = %v, want ErrIncompleteRelease", err)
+	}
+}
+
+// displaySource is a controlled display read of the places planning operation.
+type displaySource struct {
+	result   places.PlanningFactsResult
+	err      error
+	requests []places.PlanningFactsRequest
+}
+
+func (s *displaySource) ReadForDisplay(_ context.Context, request places.PlanningFactsRequest) (places.PlanningFactsResult, error) {
+	s.requests = append(s.requests, request)
+	return s.result, s.err
+}
+
+// FEAT-004-T04.7-AC-06: a place's indoor or outdoor setting reaches its names,
+// for places of the active release and for retired ones.
+func TestEvidenceNamesCarryTheIndoorOutdoorSetting(t *testing.T) {
+	result := facts()
+	result.RetiredPlaces["p002"] = places.RetiredPlace{ID: "p002", NameVI: "Nhà hát", Outdoor: true}
+
+	got, err := newEvidence(&releaseSource{result: result}, &calendarSource{releases: calendars()}).Resolve(context.Background(), request())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for place, outdoor := range map[planning.PlaceID]bool{"p001": false, "p015": true, "p002": true} {
+		if got.PlaceNames[place].Outdoor != outdoor {
+			t.Errorf("%s outdoor = %t, want %t", place, got.PlaceNames[place].Outdoor, outdoor)
+		}
+	}
+}
+
+// FEAT-004-T04.7-AC-05: with no active release the references are named from
+// an earlier release and none is available.
+func TestEvidenceDescribeNamesReferencesWithoutAnActiveRelease(t *testing.T) {
+	display := &displaySource{result: places.PlanningFactsResult{
+		Places: map[string]places.PlanningPlace{}, Options: map[string]places.PlanningOption{}, TravelMinutes: map[places.TravelLeg]int{},
+		RetiredPlaces: map[string]places.RetiredPlace{
+			"p001": {ID: "p001", NameVI: "Bảo tàng", NameEN: ptr("Museum")},
+			"p015": {ID: "p015", NameVI: "Chợ", Outdoor: true},
+		},
+		RetiredOptions: map[string]places.RetiredOption{"p015-m2": {ID: "p015-m2", PlaceID: "p015", Name: "Nước"}},
+	}}
+	evidence := planning.Evidence{Display: display, Calendars: &calendarSource{releases: calendars()}}
+
+	got, err := evidence.Describe(context.Background(), request())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.ReleaseVersion != "" || len(got.Facts.Places) != 0 || len(got.Facts.Options) != 0 {
+		t.Errorf("release %q, places %v, options %v: no release is active", got.ReleaseVersion, got.Facts.Places, got.Facts.Options)
+	}
+	if n := got.PlaceNames["p015"]; n.VI != "Chợ" || !n.Outdoor || n.Available {
+		t.Errorf("p015 names = %+v, want its earlier name, outdoor, unavailable", n)
+	}
+	if n := got.PlaceNames["p001"]; n.VI != "Bảo tàng" || n.EN == nil || *n.EN != "Museum" || n.Outdoor || n.Available {
+		t.Errorf("p001 names = %+v, want its earlier names, indoor, unavailable", n)
+	}
+	if n := got.OptionNames["p015-m2"]; n.VI != "Nước" || n.Available {
+		t.Errorf("p015-m2 names = %+v, want its earlier name, unavailable", n)
+	}
+	if len(display.requests) != 1 || !sameRequest(display.requests[0], places.PlanningFactsRequest{
+		PlaceIDs: []string{"p001", "p015", "p002"}, OptionIDs: []string{"p001-m1", "p002-m2", "p015-m2"},
+	}) {
+		t.Errorf("requests = %+v, want every place and option of the draft once", display.requests)
+	}
+}
+
+// With an active release the names and facts are the release's, and no
+// calendar is read.
+func TestEvidenceDescribeWithAnActiveReleaseUsesItsFacts(t *testing.T) {
+	cals := &calendarSource{releases: calendars()}
+	evidence := planning.Evidence{Display: &displaySource{result: facts()}, Calendars: cals}
+
+	got, err := evidence.Describe(context.Background(), request())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got.ReleaseVersion != "hcm-r2" {
+		t.Errorf("release = %q, want hcm-r2", got.ReleaseVersion)
+	}
+	if option := got.Facts.Options["p015-m2"]; option.PriceVnd != 15000 || option.Effect != 1 {
+		t.Errorf("option p015-m2 = %+v, want its price and add-on effect", option)
+	}
+	if n := got.PlaceNames["p015"]; !n.Available || !n.Outdoor {
+		t.Errorf("p015 names = %+v, want available and outdoor", n)
+	}
+	if n := got.PlaceNames["p002"]; n.Available || n.VI != "Nhà hát" {
+		t.Errorf("p002 names = %+v, want its R1 name, unavailable", n)
+	}
+	if len(cals.years) != 0 {
+		t.Errorf("calendar reads = %v, want none", cals.years)
+	}
+}
+
+func TestEvidenceDescribeReportsFailures(t *testing.T) {
+	if _, err := (planning.Evidence{}).Describe(context.Background(), request()); err == nil {
+		t.Error("a missing display source must be an error")
+	}
+	_, err := planning.Evidence{Display: &displaySource{err: errSource}}.Describe(context.Background(), request())
+	if !errors.Is(err, errSource) {
+		t.Errorf("error = %v, want the source failure", err)
 	}
 }

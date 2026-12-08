@@ -13,7 +13,10 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
-var _ planning.SessionStartStore = PlanningSessions{}
+var (
+	_ planning.SessionStartStore = PlanningSessions{}
+	_ planning.SessionStore      = PlanningSessions{}
+)
 
 // PlanningSessions persists planning sessions and their events.
 type PlanningSessions struct {
@@ -92,4 +95,122 @@ func (s PlanningSessions) StartSession(ctx context.Context, session planning.New
 		return planning.StoredSession{}, fmt.Errorf("start planning session: %w", err)
 	}
 	return stored, nil
+}
+
+// FindSession returns the creator's session, or planning.ErrSessionNotFound
+// for any other session and a missing one alike.
+func (s PlanningSessions) FindSession(ctx context.Context, creatorID, sessionID string) (planning.SessionRecord, error) {
+	return s.find(ctx, planningsql.New(s.Pool), creatorID, sessionID)
+}
+
+func (s PlanningSessions) find(ctx context.Context, queries *planningsql.Queries, creatorID, sessionID string) (planning.SessionRecord, error) {
+	creator, err := parseUUID(creatorID)
+	if err != nil {
+		return planning.SessionRecord{}, planning.ErrSessionNotFound
+	}
+	id, err := parseUUID(sessionID)
+	if err != nil {
+		return planning.SessionRecord{}, planning.ErrSessionNotFound
+	}
+	row, err := queries.FindPlanningSession(ctx, planningsql.FindPlanningSessionParams{SessionID: id, CreatorID: creator})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return planning.SessionRecord{}, planning.ErrSessionNotFound
+	}
+	if err != nil {
+		return planning.SessionRecord{}, fmt.Errorf("find planning session: %w", err)
+	}
+	record := planning.SessionRecord{
+		ID: row.ID.String(), CreatorID: row.CreatorID.String(), CreatorDisplayName: row.CreatorDisplayName,
+		State: row.State, InputRevision: row.InputRevision, DraftRevision: row.DraftRevision,
+		CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time,
+	}
+	if row.GroupID.Valid {
+		group := row.GroupID.String()
+		record.GroupID = &group
+	}
+	if row.ScheduleID.Valid {
+		schedule := row.ScheduleID.String()
+		record.ScheduleID = &schedule
+	}
+	if err := json.Unmarshal(row.Request, &record.Request); err != nil {
+		return planning.SessionRecord{}, fmt.Errorf("decode the request of session %s: %w", record.ID, err)
+	}
+	record.Draft = planning.DraftDocument{V: 1, Itinerary: []planning.DraftDate{}}
+	if row.Draft != nil {
+		if err := json.Unmarshal(row.Draft, &record.Draft); err != nil {
+			return planning.SessionRecord{}, fmt.Errorf("decode the draft of session %s: %w", record.ID, err)
+		}
+	}
+	return record, nil
+}
+
+// ListOpenSessions returns up to limit of the creator's open sessions after a
+// position, most recently updated first and then by identifier.
+func (s PlanningSessions) ListOpenSessions(ctx context.Context, creatorID string, after *planning.ListPosition, limit int) ([]planning.SessionListItem, error) {
+	creator, err := parseUUID(creatorID)
+	if err != nil {
+		return nil, fmt.Errorf("creator of the list: %w", err)
+	}
+	params := planningsql.ListOpenPlanningSessionsParams{CreatorID: creator, PageSize: int32(limit)}
+	if after != nil {
+		if params.AfterID, err = parseUUID(after.ID); err != nil {
+			return nil, fmt.Errorf("position of the list: %w", err)
+		}
+		params.AfterUpdatedAt = pgtype.Timestamptz{Time: after.UpdatedAt, Valid: true}
+	}
+	rows, err := planningsql.New(s.Pool).ListOpenPlanningSessions(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("list open planning sessions: %w", err)
+	}
+	items := make([]planning.SessionListItem, len(rows))
+	for i, row := range rows {
+		items[i] = planning.SessionListItem{ID: row.ID.String(), StartDate: row.StartDate, EndDate: row.EndDate, UpdatedAt: row.UpdatedAt.Time}
+		if row.GroupID.Valid && row.GroupName != nil {
+			items[i].Group = &planning.StartedGroup{ID: row.GroupID.String(), Name: *row.GroupName}
+		}
+	}
+	return items, nil
+}
+
+// CancelSession cancels the creator's open session in one conditional update
+// and returns it. When the update changes nothing, a read tells a session that
+// is not the creator's or does not exist (planning.ErrSessionNotFound) from
+// one that is not open (*planning.SessionClosedError).
+func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionID string) (planning.SessionRecord, error) {
+	creator, err := parseUUID(creatorID)
+	if err != nil {
+		return planning.SessionRecord{}, planning.ErrSessionNotFound
+	}
+	id, err := parseUUID(sessionID)
+	if err != nil {
+		return planning.SessionRecord{}, planning.ErrSessionNotFound
+	}
+	var record planning.SessionRecord
+	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		queries := planningsql.New(tx)
+		_, err := queries.CancelPlanningSession(ctx, planningsql.CancelPlanningSessionParams{SessionID: id, CreatorID: creator})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		found, findErr := s.find(ctx, queries, creatorID, sessionID)
+		if findErr != nil {
+			return findErr
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			if found.State == planning.StateOpen {
+				return fmt.Errorf("planning session %s is open but was not cancelled", found.ID)
+			}
+			return &planning.SessionClosedError{State: found.State, ScheduleID: found.ScheduleID}
+		}
+		record = found
+		return nil
+	})
+	var closed *planning.SessionClosedError
+	switch {
+	case errors.Is(err, planning.ErrSessionNotFound), errors.As(err, &closed):
+		return planning.SessionRecord{}, err
+	case err != nil:
+		return planning.SessionRecord{}, fmt.Errorf("cancel planning session: %w", err)
+	}
+	return record, nil
 }

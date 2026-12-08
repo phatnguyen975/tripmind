@@ -35,23 +35,24 @@ func registerPlanning(router *gin.Engine, pool *pgxpool.Pool, settings accountSe
 
 // planningServices composes the planning operations.
 func planningServices(pool *pgxpool.Pool, settings accountSettings) planningapi.Services {
+	facts := places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: pool}}
 	evaluator := planning.Evaluator{
 		Evidence: planning.Evidence{
-			Releases:  places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: pool}},
+			Releases:  facts,
 			Calendars: postgres.PlanningCalendars{Pool: pool},
+			Display:   facts,
 		},
 		Groups:    PlanningGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: pool}}),
 		Forecasts: PlanningForecasts(weather.NewClient(forecastConfig())),
 		Now:       time.Now,
 	}
+	choices := PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: pool}})
 	return planningapi.Services{
 		Authorization: accounts.Authorization{
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Start: planning.SessionStart{
-			Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool},
-			Choices: PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: pool}}),
-		},
+		Start:    planning.SessionStart{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
+		Sessions: planning.Sessions{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
 	}
 }

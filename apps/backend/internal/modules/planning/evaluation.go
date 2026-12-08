@@ -214,22 +214,29 @@ var localZone = time.FixedZone("ICT", 7*60*60)
 // that ends during retrieval is returned as its error. With no active release
 // it returns ErrReleaseUnavailable.
 func (e Evaluator) Evaluate(ctx context.Context, request EvaluationRequest) (EvaluationResult, error) {
+	result, _, err := e.evaluate(ctx, request)
+	return result, err
+}
+
+// evaluate is Evaluate that also returns the evidence it read, so the caller
+// can name the draft's places and options from the same release.
+func (e Evaluator) evaluate(ctx context.Context, request EvaluationRequest) (EvaluationResult, EvidenceResult, error) {
 	if e.Groups == nil || e.Forecasts == nil || e.Now == nil {
-		return EvaluationResult{}, errors.New("planning evaluator sources are not configured")
+		return EvaluationResult{}, EvidenceResult{}, errors.New("planning evaluator sources are not configured")
 	}
 	now := e.Now()
 	instant := localInstant(now)
 	evidence, err := e.Evidence.Resolve(ctx, EvidenceRequest{Days: request.Days, Itinerary: request.Itinerary, StartPlaceID: request.StartPlaceID})
 	if err != nil {
-		return EvaluationResult{}, err
+		return EvaluationResult{}, EvidenceResult{}, err
 	}
 	trip, err := e.tripLimits(ctx, request)
 	if err != nil {
-		return EvaluationResult{}, err
+		return EvaluationResult{}, EvidenceResult{}, err
 	}
 	rain, forecasts, err := e.forecasts(ctx, request.Itinerary, evidence, instant)
 	if err != nil {
-		return EvaluationResult{}, err
+		return EvaluationResult{}, EvidenceResult{}, err
 	}
 
 	feasibility := domain.CheckFeasibility(domain.FeasibilityInput{
@@ -272,7 +279,7 @@ func (e Evaluator) Evaluate(ctx context.Context, request EvaluationRequest) (Eva
 		result.Warnings = append(result.Warnings, ExplainedWarning{Warning: w, Message: messages.Warning(w)})
 	}
 	result.Saveable = len(result.Violations) == 0
-	return result, nil
+	return result, evidence, nil
 }
 
 // localInstant is the local civil date and minute of an instant.

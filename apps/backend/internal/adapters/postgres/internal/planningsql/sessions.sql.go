@@ -11,6 +11,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cancelPlanningSession = `-- name: CancelPlanningSession :one
+UPDATE planning_sessions
+SET state = 'cancelled'
+WHERE id = $1 AND creator_id = $2 AND state = 'open'
+RETURNING id
+`
+
+type CancelPlanningSessionParams struct {
+	SessionID pgtype.UUID
+	CreatorID pgtype.UUID
+}
+
+// Closes the creator's open session in one conditional update and finds
+// nothing for any other session. The update time stays the time of the last
+// accepted change to the inputs or draft.
+func (q *Queries) CancelPlanningSession(ctx context.Context, arg CancelPlanningSessionParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, cancelPlanningSession, arg.SessionID, arg.CreatorID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const countOpenPlanningSessions = `-- name: CountOpenPlanningSessions :one
 SELECT count(*)
 FROM planning_sessions
@@ -22,6 +44,58 @@ func (q *Queries) CountOpenPlanningSessions(ctx context.Context, creatorID pgtyp
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const findPlanningSession = `-- name: FindPlanningSession :one
+SELECT s.id, s.creator_id, s.group_id, s.state, s.input_revision, s.draft_revision, s.request, s.draft,
+    s.created_at, s.updated_at, a.display_name AS creator_display_name, sch.id AS schedule_id
+FROM planning_sessions s
+JOIN accounts a ON a.id = s.creator_id
+LEFT JOIN schedules sch ON sch.session_id = s.id
+WHERE s.id = $1 AND s.creator_id = $2
+`
+
+type FindPlanningSessionParams struct {
+	SessionID pgtype.UUID
+	CreatorID pgtype.UUID
+}
+
+type FindPlanningSessionRow struct {
+	ID                 pgtype.UUID
+	CreatorID          pgtype.UUID
+	GroupID            pgtype.UUID
+	State              string
+	InputRevision      int64
+	DraftRevision      int64
+	Request            []byte
+	Draft              []byte
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+	CreatorDisplayName string
+	ScheduleID         pgtype.UUID
+}
+
+// The creator's session with the creator's current display name and, for a
+// saved session, its schedule. Both keys come from the caller, so a session
+// of another creator and a missing session are the same absence.
+func (q *Queries) FindPlanningSession(ctx context.Context, arg FindPlanningSessionParams) (FindPlanningSessionRow, error) {
+	row := q.db.QueryRow(ctx, findPlanningSession, arg.SessionID, arg.CreatorID)
+	var i FindPlanningSessionRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatorID,
+		&i.GroupID,
+		&i.State,
+		&i.InputRevision,
+		&i.DraftRevision,
+		&i.Request,
+		&i.Draft,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.CreatorDisplayName,
+		&i.ScheduleID,
+	)
+	return i, err
 }
 
 const insertPlanningEvent = `-- name: InsertPlanningEvent :exec
@@ -83,6 +157,74 @@ func (q *Queries) InsertPlanningSession(ctx context.Context, arg InsertPlanningS
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const listOpenPlanningSessions = `-- name: ListOpenPlanningSessions :many
+SELECT s.id, s.group_id, g.name AS group_name,
+    COALESCE(s.request -> 'days' -> 0 ->> 'date', '')::text AS start_date,
+    COALESCE(s.request -> 'days' -> -1 ->> 'date', '')::text AS end_date,
+    s.updated_at
+FROM planning_sessions s
+LEFT JOIN travel_groups g ON g.id = s.group_id
+WHERE s.creator_id = $1 AND s.state = 'open'
+    AND ($2::timestamptz IS NULL
+        OR s.updated_at < $2::timestamptz
+        OR (s.updated_at = $2::timestamptz AND s.id > $3::uuid))
+ORDER BY s.updated_at DESC, s.id ASC
+LIMIT $4
+`
+
+type ListOpenPlanningSessionsParams struct {
+	CreatorID      pgtype.UUID
+	AfterUpdatedAt pgtype.Timestamptz
+	AfterID        pgtype.UUID
+	PageSize       int32
+}
+
+type ListOpenPlanningSessionsRow struct {
+	ID        pgtype.UUID
+	GroupID   pgtype.UUID
+	GroupName *string
+	StartDate string
+	EndDate   string
+	UpdatedAt pgtype.Timestamptz
+}
+
+// A keyset page of the creator's open sessions, most recently updated first and
+// then by identifier, served by planning_sessions_open_idx. The position is
+// the last session of the previous page: a row comparison would be wrong for
+// the mixed directions, so the two keys are compared separately. A group
+// session carries its group's name.
+func (q *Queries) ListOpenPlanningSessions(ctx context.Context, arg ListOpenPlanningSessionsParams) ([]ListOpenPlanningSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listOpenPlanningSessions,
+		arg.CreatorID,
+		arg.AfterUpdatedAt,
+		arg.AfterID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOpenPlanningSessionsRow
+	for rows.Next() {
+		var i ListOpenPlanningSessionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.GroupID,
+			&i.GroupName,
+			&i.StartDate,
+			&i.EndDate,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockEligibleCreator = `-- name: LockEligibleCreator :one

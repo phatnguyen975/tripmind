@@ -72,3 +72,38 @@ func TestPlanningServicesBindTheGroupOperations(t *testing.T) {
 		t.Fatalf("choices = %#v, want groups.GroupTripParticipants behind the port", start.Choices)
 	}
 }
+
+// FEAT-004-T04.7: the session list, read, evaluation and cancellation are
+// bound to the planning store, the display read of the places operation and
+// the group operations, and their routes are registered with the others.
+func TestPlanningServicesBindTheSessionOperations(t *testing.T) {
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	sessions, ok := services.Sessions.(planning.Sessions)
+	if !ok {
+		t.Fatalf("sessions = %#v, want a planning.Sessions", services.Sessions)
+	}
+	if sessions.Store == nil || sessions.Choices == nil || sessions.Evaluator.Groups == nil || sessions.Evaluator.Forecasts == nil ||
+		sessions.Evaluator.Now == nil || sessions.Evaluator.Evidence.Display == nil || sessions.Evaluator.Evidence.Releases == nil {
+		t.Fatalf("sessions = %+v, want the store, group reader, group inputs, forecasts, clock and display source wired", sessions)
+	}
+	if _, ok := sessions.Choices.(planningGroupChoices); !ok {
+		t.Fatalf("choices = %#v, want groups.GroupTripParticipants behind the port", sessions.Choices)
+	}
+}
+
+func TestRegisterPlanningExposesTheSessionRoutes(t *testing.T) {
+	router := httpapi.NewRouter("")
+	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	for _, route := range [][2]string{
+		{http.MethodGet, "/planning-sessions"},
+		{http.MethodGet, "/planning-sessions/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13"},
+		{http.MethodGet, "/planning-sessions/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13/evaluation"},
+		{http.MethodPost, "/planning-sessions/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13/cancellation"},
+	} {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(route[0], route[1], nil))
+		if response.Code != http.StatusUnauthorized || response.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("signed-out %s %s = %d, Cache-Control %q; want 401 from the registered route", route[0], route[1], response.Code, response.Header().Get("Cache-Control"))
+		}
+	}
+}

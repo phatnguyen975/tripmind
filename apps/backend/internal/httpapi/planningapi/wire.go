@@ -77,56 +77,110 @@ type participantResponse struct {
 }
 
 type draftResponse struct {
-	DraftRevision int64      `json:"draftRevision"`
-	Itinerary     []struct{} `json:"itinerary"`
+	DraftRevision int64                  `json:"draftRevision"`
+	Itinerary     []itineraryDayResponse `json:"itinerary"`
 }
 
-// sessionBody maps a started session to its response.
-func sessionBody(started planning.StartedSession) sessionResponse {
-	days := make([]dayResponse, len(started.Days))
-	for i, day := range started.Days {
-		days[i] = dayResponse{Date: day.Date.String(), OpensAtMinute: day.OpensAtMinute, ClosesAtMinute: day.ClosesAtMinute}
-	}
-	participants := make([]participantResponse, len(started.Participants))
-	for i, participant := range started.Participants {
-		participants[i] = participantResponse{ParticipantID: string(participant.ID), DisplayName: participant.DisplayName, IsCreator: participant.IsCreator}
-	}
-	place := started.StartingPlace
+type itineraryDayResponse struct {
+	Date  string         `json:"date"`
+	Stops []stopResponse `json:"stops"`
+}
+
+type stopResponse struct {
+	StopID      string              `json:"stopId"`
+	Place       placeRefResponse    `json:"place"`
+	StartMinute int                 `json:"startMinute"`
+	EndMinute   int                 `json:"endMinute"`
+	Selections  []selectionResponse `json:"selections"`
+}
+
+type selectionResponse struct {
+	ParticipantID string                   `json:"participantId"`
+	Options       []selectedOptionResponse `json:"options"`
+}
+
+type selectedOptionResponse struct {
+	OptionID            string  `json:"optionId"`
+	Name                string  `json:"name"`
+	PriceVnd            *int64  `json:"priceVnd"`
+	VisitChargeRelation *string `json:"visitChargeRelation"`
+	Available           bool    `json:"available"`
+}
+
+// placeRef maps a checked place as a session names it.
+func placeRef(place planning.PlaceView) placeRefResponse {
 	indoorOutdoor := "indoor"
 	if place.Outdoor {
 		indoorOutdoor = "outdoor"
 	}
-	response := sessionResponse{
-		SessionID: started.ID, Mode: started.Mode, State: started.State,
-		CreatedAt: started.CreatedAt.UTC(), UpdatedAt: started.UpdatedAt.UTC(), InputRevision: started.InputRevision,
-		Inputs: inputsResponse{
-			Scope: string(started.Scope), Days: days, IndividualBudgetVnd: started.IndividualBudgetVnd, Participants: participants,
-			StartingPlace: placeRefResponse{
-				PlaceID: string(place.ID), NameVi: place.NameVI, NameEn: place.NameEN, IndoorOutdoor: indoorOutdoor, Available: place.Available,
-			},
-		},
-		Draft:            draftResponse{DraftRevision: started.DraftRevision, Itinerary: []struct{}{}},
-		EvaluationStatus: "unavailable",
+	return placeRefResponse{
+		PlaceID: string(place.ID), NameVi: place.NameVI, NameEn: place.NameEN, IndoorOutdoor: indoorOutdoor, Available: place.Available,
 	}
-	if started.Group != nil {
-		response.Inputs.Group = &groupRefResponse{GroupID: started.Group.ID, Name: started.Group.Name}
-	}
-	if started.Choices != nil {
-		choices := &choicesResponse{
-			EligibleMembers:    make([]eligibleMemberResponse, len(started.Choices.Eligible)),
-			UnavailableMembers: make([]unavailableMemberResponse, len(started.Choices.Unavailable)),
+}
+
+// itineraryBody maps the draft's stops. Every list is present, never null.
+func itineraryBody(itinerary []planning.ItineraryDayView) []itineraryDayResponse {
+	days := make([]itineraryDayResponse, len(itinerary))
+	for i, day := range itinerary {
+		days[i] = itineraryDayResponse{Date: day.Date.String(), Stops: make([]stopResponse, len(day.Stops))}
+		for j, stop := range day.Stops {
+			response := stopResponse{
+				StopID: string(stop.ID), Place: placeRef(stop.Place), StartMinute: stop.StartMinute, EndMinute: stop.EndMinute,
+				Selections: make([]selectionResponse, len(stop.Selections)),
+			}
+			for k, selection := range stop.Selections {
+				response.Selections[k] = selectionResponse{ParticipantID: string(selection.ParticipantID), Options: make([]selectedOptionResponse, len(selection.Options))}
+				for l, option := range selection.Options {
+					response.Selections[k].Options[l] = selectedOptionResponse{
+						OptionID: string(option.ID), Name: option.Name, PriceVnd: vndPointer(option.PriceVnd),
+						VisitChargeRelation: option.VisitChargeRelation, Available: option.Available,
+					}
+				}
+			}
+			days[i].Stops[j] = response
 		}
-		for i, member := range started.Choices.Eligible {
+	}
+	return days
+}
+
+// sessionBody maps a session to its response.
+func sessionBody(session planning.Session) sessionResponse {
+	days := make([]dayResponse, len(session.Days))
+	for i, day := range session.Days {
+		days[i] = dayResponse{Date: day.Date.String(), OpensAtMinute: day.OpensAtMinute, ClosesAtMinute: day.ClosesAtMinute}
+	}
+	participants := make([]participantResponse, len(session.Participants))
+	for i, participant := range session.Participants {
+		participants[i] = participantResponse{ParticipantID: string(participant.ID), DisplayName: participant.DisplayName, IsCreator: participant.IsCreator}
+	}
+	response := sessionResponse{
+		SessionID: session.ID, Mode: session.Mode, State: session.State, ScheduleID: session.ScheduleID,
+		CreatedAt: session.CreatedAt.UTC(), UpdatedAt: session.UpdatedAt.UTC(), InputRevision: session.InputRevision,
+		Inputs: inputsResponse{
+			Scope: string(session.Scope), Days: days, IndividualBudgetVnd: session.IndividualBudgetVnd, Participants: participants,
+			StartingPlace: placeRef(session.StartingPlace),
+		},
+		Draft:            draftResponse{DraftRevision: session.DraftRevision, Itinerary: itineraryBody(session.Itinerary)},
+		EvaluationStatus: session.EvaluationStatus,
+	}
+	if session.Group != nil {
+		response.Inputs.Group = &groupRefResponse{GroupID: session.Group.ID, Name: session.Group.Name}
+	}
+	if session.Choices != nil {
+		choices := &choicesResponse{
+			EligibleMembers:    make([]eligibleMemberResponse, len(session.Choices.Eligible)),
+			UnavailableMembers: make([]unavailableMemberResponse, len(session.Choices.Unavailable)),
+		}
+		for i, member := range session.Choices.Eligible {
 			choices.EligibleMembers[i] = eligibleMemberResponse{MemberID: member.AccountID, DisplayName: member.DisplayName, IsOrganizer: member.IsOrganizer}
 		}
-		for i, member := range started.Choices.Unavailable {
+		for i, member := range session.Choices.Unavailable {
 			choices.UnavailableMembers[i] = unavailableMemberResponse{MemberID: member.AccountID, DisplayName: member.DisplayName}
 		}
 		response.ParticipantChoices = choices
 	}
-	if started.Evaluation != nil {
-		response.EvaluationStatus = "available"
-		evaluation := evaluationBody(*started.Evaluation, started.InputRevision, started.DraftRevision)
+	if session.Evaluation != nil {
+		evaluation := evaluationBody(*session.Evaluation, session.InputRevision, session.DraftRevision)
 		response.Evaluation = &evaluation
 	}
 	return response

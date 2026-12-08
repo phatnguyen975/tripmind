@@ -31,3 +31,42 @@ RETURNING id;
 INSERT INTO planning_events (session_id, sequence_no, kind, occurred_at, input_revision, draft_revision, detail)
 VALUES (sqlc.arg(session_id), sqlc.arg(sequence_no), sqlc.arg(kind), sqlc.arg(occurred_at),
         sqlc.arg(input_revision), sqlc.arg(draft_revision), sqlc.arg(detail)::jsonb);
+
+-- name: FindPlanningSession :one
+-- The creator's session with the creator's current display name and, for a
+-- saved session, its schedule. Both keys come from the caller, so a session
+-- of another creator and a missing session are the same absence.
+SELECT s.id, s.creator_id, s.group_id, s.state, s.input_revision, s.draft_revision, s.request, s.draft,
+    s.created_at, s.updated_at, a.display_name AS creator_display_name, sch.id AS schedule_id
+FROM planning_sessions s
+JOIN accounts a ON a.id = s.creator_id
+LEFT JOIN schedules sch ON sch.session_id = s.id
+WHERE s.id = sqlc.arg(session_id) AND s.creator_id = sqlc.arg(creator_id);
+
+-- name: ListOpenPlanningSessions :many
+-- A keyset page of the creator's open sessions, most recently updated first and
+-- then by identifier, served by planning_sessions_open_idx. The position is
+-- the last session of the previous page: a row comparison would be wrong for
+-- the mixed directions, so the two keys are compared separately. A group
+-- session carries its group's name.
+SELECT s.id, s.group_id, g.name AS group_name,
+    COALESCE(s.request -> 'days' -> 0 ->> 'date', '')::text AS start_date,
+    COALESCE(s.request -> 'days' -> -1 ->> 'date', '')::text AS end_date,
+    s.updated_at
+FROM planning_sessions s
+LEFT JOIN travel_groups g ON g.id = s.group_id
+WHERE s.creator_id = sqlc.arg(creator_id) AND s.state = 'open'
+    AND (sqlc.narg(after_updated_at)::timestamptz IS NULL
+        OR s.updated_at < sqlc.narg(after_updated_at)::timestamptz
+        OR (s.updated_at = sqlc.narg(after_updated_at)::timestamptz AND s.id > sqlc.narg(after_id)::uuid))
+ORDER BY s.updated_at DESC, s.id ASC
+LIMIT sqlc.arg(page_size);
+
+-- name: CancelPlanningSession :one
+-- Closes the creator's open session in one conditional update and finds
+-- nothing for any other session. The update time stays the time of the last
+-- accepted change to the inputs or draft.
+UPDATE planning_sessions
+SET state = 'cancelled'
+WHERE id = sqlc.arg(session_id) AND creator_id = sqlc.arg(creator_id) AND state = 'open'
+RETURNING id;

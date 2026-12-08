@@ -69,12 +69,12 @@ func newServerWith(t *testing.T, published bool) *startServer {
 	forecast := &forecasts{}
 	tokens := accounts.NewAccessTokens(bytes.Repeat([]byte{0x6b}, 32))
 	router := httpapi.NewRouter("")
+	evaluator := s.evaluator(at(2026, time.December, 7, 10, 0), forecast)
+	choices := bootstrap.PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: s.pool}})
 	planningapi.RegisterRoutes(router, planningapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: s.pool}},
-		Start: planning.SessionStart{
-			Evaluator: s.evaluator(at(2026, time.December, 7, 10, 0), forecast), Store: postgres.PlanningSessions{Pool: s.pool},
-			Choices: bootstrap.PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: s.pool}}),
-		},
+		Start:         planning.SessionStart{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: s.pool}, Choices: choices},
+		Sessions:      planning.Sessions{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: s.pool}, Choices: choices},
 	})
 	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast}
 }

@@ -43,10 +43,20 @@ type HolidayCalendarSource interface {
 	ActiveHolidayCalendars(ctx context.Context, years []int) ([]HolidayCalendarRelease, error)
 }
 
+// DisplayFactsSource reads the facts of a session's references for display. Unlike
+// ReleaseFactsSource it succeeds when no release is active: it then names
+// every reference from the most recently published release that holds it. It
+// is bound to the places-owned planning operation.
+type DisplayFactsSource interface {
+	ReadForDisplay(ctx context.Context, request places.PlanningFactsRequest) (places.PlanningFactsResult, error)
+}
+
 // Evidence resolves the checked facts and calendars that evaluate a draft.
 type Evidence struct {
 	Releases  ReleaseFactsSource
 	Calendars HolidayCalendarSource
+	// Display names the references of a session that is not evaluated.
+	Display DisplayFactsSource
 }
 
 // EvidenceRequest names what a draft refers to.
@@ -67,6 +77,8 @@ type Names struct {
 	// Available is false for a place or option that is not in the active
 	// release and is named from an earlier release.
 	Available bool
+	// Outdoor is true for an outdoor place. An option has no such setting.
+	Outdoor bool
 }
 
 // Coordinates locate a place for forecasts.
@@ -104,16 +116,9 @@ func (e Evidence) Resolve(ctx context.Context, request EvidenceRequest) (Evidenc
 		}
 		return EvidenceResult{}, fmt.Errorf("read release facts: %w", err)
 	}
-	facts, err := releaseFacts(read)
+	result, err := evidenceOf(read)
 	if err != nil {
 		return EvidenceResult{}, err
-	}
-	result := EvidenceResult{
-		ReleaseVersion: read.Release.Version,
-		Facts:          facts,
-		Coordinates:    coordinates(read),
-		PlaceNames:     placeNames(read),
-		OptionNames:    optionNames(read),
 	}
 	if years := coveredYears(request); len(years) > 0 {
 		releases, err := e.Calendars.ActiveHolidayCalendars(ctx, years)
@@ -126,6 +131,37 @@ func (e Evidence) Resolve(ctx context.Context, request EvidenceRequest) (Evidenc
 		}
 	}
 	return result, nil
+}
+
+// Describe reads the names and facts of the references of a session without
+// evaluating it: with no active release it still succeeds, and every place and
+// option is then named from an earlier release and marked unavailable. It reads
+// no calendar and checks no travel leg.
+func (e Evidence) Describe(ctx context.Context, request EvidenceRequest) (EvidenceResult, error) {
+	if e.Display == nil {
+		return EvidenceResult{}, errors.New("planning display source is not configured")
+	}
+	read, err := e.Display.ReadForDisplay(ctx, referencesOf(request))
+	if err != nil {
+		return EvidenceResult{}, fmt.Errorf("read display facts: %w", err)
+	}
+	return evidenceOf(read)
+}
+
+// evidenceOf maps what the places operation read to the evidence of one
+// evaluation or description, without calendars.
+func evidenceOf(read places.PlanningFactsResult) (EvidenceResult, error) {
+	facts, err := releaseFacts(read)
+	if err != nil {
+		return EvidenceResult{}, err
+	}
+	return EvidenceResult{
+		ReleaseVersion: read.Release.Version,
+		Facts:          facts,
+		Coordinates:    coordinates(read),
+		PlaceNames:     placeNames(read),
+		OptionNames:    optionNames(read),
+	}, nil
 }
 
 // referencesOf lists the starting place, the stop places and the selected
@@ -246,10 +282,10 @@ func coordinates(read places.PlanningFactsResult) map[PlaceID]Coordinates {
 func placeNames(read places.PlanningFactsResult) map[PlaceID]Names {
 	names := make(map[PlaceID]Names, len(read.Places)+len(read.RetiredPlaces))
 	for id, place := range read.RetiredPlaces {
-		names[PlaceID(id)] = Names{VI: place.NameVI, EN: place.NameEN}
+		names[PlaceID(id)] = Names{VI: place.NameVI, EN: place.NameEN, Outdoor: place.Outdoor}
 	}
 	for id, place := range read.Places {
-		names[PlaceID(id)] = Names{VI: place.NameVI, EN: place.NameEN, Available: true}
+		names[PlaceID(id)] = Names{VI: place.NameVI, EN: place.NameEN, Available: true, Outdoor: place.Outdoor}
 	}
 	return names
 }

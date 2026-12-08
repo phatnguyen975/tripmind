@@ -129,7 +129,7 @@ func (c PlaceCatalog) RetiredPlaces(ctx context.Context, activeReleaseID string,
 	}
 	retired := make([]places.RetiredPlace, len(rows))
 	for i, row := range rows {
-		retired[i] = places.RetiredPlace{ID: row.ID, NameVI: row.NameVi, NameEN: row.NameEn}
+		retired[i] = places.RetiredPlace{ID: row.ID, NameVI: row.NameVi, NameEN: row.NameEn, Outdoor: row.IndoorOutdoor == "outdoor"}
 	}
 	return retired, nil
 }

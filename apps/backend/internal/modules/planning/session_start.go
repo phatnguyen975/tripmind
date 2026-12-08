@@ -107,7 +107,24 @@ type DraftDocument struct {
 
 // DraftDate is one itinerary date of a DraftDocument.
 type DraftDate struct {
-	Date string `json:"date"`
+	Date  string      `json:"date"`
+	Stops []DraftStop `json:"stops"`
+}
+
+// DraftStop is one stop of a DraftDate. Selections are ordered lists, so the
+// stored form is deterministic.
+type DraftStop struct {
+	StopID      string           `json:"stopId"`
+	PlaceID     string           `json:"placeId"`
+	StartMinute int              `json:"startMinute"`
+	EndMinute   int              `json:"endMinute"`
+	Selections  []DraftSelection `json:"selections"`
+}
+
+// DraftSelection is the options one participant selected at a stop.
+type DraftSelection struct {
+	ParticipantID string   `json:"participantId"`
+	OptionIDs     []string `json:"optionIds"`
 }
 
 // GroupChoice is one member a group trip can or cannot select.
@@ -168,14 +185,50 @@ type SessionStartStore interface {
 	StartSession(ctx context.Context, session NewSession) (StoredSession, error)
 }
 
-// StartingPlace is the place every trip date begins at.
-type StartingPlace struct {
+// PlaceView is a checked place as a session names it.
+type PlaceView struct {
 	ID      PlaceID
 	NameVI  string
 	NameEN  *string
 	Outdoor bool
-	// Available is true when the active release contains the place.
+	// Available is true when the active release contains the place. Otherwise
+	// the facts come from the most recently published release that does.
 	Available bool
+}
+
+// StartingPlace is the place every trip date begins at.
+type StartingPlace = PlaceView
+
+// SelectedOptionView is an option selected for one participant at a stop.
+type SelectedOptionView struct {
+	ID   OptionID
+	Name string
+	// PriceVnd and VisitChargeRelation are nil for an option the active
+	// release no longer contains.
+	PriceVnd            *Vnd
+	VisitChargeRelation *string
+	Available           bool
+}
+
+// SelectionView is the options of one participant at a stop.
+type SelectionView struct {
+	ParticipantID ParticipantID
+	Options       []SelectedOptionView
+}
+
+// StopView is one stop of a session's draft.
+type StopView struct {
+	ID          StopID
+	Place       PlaceView
+	StartMinute int
+	EndMinute   int
+	Selections  []SelectionView
+}
+
+// ItineraryDayView is the stops of one itinerary date in visit order.
+type ItineraryDayView struct {
+	Date  LocalDate
+	Stops []StopView
 }
 
 // SessionParticipant is one selected participant of a session.
@@ -192,15 +245,22 @@ type StartedGroup struct {
 }
 
 // StartedSession is a session as it is returned after the start.
-type StartedSession struct {
-	ID            string
-	Mode          string
-	State         string
+type StartedSession = Session
+
+// Session is a planning session as its creator reads it.
+type Session struct {
+	ID    string
+	Mode  string
+	State string
+	// ScheduleID is the saved schedule of a saved session, or nil.
+	ScheduleID    *string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	InputRevision int64
 	DraftRevision int64
-	Scope         TripMode
+	// Itinerary lists only the dates that have stops, in date order.
+	Itinerary []ItineraryDayView
+	Scope     TripMode
 	// Group is the group of a group session, or nil.
 	Group               *StartedGroup
 	Days                []TripDay
@@ -210,7 +270,11 @@ type StartedSession struct {
 	// Choices are the members a group session can select from, or nil for an
 	// individual session.
 	Choices *GroupChoices
-	// Evaluation is nil when no checked release is active.
+	// EvaluationStatus is EvaluationAvailable, EvaluationUnavailable or
+	// EvaluationClosed. Evaluation is set only for the first.
+	EvaluationStatus string
+	// Evaluation is nil when no checked release is active or the session is
+	// not open.
 	Evaluation *EvaluationResult
 }
 
@@ -280,7 +344,8 @@ func (s SessionStart) Start(ctx context.Context, actor Actor, request StartReque
 
 	days := tripDays(request.Days)
 	started := StartedSession{
-		Mode: ManualMode, State: "open", CreatedAt: now, UpdatedAt: now, InputRevision: 1, DraftRevision: 1,
+		EvaluationStatus: EvaluationUnavailable,
+		Mode:             ManualMode, State: "open", CreatedAt: now, UpdatedAt: now, InputRevision: 1, DraftRevision: 1,
 		Scope: IndividualTrip, Days: days,
 		StartingPlace: StartingPlace{
 			ID: request.StartPlaceID, NameVI: read.PlaceNames[request.StartPlaceID].VI, NameEN: read.PlaceNames[request.StartPlaceID].EN,
@@ -329,7 +394,7 @@ func (s SessionStart) Start(ctx context.Context, actor Actor, request StartReque
 	case err != nil:
 		return StartedSession{}, fmt.Errorf("evaluate the new session: %w", err)
 	}
-	started.Evaluation = &result
+	started.Evaluation, started.EvaluationStatus = &result, EvaluationAvailable
 	return started, nil
 }
 
