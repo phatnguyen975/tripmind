@@ -75,9 +75,9 @@ type Leg struct {
 	To   PlaceID
 }
 
-// PriceFacts are the facts of the active release the Schedule Rules read:
+// ReleaseFacts are the facts of the active release the Schedule Rules read:
 // its places and priced options, and its directed motorbike travel times.
-type PriceFacts struct {
+type ReleaseFacts struct {
 	Places  map[PlaceID]PlaceFacts
 	Options map[OptionID]OptionFacts
 	// TravelMinutes are the motorbike travel times of the directed matrix.
@@ -105,7 +105,7 @@ type SpendingInput struct {
 	Stops []Stop
 	// Participants are the trip participant IDs.
 	Participants []ParticipantID
-	Facts        PriceFacts
+	Facts        ReleaseFacts
 	// Limits are the budgets and caps the estimates are checked against.
 	Limits SpendingLimits
 }
@@ -309,7 +309,7 @@ func applicableCap(members []MemberLimit, participants []ParticipantID) (Vnd, bo
 // participantCost is one participant's cost at one stop and the violations
 // that keep it from being established. The visit charge and total are nil
 // when any violation applies. Add-ons that are known are still summed.
-func participantCost(facts PriceFacts, stop Stop, participant ParticipantID) (ParticipantCost, []Violation) {
+func participantCost(facts ReleaseFacts, stop Stop, participant ParticipantID) (ParticipantCost, []Violation) {
 	cost := ParticipantCost{ParticipantID: participant}
 	violation := func(code ViolationCode, optionID OptionID) Violation {
 		return Violation{Code: code, StopID: stop.ID, ParticipantID: participant, OptionID: optionID}

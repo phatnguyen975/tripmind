@@ -138,7 +138,7 @@ type FeasibilityInput struct {
 	Participants []ParticipantID
 	// Facts are the release facts, the same maps the spending calculation
 	// reads.
-	Facts PriceFacts
+	Facts ReleaseFacts
 	// HolidayCalendars are the active calendar releases. A date no calendar
 	// covers is a date without calendar coverage.
 	HolidayCalendars []HolidayCalendar

@@ -14,7 +14,7 @@ import (
 // tripWith builds a one-stop draft in which every participant's estimate is
 // exactly the amount given, through a covering option priced at that amount.
 func tripWith(estimates map[domain.ParticipantID]domain.Vnd, order []domain.ParticipantID, limits domain.SpendingLimits) domain.SpendingInput {
-	facts := domain.PriceFacts{
+	facts := domain.ReleaseFacts{
 		Places:  map[domain.PlaceID]domain.PlaceFacts{"pq": {}},
 		Options: map[domain.OptionID]domain.OptionFacts{},
 	}

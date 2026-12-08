@@ -54,7 +54,7 @@ func period(open, closes int) domain.OpeningPeriod {
 // feasibilityFacts are the release facts of the FEAT-004 specification, with
 // p017 added as the starting point. The listed Saturday hours apply on every
 // weekday except that p002 is closed on Mondays.
-func feasibilityFacts() domain.PriceFacts {
+func feasibilityFacts() domain.ReleaseFacts {
 	facts := specFacts()
 	facts.Places["p017"] = domain.PlaceFacts{DefaultVisitChargeVnd: ptr(0)}
 	hours := map[domain.PlaceID]map[time.Weekday][]domain.OpeningPeriod{
