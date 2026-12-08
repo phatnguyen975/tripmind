@@ -34,6 +34,23 @@ func (p planningGroups) Read(ctx context.Context, actor planning.Actor, groupID 
 	return out, nil
 }
 
+// PlanningMemberGroups binds groups.GroupPlanning to the member groups port of
+// the saved schedule list. The actor passes through unchanged, so the group
+// operation authorizes it, and only group identifiers come back.
+func PlanningMemberGroups(source groups.GroupPlanning) planning.MemberGroupsSource {
+	return planningMemberGroups{source: source}
+}
+
+type planningMemberGroups struct{ source groups.GroupPlanning }
+
+func (p planningMemberGroups) EligibleGroupIDs(ctx context.Context, actor planning.Actor) ([]string, error) {
+	ids, err := p.source.EligibleGroupIDs(ctx, groups.Actor{AccountID: actor.AccountID, Role: actor.Role, Status: actor.Status})
+	if err != nil {
+		return nil, planningGroupError(err)
+	}
+	return ids, nil
+}
+
 // PlanningForecasts binds the Open-Meteo client to the forecast port of
 // Itinerary Planning.
 func PlanningForecasts(client *weather.Client) planning.ForecastSource {

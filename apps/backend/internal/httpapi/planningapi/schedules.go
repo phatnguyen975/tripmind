@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
@@ -104,5 +105,117 @@ func registerSaveSchedule(router *gin.Engine, auth accounts.Authorization, saves
 		}
 		c.Header("Location", schedulesPath+"/"+outcome.Schedule.ID)
 		c.JSON(http.StatusCreated, scheduleBody(outcome.Schedule))
+	})
+}
+
+// ScheduleViewer reads a saved schedule for a viewer who may read it.
+type ScheduleViewer interface {
+	View(ctx context.Context, actor planning.Actor, scheduleID string, language planning.Language) (planning.Schedule, error)
+}
+
+// registerViewSchedule registers GET /schedules/{scheduleId}. Whether the
+// schedule is readable is for the operation: an identifier that is malformed,
+// unknown or not the viewer's is one 404.
+func registerViewSchedule(router *gin.Engine, auth accounts.Authorization, views ScheduleViewer) {
+	router.GET(schedulesPath+"/:scheduleId", requireActiveMember(auth), func(c *gin.Context) {
+		actor, ok := actorFromContext(c)
+		if !ok {
+			httpapi.WriteInternalError(c)
+			return
+		}
+		schedule, err := views.View(c.Request.Context(), actor, c.Param("scheduleId"), languageOf(c.GetHeader("Accept-Language")))
+		if writeSessionError(c, err) {
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, scheduleBody(schedule))
+	})
+}
+
+// ScheduleLister lists the saved schedules the requester can read.
+type ScheduleLister interface {
+	List(ctx context.Context, actor planning.Actor, query planning.ScheduleListQuery) (planning.SchedulePage, error)
+}
+
+// groupFormatMessage is what a rejected groupId filter is told.
+const groupFormatMessage = "Send a group identifier."
+
+// readScheduleListQuery reads the documented parameters of the saved schedule
+// list: the pagination parameters and the optional groupId filter, which it
+// passes on in lower case.
+func readScheduleListQuery(raw string) (planning.ScheduleListQuery, []invalidParameterBody) {
+	p := readListParameters(raw, "groupId")
+	page := p.pagination()
+	query := planning.ScheduleListQuery{Limit: page.Limit, After: page.After}
+	if value, present := p.single("groupId"); present {
+		if uuidShape.MatchString(value) {
+			query.GroupID = strings.ToLower(value)
+		} else {
+			p.reject("groupId", codeInvalidFormat, groupFormatMessage)
+		}
+	}
+	return query, p.problems()
+}
+
+// scheduleSummaryResponse is the contract's schedule-summary schema.
+type scheduleSummaryResponse struct {
+	ScheduleID         string                `json:"scheduleId"`
+	Mode               string                `json:"mode"`
+	Scope              string                `json:"scope"`
+	Group              *groupRefResponse     `json:"group"`
+	StartDate          string                `json:"startDate"`
+	EndDate            string                `json:"endDate"`
+	CreatorDisplayName string                `json:"creatorDisplayName"`
+	SavedAt            time.Time             `json:"savedAt"`
+	BudgetStatus       *budgetStatusResponse `json:"budgetStatus"`
+}
+
+// schedulePageResponse is the contract's list page. `nextCursor` is always
+// present, null on the last page.
+type schedulePageResponse struct {
+	Items      []scheduleSummaryResponse `json:"items"`
+	NextCursor *string                   `json:"nextCursor"`
+}
+
+func schedulePageBody(page planning.SchedulePage) schedulePageResponse {
+	body := schedulePageResponse{Items: make([]scheduleSummaryResponse, len(page.Items))}
+	for i, item := range page.Items {
+		body.Items[i] = scheduleSummaryResponse{
+			ScheduleID: item.ID, Mode: item.Mode, Scope: string(item.Scope), StartDate: item.StartDate.String(), EndDate: item.EndDate.String(),
+			CreatorDisplayName: item.CreatorDisplayName, SavedAt: item.SavedAt.UTC(),
+		}
+		if item.Group != nil {
+			body.Items[i].Group = &groupRefResponse{GroupID: item.Group.ID, Name: item.Group.Name}
+		}
+		if item.BudgetStatus != nil {
+			body.Items[i].BudgetStatus = budgetStatusBody(*item.BudgetStatus)
+		}
+	}
+	if page.NextCursor != "" {
+		body.NextCursor = &page.NextCursor
+	}
+	return body
+}
+
+// registerListSchedules registers GET /schedules. Which schedules the requester
+// can read is for the operation.
+func registerListSchedules(router *gin.Engine, auth accounts.Authorization, lists ScheduleLister) {
+	router.GET(schedulesPath, requireActiveMember(auth), func(c *gin.Context) {
+		actor, ok := actorFromContext(c)
+		if !ok {
+			httpapi.WriteInternalError(c)
+			return
+		}
+		query, rejected := readScheduleListQuery(c.Request.URL.RawQuery)
+		if len(rejected) > 0 {
+			writeInvalidListQuery(c, rejected)
+			return
+		}
+		page, err := lists.List(c.Request.Context(), actor, query)
+		if writeSessionError(c, err) {
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, schedulePageBody(page))
 	})
 }

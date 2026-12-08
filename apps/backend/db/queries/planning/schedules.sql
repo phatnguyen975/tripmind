@@ -124,3 +124,76 @@ FROM schedules s
 JOIN schedule_stop_options o ON o.schedule_id = s.id AND o.revision_no = s.current_revision_no
 WHERE s.id = sqlc.arg(schedule_id)
 ORDER BY o.stop_id, o.account_id, o.option_id;
+
+-- name: ListReadableSchedulesFirstPage :many
+-- The first page of the saved schedule list: the account's own schedules that
+-- have no group, when include_individual is set, and the schedules of each group
+-- in group_ids, newest saved first and then by identifier. The groups are the
+-- ones Travel Groups says the account belongs to, passed in, so this statement
+-- never reads group membership. Each branch reads its own index in order and
+-- stops at page_size rows, a group at a time, so a page never reads a whole
+-- history. The caller asks for one row more than a page to know whether another
+-- page follows. A schedule is read through its current revision.
+SELECT c.id, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
+       r.start_date, r.end_date, r.budget_vnd
+FROM (
+    (SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
+     FROM schedules AS s
+     WHERE sqlc.arg(include_individual)::boolean AND s.group_id IS NULL AND s.creator_id = sqlc.arg(account_id)::uuid
+     ORDER BY s.created_at DESC, s.id
+     LIMIT sqlc.arg(page_size)::integer)
+    UNION ALL
+    (SELECT g.id, g.group_id, g.creator_id, g.mode, g.current_revision_no, g.created_at
+     FROM unnest(sqlc.arg(group_ids)::uuid[]) AS member_group (id)
+     CROSS JOIN LATERAL (
+         SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
+         FROM schedules AS s
+         WHERE s.group_id = member_group.id
+         ORDER BY s.created_at DESC, s.id
+         LIMIT sqlc.arg(page_size)::integer) AS g)
+) AS c
+JOIN accounts AS a ON a.id = c.creator_id
+JOIN schedule_revisions AS r ON r.schedule_id = c.id AND r.revision_no = c.current_revision_no
+ORDER BY c.created_at DESC, c.id
+LIMIT sqlc.arg(page_size)::integer;
+
+-- name: ListReadableSchedulesAfter :many
+-- The pages after a keyset position, in the same order: saved earlier than the
+-- position, or at the same instant with a later identifier.
+SELECT c.id, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
+       r.start_date, r.end_date, r.budget_vnd
+FROM (
+    (SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
+     FROM schedules AS s
+     WHERE sqlc.arg(include_individual)::boolean AND s.group_id IS NULL AND s.creator_id = sqlc.arg(account_id)::uuid
+       AND (s.created_at < sqlc.arg(after_created_at)::timestamptz
+            OR (s.created_at = sqlc.arg(after_created_at)::timestamptz AND s.id > sqlc.arg(after_id)::uuid))
+     ORDER BY s.created_at DESC, s.id
+     LIMIT sqlc.arg(page_size)::integer)
+    UNION ALL
+    (SELECT g.id, g.group_id, g.creator_id, g.mode, g.current_revision_no, g.created_at
+     FROM unnest(sqlc.arg(group_ids)::uuid[]) AS member_group (id)
+     CROSS JOIN LATERAL (
+         SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
+         FROM schedules AS s
+         WHERE s.group_id = member_group.id
+           AND (s.created_at < sqlc.arg(after_created_at)::timestamptz
+                OR (s.created_at = sqlc.arg(after_created_at)::timestamptz AND s.id > sqlc.arg(after_id)::uuid))
+         ORDER BY s.created_at DESC, s.id
+         LIMIT sqlc.arg(page_size)::integer) AS g)
+) AS c
+JOIN accounts AS a ON a.id = c.creator_id
+JOIN schedule_revisions AS r ON r.schedule_id = c.id AND r.revision_no = c.current_revision_no
+ORDER BY c.created_at DESC, c.id
+LIMIT sqlc.arg(page_size)::integer;
+
+-- name: ListSchedulesParticipants :many
+-- The travelers of the current revision of each listed schedule with their
+-- accepted estimates, in account order as the single read lists them. The cap is
+-- not selected: no read of a schedule returns it.
+SELECT s.id AS schedule_id, p.account_id, a.display_name, p.estimated_spend_vnd
+FROM schedules AS s
+JOIN schedule_participants AS p ON p.schedule_id = s.id AND p.revision_no = s.current_revision_no
+JOIN accounts AS a ON a.id = p.account_id
+WHERE s.id = ANY(sqlc.arg(schedule_ids)::uuid[])
+ORDER BY s.id, p.account_id;

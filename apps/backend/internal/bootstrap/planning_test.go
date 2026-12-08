@@ -141,3 +141,52 @@ func TestRegisterPlanningExposesTheSaveRoute(t *testing.T) {
 		t.Fatalf("signed-out POST /schedules = %d, Cache-Control %q; want 401 from the registered route", response.Code, response.Header().Get("Cache-Control"))
 	}
 }
+
+// FEAT-004-T06.2: the saved schedule read is bound to the same operation as the
+// Save, so it reads the stores and the accepted release the Save wrote.
+func TestPlanningServicesBindTheScheduleView(t *testing.T) {
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	views, ok := services.ScheduleViews.(planning.Saves)
+	if !ok {
+		t.Fatalf("schedule views = %#v, want a planning.Saves", services.ScheduleViews)
+	}
+	if views.Store == nil || views.Releases == nil || views.Choices == nil {
+		t.Fatalf("views = %+v, want the schedule store and the accepted release source wired", views)
+	}
+}
+
+func TestRegisterPlanningExposesTheScheduleViewRoute(t *testing.T) {
+	router := httpapi.NewRouter("")
+	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/schedules/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13", nil))
+	if response.Code != http.StatusUnauthorized || response.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("signed-out GET /schedules/{id} = %d, Cache-Control %q; want 401 from the registered route", response.Code, response.Header().Get("Cache-Control"))
+	}
+}
+
+// FEAT-004-T06.4: the saved schedule list is bound to the same operation as the
+// Save, and its groups come only from the group operation.
+func TestPlanningServicesBindTheScheduleList(t *testing.T) {
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	list, ok := services.ScheduleList.(planning.Saves)
+	if !ok {
+		t.Fatalf("schedule list = %#v, want a planning.Saves", services.ScheduleList)
+	}
+	if list.Store == nil || list.MemberGroups == nil || list.Choices == nil || list.Evaluator.Groups == nil {
+		t.Fatalf("list = %+v, want the schedule store, the member groups and the group reads wired", list)
+	}
+	if _, ok := list.MemberGroups.(planningMemberGroups); !ok {
+		t.Fatalf("member groups = %#v, want groups.GroupPlanning behind the port", list.MemberGroups)
+	}
+}
+
+func TestRegisterPlanningExposesTheScheduleListRoute(t *testing.T) {
+	router := httpapi.NewRouter("")
+	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/schedules", nil))
+	if response.Code != http.StatusUnauthorized || response.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("signed-out GET /schedules = %d, Cache-Control %q; want 401 from the registered route", response.Code, response.Header().Get("Cache-Control"))
+	}
+}

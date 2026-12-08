@@ -19,11 +19,19 @@ type groupPlanningStore struct {
 	inputs   groups.PlanningInputs
 	err      error
 	requests []string
+
+	memberGroups []string
+	memberReads  []string
 }
 
 func (s *groupPlanningStore) PlanningInputsForMember(_ context.Context, groupID, accountID string) (groups.PlanningInputs, error) {
 	s.requests = append(s.requests, groupID+"/"+accountID)
 	return s.inputs, s.err
+}
+
+func (s *groupPlanningStore) MemberGroupIDs(_ context.Context, accountID string) ([]string, error) {
+	s.memberReads = append(s.memberReads, accountID)
+	return s.memberGroups, s.err
 }
 
 const groupID = "7b0d6a5e-3f4a-4a31-9d3a-0c3b6d2f9e11"
@@ -207,5 +215,36 @@ func TestPlanningGroupPortsMapGroupErrorsToPlanningErrors(t *testing.T) {
 	_, err = PlanningGroups(groups.GroupPlanning{Store: &groupPlanningStore{err: failure}}).Read(ctx, member, groupID)
 	if !errors.Is(err, failure) || errors.Is(err, planning.ErrGroupNotFound) || errors.Is(err, planning.ErrAccessDenied) {
 		t.Errorf("planning inputs after a storage failure: %v, want the failure alone", err)
+	}
+}
+
+// The member groups port forwards the actor to groups.GroupPlanning and returns
+// its group identifiers, and nothing else.
+func TestPlanningMemberGroupsListsTheGroupsOfTheGivenActor(t *testing.T) {
+	store := &groupPlanningStore{memberGroups: []string{groupID, "9c1e4a7b-2d3f-4b5a-8e6c-1a2b3c4d5e6f"}}
+
+	got, err := PlanningMemberGroups(groups.GroupPlanning{Store: store}).EligibleGroupIDs(context.Background(),
+		planning.Actor{AccountID: "minh", Role: "member", Status: "active"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, store.memberGroups) || !reflect.DeepEqual(store.memberReads, []string{"minh"}) {
+		t.Errorf("groups = %v, store reads = %v; want both identifiers from one read for Minh", got, store.memberReads)
+	}
+}
+
+func TestPlanningMemberGroupsDoesNotMakeUpAnActiveMemberAndPassesErrorsThrough(t *testing.T) {
+	store := &groupPlanningStore{memberGroups: []string{groupID}}
+	_, err := PlanningMemberGroups(groups.GroupPlanning{Store: store}).EligibleGroupIDs(context.Background(),
+		planning.Actor{AccountID: "minh", Role: "member", Status: "suspended"})
+	if !errors.Is(err, groups.ErrAccessDenied) || !errors.Is(err, planning.ErrAccessDenied) || len(store.memberReads) != 0 {
+		t.Fatalf("error = %v, store reads = %v; want both access-denied errors and no read", err, store.memberReads)
+	}
+
+	failure := errors.New("connection refused")
+	store.err = failure
+	if _, err := PlanningMemberGroups(groups.GroupPlanning{Store: store}).EligibleGroupIDs(context.Background(),
+		planning.Actor{AccountID: "minh", Role: "member", Status: "active"}); !errors.Is(err, failure) {
+		t.Fatalf("error = %v, want the storage error", err)
 	}
 }

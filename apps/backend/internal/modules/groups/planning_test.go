@@ -10,6 +10,15 @@ type planningStoreStub struct {
 	calls  [][2]string
 	result PlanningInputs
 	err    error
+
+	groupIDs   []string
+	groupCalls []string
+	groupErr   error
+}
+
+func (s *planningStoreStub) MemberGroupIDs(_ context.Context, accountID string) ([]string, error) {
+	s.groupCalls = append(s.groupCalls, accountID)
+	return s.groupIDs, s.groupErr
 }
 
 func (s *planningStoreStub) PlanningInputsForMember(_ context.Context, groupID, accountID string) (PlanningInputs, error) {
@@ -115,6 +124,59 @@ func TestPlanningPassesThroughNotFoundAndStorageErrorsWithoutData(t *testing.T) 
 		t.Fatalf("Read = (%+v, %v), want the storage error and no data", got, err)
 	}
 	if _, err := (GroupPlanning{}).Read(context.Background(), memberActor, viewedGroupID); err == nil {
+		t.Fatal("a missing store must fail")
+	}
+}
+
+func TestEligibleGroupIDsReturnsTheStoreIdentifiersForTheActor(t *testing.T) {
+	store := &planningStoreStub{groupIDs: []string{viewedGroupID, "5d1f0a7c-2b3e-4c49-8e16-7a9b3c2d1e40"}}
+
+	got, err := GroupPlanning{Store: store}.EligibleGroupIDs(context.Background(), memberActor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0] != viewedGroupID || got[1] != "5d1f0a7c-2b3e-4c49-8e16-7a9b3c2d1e40" {
+		t.Fatalf("EligibleGroupIDs = %v, want both identifiers in store order", got)
+	}
+	if len(store.groupCalls) != 1 || store.groupCalls[0] != "member-id" || len(store.calls) != 0 {
+		t.Fatalf("group reads = %v, planning reads = %v; want one read for the actor", store.groupCalls, store.calls)
+	}
+}
+
+func TestEligibleGroupIDsIsEmptyAndNotNilForAMemberWithoutGroups(t *testing.T) {
+	for label, ids := range map[string][]string{"nil": nil, "empty": {}} {
+		store := &planningStoreStub{groupIDs: ids}
+		got, err := GroupPlanning{Store: store}.EligibleGroupIDs(context.Background(), memberActor)
+		if err != nil || got == nil || len(got) != 0 {
+			t.Errorf("%s: (%#v, %v), want an empty non-nil list", label, got, err)
+		}
+	}
+}
+
+func TestEligibleGroupIDsDeniesAnIneligibleActorWithoutReadingTheStore(t *testing.T) {
+	for _, actor := range []Actor{
+		{},
+		{AccountID: "a", Role: "member", Status: "suspended"},
+		{AccountID: "a", Role: "member", Status: "pending_activation"},
+		{AccountID: "a", Role: "business", Status: "active"},
+		{AccountID: "a", Role: "admin", Status: "active"},
+	} {
+		store := &planningStoreStub{groupIDs: []string{viewedGroupID}}
+		got, err := GroupPlanning{Store: store}.EligibleGroupIDs(context.Background(), actor)
+		_, readErr := GroupPlanning{Store: &planningStoreStub{}}.Read(context.Background(), actor, viewedGroupID)
+		if !errors.Is(err, ErrAccessDenied) || err != readErr || len(got) != 0 || len(store.groupCalls) != 0 {
+			t.Errorf("%+v: (%v, %v), store calls = %d; want the denial of Read, no data and no store call", actor, got, err, len(store.groupCalls))
+		}
+	}
+}
+
+func TestEligibleGroupIDsPassesStorageErrorsThroughWithoutData(t *testing.T) {
+	failure := errors.New("connection refused")
+	store := &planningStoreStub{groupIDs: []string{viewedGroupID}, groupErr: failure}
+	if got, err := (GroupPlanning{Store: store}).EligibleGroupIDs(context.Background(), memberActor); !errors.Is(err, failure) || len(got) != 0 {
+		t.Fatalf("EligibleGroupIDs = (%v, %v), want the storage error and no data", got, err)
+	}
+	if _, err := (GroupPlanning{}).EligibleGroupIDs(context.Background(), memberActor); err == nil {
 		t.Fatal("a missing store must fail")
 	}
 }

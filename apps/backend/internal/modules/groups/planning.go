@@ -31,6 +31,9 @@ type PlanningMember struct {
 // belongs to the group.
 type PlanningStore interface {
 	PlanningInputsForMember(ctx context.Context, groupID, accountID string) (PlanningInputs, error)
+	// MemberGroupIDs returns the identifier of every group the account
+	// belongs to, from one read. It carries nothing but identifiers.
+	MemberGroupIDs(ctx context.Context, accountID string) ([]string, error)
 }
 
 // GroupPlanning supplies membership, eligibility, the group budget and each
@@ -69,4 +72,26 @@ func (p GroupPlanning) Read(ctx context.Context, actor Actor, groupID string) (P
 		}
 	}
 	return inputs, nil
+}
+
+// EligibleGroupIDs returns the identifier of every group the actor currently
+// belongs to, from one store read, for Itinerary Planning to build the saved
+// schedule list without reading group memberships itself. It carries no budget,
+// cap, member or name. It authorizes like Read: an ineligible actor is denied
+// without a store call. A member of no group gets an empty, non-nil list.
+func (p GroupPlanning) EligibleGroupIDs(ctx context.Context, actor Actor) ([]string, error) {
+	if !Eligible(actor) {
+		return nil, ErrAccessDenied
+	}
+	if p.Store == nil {
+		return nil, errors.New("group store is not configured")
+	}
+	ids, err := p.Store.MemberGroupIDs(ctx, actor.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	return ids, nil
 }
