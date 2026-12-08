@@ -21,6 +21,11 @@ func NewLocalDate(year int, month time.Month, day int) LocalDate {
 	return LocalDate{Year: year, Month: month, Day: day}
 }
 
+// Before reports whether d is an earlier date than o.
+func (d LocalDate) Before(o LocalDate) bool {
+	return time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, time.UTC).Before(time.Date(o.Year, o.Month, o.Day, 0, 0, 0, 0, time.UTC))
+}
+
 // AddDays returns the civil date n days after d, or before it when n is
 // negative.
 func (d LocalDate) AddDays(n int) LocalDate {
@@ -52,6 +57,9 @@ const (
 	// ViolationTravelGap means the gap from the starting point or the
 	// previous stop is shorter than the motorbike travel time.
 	ViolationTravelGap ViolationCode = "travelGap"
+	// ViolationHolidayClosure means the place has a verified closure on a
+	// public holiday on which the stop occurs.
+	ViolationHolidayClosure ViolationCode = "holidayClosure"
 	// ViolationOptionWrongPlace means a selected option belongs to another
 	// place than its stop's.
 	ViolationOptionWrongPlace ViolationCode = "optionWrongPlace"
@@ -71,6 +79,18 @@ type ItineraryDate struct {
 	Stops []Stop
 }
 
+// HolidayCalendar is the active public holiday calendar release of one year.
+type HolidayCalendar struct {
+	// Version identifies the release, such as VN-2027-r1.
+	Version string
+	// CoversFrom and CoversTo are the first and last dates, inclusive, that
+	// the release states holidays for. A date inside them that Holidays does
+	// not list is not a holiday.
+	CoversFrom LocalDate
+	CoversTo   LocalDate
+	Holidays   []LocalDate
+}
+
 // FeasibilityInput is everything the feasibility rules read.
 type FeasibilityInput struct {
 	// Days are the trip dates with their daily windows.
@@ -84,6 +104,39 @@ type FeasibilityInput struct {
 	// Facts are the release facts, the same maps the spending calculation
 	// reads.
 	Facts PriceFacts
+	// HolidayCalendars are the active calendar releases. A date no calendar
+	// covers is a date without calendar coverage.
+	HolidayCalendars []HolidayCalendar
+}
+
+// WarningCode names the kind of a rule warning.
+type WarningCode string
+
+const (
+	// WarningHolidayHoursUnverified means a stop falls on a public holiday
+	// and its place has no verified holiday hours, so weekly hours were used.
+	WarningHolidayHoursUnverified WarningCode = "holidayHoursUnverified"
+	// WarningHolidayCalendarUnavailable means no holiday calendar covers a
+	// civil date on which a stop occurs, so weekly hours were used.
+	WarningHolidayCalendarUnavailable WarningCode = "holidayCalendarUnavailable"
+)
+
+// Warning is uncertain evidence that does not prevent Save. StopID is empty
+// when the warning concerns a whole civil date.
+type Warning struct {
+	Code   WarningCode
+	StopID StopID
+	// Date is the trip date that owns the stop or window.
+	Date LocalDate
+	// CivilDate is the local date on which the condition occurs when it
+	// differs from Date, and is zero otherwise.
+	CivilDate LocalDate
+}
+
+// CalendarUse is the holiday calendar release used for one civil date.
+type CalendarUse struct {
+	Date    LocalDate
+	Version string
 }
 
 // FeasibilityResult is the outcome of the feasibility rules.
@@ -91,12 +144,18 @@ type FeasibilityResult struct {
 	// Violations are in a deterministic order: the starting place first,
 	// then each itinerary date in order and each stop in visit order.
 	Violations []Violation
+	// Warnings follow the same date and stop order.
+	Warnings []Warning
+	// HolidayCalendars lists the calendar release used for each covered
+	// civil date on which a stop occurs, in order of first use.
+	HolidayCalendars []CalendarUse
 }
 
 // CheckFeasibility reports every feasibility rule the draft breaks. It reads
 // only its input: no database, network, file or clock.
 func CheckFeasibility(in FeasibilityInput) FeasibilityResult {
 	var res FeasibilityResult
+	ev := &evaluation{unavailable: map[LocalDate]bool{}, used: map[LocalDate]bool{}}
 	if _, ok := in.Facts.Places[in.StartPlaceID]; !ok {
 		res.Violations = append(res.Violations, Violation{Code: ViolationPlaceNotInRelease})
 	}
@@ -109,7 +168,7 @@ func CheckFeasibility(in FeasibilityInput) FeasibilityResult {
 		var previous *Stop
 		for i := range itineraryDate.Stops {
 			stop := itineraryDate.Stops[i]
-			c := stopCheck{in: in, date: itineraryDate.Date, stop: stop, res: &res}
+			c := stopCheck{in: in, date: itineraryDate.Date, stop: stop, res: &res, ev: ev}
 			if !isTripDate {
 				c.add(ViolationOutsideTripDates, "", "")
 			} else if stop.StartMinute < window.OpensAtMinute || stop.EndMinute > window.ClosesAtMinute {
@@ -117,6 +176,7 @@ func CheckFeasibility(in FeasibilityInput) FeasibilityResult {
 			}
 			c.checkReferences()
 			if _, known := in.Facts.Places[stop.PlaceID]; isTripDate && known {
+				c.checkHolidayWarnings()
 				c.checkOpeningPeriods()
 				c.checkTravelGap(previous, window)
 			}
@@ -126,12 +186,19 @@ func CheckFeasibility(in FeasibilityInput) FeasibilityResult {
 	return res
 }
 
-// stopCheck collects the violations of one stop.
+// evaluation holds what is reported once per civil date across the draft.
+type evaluation struct {
+	unavailable map[LocalDate]bool
+	used        map[LocalDate]bool
+}
+
+// stopCheck collects the violations and warnings of one stop.
 type stopCheck struct {
 	in   FeasibilityInput
 	date LocalDate
 	stop Stop
 	res  *FeasibilityResult
+	ev   *evaluation
 }
 
 func (c stopCheck) add(code ViolationCode, participant ParticipantID, option OptionID) {
@@ -181,29 +248,129 @@ func (c stopCheck) checkReferences() {
 type span struct{ start, end int }
 
 // checkOpeningPeriods reports a stop that does not fit one applicable
-// opening period of its place. The civil date is that of the first minute of
-// the stop the place is not open.
+// opening period of its place, and a stop on a verified holiday closure. The
+// civil date of an opening period violation is that of the first minute of
+// the stop at which the place is not open. A minute on a verified closure is
+// reported as the closure only.
 func (c stopCheck) checkOpeningPeriods() {
-	open := c.openSpans()
-	minute, covered := firstUncovered(open, c.stop.StartMinute, c.stop.EndMinute)
-	if covered {
-		return
+	minute, covered := firstUncovered(c.openSpans(), c.stop.StartMinute, c.stop.EndMinute)
+	if !covered {
+		civil := c.date.AddDays(minute / minutesPerDay)
+		if !c.dayOf(civil).closed() {
+			c.addOn(ViolationOpeningPeriod, "", "", civil)
+		}
 	}
-	c.addOn(ViolationOpeningPeriod, "", "", c.date.AddDays(minute/minutesPerDay))
+	for _, civil := range c.civilDates() {
+		if c.dayOf(civil).closed() {
+			c.addOn(ViolationHolidayClosure, "", "", civil)
+			break
+		}
+	}
+}
+
+// civilDates are the civil dates on which the stop occurs, in order.
+func (c stopCheck) civilDates() []LocalDate {
+	var dates []LocalDate
+	for offset := c.stop.StartMinute / minutesPerDay; offset <= (c.stop.EndMinute-1)/minutesPerDay; offset++ {
+		dates = append(dates, c.date.AddDays(offset))
+	}
+	return dates
+}
+
+// calendarDay is what the holiday calendars say about one civil date for the
+// stop's place.
+type calendarDay struct {
+	// version is the calendar release that covers the date, empty when none.
+	version string
+	// holiday is true when that calendar lists the date as a holiday.
+	holiday bool
+	// verified is true when the place has verified hours for the holiday,
+	// and hours are those hours.
+	verified bool
+	hours    []OpeningPeriod
+}
+
+func (d calendarDay) covered() bool { return d.version != "" }
+
+// closed is true for a verified closure.
+func (d calendarDay) closed() bool { return d.holiday && d.verified && len(d.hours) == 0 }
+
+// dayOf reads the holiday calendars for a civil date. A date no calendar
+// covers, or inside coverage and not listed, is not a holiday, and hours
+// recorded for such a date are ignored.
+func (c stopCheck) dayOf(civil LocalDate) calendarDay {
+	var day calendarDay
+	for _, cal := range c.in.HolidayCalendars {
+		if civil.Before(cal.CoversFrom) || cal.CoversTo.Before(civil) {
+			continue
+		}
+		day.version = cal.Version
+		if slices.Contains(cal.Holidays, civil) {
+			day.holiday = true
+			day.hours, day.verified = c.in.Facts.Places[c.stop.PlaceID].HolidayHours[civil]
+		}
+		break
+	}
+	return day
+}
+
+// checkHolidayWarnings records the calendar release used for each civil date
+// of the stop and reports uncertain holiday evidence. A date no calendar
+// covers is reported once per civil date. A holiday without verified hours is
+// reported at most once per stop.
+func (c stopCheck) checkHolidayWarnings() {
+	unverified := false
+	for _, civil := range c.civilDates() {
+		day := c.dayOf(civil)
+		switch {
+		case !day.covered():
+			if !c.ev.unavailable[civil] {
+				c.ev.unavailable[civil] = true
+				c.warn(WarningHolidayCalendarUnavailable, "", civil)
+			}
+		case day.holiday && !day.verified && !unverified:
+			unverified = true
+			c.warn(WarningHolidayHoursUnverified, c.stop.ID, civil)
+		}
+		if day.covered() && !c.ev.used[civil] {
+			c.ev.used[civil] = true
+			c.res.HolidayCalendars = append(c.res.HolidayCalendars, CalendarUse{Date: civil, Version: day.version})
+		}
+	}
+}
+
+func (c stopCheck) warn(code WarningCode, stop StopID, civil LocalDate) {
+	if civil == c.date {
+		civil = LocalDate{}
+	}
+	c.res.Warnings = append(c.res.Warnings, Warning{Code: code, StopID: stop, Date: c.date, CivilDate: civil})
 }
 
 // openSpans are the merged spans during which the stop's place is open,
 // counted from midnight at the start of the trip date. They come from the
-// weekly periods of the civil dates before, of and after the trip date, so a
-// period from the previous civil date that extends past midnight applies.
+// periods of the civil dates before, of and after the trip date: weekly
+// periods, or the verified hours of a holiday, which replace the weekly
+// periods of their date including periods carried over from the previous
+// date. A period that extends past midnight applies on the next civil date.
 // Periods that touch form one continuous span.
 func (c stopCheck) openSpans() []span {
 	var spans []span
 	place := c.in.Facts.Places[c.stop.PlaceID]
 	for offset := -1; offset <= 1; offset++ {
+		civil := c.date.AddDays(offset)
 		shift := offset * minutesPerDay
-		for _, p := range place.WeeklyPeriods[c.date.AddDays(offset).Weekday()] {
-			spans = append(spans, span{p.OpensAtMinute + shift, p.ClosesAtMinute + shift})
+		periods := place.WeeklyPeriods[civil.Weekday()]
+		if day := c.dayOf(civil); day.holiday && day.verified {
+			periods = day.hours
+		}
+		limit := 3 * minutesPerDay
+		if next := c.dayOf(civil.AddDays(1)); next.holiday && next.verified {
+			limit = (offset + 1) * minutesPerDay
+		}
+		for _, p := range periods {
+			if s := (span{p.OpensAtMinute + shift, min(p.ClosesAtMinute+shift, limit)}); s.start < s.end {
+				spans = append(spans, s)
+			}
 		}
 	}
 	slices.SortFunc(spans, func(a, b span) int { return a.start - b.start })

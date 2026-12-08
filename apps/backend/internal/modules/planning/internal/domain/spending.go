@@ -49,6 +49,12 @@ type PlaceFacts struct {
 	// WeeklyPeriods are the opening periods of each weekday. A weekday
 	// without periods is closed.
 	WeeklyPeriods map[time.Weekday][]OpeningPeriod
+	// HolidayHours are the verified opening periods of public holidays.
+	// A date with a key replaces the weekly periods on that date, including
+	// periods carried over from the previous date, and a key with no
+	// periods is a verified closure. A date without a key has no verified
+	// hours. A key for a date the active calendar does not list is ignored.
+	HolidayHours map[LocalDate][]OpeningPeriod
 	// DefaultVisitChargeVnd is nil when the release establishes no default
 	// visit charge. A verified free place has a non-nil 0.
 	DefaultVisitChargeVnd *Vnd
