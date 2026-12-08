@@ -44,6 +44,15 @@ func (d LocalDate) Weekday() time.Weekday {
 }
 
 const (
+	// ViolationTripDatePast means the first trip date is before the
+	// evaluation instant's local date.
+	ViolationTripDatePast ViolationCode = "tripDatePast"
+	// ViolationStopOrder means a stop starts before the previous stop in
+	// visit order starts.
+	ViolationStopOrder ViolationCode = "stopOrder"
+	// ViolationStopOverlap means a stop starts before the previous stop ends
+	// but not before it starts.
+	ViolationStopOverlap ViolationCode = "stopOverlap"
 	// ViolationOutsideTripDates means a stop is on a date that is no longer
 	// a trip date.
 	ViolationOutsideTripDates ViolationCode = "outsideTripDates"
@@ -191,6 +200,9 @@ type FeasibilityResult struct {
 func CheckFeasibility(in FeasibilityInput) FeasibilityResult {
 	var res FeasibilityResult
 	ev := &evaluation{unavailable: map[LocalDate]bool{}, used: map[LocalDate]bool{}}
+	if first, ok := firstTripDate(in.Days); ok && first.Before(in.Now.Date) {
+		res.Violations = append(res.Violations, Violation{Code: ViolationTripDatePast, Date: first})
+	}
 	if _, ok := in.Facts.Places[in.StartPlaceID]; !ok {
 		res.Violations = append(res.Violations, Violation{Code: ViolationPlaceNotInRelease})
 	}
@@ -210,10 +222,13 @@ func CheckFeasibility(in FeasibilityInput) FeasibilityResult {
 				c.add(ViolationOutsideDailyWindow, "", "")
 			}
 			c.checkReferences()
+			inOrder := !isTripDate || c.checkOrder(previous)
 			if _, known := in.Facts.Places[stop.PlaceID]; isTripDate && known {
 				c.checkHolidayWarnings()
 				c.checkOpeningPeriods()
-				c.checkTravelGap(previous, window)
+				if inOrder {
+					c.checkTravelGap(previous, window)
+				}
 				c.checkRain()
 			}
 			previous = &itineraryDate.Stops[i]
@@ -226,6 +241,20 @@ func CheckFeasibility(in FeasibilityInput) FeasibilityResult {
 type evaluation struct {
 	unavailable map[LocalDate]bool
 	used        map[LocalDate]bool
+}
+
+// firstTripDate is the earliest trip date.
+func firstTripDate(days []TripDay) (LocalDate, bool) {
+	if len(days) == 0 {
+		return LocalDate{}, false
+	}
+	first := days[0].Date
+	for _, d := range days[1:] {
+		if d.Date.Before(first) {
+			first = d.Date
+		}
+	}
+	return first, true
 }
 
 // stopCheck collects the violations and warnings of one stop.
@@ -497,4 +526,19 @@ func (c stopCheck) checkRain() {
 	if missing {
 		c.warn(WarningForecastUnavailable, c.stop.ID, missingDate)
 	}
+}
+
+// checkOrder reports a stop that starts before the previous stop in visit
+// order starts, or that starts before it ends. It reports whether the pair is
+// in order, because a pair that is not in order gets no travel gap.
+func (c stopCheck) checkOrder(previous *Stop) bool {
+	switch {
+	case previous == nil || c.stop.StartMinute >= previous.EndMinute:
+		return true
+	case c.stop.StartMinute < previous.StartMinute:
+		c.add(ViolationStopOrder, "", "")
+	default:
+		c.add(ViolationStopOverlap, "", "")
+	}
+	return false
 }
