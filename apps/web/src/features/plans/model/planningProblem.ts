@@ -1,17 +1,24 @@
 import { z } from "zod";
 import { ApiError, type FieldError } from "@/shared/api";
+import { draftSchema, type PlanningDraft } from "../api/planningSchemas";
 
 export type PlanningProblem =
   | { kind: "unauthenticated" }
   | { kind: "accessDenied" }
   | { kind: "groupNotFound" }
   | { kind: "sessionNotFound" }
+  | { kind: "placeNotFound" }
   | { kind: "groupBudgetRequired" }
   | { kind: "openSessionLimit" }
   | {
       kind: "sessionClosed";
       state: "saved" | "cancelled";
       scheduleId: string | null;
+    }
+  | {
+      kind: "revisionStale";
+      currentInputRevision: number;
+      currentDraft: PlanningDraft;
     }
   | { kind: "invalidInput"; errors: FieldError[] }
   | { kind: "unavailable" }
@@ -20,6 +27,11 @@ export type PlanningProblem =
 const closedSession = z.object({
   state: z.enum(["saved", "cancelled"]),
   scheduleId: z.string().nullable(),
+});
+
+const staleRevision = z.object({
+  currentInputRevision: z.number().int().min(1),
+  currentDraft: draftSchema,
 });
 
 const problemType = (name: string) => `urn:tripmind:problem:${name}`;
@@ -38,12 +50,19 @@ export function describePlanningProblem(error: unknown): PlanningProblem {
   if (is("access-denied", 403)) return { kind: "accessDenied" };
   if (is("group-not-found", 404)) return { kind: "groupNotFound" };
   if (is("planning-session-not-found", 404)) return { kind: "sessionNotFound" };
+  if (is("place-not-found", 404)) return { kind: "placeNotFound" };
   if (is("group-budget-required", 409)) return { kind: "groupBudgetRequired" };
   if (is("open-session-limit", 409)) return { kind: "openSessionLimit" };
   if (is("planning-session-closed", 409)) {
     const closed = closedSession.safeParse(problem);
     return closed.success
       ? { kind: "sessionClosed", ...closed.data }
+      : { kind: "error" };
+  }
+  if (is("planning-revision-stale", 409)) {
+    const stale = staleRevision.safeParse(problem);
+    return stale.success
+      ? { kind: "revisionStale", ...stale.data }
       : { kind: "error" };
   }
   if (is("invalid-input", 422)) {
