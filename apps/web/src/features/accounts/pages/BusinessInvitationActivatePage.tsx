@@ -366,30 +366,30 @@ export function BusinessInvitationActivatePage({
           <p className="text-sm text-[var(--muted)]">{msg.pageSubtitle}</p>
         </header>
 
-        <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-muted)] p-4">
-          <h2 className="mb-3 text-sm font-semibold text-[var(--text)]">
+        <div className="rounded-[var(--radius-control)] bg-[var(--bg)] px-4 py-3.5">
+          <h2 className="mb-2.5 text-sm font-semibold text-[var(--text)]">
             {msg.summaryHeading}
           </h2>
-          <dl className="space-y-2 text-sm">
-            <div className="flex flex-wrap justify-between gap-2">
-              <dt className="font-semibold text-[var(--text)]">
-                {msg.displayNameLabel}
+          <dl className="grid gap-1.5 text-sm">
+            <div className="flex flex-wrap gap-1.5">
+              <dt className="font-bold text-[var(--text)]">
+                {msg.displayNameLabel}:
               </dt>
-              <dd className="font-normal text-[var(--text)]">
+              <dd className="font-normal text-[var(--muted)]">
                 {preview.displayName}
               </dd>
             </div>
-            <div className="flex flex-wrap justify-between gap-2">
-              <dt className="font-semibold text-[var(--text)]">
-                {msg.emailLabel}
+            <div className="flex flex-wrap gap-1.5">
+              <dt className="font-bold text-[var(--text)]">
+                {msg.emailLabel}:
               </dt>
-              <dd className="font-normal text-[var(--text)]">
+              <dd className="font-normal text-[var(--muted)]">
                 {preview.email}
               </dd>
             </div>
-            <div className="flex flex-wrap justify-between gap-2">
-              <dt className="font-semibold text-[var(--text)]">
-                {msg.expiresAtLabel}
+            <div className="flex flex-wrap gap-1.5">
+              <dt className="font-bold text-[var(--text)]">
+                {msg.expiresAtLabel}:
               </dt>
               <dd className="font-normal text-[var(--muted)]">
                 {formatDateTime(preview.expiresAt, locale)}
@@ -462,7 +462,7 @@ export function BusinessInvitationActivatePage({
               <p className="text-xs font-medium text-[var(--muted)]">
                 {msg.checklistLabel}
               </p>
-              <ul className="space-y-1 text-xs">
+              <ul className="grid gap-1 rounded-[var(--radius-control)] bg-[var(--bg)] px-3.5 py-2.5 text-[0.85rem]">
                 {(
                   [
                     ["length", msg.rules.length, passwordRules.length],
@@ -477,7 +477,9 @@ export function BusinessInvitationActivatePage({
                     data-testid={`password-rule-${key}`}
                     data-met={met ? "true" : "false"}
                     className={
-                      met ? "text-[var(--success)]" : "text-[var(--muted)]"
+                      met
+                        ? "font-semibold text-[var(--success)]"
+                        : "text-[var(--muted)]"
                     }
                   >
                     <span aria-hidden="true">{met ? "✓ " : "○ "}</span>
@@ -495,17 +497,17 @@ export function BusinessInvitationActivatePage({
             >
               {msg.avatarLabel}
             </label>
-            <div className="flex items-center gap-4 rounded-[var(--radius-md)] border border-[var(--border)] p-3">
+            <div className="flex flex-wrap items-center gap-4 rounded-[var(--radius-control)] border border-dashed border-[var(--line)] p-3.5">
               {avatarPreviewUrl ? (
                 <img
                   src={avatarPreviewUrl}
                   alt={preview.displayName}
-                  className="h-14 w-14 shrink-0 rounded-full object-cover"
+                  className="h-[5.25rem] w-[5.25rem] shrink-0 rounded-full border border-[var(--line)] bg-[var(--soft)] object-cover"
                 />
               ) : (
                 <div
                   aria-hidden="true"
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--surface-muted)] text-base font-semibold text-[var(--muted)]"
+                  className="grid h-[5.25rem] w-[5.25rem] shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--soft)] text-xl font-bold text-[var(--route)]"
                 >
                   {preview.displayName.trim().charAt(0).toUpperCase() || "B"}
                 </div>

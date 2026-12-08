@@ -588,8 +588,8 @@ export function AdminBusinessInvitationsPage({
                           locale,
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right align-middle">
-                        <div className="inline-flex items-center justify-end gap-2">
+                      <td className="px-4 py-3 text-left align-middle">
+                        <div className="inline-flex items-center justify-start gap-2">
                           <Button
                             type="button"
                             variant="secondary"
