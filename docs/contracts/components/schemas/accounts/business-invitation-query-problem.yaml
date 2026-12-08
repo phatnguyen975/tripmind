@@ -1,0 +1,57 @@
+description: Problem for a rejected business invitations list query. `invalidParameters` is required for `invalid-business-invitation-query`.
+allOf:
+  - $ref: ./problem.yaml
+  - type: object
+    properties:
+      invalidParameters:
+        type: array
+        description: Each rejected query parameter and the reason.
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required:
+            - name
+            - code
+            - message
+          properties:
+            name:
+              type: string
+              description: Query parameter name.
+              examples:
+                - invitationStatus
+            code:
+              type: string
+              description: Stable parameter error code.
+              enum:
+                - unknownParameter
+                - invalidValue
+                - invalidFormat
+                - outOfRange
+                - repeated
+              examples:
+                - invalidValue
+            message:
+              type: string
+              minLength: 1
+              examples:
+                - Choose one of open, expired, revoked or consumed.
+if:
+  required:
+    - type
+  properties:
+    type:
+      const: urn:tripmind:problem:invalid-business-invitation-query
+then:
+  type: object
+  required:
+    - invalidParameters
+examples:
+  - type: urn:tripmind:problem:invalid-business-invitation-query
+    title: Business invitation list parameters could not be accepted
+    status: 400
+    detail: Correct the listed parameters and try again.
+    invalidParameters:
+      - name: invitationStatus
+        code: invalidValue
+        message: Choose one of open, expired, revoked or consumed.

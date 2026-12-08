@@ -1,0 +1,19 @@
+description: Problem for a rejected business invitation reissuance that exceeds the 60-second cooldown or 5-per-24-hour issuance limit.
+allOf:
+  - $ref: ./problem.yaml
+  - type: object
+    required:
+      - retryAvailableAt
+    properties:
+      retryAvailableAt:
+        type: string
+        format: date-time
+        description: Earliest UTC timestamp when reissuance is permitted again for this business account.
+        examples:
+          - "2026-12-08T09:01:00Z"
+examples:
+  - type: urn:tripmind:problem:reissue-rate-limited
+    title: Wait before reissuing this invitation
+    status: 429
+    detail: Another invitation cannot be issued for this account yet. Wait until the listed time and try again.
+    retryAvailableAt: "2026-12-08T09:01:00Z"

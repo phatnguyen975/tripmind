@@ -1,0 +1,125 @@
+parameters:
+  - name: accountId
+    in: path
+    required: true
+    description: Identifier of the pending `business` account to receive a replacement invitation.
+    schema:
+      type: string
+      format: uuid
+    example: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+
+post:
+  operationId: reissueBusinessInvitation
+  tags:
+    - Business Invitations
+  summary: Reissue an invitation for a pending business account
+  description: |-
+    ### Access
+
+    Requires an active `admin` account authenticated with a bearer access token.
+
+    ### Effect
+
+    Atomically revokes any currently `open` invitation for the target `pending_activation` business account, creates a replacement invitation valid for 72 hours, and sends a new activation email. The prior link becomes unusable immediately.
+
+    ### Limits and Rejections
+
+    - Enforces a **60-second cooldown** since the previous issuance for this account and at most **5 issuances in any trailing 24 hours**. Exceeding either limit returns `429 reissue-rate-limited` with `Retry-After` and `retryAvailableAt`, leaving any existing `open` invitation intact.
+    - Nonexistent or non-business targets return `404 business-account-not-found`.
+    - Already `active` or `suspended` business accounts return `409 business-account-not-pending`.
+
+    ### Delivery Outcome
+
+    If email delivery fails, the replacement invitation is still returned with `200` and `latestInvitation.deliveryState: failed` alongside a safe `deliveryErrorCode`.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Replacement invitation issued and any prior open invitation revoked. Check `latestInvitation.deliveryState` for email delivery status.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/accounts/business-invitation-summary.yaml
+          examples:
+            reissuedSent:
+              summary: Replacement invitation sent
+              value:
+                accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                displayName: Saigon Craft Coffee
+                email: hello@saigoncraft.example
+                accountStatus: pending_activation
+                createdAt: "2026-12-08T09:00:00Z"
+                activatedAt: null
+                reissueAvailableAt: "2026-12-08T09:06:00Z"
+                latestInvitation:
+                  id: 8d7e6f5a-4b3c-4d2e-9f1a-0b2c3d4e5f6a
+                  status: open
+                  issuedAt: "2026-12-08T09:05:00Z"
+                  expiresAt: "2026-12-11T09:05:00Z"
+                  consumedAt: null
+                  revokedAt: null
+                  deliveryState: sent
+                  deliveryErrorCode: null
+                  issuedByAdminId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+            reissuedDeliveryFailed:
+              summary: Replacement invitation created but email delivery failed
+              value:
+                accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                displayName: Saigon Craft Coffee
+                email: hello@saigoncraft.example
+                accountStatus: pending_activation
+                createdAt: "2026-12-08T09:00:00Z"
+                activatedAt: null
+                reissueAvailableAt: "2026-12-08T09:06:00Z"
+                latestInvitation:
+                  id: 8d7e6f5a-4b3c-4d2e-9f1a-0b2c3d4e5f6a
+                  status: open
+                  issuedAt: "2026-12-08T09:05:00Z"
+                  expiresAt: "2026-12-11T09:05:00Z"
+                  consumedAt: null
+                  revokedAt: null
+                  deliveryState: failed
+                  deliveryErrorCode: provider_unavailable
+                  issuedByAdminId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+    "401":
+      $ref: ../../components/responses/accounts/admin-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/accounts/admin-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/accounts/business-account-not-found.yaml
+    "409":
+      description: The target business account is already `active` or is `suspended` and cannot receive an invitation.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:business-account-not-pending
+            title: Business account is not pending activation
+            status: 409
+            detail: Invitations can only be reissued for pending business accounts.
+    "429":
+      description: Reissuance violates the 60-second cooldown or the 5-per-24-hour issuance limit. Existing open invitations remain usable.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+        Retry-After:
+          $ref: ../../components/headers/accounts/retry-after.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/business-invitation-rate-limit-problem.yaml
+          example:
+            type: urn:tripmind:problem:reissue-rate-limited
+            title: Wait before reissuing this invitation
+            status: 429
+            detail: Another invitation cannot be issued for this account yet. Wait until the listed time and try again.
+            retryAvailableAt: "2026-12-08T09:01:00Z"
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

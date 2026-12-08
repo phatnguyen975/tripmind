@@ -1,0 +1,164 @@
+type: object
+description: Provisioned business account together with its latest invitation state and reissuance eligibility. Never includes the raw invitation token.
+additionalProperties: false
+required:
+  - accountId
+  - displayName
+  - email
+  - accountStatus
+  - createdAt
+  - activatedAt
+  - reissueAvailableAt
+  - latestInvitation
+properties:
+  accountId:
+    type: string
+    format: uuid
+    description: Stable TripMind identifier of the provisioned business account.
+    examples:
+      - 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+  displayName:
+    type: string
+    minLength: 1
+    maxLength: 120
+    description: Business display name supplied by the administrator.
+    examples:
+      - Saigon Craft Coffee
+  email:
+    type: string
+    format: email
+    maxLength: 254
+    description: Canonical contact email address of the business account.
+    examples:
+      - hello@saigoncraft.example
+  accountStatus:
+    type: string
+    enum:
+      - pending_activation
+      - active
+      - suspended
+    description: Current access status of the business account.
+    examples:
+      - pending_activation
+  createdAt:
+    type: string
+    format: date-time
+    description: UTC timestamp when the business account was provisioned.
+    examples:
+      - "2026-12-08T09:00:00Z"
+  activatedAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    description: UTC timestamp when the recipient activated the account, or `null` while unactivated.
+    examples:
+      - null
+  reissueAvailableAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    description: |-
+      Earliest UTC timestamp when an administrator may reissue an invitation for this account under the 60-second cooldown and 5-per-24-hour cap, or `null` when the account is not `pending_activation`. When this timestamp is at or before the current time, reissuance is permitted immediately.
+    examples:
+      - "2026-12-08T09:01:00Z"
+  latestInvitation:
+    type: object
+    additionalProperties: false
+    description: Most recently issued invitation record for this business account.
+    required:
+      - id
+      - status
+      - issuedAt
+      - expiresAt
+      - consumedAt
+      - revokedAt
+      - deliveryState
+      - deliveryErrorCode
+      - issuedByAdminId
+    properties:
+      id:
+        type: string
+        format: uuid
+        description: Stable identifier of the invitation record.
+        examples:
+          - 2a9b4c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+      status:
+        type: string
+        enum:
+          - open
+          - expired
+          - revoked
+          - consumed
+        description: Effective lifecycle state of the invitation. An unconsumed, unrevoked invitation at or past `expiresAt` reports `expired`.
+        examples:
+          - open
+      issuedAt:
+        type: string
+        format: date-time
+        description: UTC timestamp when the invitation was created.
+        examples:
+          - "2026-12-08T09:00:00Z"
+      expiresAt:
+        type: string
+        format: date-time
+        description: Exclusive UTC deadline (72 hours after `issuedAt`) when the invitation expires.
+        examples:
+          - "2026-12-11T09:00:00Z"
+      consumedAt:
+        type:
+          - string
+          - "null"
+        format: date-time
+        description: UTC timestamp when activation consumed the invitation, or `null`.
+        examples:
+          - null
+      revokedAt:
+        type:
+          - string
+          - "null"
+        format: date-time
+        description: UTC timestamp when an administrator revoked or superseded the invitation, or `null`.
+        examples:
+          - null
+      deliveryState:
+        type: string
+        enum:
+          - pending
+          - sent
+          - failed
+        description: Email delivery status recorded for this invitation.
+        examples:
+          - sent
+      deliveryErrorCode:
+        type:
+          - string
+          - "null"
+        description: Safe failure classification present only when `deliveryState` is `failed`; `null` otherwise.
+        examples:
+          - null
+      issuedByAdminId:
+        type: string
+        format: uuid
+        description: Account identifier of the administrator who issued this invitation.
+        examples:
+          - 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+examples:
+  - accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+    displayName: Saigon Craft Coffee
+    email: hello@saigoncraft.example
+    accountStatus: pending_activation
+    createdAt: "2026-12-08T09:00:00Z"
+    activatedAt: null
+    reissueAvailableAt: "2026-12-08T09:01:00Z"
+    latestInvitation:
+      id: 2a9b4c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+      status: open
+      issuedAt: "2026-12-08T09:00:00Z"
+      expiresAt: "2026-12-11T09:00:00Z"
+      consumedAt: null
+      revokedAt: null
+      deliveryState: sent
+      deliveryErrorCode: null
+      issuedByAdminId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f

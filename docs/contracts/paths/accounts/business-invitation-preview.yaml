@@ -1,0 +1,84 @@
+post:
+  operationId: previewBusinessInvitation
+  tags:
+    - Business Invitations
+  summary: Inspect a business invitation link without consuming it
+  description: |-
+    ### Access
+
+    Intentionally public (no session required). Send the opaque `token` from the invitation email in the JSON request body so it stays out of URLs, browser history, and access logs.
+
+    ### Effect
+
+    Safe and non-consuming: repeating this request does not consume or revoke the invitation. A live, unexpired invitation for a `pending_activation` business account returns the business `displayName`, canonical `email`, and `expiresAt` so the web activation form can render read-only account context.
+
+    ### Error Confidentiality
+
+    - An unconsumed, unrevoked invitation that reached its 72-hour deadline for a `pending_activation` business returns `422 business-invitation-expired`.
+    - Unknown, malformed, revoked, consumed, or ineligible-account (including `suspended` or `active`) tokens return `422 business-invitation-unusable` without revealing account details or suspension state.
+  security: []
+  requestBody:
+    required: true
+    description: Opaque token extracted from the invitation email link.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - token
+          properties:
+            token:
+              $ref: ../../components/schemas/accounts/business-invitation-token.yaml
+        example:
+          token: example-business-invitation-token-000000000000
+  responses:
+    "200":
+      description: Read-only business account details for rendering the activation form. The invitation remains unconsumed.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - displayName
+              - email
+              - expiresAt
+            properties:
+              displayName:
+                type: string
+                minLength: 1
+                maxLength: 120
+                description: Business display name provisioned by the administrator.
+                examples:
+                  - Saigon Craft Coffee
+              email:
+                type: string
+                format: email
+                maxLength: 254
+                description: Canonical email address of the business account being activated.
+                examples:
+                  - hello@saigoncraft.example
+              expiresAt:
+                type: string
+                format: date-time
+                description: Exclusive UTC deadline when the invitation link expires.
+                examples:
+                  - "2026-12-11T09:00:00Z"
+          example:
+            displayName: Saigon Craft Coffee
+            email: hello@saigoncraft.example
+            expiresAt: "2026-12-11T09:00:00Z"
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/accounts/business-invitation-unusable.yaml
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -1,0 +1,13 @@
+description: Only active administrator accounts can manage business invitations. Signed-in members, business accounts, and suspended administrators receive `access-denied` without reading or changing any data.
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:access-denied
+      title: Administrator access required
+      status: 403
+      detail: Only active administrators can perform this action.

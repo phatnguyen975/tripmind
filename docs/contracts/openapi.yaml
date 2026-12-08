@@ -11,6 +11,8 @@ tags:
     description: Process-level operational endpoints.
   - name: Accounts
     description: Registration, sign-in, sessions, recovery and member interests.
+  - name: Business Invitations
+    description: Administrator provisioning, management, and recipient activation of business accounts.
   - name: Places
     description: Public search and details of checked places.
   - name: Place Activity
@@ -46,6 +48,16 @@ paths:
     $ref: ./paths/accounts/my-google-identity.yaml
   /accounts/me/interests:
     $ref: ./paths/accounts/my-interests.yaml
+  /admin/business-invitations:
+    $ref: ./paths/accounts/admin-business-invitations.yaml
+  /admin/business-invitations/{accountId}/reissue:
+    $ref: ./paths/accounts/admin-business-invitation-reissue.yaml
+  /admin/business-invitations/{accountId}/revocation:
+    $ref: ./paths/accounts/admin-business-invitation-revocation.yaml
+  /business-invitations/preview:
+    $ref: ./paths/accounts/business-invitation-preview.yaml
+  /business-invitations/activation:
+    $ref: ./paths/accounts/business-invitation-activation.yaml
   /places:
     $ref: ./paths/places/places.yaml
   /places/{placeId}:

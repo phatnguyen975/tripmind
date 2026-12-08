@@ -1,0 +1,39 @@
+description: |-
+  The invitation link cannot be used or the submitted token field is invalid.
+
+  - `business-invitation-expired` identifies an unconsumed, unrevoked invitation that reached its 72-hour deadline for a `pending_activation` business account.
+  - `business-invitation-unusable` covers unknown, malformed, revoked, already-consumed, or ineligible-account (including suspended or already-active) tokens without disclosing account details or suspension state.
+  - `invalid-input` reports missing or out-of-bounds request fields with field-level `errors`.
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      expired:
+        summary: Invitation expired at or past its 72-hour deadline
+        value:
+          type: urn:tripmind:problem:business-invitation-expired
+          title: Invitation link has expired
+          status: 422
+          detail: This invitation link has expired. Ask an administrator to send a new invitation.
+      unusable:
+        summary: Unknown, revoked, consumed, or ineligible-account token
+        value:
+          type: urn:tripmind:problem:business-invitation-unusable
+          title: Invitation link cannot be used
+          status: 422
+          detail: This invitation link is invalid or can no longer be used. Ask an administrator to send a new invitation.
+      invalidInput:
+        summary: Missing or malformed token field
+        value:
+          type: urn:tripmind:problem:invalid-input
+          title: Invalid request fields
+          status: 422
+          detail: Correct the listed fields and try again.
+          errors:
+            - pointer: /token
+              code: required
+              message: Open the invitation link from your email again.
