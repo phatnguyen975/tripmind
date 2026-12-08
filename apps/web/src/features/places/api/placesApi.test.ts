@@ -406,6 +406,12 @@ describe("place details schema (T05.1-A)", () => {
     return getPlace(createClient(), "p900");
   }
 
+  it("accepts typical duration when the server includes it", async () => {
+    await expect(
+      read(placeDetails("p900", { typicalDurationMin: 90 })),
+    ).resolves.toMatchObject({ typicalDurationMin: 90 });
+  });
+
   it.each([
     ["an unknown top-level member", placeDetails("p900", { rating: 4.5 })],
     ["a missing address", placeDetails("p900", { address: undefined })],
