@@ -1,0 +1,105 @@
+-- name: LockPublicationShared :exec
+-- Takes the shared publication lock of a scope until the transaction ends. A
+-- publication takes the same lock exclusively, so an import waits for every
+-- Save in progress and a Save waits for an import, while two Saves do not wait
+-- for each other. Scope 0 guards the checked data and a year guards that
+-- year's holiday calendar.
+SELECT pg_advisory_xact_lock_shared(1414547780, sqlc.arg(scope)::integer);
+
+-- name: LockPlanningSession :one
+-- Locks the creator's session row until the transaction ends and returns its
+-- state. Both keys come from the caller, so another creator's session and a
+-- missing session are the same absence.
+SELECT state
+FROM planning_sessions
+WHERE id = sqlc.arg(session_id) AND creator_id = sqlc.arg(creator_id)
+FOR UPDATE;
+
+-- name: InsertSchedule :exec
+-- A schedule starts at revision 1. The deferred key to its current revision is
+-- checked at commit, so the revision follows in the same transaction.
+INSERT INTO schedules (id, session_id, creator_id, group_id, mode, current_revision_no, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(creator_id), sqlc.narg(group_id), 'manual', 1,
+        sqlc.arg(at), sqlc.arg(at));
+
+-- name: InsertScheduleRevision :exec
+INSERT INTO schedule_revisions
+    (schedule_id, revision_no, accepted_by, accepted_at, checked_release_id, origin_place_id,
+     start_date, end_date, day_windows, budget_vnd, warnings, weather_evidence)
+VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(accepted_by), sqlc.arg(at), sqlc.arg(checked_release_id), sqlc.arg(origin_place_id),
+        sqlc.arg(start_date), sqlc.arg(end_date), sqlc.arg(day_windows)::jsonb, sqlc.arg(budget_vnd),
+        sqlc.arg(warnings)::jsonb, sqlc.arg(weather_evidence)::jsonb);
+
+-- name: InsertScheduleParticipant :exec
+-- One traveler of revision 1 with the accepted estimate and the traveler's own
+-- cap at acceptance, null for none. This is the schedule's own snapshot: the
+-- caps themselves are read only through the Travel Groups locked read.
+INSERT INTO schedule_participants (schedule_id, revision_no, account_id, personal_cap_vnd, estimated_spend_vnd)
+VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(account_id), sqlc.narg(cap_at_acceptance), sqlc.arg(estimated_spend_vnd));
+
+-- name: InsertScheduleStop :exec
+INSERT INTO schedule_stops
+    (schedule_id, revision_no, stop_id, day_date, position, starts_at, ends_at, checked_release_id, place_id)
+VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(stop_id), sqlc.arg(day_date), sqlc.arg(position), sqlc.arg(starts_at),
+        sqlc.arg(ends_at), sqlc.arg(checked_release_id), sqlc.arg(place_id));
+
+-- name: InsertScheduleStopOption :exec
+INSERT INTO schedule_stop_options (schedule_id, revision_no, stop_id, account_id, option_id, checked_release_id, place_id)
+VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(stop_id), sqlc.arg(account_id), sqlc.arg(option_id),
+        sqlc.arg(checked_release_id), sqlc.arg(place_id));
+
+-- name: InsertPlanningCalendarUses :exec
+-- Records the holiday calendar releases the revision relied on, one per covered
+-- year that has a release. The year comes from the release itself.
+INSERT INTO planning_calendar_uses (id, schedule_id, revision_no, calendar_release_id, calendar_year)
+SELECT gen_random_uuid(), sqlc.arg(schedule_id), 1, r.id, r.calendar_year
+FROM holiday_calendar_releases r
+WHERE r.version = ANY(sqlc.arg(versions)::text[]);
+
+-- name: InsertScheduleSaveRequest :exec
+-- Binds the creator's idempotency key to the accepted Save and its digest.
+INSERT INTO schedule_save_requests (actor_id, save_key, request_digest, schedule_id, revision_no)
+VALUES (sqlc.arg(actor_id), sqlc.arg(save_key), sqlc.arg(request_digest), sqlc.arg(schedule_id), 1);
+
+-- name: MarkPlanningSessionSaved :one
+-- Closes the creator's open session as saved. The update time stays the time of
+-- the last change to its inputs or draft.
+UPDATE planning_sessions
+SET state = 'saved'
+WHERE id = sqlc.arg(session_id) AND creator_id = sqlc.arg(creator_id) AND state = 'open'
+RETURNING input_revision, draft_revision;
+
+-- name: GetSchedule :one
+-- A schedule with its current revision, its creator's display name and the
+-- version of the release it was accepted with.
+SELECT s.id, s.creator_id, a.display_name AS creator_display_name, s.group_id, s.mode, s.created_at,
+       r.checked_release_id, c.version AS release_version, r.origin_place_id, r.day_windows, r.budget_vnd, r.warnings
+FROM schedules s
+JOIN schedule_revisions r ON r.schedule_id = s.id AND r.revision_no = s.current_revision_no
+JOIN checked_releases c ON c.id = r.checked_release_id
+JOIN accounts a ON a.id = s.creator_id
+WHERE s.id = sqlc.arg(schedule_id);
+
+-- name: ListScheduleParticipants :many
+-- The travelers of the current revision with their display names. The cap is
+-- not selected: no read of a schedule returns it.
+SELECT p.account_id, a.display_name, p.estimated_spend_vnd
+FROM schedules s
+JOIN schedule_participants p ON p.schedule_id = s.id AND p.revision_no = s.current_revision_no
+JOIN accounts a ON a.id = p.account_id
+WHERE s.id = sqlc.arg(schedule_id)
+ORDER BY p.account_id;
+
+-- name: ListScheduleStops :many
+SELECT st.stop_id, st.day_date, st.position, st.starts_at, st.ends_at, st.place_id
+FROM schedules s
+JOIN schedule_stops st ON st.schedule_id = s.id AND st.revision_no = s.current_revision_no
+WHERE s.id = sqlc.arg(schedule_id)
+ORDER BY st.day_date, st.position;
+
+-- name: ListScheduleStopOptions :many
+SELECT o.stop_id, o.account_id, o.option_id
+FROM schedules s
+JOIN schedule_stop_options o ON o.schedule_id = s.id AND o.revision_no = s.current_revision_no
+WHERE s.id = sqlc.arg(schedule_id)
+ORDER BY o.stop_id, o.account_id, o.option_id;

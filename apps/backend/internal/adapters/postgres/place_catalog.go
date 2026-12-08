@@ -18,12 +18,24 @@ import (
 // Every read after ActiveRelease is scoped by the release it returned.
 type PlaceCatalog struct {
 	Pool *pgxpool.Pool
+	// tx, when set, runs every read on that transaction instead of the pool. A
+	// Save reads the release facts on its own transaction so that a second
+	// connection is not held for the same Save.
+	tx pgx.Tx
+}
+
+// db is what the catalog's queries run on.
+func (c PlaceCatalog) db() placesql.DBTX {
+	if c.tx != nil {
+		return c.tx
+	}
+	return c.Pool
 }
 
 // ActiveRelease returns the active checked release, or places.ErrUnavailable
 // when no release is active.
 func (c PlaceCatalog) ActiveRelease(ctx context.Context) (places.Release, error) {
-	row, err := placesql.New(c.Pool).FindActiveRelease(ctx)
+	row, err := placesql.New(c.db()).FindActiveRelease(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return places.Release{}, places.ErrUnavailable
 	}
@@ -40,7 +52,7 @@ func (c PlaceCatalog) FilterValues(ctx context.Context, releaseID string) ([]pla
 	if err != nil {
 		return nil, nil, err
 	}
-	queries := placesql.New(c.Pool)
+	queries := placesql.New(c.db())
 	typeRows, err := queries.ListReleaseTypes(ctx, id)
 	if err != nil {
 		return nil, nil, err
@@ -63,7 +75,7 @@ func (c PlaceCatalog) SearchPlaces(ctx context.Context, params places.SearchPara
 	if err != nil {
 		return nil, err
 	}
-	rows, err := placesql.New(c.Pool).SearchPlaces(ctx, placesql.SearchPlacesParams{
+	rows, err := placesql.New(c.db()).SearchPlaces(ctx, placesql.SearchPlacesParams{
 		ReleaseID: id, Keyword: params.Keyword, Types: params.Types, Districts: params.Districts, PriceLevels: priceLevels(params.PriceLevels),
 		Weekday: int32(params.Weekday), Minute: int32(params.Minute), Lang: params.Lang, RowOffset: int32(params.Offset), RowLimit: int32(params.Limit),
 	})
@@ -92,7 +104,7 @@ func (c PlaceCatalog) PlaceFacts(ctx context.Context, releaseID, placeID string)
 	if err != nil {
 		return places.PlaceDetails{}, err
 	}
-	row, err := placesql.New(c.Pool).FindPlaceFacts(ctx, placesql.FindPlaceFactsParams{ReleaseID: id, PlaceID: placeID})
+	row, err := placesql.New(c.db()).FindPlaceFacts(ctx, placesql.FindPlaceFactsParams{ReleaseID: id, PlaceID: placeID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return places.PlaceDetails{}, places.ErrPlaceNotFound
 	}
@@ -127,7 +139,7 @@ func (c PlaceCatalog) OpeningPeriods(ctx context.Context, releaseID, placeID str
 	if err != nil {
 		return nil, err
 	}
-	rows, err := placesql.New(c.Pool).ListPlaceOpeningPeriods(ctx, placesql.ListPlaceOpeningPeriodsParams{ReleaseID: id, PlaceID: placeID})
+	rows, err := placesql.New(c.db()).ListPlaceOpeningPeriods(ctx, placesql.ListPlaceOpeningPeriodsParams{ReleaseID: id, PlaceID: placeID})
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +157,7 @@ func (c PlaceCatalog) PlaceImages(ctx context.Context, releaseID, placeID string
 	if err != nil {
 		return nil, err
 	}
-	rows, err := placesql.New(c.Pool).ListPlaceImages(ctx, placesql.ListPlaceImagesParams{ReleaseID: id, PlaceID: placeID})
+	rows, err := placesql.New(c.db()).ListPlaceImages(ctx, placesql.ListPlaceImagesParams{ReleaseID: id, PlaceID: placeID})
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +177,7 @@ func (c PlaceCatalog) PricedOptions(ctx context.Context, releaseID, placeID stri
 	if err != nil {
 		return nil, err
 	}
-	rows, err := placesql.New(c.Pool).ListPlacePricedOptions(ctx, placesql.ListPlacePricedOptionsParams{ReleaseID: id, PlaceID: placeID})
+	rows, err := placesql.New(c.db()).ListPlacePricedOptions(ctx, placesql.ListPlacePricedOptionsParams{ReleaseID: id, PlaceID: placeID})
 	if err != nil {
 		return nil, err
 	}

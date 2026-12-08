@@ -22,7 +22,7 @@ type PlaceActivity struct {
 
 // ActiveRelease returns the active checked release, or places.ErrUnavailable.
 func (a PlaceActivity) ActiveRelease(ctx context.Context) (places.Release, error) {
-	return PlaceCatalog(a).ActiveRelease(ctx)
+	return PlaceCatalog{Pool: a.Pool}.ActiveRelease(ctx)
 }
 
 // SaveInActiveRelease adds the place to the account's want-to-go list. One

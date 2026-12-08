@@ -19,7 +19,7 @@ func (c PlaceCatalog) PlanningPlaces(ctx context.Context, releaseID string, plac
 	if err != nil {
 		return nil, err
 	}
-	q := placesql.New(c.Pool)
+	q := placesql.New(c.db())
 	rows, err := q.ListPlanningPlaces(ctx, placesql.ListPlanningPlacesParams{ReleaseID: id, PlaceIds: placeIDs})
 	if err != nil {
 		return nil, err
@@ -83,7 +83,7 @@ func (c PlaceCatalog) PlanningOptions(ctx context.Context, releaseID string, opt
 	if err != nil {
 		return nil, err
 	}
-	rows, err := placesql.New(c.Pool).ListPlanningOptions(ctx, placesql.ListPlanningOptionsParams{ReleaseID: id, OptionIds: optionIDs})
+	rows, err := placesql.New(c.db()).ListPlanningOptions(ctx, placesql.ListPlanningOptionsParams{ReleaseID: id, OptionIds: optionIDs})
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +105,7 @@ func (c PlaceCatalog) TravelLegs(ctx context.Context, releaseID string, placeIDs
 	if err != nil {
 		return nil, err
 	}
-	rows, err := placesql.New(c.Pool).ListPlanningTravelLegs(ctx, placesql.ListPlanningTravelLegsParams{ReleaseID: id, PlaceIds: placeIDs})
+	rows, err := placesql.New(c.db()).ListPlanningTravelLegs(ctx, placesql.ListPlanningTravelLegsParams{ReleaseID: id, PlaceIds: placeIDs})
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (c PlaceCatalog) RetiredPlaces(ctx context.Context, activeReleaseID string,
 	if err != nil {
 		return nil, err
 	}
-	rows, err := placesql.New(c.Pool).ListRetiredPlaces(ctx, placesql.ListRetiredPlacesParams{PlaceIds: placeIDs, ActiveReleaseID: id})
+	rows, err := placesql.New(c.db()).ListRetiredPlaces(ctx, placesql.ListRetiredPlacesParams{PlaceIds: placeIDs, ActiveReleaseID: id})
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func (c PlaceCatalog) RetiredOptions(ctx context.Context, activeReleaseID string
 	if err != nil {
 		return nil, err
 	}
-	rows, err := placesql.New(c.Pool).ListRetiredOptions(ctx, placesql.ListRetiredOptionsParams{OptionIds: optionIDs, ActiveReleaseID: id})
+	rows, err := placesql.New(c.db()).ListRetiredOptions(ctx, placesql.ListRetiredOptionsParams{OptionIds: optionIDs, ActiveReleaseID: id})
 	if err != nil {
 		return nil, err
 	}

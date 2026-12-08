@@ -1,0 +1,299 @@
+package postgres
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/planningsql"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
+)
+
+var _ planning.ScheduleStore = PlanningSchedules{}
+
+// SavePoint names a place in a Save transaction where a test can pause it or
+// make it fail.
+type SavePoint string
+
+const (
+	// SavePointAfterLocks is reached once the Save holds all of its locks.
+	SavePointAfterLocks SavePoint = "after-locks"
+	// SavePointBeforeReplayMapping is reached after the schedule rows are
+	// written and before the replay mapping is.
+	SavePointBeforeReplayMapping SavePoint = "before-replay-mapping"
+)
+
+// eventSaveAccepted is the kind of the event an accepted Save records.
+const eventSaveAccepted = "save_accepted"
+
+// publicationScopeChecked is the publication lock scope of the checked data.
+// A holiday calendar's scope is its year.
+const publicationScopeChecked = 0
+
+// PlanningSchedules persists accepted schedules.
+type PlanningSchedules struct {
+	Pool *pgxpool.Pool
+	// Hook is called at each SavePoint of a Save transaction, and a non-nil
+	// error from it fails the transaction. It exists for tests, has no route and
+	// no setting, and the composition root never sets it.
+	Hook func(ctx context.Context, point SavePoint) error
+}
+
+func (s PlanningSchedules) reach(ctx context.Context, point SavePoint) error {
+	if s.Hook == nil {
+		return nil
+	}
+	return s.Hook(ctx, point)
+}
+
+// SaveSchedule runs one Save in a single transaction. It takes the shared
+// publication locks for the checked data and for every civil year the trip
+// covers, in ascending order, then the creator's account row FOR SHARE, which
+// also rechecks that the creator is still an active member, and then the
+// session row FOR UPDATE. With those held it reads the session and hands it,
+// with the release facts and calendars read on this transaction, to decide.
+// What decide returns is inserted: the schedule and its first revision, the
+// participants, the stops, the options, the calendar uses and the replay
+// mapping. The session moves to saved and the save_accepted event is recorded
+// in the same transaction, so a failure anywhere leaves nothing.
+func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.SaveCommand, decide planning.DecideSave) (string, error) {
+	creator, err := parseUUID(command.CreatorID)
+	if err != nil {
+		return "", planning.ErrAccessDenied
+	}
+	session, err := parseUUID(command.SessionID)
+	if err != nil {
+		return "", planning.ErrSessionNotFound
+	}
+	var scheduleID string
+	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		queries := planningsql.New(tx)
+		scopes := []int32{publicationScopeChecked}
+		for _, year := range command.CoveredYears {
+			scopes = append(scopes, int32(year))
+		}
+		for _, scope := range scopes {
+			if err := queries.LockPublicationShared(ctx, scope); err != nil {
+				return err
+			}
+		}
+		if _, err := queries.LockEligibleCreator(ctx, creator); errors.Is(err, pgx.ErrNoRows) {
+			return planning.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		if _, err := queries.LockPlanningSession(ctx, planningsql.LockPlanningSessionParams{SessionID: session, CreatorID: creator}); errors.Is(err, pgx.ErrNoRows) {
+			return planning.ErrSessionNotFound
+		} else if err != nil {
+			return err
+		}
+		record, err := s.find(ctx, queries, command.CreatorID, command.SessionID)
+		if err != nil {
+			return err
+		}
+		if err := s.reach(ctx, SavePointAfterLocks); err != nil {
+			return err
+		}
+		accepted, err := decide(ctx, planning.LockedSave{
+			Session: record,
+			Evidence: planning.Evidence{
+				Releases:  places.PlanningFacts{Store: PlaceCatalog{tx: tx}},
+				Calendars: PlanningCalendars{tx: tx},
+			},
+		})
+		if err != nil {
+			return err
+		}
+		if err := s.insertAccepted(ctx, tx, command, creator, session, accepted); err != nil {
+			return err
+		}
+		scheduleID = accepted.ScheduleID
+		return nil
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, planning.ErrAccessDenied), errors.Is(err, planning.ErrSessionNotFound):
+			return "", err
+		}
+		return "", fmt.Errorf("save schedule: %w", err)
+	}
+	return scheduleID, nil
+}
+
+// find reads the creator's session on the queries' connection.
+func (s PlanningSchedules) find(ctx context.Context, queries *planningsql.Queries, creatorID, sessionID string) (planning.SessionRecord, error) {
+	return PlanningSessions{Pool: s.Pool}.find(ctx, queries, creatorID, sessionID)
+}
+
+func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, command planning.SaveCommand, creator, session pgtype.UUID, accepted planning.AcceptedSchedule) error {
+	queries := planningsql.New(tx)
+	schedule, err := parseUUID(accepted.ScheduleID)
+	if err != nil {
+		return fmt.Errorf("schedule identifier: %w", err)
+	}
+	release, err := parseUUID(accepted.ReleaseID)
+	if err != nil {
+		return fmt.Errorf("release identifier: %w", err)
+	}
+	var group pgtype.UUID
+	if accepted.GroupID != nil {
+		if group, err = parseUUID(*accepted.GroupID); err != nil {
+			return fmt.Errorf("group identifier: %w", err)
+		}
+	}
+	at := pgtype.Timestamptz{Time: accepted.AcceptedAt, Valid: true}
+	windows, err := json.Marshal(accepted.Days)
+	if err != nil {
+		return fmt.Errorf("encode day windows: %w", err)
+	}
+	warnings, err := json.Marshal(nonNil(accepted.Warnings))
+	if err != nil {
+		return fmt.Errorf("encode warnings: %w", err)
+	}
+	weather, err := json.Marshal(accepted.Weather)
+	if err != nil {
+		return fmt.Errorf("encode weather evidence: %w", err)
+	}
+
+	if err := queries.InsertSchedule(ctx, planningsql.InsertScheduleParams{ID: schedule, SessionID: session, CreatorID: creator, GroupID: group, At: at}); err != nil {
+		return err
+	}
+	if err := queries.InsertScheduleRevision(ctx, planningsql.InsertScheduleRevisionParams{
+		ScheduleID: schedule, AcceptedBy: creator, At: at, CheckedReleaseID: release, OriginPlaceID: accepted.StartingPlaceID,
+		StartDate: pgDate(accepted.StartDate.String()), EndDate: pgDate(accepted.EndDate.String()), DayWindows: windows,
+		BudgetVnd: accepted.BudgetVnd, Warnings: warnings, WeatherEvidence: weather,
+	}); err != nil {
+		return err
+	}
+	for _, participant := range accepted.Participants {
+		account, err := parseUUID(participant.AccountID)
+		if err != nil {
+			return fmt.Errorf("participant identifier: %w", err)
+		}
+		if err := queries.InsertScheduleParticipant(ctx, planningsql.InsertScheduleParticipantParams{
+			ScheduleID: schedule, AccountID: account, CapAtAcceptance: participant.CapVnd, EstimatedSpendVnd: participant.EstimateVnd,
+		}); err != nil {
+			return err
+		}
+	}
+	for _, stop := range accepted.Stops {
+		stopID, err := parseUUID(stop.StopID)
+		if err != nil {
+			return fmt.Errorf("stop identifier: %w", err)
+		}
+		if err := queries.InsertScheduleStop(ctx, planningsql.InsertScheduleStopParams{
+			ScheduleID: schedule, StopID: stopID, DayDate: pgDate(stop.Date.String()), Position: int32(stop.Position),
+			StartsAt: pgtype.Timestamptz{Time: stop.StartsAt, Valid: true}, EndsAt: pgtype.Timestamptz{Time: stop.EndsAt, Valid: true},
+			CheckedReleaseID: release, PlaceID: stop.PlaceID,
+		}); err != nil {
+			return err
+		}
+		for _, option := range stop.Options {
+			account, err := parseUUID(option.AccountID)
+			if err != nil {
+				return fmt.Errorf("option chooser identifier: %w", err)
+			}
+			if err := queries.InsertScheduleStopOption(ctx, planningsql.InsertScheduleStopOptionParams{
+				ScheduleID: schedule, StopID: stopID, AccountID: account, OptionID: option.OptionID,
+				CheckedReleaseID: release, PlaceID: stop.PlaceID,
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	if len(accepted.CalendarVersions) > 0 {
+		if err := queries.InsertPlanningCalendarUses(ctx, planningsql.InsertPlanningCalendarUsesParams{ScheduleID: schedule, Versions: accepted.CalendarVersions}); err != nil {
+			return err
+		}
+	}
+
+	if err := s.reach(ctx, SavePointBeforeReplayMapping); err != nil {
+		return err
+	}
+	if err := queries.InsertScheduleSaveRequest(ctx, planningsql.InsertScheduleSaveRequestParams{
+		ActorID: creator, SaveKey: command.SaveKey, RequestDigest: command.RequestDigest[:], ScheduleID: schedule,
+	}); err != nil {
+		return err
+	}
+	revisions, err := queries.MarkPlanningSessionSaved(ctx, planningsql.MarkPlanningSessionSavedParams{SessionID: session, CreatorID: creator})
+	if err != nil {
+		return fmt.Errorf("mark the session saved: %w", err)
+	}
+	return queries.AppendPlanningEvent(ctx, planningsql.AppendPlanningEventParams{
+		SessionID: session, Kind: eventSaveAccepted, OccurredAt: at,
+		InputRevision: revisions.InputRevision, DraftRevision: revisions.DraftRevision, Detail: []byte(`{}`),
+	})
+}
+
+// nonNil keeps an empty list a JSON array and not null.
+func nonNil[T any](items []T) []T {
+	if items == nil {
+		return []T{}
+	}
+	return items
+}
+
+// ReadSchedule returns the stored schedule, current revision only. A missing
+// schedule is an error, not a value: callers reach it through a key they were
+// given.
+func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) (planning.StoredSchedule, error) {
+	id, err := parseUUID(scheduleID)
+	if err != nil {
+		return planning.StoredSchedule{}, fmt.Errorf("schedule identifier: %w", err)
+	}
+	queries := planningsql.New(s.Pool)
+	row, err := queries.GetSchedule(ctx, id)
+	if err != nil {
+		return planning.StoredSchedule{}, fmt.Errorf("read schedule %s: %w", scheduleID, err)
+	}
+	stored := planning.StoredSchedule{
+		ID: row.ID.String(), CreatorID: row.CreatorID.String(), CreatorDisplayName: row.CreatorDisplayName, Mode: row.Mode,
+		SavedAt: row.CreatedAt.Time, ReleaseID: row.CheckedReleaseID.String(), ReleaseVersion: row.ReleaseVersion,
+		StartingPlaceID: row.OriginPlaceID, BudgetVnd: row.BudgetVnd,
+	}
+	if row.GroupID.Valid {
+		group := row.GroupID.String()
+		stored.GroupID = &group
+	}
+	if err := json.Unmarshal(row.DayWindows, &stored.Days); err != nil {
+		return planning.StoredSchedule{}, fmt.Errorf("decode the day windows of schedule %s: %w", scheduleID, err)
+	}
+	if err := json.Unmarshal(row.Warnings, &stored.Warnings); err != nil {
+		return planning.StoredSchedule{}, fmt.Errorf("decode the warnings of schedule %s: %w", scheduleID, err)
+	}
+	participants, err := queries.ListScheduleParticipants(ctx, id)
+	if err != nil {
+		return planning.StoredSchedule{}, fmt.Errorf("read participants of schedule %s: %w", scheduleID, err)
+	}
+	for _, participant := range participants {
+		stored.Participants = append(stored.Participants, planning.StoredParticipant{
+			AccountID: participant.AccountID.String(), DisplayName: participant.DisplayName, EstimateVnd: participant.EstimatedSpendVnd,
+		})
+	}
+	stops, err := queries.ListScheduleStops(ctx, id)
+	if err != nil {
+		return planning.StoredSchedule{}, fmt.Errorf("read stops of schedule %s: %w", scheduleID, err)
+	}
+	options, err := queries.ListScheduleStopOptions(ctx, id)
+	if err != nil {
+		return planning.StoredSchedule{}, fmt.Errorf("read options of schedule %s: %w", scheduleID, err)
+	}
+	for _, stop := range stops {
+		accepted := planning.AcceptedStop{
+			StopID: stop.StopID.String(), Date: localDate(stop.DayDate), Position: int(stop.Position),
+			StartsAt: stop.StartsAt.Time, EndsAt: stop.EndsAt.Time, PlaceID: stop.PlaceID,
+		}
+		for _, option := range options {
+			if option.StopID == stop.StopID {
+				accepted.Options = append(accepted.Options, planning.AcceptedOption{AccountID: option.AccountID.String(), OptionID: option.OptionID})
+			}
+		}
+		stored.Stops = append(stored.Stops, accepted)
+	}
+	return stored, nil
+}
