@@ -22,7 +22,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -30,6 +30,36 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify administrator-only creation, activation, expiration, single use and absence of default passwords."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-009/spec.md",
+      "revision": "abdc3aecbc2f507ea60ef45e7abd27e924b07f3a"
+    },
+    {
+      "target": "docs/features/FEAT-009/api-contract.md",
+      "revision": "b394094ad2b89c6cfabf7fca44773f5b6fdf9425"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "5881e0012bd88f340be81aeae839008191916b48"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "b394094ad2b89c6cfabf7fca44773f5b6fdf9425"
+    },
+    {
+      "target": "docs/features/FEAT-009/data-impact.md",
+      "revision": "be4ad171f1672186a0601984e7999c45a229c1b4"
+    },
+    {
+      "target": "docs/blueprint/database-design.md",
+      "revision": "be4ad171f1672186a0601984e7999c45a229c1b4"
+    },
+    {
+      "target": "docs/features/FEAT-009/ui-prototype/README.md",
+      "revision": "876a4870d42d0b54561d287bddc395b26f3eee9d"
     }
   ]
 }

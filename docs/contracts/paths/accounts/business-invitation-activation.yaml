@@ -1,0 +1,220 @@
+post:
+  operationId: activateBusinessAccount
+  tags:
+    - Business Invitations
+  summary: Activate a business account and sign in
+  description: |-
+    ### Access and Browser Origin
+
+    Intentionally public (no prior bearer session required). Because a successful activation issues the `tripmind_refresh` cookie, the request requires a trusted browser `Origin` header and must be sent with `credentials: "include"`.
+
+    ### Payload (`multipart/form-data`)
+
+    Submit `token` and `password` as required form fields, and optionally attach `avatar` (JPEG, PNG, or WebP, up to 2 MiB / `2097152` bytes). Do not manually set the `Content-Type` header when using `FormData` in the browser so the multipart boundary is generated automatically. Omit `avatar` to retain the default avatar (`avatarUrl: null`).
+
+    ### Atomic Activation and Recoverable Errors
+
+    - The backend validates `password` and optional `avatar` first, uploading a valid avatar to controlled media storage outside the database transaction.
+    - It then locks the pending business account and invitation, reverifies eligibility and expiry, stores the `Argon2id` password hash and optional `avatarUrl`, activates the account, consumes the invitation atomically, and issues a `business` session (`Session` + `Set-Cookie`).
+    - Validation failures (`422 invalid-input`), oversized files (`413 payload-too-large`), and transient avatar storage failures (`503 avatar-upload-unavailable`) leave a live invitation usable so the recipient can correct input or retry without an avatar.
+    - Concurrent submissions allow at most one activation; replays, expired links (`422 business-invitation-expired`), and revoked or ineligible-account links (`422 business-invitation-unusable`) issue no session and do not attach an uploaded avatar.
+  security: []
+  parameters:
+    - name: Origin
+      in: header
+      required: true
+      description: Browser-supplied origin of the configured TripMind web application. Requests from absent, opaque, or unconfigured origins are rejected with `403 untrusted-origin`.
+      schema:
+        type: string
+      example: https://app.example.test
+  requestBody:
+    required: true
+    description: Activation token, recipient-chosen password, and optional avatar image.
+    content:
+      multipart/form-data:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - token
+            - password
+          properties:
+            token:
+              $ref: ../../components/schemas/accounts/business-invitation-token.yaml
+            password:
+              $ref: ../../components/schemas/accounts/new-password.yaml
+            avatar:
+              type: string
+              format: binary
+              description: Optional business avatar image (`image/jpeg`, `image/png`, or `image/webp`, maximum 2 MiB). Omit to keep the default avatar.
+              examples:
+                - binary-png-image-bytes
+        encoding:
+          avatar:
+            contentType: image/jpeg, image/png, image/webp
+        example:
+          token: example-business-invitation-token-000000000000
+          password: Example1!
+          avatar: binary-png-image-bytes
+  responses:
+    "200":
+      description: Business account activated, invitation consumed, and authenticated `business` session issued. Replace any existing browser session with this payload.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+        Set-Cookie:
+          $ref: ../../components/headers/accounts/session-cookie.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/accounts/session.yaml
+          examples:
+            withAvatar:
+              summary: Activated with an uploaded avatar
+              value:
+                outcome: signedIn
+                accessToken: example-access-token
+                expiresIn: 600
+                account:
+                  id: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                  role: business
+                  displayName: Saigon Craft Coffee
+                  email: hello@saigoncraft.example
+                  avatarUrl: https://media.example.test/avatars/7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10.png
+            defaultAvatar:
+              summary: Activated without an avatar
+              value:
+                outcome: signedIn
+                accessToken: example-access-token
+                expiresIn: 600
+                account:
+                  id: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                  role: business
+                  displayName: Ben Thanh Roastery
+                  email: hello@benthanhroastery.example
+                  avatarUrl: null
+    "400":
+      description: Malformed `multipart/form-data` payload.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-multipart
+            title: Request body could not be read
+            status: 400
+            detail: Submit the activation form as valid multipart/form-data.
+    "403":
+      description: Missing or untrusted browser `Origin` header.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:untrusted-origin
+            title: Untrusted browser origin
+            status: 403
+            detail: Submit this request from the TripMind web application.
+    "413":
+      description: Avatar image exceeds the 2 MiB limit or total multipart request body is too large. Live invitations remain usable.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:payload-too-large
+            title: Avatar image is too large
+            status: 413
+            detail: Choose a JPEG, PNG, or WebP image of 2 MiB or smaller and try again.
+    "415":
+      description: Unsupported request media type. Send `multipart/form-data`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:unsupported-media-type
+            title: Unsupported request media type
+            status: 415
+            detail: Send the request as multipart/form-data.
+    "422":
+      description: |-
+        Validation failed or the invitation link cannot be used.
+
+        - `invalid-input` reports field-level errors on `/token`, `/password`, or `/avatar` (such as weak password or unsupported image media type). Live invitations remain usable for correction.
+        - `business-invitation-expired` identifies a link at or past its 72-hour deadline.
+        - `business-invitation-unusable` covers unknown, revoked, consumed, or ineligible-account (including suspended) links without leaking account state.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            weakPassword:
+              summary: Password does not meet policy (invitation stays usable)
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Request fields could not be accepted
+                status: 422
+                detail: Check the highlighted fields.
+                errors:
+                  - pointer: /password
+                    code: weakPassword
+                    message: Use 8 to 128 characters with uppercase, lowercase, a digit, and a special character.
+            unsupportedAvatar:
+              summary: Unsupported avatar image format (invitation stays usable)
+              value:
+                type: urn:tripmind:problem:invalid-input
+                title: Request fields could not be accepted
+                status: 422
+                detail: Check the highlighted fields.
+                errors:
+                  - pointer: /avatar
+                    code: invalid
+                    message: Upload a JPEG, PNG, or WebP image.
+            expired:
+              summary: Invitation expired at or past 72 hours
+              value:
+                type: urn:tripmind:problem:business-invitation-expired
+                title: Invitation link has expired
+                status: 422
+                detail: This invitation link has expired. Ask an administrator to send a new invitation.
+            unusable:
+              summary: Unknown, revoked, consumed, or suspended-account token
+              value:
+                type: urn:tripmind:problem:business-invitation-unusable
+                title: Invitation link cannot be used
+                status: 422
+                detail: This invitation link is invalid or can no longer be used. Ask an administrator to send a new invitation.
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      description: Controlled media storage is temporarily unavailable for avatar upload. Live invitations remain usable; retry or submit without an avatar.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:avatar-upload-unavailable
+            title: Avatar upload is temporarily unavailable
+            status: 503
+            detail: Could not save your avatar right now. Try again shortly or activate without an avatar.

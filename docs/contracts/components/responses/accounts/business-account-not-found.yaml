@@ -1,0 +1,13 @@
+description: The requested business account was not found, the path identifier is malformed, or the identifier does not belong to a `business` account.
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:business-account-not-found
+      title: Business account not found
+      status: 404
+      detail: No business account matches the requested identifier.

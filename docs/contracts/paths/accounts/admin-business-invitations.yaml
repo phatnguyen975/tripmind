@@ -1,0 +1,361 @@
+get:
+  operationId: listBusinessInvitations
+  tags:
+    - Business Invitations
+  summary: List provisioned business accounts and their latest invitations
+  description: |-
+    ### Access
+
+    Requires an active `admin` account authenticated with a bearer access token. Signed-out callers receive `401`, and non-administrator or suspended callers receive `403 access-denied`.
+
+    ### Filters
+
+    All query filters are optional and may be combined:
+
+    - `accountStatus` filters by business account state (`pending_activation`, `active`, or `suspended`).
+    - `invitationStatus` filters by the effective state of the account's latest invitation (`open`, `expired`, `revoked`, or `consumed`).
+    - `deliveryState` filters by email delivery status of the latest invitation (`pending`, `sent`, or `failed`).
+
+    Unknown query parameters, repeated parameters, unsupported enum values, out-of-range `limit`, or malformed `cursor` values are rejected with `400 invalid-business-invitation-query`.
+
+    ### Order and Pages
+
+    Records are ordered by account provisioning time, most recent first (`createdAt DESC`), then by `accountId DESC`. Pass `nextCursor` unchanged to read the next page; `limit` may vary between pages. `nextCursor` is `null` on the final page. An empty `items` array is a valid `200` response.
+  security:
+    - accessToken: []
+  parameters:
+    - name: accountStatus
+      in: query
+      description: Filter by business account status.
+      schema:
+        type: string
+        enum:
+          - pending_activation
+          - active
+          - suspended
+      example: pending_activation
+    - name: invitationStatus
+      in: query
+      description: Filter by the effective lifecycle status of the latest invitation.
+      schema:
+        type: string
+        enum:
+          - open
+          - expired
+          - revoked
+          - consumed
+      example: open
+    - name: deliveryState
+      in: query
+      description: Filter by email delivery status of the latest invitation.
+      schema:
+        type: string
+        enum:
+          - pending
+          - sent
+          - failed
+      example: failed
+    - name: limit
+      in: query
+      description: Maximum number of records to return on this page (`1`–`50`).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    - name: cursor
+      in: query
+      description: Opaque `nextCursor` returned by the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+  responses:
+    "200":
+      description: One page of provisioned business accounts with their latest invitation metadata. Never contains raw invitation tokens.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                maxItems: 50
+                description: Provisioned business accounts on this page.
+                items:
+                  $ref: ../../components/schemas/accounts/business-invitation-summary.yaml
+                examples:
+                  - - accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                      displayName: Saigon Craft Coffee
+                      email: hello@saigoncraft.example
+                      accountStatus: pending_activation
+                      createdAt: "2026-12-08T09:00:00Z"
+                      activatedAt: null
+                      reissueAvailableAt: "2026-12-08T09:01:00Z"
+                      latestInvitation:
+                        id: 2a9b4c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                        status: open
+                        issuedAt: "2026-12-08T09:00:00Z"
+                        expiresAt: "2026-12-11T09:00:00Z"
+                        consumedAt: null
+                        revokedAt: null
+                        deliveryState: sent
+                        deliveryErrorCode: null
+                        issuedByAdminId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+              nextCursor:
+                description: Opaque cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - eyJjIjoiMjAyNi0xMi0wOFQwOTowMDowMFoiLCJpZCI6IjdmM2M4ZTkxLTRiMmEtNGQxYy05ZTUyLThhNmIzZDRjNWUxMCJ9
+            examples:
+              - items:
+                  - accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                    displayName: Saigon Craft Coffee
+                    email: hello@saigoncraft.example
+                    accountStatus: pending_activation
+                    createdAt: "2026-12-08T09:00:00Z"
+                    activatedAt: null
+                    reissueAvailableAt: "2026-12-08T09:01:00Z"
+                    latestInvitation:
+                      id: 2a9b4c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                      status: open
+                      issuedAt: "2026-12-08T09:00:00Z"
+                      expiresAt: "2026-12-11T09:00:00Z"
+                      consumedAt: null
+                      revokedAt: null
+                      deliveryState: sent
+                      deliveryErrorCode: null
+                      issuedByAdminId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                nextCursor: null
+          examples:
+            pageWithRecords:
+              summary: Page containing sent and delivery-failed invitations
+              value:
+                items:
+                  - accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                    displayName: Saigon Craft Coffee
+                    email: hello@saigoncraft.example
+                    accountStatus: pending_activation
+                    createdAt: "2026-12-08T09:00:00Z"
+                    activatedAt: null
+                    reissueAvailableAt: "2026-12-08T09:01:00Z"
+                    latestInvitation:
+                      id: 2a9b4c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                      status: open
+                      issuedAt: "2026-12-08T09:00:00Z"
+                      expiresAt: "2026-12-11T09:00:00Z"
+                      consumedAt: null
+                      revokedAt: null
+                      deliveryState: sent
+                      deliveryErrorCode: null
+                      issuedByAdminId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                  - accountId: 9a1b2c3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d
+                    displayName: District 1 Tea
+                    email: tea@d1.example
+                    accountStatus: pending_activation
+                    createdAt: "2026-12-08T08:30:00Z"
+                    activatedAt: null
+                    reissueAvailableAt: "2026-12-08T08:31:00Z"
+                    latestInvitation:
+                      id: 3b0c5d7e-2f4a-4b6c-9d8e-0f1a2b3c4d5e
+                      status: open
+                      issuedAt: "2026-12-08T08:30:00Z"
+                      expiresAt: "2026-12-11T08:30:00Z"
+                      consumedAt: null
+                      revokedAt: null
+                      deliveryState: failed
+                      deliveryErrorCode: provider_unavailable
+                      issuedByAdminId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+                nextCursor: null
+            emptyResult:
+              summary: Valid query with no matching invitations
+              value:
+                items: []
+                nextCursor: null
+    "400":
+      description: One or more query parameters could not be accepted.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/business-invitation-query-problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-business-invitation-query
+            title: Business invitation list parameters could not be accepted
+            status: 400
+            detail: Correct the listed parameters and try again.
+            invalidParameters:
+              - name: invitationStatus
+                code: invalidValue
+                message: Choose one of open, expired, revoked or consumed.
+    "401":
+      $ref: ../../components/responses/accounts/admin-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/accounts/admin-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+
+post:
+  operationId: createBusinessInvitation
+  tags:
+    - Business Invitations
+  summary: Provision a business account and send its initial invitation
+  description: |-
+    ### Access
+
+    Requires an active `admin` account authenticated with a bearer access token.
+
+    ### Effect
+
+    Creates a new `business` account in `pending_activation` with no password (`activatedAt` is `null`) and issues a single-use invitation valid for 72 hours. Canonical email uniqueness is enforced across all existing TripMind accounts regardless of role or status; any collision returns `409 email-already-in-use` without altering the existing account.
+
+    ### Delivery and Recovery
+
+    Email delivery runs after the pending account and invitation commit. Both `sent` and `failed` delivery outcomes return `201` with the created summary so the frontend can immediately show `latestInvitation.deliveryState` and `deliveryErrorCode`. When `deliveryState` is `failed`, the business account remains `pending_activation` and the administrator can recover using `POST /admin/business-invitations/{accountId}/reissue` once `reissueAvailableAt` is reached.
+
+    ### Retries
+
+    Because canonical emails are unique, retrying after an uncertain response either receives `409 email-already-in-use` or creates the account once; refresh the list before retrying if the outcome was lost.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Display name and canonical contact email for the new business account.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - displayName
+            - email
+          properties:
+            displayName:
+              type: string
+              minLength: 1
+              maxLength: 120
+              description: Trimmed nonblank display name shown on the activation form and business profile.
+              examples:
+                - Saigon Craft Coffee
+            email:
+              type: string
+              format: email
+              maxLength: 254
+              description: Contact email address normalized to canonical lowercase form. Must not belong to any existing account.
+              examples:
+                - hello@saigoncraft.example
+        example:
+          displayName: Saigon Craft Coffee
+          email: hello@saigoncraft.example
+  responses:
+    "201":
+      description: Business account provisioned in `pending_activation` and initial invitation recorded. Check `latestInvitation.deliveryState` for email outcome (`sent` or `failed`).
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/accounts/business-invitation-summary.yaml
+          examples:
+            deliverySent:
+              summary: Provisioned and invitation email delivered
+              value:
+                accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                displayName: Saigon Craft Coffee
+                email: hello@saigoncraft.example
+                accountStatus: pending_activation
+                createdAt: "2026-12-08T09:00:00Z"
+                activatedAt: null
+                reissueAvailableAt: "2026-12-08T09:01:00Z"
+                latestInvitation:
+                  id: 2a9b4c6d-1e3f-4a5b-8c7d-9e0f1a2b3c4d
+                  status: open
+                  issuedAt: "2026-12-08T09:00:00Z"
+                  expiresAt: "2026-12-11T09:00:00Z"
+                  consumedAt: null
+                  revokedAt: null
+                  deliveryState: sent
+                  deliveryErrorCode: null
+                  issuedByAdminId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+            deliveryFailed:
+              summary: Provisioned but email delivery failed (ready for retry via reissue)
+              value:
+                accountId: 9a1b2c3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d
+                displayName: District 1 Tea
+                email: tea@d1.example
+                accountStatus: pending_activation
+                createdAt: "2026-12-08T09:00:00Z"
+                activatedAt: null
+                reissueAvailableAt: "2026-12-08T09:01:00Z"
+                latestInvitation:
+                  id: 3b0c5d7e-2f4a-4b6c-9d8e-0f1a2b3c4d5e
+                  status: open
+                  issuedAt: "2026-12-08T09:00:00Z"
+                  expiresAt: "2026-12-11T09:00:00Z"
+                  consumedAt: null
+                  revokedAt: null
+                  deliveryState: failed
+                  deliveryErrorCode: provider_unavailable
+                  issuedByAdminId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/accounts/admin-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/accounts/admin-forbidden.yaml
+    "409":
+      description: The canonical email address is already held by an existing TripMind account of any role or status.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:email-already-in-use
+            title: Email address is already in use
+            status: 409
+            detail: An account with this email address already exists. If it is a pending business account, reissue its invitation from the list.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: Request fields failed validation (`invalid-input`).
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Request fields could not be accepted
+            status: 422
+            detail: Check the highlighted fields.
+            errors:
+              - pointer: /displayName
+                code: required
+                message: Enter a business display name.
+              - pointer: /email
+                code: invalid
+                message: Enter a valid email address.
+    "429":
+      $ref: ../../components/responses/accounts/rate-limited.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

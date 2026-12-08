@@ -1,0 +1,7 @@
+type: string
+description: Opaque single-use token from the business invitation email. Send it in the request body and remove it from the browser URL.
+minLength: 1
+maxLength: 512
+writeOnly: true
+examples:
+  - example-business-invitation-token-000000000000

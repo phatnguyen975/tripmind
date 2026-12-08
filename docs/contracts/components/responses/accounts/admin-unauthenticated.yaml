@@ -1,0 +1,18 @@
+description: A valid access credential is required
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+  WWW-Authenticate:
+    required: true
+    schema:
+      type: string
+    example: Bearer
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:invalid-access-token
+      title: A valid access credential is required
+      status: 401
+      detail: Sign in again to continue.
