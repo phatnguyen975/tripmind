@@ -25,11 +25,6 @@ type BusinessInvitationListerService interface {
 	List(ctx context.Context, input accounts.ListBusinessInvitationsInput) (accounts.ListBusinessInvitationsResult, error)
 }
 
-type createBusinessInvitationRequest struct {
-	DisplayName string `json:"displayName"`
-	Email       string `json:"email"`
-}
-
 type businessInvitationDetailResponse struct {
 	ID                string  `json:"id"`
 	Status            string  `json:"status"`
