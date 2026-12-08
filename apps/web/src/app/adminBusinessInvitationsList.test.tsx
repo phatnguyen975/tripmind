@@ -170,8 +170,10 @@ describe("Admin Business Invitations list, filters, and pagination", () => {
       await screen.findByText("Không có kết quả phù hợp"),
     ).toBeInTheDocument();
 
-    const clearButtons = screen.getAllByRole("button", { name: "Xóa bộ lọc" });
-    await user.click(clearButtons[0]);
+    const clearButtons = await screen.findAllByRole("button", {
+      name: "Xóa bộ lọc",
+    });
+    await user.click(clearButtons[clearButtons.length - 1]);
 
     expect(
       await screen.findByText("Chưa có tài khoản doanh nghiệp nào"),
