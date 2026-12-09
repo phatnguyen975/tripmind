@@ -5,6 +5,7 @@ import { AppProviders } from "@/app/providers/AppProviders";
 import { useSession } from "@/app/providers/SessionContext";
 import {
   AccountRoute,
+  AdminAccountsRoute,
   AdminBusinessInvitationsRoute,
   BusinessInvitationActivateRoute,
   GoogleContactEmailRoute,
@@ -64,6 +65,7 @@ export function AppRoutes() {
         <Route path="/plans" element={<PlansRoute />} />
         <Route path="/plans/new" element={<NewPlanRoute />} />
         <Route path="/schedules/:scheduleId" element={<ScheduleRoute />} />
+        <Route path="/admin/accounts" element={<AdminAccountsRoute />} />
         <Route
           path="/admin/business-invitations"
           element={<AdminBusinessInvitationsRoute />}
