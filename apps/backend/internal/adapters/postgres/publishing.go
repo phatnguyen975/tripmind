@@ -190,3 +190,34 @@ func (p Publishing) FindVisiblePost(ctx context.Context, postID, viewerID string
 	}
 	return postFromRow(row, viewer), true, nil
 }
+
+var _ publishing.FeedStore = Publishing{}
+
+// ListVisiblePosts returns a page of the feed in one statement that joins the
+// author's and every writer's account status like FindVisiblePost, so a hidden
+// author's posts are skipped by position, leaving no gap or repeat.
+func (p Publishing) ListVisiblePosts(ctx context.Context, viewerID string, after *publishing.FeedPosition, limit int) ([]publishing.Post, error) {
+	params := publishingsql.ListVisiblePostsParams{PageSize: int32(limit)}
+	if viewerID != "" {
+		if err := params.ViewerID.Scan(viewerID); err != nil {
+			return nil, fmt.Errorf("list visible posts: viewer: %w", err)
+		}
+	}
+	if after != nil {
+		params.AfterAt = pgtype.Timestamptz{Time: after.PublishedAt, Valid: true}
+		if err := params.AfterID.Scan(after.PostID); err != nil {
+			return nil, fmt.Errorf("list visible posts: position: %w", err)
+		}
+	}
+	rows, err := publishingsql.New(p.Pool).ListVisiblePosts(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("list visible posts: %w", err)
+	}
+	posts := make([]publishing.Post, len(rows))
+	for i, row := range rows {
+		// The two row types have the same columns in the same order, so the
+		// conversion stops compiling if either query changes alone.
+		posts[i] = postFromRow(publishingsql.GetVisiblePostRow(row), params.ViewerID)
+	}
+	return posts, nil
+}

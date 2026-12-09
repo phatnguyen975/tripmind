@@ -121,6 +121,7 @@ func newServer(t *testing.T) *server {
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: pool}},
 		Publish:       publishing.MomentPublisher{Store: postgres.Publishing{Pool: pool}, Now: clock.Now},
 		Read:          publishing.PostReader{Store: postgres.Publishing{Pool: pool}},
+		Feed:          publishing.FeedReader{Store: postgres.Publishing{Pool: pool}},
 	})
 	s := &server{t: t, db: db, pool: pool, tokens: tokens, clock: clock, contracts: contractschema.New(t), logs: logs, handler: router}
 	seedAccounts(t, ctx, db)

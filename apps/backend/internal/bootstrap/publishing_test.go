@@ -37,6 +37,20 @@ func TestRegisterPublishingExposesThePostRoute(t *testing.T) {
 	}
 }
 
+// The feed rejects a page size outside its range before any store is read, so a
+// bare 404 from the router cannot pass.
+func TestRegisterPublishingExposesTheFeedRoute(t *testing.T) {
+	router := httpapi.NewRouter("")
+	registerPublishing(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/posts?limit=0", nil))
+	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "urn:tripmind:problem:invalid-post-list-query") ||
+		response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("GET /posts?limit=0 = %d, Cache-Control %q, body %q; want the invalid-post-list-query problem from the registered route",
+			response.Code, response.Header().Get("Cache-Control"), response.Body.String())
+	}
+}
+
 func TestNewHandlerWithoutDatabaseLeavesPublishingAbsent(t *testing.T) {
 	handler, closeHandler, err := NewHandler(t.Context(), settings(accountSettingsValues()), "https://tripmind.example.test")
 	if err != nil {
@@ -47,6 +61,11 @@ func TestNewHandlerWithoutDatabaseLeavesPublishingAbsent(t *testing.T) {
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/moments", strings.NewReader(`{}`)))
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("POST /moments without a database = %d, want 404", response.Code)
+	}
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/posts?limit=0", nil))
+	if response.Code != http.StatusNotFound || strings.Contains(response.Body.String(), "invalid-post-list-query") {
+		t.Fatalf("GET /posts without a database = %d %q, want the router's own 404", response.Code, response.Body.String())
 	}
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/posts/5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24", nil))

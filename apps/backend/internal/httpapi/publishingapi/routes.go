@@ -28,12 +28,19 @@ type PostReader interface {
 	Read(ctx context.Context, postID string, viewer *publishing.Actor) (publishing.Post, error)
 }
 
+// FeedLister pages through the visible posts. viewer is nil for a signed-out
+// reader.
+type FeedLister interface {
+	List(ctx context.Context, viewer *publishing.Actor, query publishing.FeedQuery) (publishing.FeedPage, error)
+}
+
 // Services supplies the publishing operations exposed by this package. An
 // operation that is not supplied has no route.
 type Services struct {
 	Authorization accounts.Authorization
 	Publish       MomentPublisher
 	Read          PostReader
+	Feed          FeedLister
 }
 
 // RegisterRoutes composes the publishing endpoints on the shared router.
@@ -43,6 +50,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.Read != nil {
 		registerGetPost(router, services.Authorization, services.Read)
+	}
+	if services.Feed != nil {
+		registerListPosts(router, services.Authorization, services.Feed)
 	}
 }
 

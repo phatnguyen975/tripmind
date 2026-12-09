@@ -137,6 +137,90 @@ func (q *Queries) InsertMoment(ctx context.Context, arg InsertMomentParams) (pgt
 	return id, err
 }
 
+const listVisiblePosts = `-- name: ListVisiblePosts :many
+SELECT p.id, p.kind, p.current_revision_no AS revision, p.visible_since AS published_at, p.author_id,
+       r.content, r.submitted_at AS revised_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url,
+       (SELECT count(*) FROM post_likes l JOIN accounts la ON la.id = l.account_id
+         WHERE l.post_id = p.id AND la.status = 'active')::bigint AS like_count,
+       (SELECT count(*) FROM post_comments c JOIN accounts ca ON ca.id = c.author_id
+         WHERE c.post_id = p.id AND c.deleted_at IS NULL AND ca.status = 'active')::bigint AS comment_count,
+       EXISTS (SELECT 1 FROM post_likes v WHERE v.post_id = p.id AND v.account_id = $1) AS liked_by_viewer
+FROM posts p
+JOIN post_revisions r ON r.post_id = p.id AND r.revision_no = p.current_revision_no
+JOIN accounts a ON a.id = p.author_id AND a.status = 'active'
+WHERE p.state = 'published'
+  AND ($2::timestamptz IS NULL
+       OR p.visible_since < $2::timestamptz
+       OR (p.visible_since = $2::timestamptz AND p.id > $3::uuid))
+ORDER BY p.visible_since DESC, p.id ASC
+LIMIT $4
+`
+
+type ListVisiblePostsParams struct {
+	ViewerID pgtype.UUID
+	AfterAt  pgtype.Timestamptz
+	AfterID  pgtype.UUID
+	PageSize int32
+}
+
+type ListVisiblePostsRow struct {
+	ID                pgtype.UUID
+	Kind              string
+	Revision          int64
+	PublishedAt       pgtype.Timestamptz
+	AuthorID          pgtype.UUID
+	Content           []byte
+	RevisedAt         pgtype.Timestamptz
+	AuthorDisplayName string
+	AuthorAvatarUrl   *string
+	LikeCount         int64
+	CommentCount      int64
+	LikedByViewer     bool
+}
+
+// One page of the feed: visible posts (published, with an active author) in
+// feed order, newest first and then by identifier, after an optional position.
+// The keyset predicate matches the published-feed index. Columns, counts and
+// viewer state are those of GetVisiblePost, so a post reads the same in both.
+func (q *Queries) ListVisiblePosts(ctx context.Context, arg ListVisiblePostsParams) ([]ListVisiblePostsRow, error) {
+	rows, err := q.db.Query(ctx, listVisiblePosts,
+		arg.ViewerID,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVisiblePostsRow
+	for rows.Next() {
+		var i ListVisiblePostsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Revision,
+			&i.PublishedAt,
+			&i.AuthorID,
+			&i.Content,
+			&i.RevisedAt,
+			&i.AuthorDisplayName,
+			&i.AuthorAvatarUrl,
+			&i.LikeCount,
+			&i.CommentCount,
+			&i.LikedByViewer,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockMemberAuthor = `-- name: LockMemberAuthor :one
 SELECT id FROM accounts WHERE id = $1 AND role = 'member' AND status = 'active' FOR SHARE
 `

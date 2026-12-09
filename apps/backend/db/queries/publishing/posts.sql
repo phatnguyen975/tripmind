@@ -38,3 +38,26 @@ FROM posts p
 JOIN post_revisions r ON r.post_id = p.id AND r.revision_no = p.current_revision_no
 JOIN accounts a ON a.id = p.author_id AND a.status = 'active'
 WHERE p.id = @post_id AND p.state = 'published';
+
+-- name: ListVisiblePosts :many
+-- One page of the feed: visible posts (published, with an active author) in
+-- feed order, newest first and then by identifier, after an optional position.
+-- The keyset predicate matches the published-feed index. Columns, counts and
+-- viewer state are those of GetVisiblePost, so a post reads the same in both.
+SELECT p.id, p.kind, p.current_revision_no AS revision, p.visible_since AS published_at, p.author_id,
+       r.content, r.submitted_at AS revised_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url,
+       (SELECT count(*) FROM post_likes l JOIN accounts la ON la.id = l.account_id
+         WHERE l.post_id = p.id AND la.status = 'active')::bigint AS like_count,
+       (SELECT count(*) FROM post_comments c JOIN accounts ca ON ca.id = c.author_id
+         WHERE c.post_id = p.id AND c.deleted_at IS NULL AND ca.status = 'active')::bigint AS comment_count,
+       EXISTS (SELECT 1 FROM post_likes v WHERE v.post_id = p.id AND v.account_id = sqlc.narg('viewer_id')) AS liked_by_viewer
+FROM posts p
+JOIN post_revisions r ON r.post_id = p.id AND r.revision_no = p.current_revision_no
+JOIN accounts a ON a.id = p.author_id AND a.status = 'active'
+WHERE p.state = 'published'
+  AND (sqlc.narg('after_at')::timestamptz IS NULL
+       OR p.visible_since < sqlc.narg('after_at')::timestamptz
+       OR (p.visible_since = sqlc.narg('after_at')::timestamptz AND p.id > sqlc.narg('after_id')::uuid))
+ORDER BY p.visible_since DESC, p.id ASC
+LIMIT @page_size;

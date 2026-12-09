@@ -23,5 +23,6 @@ func registerPublishing(router *gin.Engine, pool *pgxpool.Pool, settings account
 		},
 		Publish: publishing.MomentPublisher{Store: store},
 		Read:    publishing.PostReader{Store: store},
+		Feed:    publishing.FeedReader{Store: store},
 	})
 }
