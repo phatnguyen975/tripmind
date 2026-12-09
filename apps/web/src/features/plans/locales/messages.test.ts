@@ -78,6 +78,11 @@ const reviewKeys = [
   "saveInvalidAnnounced",
   "saveNotice",
   "saveNoticeGroup",
+  "summaryBarLabel",
+  "summaryProblems",
+  "summaryNoProblems",
+  "summaryUnavailable",
+  "summaryView",
 ] as const;
 
 describe("saved schedule messages", () => {

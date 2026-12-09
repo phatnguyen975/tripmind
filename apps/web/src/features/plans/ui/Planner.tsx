@@ -55,6 +55,7 @@ import { ParticipantsCard } from "./ParticipantsCard";
 import { PlacePicker, type PickNotice } from "./PlacePicker";
 import { ReviewPanel, type RecheckResult } from "./ReviewPanel";
 import { SaveScheduleDialog } from "./SaveScheduleDialog";
+import { SummaryBar } from "./SummaryBar";
 import type { StopActions, TimeCommit } from "./StopCard";
 import type { OptionChange, OptionsTrip } from "./StopOptions";
 import { TripDetailsDialog } from "./TripDetailsDialog";
@@ -705,6 +706,9 @@ export function Planner({
           onPick={pickPlace}
           onClose={() => setPicker(null)}
         />
+      )}
+      {open && (
+        <SummaryBar review={review} onView={() => focusKey("review-heading")} />
       )}
       <SaveScheduleDialog
         dialog={save.dialog}

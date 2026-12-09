@@ -101,9 +101,9 @@ export function StopCard({
       // Go to stop moves focus here.
       tabIndex={-1}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`relative flex gap-3 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-3 sm:p-4 ${isDragging ? "z-10 shadow-[var(--overlay-shadow)]" : ""}`}
+      className={`relative flex flex-col gap-3 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-3 sm:flex-row sm:p-4 ${isDragging ? "z-10 shadow-[var(--overlay-shadow)]" : ""}`}
     >
-      <div className="flex shrink-0 flex-col items-center gap-2">
+      <div className="flex shrink-0 flex-row items-center gap-2 sm:flex-col">
         <span
           aria-hidden="true"
           className="flex size-8 items-center justify-center rounded-full bg-[var(--soft)] font-bold"

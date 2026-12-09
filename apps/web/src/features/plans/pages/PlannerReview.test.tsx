@@ -599,3 +599,70 @@ describe("Spending and checks: closed session", () => {
     ).toBeNull();
   });
 });
+
+describe("Spending summary bar", () => {
+  const bar = async () =>
+    screen.findByRole("region", { name: "Spending summary" });
+
+  it("reads the total against the budget with the problem count", async () => {
+    serve(
+      sessionBody(
+        { itinerary },
+        evaluationBody({
+          violations: [
+            violationBody("scheduleEmpty", "Add at least one stop."),
+            violationBody("somethingNew", "A rule added later."),
+          ],
+          saveable: false,
+        }),
+      ),
+    );
+    renderPlanner();
+    const region = await bar();
+    expect(region).toHaveTextContent(
+      `${formatVnd(90000, "en")} of ${formatVnd(1000000, "en")}`,
+    );
+    expect(region).toHaveTextContent("2 problems");
+  });
+
+  it("says there are no problems when there are none", async () => {
+    serve(sessionBody({ itinerary }));
+    renderPlanner();
+    const region = await bar();
+    expect(region).toHaveTextContent("No problems");
+    expect(region).not.toHaveTextContent("problems found");
+  });
+
+  it("shows the unavailable text when the checks are unavailable", async () => {
+    serve({
+      ...plannerSession({ itinerary }),
+      evaluationStatus: "unavailable",
+      evaluation: null,
+    });
+    renderPlanner();
+    const region = await bar();
+    expect(region).toHaveTextContent("Checks unavailable");
+    expect(region).not.toHaveTextContent(formatVnd(1000000, "en"));
+  });
+
+  it("moves focus to the panel heading with View spending", async () => {
+    serve(sessionBody({ itinerary }));
+    const { user } = renderPlanner();
+    const region = await bar();
+    await user.click(
+      within(region).getByRole("button", { name: "View spending" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Spending and checks" }),
+    ).toHaveFocus();
+  });
+
+  it("is not shown for a closed session", async () => {
+    serve(plannerSession({ state: "saved" }));
+    renderPlanner();
+    await screen.findByText("This draft is closed");
+    expect(
+      screen.queryByRole("region", { name: "Spending summary" }),
+    ).toBeNull();
+  });
+});

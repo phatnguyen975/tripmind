@@ -255,6 +255,11 @@ const vi = {
   saveInvalidAnnounced: "Chưa lưu được: lịch trình còn {count} vấn đề.",
   saveNotice: "Đã lưu lịch trình.",
   saveNoticeGroup: "Đã lưu lịch trình và chia sẻ với nhóm {name}.",
+  summaryBarLabel: "Tóm tắt chi phí",
+  summaryProblems: "{count} vấn đề",
+  summaryNoProblems: "Không có vấn đề",
+  summaryUnavailable: "Chưa kiểm tra được",
+  summaryView: "Xem chi phí",
 
   "e.required": "Hãy nhập mục này.",
   "e.daysCount": "Chọn từ 1 đến 7 ngày.",
@@ -531,6 +536,11 @@ const en: PlansMessages = {
   saveInvalidAnnounced: "Not saved: the schedule has {count} problems.",
   saveNotice: "Schedule saved.",
   saveNoticeGroup: "Schedule saved and shared with {name}.",
+  summaryBarLabel: "Spending summary",
+  summaryProblems: "{count} problems",
+  summaryNoProblems: "No problems",
+  summaryUnavailable: "Checks unavailable",
+  summaryView: "View spending",
 
   "e.required": "Fill in this field.",
   "e.daysCount": "Choose from 1 to 7 days.",
