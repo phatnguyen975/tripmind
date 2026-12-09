@@ -84,6 +84,30 @@ export interface CapturedEmail {
   code?: string;
   recoveryLink?: string;
   businessInvitationLink?: string;
+  messageCount?: number;
+  lastBody?: string;
+}
+
+export async function waitForEmailCount(
+  email: string,
+  minCount: number,
+  timeoutMs = 10_000,
+): Promise<CapturedEmail> {
+  const { controlUrl } = getJourneyEnv();
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const res = await fetch(
+      `${controlUrl}/emails/latest?email=${encodeURIComponent(email)}`,
+    );
+    if (res.ok) {
+      const data = (await res.json()) as CapturedEmail;
+      if ((data.messageCount ?? 0) >= minCount) {
+        return data;
+      }
+    }
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error(`Timed out waiting for ${minCount} emails for ${email}`);
 }
 
 export async function waitForLatestEmail(
@@ -310,4 +334,75 @@ export async function installOsmTileStub(page: Page): Promise<void> {
       body: STAND_IN_OSM_TILE,
     });
   });
+}
+
+export interface ManagedAccountSeedInput {
+  email: string;
+  displayName: string;
+  role?: "member" | "business" | "admin";
+  status?: "active" | "pending_activation" | "suspended";
+  activated?: boolean;
+  password?: string;
+  googleSub?: string;
+  interestTags?: string[];
+  savePlace?: boolean;
+  personalCapVnd?: number;
+  openBusinessInvitation?: boolean;
+}
+
+export async function seedManagedAccount(
+  input: ManagedAccountSeedInput,
+): Promise<{ accountId: string; email: string }> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}/accounts/seed-managed-account`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(
+      `seedManagedAccount failed: ${res.status} ${await res.text()}`,
+    );
+  }
+  return (await res.json()) as { accountId: string; email: string };
+}
+
+export interface AdminAccountState {
+  exists: boolean;
+  id?: string;
+  email?: string;
+  role?: string;
+  status?: string;
+  activatedAt?: string | null;
+  authVersion?: number;
+  interestTags?: string[];
+  googleLinked?: boolean;
+  activeRefreshGrantCount?: number;
+  openInvitationCount?: number;
+  openChallengeCount?: number;
+  savedPlaceCount?: number;
+  personalCapVnd?: number | null;
+  statusActions?: Array<{
+    action: string;
+    reason?: string;
+    actorAccountId: string;
+    deliveryState: string;
+    deliveryErrorCode?: string;
+    createdAt: string;
+  }>;
+}
+
+export async function getAdminAccountState(
+  email: string,
+): Promise<AdminAccountState> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(
+    `${controlUrl}/accounts/admin-state?email=${encodeURIComponent(email)}`,
+  );
+  if (!res.ok) {
+    throw new Error(
+      `getAdminAccountState failed: ${res.status} ${await res.text()}`,
+    );
+  }
+  return (await res.json()) as AdminAccountState;
 }

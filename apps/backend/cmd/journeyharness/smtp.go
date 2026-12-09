@@ -19,6 +19,8 @@ type capturedEmail struct {
 	Code                   string `json:"code,omitempty"`
 	RecoveryLink           string `json:"recoveryLink,omitempty"`
 	BusinessInvitationLink string `json:"businessInvitationLink,omitempty"`
+	MessageCount           int    `json:"messageCount"`
+	LastBody               string `json:"lastBody,omitempty"`
 }
 
 type smtpCapture struct {
@@ -165,13 +167,13 @@ func (s *smtpCapture) record(recipients []string, body string) {
 	codeMatch := activationCodePattern.FindStringSubmatch(body)
 	linkMatch := recoveryLinkPattern.FindString(body)
 	bizLinkMatch := businessInvitationLinkPattern.FindString(body)
-	if len(codeMatch) < 2 && linkMatch == "" && bizLinkMatch == "" {
-		return
-	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, recipient := range recipients {
-		entry := s.latest[recipient]
+		key := strings.ToLower(strings.TrimSpace(recipient))
+		entry := s.latest[key]
+		entry.MessageCount++
+		entry.LastBody = body
 		if len(codeMatch) >= 2 {
 			entry.Code = codeMatch[1]
 		}
@@ -181,6 +183,6 @@ func (s *smtpCapture) record(recipients []string, body string) {
 		if bizLinkMatch != "" {
 			entry.BusinessInvitationLink = bizLinkMatch
 		}
-		s.latest[recipient] = entry
+		s.latest[key] = entry
 	}
 }
