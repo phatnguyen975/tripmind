@@ -318,7 +318,7 @@ export function AdminAccountsPage({
 
       <section
         aria-label={copy.filtersLabel}
-        className="sticky top-0 z-10 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-4 shadow-sm"
+        className="sticky top-0 z-10 rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-4 shadow-sm"
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4 md:items-end">
           <div>
@@ -426,7 +426,7 @@ export function AdminAccountsPage({
           role="region"
           aria-label={copy.tableRegionLabel}
           tabIndex={0}
-          className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] focus:ring-2 focus:ring-[var(--action)] focus:outline-none"
+          className="overflow-x-auto rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] focus:ring-2 focus:ring-[var(--action)] focus:outline-none"
         >
           <table className="w-full table-fixed border-collapse text-left text-sm">
             <thead>

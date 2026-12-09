@@ -172,7 +172,7 @@ export function AccountStatusActionDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="w-full max-w-lg rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--overlay-shadow)]"
+        className="w-full max-w-lg rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--overlay-shadow)]"
       >
         <div className="flex items-center justify-between gap-4">
           <h2 id={titleId} className="text-lg font-bold text-[var(--text)]">
