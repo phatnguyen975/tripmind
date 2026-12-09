@@ -3,6 +3,7 @@ import {
   generatedPosts,
   minhPost,
   post,
+  richMoment,
 } from "../support/publishingFixtures.ts";
 import {
   expectNoOverflow,
@@ -15,63 +16,6 @@ import {
   mockSignedIn,
   mockSignedOut,
 } from "./support/publishingMocks.ts";
-
-// A moment using every supported format, with a long link that must wrap.
-const richMoment = post({
-  editedAt: "2026-12-09T04:00:00Z",
-  content: {
-    type: "doc",
-    content: [
-      {
-        type: "heading",
-        attrs: { level: 2 },
-        content: [{ type: "text", text: "Breakfast walk" }],
-      },
-      {
-        type: "paragraph",
-        content: [
-          { type: "text", text: "Bánh mì at dawn, " },
-          {
-            type: "text",
-            text: "best in District 1",
-            marks: [{ type: "bold" }],
-          },
-        ],
-      },
-      {
-        type: "bulletList",
-        content: [
-          {
-            type: "listItem",
-            content: [
-              {
-                type: "paragraph",
-                content: [
-                  {
-                    type: "text",
-                    text: "https://example.com/a-very-long-food-stall-map-address-that-must-wrap",
-                    marks: [
-                      {
-                        type: "link",
-                        attrs: { href: "https://example.com/food" },
-                      },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      {
-        type: "blockquote",
-        content: [
-          { type: "paragraph", content: [{ type: "text", text: "Worth it." }] },
-        ],
-      },
-    ],
-  },
-});
 
 test.describe("Moments feed", () => {
   test.beforeEach(async ({ page }) => {

@@ -29,7 +29,9 @@ export function SignInDialog({ open, onOpenChange, onSignIn, trigger }: Props) {
             event.preventDefault();
             trigger.current?.focus();
           }}
-          className="fixed top-1/2 left-1/2 z-50 w-[min(92vw,28rem)] -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--overlay-shadow)]"
+          // A short viewport or enlarged text scrolls the dialog itself, so
+          // every control stays reachable.
+          className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(92vw,28rem)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-y-auto rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--overlay-shadow)]"
         >
           <div className="flex items-start justify-between gap-3">
             <Dialog.Title className="text-lg font-bold">
