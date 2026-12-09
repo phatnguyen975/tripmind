@@ -78,6 +78,21 @@ export type AccountStatusHistoryEntry = z.infer<
 >;
 export type ManagedAccountDetail = z.infer<typeof managedAccountDetailSchema>;
 
+export function toManagedAccountSummary(
+  detail: ManagedAccountDetail,
+): ManagedAccountSummary {
+  return {
+    accountId: detail.accountId,
+    displayName: detail.displayName,
+    email: detail.email,
+    avatarUrl: detail.avatarUrl,
+    role: detail.role,
+    status: detail.status,
+    createdAt: detail.createdAt,
+    activatedAt: detail.activatedAt,
+  };
+}
+
 export interface AdminAccountsFilter {
   q: string;
   role: ManagedAccountRole | "all";

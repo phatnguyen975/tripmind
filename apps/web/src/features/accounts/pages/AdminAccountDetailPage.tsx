@@ -1,16 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { ApiError, type HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, StatusChip, type StatusTone } from "@/shared/ui";
 import { getManagedAccountDetail } from "../api/adminAccountsApi";
+import {
+  AccountStatusActionDialog,
+  type AccountActionMode,
+} from "../components/AccountStatusActionDialog";
 import { adminAccountsMessages } from "../locales/adminAccountsMessages";
-import type {
-  ManagedAccountDetail,
-  ManagedAccountStatus,
-  StatusDeliveryState,
+import {
+  toManagedAccountSummary,
+  type ManagedAccountDetail,
+  type ManagedAccountStatus,
+  type StatusDeliveryState,
 } from "../model/adminAccountsSchema";
 import { formatAdminTimestamp } from "../model/formatAdminTimestamp";
 
@@ -48,6 +53,13 @@ export function AdminAccountDetailPage({
   const copy = adminAccountsMessages[locale];
   const detailCopy = copy.detail;
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const actionTriggerRef = useRef<HTMLButtonElement>(null);
+  const queryClient = useQueryClient();
+  const [actionMode, setActionMode] = useState<AccountActionMode | null>(null);
+  const [banner, setBanner] = useState<{
+    tone: "success" | "error";
+    message: string;
+  } | null>(null);
 
   const isAdmin =
     sessionStatus === "authenticated" && account?.role === "admin";
@@ -228,7 +240,41 @@ export function AdminAccountDetailPage({
                 {detail.email}
               </p>
             </div>
+            <div className="shrink-0">
+              <button
+                ref={actionTriggerRef}
+                type="button"
+                className={
+                  detail.status === "suspended"
+                    ? "inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                    : "inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                }
+                onClick={() => {
+                  setBanner(null);
+                  setActionMode(
+                    detail.status === "suspended" ? "reactivate" : "suspend",
+                  );
+                }}
+              >
+                {detail.status === "suspended"
+                  ? detailCopy.reactivateAccount
+                  : detailCopy.suspendAccount}
+              </button>
+            </div>
           </div>
+
+          {banner && (
+            <div
+              role="alert"
+              className={
+                banner.tone === "success"
+                  ? "rounded-[var(--radius-surface)] border border-[var(--color-success-border)] bg-[var(--color-success-surface)] p-4 text-sm text-[var(--color-success-text)]"
+                  : "rounded-[var(--radius-surface)] border border-[var(--color-danger-border)] bg-[var(--color-danger-surface)] p-4 text-sm text-[var(--color-danger-text)]"
+              }
+            >
+              {banner.message}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <section
@@ -398,6 +444,53 @@ export function AdminAccountDetailPage({
               )}
             </section>
           </div>
+
+          <AccountStatusActionDialog
+            httpClient={httpClient}
+            target={actionMode ? toManagedAccountSummary(detail) : null}
+            mode={actionMode}
+            triggerRef={actionTriggerRef}
+            onClose={() => setActionMode(null)}
+            onSuccess={(updated, mode) => {
+              queryClient.setQueryData(
+                ["admin", "account", accountId],
+                updated,
+              );
+              const latest = updated.statusHistory[0];
+              const deliveryFailed = latest?.deliveryState === "failed";
+              const baseMessage =
+                mode === "suspend"
+                  ? copy.feedback.suspendSuccess(updated.displayName)
+                  : copy.feedback.reactivateSuccess(updated.displayName);
+              const suffix =
+                deliveryFailed && latest.deliveryErrorCode
+                  ? copy.feedback.deliveryFailedSuffix(latest.deliveryErrorCode)
+                  : "";
+              setBanner({
+                tone: deliveryFailed ? "error" : "success",
+                message: `${baseMessage}${suffix}`,
+              });
+              setActionMode(null);
+            }}
+            onConflict={(refreshed, kind) => {
+              if (refreshed) {
+                queryClient.setQueryData(
+                  ["admin", "account", accountId],
+                  refreshed,
+                );
+              } else {
+                void detailQuery.refetch();
+              }
+              setBanner({
+                tone: "error",
+                message:
+                  kind === "already_suspended"
+                    ? copy.feedback.conflictAlreadySuspended
+                    : copy.feedback.conflictNotSuspended,
+              });
+              setActionMode(null);
+            }}
+          />
         </div>
       )}
     </div>
