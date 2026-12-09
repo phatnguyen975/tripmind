@@ -197,29 +197,47 @@ var _ publishing.FeedStore = Publishing{}
 
 // ListVisiblePosts returns a page of the feed in one statement that joins the
 // author's and every writer's account status like FindVisiblePost, so a hidden
-// author's posts are skipped by position, leaving no gap or repeat.
+// author's posts are skipped by position, leaving no gap or repeat. The first
+// page and a page after a position are separate statements: the second reads
+// the published-feed index from the position, so its cost does not grow with
+// the position's distance from the newest post.
 func (p Publishing) ListVisiblePosts(ctx context.Context, viewerID string, after *publishing.FeedPosition, limit int) ([]publishing.Post, error) {
-	params := publishingsql.ListVisiblePostsParams{PageSize: int32(limit)}
+	var viewer pgtype.UUID
 	if viewerID != "" {
-		if err := params.ViewerID.Scan(viewerID); err != nil {
+		if err := viewer.Scan(viewerID); err != nil {
 			return nil, fmt.Errorf("list visible posts: viewer: %w", err)
 		}
 	}
-	if after != nil {
-		params.AfterAt = pgtype.Timestamptz{Time: after.PublishedAt, Valid: true}
+	queries := publishingsql.New(p.Pool)
+	var rows []publishingsql.ListVisiblePostsRow
+	if after == nil {
+		first, err := queries.ListVisiblePosts(ctx, publishingsql.ListVisiblePostsParams{ViewerID: viewer, PageSize: int32(limit)})
+		if err != nil {
+			return nil, fmt.Errorf("list visible posts: %w", err)
+		}
+		rows = first
+	} else {
+		params := publishingsql.ListVisiblePostsAfterParams{
+			ViewerID: viewer, AfterAt: pgtype.Timestamptz{Time: after.PublishedAt, Valid: true}, PageSize: int32(limit),
+		}
 		if err := params.AfterID.Scan(after.PostID); err != nil {
 			return nil, fmt.Errorf("list visible posts: position: %w", err)
 		}
-	}
-	rows, err := publishingsql.New(p.Pool).ListVisiblePosts(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("list visible posts: %w", err)
+		next, err := queries.ListVisiblePostsAfter(ctx, params)
+		if err != nil {
+			return nil, fmt.Errorf("list visible posts: %w", err)
+		}
+		for _, row := range next {
+			// The row types have the same columns in the same order, so the
+			// conversion stops compiling if either query changes alone.
+			rows = append(rows, publishingsql.ListVisiblePostsRow(row))
+		}
 	}
 	posts := make([]publishing.Post, len(rows))
 	for i, row := range rows {
-		// The two row types have the same columns in the same order, so the
+		// The row types have the same columns in the same order, so the
 		// conversion stops compiling if either query changes alone.
-		posts[i] = postFromRow(publishingsql.GetVisiblePostRow(row), params.ViewerID)
+		posts[i] = postFromRow(publishingsql.GetVisiblePostRow(row), viewer)
 	}
 	return posts, nil
 }
