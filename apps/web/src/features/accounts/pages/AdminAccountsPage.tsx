@@ -336,7 +336,7 @@ export function AdminAccountsPage({
                 updateFilters({ ...filters, q: event.target.value });
               }}
               placeholder={copy.searchPlaceholder}
-              className="min-h-[44px] w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:border-transparent focus:ring-2 focus:ring-[var(--action)] focus:outline-none"
+              className="min-h-[44px] w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:border-transparent focus:ring-1 focus:ring-[var(--action)] focus:outline-none [&::-webkit-search-cancel-button]:cursor-pointer"
             />
           </div>
 

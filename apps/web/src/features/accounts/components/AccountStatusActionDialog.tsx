@@ -218,7 +218,7 @@ export function AccountStatusActionDialog({
               placeholder={placeholder}
               aria-invalid={errorMessage ? "true" : undefined}
               aria-describedby={errorMessage ? errorId : undefined}
-              className="w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:border-transparent focus:ring-2 focus:ring-[var(--action)] focus:outline-none"
+              className="w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:border-transparent focus:ring-1 focus:ring-[var(--action)] focus:outline-none"
             />
             {errorMessage ? (
               <p
