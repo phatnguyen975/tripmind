@@ -1,0 +1,457 @@
+@import url("../../../blueprint/ui-design/styles.css");
+
+/* FEAT-012 applies the global tokens and components. Only feature layout and
+   the shell pieces the global demonstration keeps in its own markup are here. */
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Shell ---------- */
+
+/* Narrow headers show only the route mark, as the global brand rules allow. */
+@media (width < 30rem) {
+  .brand svg {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
+.site-nav {
+  margin-inline-end: auto;
+}
+.site-nav a,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: none;
+}
+.button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.button.primary {
+  border-color: transparent;
+  background: var(--action);
+  color: var(--on-action);
+}
+.site-nav a:hover,
+.button:not(.primary):hover {
+  background: var(--soft);
+}
+.site-nav a[aria-current="page"] {
+  color: var(--route);
+  box-shadow: inset 0 -3px 0 var(--route);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+}
+.site-nav span,
+summary span {
+  display: none;
+}
+@media (width >= 40rem) {
+  .site-nav span,
+  summary span {
+    display: inline;
+  }
+}
+details {
+  position: relative;
+}
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.45rem;
+  border-radius: var(--radius-control);
+  list-style: none;
+  cursor: pointer;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary:hover {
+  background: var(--soft);
+}
+.menu {
+  position: absolute;
+  z-index: 5;
+  inset-inline-end: 0;
+  display: grid;
+  min-width: 13rem;
+  margin-block-start: 0.25rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--overlay-shadow);
+}
+.menu button {
+  border-color: transparent;
+  text-align: start;
+}
+.menu button[aria-pressed="true"] {
+  border-color: var(--route);
+}
+.account {
+  display: flex;
+}
+.account-menu summary {
+  padding: 0;
+  border-radius: 50%;
+}
+.avatar {
+  display: grid !important;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--route);
+  color: var(--on-route);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.menu-name {
+  padding: 0.45rem 0.7rem;
+  border-block-end: 1px solid var(--line);
+  font-weight: 650;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-control);
+  color: var(--text);
+  text-decoration: none;
+}
+.menu-item:hover {
+  background: var(--soft);
+}
+
+/* ---------- Page structure ---------- */
+
+main {
+  padding-block: var(--space-large) 6rem;
+}
+.page-head {
+  margin-block-end: var(--space-large);
+}
+.page-head h1 {
+  margin-block-end: var(--space-small);
+}
+.intro,
+.muted,
+.hint {
+  color: var(--muted);
+}
+.hint,
+.small {
+  font-size: 0.9375rem;
+}
+.narrow {
+  max-width: 36rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  margin-block-start: var(--space-medium);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block-end: var(--space-small);
+  font-weight: 650;
+}
+.standin {
+  padding: 0.5rem 0.75rem;
+  border: 2px dashed var(--line);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  margin-block: var(--space-small);
+}
+.chip.neutral {
+  border-color: var(--line);
+  background: var(--soft);
+}
+
+/* ---------- Feed ---------- */
+
+.feed-column {
+  display: grid;
+  gap: var(--space-medium);
+  max-width: 42rem;
+  margin-inline: auto;
+}
+.feed {
+  display: grid;
+  gap: var(--space-medium);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.post {
+  display: grid;
+  gap: var(--space-small);
+}
+.post-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+.post-head .who {
+  display: grid;
+  min-width: 0;
+  margin-inline-end: auto;
+}
+.post-head .who strong {
+  overflow-wrap: anywhere;
+}
+.post-head time,
+.post-head .edited {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.post .avatar {
+  flex: none;
+}
+.post-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+  padding-block-start: var(--space-small);
+  border-block-start: 1px solid var(--soft);
+}
+/* Like and Comment are icon buttons with their count; the icon and number
+   sit on one centered row, and a shared tooltip names the action. */
+.icon-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 650;
+}
+/* The global pressed fill is teal; a liked post keeps a light surface with
+   the action color so the label keeps its contrast in both themes. */
+.like[aria-pressed="true"],
+.like[aria-pressed="true"]:enabled:hover {
+  border-color: var(--action);
+  background: var(--soft);
+  color: var(--action);
+}
+.like[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.count {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.post-menu .menu {
+  min-width: 11rem;
+}
+.post-menu summary {
+  min-width: 44px;
+}
+
+/* User content: only the supported rich-text subset is rendered. */
+.rich {
+  overflow-wrap: anywhere;
+}
+.rich > :first-child {
+  margin-block-start: 0;
+}
+.rich > :last-child {
+  margin-block-end: 0;
+}
+.rich h2 {
+  font-size: 1.25rem;
+}
+.rich h3 {
+  font-size: 1.0625rem;
+}
+.rich blockquote {
+  margin-inline: 0;
+  padding-inline-start: var(--space-medium);
+  border-inline-start: 3px solid var(--line);
+  color: var(--muted);
+}
+
+/* ---------- Composer and editor ---------- */
+
+.composer-prompt {
+  justify-content: flex-start;
+  width: 100%;
+  color: var(--muted);
+}
+.editor {
+  display: grid;
+  gap: var(--space-small);
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.toolbar button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.35rem 0.55rem;
+  font-weight: 700;
+}
+.editable {
+  min-height: 8rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.editable[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.editable:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+}
+.editor-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+}
+.counter {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.counter.over {
+  color: var(--error);
+  font-weight: 700;
+}
+.field-message {
+  margin: 0;
+  color: var(--error);
+}
+.field-message:empty {
+  display: none;
+}
+
+/* ---------- Post page and comments ---------- */
+
+.comments {
+  display: grid;
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comment {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-small);
+  align-items: start;
+  padding-block: var(--space-small);
+  border-block-end: 1px solid var(--soft);
+}
+.comment p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.comment .meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.comment-form {
+  display: grid;
+  gap: var(--space-small);
+}
+.comment-form textarea {
+  min-height: 5rem;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.comment-form textarea[aria-invalid="true"] {
+  border-color: var(--error);
+}
+.notice {
+  display: grid;
+  gap: var(--space-small);
+}
+
+/* ---------- State pages ---------- */
+
+.state {
+  max-width: 36rem;
+}
+
+/* ---------- Prototype panel (not product UI) ---------- */
+
+.demo {
+  position: fixed;
+  z-index: 6;
+  inset-block-end: 0.75rem;
+  inset-inline-end: 0.75rem;
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
+  max-width: calc(100% - 1.5rem);
+}
+#demo-toggle {
+  box-shadow: var(--overlay-shadow);
+}
+#demo-panel {
+  display: grid;
+  gap: 0.5rem;
+  width: min(23rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 6rem);
+  overflow: auto;
+  padding: 0.9rem;
+  border: 2px dashed var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: var(--overlay-shadow);
+  font-size: 0.875rem;
+}
+#demo-panel[hidden] {
+  display: none !important;
+}
+#demo-panel fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+}
+#demo-panel legend {
+  margin-block-end: 0.25rem;
+}
+.demo-status {
+  color: var(--muted);
+}
+#demo-panel select {
+  min-height: 44px;
+}
