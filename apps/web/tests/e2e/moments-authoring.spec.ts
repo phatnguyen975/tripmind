@@ -84,6 +84,19 @@ test.describe("Moment authoring accessibility and layout", () => {
         await expect(composer).toBeFocused();
         await expect(composer).toHaveAccessibleDescription(/0\/5[.,]000/);
         const tools = page.getByRole("toolbar").getByRole("button");
+        const firstTool = tools.first();
+        await firstTool.hover();
+        await expect(firstTool).toHaveCSS("cursor", "pointer");
+        const offset = await firstTool.evaluate((button) => {
+          const control = button.getBoundingClientRect();
+          const icon = button.querySelector("svg")!.getBoundingClientRect();
+          return [
+            icon.left + icon.width / 2 - control.left - control.width / 2,
+            icon.top + icon.height / 2 - control.top - control.height / 2,
+          ];
+        });
+        expect(offset[0]).toBeCloseTo(0);
+        expect(offset[1]).toBeCloseTo(0);
         await page.keyboard.press("Shift+Tab");
         await expect(tools.first()).toBeFocused();
         await page.keyboard.press("ArrowRight");

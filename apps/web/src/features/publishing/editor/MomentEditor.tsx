@@ -207,7 +207,7 @@ export default function MomentEditor({
               onFocus={() => setTab(index)}
               onClick={commands[index]}
               aria-label={text.names[index]}
-              className="min-h-11 min-w-11 rounded font-semibold hover:bg-[var(--soft)] focus-visible:outline-2"
+              className="inline-grid min-h-11 min-w-11 cursor-pointer place-items-center rounded hover:bg-[var(--soft)] focus-visible:outline-2 disabled:cursor-default"
             >
               <Icon size={18} aria-hidden="true" />
             </button>

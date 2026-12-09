@@ -19,6 +19,7 @@ const messages = {
     share: "Share a moment…",
     signIn: "Sign in to share",
     publish: "Publish",
+    cancel: "Cancel",
     pending: "Publishing…",
     published: "Moment published.",
     failed: "That did not work. Your text is kept.",
@@ -31,6 +32,7 @@ const messages = {
     share: "Chia sẻ khoảnh khắc…",
     signIn: "Đăng nhập để chia sẻ",
     publish: "Đăng",
+    cancel: "Hủy",
     pending: "Đang đăng…",
     published: "Đã đăng khoảnh khắc.",
     failed: "Đã có lỗi. Nội dung bạn đang viết vẫn được giữ.",
@@ -89,6 +91,14 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
     );
   }
 
+  function closeComposer() {
+    setDraft(empty);
+    setError(undefined);
+    attempt.current = null;
+    restoreFocus.current = true;
+    setOpen(false);
+  }
+
   async function submit() {
     if (request.current) return;
     const length = momentTextLength(draft);
@@ -144,10 +154,7 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
         exact: true,
         refetchType: hadFeed ? "none" : "active",
       });
-      setDraft(empty);
-      attempt.current = null;
-      restoreFocus.current = true;
-      setOpen(false);
+      closeComposer();
       actions.announce(copy.published);
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -201,14 +208,19 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
             </Button>
           </div>
         )}
-        <Button
-          type="button"
-          variant="primary"
-          disabled={pending}
-          onClick={() => void submit()}
-        >
-          {pending ? copy.pending : copy.publish}
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" disabled={pending} onClick={closeComposer}>
+            {copy.cancel}
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={pending}
+            onClick={() => void submit()}
+          >
+            {pending ? copy.pending : copy.publish}
+          </Button>
+        </div>
       </Suspense>
     </Panel>
   );

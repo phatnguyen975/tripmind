@@ -286,6 +286,34 @@ it("cancels editing without sending a write and returns focus to the menu", asyn
   expect(writes).toBe(0);
 });
 
+it("discards a canceled draft and reopens a blank composer", async () => {
+  const user = userEvent.setup();
+  serveSession("member");
+  serveFeed([]);
+  const writes: Request[] = [];
+  server.use(
+    http.post(`${api}/moments`, ({ request }) => {
+      writes.push(request);
+      return HttpResponse.error();
+    }),
+  );
+  renderFeed();
+  const share = () => screen.findByRole("button", { name: "Share a moment…" });
+  await user.click(await share());
+  const field = await screen.findByRole("textbox", { name: "Moment text" });
+  expect(field).toHaveFocus();
+  await user.keyboard("Discard this");
+  expect(field).toHaveTextContent("Discard this");
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(await share()).toHaveFocus();
+  expect(field).not.toBeInTheDocument();
+  await user.click(await share());
+  expect(
+    await screen.findByRole("textbox", { name: "Moment text" }),
+  ).toHaveAccessibleDescription("0/5,000");
+  expect(writes).toHaveLength(0);
+});
+
 it("publishes through the member composer and restores focus to its trigger", async () => {
   const user = userEvent.setup();
   serveSession("member");
