@@ -3,7 +3,17 @@ import { describe, expect, it } from "vitest";
 import { createHttpClient, createSessionManager } from "@/shared/api";
 import { server } from "../../../../tests/support/server";
 import { describePlanningProblem } from "../model/planningProblem";
-import { getSchedule, listMyGroupNames, listMySchedules } from "./schedulesApi";
+import {
+  evaluationBody,
+  personEstimate,
+  violationBody,
+} from "../../../../tests/support/plans";
+import {
+  getSchedule,
+  listMyGroupNames,
+  listMySchedules,
+  saveSchedule,
+} from "./schedulesApi";
 
 const api = "http://127.0.0.1:8080";
 const scheduleId = "9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e";
@@ -517,6 +527,191 @@ describe("saved schedules API", () => {
       );
       expect(await outcome(readList)).toEqual({ kind: "error" });
       expect(await outcome(readOne)).toEqual({ kind: "error" });
+    });
+  });
+
+  describe("saveSchedule", () => {
+    const sessionId = "3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13";
+    const idempotencyKey = "7f3c9a2e-5b1d-4e8f-a6c4-2d9b0e7f1a35";
+    const reviewed = {
+      sessionId,
+      inputRevision: 2,
+      draftRevision: 5,
+      estimateDigest: "e1.2b9f0c7d4a6e8b1f3c5d7e9a0b2c4d6e",
+    };
+    const save = () =>
+      saveSchedule(client(), reviewed, { idempotencyKey, locale: "en" });
+
+    it("sends one POST with the four reviewed fields, the key and the language", async () => {
+      const seen: {
+        body: unknown;
+        key: string | null;
+        language: string | null;
+        auth: string | null;
+      }[] = [];
+      server.use(
+        http.post(`${api}/schedules`, async ({ request }) => {
+          seen.push({
+            body: await request.json(),
+            key: request.headers.get("Idempotency-Key"),
+            language: request.headers.get("Accept-Language"),
+            auth: request.headers.get("Authorization"),
+          });
+          return HttpResponse.json(scheduleBody, { status: 201 });
+        }),
+      );
+      await saveSchedule(client(), reviewed, { idempotencyKey, locale: "vi" });
+      await saveSchedule(client(), reviewed, { idempotencyKey, locale: "en" });
+      expect(seen).toHaveLength(2);
+      expect(seen[0]).toEqual({
+        body: reviewed,
+        key: idempotencyKey,
+        language: "vi",
+        auth: "Bearer member-token",
+      });
+      expect(seen[1]?.language).toBe("en");
+    });
+
+    it.each([201, 200])(
+      "yields the saved schedule with its id for a %i response",
+      async (status) => {
+        server.use(
+          http.post(`${api}/schedules`, () =>
+            HttpResponse.json(scheduleBody, { status }),
+          ),
+        );
+        const saved = await save();
+        expect(saved.scheduleId).toBe(scheduleId);
+        expect(saved.group?.name).toBe("Saigon Weekend");
+        expect(saved.warnings).toHaveLength(1);
+      },
+    );
+
+    const failure = async () => {
+      try {
+        await save();
+        return null;
+      } catch (error) {
+        return describePlanningProblem(error);
+      }
+    };
+
+    it("yields the revised evaluation of a changed estimate", async () => {
+      const evaluation = evaluationBody({
+        participants: [personEstimate({ id: linhId, estimateVnd: 95000 })],
+        totalVnd: 95000,
+        estimateDigest: "e1.7c1e3a5b9d0f2a4c6e8b0d2f4a6c8e0b",
+      });
+      server.use(
+        http.post(`${api}/schedules`, () =>
+          problem("estimate-changed", 409, { evaluation }),
+        ),
+      );
+      expect(await failure()).toEqual({ kind: "estimateChanged", evaluation });
+    });
+
+    it("yields the violations and evaluation of an invalid schedule", async () => {
+      const violations = [
+        violationBody("travelGap", "Leave at least 8 minutes to ride.", {
+          stopId,
+        }),
+        violationBody("visitChargeUnresolved", "The charge is unknown.", {
+          stopId,
+        }),
+      ];
+      const evaluation = evaluationBody({ violations, saveable: false });
+      server.use(
+        http.post(`${api}/schedules`, () =>
+          problem("schedule-invalid", 422, { violations, evaluation }),
+        ),
+      );
+      const outcome = await failure();
+      expect(outcome).toEqual({
+        kind: "scheduleInvalid",
+        violations,
+        evaluation,
+      });
+    });
+
+    it.each([
+      [
+        "a reused key",
+        () => problem("idempotency-key-reused", 409),
+        "idempotencyKeyReused",
+      ],
+      [
+        "a closed session",
+        () =>
+          problem("planning-session-closed", 409, {
+            state: "saved",
+            scheduleId,
+          }),
+        "sessionClosed",
+      ],
+      [
+        "a stale revision",
+        () =>
+          problem("planning-revision-stale", 409, {
+            currentInputRevision: 3,
+            currentDraft: { draftRevision: 6, itinerary: [] },
+          }),
+        "revisionStale",
+      ],
+      [
+        "a missing session",
+        () => problem("planning-session-not-found", 404),
+        "sessionNotFound",
+      ],
+      [
+        "a forbidden account",
+        () => problem("access-denied", 403),
+        "accessDenied",
+      ],
+      [
+        "no active release",
+        () => problem("places-unavailable", 503),
+        "unavailable",
+      ],
+      ["a service failure", () => problem("internal-error", 500), "error"],
+      [
+        "a malformed key",
+        () => problem("invalid-idempotency-key", 400),
+        "error",
+      ],
+      [
+        "a changed estimate without its evaluation",
+        () => problem("estimate-changed", 409),
+        "error",
+      ],
+    ])("maps %s", async (_name, respond, kind) => {
+      server.use(http.post(`${api}/schedules`, respond));
+      expect((await failure())?.kind).toBe(kind);
+    });
+
+    it("maps 401 once renewal fails", async () => {
+      server.use(
+        http.post(`${api}/schedules`, () =>
+          problem("invalid-access-token", 401),
+        ),
+        http.post(`${api}/accounts/session/renewal`, () =>
+          problem("renewal-rejected", 401),
+        ),
+      );
+      expect(await failure()).toEqual({ kind: "unauthenticated" });
+    });
+
+    it("maps a network failure to a service error", async () => {
+      server.use(http.post(`${api}/schedules`, () => HttpResponse.error()));
+      expect(await failure()).toEqual({ kind: "error" });
+    });
+
+    it("reads a saved body that lacks its required fields as a service error", async () => {
+      server.use(
+        http.post(`${api}/schedules`, () =>
+          HttpResponse.json({ scheduleId }, { status: 201 }),
+        ),
+      );
+      expect(await failure()).toEqual({ kind: "error" });
     });
   });
 });

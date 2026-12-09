@@ -3,8 +3,18 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { formatVnd, useLocale, type SupportedLocale } from "@/shared/i18n";
-import { Button, FeedbackBanner, LiveAnnouncer, Panel } from "@/shared/ui";
-import type { PlanningSession } from "../api/planningSchemas";
+import {
+  Button,
+  FeedbackBanner,
+  LiveAnnouncer,
+  Panel,
+  type Announcement,
+} from "@/shared/ui";
+import type {
+  PlanningEvaluation,
+  PlanningSession,
+} from "../api/planningSchemas";
+import type { Schedule } from "../api/scheduleSchemas";
 import {
   changePlanningInputs,
   getPlannedPlace,
@@ -31,6 +41,7 @@ import {
   type StopPosition,
 } from "../model/draftEdits";
 import { addStopFocusKey, stopFocusKey } from "../model/focusKeys";
+import { reviewEvaluation } from "../model/evaluationReview";
 import { formatLocalDate } from "../model/formatLocalDate";
 import {
   describePlanningProblem,
@@ -38,9 +49,13 @@ import {
 } from "../model/planningProblem";
 import type { TripChanges } from "../model/tripForm";
 import { useDraftWrites, type WriteOutcome } from "../model/useDraftWrites";
+import { useScheduleSave } from "../model/useScheduleSave";
 import { DayCard } from "./DayCard";
 import { ParticipantsCard } from "./ParticipantsCard";
 import { PlacePicker, type PickNotice } from "./PlacePicker";
+import { ReviewPanel, type RecheckResult } from "./ReviewPanel";
+import { SaveScheduleDialog } from "./SaveScheduleDialog";
+import { SummaryBar } from "./SummaryBar";
 import type { StopActions, TimeCommit } from "./StopCard";
 import type { OptionChange, OptionsTrip } from "./StopOptions";
 import { TripDetailsDialog } from "./TripDetailsDialog";
@@ -91,6 +106,14 @@ interface Props {
   onSessionProblem: (problem: PlanningProblem) => void;
   /** Reads the latest session; true when it is shown. */
   onReload: () => Promise<boolean>;
+  /** Reads the session again; the session shown, or null when it failed. */
+  onRecheck: () => Promise<PlanningSession | null>;
+  /** Makes the `Idempotency-Key` of one review dialog. */
+  createKey: () => string;
+  /** A Save was accepted; the page opens the schedule. */
+  onSaved: (schedule: Schedule, groupName: string | null) => void;
+  /** The evaluation of a rejected Save replaces the shown one. */
+  onEvaluation: (evaluation: PlanningEvaluation) => void;
   beforeSend: () => void;
   isCurrent: () => boolean;
 }
@@ -102,6 +125,10 @@ export function Planner({
   onClosed,
   onSessionProblem,
   onReload,
+  onRecheck,
+  createKey,
+  onSaved,
+  onEvaluation,
   beforeSend,
   isCurrent,
 }: Props) {
@@ -410,6 +437,82 @@ export function Planner({
     });
   };
 
+  const review = reviewEvaluation({
+    evaluationStatus: session.evaluationStatus,
+    evaluation: session.evaluation,
+    draft: session.draft,
+  });
+
+  const stopTitle = (stopId: string) => {
+    for (const day of session.draft.itinerary) {
+      const found = day.stops.find((stop) => stop.stopId === stopId);
+      if (found) return startingPlaceName(found.place, locale);
+    }
+    return "";
+  };
+
+  const goToStop = (stopId: string) =>
+    container.current
+      ?.querySelector<HTMLElement>(`[data-stop-id="${stopId}"]`)
+      ?.focus();
+
+  /** Check again reads the session; it is a read, so it skips the writes. */
+  const recheck = async (): Promise<RecheckResult> => {
+    if (writes.isBusy() || stale) return { kind: "skipped" };
+    const next = await onRecheck();
+    if (next === null) return { kind: "failed" };
+    const checked = reviewEvaluation({
+      evaluationStatus: next.evaluationStatus,
+      evaluation: next.evaluation,
+      draft: next.draft,
+    });
+    return {
+      kind: "checked",
+      problemCount:
+        next.evaluationStatus === "available" ? checked.problemCount : null,
+    };
+  };
+
+  /** Where focus goes when the Save dialog closes. */
+  const closeTarget = useRef<"save" | "heading" | "none">("save");
+  const [saveAnnouncement, setSaveAnnouncement] = useState<Announcement | null>(
+    null,
+  );
+  const groupName = session.inputs.group?.name ?? null;
+  const save = useScheduleSave({
+    client,
+    locale,
+    sessionId: session.sessionId,
+    createKey,
+    isCurrent,
+    onSaved: (saved) => {
+      closeTarget.current = "none";
+      onSaved(saved, groupName);
+    },
+    onEvaluation,
+    onInvalid: (violations) => {
+      closeTarget.current = "heading";
+      setSaveAnnouncement((previous) => ({
+        id: (previous?.id ?? 0) + 1,
+        message: copy.saveInvalidAnnounced.replace(
+          "{count}",
+          String(violations.length),
+        ),
+      }));
+    },
+    onProblem: (problem) => {
+      closeTarget.current = "none";
+      writes.reportProblem(problem);
+    },
+  });
+
+  const openSave = () => {
+    if (writes.isBusy() || stale || review.saveBlocker !== null) return;
+    if (!session.evaluation) return;
+    closeTarget.current = "save";
+    save.open(session.evaluation);
+  };
+
   const loadLatest = async () => {
     if (await onReload()) writes.resume();
   };
@@ -573,12 +676,23 @@ export function Planner({
               trip={optionsTrip}
               syncToken={syncToken}
               actions={stopActions}
+              stopNotes={review.stopNotes}
               onAddStop={(date) => openPicker({ kind: "add", date })}
             />
           ))}
         </div>
-        {/* FEAT-004-T09 fills this region with the spending and checks panel. */}
-        <div data-testid="planner-review" className="min-w-0 lg:col-span-2" />
+        <div data-testid="planner-review" className="min-w-0 lg:col-span-2">
+          {open && (
+            <ReviewPanel
+              review={review}
+              stopName={stopTitle}
+              blocked={writes.busy ? "writing" : stale ? "stale" : null}
+              onGoToStop={goToStop}
+              onRecheck={recheck}
+              onSave={openSave}
+            />
+          )}
+        </div>
       </div>
       {picker && (
         <PlacePicker
@@ -593,10 +707,27 @@ export function Planner({
           onClose={() => setPicker(null)}
         />
       )}
+      {open && (
+        <SummaryBar review={review} onView={() => focusKey("review-heading")} />
+      )}
+      <SaveScheduleDialog
+        dialog={save.dialog}
+        status={save.status}
+        draft={session.draft}
+        groupName={groupName}
+        onConfirm={() => void save.confirm()}
+        onCancel={save.close}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (closeTarget.current === "save") focusKey("review-save");
+          if (closeTarget.current === "heading") focusKey("review-heading");
+        }}
+      />
       <LiveAnnouncer
         announcement={writes.announcement}
         testId="planner-announcer"
       />
+      <LiveAnnouncer announcement={saveAnnouncement} testId="save-announcer" />
     </div>
   );
 }

@@ -452,7 +452,10 @@ test.describe("Planner", () => {
       await mockPlanner(page);
       await mockSession(page, session);
       await page.goto(plannerPath);
-      await expect(page.getByRole("listitem")).toHaveCount(3);
+      // The spending and checks panel has list items of its own.
+      await expect(
+        page.getByTestId("planner-itinerary").getByRole("listitem"),
+      ).toHaveCount(3);
       await expectNoSeriousViolations(page);
       await page
         .getByRole("button", {

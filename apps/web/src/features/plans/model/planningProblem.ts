@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { ApiError, type FieldError } from "@/shared/api";
-import { draftSchema, type PlanningDraft } from "../api/planningSchemas";
+import {
+  draftSchema,
+  evaluationSchema,
+  violationSchema,
+  type PlanningDraft,
+  type PlanningEvaluation,
+  type PlanningViolation,
+} from "../api/planningSchemas";
 
 export type PlanningProblem =
   | { kind: "unauthenticated" }
@@ -22,6 +29,13 @@ export type PlanningProblem =
       currentInputRevision: number;
       currentDraft: PlanningDraft;
     }
+  | { kind: "estimateChanged"; evaluation: PlanningEvaluation }
+  | {
+      kind: "scheduleInvalid";
+      violations: PlanningViolation[];
+      evaluation: PlanningEvaluation;
+    }
+  | { kind: "idempotencyKeyReused" }
   | { kind: "invalidInput"; errors: FieldError[] }
   | { kind: "unavailable" }
   | { kind: "error" };
@@ -34,6 +48,13 @@ const closedSession = z.object({
 const staleRevision = z.object({
   currentInputRevision: z.number().int().min(1),
   currentDraft: draftSchema,
+});
+
+const changedEstimate = z.object({ evaluation: evaluationSchema });
+
+const invalidSchedule = z.object({
+  violations: z.array(violationSchema).min(1),
+  evaluation: evaluationSchema,
 });
 
 const rejectedQuery = z.object({
@@ -79,6 +100,20 @@ export function describePlanningProblem(error: unknown): PlanningProblem {
     const stale = staleRevision.safeParse(problem);
     return stale.success
       ? { kind: "revisionStale", ...stale.data }
+      : { kind: "error" };
+  }
+  if (is("estimate-changed", 409)) {
+    const changed = changedEstimate.safeParse(problem);
+    return changed.success
+      ? { kind: "estimateChanged", ...changed.data }
+      : { kind: "error" };
+  }
+  if (is("idempotency-key-reused", 409))
+    return { kind: "idempotencyKeyReused" };
+  if (is("schedule-invalid", 422)) {
+    const invalid = invalidSchedule.safeParse(problem);
+    return invalid.success
+      ? { kind: "scheduleInvalid", ...invalid.data }
       : { kind: "error" };
   }
   if (is("invalid-input", 422)) {

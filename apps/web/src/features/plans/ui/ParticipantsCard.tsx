@@ -186,6 +186,9 @@ export function ParticipantsCard({
         )}
         <Button
           data-focus-key="participants"
+          // A long label wraps inside the card instead of widening the page,
+          // as it does at 320 CSS px with enlarged text.
+          className="max-w-full text-center [overflow-wrap:anywhere]"
           disabled={disabled}
           onClick={() => void submit()}
         >

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useId } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { formatDateTime, useLocale } from "@/shared/i18n";
 import { getSchedule, schedulesQueryKeys } from "../api/schedulesApi";
 import { plansMessages } from "../locales/messages";
@@ -9,11 +9,13 @@ import {
   usePlanRequestOutcome,
   type PlanAccessProps,
 } from "../model/planAccess";
+import { readSaveNotice } from "../model/saveNotice";
 import { describeTrip } from "../model/tripLabels";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { ScheduleItinerary } from "../ui/ScheduleItinerary";
 import { ScheduleSpending } from "../ui/ScheduleSpending";
 import { ScheduleStatus } from "../ui/ScheduleStatus";
+import { SaveNoticeStatus } from "../ui/SaveNoticeStatus";
 import { usePageHeading } from "../ui/usePageHeading";
 
 export type SchedulePageProps = PlanAccessProps;
@@ -64,6 +66,20 @@ export function SchedulePage(props: SchedulePageProps) {
         locale,
       )
     : null;
+  // The confirmation after a Save arrives in router state and is shown once:
+  // the state is cleared, so a reload or a later visit shows none.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [notice] = useState(() => readSaveNotice(location.state));
+  const cleared = useRef(false);
+  useEffect(() => {
+    if (!notice || cleared.current) return;
+    cleared.current = true;
+    navigate(`${location.pathname}${location.search}`, {
+      replace: true,
+      state: null,
+    });
+  }, [notice, navigate, location.pathname, location.search]);
   const heading = usePageHeading(
     trip
       ? copy.scheduleDocumentTitle.replace("{dates}", trip.dates)
@@ -81,6 +97,7 @@ export function SchedulePage(props: SchedulePageProps) {
       <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">
         {trip?.dates ?? copy.scheduleTitle}
       </h1>
+      {notice && <SaveNoticeStatus groupName={notice.groupName} />}
       <PlanAccessGate
         access={access}
         load={load}
