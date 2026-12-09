@@ -1,8 +1,13 @@
 export { signOutSession } from "./api/accountsApi";
+export { adminAccountsMessages } from "./locales/adminAccountsMessages";
 export {
   businessActivationMessages,
   businessInvitationMessages,
 } from "./locales/businessInvitationsMessages";
+export {
+  AdminAccountsPage,
+  type AdminAccountsPageProps,
+} from "./pages/AdminAccountsPage";
 export {
   AdminBusinessInvitationsPage,
   type AdminBusinessInvitationsPageProps,
