@@ -333,6 +333,133 @@ func (q *Queries) InsertPostLike(ctx context.Context, arg InsertPostLikeParams) 
 	return err
 }
 
+const listVisibleComments = `-- name: ListVisibleComments :many
+SELECT c.id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+WHERE c.post_id = $1 AND c.deleted_at IS NULL
+ORDER BY c.created_at ASC, c.id ASC
+LIMIT $2
+`
+
+type ListVisibleCommentsParams struct {
+	PostID   pgtype.UUID
+	PageSize int32
+}
+
+type ListVisibleCommentsRow struct {
+	ID                pgtype.UUID
+	AuthorID          pgtype.UUID
+	Body              *string
+	CreatedAt         pgtype.Timestamptz
+	AuthorDisplayName string
+	AuthorAvatarUrl   *string
+}
+
+// First page of visible comments on a post, oldest first then by ID.
+func (q *Queries) ListVisibleComments(ctx context.Context, arg ListVisibleCommentsParams) ([]ListVisibleCommentsRow, error) {
+	rows, err := q.db.Query(ctx, listVisibleComments, arg.PostID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVisibleCommentsRow
+	for rows.Next() {
+		var i ListVisibleCommentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorID,
+			&i.Body,
+			&i.CreatedAt,
+			&i.AuthorDisplayName,
+			&i.AuthorAvatarUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVisibleCommentsAfter = `-- name: ListVisibleCommentsAfter :many
+WITH page AS (
+    (SELECT c.id
+     FROM post_comments c
+     JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+     WHERE c.post_id = $2 AND c.deleted_at IS NULL AND c.created_at > $3::timestamptz
+     ORDER BY c.created_at ASC, c.id ASC
+     LIMIT $1)
+    UNION ALL
+    (SELECT c.id
+     FROM post_comments c
+     JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+     WHERE c.post_id = $2 AND c.deleted_at IS NULL AND c.created_at = $3::timestamptz AND c.id > $4::uuid
+     ORDER BY c.id ASC
+     LIMIT $1)
+)
+SELECT c.id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM page
+JOIN post_comments c ON c.id = page.id
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+ORDER BY c.created_at ASC, c.id ASC
+LIMIT $1
+`
+
+type ListVisibleCommentsAfterParams struct {
+	PageSize int32
+	PostID   pgtype.UUID
+	AfterAt  pgtype.Timestamptz
+	AfterID  pgtype.UUID
+}
+
+type ListVisibleCommentsAfterRow struct {
+	ID                pgtype.UUID
+	AuthorID          pgtype.UUID
+	Body              *string
+	CreatedAt         pgtype.Timestamptz
+	AuthorDisplayName string
+	AuthorAvatarUrl   *string
+}
+
+// One page of visible comments after a keyset cursor, using two index ranges
+// on post_comments_list_idx so cost stays bounded at depth.
+func (q *Queries) ListVisibleCommentsAfter(ctx context.Context, arg ListVisibleCommentsAfterParams) ([]ListVisibleCommentsAfterRow, error) {
+	rows, err := q.db.Query(ctx, listVisibleCommentsAfter,
+		arg.PageSize,
+		arg.PostID,
+		arg.AfterAt,
+		arg.AfterID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVisibleCommentsAfterRow
+	for rows.Next() {
+		var i ListVisibleCommentsAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorID,
+			&i.Body,
+			&i.CreatedAt,
+			&i.AuthorDisplayName,
+			&i.AuthorAvatarUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVisiblePosts = `-- name: ListVisiblePosts :many
 SELECT p.id, p.kind, p.current_revision_no AS revision, p.visible_since AS published_at, p.author_id,
        r.content, r.submitted_at AS revised_at,

@@ -55,6 +55,11 @@ type CommentAdder interface {
 	Add(ctx context.Context, actor publishing.Actor, req publishing.AddCommentRequest) (publishing.AddCommentOutcome, error)
 }
 
+// CommentLister pages through the visible comments of a visible post.
+type CommentLister interface {
+	List(ctx context.Context, viewer *publishing.Actor, query publishing.CommentListQuery) (publishing.CommentPage, error)
+}
+
 // Services supplies the publishing operations exposed by this package. An
 // operation that is not supplied has no route.
 type Services struct {
@@ -66,6 +71,7 @@ type Services struct {
 	Feed          FeedLister
 	Like          PostLiker
 	AddComment    CommentAdder
+	ListComments  CommentLister
 }
 
 // RegisterRoutes composes the publishing endpoints on the shared router.
@@ -90,6 +96,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.AddComment != nil {
 		registerAddComment(router, services.Authorization, services.AddComment)
+	}
+	if services.ListComments != nil {
+		registerListComments(router, services.Authorization, services.ListComments)
 	}
 }
 

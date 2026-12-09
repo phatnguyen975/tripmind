@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -553,4 +554,76 @@ func (p Publishing) IsPostVisible(ctx context.Context, postID string) (bool, err
 		return false, fmt.Errorf("is post visible: %w", err)
 	}
 	return visible, nil
+}
+
+// ListVisibleComments returns one keyset page of visible comments on a visible post.
+func (p Publishing) ListVisibleComments(ctx context.Context, postID, viewerID string, afterAt *time.Time, afterID string, limit int) ([]publishing.Comment, error) {
+	visible, err := p.IsPostVisible(ctx, postID)
+	if err != nil {
+		return nil, err
+	}
+	if !visible {
+		return nil, publishing.ErrPostNotFound
+	}
+	var post pgtype.UUID
+	if err := post.Scan(postID); err != nil {
+		return nil, publishing.ErrPostNotFound
+	}
+
+	queries := publishingsql.New(p.Pool)
+	var out []publishing.Comment
+	if afterAt == nil {
+		rows, err := queries.ListVisibleComments(ctx, publishingsql.ListVisibleCommentsParams{
+			PostID:   post,
+			PageSize: int32(limit),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list visible comments: %w", err)
+		}
+		out = make([]publishing.Comment, 0, len(rows))
+		for _, r := range rows {
+			out = append(out, mapListedComment(r.ID, r.AuthorID, r.Body, r.CreatedAt, r.AuthorDisplayName, r.AuthorAvatarUrl, viewerID))
+		}
+		return out, nil
+	}
+
+	var cursorID pgtype.UUID
+	if err := cursorID.Scan(afterID); err != nil {
+		return nil, publishing.ErrInvalidFeedQuery
+	}
+	rows, err := queries.ListVisibleCommentsAfter(ctx, publishingsql.ListVisibleCommentsAfterParams{
+		PostID:   post,
+		AfterAt:  pgtype.Timestamptz{Time: *afterAt, Valid: true},
+		AfterID:  cursorID,
+		PageSize: int32(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list visible comments after: %w", err)
+	}
+	out = make([]publishing.Comment, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, mapListedComment(r.ID, r.AuthorID, r.Body, r.CreatedAt, r.AuthorDisplayName, r.AuthorAvatarUrl, viewerID))
+	}
+	return out, nil
+}
+
+func mapListedComment(id, authorID pgtype.UUID, body *string, createdAt pgtype.Timestamptz, displayName string, avatarURL *string, viewerID string) publishing.Comment {
+	var text string
+	if body != nil {
+		text = *body
+	}
+	var viewer *publishing.CommentViewer
+	if viewerID != "" {
+		viewer = &publishing.CommentViewer{CanDelete: authorID.String() == viewerID}
+	}
+	return publishing.Comment{
+		ID:   id.String(),
+		Text: text,
+		Author: publishing.Author{
+			DisplayName: displayName,
+			AvatarURL:   avatarURL,
+		},
+		CreatedAt: createdAt.Time.UTC(),
+		Viewer:    viewer,
+	}
 }

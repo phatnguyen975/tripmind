@@ -3,6 +3,8 @@ package publishing
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -144,4 +146,90 @@ func (a CommentAdder) Add(ctx context.Context, actor Actor, req AddCommentReques
 		return AddCommentOutcome{}, ErrPostNotFound
 	}
 	return AddCommentOutcome{Comment: *bound.Comment, Created: created}, nil
+}
+
+// CommentListQuery is the validated query for listing a post's comments.
+type CommentListQuery struct {
+	PostID string
+	Limit  int
+	Cursor string
+}
+
+// CommentPage is one keyset page of visible comments.
+type CommentPage struct {
+	Items      []Comment
+	NextCursor *string
+}
+
+// CommentListStore reads keyset pages of visible comments for a visible post.
+type CommentListStore interface {
+	ListVisibleComments(ctx context.Context, postID, viewerID string, afterAt *time.Time, afterID string, limit int) ([]Comment, error)
+}
+
+// CommentLister pages through the visible comments of a visible post.
+type CommentLister struct {
+	Store CommentListStore
+}
+
+type commentCursor struct {
+	V         int       `json:"v"`
+	PostID    string    `json:"postId"`
+	CreatedAt time.Time `json:"createdAt"`
+	CommentID string    `json:"commentId"`
+}
+
+// List returns one page of visible comments, oldest first.
+func (l CommentLister) List(ctx context.Context, viewer *Actor, query CommentListQuery) (CommentPage, error) {
+	if query.Limit == 0 {
+		query.Limit = 20
+	}
+	if query.Limit < 1 || query.Limit > 50 {
+		return CommentPage{}, ErrInvalidFeedQuery
+	}
+	var afterAt *time.Time
+	var afterID string
+	if query.Cursor != "" {
+		raw, err := base64.RawURLEncoding.DecodeString(query.Cursor)
+		if err != nil {
+			return CommentPage{}, ErrInvalidFeedQuery
+		}
+		var cur commentCursor
+		if err := json.Unmarshal(raw, &cur); err != nil || cur.V != 1 || cur.PostID != query.PostID || cur.CreatedAt.IsZero() || !postIDShape.MatchString(cur.CommentID) {
+			return CommentPage{}, ErrInvalidFeedQuery
+		}
+		t := cur.CreatedAt.UTC()
+		afterAt = &t
+		afterID = cur.CommentID
+	}
+	if !postIDShape.MatchString(query.PostID) {
+		return CommentPage{}, ErrPostNotFound
+	}
+	if l.Store == nil {
+		return CommentPage{}, errStoreNotConfigured
+	}
+	viewerID := ""
+	if viewer != nil && Active(*viewer) {
+		viewerID = viewer.AccountID
+	}
+	rows, err := l.Store.ListVisibleComments(ctx, query.PostID, viewerID, afterAt, afterID, query.Limit+1)
+	if err != nil {
+		return CommentPage{}, err
+	}
+	var next *string
+	if len(rows) > query.Limit {
+		rows = rows[:query.Limit]
+		last := rows[len(rows)-1]
+		b, _ := json.Marshal(commentCursor{
+			V:         1,
+			PostID:    query.PostID,
+			CreatedAt: last.CreatedAt.UTC(),
+			CommentID: last.ID,
+		})
+		s := base64.RawURLEncoding.EncodeToString(b)
+		next = &s
+	}
+	if rows == nil {
+		rows = []Comment{}
+	}
+	return CommentPage{Items: rows, NextCursor: next}, nil
 }

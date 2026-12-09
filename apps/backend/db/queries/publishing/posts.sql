@@ -190,3 +190,40 @@ JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
 JOIN posts p ON p.id = c.post_id AND p.state = 'published'
 JOIN accounts pa ON pa.id = p.author_id AND pa.status = 'active'
 WHERE c.id = @comment_id AND c.deleted_at IS NULL;
+
+
+-- name: ListVisibleComments :many
+-- First page of visible comments on a post, oldest first then by ID.
+SELECT c.id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+WHERE c.post_id = @post_id AND c.deleted_at IS NULL
+ORDER BY c.created_at ASC, c.id ASC
+LIMIT @page_size;
+
+-- name: ListVisibleCommentsAfter :many
+-- One page of visible comments after a keyset cursor, using two index ranges
+-- on post_comments_list_idx so cost stays bounded at depth.
+WITH page AS (
+    (SELECT c.id
+     FROM post_comments c
+     JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+     WHERE c.post_id = @post_id AND c.deleted_at IS NULL AND c.created_at > @after_at::timestamptz
+     ORDER BY c.created_at ASC, c.id ASC
+     LIMIT @page_size)
+    UNION ALL
+    (SELECT c.id
+     FROM post_comments c
+     JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+     WHERE c.post_id = @post_id AND c.deleted_at IS NULL AND c.created_at = @after_at::timestamptz AND c.id > @after_id::uuid
+     ORDER BY c.id ASC
+     LIMIT @page_size)
+)
+SELECT c.id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM page
+JOIN post_comments c ON c.id = page.id
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+ORDER BY c.created_at ASC, c.id ASC
+LIMIT @page_size;

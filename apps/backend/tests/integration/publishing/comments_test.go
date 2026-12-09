@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func (s *server) postComment(postID, bearer, key, body string) *httptest.ResponseRecorder {
@@ -232,6 +233,99 @@ func TestCommentIdempotencyIntegration(t *testing.T) {
 		s.exec(`UPDATE post_comments SET body = NULL, deleted_at = now() WHERE id = $1`, cid)
 		if r4 := s.postComment(postID, s.bearer(minhID), key, `{"text":"Will be hidden"}`); r4.Code != http.StatusNotFound {
 			t.Fatalf("deleted comment replay: got %d, want 404", r4.Code)
+		}
+	})
+}
+
+func (s *server) listComments(postID, query, bearer string) *httptest.ResponseRecorder {
+	target := "/posts/" + postID + "/comments"
+	if query != "" {
+		target += "?" + query
+	}
+	req := httptest.NewRequest(http.MethodGet, target, nil)
+	if bearer != "" {
+		req.Header.Set("Authorization", bearer)
+	}
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestListCommentsIntegration(t *testing.T) {
+	s := newServer(t)
+	postID := s.lanMoment(richMoment)
+
+	t.Run("AC-03 empty list", func(t *testing.T) {
+		r := s.listComments(postID, "", "")
+		if r.Code != http.StatusOK {
+			t.Fatalf("status = %d", r.Code)
+		}
+		s.documentedAt(r, "paths/publishing/comments.yaml", "get", "200")
+		var got map[string]any
+		_ = json.Unmarshal(r.Body.Bytes(), &got)
+		if len(got["items"].([]any)) != 0 || got["nextCursor"] != nil {
+			t.Fatalf("unexpected empty list: %v", got)
+		}
+	})
+
+	t.Run("AC-01, AC-02, AC-04, AC-06: oldest first, viewer.canDelete, pagination, inert markup", func(t *testing.T) {
+		s.postComment(postID, s.bearer(bitesID), "list-c-1-bites-key", `{"text":"First <img src=x onerror=alert(1)>"}`)
+		s.clock.Set(s.clock.Now().Add(time.Minute))
+		s.postComment(postID, s.bearer(minhID), "list-c-2-minh-key1", `{"text":"Second"}`)
+		s.clock.Set(s.clock.Now().Add(time.Minute))
+		s.postComment(postID, s.bearer(minhID), "list-c-3-minh-key2", `{"text":"Third"}`)
+
+		// Signed-out -> viewer: null
+		rOut := s.listComments(postID, "", "")
+		if rOut.Code != http.StatusOK {
+			t.Fatalf("signed out: %d", rOut.Code)
+		}
+		var outBody map[string]any
+		_ = json.Unmarshal(rOut.Body.Bytes(), &outBody)
+		items := outBody["items"].([]any)
+		if len(items) != 3 {
+			t.Fatalf("len = %d, want 3", len(items))
+		}
+		if items[0].(map[string]any)["viewer"] != nil {
+			t.Fatalf("expected viewer: null for signed-out")
+		}
+		if items[0].(map[string]any)["text"] != "First <img src=x onerror=alert(1)>" {
+			t.Fatalf("markup altered: %v", items[0])
+		}
+
+		// Minh's token -> canDelete false on Bites, true on Minh's; An (admin) -> false on Minh's
+		rMinh := s.listComments(postID, "limit=2", s.bearer(minhID))
+		var p1 map[string]any
+		_ = json.Unmarshal(rMinh.Body.Bytes(), &p1)
+		p1Items := p1["items"].([]any)
+		if p1Items[0].(map[string]any)["viewer"].(map[string]any)["canDelete"] != false {
+			t.Fatalf("expected canDelete=false for Bites comment")
+		}
+		if p1Items[1].(map[string]any)["viewer"].(map[string]any)["canDelete"] != true {
+			t.Fatalf("expected canDelete=true for Minh comment")
+		}
+		cur := p1["nextCursor"].(string)
+		rPage2 := s.listComments(postID, "limit=2&cursor="+cur, s.bearer(anID))
+		var p2 map[string]any
+		_ = json.Unmarshal(rPage2.Body.Bytes(), &p2)
+		if len(p2["items"].([]any)) != 1 || p2["nextCursor"] != nil {
+			t.Fatalf("unexpected page 2: %v", p2)
+		}
+		if p2["items"].([]any)[0].(map[string]any)["viewer"].(map[string]any)["canDelete"] != false {
+			t.Fatalf("admin must not have canDelete=true on Minh's comment")
+		}
+	})
+
+	t.Run("AC-05: 400 invalid query and 404 post not found", func(t *testing.T) {
+		for _, q := range []string{"limit=0", "limit=51", "limit=abc", "cursor=bad", "extra=1", "limit=1&limit=2"} {
+			r := s.listComments(postID, q, "")
+			if r.Code != http.StatusBadRequest {
+				t.Fatalf("query %q: got %d, want 400", q, r.Code)
+			}
+			s.documentedAt(r, "paths/publishing/comments.yaml", "get", "400")
+		}
+		if r := s.listComments("00000000-0000-0000-0000-000000000000", "", ""); r.Code != http.StatusNotFound {
+			t.Fatalf("unknown post: got %d, want 404", r.Code)
 		}
 	})
 }

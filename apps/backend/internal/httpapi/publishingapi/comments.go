@@ -131,3 +131,74 @@ func commentFieldMessage(code string) string {
 		return "Check this field."
 	}
 }
+
+type commentListResponse struct {
+	Items      []commentResponse `json:"items"`
+	NextCursor *string           `json:"nextCursor"`
+}
+
+// registerListComments registers GET /posts/{postId}/comments.
+func registerListComments(router *gin.Engine, auth accounts.Authorization, list CommentLister) {
+	router.GET(postsPath+"/:postId/comments", httpapi.PublicAuthority(auth, setViewer), func(c *gin.Context) {
+		query, ok := parseCommentListQuery(c)
+		if !ok {
+			writeInvalidListQuery(c)
+			return
+		}
+		page, err := list.List(c.Request.Context(), viewerFromContext(c), query)
+		switch {
+		case err == nil:
+			items := make([]commentResponse, 0, len(page.Items))
+			for _, item := range page.Items {
+				items = append(items, toCommentResponse(item))
+			}
+			c.JSON(http.StatusOK, commentListResponse{
+				Items:      items,
+				NextCursor: page.NextCursor,
+			})
+		case errors.Is(err, publishing.ErrInvalidFeedQuery):
+			writeInvalidListQuery(c)
+		case errors.Is(err, publishing.ErrPostNotFound):
+			writePostNotFound(c)
+		default:
+			slog.Error("list comments failed", "error", err)
+			httpapi.WriteInternalError(c)
+		}
+	})
+}
+
+func parseCommentListQuery(c *gin.Context) (publishing.CommentListQuery, bool) {
+	raw := c.Request.URL.Query()
+	for name, values := range raw {
+		if (name != "limit" && name != "cursor") || len(values) > 1 {
+			return publishing.CommentListQuery{}, false
+		}
+	}
+	query := publishing.CommentListQuery{
+		PostID: c.Param("postId"),
+		Limit:  20,
+		Cursor: c.Query("cursor"),
+	}
+	if limitStr, hasLimit := raw["limit"]; hasLimit {
+		var n int
+		for _, ch := range limitStr[0] {
+			if ch < '0' || ch > '9' {
+				return publishing.CommentListQuery{}, false
+			}
+			n = n*10 + int(ch-'0')
+			if n > 50 {
+				return publishing.CommentListQuery{}, false
+			}
+		}
+		if limitStr[0] == "" || n < 1 {
+			return publishing.CommentListQuery{}, false
+		}
+		query.Limit = n
+	}
+	return query, true
+}
+
+func writeInvalidListQuery(c *gin.Context) {
+	httpapi.WriteProblemKind(c, http.StatusBadRequest, "invalid-post-list-query", "Invalid list query",
+		"Check limit and cursor parameters.")
+}
