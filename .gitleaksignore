@@ -17,13 +17,18 @@ dbb6091a2aec9656ed8a9dd9b394426017a0f0b9:apps/backend/tests/integration/planning
 a62853b871944e7a04d8ad1f84711283b58b45cb:apps/backend/tests/integration/planning/schedule_concurrency_test.go:generic-api-key:416
 
 # Verified false positives: fabricated Idempotency-Key values in the FEAT-004
-# live-contract test (live-save-key-minh-0001, live-save-key-linh-0002 and the
-# key1 constant). No system issued these values; they are fixed strings that
-# the test sends to a loopback server and a disposable database.
+# live-contract test (the key1 constant and two Idempotency-Key header values
+# for Minh and Linh). No system issued these values; they are fixed strings
+# that the test sends to a loopback server and a disposable database.
 # Format: commit:file:rule:line.
 bfbe14db85aa56f0a280c140708d5b1babd7f51d:apps/backend/tests/integration/planning/live_contract_test.go:generic-api-key:279
 bfbe14db85aa56f0a280c140708d5b1babd7f51d:apps/backend/tests/integration/planning/live_contract_test.go:generic-api-key:305
 bfbe14db85aa56f0a280c140708d5b1babd7f51d:apps/backend/tests/integration/planning/live_contract_test.go:generic-api-key:332
+
+# Verified false positive: the comment above, as first committed, named the
+# two header values and gitleaks read them as an API key. Reworded since.
+# Format: commit:file:rule:line.
+99c70c8f5b3436580b8cba7d4cd207b7ed122d2e:.gitleaksignore:generic-api-key:20
 
 # Verified false positives: fabricated idempotency keys, UUIDs and invalid-key
 # samples in FEAT-012 Moments tests. No system issued these values; they are
