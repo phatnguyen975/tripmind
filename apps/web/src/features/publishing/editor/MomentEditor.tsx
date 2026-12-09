@@ -1,4 +1,16 @@
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import {
+  Bold,
+  Heading2,
+  Heading3,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Pilcrow,
+  Quote,
+  Strikethrough,
+} from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { SupportedLocale } from "@/shared/i18n";
 import type { RichTextDocument } from "../api/publishingSchemas";
@@ -101,7 +113,23 @@ export default function MomentEditor({
   const issue = error ?? (count > limit ? "tooLong" : undefined);
   useLayoutEffect(() => {
     if (!editor) return;
-    host.current?.querySelector<HTMLElement>("[contenteditable=true]")?.focus();
+    const focusEditor = () => {
+      host.current
+        ?.querySelector<HTMLElement>("[contenteditable=true]")
+        ?.focus();
+    };
+    focusEditor();
+    const active = document.activeElement;
+    // Suspense can reconnect the editor view after its parent's layout effect.
+    const frame = requestAnimationFrame(() => {
+      if (
+        document.activeElement === active ||
+        document.activeElement === document.body
+      ) {
+        focusEditor();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [editor]);
   useEffect(() => {
     editor?.setOptions({
@@ -160,21 +188,30 @@ export default function MomentEditor({
             buttons[next]?.focus();
           }}
         >
-          {["¶", "H2", "H3", "B", "I", "S", "❝", "•", "1.", "↗"].map(
-            (glyph, index) => (
-              <button
-                key={glyph}
-                type="button"
-                tabIndex={tab === index ? 0 : -1}
-                onFocus={() => setTab(index)}
-                onClick={commands[index]}
-                aria-label={text.names[index]}
-                className="min-h-11 min-w-11 rounded font-semibold hover:bg-[var(--soft)] focus-visible:outline-2"
-              >
-                <span aria-hidden="true">{glyph}</span>
-              </button>
-            ),
-          )}
+          {[
+            Pilcrow,
+            Heading2,
+            Heading3,
+            Bold,
+            Italic,
+            Strikethrough,
+            Quote,
+            List,
+            ListOrdered,
+            Link2,
+          ].map((Icon, index) => (
+            <button
+              key={text.names[index]}
+              type="button"
+              tabIndex={tab === index ? 0 : -1}
+              onFocus={() => setTab(index)}
+              onClick={commands[index]}
+              aria-label={text.names[index]}
+              className="min-h-11 min-w-11 rounded font-semibold hover:bg-[var(--soft)] focus-visible:outline-2"
+            >
+              <Icon size={18} aria-hidden="true" />
+            </button>
+          ))}
         </div>
         {link !== null && (
           <div className="flex flex-wrap gap-2 p-2">
