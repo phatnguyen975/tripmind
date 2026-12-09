@@ -124,6 +124,7 @@ func newServer(t *testing.T) *server {
 		Withdraw:      publishing.MomentWithdrawer{Store: postgres.Publishing{Pool: pool}},
 		Read:          publishing.PostReader{Store: postgres.Publishing{Pool: pool}},
 		Feed:          publishing.FeedReader{Store: postgres.Publishing{Pool: pool}},
+		Like:          publishing.PostLiker{Store: postgres.Publishing{Pool: pool}},
 	})
 	s := &server{t: t, db: db, pool: pool, tokens: tokens, clock: clock, contracts: contractschema.New(t), logs: logs, handler: router}
 	seedAccounts(t, ctx, db)

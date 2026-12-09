@@ -26,5 +26,6 @@ func registerPublishing(router *gin.Engine, pool *pgxpool.Pool, settings account
 		Withdraw: publishing.MomentWithdrawer{Store: store},
 		Read:     publishing.PostReader{Store: store},
 		Feed:     publishing.FeedReader{Store: store},
+		Like:     publishing.PostLiker{Store: store},
 	})
 }

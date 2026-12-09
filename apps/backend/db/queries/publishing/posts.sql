@@ -129,3 +129,32 @@ SELECT EXISTS (
     SELECT 1 FROM posts
     WHERE id = @post_id AND author_id = @member_id AND kind = 'moment' AND state = 'withdrawn'
 ) AS withdrawn;
+
+
+-- name: LockActiveAccount :one
+-- Takes the requester's account row FOR SHARE and confirms it is still active,
+-- so a suspension that commits first refuses the write.
+SELECT id FROM accounts WHERE id = @account_id AND status = 'active' FOR SHARE;
+
+-- name: LockVisiblePost :one
+-- Takes a shared lock on a visible post (published, with an active author) so
+-- concurrent likes and comments share the lock while a withdrawal waits.
+SELECT p.id
+FROM posts p
+JOIN accounts a ON a.id = p.author_id AND a.status = 'active'
+WHERE p.id = @post_id AND p.state = 'published'
+FOR SHARE OF p;
+
+-- name: InsertPostLike :exec
+-- Records the account's like on a post. Concurrent or repeated likes from one
+-- account leave one row.
+INSERT INTO post_likes (post_id, account_id)
+VALUES (@post_id, @account_id)
+ON CONFLICT (post_id, account_id) DO NOTHING;
+
+-- name: CountActivePostLikes :one
+-- Counts likes of active accounts on the post (data impact D-04).
+SELECT count(*)::bigint
+FROM post_likes l
+JOIN accounts la ON la.id = l.account_id
+WHERE l.post_id = @post_id AND la.status = 'active';

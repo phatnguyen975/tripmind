@@ -36,6 +36,21 @@ func (q *Queries) AdvanceMomentRevision(ctx context.Context, arg AdvanceMomentRe
 	return current_revision_no, err
 }
 
+const countActivePostLikes = `-- name: CountActivePostLikes :one
+SELECT count(*)::bigint
+FROM post_likes l
+JOIN accounts la ON la.id = l.account_id
+WHERE l.post_id = $1 AND la.status = 'active'
+`
+
+// Counts likes of active accounts on the post (data impact D-04).
+func (q *Queries) CountActivePostLikes(ctx context.Context, postID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActivePostLikes, postID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const findMomentByCreateKey = `-- name: FindMomentByCreateKey :one
 SELECT id, create_digest FROM posts
 WHERE author_id = $1 AND kind = 'moment' AND create_key = $2
@@ -183,6 +198,24 @@ func (q *Queries) InsertNextRevision(ctx context.Context, arg InsertNextRevision
 		arg.Content,
 		arg.At,
 	)
+	return err
+}
+
+const insertPostLike = `-- name: InsertPostLike :exec
+INSERT INTO post_likes (post_id, account_id)
+VALUES ($1, $2)
+ON CONFLICT (post_id, account_id) DO NOTHING
+`
+
+type InsertPostLikeParams struct {
+	PostID    pgtype.UUID
+	AccountID pgtype.UUID
+}
+
+// Records the account's like on a post. Concurrent or repeated likes from one
+// account leave one row.
+func (q *Queries) InsertPostLike(ctx context.Context, arg InsertPostLikeParams) error {
+	_, err := q.db.Exec(ctx, insertPostLike, arg.PostID, arg.AccountID)
 	return err
 }
 
@@ -357,6 +390,19 @@ func (q *Queries) ListVisiblePostsAfter(ctx context.Context, arg ListVisiblePost
 	return items, nil
 }
 
+const lockActiveAccount = `-- name: LockActiveAccount :one
+SELECT id FROM accounts WHERE id = $1 AND status = 'active' FOR SHARE
+`
+
+// Takes the requester's account row FOR SHARE and confirms it is still active,
+// so a suspension that commits first refuses the write.
+func (q *Queries) LockActiveAccount(ctx context.Context, accountID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockActiveAccount, accountID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockMemberAuthor = `-- name: LockMemberAuthor :one
 SELECT id FROM accounts WHERE id = $1 AND role = 'member' AND status = 'active' FOR SHARE
 `
@@ -366,6 +412,23 @@ SELECT id FROM accounts WHERE id = $1 AND role = 'member' AND status = 'active' 
 // waits sees the write commit. Publishing only reads accounts.
 func (q *Queries) LockMemberAuthor(ctx context.Context, accountID pgtype.UUID) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, lockMemberAuthor, accountID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockVisiblePost = `-- name: LockVisiblePost :one
+SELECT p.id
+FROM posts p
+JOIN accounts a ON a.id = p.author_id AND a.status = 'active'
+WHERE p.id = $1 AND p.state = 'published'
+FOR SHARE OF p
+`
+
+// Takes a shared lock on a visible post (published, with an active author) so
+// concurrent likes and comments share the lock while a withdrawal waits.
+func (q *Queries) LockVisiblePost(ctx context.Context, postID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockVisiblePost, postID)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err

@@ -359,3 +359,46 @@ func (p Publishing) WithdrawMoment(ctx context.Context, postID, memberID string)
 	}
 	return applied, nil
 }
+
+// LikePost records the active account's like on a visible post and returns the
+// updated active like count.
+func (p Publishing) LikePost(ctx context.Context, accountID, postID string) (publishing.LikeState, error) {
+	var account, post pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return publishing.LikeState{}, fmt.Errorf("like post account id: %w", err)
+	}
+	if err := post.Scan(postID); err != nil {
+		return publishing.LikeState{}, publishing.ErrPostNotFound
+	}
+	var count int64
+	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockActiveAccount(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		if _, err := queries.LockVisiblePost(ctx, post); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrPostNotFound
+		} else if err != nil {
+			return err
+		}
+		if err := queries.InsertPostLike(ctx, publishingsql.InsertPostLikeParams{PostID: post, AccountID: account}); err != nil {
+			return err
+		}
+		var err error
+		count, err = queries.CountActivePostLikes(ctx, post)
+		return err
+	})
+	if err != nil {
+		if errors.Is(err, publishing.ErrAccessDenied) || errors.Is(err, publishing.ErrPostNotFound) {
+			return publishing.LikeState{}, err
+		}
+		return publishing.LikeState{}, fmt.Errorf("like post: %w", err)
+	}
+	return publishing.LikeState{
+		PostID:    postID,
+		LikeCount: count,
+		LikedByMe: true,
+	}, nil
+}

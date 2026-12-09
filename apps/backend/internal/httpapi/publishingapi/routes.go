@@ -44,6 +44,11 @@ type FeedLister interface {
 	List(ctx context.Context, viewer *publishing.Actor, query publishing.FeedQuery) (publishing.FeedPage, error)
 }
 
+// PostLiker adds the requester's like to a visible post.
+type PostLiker interface {
+	Like(ctx context.Context, actor publishing.Actor, postID string) (publishing.LikeState, error)
+}
+
 // Services supplies the publishing operations exposed by this package. An
 // operation that is not supplied has no route.
 type Services struct {
@@ -53,6 +58,7 @@ type Services struct {
 	Withdraw      MomentWithdrawer
 	Read          PostReader
 	Feed          FeedLister
+	Like          PostLiker
 }
 
 // RegisterRoutes composes the publishing endpoints on the shared router.
@@ -72,6 +78,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	if services.Feed != nil {
 		registerListPosts(router, services.Authorization, services.Feed)
 	}
+	if services.Like != nil {
+		registerLikePost(router, services.Authorization, services.Like)
+	}
 }
 
 // requireActiveMember authenticates the request and admits only active member
@@ -81,6 +90,19 @@ func requireActiveMember(auth accounts.Authorization) gin.HandlerFunc {
 	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
 		actor := publishing.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}
 		if !publishing.Eligible(actor) {
+			return false
+		}
+		c.Set(publishingActorKey, actor)
+		return true
+	})
+}
+
+// requireActiveAccount authenticates the request and admits any active account
+// regardless of role (member, business or admin).
+func requireActiveAccount(auth accounts.Authorization) gin.HandlerFunc {
+	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
+		actor := publishing.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}
+		if !publishing.Active(actor) {
 			return false
 		}
 		c.Set(publishingActorKey, actor)
