@@ -27,3 +27,9 @@ b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/internal/modules/publishin
 b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/tests/integration/publishing/publish_moment_test.go:generic-api-key:17
 b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/tests/integration/publishing/publish_moment_test.go:generic-api-key:18
 b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/tests/integration/publishing/publish_moment_test.go:generic-api-key:19
+
+# Verified false positive: the example Idempotency-Key of the saveSchedule
+# contract (docs/contracts/paths/planning/schedules.yaml) in the FEAT-004-T09.1
+# client test. No system issued this value; it is a fixed string that the test
+# sends to a controlled mock. Format: commit:file:rule:line.
+208e3b406f93de84c8b1d9c1f8c2252566335c43:apps/web/src/features/plans/api/schedulesApi.test.ts:generic-api-key:535
