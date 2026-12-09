@@ -311,3 +311,158 @@ export async function installOsmTileStub(page: Page): Promise<void> {
     });
   });
 }
+
+async function readControlJson<T>(
+  path: string,
+  allowNotFound = false,
+): Promise<T | null> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}${path}`);
+  if (allowNotFound && res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(`${path} failed with status ${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+
+export interface PlanningReleaseState {
+  activeRelease: string | null;
+  appliedMigrations: number[];
+  calendars: Array<{ version: string; year: number; active: boolean }>;
+}
+
+/** Returns the active checked release, applied migrations and published holiday calendars. */
+export async function getPlanningReleaseState(): Promise<PlanningReleaseState> {
+  return (await readControlJson<PlanningReleaseState>(
+    "/planning/release-state",
+  )) as PlanningReleaseState;
+}
+
+export interface OpenMeteoRequest {
+  scheme: string;
+  host: string;
+  latitude: string;
+  longitude: string;
+  /** "forwarded" reached the provider; "outage" was failed by the simulated outage. */
+  outcome: "forwarded" | "outage";
+  /** The provider's HTTP status, or 0 when the request got no answer. */
+  status: number;
+  at: string;
+}
+
+export interface OpenMeteoState {
+  outage: boolean;
+  /**
+   * The 0.1° cells, as "latitude,longitude", whose successful forecast the
+   * backend may still serve from its 60-minute cache. A simulated outage does
+   * not reach them, so an outage scenario uses a place in another cell.
+   */
+  cachedCells: string[];
+  requests: OpenMeteoRequest[];
+}
+
+/** Switches the simulated Open-Meteo outage on or off. Only that host fails. */
+export async function setOpenMeteoOutage(enabled: boolean): Promise<void> {
+  await postPlaceControl("/planning/open-meteo-outage", { enabled });
+}
+
+/** Returns the outage switch, the cached cells and every Open-Meteo request the backend made. */
+export async function getOpenMeteoState(): Promise<OpenMeteoState> {
+  return (await readControlJson<OpenMeteoState>(
+    "/planning/open-meteo",
+  )) as OpenMeteoState;
+}
+
+export interface PlanningEventRow {
+  sequenceNo: number;
+  kind: string;
+  occurredAt: string;
+  inputRevision: number;
+  draftRevision: number;
+  detail: Record<string, unknown>;
+}
+
+export interface SavedScheduleParticipantRow {
+  accountId: string;
+  personalCapVnd: number | null;
+  estimatedSpendVnd: number;
+}
+
+export interface SavedScheduleStopRow {
+  stopId: string;
+  dayDate: string;
+  position: number;
+  startsAt: string;
+  endsAt: string;
+  placeId: string;
+}
+
+export interface SavedScheduleRevisionRow {
+  revisionNo: number;
+  acceptedBy: string;
+  acceptedAt: string;
+  releaseVersion: string;
+  originPlaceId: string;
+  startDate: string;
+  endDate: string;
+  budgetVnd: number;
+  warnings: Array<Record<string, unknown>>;
+  participants: SavedScheduleParticipantRow[];
+  stops: SavedScheduleStopRow[];
+}
+
+export interface SavedScheduleRow {
+  scheduleId: string;
+  creatorId: string;
+  groupId: string | null;
+  mode: string;
+  currentRevisionNo: number;
+  createdAt: string;
+  updatedAt: string;
+  revisions: SavedScheduleRevisionRow[];
+}
+
+export interface PlanningState {
+  session: {
+    sessionId: string;
+    creatorId: string;
+    groupId: string | null;
+    mode: string;
+    state: "open" | "saved" | "cancelled";
+    inputRevision: number;
+    draftRevision: number;
+    request: Record<string, unknown>;
+    draft: Record<string, unknown> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+  /** Schedules saved from this session. */
+  scheduleCount: number;
+  /** Stored Save replay mappings of this session's schedules. */
+  saveRequestCount: number;
+  schedules: SavedScheduleRow[];
+  /** The session's planning_events by sequence number, with server times. */
+  events: PlanningEventRow[];
+}
+
+/** Returns a planning session's persisted state, or null for an unknown session. */
+export async function getPlanningSessionState(
+  sessionId: string,
+): Promise<PlanningState | null> {
+  return await readControlJson<PlanningState>(
+    `/planning/sessions/state?sessionId=${encodeURIComponent(sessionId)}`,
+    true,
+  );
+}
+
+/** Returns the persisted state of the session a schedule was saved from, or null for an unknown schedule. */
+export async function getPlanningScheduleState(
+  scheduleId: string,
+): Promise<PlanningState | null> {
+  return await readControlJson<PlanningState>(
+    `/planning/schedules/state?scheduleId=${encodeURIComponent(scheduleId)}`,
+    true,
+  );
+}

@@ -73,7 +73,34 @@ func (m *mediaStub) Handler() http.Handler {
 	})
 }
 
+// holidayCalendarFiles are the repository's published holiday calendars,
+// VN-2026-r1 and VN-2027-r1, relative to the calendar root.
+var holidayCalendarFiles = []string{
+	filepath.Join("2026", "holidays-VN-2026-r1.json"),
+	filepath.Join("2027", "holidays-VN-2027-r1.json"),
+}
+
+func loadHolidayCalendars() ([]dataimport.Calendar, error) {
+	root := filepath.Join("..", "..", "data", "vn-public-holidays")
+	calendars := make([]dataimport.Calendar, 0, len(holidayCalendarFiles))
+	for _, file := range holidayCalendarFiles {
+		calendar, err := dataimport.LoadCalendar(filepath.Join(root, file))
+		if err != nil {
+			return nil, fmt.Errorf("load holiday calendar %s: %w", file, err)
+		}
+		calendars = append(calendars, calendar)
+	}
+	return calendars, nil
+}
+
+// seedHcmR1 publishes and activates the repository's hcm-r1 release together
+// with the holiday calendars VN-2026-r1 and VN-2027-r1, which Itinerary
+// Planning reads.
 func seedHcmR1(ctx context.Context, dsn string) error {
+	calendars, err := loadHolidayCalendars()
+	if err != nil {
+		return err
+	}
 	checkedRoot := filepath.Join("..", "..", "data", "checked-data")
 	reviewDir, err := os.MkdirTemp("", "tripmind-journey-review-*")
 	if err != nil {
@@ -94,11 +121,11 @@ func seedHcmR1(ctx context.Context, dsn string) error {
 	if err != nil {
 		return fmt.Errorf("load hcm-r1: %w", err)
 	}
-	if err := r.CheckHolidayDates(nil); err != nil {
+	if err := r.CheckHolidayDates(calendars); err != nil {
 		return fmt.Errorf("check hcm-r1 holiday dates: %w", err)
 	}
-	if err := importer.Publish(ctx, config.PostgreSQLConfig{DSN: dsn}, nil, &r, dataimport.ImageEntries(r.Version, r.Places)); err != nil {
-		return fmt.Errorf("publish hcm-r1: %w", err)
+	if err := importer.Publish(ctx, config.PostgreSQLConfig{DSN: dsn}, calendars, &r, dataimport.ImageEntries(r.Version, r.Places)); err != nil {
+		return fmt.Errorf("publish hcm-r1 and the holiday calendars: %w", err)
 	}
 	return nil
 }
@@ -136,9 +163,13 @@ func writeSyntheticReviewFiles(checkedRoot, version, dir string) error {
 			},
 		})
 	}
+	defaultVisits, err := syntheticDefaultVisits(checkedRoot, version)
+	if err != nil {
+		return err
+	}
 	pe, err := json.Marshal(map[string]any{
 		"version":        version,
-		"default_visits": []any{},
+		"default_visits": defaultVisits,
 		"options":        options,
 	})
 	if err != nil {
@@ -158,6 +189,41 @@ func writeSyntheticReviewFiles(checkedRoot, version, dir string) error {
 		return fmt.Errorf("write holiday-hours.json: %w", err)
 	}
 	return nil
+}
+
+// syntheticDefaultVisits establishes each place's default visit charge at its
+// listed ticket price, as a reviewer's price evidence would. Without it a stop
+// at a ticketed place has an unresolved visit charge and no draft that holds
+// one can be saved, which Itinerary Planning journeys need. Only planning reads
+// the default, so place discovery is unchanged.
+func syntheticDefaultVisits(checkedRoot, version string) ([]any, error) {
+	raw, err := os.ReadFile(filepath.Join(checkedRoot, version, "places.json"))
+	if err != nil {
+		return nil, fmt.Errorf("read places.json: %w", err)
+	}
+	var places []struct {
+		ID    string `json:"id"`
+		Price *int64 `json:"ticket_price_vnd"`
+	}
+	if err := json.Unmarshal(raw, &places); err != nil {
+		return nil, fmt.Errorf("parse places.json: %w", err)
+	}
+	visits := make([]any, 0, len(places))
+	for _, place := range places {
+		if place.Price == nil {
+			continue
+		}
+		visits = append(visits, map[string]any{
+			"place_id":  place.ID,
+			"price_vnd": *place.Price,
+			"evidence": map[string]any{
+				"source_url": "https://example.test/journey-harness/default-visit/" + place.ID,
+				"checked_at": "2026-11-24",
+				"reason":     "Derived for the journey harness",
+			},
+		})
+	}
+	return visits, nil
 }
 
 func activateHcmR2(ctx context.Context, pool *pgxpool.Pool, dsn string) error {
