@@ -31,10 +31,14 @@ func TestLiveContracts(t *testing.T) {
 	salt := []byte("synthetic-salt12")
 	hash := "$argon2id$v=19$m=19456,t=2,p=1$" + encoding.EncodeToString(salt) + "$" +
 		encoding.EncodeToString(argon2.IDKey([]byte("contract-fixture"), salt, 2, 19456, 1, 32))
-	if _, err := db.ExecContext(ctx, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at)
-		VALUES (gen_random_uuid(), 'contract-member@example.test', 'Contract Member', 'member', 'active', $1, now()),
-		       (gen_random_uuid(), 'recovery-member@example.test', 'Recovery Member', 'member', 'active', $1, now()),
-		       (gen_random_uuid(), 'contract-admin@example.test', 'Contract Admin', 'admin', 'active', $1, now())`, hash); err != nil {
+	if _, err := db.ExecContext(ctx, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, interest_tags, activated_at)
+		VALUES (gen_random_uuid(), 'contract-member@example.test', 'Contract Member', 'member', 'active', $1, ARRAY['coffee', 'museums'], now()),
+		       (gen_random_uuid(), 'recovery-member@example.test', 'Recovery Member', 'member', 'active', $1, '{}', now()),
+		       (gen_random_uuid(), 'contract-admin@example.test', 'Contract Admin', 'admin', 'active', $1, '{}', now()),
+		       (gen_random_uuid(), 'contract-admin-2@example.test', 'Contract Admin Two', 'admin', 'active', $1, '{}', now()),
+		       (gen_random_uuid(), 'contract-acct-business@example.test', 'Contract Business', 'business', 'active', $1, '{}', now()),
+		       (gen_random_uuid(), 'contract-pending-biz@example.test', 'Saigon Craft Pending', 'business', 'pending_activation', NULL, '{}', NULL),
+		       (gen_random_uuid(), 'contract-suspended-member@example.test', 'Suspended Member', 'member', 'suspended', $1, '{}', now())`, hash); err != nil {
 		t.Fatalf("prepare synthetic contract fixture: %v", err)
 	}
 	codeFile := filepath.Join(t.TempDir(), "registration-code")
