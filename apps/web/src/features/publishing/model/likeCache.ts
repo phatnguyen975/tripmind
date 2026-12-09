@@ -4,7 +4,9 @@ import type { LikeState, Post, PostPage } from "../api/publishingSchemas";
 
 /** A change a response made to the displayed posts. */
 type Patch =
-  { kind: "like"; state: LikeState } | { kind: "gone"; postId: string };
+  | { kind: "like"; state: LikeState }
+  | { kind: "edit"; saved: Post }
+  | { kind: "gone"; postId: string };
 
 // A feed page that is loading writes back the pages it started with, so
 // changes made meanwhile are logged here and applied again when it lands.
@@ -51,6 +53,25 @@ function write(queryClient: QueryClient, viewerKey: string, patch: Patch) {
     );
     return;
   }
+  if (patch.kind === "edit") {
+    const { saved } = patch;
+    const apply = (post: Post): Post => {
+      if (post.postId !== saved.postId || post.revision >= saved.revision)
+        return post;
+      return {
+        ...post,
+        revision: saved.revision,
+        content: saved.content,
+        editedAt: saved.editedAt,
+      };
+    };
+    updateFeed(queryClient, viewerKey, (items) => items.map(apply));
+    queryClient.setQueryData<Post>(
+      publishingQueryKeys.post(viewerKey, saved.postId),
+      (post) => post && apply(post),
+    );
+    return;
+  }
   const { state } = patch;
   updateFeed(queryClient, viewerKey, (items) =>
     items.map((post) =>
@@ -82,6 +103,14 @@ export function applyLikeState(
   state: LikeState,
 ) {
   record(queryClient, viewerKey, { kind: "like", state });
+}
+
+export function applyMomentEdit(
+  queryClient: QueryClient,
+  viewerKey: string,
+  saved: Post,
+) {
+  record(queryClient, viewerKey, { kind: "edit", saved });
 }
 
 /** Removes a post that is no longer visible from the displayed feed. */

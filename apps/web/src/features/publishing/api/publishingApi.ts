@@ -72,6 +72,23 @@ export async function publishMoment(
   );
 }
 
+export async function editMoment(
+  client: HttpClient,
+  postId: string,
+  revision: number,
+  content: RichTextDocument,
+  signal: AbortSignal,
+): Promise<Post> {
+  return postSchema.parse(
+    await client.request<unknown>(`/moments/${encodeURIComponent(postId)}`, {
+      method: "PUT",
+      auth: true,
+      body: { revision, content },
+      signal,
+    }),
+  );
+}
+
 /** Likes are idempotent, so a like or unlike can be retried freely. */
 export async function likePost(
   client: HttpClient,

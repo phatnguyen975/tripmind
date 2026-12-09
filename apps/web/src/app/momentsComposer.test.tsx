@@ -12,6 +12,7 @@ import {
   post,
   problem,
   serveFeed,
+  servePost,
   serveSession,
 } from "../../tests/support/publishing";
 import { server } from "../../tests/support/server";
@@ -28,17 +29,87 @@ afterAll(() => {
   Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
 });
 
-function renderFeed() {
+function renderFeed(path = "/moments") {
   localStorage.clear();
   localStorage.setItem("tripmind-locale", "en");
   render(
-    <MemoryRouter initialEntries={["/moments"]}>
+    <MemoryRouter initialEntries={[path]}>
       <AppProviders>
         <AppRoutes />
       </AppProviders>
     </MemoryRouter>,
   );
 }
+
+it.each([false, true])(
+  "edits the saved moment in place on detail route %s",
+  async (detail) => {
+    const user = userEvent.setup();
+    const original = post({
+      viewer: { canEdit: true, canWithdraw: true, likedByMe: false },
+      content: paragraph("Original"),
+    });
+    const edited = {
+      ...original,
+      revision: 2,
+      editedAt: "2026-12-09T04:00:00Z",
+      content: paragraph("Updated"),
+    };
+    const requests: unknown[] = [];
+    serveSession("member");
+    serveFeed([minhPost(), original]);
+    servePost(original);
+    server.use(
+      http.put(`${api}/moments/${original.postId}`, async ({ request }) => {
+        requests.push(await request.json());
+        return HttpResponse.json(edited);
+      }),
+    );
+    renderFeed(detail ? `/moments/${original.postId}` : "/moments");
+    const trigger = await screen.findByRole("button", {
+      name: "Moment actions",
+    });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const editor = await screen.findByRole("textbox", { name: "Moment text" });
+    expect(editor).toHaveTextContent("Original");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Updated")).toBeVisible();
+    expect(requests).toEqual([
+      { revision: original.revision, content: original.content },
+    ]);
+    expect(trigger).toHaveFocus();
+    expect(screen.getByText(/Edited/)).toBeVisible();
+  },
+);
+
+it("cancels editing without sending a write and returns focus to the menu", async () => {
+  const user = userEvent.setup();
+  serveSession("member");
+  serveFeed([
+    post({ viewer: { canEdit: true, canWithdraw: false, likedByMe: false } }),
+  ]);
+  let writes = 0;
+  server.use(
+    http.put(`${api}/moments/:id`, () => {
+      writes += 1;
+      return HttpResponse.error();
+    }),
+  );
+  renderFeed();
+  const trigger = await screen.findByRole("button", { name: "Moment actions" });
+  await user.click(trigger);
+  await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+  expect(
+    await screen.findByRole("textbox", { name: "Moment text" }),
+  ).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(
+    screen.queryByRole("textbox", { name: "Moment text" }),
+  ).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+  expect(writes).toBe(0);
+});
 
 it("publishes through the member composer and restores focus to its trigger", async () => {
   const user = userEvent.setup();

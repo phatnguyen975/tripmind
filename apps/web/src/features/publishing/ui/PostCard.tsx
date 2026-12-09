@@ -1,5 +1,6 @@
-import { Heart, MessageCircle } from "lucide-react";
-import { useId, useState, type Ref } from "react";
+import { Ellipsis, Heart, MessageCircle } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
+import { useId, useRef, useState, type Ref } from "react";
 import { Link } from "react-router";
 import { formatDateTime, useLocale } from "@/shared/i18n";
 import { Button, Tooltip } from "@/shared/ui";
@@ -10,6 +11,7 @@ import { countText, formatCount } from "../model/counts";
 import type { PostActions } from "../model/postActions";
 import { useLike } from "../model/useLike";
 import { RichText } from "./RichText";
+import { MomentEdit } from "./MomentEdit";
 
 const actionClass =
   "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border px-3 font-semibold no-underline";
@@ -74,6 +76,17 @@ export function PostCard({
   const headingId = useId();
   const name = post.author.displayName;
   const Heading = headingLevel === 1 ? "h1" : "h2";
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const openingEditor = useRef(false);
+  const [edit, setEdit] = useState<{ post: Post; viewer: string } | null>(null);
+  const canEdit =
+    actions.signedIn && post.kind === "moment" && post.viewer?.canEdit;
+  const activeEdit =
+    canEdit && edit?.viewer === actions.viewerKey ? edit.post : null;
+  const closeEdit = () => {
+    setEdit(null);
+    menuTrigger.current?.focus();
+  };
   const {
     button: likeButton,
     retryButton,
@@ -116,9 +129,52 @@ export function PostCard({
             )}
           </p>
         </div>
+        {canEdit && (
+          <DropdownMenu.Root modal={false}>
+            <DropdownMenu.Trigger asChild>
+              <button
+                ref={menuTrigger}
+                type="button"
+                aria-label={
+                  locale === "vi" ? "Thao tác khoảnh khắc" : "Moment actions"
+                }
+                className={`${actionClass} ${restingClass} ms-auto`}
+              >
+                <Ellipsis size={20} aria-hidden="true" />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                sideOffset={4}
+                className="z-20 rounded-md border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--text)] shadow-md"
+                onCloseAutoFocus={(event) => {
+                  if (openingEditor.current) {
+                    event.preventDefault();
+                    openingEditor.current = false;
+                  }
+                }}
+              >
+                <DropdownMenu.Item
+                  className="min-h-11 cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-[var(--soft)]"
+                  onSelect={() => {
+                    openingEditor.current = true;
+                    setEdit({ post, viewer: actions.viewerKey });
+                  }}
+                >
+                  {locale === "vi" ? "Sửa" : "Edit"}
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        )}
       </div>
 
-      <RichText content={post.content} cardHeadingLevel={headingLevel} />
+      {activeEdit ? (
+        <MomentEdit post={activeEdit} actions={actions} close={closeEdit} />
+      ) : (
+        <RichText content={post.content} cardHeadingLevel={headingLevel} />
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Tooltip label={copy.like}>
