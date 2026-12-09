@@ -32,5 +32,7 @@ export { SkipLink } from "./SkipLink";
 export { Spinner } from "./Spinner";
 export { StatusChip, type StatusTone } from "./StatusChip";
 export { ThemeProvider } from "./ThemeProvider";
+export { Tooltip } from "./Tooltip";
 export { THEME_STORAGE_KEY, useTheme, type ThemePreference } from "./useTheme";
 export { useMediaQuery } from "./useMediaQuery";
+export { usePageHeading } from "./usePageHeading";

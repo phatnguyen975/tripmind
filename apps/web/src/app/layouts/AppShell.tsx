@@ -10,6 +10,7 @@ import {
 import { groupMessages } from "@/features/groups";
 import { getPlaceMessages } from "@/features/places";
 import { plansMessages } from "@/features/plans";
+import { publishingMessages } from "@/features/publishing";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
 import { Select, SkipLink, useTheme, type ThemePreference } from "@/shared/ui";
 
@@ -116,6 +117,14 @@ export function AppShell({ onSignOut }: AppShellProps) {
                 }
               >
                 {t("common.discover")}
+              </NavLink>
+              <NavLink
+                to="/moments"
+                className={({ isActive }) =>
+                  `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                }
+              >
+                {publishingMessages[locale].nav}
               </NavLink>
               {status === "authenticated" &&
                 account?.role === "member" &&

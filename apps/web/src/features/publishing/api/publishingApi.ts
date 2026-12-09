@@ -1,0 +1,80 @@
+import type { HttpClient } from "@/shared/api";
+import {
+  likeStateSchema,
+  postPageSchema,
+  postSchema,
+  type LikeState,
+  type Post,
+  type PostPage,
+} from "./publishingSchemas";
+
+/** Posts per feed page, as the approved feed shows them. */
+export const FEED_PAGE_SIZE = 10;
+
+/**
+ * Reads carry the viewer's `viewer` state, so each identity has its own
+ * cache entries and a signed-out read is never shown to a member.
+ */
+export const publishingQueryKeys = {
+  all: ["publishing"] as const,
+  feed: (viewerKey: string) => ["publishing", viewerKey, "feed"] as const,
+  post: (viewerKey: string, postId: string) =>
+    ["publishing", viewerKey, "post", postId] as const,
+};
+
+/** The cache identity of a reader: the account, or signed out. */
+export function viewerKey(accountId: string | null | undefined): string {
+  return accountId ? `account:${accountId}` : "signed-out";
+}
+
+const postPath = (postId: string) => `/posts/${encodeURIComponent(postId)}`;
+
+// Reads are public. The token is sent when a session exists, so an active
+// account receives its `viewer` state; the server never rejects a read for
+// its token.
+
+export async function listPosts(
+  client: HttpClient,
+  { cursor = null, signal }: { cursor?: string | null; signal?: AbortSignal },
+): Promise<PostPage> {
+  const params = new URLSearchParams({ limit: String(FEED_PAGE_SIZE) });
+  if (cursor !== null) params.set("cursor", cursor);
+  return postPageSchema.parse(
+    await client.request<unknown>(`/posts?${params}`, { auth: true, signal }),
+  );
+}
+
+export async function getPost(
+  client: HttpClient,
+  postId: string,
+  signal?: AbortSignal,
+): Promise<Post> {
+  return postSchema.parse(
+    await client.request<unknown>(postPath(postId), { auth: true, signal }),
+  );
+}
+
+/** Likes are idempotent, so a like or unlike can be retried freely. */
+export async function likePost(
+  client: HttpClient,
+  postId: string,
+): Promise<LikeState> {
+  return likeStateSchema.parse(
+    await client.request<unknown>(`${postPath(postId)}/my-like`, {
+      method: "PUT",
+      auth: true,
+    }),
+  );
+}
+
+export async function unlikePost(
+  client: HttpClient,
+  postId: string,
+): Promise<LikeState> {
+  return likeStateSchema.parse(
+    await client.request<unknown>(`${postPath(postId)}/my-like`, {
+      method: "DELETE",
+      auth: true,
+    }),
+  );
+}
