@@ -54,20 +54,40 @@ func (s *publisherStub) Publish(_ context.Context, actor publishing.Actor, reque
 	return s.outcome, s.err
 }
 
+// editorStub records each call and returns what the test sets.
+type editorStub struct {
+	post publishing.Post
+	err  error
+
+	calls []editCall
+}
+
+type editCall struct {
+	actor   publishing.Actor
+	request publishing.EditRequest
+}
+
+func (s *editorStub) Edit(_ context.Context, actor publishing.Actor, request publishing.EditRequest) (publishing.Post, error) {
+	s.calls = append(s.calls, editCall{actor, request})
+	return s.post, s.err
+}
+
 // rig is a router over the publishing routes, with a real token verifier.
 type rig struct {
 	router *gin.Engine
 	tokens accounts.AccessTokens
 	stub   *publisherStub
+	editor *editorStub
 }
 
 func newRig(authority accounts.Authority) *rig {
 	gin.SetMode(gin.TestMode)
-	r := &rig{tokens: accounts.NewAccessTokens(bytes.Repeat([]byte{0x47}, 32)), stub: &publisherStub{}}
+	r := &rig{tokens: accounts.NewAccessTokens(bytes.Repeat([]byte{0x47}, 32)), stub: &publisherStub{}, editor: &editorStub{}}
 	r.router = httpapi.NewRouter("")
 	RegisterRoutes(r.router, Services{
 		Authorization: accounts.Authorization{Tokens: r.tokens, Store: authorityStub{authority}},
 		Publish:       r.stub,
+		Edit:          r.editor,
 	})
 	return r
 }

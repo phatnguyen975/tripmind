@@ -120,6 +120,7 @@ func newServer(t *testing.T) *server {
 	publishingapi.RegisterRoutes(router, publishingapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: pool}},
 		Publish:       publishing.MomentPublisher{Store: postgres.Publishing{Pool: pool}, Now: clock.Now},
+		Edit:          publishing.MomentEditor{Store: postgres.Publishing{Pool: pool}, Now: clock.Now},
 		Read:          publishing.PostReader{Store: postgres.Publishing{Pool: pool}},
 		Feed:          publishing.FeedReader{Store: postgres.Publishing{Pool: pool}},
 	})

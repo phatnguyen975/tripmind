@@ -23,6 +23,11 @@ type MomentPublisher interface {
 	Publish(ctx context.Context, actor publishing.Actor, request publishing.PublishRequest) (publishing.PublishOutcome, error)
 }
 
+// MomentEditor adds a revision to the requester's moment.
+type MomentEditor interface {
+	Edit(ctx context.Context, actor publishing.Actor, request publishing.EditRequest) (publishing.Post, error)
+}
+
 // PostReader reads one visible post. viewer is nil for a signed-out reader.
 type PostReader interface {
 	Read(ctx context.Context, postID string, viewer *publishing.Actor) (publishing.Post, error)
@@ -39,6 +44,7 @@ type FeedLister interface {
 type Services struct {
 	Authorization accounts.Authorization
 	Publish       MomentPublisher
+	Edit          MomentEditor
 	Read          PostReader
 	Feed          FeedLister
 }
@@ -47,6 +53,9 @@ type Services struct {
 func RegisterRoutes(router *gin.Engine, services Services) {
 	if services.Publish != nil {
 		registerPublishMoment(router, services.Authorization, services.Publish)
+	}
+	if services.Edit != nil {
+		registerEditMoment(router, services.Authorization, services.Edit)
 	}
 	if services.Read != nil {
 		registerGetPost(router, services.Authorization, services.Read)

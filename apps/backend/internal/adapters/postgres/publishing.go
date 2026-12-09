@@ -16,6 +16,7 @@ import (
 var (
 	_ publishing.MomentStore = Publishing{}
 	_ publishing.PostStore   = Publishing{}
+	_ publishing.EditStore   = Publishing{}
 )
 
 // maxPublishAttempts bounds how often a publish runs again after the moment it
@@ -220,4 +221,59 @@ func (p Publishing) ListVisiblePosts(ctx context.Context, viewerID string, after
 		posts[i] = postFromRow(publishingsql.GetVisiblePostRow(row), params.ViewerID)
 	}
 	return posts, nil
+}
+
+// EditMoment adds the next revision of the editor's visible moment in one
+// transaction. It takes the editor's account row FOR SHARE and confirms the
+// editor is still an active member, so a suspension cannot interleave with the
+// write. The update names the revision being replaced, so of two concurrent
+// edits naming one revision only the first to lock the row matches; the other
+// matches nothing once it sees the new revision and reports applied false.
+func (p Publishing) EditMoment(ctx context.Context, edit publishing.NewRevision) (publishing.Post, bool, error) {
+	editor, err := parseUUID(edit.EditorID)
+	if err != nil {
+		return publishing.Post{}, false, publishing.ErrAccessDenied
+	}
+	var id pgtype.UUID
+	if err := id.Scan(edit.PostID); err != nil {
+		// An identifier that is not a UUID cannot name a moment.
+		return publishing.Post{}, false, nil
+	}
+	var post publishing.Post
+	var applied bool
+	err = pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockMemberAuthor(ctx, editor); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		next, err := queries.AdvanceMomentRevision(ctx, publishingsql.AdvanceMomentRevisionParams{
+			PostID: id, EditorID: editor, Revision: edit.Revision,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := queries.InsertNextRevision(ctx, publishingsql.InsertNextRevisionParams{
+			PostID: id, RevisionNo: next, Content: edit.Content, At: pgtype.Timestamptz{Time: edit.At, Valid: true},
+		}); err != nil {
+			return err
+		}
+		row, err := queries.GetVisiblePost(ctx, publishingsql.GetVisiblePostParams{PostID: id, ViewerID: editor})
+		if err != nil {
+			return fmt.Errorf("read edited post: %w", err)
+		}
+		post, applied = postFromRow(row, editor), true
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, publishing.ErrAccessDenied) {
+			return publishing.Post{}, false, err
+		}
+		return publishing.Post{}, false, fmt.Errorf("edit moment: %w", err)
+	}
+	return post, applied, nil
 }

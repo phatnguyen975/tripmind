@@ -61,3 +61,20 @@ WHERE p.state = 'published'
        OR (p.visible_since = sqlc.narg('after_at')::timestamptz AND p.id > sqlc.narg('after_id')::uuid))
 ORDER BY p.visible_since DESC, p.id ASC
 LIMIT @page_size;
+
+-- name: AdvanceMomentRevision :one
+-- Moves the editor's visible moment to its next revision, in the same statement
+-- that checks the revision the edit names, so of two concurrent edits naming
+-- one revision exactly one matches. It never touches the publication time,
+-- the feed position or the creation key and digest. No row means the moment is
+-- not visible, is not the editor's, or has moved on.
+UPDATE posts SET current_revision_no = current_revision_no + 1
+WHERE id = @post_id AND author_id = @editor_id AND kind = 'moment' AND state = 'published'
+  AND current_revision_no = @revision
+RETURNING current_revision_no;
+
+-- name: InsertNextRevision :exec
+-- Adds the revision AdvanceMomentRevision moved the moment to. The two commit
+-- together, as the deferred current-revision key requires.
+INSERT INTO post_revisions (post_id, revision_no, content, submitted_at)
+VALUES (@post_id, @revision_no, @content, @at);

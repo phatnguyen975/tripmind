@@ -48,7 +48,7 @@ func registerPublishMoment(router *gin.Engine, auth accounts.Authorization, publ
 				return
 			}
 		}
-		if writeMomentError(c, err) {
+		if writeMomentError(c, err, "publish moment failed") {
 			return
 		}
 		c.Header("Cache-Control", "no-store")
@@ -84,9 +84,11 @@ func writeInvalidKey(c *gin.Context) {
 }
 
 // writeMomentError maps an operation error to its documented response and
-// reports whether it wrote one.
-func writeMomentError(c *gin.Context, err error) bool {
+// reports whether it wrote one. failure names the operation in the log record
+// of an unexpected error.
+func writeMomentError(c *gin.Context, err error, failure string) bool {
 	var invalid *publishing.InvalidContentError
+	var stale *publishing.StaleRevisionError
 	switch {
 	case err == nil:
 		return false
@@ -101,13 +103,22 @@ func writeMomentError(c *gin.Context, err error) bool {
 			"Use a new key for different content.")
 	case errors.Is(err, publishing.ErrPostNotFound):
 		writePostNotFound(c)
+	case errors.Is(err, publishing.ErrNotAuthor):
+		httpapi.WriteProblemKind(c, http.StatusForbidden, "not-author", "Only the author can do this",
+			"You can only change content you wrote.")
+	case errors.As(err, &stale):
+		httpapi.WriteProblem(c, http.StatusConflict, gin.H{
+			"type": "urn:tripmind:problem:post-revision-stale", "title": "This moment changed elsewhere",
+			"detail":      "Your moment was changed in another tab. Review the latest version and try again.",
+			"currentPost": postResponse(stale.Current),
+		})
 	case errors.Is(err, publishing.ErrAccessDenied):
 		httpapi.WriteProblemKind(c, http.StatusForbidden, "access-denied", "Account is not eligible for this operation",
 			"Your account cannot perform this action.")
 	case errors.Is(err, publishing.ErrInvalidIdempotencyKey):
 		writeInvalidKey(c)
 	default:
-		slog.Error("publish moment failed", "error", err)
+		slog.Error(failure, "error", err)
 		httpapi.WriteInternalError(c)
 	}
 	return true

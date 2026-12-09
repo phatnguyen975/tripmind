@@ -11,6 +11,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const advanceMomentRevision = `-- name: AdvanceMomentRevision :one
+UPDATE posts SET current_revision_no = current_revision_no + 1
+WHERE id = $1 AND author_id = $2 AND kind = 'moment' AND state = 'published'
+  AND current_revision_no = $3
+RETURNING current_revision_no
+`
+
+type AdvanceMomentRevisionParams struct {
+	PostID   pgtype.UUID
+	EditorID pgtype.UUID
+	Revision int64
+}
+
+// Moves the editor's visible moment to its next revision, in the same statement
+// that checks the revision the edit names, so of two concurrent edits naming
+// one revision exactly one matches. It never touches the publication time,
+// the feed position or the creation key and digest. No row means the moment is
+// not visible, is not the editor's, or has moved on.
+func (q *Queries) AdvanceMomentRevision(ctx context.Context, arg AdvanceMomentRevisionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, advanceMomentRevision, arg.PostID, arg.EditorID, arg.Revision)
+	var current_revision_no int64
+	err := row.Scan(&current_revision_no)
+	return current_revision_no, err
+}
+
 const findMomentByCreateKey = `-- name: FindMomentByCreateKey :one
 SELECT id, create_digest FROM posts
 WHERE author_id = $1 AND kind = 'moment' AND create_key = $2
@@ -135,6 +160,30 @@ func (q *Queries) InsertMoment(ctx context.Context, arg InsertMomentParams) (pgt
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const insertNextRevision = `-- name: InsertNextRevision :exec
+INSERT INTO post_revisions (post_id, revision_no, content, submitted_at)
+VALUES ($1, $2, $3, $4)
+`
+
+type InsertNextRevisionParams struct {
+	PostID     pgtype.UUID
+	RevisionNo int64
+	Content    []byte
+	At         pgtype.Timestamptz
+}
+
+// Adds the revision AdvanceMomentRevision moved the moment to. The two commit
+// together, as the deferred current-revision key requires.
+func (q *Queries) InsertNextRevision(ctx context.Context, arg InsertNextRevisionParams) error {
+	_, err := q.db.Exec(ctx, insertNextRevision,
+		arg.PostID,
+		arg.RevisionNo,
+		arg.Content,
+		arg.At,
+	)
+	return err
 }
 
 const listVisiblePosts = `-- name: ListVisiblePosts :many
