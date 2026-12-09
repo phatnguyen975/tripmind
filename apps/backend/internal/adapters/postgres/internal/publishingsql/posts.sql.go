@@ -113,6 +113,33 @@ func (q *Queries) FindMomentByCreateKey(ctx context.Context, arg FindMomentByCre
 	return i, err
 }
 
+const getCommentForDelete = `-- name: GetCommentForDelete :one
+SELECT c.author_id, c.deleted_at, a.status AS author_status
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id
+WHERE c.id = $1 AND c.post_id = $2
+`
+
+type GetCommentForDeleteParams struct {
+	CommentID pgtype.UUID
+	PostID    pgtype.UUID
+}
+
+type GetCommentForDeleteRow struct {
+	AuthorID     pgtype.UUID
+	DeletedAt    pgtype.Timestamptz
+	AuthorStatus string
+}
+
+// Reads a comment's author, deletion state, and writer status for deletion
+// checks on a visible post.
+func (q *Queries) GetCommentForDelete(ctx context.Context, arg GetCommentForDeleteParams) (GetCommentForDeleteRow, error) {
+	row := q.db.QueryRow(ctx, getCommentForDelete, arg.CommentID, arg.PostID)
+	var i GetCommentForDeleteRow
+	err := row.Scan(&i.AuthorID, &i.DeletedAt, &i.AuthorStatus)
+	return i, err
+}
+
 const getVisibleCommentByID = `-- name: GetVisibleCommentByID :one
 SELECT c.id, c.post_id, c.author_id, c.body, c.created_at,
        a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
@@ -714,6 +741,34 @@ type SetMomentWithdrawnParams struct {
 // second withdrawal changes nothing.
 func (q *Queries) SetMomentWithdrawn(ctx context.Context, arg SetMomentWithdrawnParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, setMomentWithdrawn, arg.PostID, arg.AuthorID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const tombstoneComment = `-- name: TombstoneComment :one
+UPDATE post_comments
+SET body = NULL, deleted_at = $1
+WHERE id = $2 AND post_id = $3 AND author_id = $4 AND deleted_at IS NULL
+RETURNING id
+`
+
+type TombstoneCommentParams struct {
+	DeletedAt pgtype.Timestamptz
+	CommentID pgtype.UUID
+	PostID    pgtype.UUID
+	AuthorID  pgtype.UUID
+}
+
+// Clears the comment text and sets deleted_at in one statement, conditioned
+// on the author and not yet deleted.
+func (q *Queries) TombstoneComment(ctx context.Context, arg TombstoneCommentParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, tombstoneComment,
+		arg.DeletedAt,
+		arg.CommentID,
+		arg.PostID,
+		arg.AuthorID,
+	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err

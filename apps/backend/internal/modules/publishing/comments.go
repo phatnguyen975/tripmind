@@ -5,10 +5,15 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
+
+// ErrCommentNotFound reports that no visible comment with this identifier
+// belongs to the post.
+var ErrCommentNotFound = errors.New("comment not found")
 
 // CommentViewer is the requester's own permissions on a comment.
 type CommentViewer struct {
@@ -232,4 +237,44 @@ func (l CommentLister) List(ctx context.Context, viewer *Actor, query CommentLis
 		rows = []Comment{}
 	}
 	return CommentPage{Items: rows, NextCursor: next}, nil
+}
+
+// CommentDeleteStore persists comment deletion (tombstoning).
+type CommentDeleteStore interface {
+	IsPostVisible(ctx context.Context, postID string) (bool, error)
+	DeleteComment(ctx context.Context, accountID, postID, commentID string, at time.Time) error
+}
+
+// CommentDeleter deletes the requester's own comment on a visible post.
+type CommentDeleter struct {
+	Store CommentDeleteStore
+	Now   func() time.Time
+}
+
+// Delete tombstones commentID on postID if owned by actor.
+func (d CommentDeleter) Delete(ctx context.Context, actor Actor, postID, commentID string) error {
+	if !Active(actor) {
+		return ErrAccessDenied
+	}
+	if !postIDShape.MatchString(postID) {
+		return ErrPostNotFound
+	}
+	if d.Store == nil {
+		return errStoreNotConfigured
+	}
+	if !postIDShape.MatchString(commentID) {
+		visible, err := d.Store.IsPostVisible(ctx, postID)
+		if err != nil {
+			return err
+		}
+		if !visible {
+			return ErrPostNotFound
+		}
+		return ErrCommentNotFound
+	}
+	now := time.Now
+	if d.Now != nil {
+		now = d.Now
+	}
+	return d.Store.DeleteComment(ctx, actor.AccountID, postID, commentID, now().UTC())
 }

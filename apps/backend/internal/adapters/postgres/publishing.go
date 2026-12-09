@@ -627,3 +627,67 @@ func mapListedComment(id, authorID pgtype.UUID, body *string, createdAt pgtype.T
 		Viewer:    viewer,
 	}
 }
+
+// DeleteComment tombstones the requester's own comment on a visible post.
+func (p Publishing) DeleteComment(ctx context.Context, accountID, postID, commentID string, at time.Time) error {
+	var account, post, comment pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return fmt.Errorf("delete comment account id: %w", err)
+	}
+	if err := post.Scan(postID); err != nil {
+		return publishing.ErrPostNotFound
+	}
+	if err := comment.Scan(commentID); err != nil {
+		return publishing.ErrCommentNotFound
+	}
+	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockActiveAccount(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		if _, err := queries.LockVisiblePost(ctx, post); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrPostNotFound
+		} else if err != nil {
+			return err
+		}
+		row, err := queries.GetCommentForDelete(ctx, publishingsql.GetCommentForDeleteParams{
+			CommentID: comment,
+			PostID:    post,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrCommentNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if row.AuthorID != account {
+			if row.DeletedAt.Valid || row.AuthorStatus != "active" {
+				return publishing.ErrCommentNotFound
+			}
+			return publishing.ErrNotAuthor
+		}
+		if row.DeletedAt.Valid {
+			return nil
+		}
+		_, err = queries.TombstoneComment(ctx, publishingsql.TombstoneCommentParams{
+			DeletedAt: pgtype.Timestamptz{Time: at, Valid: true},
+			CommentID: comment,
+			PostID:    post,
+			AuthorID:  account,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	})
+	if err != nil {
+		if errors.Is(err, publishing.ErrAccessDenied) || errors.Is(err, publishing.ErrPostNotFound) ||
+			errors.Is(err, publishing.ErrCommentNotFound) || errors.Is(err, publishing.ErrNotAuthor) {
+			return err
+		}
+		return fmt.Errorf("delete comment: %w", err)
+	}
+	return nil
+}

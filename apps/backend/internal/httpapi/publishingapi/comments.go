@@ -202,3 +202,33 @@ func writeInvalidListQuery(c *gin.Context) {
 	httpapi.WriteProblemKind(c, http.StatusBadRequest, "invalid-post-list-query", "Invalid list query",
 		"Check limit and cursor parameters.")
 }
+
+// registerDeleteComment registers DELETE /posts/{postId}/comments/{commentId}.
+func registerDeleteComment(router *gin.Engine, auth accounts.Authorization, del CommentDeleter) {
+	router.DELETE(postsPath+"/:postId/comments/:commentId", requireActiveAccount(auth), func(c *gin.Context) {
+		actor, ok := actorFromContext(c)
+		if !ok {
+			httpapi.WriteInternalError(c)
+			return
+		}
+		err := del.Delete(c.Request.Context(), actor, c.Param("postId"), c.Param("commentId"))
+		switch {
+		case err == nil:
+			c.Status(http.StatusNoContent)
+		case errors.Is(err, publishing.ErrAccessDenied):
+			httpapi.WriteProblemKind(c, http.StatusForbidden, "access-denied", "Account is not eligible for this operation",
+				"Your account cannot perform this action.")
+		case errors.Is(err, publishing.ErrPostNotFound):
+			writePostNotFound(c)
+		case errors.Is(err, publishing.ErrCommentNotFound):
+			httpapi.WriteProblemKind(c, http.StatusNotFound, "comment-not-found", "Comment not found",
+				"This comment is not available.")
+		case errors.Is(err, publishing.ErrNotAuthor):
+			httpapi.WriteProblemKind(c, http.StatusForbidden, "not-author", "Only the author can perform this action",
+				"You can only delete your own comments.")
+		default:
+			slog.Error("delete comment failed", "error", err)
+			httpapi.WriteInternalError(c)
+		}
+	})
+}

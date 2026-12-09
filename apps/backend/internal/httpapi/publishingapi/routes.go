@@ -60,6 +60,11 @@ type CommentLister interface {
 	List(ctx context.Context, viewer *publishing.Actor, query publishing.CommentListQuery) (publishing.CommentPage, error)
 }
 
+// CommentDeleter deletes the requester's own comment.
+type CommentDeleter interface {
+	Delete(ctx context.Context, actor publishing.Actor, postID, commentID string) error
+}
+
 // Services supplies the publishing operations exposed by this package. An
 // operation that is not supplied has no route.
 type Services struct {
@@ -72,6 +77,7 @@ type Services struct {
 	Like          PostLiker
 	AddComment    CommentAdder
 	ListComments  CommentLister
+	DeleteComment CommentDeleter
 }
 
 // RegisterRoutes composes the publishing endpoints on the shared router.
@@ -99,6 +105,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.ListComments != nil {
 		registerListComments(router, services.Authorization, services.ListComments)
+	}
+	if services.DeleteComment != nil {
+		registerDeleteComment(router, services.Authorization, services.DeleteComment)
 	}
 }
 

@@ -227,3 +227,20 @@ JOIN post_comments c ON c.id = page.id
 JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
 ORDER BY c.created_at ASC, c.id ASC
 LIMIT @page_size;
+
+
+-- name: GetCommentForDelete :one
+-- Reads a comment's author, deletion state, and writer status for deletion
+-- checks on a visible post.
+SELECT c.author_id, c.deleted_at, a.status AS author_status
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id
+WHERE c.id = @comment_id AND c.post_id = @post_id;
+
+-- name: TombstoneComment :one
+-- Clears the comment text and sets deleted_at in one statement, conditioned
+-- on the author and not yet deleted.
+UPDATE post_comments
+SET body = NULL, deleted_at = @deleted_at
+WHERE id = @comment_id AND post_id = @post_id AND author_id = @author_id AND deleted_at IS NULL
+RETURNING id;

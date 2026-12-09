@@ -329,3 +329,79 @@ func TestListCommentsIntegration(t *testing.T) {
 		}
 	})
 }
+
+func (s *server) deleteComment(postID, commentID, bearer string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodDelete, "/posts/"+postID+"/comments/"+commentID, nil)
+	if bearer != "" {
+		req.Header.Set("Authorization", bearer)
+	}
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestDeleteCommentIntegration(t *testing.T) {
+	s := newServer(t)
+	postID := s.lanMoment(richMoment)
+	r := s.postComment(postID, s.bearer(minhID), "del-c-seed-key-001", `{"text":"To delete"}`)
+	if r.Code != http.StatusCreated {
+		t.Fatalf("seed: %d", r.Code)
+	}
+	var c map[string]any
+	_ = json.Unmarshal(r.Body.Bytes(), &c)
+	cid := c["commentId"].(string)
+
+	t.Run("AC-03 & AC-04: 403 not-author, 401, 403 access-denied", func(t *testing.T) {
+		for _, acc := range []string{lanID, anID, bitesID} {
+			resp := s.deleteComment(postID, cid, s.bearer(acc))
+			if resp.Code != http.StatusForbidden {
+				t.Fatalf("non-author %s: got %d, want 403", acc, resp.Code)
+			}
+			s.documentedAt(resp, "paths/publishing/comment.yaml", "delete", "403")
+		}
+		if resp := s.deleteComment(postID, cid, ""); resp.Code != http.StatusUnauthorized {
+			t.Fatalf("401: got %d", resp.Code)
+		}
+		if resp := s.deleteComment(postID, cid, s.bearer(suspendedID)); resp.Code != http.StatusForbidden {
+			t.Fatalf("403 suspended: got %d", resp.Code)
+		}
+	})
+
+	t.Run("AC-01 & AC-02: 204 tombstone, repeat 204, absent from list", func(t *testing.T) {
+		resp := s.deleteComment(postID, cid, s.bearer(minhID))
+		if resp.Code != http.StatusNoContent {
+			t.Fatalf("delete: got %d, want 204: %s", resp.Code, resp.Body.String())
+		}
+		if got := resp.Header().Get("Cache-Control"); got != "no-store" {
+			t.Fatalf("Cache-Control = %q, want no-store", got)
+		}
+		if rep := s.deleteComment(postID, cid, s.bearer(minhID)); rep.Code != http.StatusNoContent {
+			t.Fatalf("repeat delete: got %d, want 204", rep.Code)
+		}
+		if bodyNull := s.count(`SELECT count(*) FROM post_comments WHERE id = $1 AND body IS NULL AND deleted_at IS NOT NULL`, cid); bodyNull != 1 {
+			t.Fatalf("expected tombstone, got %d", bodyNull)
+		}
+		listResp := s.listComments(postID, "", "")
+		var listBody map[string]any
+		_ = json.Unmarshal(listResp.Body.Bytes(), &listBody)
+		if len(listBody["items"].([]any)) != 0 {
+			t.Fatalf("deleted comment still listed: %v", listBody)
+		}
+	})
+
+	t.Run("AC-05: 404 post-not-found and comment-not-found", func(t *testing.T) {
+		if resp := s.deleteComment("00000000-0000-0000-0000-000000000000", cid, s.bearer(minhID)); resp.Code != http.StatusNotFound {
+			t.Fatalf("unknown post: got %d", resp.Code)
+		}
+		if resp := s.deleteComment(postID, "00000000-0000-0000-0000-000000000000", s.bearer(minhID)); resp.Code != http.StatusNotFound {
+			t.Fatalf("unknown comment: got %d", resp.Code)
+		}
+		if resp := s.deleteComment(postID, "not-a-uuid", s.bearer(minhID)); resp.Code != http.StatusNotFound {
+			t.Fatalf("malformed comment: got %d", resp.Code)
+		}
+		// Another account's deleted comment -> 404 comment-not-found.
+		if resp := s.deleteComment(postID, cid, s.bearer(lanID)); resp.Code != http.StatusNotFound {
+			t.Fatalf("other deleted comment: got %d, want 404", resp.Code)
+		}
+	})
+}
