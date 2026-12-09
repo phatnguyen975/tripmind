@@ -35,18 +35,26 @@ function client() {
 
 const parse = (body: unknown) => planningSessionSchema.parse(body);
 
-function renderWrites(session: PlanningSession) {
-  const onStored = vi.fn();
+/**
+ * Renders the coordinator for a page that shows each stored response at
+ * once, unless `show` is false.
+ */
+function renderWrites(session: PlanningSession, { show = true } = {}) {
   const onClosed = vi.fn();
   const onSessionProblem = vi.fn();
-  const hook = renderHook(() =>
-    useDraftWrites({
-      session,
-      onStored,
-      onClosed,
-      onSessionProblem,
-      isCurrent: () => true,
-    }),
+  const onStored = vi.fn((next: PlanningSession) => {
+    if (show) hook.rerender({ shown: next });
+  });
+  const hook = renderHook(
+    ({ shown }: { shown: PlanningSession }) =>
+      useDraftWrites({
+        session: shown,
+        onStored,
+        onClosed,
+        onSessionProblem,
+        isCurrent: () => true,
+      }),
+    { initialProps: { shown: session } },
   );
   return { ...hook, onStored, onClosed, onSessionProblem };
 }
@@ -308,5 +316,49 @@ describe("useDraftWrites", () => {
       expect(onSessionProblem).toHaveBeenCalledWith({ kind: "accessDenied" }),
     );
     expect(result.current.notice).toBeNull();
+  });
+
+  it("stays busy after a stored write until the page shows its response", async () => {
+    server.use(
+      http.put(`${api}/planning-sessions/:id/draft`, () =>
+        HttpResponse.json(plannerSession({ draftRevision: 2 })),
+      ),
+    );
+    const { result, rerender, onStored } = renderWrites(
+      parse(plannerSession()),
+      { show: false },
+    );
+    await act(async () => {
+      expect(await result.current.submit(putDraft)).toEqual({
+        kind: "stored",
+      });
+    });
+    // The write ended, but an edit now would start from the older session.
+    expect(result.current.busy).toBe(true);
+    expect(result.current.isBusy()).toBe(true);
+
+    rerender({ shown: onStored.mock.lastCall![0] });
+    expect(result.current.busy).toBe(false);
+    expect(result.current.isBusy()).toBe(false);
+  });
+
+  it("stops waiting when the page shows another read, even an older one", async () => {
+    server.use(
+      http.put(`${api}/planning-sessions/:id/draft`, () =>
+        HttpResponse.json(plannerSession({ draftRevision: 2 })),
+      ),
+    );
+    const { result, rerender } = renderWrites(parse(plannerSession()), {
+      show: false,
+    });
+    await act(async () => {
+      await result.current.submit(putDraft);
+    });
+    expect(result.current.busy).toBe(true);
+
+    // A read in another language answered before the write was committed.
+    rerender({ shown: parse(plannerSession()) });
+    expect(result.current.busy).toBe(false);
+    expect(result.current.isBusy()).toBe(false);
   });
 });

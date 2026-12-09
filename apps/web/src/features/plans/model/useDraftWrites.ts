@@ -93,10 +93,20 @@ export function useDraftWrites({
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const [rejections, setRejections] = useState(0);
+  // The session shown when the last write was stored. The response reaches
+  // the page a moment after the write ends, and an edit in between would
+  // start from this older session, so writes wait until the page shows any
+  // other session: the response, or a read such as one in a new language.
+  const [storedOver, setStoredOver] = useState<PlanningSession | null>(null);
+  const storedOverRef = useRef<PlanningSession | null>(null);
+  const shown = useRef(session);
 
   useEffect(() => {
     latest.current = session;
+    shown.current = session;
   }, [session]);
+
+  const waiting = storedOver === session;
 
   const execute = useCallback(
     async ({ run, write }: Attempt): Promise<WriteOutcome> => {
@@ -106,6 +116,8 @@ export function useDraftWrites({
         if (!isCurrent()) return { kind: "skipped" };
         latest.current = next;
         failed.current = null;
+        storedOverRef.current = shown.current;
+        setStoredOver(shown.current);
         onStored(next);
         setNotice(null);
         counter.current += 1;
@@ -206,14 +218,18 @@ export function useDraftWrites({
 
   // Commits read this synchronously, so a blur that follows Enter, or the
   // blur of a control being disabled, never starts a second write.
-  const isBusy = useCallback(() => running.current > 0, []);
+  const isBusy = useCallback(
+    () => running.current > 0 || storedOverRef.current === shown.current,
+    [],
+  );
 
   return {
     submit,
     retry,
     resume,
     isBusy,
-    busy: pending > 0,
+    /** A write runs, or its response is not shown yet. */
+    busy: pending > 0 || waiting,
     notice,
     focusRequest,
     announcement,
