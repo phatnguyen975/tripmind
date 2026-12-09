@@ -15,6 +15,16 @@ export const PLACES = {
     name: "Bưu điện Trung tâm Sài Gòn",
     search: "Bưu điện Trung tâm",
   },
+  /** Outdoor in the main forecast cell, open 08:00–11:00 and 14:00–16:00. */
+  cathedral: {
+    id: "p015",
+    name: "Nhà thờ Đức Bà Sài Gòn",
+    search: "Nhà thờ Đức Bà",
+  },
+  /** Outdoor in its own forecast cell, open all day, 45 minutes, free. */
+  starlightBridge: { id: "p024", name: "Cầu Ánh Sao", search: "Cầu Ánh Sao" },
+  /** Outdoor in another forecast cell, open 08:00–18:00, 90 minutes, free. */
+  buuLong: { id: "p035", name: "Chùa Bửu Long", search: "Bửu Long" },
   /** Indoor, open 07:00–18:00 every day, 120 minutes. */
   palace: { id: "p013", name: "Dinh Độc Lập", search: "Dinh Độc Lập" },
 } as const;
