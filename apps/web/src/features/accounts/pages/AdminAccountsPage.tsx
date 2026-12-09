@@ -14,6 +14,10 @@ import {
   type StatusTone,
 } from "@/shared/ui";
 import { listManagedAccounts } from "../api/adminAccountsApi";
+import {
+  AccountStatusActionDialog,
+  type AccountActionMode,
+} from "../components/AccountStatusActionDialog";
 import { adminAccountsMessages } from "../locales/adminAccountsMessages";
 import {
   describeAdminAccountProblem,
@@ -94,10 +98,14 @@ export function AdminAccountsPage({
   const [hasLoaded, setHasLoaded] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [announcement, setAnnouncement] = useState<{
-    id: number;
+  const [banner, setBanner] = useState<{
+    tone: "success" | "error" | "info";
     message: string;
   } | null>(null);
+  const [actionTarget, setActionTarget] =
+    useState<ManagedAccountSummary | null>(null);
+  const [actionMode, setActionMode] = useState<AccountActionMode | null>(null);
+  const actionTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const isAdmin =
     sessionStatus === "authenticated" && account?.role === "admin";
@@ -278,7 +286,7 @@ export function AdminAccountsPage({
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <LiveAnnouncer announcement={announcement} />
+      <LiveAnnouncer announcement={null} />
 
       <header>
         <h1
@@ -366,6 +374,10 @@ export function AdminAccountsPage({
           </div>
         </div>
       </section>
+
+      {banner ? (
+        <FeedbackBanner tone={banner.tone} message={banner.message} />
+      ) : null}
 
       {loadError ? <FeedbackBanner tone="error" message={loadError} /> : null}
 
@@ -455,11 +467,10 @@ export function AdminAccountsPage({
                         <Button
                           type="button"
                           variant="primary"
-                          onClick={() => {
-                            setAnnouncement({
-                              id: Date.now(),
-                              message: item.displayName,
-                            });
+                          onClick={(event) => {
+                            actionTriggerRef.current = event.currentTarget;
+                            setActionTarget(item);
+                            setActionMode("reactivate");
                           }}
                         >
                           {copy.reactivateButton}
@@ -468,11 +479,10 @@ export function AdminAccountsPage({
                         <Button
                           type="button"
                           variant="primary"
-                          onClick={() => {
-                            setAnnouncement({
-                              id: Date.now(),
-                              message: item.displayName,
-                            });
+                          onClick={(event) => {
+                            actionTriggerRef.current = event.currentTarget;
+                            setActionTarget(item);
+                            setActionMode("suspend");
                           }}
                         >
                           {copy.suspendButton}
@@ -519,11 +529,27 @@ export function AdminAccountsPage({
                     {copy.inspectButton}
                   </Link>
                   {item.status === "suspended" ? (
-                    <Button type="button" variant="primary">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={(event) => {
+                        actionTriggerRef.current = event.currentTarget;
+                        setActionTarget(item);
+                        setActionMode("reactivate");
+                      }}
+                    >
                       {copy.reactivateButton}
                     </Button>
                   ) : (
-                    <Button type="button" variant="primary">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={(event) => {
+                        actionTriggerRef.current = event.currentTarget;
+                        setActionTarget(item);
+                        setActionMode("suspend");
+                      }}
+                    >
                       {copy.suspendButton}
                     </Button>
                   )}
@@ -548,6 +574,80 @@ export function AdminAccountsPage({
           </Button>
         </div>
       ) : null}
+      <AccountStatusActionDialog
+        httpClient={httpClient}
+        target={actionTarget}
+        mode={actionMode}
+        triggerRef={actionTriggerRef}
+        onClose={() => {
+          setActionTarget(null);
+          setActionMode(null);
+        }}
+        onSuccess={(detail, mode) => {
+          setItems((prev) =>
+            prev.map((row) =>
+              row.accountId === detail.accountId
+                ? {
+                    accountId: detail.accountId,
+                    displayName: detail.displayName,
+                    email: detail.email,
+                    avatarUrl: detail.avatarUrl,
+                    role: detail.role,
+                    status: detail.status,
+                    createdAt: detail.createdAt,
+                    activatedAt: detail.activatedAt,
+                  }
+                : row,
+            ),
+          );
+          const latest = detail.statusHistory[0];
+          const baseMsg =
+            mode === "suspend"
+              ? copy.feedback.suspendSuccess(detail.displayName)
+              : copy.feedback.reactivateSuccess(detail.displayName);
+          const deliveryFailed = latest?.deliveryState === "failed";
+          const suffix = deliveryFailed
+            ? copy.feedback.deliveryFailedSuffix(
+                latest.deliveryErrorCode ?? "delivery_failed",
+              )
+            : "";
+          setBanner({
+            tone: deliveryFailed ? "error" : "success",
+            message: `${baseMsg}${suffix}`,
+          });
+          setActionTarget(null);
+          setActionMode(null);
+        }}
+        onConflict={(refreshed, kind) => {
+          if (refreshed) {
+            setItems((prev) =>
+              prev.map((row) =>
+                row.accountId === refreshed.accountId
+                  ? {
+                      accountId: refreshed.accountId,
+                      displayName: refreshed.displayName,
+                      email: refreshed.email,
+                      avatarUrl: refreshed.avatarUrl,
+                      role: refreshed.role,
+                      status: refreshed.status,
+                      createdAt: refreshed.createdAt,
+                      activatedAt: refreshed.activatedAt,
+                    }
+                  : row,
+              ),
+            );
+          }
+          setBanner({
+            tone: "error",
+            message:
+              kind === "already_suspended"
+                ? copy.feedback.conflictAlreadySuspended
+                : copy.feedback.conflictNotSuspended,
+          });
+          setActionTarget(null);
+          setActionMode(null);
+        }}
+      />
     </div>
   );
 }
