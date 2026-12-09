@@ -15,3 +15,15 @@
 380df5f5cd92e882c14f2583900ffb65320668ef:apps/backend/tests/integration/planning/schedule_save_test.go:generic-api-key:28
 dbb6091a2aec9656ed8a9dd9b394426017a0f0b9:apps/backend/tests/integration/planning/schedule_replay_test.go:generic-api-key:424
 a62853b871944e7a04d8ad1f84711283b58b45cb:apps/backend/tests/integration/planning/schedule_concurrency_test.go:generic-api-key:416
+
+# Verified false positives: fabricated idempotency keys, UUIDs and invalid-key
+# samples in FEAT-012 Moments tests. No system issued these values; they are
+# fixed strings that the tests send to a disposable database or in-memory
+# fakes. Format: commit:file:rule:line.
+2d465fdc2df2041f1c052241ad95919bf9da218d:apps/backend/tests/integration/publishing/read_post_test.go:generic-api-key:378
+b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/internal/httpapi/publishingapi/wire_test.go:generic-api-key:22
+b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/internal/modules/publishing/moment_publish_test.go:generic-api-key:14
+b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/internal/modules/publishing/moment_publish_test.go:generic-api-key:110
+b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/tests/integration/publishing/publish_moment_test.go:generic-api-key:17
+b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/tests/integration/publishing/publish_moment_test.go:generic-api-key:18
+b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/tests/integration/publishing/publish_moment_test.go:generic-api-key:19
