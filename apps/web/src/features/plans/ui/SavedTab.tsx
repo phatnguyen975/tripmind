@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { formatDateTime, useLocale } from "@/shared/i18n";
 import {
@@ -54,6 +54,7 @@ export function SavedTab(props: PlanAccessProps) {
   const groupId = params.get("group");
   const accountId = account?.id ?? "";
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+  const [focusCardIndex, setFocusCardIndex] = useState<number | null>(null);
 
   const schedules = useInfiniteQuery({
     queryKey: schedulesQueryKeys.list(accountId, locale, groupId),
@@ -94,14 +95,20 @@ export function SavedTab(props: PlanAccessProps) {
       message: copy.savedLoadedMore.replace("{count}", String(added)),
     }));
     // The button leaves with the last page, so focus goes to the first new
-    // card instead of the document start.
-    if (!result.hasNextPage) {
-      window.requestAnimationFrame(() => {
-        const cards = list.current?.querySelectorAll("li");
-        cards?.[before]?.querySelector<HTMLElement>("a")?.focus();
-      });
-    }
+    // card instead of the document start. The effect below waits for the new
+    // cards to render, so it cannot run against the previous page.
+    if (!result.hasNextPage) setFocusCardIndex(before);
   };
+
+  const itemCount = items.length;
+  useEffect(() => {
+    if (focusCardIndex === null) return;
+    const card = list.current?.querySelectorAll("li")[focusCardIndex];
+    const target = card?.querySelector<HTMLElement>("a");
+    if (!target) return;
+    target.focus();
+    setFocusCardIndex(null);
+  }, [focusCardIndex, itemCount]);
 
   const filterLink = (to: string, label: string, current: boolean) => (
     <Link

@@ -155,7 +155,9 @@ describe("renaming a group", () => {
     expect(
       await screen.findByRole("heading", { name: "Đà Lạt" }),
     ).toBeVisible();
-    expect(screen.getByText("Đã đổi tên nhóm.")).toBeVisible();
+    expect(
+      screen.getByText("Đã đổi tên nhóm.", { selector: "p" }),
+    ).toBeVisible();
   });
   it.each([
     [
@@ -334,10 +336,14 @@ describe("renaming a group", () => {
     ).toBeVisible();
     expect(payload()).toEqual({ name: "Đà Lạt" });
     expect(screen.getByRole("button", { name: "Đổi tên" })).toHaveFocus();
-    expect(screen.getByText("Đã đổi tên nhóm.")).toBeVisible();
+    expect(
+      screen.getByText("Đã đổi tên nhóm.", { selector: "p" }),
+    ).toBeVisible();
     expect(document.title).toBe("Đà Lạt · TripMind");
     await user.click(screen.getByRole("button", { name: "Đổi tên" }));
-    expect(screen.queryByText("Đã đổi tên nhóm.")).toBeNull();
+    expect(
+      screen.queryByText("Đã đổi tên nhóm.", { selector: "p" }),
+    ).toBeNull();
     expect(screen.getByRole("textbox", { name: "Tên nhóm" })).toHaveValue(
       "Đà Lạt",
     );

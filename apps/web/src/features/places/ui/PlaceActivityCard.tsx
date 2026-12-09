@@ -224,7 +224,7 @@ export function PlaceActivityCard({
             <Button
               variant="secondary"
               aria-pressed={false}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 whitespace-nowrap"
+              className="inline-flex min-h-[44px] min-w-[44px] max-w-full items-center gap-2 text-start"
               onClick={(e) => openSignInPrompt(e.currentTarget)}
             >
               <span aria-hidden="true">☆</span>
@@ -325,7 +325,7 @@ export function PlaceActivityCard({
               variant={isSaved ? "primary" : "secondary"}
               aria-pressed={isSaved}
               disabled={isBusy}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center gap-2 whitespace-nowrap"
+              className="inline-flex min-h-[44px] min-w-[44px] max-w-full items-center gap-2 text-start"
               onClick={() => void runSaveToggle(isSaved ? "remove" : "save")}
             >
               <Bookmark

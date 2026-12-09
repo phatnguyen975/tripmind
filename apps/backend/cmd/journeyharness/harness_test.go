@@ -35,6 +35,24 @@ func TestSMTPCaptureExtractsLatestCodeAndRecoveryLink(t *testing.T) {
 	if got.RecoveryLink != "https://app.example.test/reset-password?token=abc_123-XYZ" {
 		t.Fatalf("captured recovery link = %q", got.RecoveryLink)
 	}
+	if got.MessageCount != 2 {
+		t.Fatalf("message count = %d, want 2", got.MessageCount)
+	}
+	if got.LastBody == "" {
+		t.Fatal("expected non-empty LastBody")
+	}
+
+	if err := smtp.SendMail(capture.Address(), nil, "noreply@example.test", []string{"suspended@example.test"},
+		[]byte("Subject: Account suspended\r\n\r\nReason: Repeated spam reports\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	suspended := capture.Latest("suspended@example.test")
+	if suspended.MessageCount != 1 {
+		t.Fatalf("suspended message count = %d, want 1", suspended.MessageCount)
+	}
+	if suspended.LastBody == "" {
+		t.Fatal("expected suspended LastBody to be recorded")
+	}
 }
 
 func TestGoogleStubSignsTokensAcceptedByIDTokenVerifier(t *testing.T) {
