@@ -291,3 +291,21 @@ export async function violateRefuseCorrectAndSave(
   );
   return scheduleId;
 }
+
+/**
+ * Opens Save from the planner's review panel, confirms it in the dialog and
+ * returns the ID of the saved schedule from the schedule page's address.
+ */
+export async function saveScheduleFromPlanner(page: Page): Promise<string> {
+  const save = reviewPanel(page).getByRole("button", {
+    name: "Lưu lịch trình",
+  });
+  await expect(save).toBeEnabled();
+  await save.click();
+  const dialog = page.getByRole("dialog", {
+    name: "Xem lại và lưu lịch trình",
+  });
+  await dialog.getByRole("button", { name: "Lưu lịch trình" }).click();
+  await expect(page).toHaveURL(/\/schedules\/[0-9a-f-]{36}$/);
+  return page.url().split("/").pop() ?? "";
+}
