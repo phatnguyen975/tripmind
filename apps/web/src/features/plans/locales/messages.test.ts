@@ -70,6 +70,8 @@ const reviewKeys = [
   "saveDialogSaving",
   "saveDialogUnavailable",
   "saveDialogError",
+  "saveDialogKeyReused",
+  "saveDialogCancel",
   "saveChangedTitle",
   "saveChangedBody",
   "saveChangedConfirm",

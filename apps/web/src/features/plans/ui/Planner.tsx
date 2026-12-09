@@ -3,8 +3,18 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { formatVnd, useLocale, type SupportedLocale } from "@/shared/i18n";
-import { Button, FeedbackBanner, LiveAnnouncer, Panel } from "@/shared/ui";
-import type { PlanningSession } from "../api/planningSchemas";
+import {
+  Button,
+  FeedbackBanner,
+  LiveAnnouncer,
+  Panel,
+  type Announcement,
+} from "@/shared/ui";
+import type {
+  PlanningEvaluation,
+  PlanningSession,
+} from "../api/planningSchemas";
+import type { Schedule } from "../api/scheduleSchemas";
 import {
   changePlanningInputs,
   getPlannedPlace,
@@ -39,10 +49,12 @@ import {
 } from "../model/planningProblem";
 import type { TripChanges } from "../model/tripForm";
 import { useDraftWrites, type WriteOutcome } from "../model/useDraftWrites";
+import { useScheduleSave } from "../model/useScheduleSave";
 import { DayCard } from "./DayCard";
 import { ParticipantsCard } from "./ParticipantsCard";
 import { PlacePicker, type PickNotice } from "./PlacePicker";
 import { ReviewPanel, type RecheckResult } from "./ReviewPanel";
+import { SaveScheduleDialog } from "./SaveScheduleDialog";
 import type { StopActions, TimeCommit } from "./StopCard";
 import type { OptionChange, OptionsTrip } from "./StopOptions";
 import { TripDetailsDialog } from "./TripDetailsDialog";
@@ -95,6 +107,12 @@ interface Props {
   onReload: () => Promise<boolean>;
   /** Reads the session again; the session shown, or null when it failed. */
   onRecheck: () => Promise<PlanningSession | null>;
+  /** Makes the `Idempotency-Key` of one review dialog. */
+  createKey: () => string;
+  /** A Save was accepted; the page opens the schedule. */
+  onSaved: (schedule: Schedule, groupName: string | null) => void;
+  /** The evaluation of a rejected Save replaces the shown one. */
+  onEvaluation: (evaluation: PlanningEvaluation) => void;
   beforeSend: () => void;
   isCurrent: () => boolean;
 }
@@ -107,6 +125,9 @@ export function Planner({
   onSessionProblem,
   onReload,
   onRecheck,
+  createKey,
+  onSaved,
+  onEvaluation,
   beforeSend,
   isCurrent,
 }: Props) {
@@ -451,6 +472,46 @@ export function Planner({
     };
   };
 
+  /** Where focus goes when the Save dialog closes. */
+  const closeTarget = useRef<"save" | "heading" | "none">("save");
+  const [saveAnnouncement, setSaveAnnouncement] = useState<Announcement | null>(
+    null,
+  );
+  const groupName = session.inputs.group?.name ?? null;
+  const save = useScheduleSave({
+    client,
+    locale,
+    sessionId: session.sessionId,
+    createKey,
+    isCurrent,
+    onSaved: (saved) => {
+      closeTarget.current = "none";
+      onSaved(saved, groupName);
+    },
+    onEvaluation,
+    onInvalid: (violations) => {
+      closeTarget.current = "heading";
+      setSaveAnnouncement((previous) => ({
+        id: (previous?.id ?? 0) + 1,
+        message: copy.saveInvalidAnnounced.replace(
+          "{count}",
+          String(violations.length),
+        ),
+      }));
+    },
+    onProblem: (problem) => {
+      closeTarget.current = "none";
+      writes.reportProblem(problem);
+    },
+  });
+
+  const openSave = () => {
+    if (writes.isBusy() || stale || review.saveBlocker !== null) return;
+    if (!session.evaluation) return;
+    closeTarget.current = "save";
+    save.open(session.evaluation);
+  };
+
   const loadLatest = async () => {
     if (await onReload()) writes.resume();
   };
@@ -627,6 +688,7 @@ export function Planner({
               blocked={writes.busy ? "writing" : stale ? "stale" : null}
               onGoToStop={goToStop}
               onRecheck={recheck}
+              onSave={openSave}
             />
           )}
         </div>
@@ -644,10 +706,24 @@ export function Planner({
           onClose={() => setPicker(null)}
         />
       )}
+      <SaveScheduleDialog
+        dialog={save.dialog}
+        status={save.status}
+        draft={session.draft}
+        groupName={groupName}
+        onConfirm={() => void save.confirm()}
+        onCancel={save.close}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (closeTarget.current === "save") focusKey("review-save");
+          if (closeTarget.current === "heading") focusKey("review-heading");
+        }}
+      />
       <LiveAnnouncer
         announcement={writes.announcement}
         testId="planner-announcer"
       />
+      <LiveAnnouncer announcement={saveAnnouncement} testId="save-announcer" />
     </div>
   );
 }

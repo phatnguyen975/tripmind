@@ -3,10 +3,16 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { useNavigate } from "react-router";
 import { useLocale } from "@/shared/i18n";
-import type { PlanningSession } from "../api/planningSchemas";
+import type {
+  PlanningEvaluation,
+  PlanningSession,
+} from "../api/planningSchemas";
 import { getPlanningSession, plansQueryKeys } from "../api/plansApi";
+import type { Schedule } from "../api/scheduleSchemas";
+import { schedulesQueryKeys } from "../api/schedulesApi";
 import { plansMessages } from "../locales/messages";
 import {
   planAccess,
@@ -14,18 +20,32 @@ import {
   useSessionProblemHandler,
   type PlanAccessProps,
 } from "../model/planAccess";
+import type { PlanningProblem } from "../model/planningProblem";
+import { saveNoticeFor } from "../model/saveNotice";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { Planner } from "../ui/Planner";
 import { usePageHeading } from "../ui/usePageHeading";
 
-export type PlannerPageProps = PlanAccessProps & { sessionId: string };
+export type PlannerPageProps = PlanAccessProps & {
+  sessionId: string;
+  /** Makes the `Idempotency-Key` of a Save; a test supplies its own. */
+  createIdempotencyKey?: () => string;
+};
+
+const newSaveKey = () => crypto.randomUUID();
 
 // Session identifiers are UUIDs; any other address names no session.
 const sessionIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function PlannerPage(props: PlannerPageProps) {
-  const { client, account, sessionId, isCurrent } = props;
+  const {
+    client,
+    account,
+    sessionId,
+    isCurrent,
+    createIdempotencyKey = newSaveKey,
+  } = props;
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const heading = usePageHeading(copy.plannerTitle);
@@ -49,9 +69,18 @@ export function PlannerPage(props: PlannerPageProps) {
     placeholderData: keepPreviousData,
   });
   const outcome = usePlanRequestOutcome(session.error, props);
-  const onSessionProblem = useSessionProblemHandler(props);
+  const handleSessionProblem = useSessionProblemHandler(props);
+  // A write reports a session that no longer exists; the read does not.
+  const [gone, setGone] = useState(false);
+  const onSessionProblem = useCallback(
+    (problem: PlanningProblem) => {
+      if (problem.kind === "sessionNotFound") setGone(true);
+      else handleSessionProblem(problem);
+    },
+    [handleSessionProblem],
+  );
   const load =
-    !known || outcome === "sessionNotFound"
+    !known || gone || outcome === "sessionNotFound"
       ? "notFound"
       : outcome === "accessDenied"
         ? "denied"
@@ -103,6 +132,31 @@ export function PlannerPage(props: PlannerPageProps) {
     return result.data;
   }, [session, isCurrent]);
 
+  const navigate = useNavigate();
+  const onSaved = useCallback(
+    (saved: Schedule, groupName: string | null) => {
+      void queryClient.invalidateQueries({
+        queryKey: plansQueryKeys.sessions(accountId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: schedulesQueryKeys.all(accountId),
+      });
+      navigate(`/schedules/${encodeURIComponent(saved.scheduleId)}`, {
+        state: saveNoticeFor(groupName),
+      });
+    },
+    [queryClient, accountId, navigate],
+  );
+  // Only the evaluation changes: the revisions and the draft stay as shown.
+  const onEvaluation = useCallback(
+    (evaluation: PlanningEvaluation) =>
+      queryClient.setQueryData<PlanningSession>(
+        queryKey,
+        (current) => current && { ...current, evaluation },
+      ),
+    [queryClient, queryKey],
+  );
+
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
       <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">
@@ -128,6 +182,9 @@ export function PlannerPage(props: PlannerPageProps) {
             onSessionProblem={onSessionProblem}
             onReload={onReload}
             onRecheck={onRecheck}
+            createKey={createIdempotencyKey}
+            onSaved={onSaved}
+            onEvaluation={onEvaluation}
             beforeSend={beforeSend}
             isCurrent={isCurrent}
           />

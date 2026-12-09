@@ -245,6 +245,9 @@ const vi = {
   saveDialogUnavailable:
     "Dữ liệu địa điểm tạm thời không khả dụng nên chưa lưu được lịch trình. Bản nháp vẫn giữ nguyên.",
   saveDialogError: "Chưa lưu được lịch trình. Hãy thử lại.",
+  saveDialogKeyReused:
+    "Lần lưu này đã được dùng cho một kế hoạch khác. Hãy lưu lại để thử với lần lưu mới.",
+  saveDialogCancel: "Huỷ",
   saveChangedTitle: "Chi phí dự kiến đã thay đổi",
   saveChangedBody:
     "Giá đã thay đổi kể từ khi bạn xem. Hãy kiểm tra số tiền mới rồi lưu lại.",
@@ -518,6 +521,9 @@ const en: PlansMessages = {
   saveDialogUnavailable:
     "Place data is temporarily unavailable, so the schedule couldn't be saved. The draft is unchanged.",
   saveDialogError: "The schedule couldn't be saved. Try again.",
+  saveDialogKeyReused:
+    "This Save was already used for a different plan. Save again to try with a new one.",
+  saveDialogCancel: "Cancel",
   saveChangedTitle: "The estimated spending changed",
   saveChangedBody:
     "Prices changed since you reviewed this plan. Check the new amounts, then save again.",

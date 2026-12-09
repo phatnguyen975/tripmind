@@ -108,6 +108,50 @@ export function useDraftWrites({
 
   const waiting = storedOver === session;
 
+  /**
+   * The problems every kind of write handles alike: a stale revision, a
+   * closed session, a denial and an expiry. Null for any other problem.
+   */
+  const applySharedProblem = useCallback(
+    (problem: PlanningProblem): WriteOutcome | null => {
+      switch (problem.kind) {
+        case "revisionStale":
+          halted.current = true;
+          setNotice({ kind: "stale" });
+          return { kind: "stale" };
+        case "sessionClosed":
+          halted.current = true;
+          setNotice(null);
+          onClosed(problem.state, problem.scheduleId);
+          return { kind: "closed" };
+        case "accessDenied":
+        case "unauthenticated":
+          halted.current = true;
+          onSessionProblem(problem);
+          return { kind: "sessionProblem" };
+        default:
+          return null;
+      }
+    },
+    [onClosed, onSessionProblem],
+  );
+
+  /**
+   * Applies the session outcome of a request that is not a draft write, such
+   * as Save. A missing session also ends the page. True when handled.
+   */
+  const reportProblem = useCallback(
+    (problem: PlanningProblem): boolean => {
+      if (problem.kind === "sessionNotFound") {
+        halted.current = true;
+        onSessionProblem(problem);
+        return true;
+      }
+      return applySharedProblem(problem) !== null;
+    },
+    [applySharedProblem, onSessionProblem],
+  );
+
   const execute = useCallback(
     async ({ run, write }: Attempt): Promise<WriteOutcome> => {
       try {
@@ -134,16 +178,9 @@ export function useDraftWrites({
       } catch (error) {
         if (!isCurrent()) return { kind: "skipped" };
         const problem = describePlanningProblem(error);
+        const shared = applySharedProblem(problem);
+        if (shared) return shared;
         switch (problem.kind) {
-          case "revisionStale":
-            halted.current = true;
-            setNotice({ kind: "stale" });
-            return { kind: "stale" };
-          case "sessionClosed":
-            halted.current = true;
-            setNotice(null);
-            onClosed(problem.state, problem.scheduleId);
-            return { kind: "closed" };
           case "invalidInput":
             if (!write.inline) {
               setNotice({ kind: "rejected" });
@@ -155,11 +192,6 @@ export function useDraftWrites({
               });
             }
             return { kind: "rejected", errors: problem.errors };
-          case "accessDenied":
-          case "unauthenticated":
-            halted.current = true;
-            onSessionProblem(problem);
-            return { kind: "sessionProblem" };
           default: {
             const unavailable = problem.kind === "unavailable";
             if (!write.inline) {
@@ -171,7 +203,7 @@ export function useDraftWrites({
         }
       }
     },
-    [isCurrent, onStored, onClosed, onSessionProblem, beforeSend],
+    [isCurrent, onStored, applySharedProblem, beforeSend],
   );
 
   const enqueue = useCallback(
@@ -227,6 +259,7 @@ export function useDraftWrites({
     submit,
     retry,
     resume,
+    reportProblem,
     isBusy,
     /** A write runs, or its response is not shown yet. */
     busy: pending > 0 || waiting,

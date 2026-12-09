@@ -1,16 +1,16 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { formatVnd, useLocale } from "@/shared/i18n";
+import { useLocale } from "@/shared/i18n";
 import {
   Button,
   FeedbackBanner,
   LiveAnnouncer,
   Panel,
-  StatusChip,
   type Announcement,
 } from "@/shared/ui";
 import { plansMessages } from "../locales/messages";
 import type { EvaluationReview } from "../model/evaluationReview";
 import { NoteItem } from "./NoteList";
+import { ReviewFigures } from "./ReviewFigures";
 
 /** What a read of the session came to. */
 export type RecheckResult =
@@ -104,7 +104,6 @@ export function ReviewPanel({
           : review.saveBlocker === "problems"
             ? copy.reviewHintProblems
             : null;
-  const { total } = review;
 
   return (
     <section ref={root} aria-labelledby={headingId}>
@@ -121,50 +120,7 @@ export function ReviewPanel({
           <p className="font-medium">{copy.reviewUnavailable}</p>
         ) : (
           <>
-            <div className="space-y-2">
-              <h3 className="font-bold">{copy.reviewPerPerson}</h3>
-              <ul className="space-y-2">
-                {review.people.map((person) => (
-                  <li
-                    key={person.participantId}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1"
-                  >
-                    <span className="font-semibold">{person.name}</span>
-                    <span>{formatVnd(person.amountVnd, locale)}</span>
-                    {person.incomplete && (
-                      <StatusChip
-                        tone="pending"
-                        label={copy.reviewIncomplete}
-                      />
-                    )}
-                    {person.overCap && (
-                      <StatusChip tone="error" label={copy.reviewOverCap} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {total && (
-              <div className="space-y-2">
-                <h3 className="font-bold">{copy.reviewTotal}</h3>
-                <p className="font-semibold">
-                  {copy.reviewOfBudget
-                    .replace("{total}", formatVnd(total.amountVnd, locale))
-                    .replace("{budget}", formatVnd(total.budgetVnd, locale))}
-                </p>
-                <progress
-                  aria-label={copy.reviewMeterLabel}
-                  value={total.meterValue}
-                  max={Math.max(total.budgetVnd, 1)}
-                  className="h-3 w-full accent-[var(--route)]"
-                />
-                {total.overBudget && (
-                  <p className="font-medium text-[var(--error)]">
-                    {copy.reviewOverBudget}
-                  </p>
-                )}
-              </div>
-            )}
+            <ReviewFigures review={review} />
             <div className="space-y-2">
               {review.problemCount > 0 ? (
                 <>
@@ -249,6 +205,7 @@ export function ReviewPanel({
           </Button>
           <Button
             variant="primary"
+            data-focus-key="review-save"
             disabled={hint !== null}
             aria-describedby={hint ? hintId : undefined}
             onClick={onSave}
