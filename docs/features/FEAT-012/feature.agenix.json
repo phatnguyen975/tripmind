@@ -18,7 +18,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -26,6 +26,12 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify moment publication, likes, comments and access rules."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-012/spec.md",
+      "revision": "c5a2bf4b754cfd9009fd748be306b06770879b2a"
     }
   ]
 }
