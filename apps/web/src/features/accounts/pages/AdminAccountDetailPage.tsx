@@ -100,10 +100,8 @@ export function AdminAccountDetailPage({
 
   if (sessionStatus === "restoring") {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        <p className="text-sm text-[var(--color-text-muted)]">
-          {detailCopy.loading}
-        </p>
+      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+        <p className="text-sm text-[var(--muted)]">{detailCopy.loading}</p>
       </div>
     );
   }
@@ -191,11 +189,11 @@ export function AdminAccountDetailPage({
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <div>
         <Link
           to={backToListHref}
-          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-sm font-semibold text-[var(--muted)] no-underline hover:text-[var(--text)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--action)]"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{detailCopy.backToList}</span>
@@ -244,11 +242,7 @@ export function AdminAccountDetailPage({
               <button
                 ref={actionTriggerRef}
                 type="button"
-                className={
-                  detail.status === "suspended"
-                    ? "inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
-                    : "inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
-                }
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[var(--radius-control)] bg-[var(--action)] px-4 py-2 text-sm font-semibold text-[var(--on-action)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--action)]"
                 onClick={() => {
                   setBanner(null);
                   setActionMode(
@@ -379,7 +373,7 @@ export function AdminAccountDetailPage({
                   <div className="mt-5">
                     <Link
                       to="/admin/business-invitations"
-                      className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                      className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-[var(--radius-control)] bg-[var(--action)] px-4 py-2 text-sm font-semibold text-[var(--on-action)] no-underline transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--action)]"
                     >
                       {detailCopy.openBusinessInvitations}
                     </Link>
