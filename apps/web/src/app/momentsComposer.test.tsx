@@ -23,9 +23,13 @@ beforeAll(async () => {
     getClientRects: { configurable: true, value: () => [] },
     getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
   });
-  // Chromium verifies the lazy-load boundary. This suite verifies authoring
-  // behavior with the real editor after its module has been loaded.
-  await import("@/features/publishing/editor/MomentEditor");
+  // Chromium verifies the lazy-load boundary. Prime the editor libraries
+  // here so assertions measure authoring interactions rather than cold imports.
+  await Promise.all([
+    import("@tiptap/react"),
+    import("@tiptap/starter-kit"),
+    import("@tiptap/extension-link"),
+  ]);
 });
 afterAll(() => {
   Reflect.deleteProperty(Range.prototype, "getClientRects");
