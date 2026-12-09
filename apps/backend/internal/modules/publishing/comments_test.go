@@ -125,3 +125,69 @@ func TestCommentAdderAdd(t *testing.T) {
 		}
 	})
 }
+
+func TestCommentAdderReplayAndConflict(t *testing.T) {
+	t.Parallel()
+	const (
+		validPostID = "5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24"
+		validKey    = "comment-key-123456"
+	)
+	digest := sha256.Sum256([]byte(validPostID + "\x00" + "Hello"))
+
+	t.Run("replay returns 200 (Created=false) even with outer whitespace", func(t *testing.T) {
+		t.Parallel()
+		adder := publishing.CommentAdder{
+			Store: stubCommentStore{
+				findByKeyFn: func(_ context.Context, _, _ string) (publishing.BoundComment, bool, error) {
+					return publishing.BoundComment{
+						Digest:  digest,
+						Comment: &publishing.Comment{ID: "c-1", Text: "Hello"},
+					}, true, nil
+				},
+			},
+		}
+		out, err := adder.Add(context.Background(), publishing.Actor{AccountID: "acc-1", Role: "member", Status: "active"}, publishing.AddCommentRequest{
+			PostID: validPostID, CreateKey: validKey, Text: "  Hello  ", TextPresent: true,
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if out.Created || out.Comment.ID != "c-1" {
+			t.Fatalf("unexpected outcome: %+v", out)
+		}
+	})
+
+	t.Run("reused key with invalid text returns ErrIdempotencyKeyReused", func(t *testing.T) {
+		t.Parallel()
+		adder := publishing.CommentAdder{
+			Store: stubCommentStore{
+				findByKeyFn: func(_ context.Context, _, _ string) (publishing.BoundComment, bool, error) {
+					return publishing.BoundComment{Digest: digest}, true, nil
+				},
+			},
+		}
+		_, err := adder.Add(context.Background(), publishing.Actor{AccountID: "acc-1", Role: "member", Status: "active"}, publishing.AddCommentRequest{
+			PostID: validPostID, CreateKey: validKey, Text: "", TextPresent: true,
+		})
+		if !errors.Is(err, publishing.ErrIdempotencyKeyReused) {
+			t.Fatalf("got %v, want ErrIdempotencyKeyReused", err)
+		}
+	})
+
+	t.Run("replay of deleted or hidden comment returns ErrPostNotFound", func(t *testing.T) {
+		t.Parallel()
+		adder := publishing.CommentAdder{
+			Store: stubCommentStore{
+				findByKeyFn: func(_ context.Context, _, _ string) (publishing.BoundComment, bool, error) {
+					return publishing.BoundComment{Digest: digest, Comment: nil}, true, nil
+				},
+			},
+		}
+		_, err := adder.Add(context.Background(), publishing.Actor{AccountID: "acc-1", Role: "member", Status: "active"}, publishing.AddCommentRequest{
+			PostID: validPostID, CreateKey: validKey, Text: "Hello", TextPresent: true,
+		})
+		if !errors.Is(err, publishing.ErrPostNotFound) {
+			t.Fatalf("got %v, want ErrPostNotFound", err)
+		}
+	})
+}
