@@ -1,15 +1,24 @@
-import { MessageCircle } from "lucide-react";
+import { Heart, MessageCircle } from "lucide-react";
 import { useId, useState, type Ref } from "react";
 import { Link } from "react-router";
 import { formatDateTime, useLocale } from "@/shared/i18n";
+import { Button, Tooltip } from "@/shared/ui";
 import type { Post } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
 import { cardActionAttribute } from "../model/cardAction";
 import { countText, formatCount } from "../model/counts";
+import type { PostActions } from "../model/postActions";
+import { useLike } from "../model/useLike";
 import { RichText } from "./RichText";
 
 const actionClass =
-  "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 font-semibold text-[var(--text)] no-underline hover:bg-[var(--soft)]";
+  "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border px-3 font-semibold no-underline";
+const restingClass =
+  "border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]";
+// A liked post keeps a light surface with the action color, so its count
+// keeps its contrast in both themes.
+const likedClass =
+  "border-[var(--action)] bg-[var(--soft)] text-[var(--action)]";
 
 function Avatar({ name, url }: { name: string; url: string | null }) {
   // A missing or broken picture falls back to the default avatar.
@@ -41,18 +50,27 @@ interface Props {
   /** 2 on the feed, 1 on the post page, where the author name is the page heading. */
   headingLevel: 1 | 2;
   headingRef?: Ref<HTMLHeadingElement>;
+  actions: PostActions;
 }
 
 /**
  * One post: its author, publication time, edited marker, content and
  * action row. The card is an article named by its author heading.
  */
-export function PostCard({ post, headingLevel, headingRef }: Props) {
+export function PostCard({ post, headingLevel, headingRef, actions }: Props) {
   const { locale } = useLocale();
   const copy = publishingMessages[locale];
   const headingId = useId();
   const name = post.author.displayName;
   const Heading = headingLevel === 1 ? "h1" : "h2";
+  const {
+    button: likeButton,
+    retryButton,
+    pressed,
+    busy,
+    notice,
+    toggle,
+  } = useLike(post, actions);
 
   return (
     <article
@@ -92,18 +110,60 @@ export function PostCard({ post, headingLevel, headingRef }: Props) {
       <RichText content={post.content} cardHeadingLevel={headingLevel} />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Link
-          to={`/moments/${encodeURIComponent(post.postId)}`}
-          aria-label={countText(copy.commentLabel, post.commentCount, locale, {
-            name,
-          })}
-          {...{ [cardActionAttribute]: "" }}
-          className={actionClass}
-        >
-          <MessageCircle size={20} aria-hidden="true" />
-          <span>{formatCount(post.commentCount, locale)}</span>
-        </Link>
+        <Tooltip label={copy.like}>
+          <button
+            ref={likeButton}
+            type="button"
+            aria-pressed={pressed}
+            aria-label={countText(copy.likeLabel, post.likeCount, locale, {
+              name,
+            })}
+            // Inert while a change is sent, without losing focus.
+            aria-disabled={busy || undefined}
+            onClick={toggle}
+            {...{ [cardActionAttribute]: "" }}
+            className={`${actionClass} ${pressed ? likedClass : restingClass}`}
+          >
+            <Heart
+              size={20}
+              aria-hidden="true"
+              fill={pressed ? "currentColor" : "none"}
+            />
+            <span>{formatCount(post.likeCount, locale)}</span>
+          </button>
+        </Tooltip>
+        <Tooltip label={copy.comment}>
+          <Link
+            to={`/moments/${encodeURIComponent(post.postId)}`}
+            aria-label={countText(
+              copy.commentLabel,
+              post.commentCount,
+              locale,
+              { name },
+            )}
+            className={`${actionClass} ${restingClass}`}
+          >
+            <MessageCircle size={20} aria-hidden="true" />
+            <span>{formatCount(post.commentCount, locale)}</span>
+          </Link>
+        </Tooltip>
       </div>
+
+      {notice && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 font-medium text-[var(--error)]"
+        >
+          <p>
+            {notice.kind === "failed" ? copy.actionFailed : copy.ineligible}
+          </p>
+          {notice.kind === "failed" && (
+            <Button ref={retryButton} onClick={notice.retry}>
+              {copy.tryAgain}
+            </Button>
+          )}
+        </div>
+      )}
     </article>
   );
 }

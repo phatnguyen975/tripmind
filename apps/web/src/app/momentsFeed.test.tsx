@@ -50,6 +50,11 @@ const commentLink = (name: string, count: number) =>
   screen.getByRole("link", {
     name: `Bình luận về khoảnh khắc của ${name}, ${count} bình luận`,
   });
+/** The like button of a generated post: Author n has n - 1 likes. */
+const generatedLike = (n: number) =>
+  screen.getByRole("button", {
+    name: `Thích khoảnh khắc của Author ${n}, ${n - 1} lượt thích`,
+  });
 
 describe("Moments header link", () => {
   it.each<Role | null>([null, "member", "business", "admin"])(
@@ -140,7 +145,7 @@ describe("Moments feed", () => {
     expect(picture).toHaveAttribute("alt", "");
   });
 
-  it("pages through 25 posts with Show more, focusing the first new post", async () => {
+  it("pages through 25 posts with Show more, focusing the first new like control", async () => {
     serveSession(null);
     const requests = serveFeed(generatedPosts(25));
     const user = userEvent.setup();
@@ -150,11 +155,11 @@ describe("Moments feed", () => {
 
     await user.click(screen.getByRole("button", { name: "Xem thêm" }));
     await waitFor(() => expect(cards(list)).toHaveLength(20));
-    await waitFor(() => expect(commentLink("Author 11", 0)).toHaveFocus());
+    await waitFor(() => expect(generatedLike(11)).toHaveFocus());
 
     await user.click(screen.getByRole("button", { name: "Xem thêm" }));
     await waitFor(() => expect(cards(list)).toHaveLength(25));
-    await waitFor(() => expect(commentLink("Author 21", 0)).toHaveFocus());
+    await waitFor(() => expect(generatedLike(21)).toHaveFocus());
     expect(
       new Set(
         cards(list).map(
@@ -185,7 +190,7 @@ describe("Moments feed", () => {
     expect(screen.getAllByRole("heading", { name: "Author 10" })).toHaveLength(
       1,
     );
-    await waitFor(() => expect(commentLink("Author 11", 0)).toHaveFocus());
+    await waitFor(() => expect(generatedLike(11)).toHaveFocus());
   });
 
   it("starts again from the first page when the cursor is refused", async () => {
@@ -235,7 +240,7 @@ describe("Moments feed", () => {
     await user.click(retry);
     await waitFor(() => expect(cards(list)).toHaveLength(15));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await waitFor(() => expect(commentLink("Author 11", 0)).toHaveFocus());
+    await waitFor(() => expect(generatedLike(11)).toHaveFocus());
   });
 
   it("shows the empty state without an error", async () => {

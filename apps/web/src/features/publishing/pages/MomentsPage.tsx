@@ -2,7 +2,13 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import type { HttpClient, SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
-import { Button, Panel, Spinner, usePageHeading } from "@/shared/ui";
+import {
+  Button,
+  LiveAnnouncer,
+  Panel,
+  Spinner,
+  usePageHeading,
+} from "@/shared/ui";
 import {
   listPosts,
   publishingQueryKeys,
@@ -11,8 +17,11 @@ import {
 import type { Post } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
 import { cardActionAttribute } from "../model/cardAction";
+import { changesMark, reapplyChangesSince } from "../model/likeCache";
 import { describePublishingProblem } from "../model/publishingProblem";
+import { usePostActions } from "../model/usePostActions";
 import { PostCard } from "../ui/PostCard";
+import { SignInDialog } from "../ui/SignInDialog";
 
 export interface MomentsPageProps {
   client: HttpClient;
@@ -27,6 +36,13 @@ export function MomentsPage({ client, status, account }: MomentsPageProps) {
   const heading = usePageHeading(copy.feedTitle);
   const queryClient = useQueryClient();
   const queryKey = publishingQueryKeys.feed(viewerKey(account?.id));
+  const { actions, signInDialog, announcement } = usePostActions({
+    client,
+    status,
+    account,
+    // The post left the feed with the control that had focus.
+    onGone: () => heading.current?.focus(),
+  });
 
   // A read waits for the session to settle, so a member's first read
   // already carries their like state.
@@ -76,7 +92,10 @@ export function MomentsPage({ client, status, account }: MomentsPageProps) {
   const showMore = async () => {
     if (feed.isFetchingNextPage) return;
     focusFrom.current = posts.length;
+    const mark = changesMark(queryClient, actions.viewerKey);
     const result = await feed.fetchNextPage();
+    // Likes and removals made while the page loaded are written again.
+    reapplyChangesSince(queryClient, actions.viewerKey, mark);
     if (
       result.isFetchNextPageError &&
       describePublishingProblem(result.error).kind === "invalidListQuery"
@@ -125,7 +144,7 @@ export function MomentsPage({ client, status, account }: MomentsPageProps) {
         <ol ref={list} aria-label={copy.feedLabel} className="space-y-4">
           {posts.map((post) => (
             <li key={post.postId}>
-              <PostCard post={post} headingLevel={2} />
+              <PostCard post={post} headingLevel={2} actions={actions} />
             </li>
           ))}
         </ol>
@@ -173,6 +192,8 @@ export function MomentsPage({ client, status, account }: MomentsPageProps) {
       </div>
       {/* FEAT-012-T04 adds the composer here. */}
       {body}
+      <SignInDialog {...signInDialog} />
+      <LiveAnnouncer announcement={announcement} testId="moments-announcer" />
     </div>
   );
 }

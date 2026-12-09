@@ -40,6 +40,7 @@ const vi = {
   liked: "Đã thích.",
   unliked: "Đã bỏ thích.",
   actionFailed: "Không thực hiện được. Hãy thử lại.",
+  ineligible: "Tài khoản của bạn không thể thực hiện thao tác này.",
 
   back: "Khoảnh khắc",
   commentsTitle: "Bình luận",
@@ -90,6 +91,7 @@ const en: PublishingMessages = {
   liked: "Liked.",
   unliked: "Like removed.",
   actionFailed: "That did not work. Try again.",
+  ineligible: "Your account cannot do this.",
 
   back: "Moments",
   commentsTitle: "Comments",

@@ -45,3 +45,42 @@ export async function mockFeed(page: Page, posts: FeedPost[] | "error") {
     });
   });
 }
+
+/** Signs the browser in as an active account of `role`. */
+export async function mockSignedIn(page: Page, role = "member") {
+  await page.route("**/accounts/session/renewal", (route) =>
+    route.fulfill({
+      json: {
+        outcome: "signedIn",
+        accessToken: "test",
+        expiresIn: 3600,
+        account: {
+          id: `${role}-1`,
+          role,
+          displayName: "Minh",
+          avatarUrl: null,
+        },
+      },
+    }),
+  );
+}
+
+/** Answers likes and unlikes from the counts in `posts`. */
+export async function mockLikes(page: Page, posts: FeedPost[]) {
+  const states = new Map(
+    posts.map((item) => [
+      item.postId,
+      { likeCount: item.likeCount, likedByMe: item.viewer?.likedByMe ?? false },
+    ]),
+  );
+  await page.route("**/posts/*/my-like", (route) => {
+    const postId = route.request().url().split("/").at(-2)!;
+    const like = route.request().method() === "PUT";
+    const state = states.get(postId)!;
+    if (state.likedByMe !== like) {
+      state.likeCount += like ? 1 : -1;
+      state.likedByMe = like;
+    }
+    return route.fulfill({ json: { postId, ...state } });
+  });
+}

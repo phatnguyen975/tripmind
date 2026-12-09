@@ -8,7 +8,12 @@ import {
   expectNoOverflow,
   expectNoSeriousViolations,
 } from "./support/browserChecks.ts";
-import { mockFeed, mockSignedOut } from "./support/publishingMocks.ts";
+import {
+  mockFeed,
+  mockLikes,
+  mockSignedIn,
+  mockSignedOut,
+} from "./support/publishingMocks.ts";
 
 // A moment using every supported format, with a long link that must wrap.
 const richMoment = post({
@@ -87,8 +92,8 @@ test.describe("Moments feed", () => {
     await page.getByRole("button", { name: "Xem thêm" }).click();
     await expect(list.getByRole("article")).toHaveCount(14);
     await expect(
-      page.getByRole("link", {
-        name: /^Bình luận về khoảnh khắc của Author 9,/,
+      page.getByRole("button", {
+        name: /^Thích khoảnh khắc của Author 9,/,
       }),
     ).toBeFocused();
     await expect(page.getByText("Đã hiển thị tất cả.")).toBeVisible();
@@ -135,5 +140,56 @@ test.describe("Moments feed", () => {
       }),
     ).toBeVisible();
     await expectNoSeriousViolations(page);
+  });
+});
+
+test.describe("Liking moments", () => {
+  const viewer = { likedByMe: false, canEdit: false, canWithdraw: false };
+
+  test("likes and unlikes with the keyboard, with a liked post free of serious axe violations", async ({
+    page,
+  }) => {
+    await mockSignedIn(page);
+    const posts = [post({ likeCount: 2, viewer }), minhPost({ viewer })];
+    await mockFeed(page, posts);
+    await mockLikes(page, posts);
+    await page.goto("/moments");
+    const heart = page.getByRole("button", {
+      name: "Thích khoảnh khắc của Lan, 2 lượt thích",
+    });
+    await heart.focus();
+    await expect(page.getByRole("tooltip")).toHaveText("Thích");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+    await page.keyboard.press("Enter");
+    const likedHeart = page.getByRole("button", {
+      name: "Thích khoảnh khắc của Lan, 3 lượt thích",
+    });
+    await expect(likedHeart).toHaveAttribute("aria-pressed", "true");
+    await expect(likedHeart).toBeFocused();
+    await expect(page.getByTestId("moments-announcer")).toHaveText("Đã thích.");
+    await expectNoSeriousViolations(page);
+
+    await page.keyboard.press("Enter");
+    await expect(heart).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("offers sign-in to a signed-out traveler, free of serious axe violations", async ({
+    page,
+  }) => {
+    await mockSignedOut(page);
+    await mockFeed(page, [post({ likeCount: 2 })]);
+    await page.goto("/moments");
+    const heart = page.getByRole("button", {
+      name: "Thích khoảnh khắc của Lan, 2 lượt thích",
+    });
+    await heart.click();
+    const dialog = page.getByRole("dialog", { name: "Đăng nhập để tiếp tục" });
+    await expect(dialog).toBeVisible();
+    await expectNoSeriousViolations(page);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(heart).toBeFocused();
   });
 });
