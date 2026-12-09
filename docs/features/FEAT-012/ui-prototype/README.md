@@ -58,6 +58,8 @@ Unknown posts (AC-011), concurrent likes, edits and creates (AC-028, AC-029, AC-
 - **UI-AC-008:** The first page load keeps focus at the document start so the skip link comes first. Later route changes focus the page heading and set a descriptive browser title.
 - **UI-AC-009:** Theme, language, focus, contrast, reflow and reduced-motion behavior follow the [global rules](../../../blueprint/ui-design/README.md#accessibility-and-verification).
 
+The approved prototype demonstration is recorded at commit `5182b9a01974d772f35c23b78540800078517c2d`.
+
 ## Demonstration and Replay
 
 From the repository root, run:
