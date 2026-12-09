@@ -26,6 +26,7 @@ export function NoteItem({
   const copy = plansMessages[locale];
   return (
     <li
+      data-tone={kind}
       className={`space-y-1 rounded-[var(--radius-control)] border-s-4 p-3 text-sm ${surfaces[kind]}`}
     >
       <p className="font-medium text-[var(--text)]">{note.message}</p>

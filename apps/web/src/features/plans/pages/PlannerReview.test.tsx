@@ -185,6 +185,12 @@ describe("Spending and checks: amounts", () => {
     const minhRow = within(region).getByText("Minh").closest("li")!;
     expect(linhRow).toHaveTextContent("over the applicable personal cap");
     expect(minhRow).not.toHaveTextContent("personal cap");
+    // The only amounts are the two estimates, the total and the budget.
+    const amounts =
+      (region.textContent ?? "").match(/₫\d{1,3}(?:,\d{3})*/g) ?? [];
+    expect([...new Set(amounts)].sort()).toEqual(
+      [850000, 400000, 1250000, 3000000].map((n) => formatVnd(n, "en")).sort(),
+    );
   });
 
   it("shows no cap text and no problems for the AC-026 session", async () => {
@@ -308,6 +314,13 @@ describe("Spending and checks: problems", () => {
       save.getAttribute("aria-describedby") ?? "none",
     );
     expect(hint).toHaveTextContent("Fix the problems above");
+    // Each violation sits on an error surface, on its stop and in the panel.
+    expect(
+      within(stopCard(stopRain)).getByText(messages.rain).closest("li"),
+    ).toHaveAttribute("data-tone", "violation");
+    expect(
+      within(region).getByText(messages.rain).closest("li"),
+    ).toHaveAttribute("data-tone", "violation");
   });
 
   it("moves focus to the stop card, including one in the dashed card", async () => {
@@ -393,6 +406,12 @@ describe("Spending and checks: warnings", () => {
     ] as const) {
       expect(within(stopCard(stopId)).getByText(message)).toBeInTheDocument();
       expect(within(region).getByText(message)).toBeInTheDocument();
+    }
+    // Each warning sits on a warning surface, on its stop and in the panel.
+    for (const root of [stopCard(stopForecast), region]) {
+      expect(
+        within(root).getByText("No forecast for 18:00.").closest("li"),
+      ).toHaveAttribute("data-tone", "warning");
     }
     expect(region).toHaveTextContent(formatLocalDate("2027-01-01", "en"));
     expect(
