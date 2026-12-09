@@ -52,3 +52,13 @@ sql:
         sql_package: *driver
         emit_pointers_for_null_types: true
         omit_unused_structs: true
+  - engine: *engine
+    schema: *schema
+    queries: db/queries/publishing
+    gen:
+      go:
+        package: publishingsql
+        out: internal/adapters/postgres/internal/publishingsql
+        sql_package: *driver
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true

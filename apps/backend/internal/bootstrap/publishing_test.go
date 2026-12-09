@@ -1,0 +1,37 @@
+package bootstrap
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
+)
+
+// Publishing depends on account sessions, so it is registered exactly when the
+// account settings are, and no setting of its own enables it.
+func TestRegisterPublishingExposesTheMomentRoute(t *testing.T) {
+	router := httpapi.NewRouter("")
+	registerPublishing(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	response := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, "/moments", strings.NewReader(`{}`))
+	request.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusUnauthorized || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("signed-out POST /moments = %d, Cache-Control %q; want 401 from the registered route", response.Code, response.Header().Get("Cache-Control"))
+	}
+}
+
+func TestNewHandlerWithoutDatabaseLeavesPublishingAbsent(t *testing.T) {
+	handler, closeHandler, err := NewHandler(t.Context(), settings(accountSettingsValues()), "https://tripmind.example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeHandler()
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/moments", strings.NewReader(`{}`)))
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("POST /moments without a database = %d, want 404", response.Code)
+	}
+}

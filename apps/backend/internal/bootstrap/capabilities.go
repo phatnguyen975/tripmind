@@ -55,6 +55,11 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 			registerPlanning(router, pool, accounts)
 			return nil // planning owns no background work to stop
 		})
+		// Moments and Reactions need the same session and account records.
+		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
+			registerPublishing(router, pool, accounts)
+			return nil // publishing owns no background work to stop
+		})
 	}
 
 	if placesEnabled {

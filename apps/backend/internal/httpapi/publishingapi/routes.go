@@ -1,0 +1,61 @@
+// Package publishingapi registers the Moments and Reactions HTTP routes and
+// maps requests to publishing operations. It owns the publishing wire types
+// and request validation but no business rules.
+package publishingapi
+
+import (
+	"context"
+
+	"github.com/gin-gonic/gin"
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/publishing"
+)
+
+const (
+	publishingActorKey = "publishingActor"
+	momentsPath        = "/moments"
+	postsPath          = "/posts"
+)
+
+// MomentPublisher publishes a moment for an active member.
+type MomentPublisher interface {
+	Publish(ctx context.Context, actor publishing.Actor, key string, document []byte) (publishing.PublishOutcome, error)
+}
+
+// Services supplies the publishing operations exposed by this package. An
+// operation that is not supplied has no route.
+type Services struct {
+	Authorization accounts.Authorization
+	Publish       MomentPublisher
+}
+
+// RegisterRoutes composes the publishing endpoints on the shared router.
+func RegisterRoutes(router *gin.Engine, services Services) {
+	if services.Publish != nil {
+		registerPublishMoment(router, services.Authorization, services.Publish)
+	}
+}
+
+// requireActiveMember authenticates the request and admits only active member
+// accounts, before the body, the key or any moment is read. The signed-in actor
+// is kept for the handler; nothing in the request body can change it.
+func requireActiveMember(auth accounts.Authorization) gin.HandlerFunc {
+	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
+		actor := publishing.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}
+		if !publishing.Eligible(actor) {
+			return false
+		}
+		c.Set(publishingActorKey, actor)
+		return true
+	})
+}
+
+func actorFromContext(c *gin.Context) (publishing.Actor, bool) {
+	value, ok := c.Get(publishingActorKey)
+	if !ok {
+		return publishing.Actor{}, false
+	}
+	actor, ok := value.(publishing.Actor)
+	return actor, ok
+}
