@@ -41,6 +41,8 @@ func registerAccountControlRoutes(
 	mux.HandleFunc("POST /accounts/seed-backdated-failures", c.handleSeedBackdatedFailures)
 	mux.HandleFunc("POST /accounts/backdate-latest-challenge", c.handleBackdateLatestChallenge)
 	mux.HandleFunc("GET /accounts/db-check", c.handleDBCheck)
+	mux.HandleFunc("GET /accounts/admin-state", c.handleAdminState)
+	mux.HandleFunc("POST /accounts/seed-managed-account", c.handleSeedManagedAccount)
 	mux.HandleFunc("POST /accounts/status", c.handleSetStatus)
 	mux.HandleFunc("POST /admin/run-setup", c.handleRunAdminSetup)
 }
@@ -315,4 +317,204 @@ func (c *accountControl) handleRunAdminSetup(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"provisioned": provisioned})
+}
+
+func (c *accountControl) handleSeedManagedAccount(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email                  string   `json:"email"`
+		DisplayName            string   `json:"displayName"`
+		Role                   string   `json:"role"`
+		Status                 string   `json:"status"`
+		Activated              *bool    `json:"activated"`
+		Password               string   `json:"password"`
+		GoogleSub              string   `json:"googleSub"`
+		InterestTags           []string `json:"interestTags"`
+		SavePlace              bool     `json:"savePlace"`
+		PersonalCapVnd         *int64   `json:"personalCapVnd"`
+		OpenBusinessInvitation bool     `json:"openBusinessInvitation"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	email := accounts.CanonicalEmail(req.Email)
+	if email == "" || strings.TrimSpace(req.DisplayName) == "" {
+		http.Error(w, "email and displayName required", http.StatusBadRequest)
+		return
+	}
+	role := req.Role
+	if role == "" {
+		role = accounts.RoleMember
+	}
+	status := req.Status
+	if status == "" {
+		status = accounts.StatusActive
+	}
+	activated := status == accounts.StatusActive
+	if req.Activated != nil {
+		activated = *req.Activated
+	}
+	var passwordHash *string
+	if req.Password != "" {
+		hash, err := c.passwords.Hash(r.Context(), req.Password)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		passwordHash = &hash
+	}
+	tags := req.InterestTags
+	if tags == nil {
+		tags = []string{}
+	}
+	var accountID string
+	err := c.pool.QueryRow(r.Context(), `
+		INSERT INTO accounts (id, email, display_name, role, status, password_hash, interest_tags, activated_at)
+		VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN now() ELSE NULL END)
+		RETURNING id::text
+	`, email, strings.TrimSpace(req.DisplayName), role, status, passwordHash, tags, activated).Scan(&accountID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if req.GoogleSub != "" {
+		if _, err := c.pool.Exec(r.Context(), `
+			INSERT INTO account_identities (provider_key, provider_subject, account_id, linked_at)
+			VALUES ('google', $1, $2::uuid, now())
+		`, req.GoogleSub, accountID); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	if req.SavePlace {
+		if _, err := c.pool.Exec(r.Context(), `
+			INSERT INTO saved_places (account_id, place_id)
+			SELECT $1::uuid, id FROM places LIMIT 1
+			ON CONFLICT DO NOTHING
+		`, accountID); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	if req.PersonalCapVnd != nil {
+		var groupID string
+		if err := c.pool.QueryRow(r.Context(), `
+			INSERT INTO travel_groups (id, name, currency, owner_account_id)
+			VALUES (gen_random_uuid(), 'Journey Cap Group', 'VND', $1::uuid)
+			RETURNING id::text
+		`, accountID).Scan(&groupID); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if _, err := c.pool.Exec(r.Context(), `
+			INSERT INTO group_memberships (group_id, account_id, role, personal_cap_vnd)
+			VALUES ($1::uuid, $2::uuid, 'owner', $3)
+		`, groupID, accountID, *req.PersonalCapVnd); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	if req.OpenBusinessInvitation {
+		if _, err := c.pool.Exec(r.Context(), `
+			INSERT INTO business_invitations (id, account_id, token_digest, expires_at, created_by_account_id)
+			VALUES (gen_random_uuid(), $1::uuid, encode(gen_random_bytes(32), 'hex'), now() + interval '7 days', $1::uuid)
+		`, accountID); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"accountId": accountID, "email": email})
+}
+
+func (c *accountControl) handleAdminState(w http.ResponseWriter, r *http.Request) {
+	email := accounts.CanonicalEmail(r.URL.Query().Get("email"))
+	if email == "" {
+		http.Error(w, "email required", http.StatusBadRequest)
+		return
+	}
+	var (
+		id                 string
+		role               string
+		status             string
+		activatedAt        *time.Time
+		authVersion        int32
+		interestTags       []string
+		googleLinked       bool
+		activeRefreshCount int
+		openInvCount       int
+		openChallengeCount int
+		savedPlaceCount    int
+		personalCapVnd     *int64
+	)
+	err := c.pool.QueryRow(r.Context(), `
+		SELECT a.id::text, a.role, a.status, a.activated_at, a.auth_version, a.interest_tags,
+		       EXISTS (SELECT 1 FROM account_identities g WHERE g.account_id = a.id AND g.provider_key = 'google'),
+		       (SELECT count(*) FROM refresh_grants rg WHERE rg.account_id = a.id AND rg.revoked_at IS NULL AND rg.expires_at > now()),
+		       (SELECT count(*) FROM business_invitations bi WHERE bi.account_id = a.id AND bi.revoked_at IS NULL AND bi.accepted_at IS NULL),
+		       (SELECT count(*) FROM member_activation_challenges mac WHERE mac.account_id = a.id AND mac.revoked_at IS NULL AND mac.consumed_at IS NULL),
+		       (SELECT count(*) FROM saved_places sp WHERE sp.account_id = a.id),
+		       (SELECT gm.personal_cap_vnd FROM group_memberships gm WHERE gm.account_id = a.id LIMIT 1)
+		FROM accounts a
+		WHERE a.email = $1
+	`, email).Scan(
+		&id, &role, &status, &activatedAt, &authVersion, &interestTags,
+		&googleLinked, &activeRefreshCount, &openInvCount, &openChallengeCount,
+		&savedPlaceCount, &personalCapVnd,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeJSON(w, http.StatusOK, map[string]any{"exists": false})
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if interestTags == nil {
+		interestTags = []string{}
+	}
+	rows, err := c.pool.Query(r.Context(), `
+		SELECT action, reason, actor_account_id::text, delivery_state, delivery_error_code, created_at
+		FROM account_status_actions
+		WHERE target_account_id = $1::uuid
+		ORDER BY created_at DESC, id DESC
+	`, id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	type actionRow struct {
+		Action            string    `json:"action"`
+		Reason            *string   `json:"reason,omitempty"`
+		ActorAccountID    string    `json:"actorAccountId"`
+		DeliveryState     string    `json:"deliveryState"`
+		DeliveryErrorCode *string   `json:"deliveryErrorCode,omitempty"`
+		CreatedAt         time.Time `json:"createdAt"`
+	}
+	actions := []actionRow{}
+	for rows.Next() {
+		var row actionRow
+		if err := rows.Scan(&row.Action, &row.Reason, &row.ActorAccountID, &row.DeliveryState, &row.DeliveryErrorCode, &row.CreatedAt); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		actions = append(actions, row)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"exists":                  true,
+		"id":                      id,
+		"email":                   email,
+		"role":                    role,
+		"status":                  status,
+		"activatedAt":             activatedAt,
+		"authVersion":             authVersion,
+		"interestTags":            interestTags,
+		"googleLinked":            googleLinked,
+		"activeRefreshGrantCount": activeRefreshCount,
+		"openInvitationCount":     openInvCount,
+		"openChallengeCount":      openChallengeCount,
+		"savedPlaceCount":         savedPlaceCount,
+		"personalCapVnd":          personalCapVnd,
+		"statusActions":           actions,
+	})
 }
