@@ -9,6 +9,7 @@ import {
 import { server } from "./server.ts";
 
 export * from "./plannerFixtures.ts";
+export * from "./evaluationFixtures.ts";
 
 export const api = "http://127.0.0.1:8080";
 export const noBudgetGroup = "c7e9a1b3-5d7f-4a2c-9e4b-6f8a0c2e4d57";

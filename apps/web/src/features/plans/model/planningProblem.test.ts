@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, type ProblemDetails } from "@/shared/api";
+import {
+  evaluationBody,
+  linh,
+  personEstimate,
+  stopUuid,
+  violationBody,
+} from "../../../../tests/support/plans";
 import { describePlanningProblem } from "./planningProblem";
 
 const problem = (
@@ -93,6 +100,43 @@ describe("describePlanningProblem", () => {
     });
   });
 
+  it("keeps the revised evaluation of a changed estimate", () => {
+    // The contract's estimate-changed example: Linh now at 95,000 VND.
+    const evaluation = evaluationBody({
+      participants: [personEstimate({ id: linh, estimateVnd: 95000 })],
+      totalVnd: 95000,
+      estimateDigest: "e1.7c1e3a5b9d0f2a4c6e8b0d2f4a6c8e0b",
+    });
+    expect(
+      describePlanningProblem(problem("estimate-changed", 409, { evaluation })),
+    ).toEqual({ kind: "estimateChanged", evaluation });
+  });
+
+  it("keeps every violation and the evaluation of a schedule that is invalid", () => {
+    const violations = [
+      violationBody("travelGap", "Leave at least 8 minutes to ride.", {
+        date: "2026-12-12",
+        stopId: stopUuid(1),
+      }),
+      violationBody("visitChargeUnresolved", "The charge is unknown.", {
+        stopId: stopUuid(2),
+        participantId: linh,
+      }),
+    ];
+    const evaluation = evaluationBody({ violations, saveable: false });
+    expect(
+      describePlanningProblem(
+        problem("schedule-invalid", 422, { violations, evaluation }),
+      ),
+    ).toEqual({ kind: "scheduleInvalid", violations, evaluation });
+  });
+
+  it("recognizes a Save key that an accepted Save used for another submission", () => {
+    expect(
+      describePlanningProblem(problem("idempotency-key-reused", 409)),
+    ).toEqual({ kind: "idempotencyKeyReused" });
+  });
+
   it("keeps every field pointer of an invalid input", () => {
     const errors = [
       {
@@ -140,6 +184,28 @@ describe("describePlanningProblem", () => {
       "a stale write without its current draft",
       problem("planning-revision-stale", 409, { currentInputRevision: 3 }),
     ],
+    [
+      "a changed estimate without its evaluation",
+      problem("estimate-changed", 409),
+    ],
+    [
+      "an invalid schedule without its evaluation",
+      problem("schedule-invalid", 422, {
+        violations: [violationBody("scheduleEmpty", "Add a stop.")],
+      }),
+    ],
+    [
+      "an invalid schedule without violations",
+      problem("schedule-invalid", 422, { evaluation: evaluationBody() }),
+    ],
+    [
+      "an invalid schedule with an empty violation list",
+      problem("schedule-invalid", 422, {
+        violations: [],
+        evaluation: evaluationBody(),
+      }),
+    ],
+    ["a malformed Save key", problem("invalid-idempotency-key", 400)],
     ["a network failure", new TypeError("Failed to fetch")],
     ["a schema mismatch", new Error("Invalid response")],
   ])("treats %s as a service error", (_name, error) => {

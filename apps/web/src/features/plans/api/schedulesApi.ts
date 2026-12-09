@@ -89,3 +89,39 @@ export async function listMyGroupNames(
   } while (cursor !== null);
   return groups;
 }
+
+/** The session revisions and estimate the creator reviewed. */
+export interface SaveScheduleRequest {
+  sessionId: string;
+  inputRevision: number;
+  draftRevision: number;
+  estimateDigest: string;
+}
+
+/**
+ * Saves a reviewed draft as a schedule. A `201` and the `200` replay of an
+ * accepted key both yield the saved schedule. The caller owns the key and
+ * reuses it only to retry the same submission.
+ */
+export async function saveSchedule(
+  client: HttpClient,
+  {
+    sessionId,
+    inputRevision,
+    draftRevision,
+    estimateDigest,
+  }: SaveScheduleRequest,
+  {
+    idempotencyKey,
+    locale,
+  }: { idempotencyKey: string; locale: SupportedLocale },
+): Promise<Schedule> {
+  return schedule.parse(
+    await client.request<unknown>("/schedules", {
+      method: "POST",
+      auth: true,
+      headers: { "Accept-Language": locale, "Idempotency-Key": idempotencyKey },
+      body: { sessionId, inputRevision, draftRevision, estimateDigest },
+    }),
+  );
+}

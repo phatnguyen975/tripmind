@@ -38,6 +38,46 @@ const requiredKeys = [
   "scheduleOverCapFlag",
 ] as const;
 
+// The review panel and the Save dialog of the planner (FEAT-004-T09).
+const reviewKeys = [
+  "reviewTitle",
+  "reviewRecheck",
+  "reviewPerPerson",
+  "reviewIncomplete",
+  "reviewOverCap",
+  "reviewTotal",
+  "reviewOfBudget",
+  "reviewMeterLabel",
+  "reviewOverBudget",
+  "reviewProblemsHeading",
+  "reviewNoProblems",
+  "reviewWarningsHeading",
+  "reviewWarningDate",
+  "reviewRelease",
+  "reviewGoToStop",
+  "reviewUnavailable",
+  "reviewRecheckError",
+  "reviewProblemsAnnounced",
+  "reviewSave",
+  "reviewHintProblems",
+  "reviewHintUnavailable",
+  "reviewHintWriting",
+  "reviewHintStale",
+  "saveDialogTitle",
+  "saveDialogBody",
+  "saveDialogGroup",
+  "saveDialogConfirm",
+  "saveDialogSaving",
+  "saveDialogUnavailable",
+  "saveDialogError",
+  "saveChangedTitle",
+  "saveChangedBody",
+  "saveChangedConfirm",
+  "saveInvalidAnnounced",
+  "saveNotice",
+  "saveNoticeGroup",
+] as const;
+
 describe("saved schedule messages", () => {
   it.each(["vi", "en"] as const)(
     "defines every key in %s with text",
@@ -49,4 +89,30 @@ describe("saved schedule messages", () => {
       }
     },
   );
+});
+
+describe("review and Save messages", () => {
+  it.each(["vi", "en"] as const)(
+    "defines every key in %s with text",
+    (locale) => {
+      const messages = plansMessages[locale] as Record<string, unknown>;
+      for (const key of reviewKeys) {
+        expect(typeof messages[key], `${locale}.${key}`).toBe("string");
+        expect(messages[key], `${locale}.${key}`).not.toBe("");
+      }
+    },
+  );
+
+  it("keeps the same placeholders in both languages", () => {
+    const placeholders = (text: unknown) =>
+      String(text)
+        .match(/\{\w+\}/g)
+        ?.sort()
+        .join() ?? "";
+    const vi = plansMessages.vi as Record<string, unknown>;
+    const en = plansMessages.en as Record<string, unknown>;
+    for (const key of reviewKeys) {
+      expect(placeholders(vi[key]), key).toBe(placeholders(en[key]));
+    }
+  });
 });

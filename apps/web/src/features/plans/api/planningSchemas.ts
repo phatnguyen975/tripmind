@@ -78,7 +78,7 @@ const participantChoices = z.object({
   ),
 });
 
-const violation = z.object({
+export const violationSchema = z.object({
   code: z.string().min(1),
   message: z.string().min(1),
   date: localDate.nullish(),
@@ -96,7 +96,7 @@ const warning = z.object({
   stopId: z.uuid().nullable(),
 });
 
-const evaluation = z.object({
+export const evaluationSchema = z.object({
   evaluatedAt: instant,
   release: z.object({ version: z.string().min(1) }),
   inputRevision: revision,
@@ -128,7 +128,7 @@ const evaluation = z.object({
     }),
   ),
   totalVnd: z.number().int().min(0),
-  violations: z.array(violation),
+  violations: z.array(violationSchema),
   warnings: z.array(warning),
   saveable: z.boolean(),
   estimateDigest: z.string().min(1),
@@ -146,7 +146,7 @@ export const planningSessionSchema = z.object({
   participantChoices: participantChoices.nullable(),
   draft: draftSchema,
   evaluationStatus: z.enum(["available", "unavailable", "closed"]),
-  evaluation: evaluation.nullable(),
+  evaluation: evaluationSchema.nullable(),
 });
 
 /** The place facts the planner needs: names, default duration and options. */
@@ -173,7 +173,7 @@ export type DraftStop = PlanningDraft["itinerary"][number]["stops"][number];
 export type TripInputs = PlanningSession["inputs"];
 export type TripWindow = TripInputs["days"][number];
 export type ParticipantChoices = z.infer<typeof participantChoices>;
-export type PlanningEvaluation = z.infer<typeof evaluation>;
-export type PlanningViolation = z.infer<typeof violation>;
+export type PlanningEvaluation = z.infer<typeof evaluationSchema>;
+export type PlanningViolation = z.infer<typeof violationSchema>;
 export type PlanningWarning = z.infer<typeof warning>;
 export type PlannedPlace = z.infer<typeof plannedPlaceSchema>;
