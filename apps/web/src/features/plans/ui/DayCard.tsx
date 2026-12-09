@@ -1,29 +1,35 @@
+import {
+  closestCenter,
+  DndContext,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { useId } from "react";
-import { useLocale, type SupportedLocale } from "@/shared/i18n";
+import { useLocale } from "@/shared/i18n";
 import { Button, Panel } from "@/shared/ui";
 import type { DraftStop, TripWindow } from "../api/planningSchemas";
 import { plansMessages } from "../locales/messages";
-import { MAX_STOPS_PER_DATE, type StopPosition } from "../model/draftEdits";
+import { dayHeading } from "../model/dayHeading";
+import { MAX_STOPS_PER_DATE } from "../model/draftEdits";
 import { addStopFocusKey } from "../model/focusKeys";
 import { clockTime, formatMinute } from "../model/stopTime";
-import { StopCard, type TimeCommit } from "./StopCard";
+import { StopCard, type MoveTarget, type StopActions } from "./StopCard";
 
-function dayHeading(date: string, locale: SupportedLocale): string {
-  const tag = locale === "vi" ? "vi-VN" : "en-GB";
-  const instant = new Date(`${date}T00:00:00Z`);
-  const weekday = new Intl.DateTimeFormat(tag, {
-    weekday: "long",
-    timeZone: "UTC",
-  }).format(instant);
-  const day = new Intl.DateTimeFormat(tag, {
-    day: "numeric",
-    month: "numeric",
-    timeZone: "UTC",
-  }).format(instant);
-  return plansMessages[locale].dayHeading
-    .replace("{weekday}", weekday)
-    .replace("{date}", day);
-}
+// The planner announces each stored move itself, so dragging says nothing.
+const silent: Announcements = {
+  onDragStart: () => undefined,
+  onDragMove: () => undefined,
+  onDragOver: () => undefined,
+  onDragEnd: () => undefined,
+  onDragCancel: () => undefined,
+};
 
 interface Props {
   date: string;
@@ -32,12 +38,12 @@ interface Props {
   stops: DraftStop[];
   /** The number of the date's first stop across the whole trip. */
   firstNumber: number;
+  /** Every trip date with whether it is full. */
+  tripDates: MoveTarget[];
   disabled: boolean;
   syncToken: string;
-  onCommitTimes: TimeCommit;
+  actions: StopActions;
   onAddStop: (date: string) => void;
-  onReplace: (position: StopPosition) => void;
-  onRemove: (position: StopPosition) => void;
 }
 
 /** One trip date with its stops; a date no longer in the trip is dashed. */
@@ -46,12 +52,11 @@ export function DayCard({
   window,
   stops,
   firstNumber,
+  tripDates,
   disabled,
   syncToken,
-  onCommitTimes,
+  actions,
   onAddStop,
-  onReplace,
-  onRemove,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -59,6 +64,18 @@ export function DayCard({
   const fullId = useId();
   const outside = window === null;
   const full = stops.length >= MAX_STOPS_PER_DATE;
+  const moveTargets = tripDates.filter((target) => target.date !== date);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+  );
+
+  const dragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const from = stops.findIndex((stop) => stop.stopId === active.id);
+    const to = stops.findIndex((stop) => stop.stopId === over.id);
+    if (from === -1 || to === -1) return;
+    actions.reorder({ date, index: from }, to);
+  };
   return (
     <section aria-labelledby={headingId}>
       <Panel
@@ -80,22 +97,34 @@ export function DayCard({
           <p className="font-medium text-[var(--error)]">{copy.outsideTrip}</p>
         )}
         {stops.length > 0 ? (
-          <ol className="space-y-3">
-            {stops.map((stop, index) => (
-              <StopCard
-                key={stop.stopId}
-                stop={stop}
-                position={{ date, index }}
-                number={firstNumber + index}
-                window={window}
-                disabled={disabled}
-                syncToken={syncToken}
-                onCommitTimes={onCommitTimes}
-                onReplace={onReplace}
-                onRemove={onRemove}
-              />
-            ))}
-          </ol>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            accessibility={{ announcements: silent }}
+            onDragEnd={dragEnd}
+          >
+            <SortableContext
+              items={stops.map((stop) => stop.stopId)}
+              strategy={verticalListSortingStrategy}
+            >
+              <ol className="space-y-3">
+                {stops.map((stop, index) => (
+                  <StopCard
+                    key={stop.stopId}
+                    stop={stop}
+                    position={{ date, index }}
+                    count={stops.length}
+                    number={firstNumber + index}
+                    window={window}
+                    moveTargets={moveTargets}
+                    disabled={disabled}
+                    syncToken={syncToken}
+                    actions={actions}
+                  />
+                ))}
+              </ol>
+            </SortableContext>
+          </DndContext>
         ) : (
           <p className="text-[var(--muted)]">{copy.noStops}</p>
         )}

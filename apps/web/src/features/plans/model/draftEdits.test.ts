@@ -12,6 +12,7 @@ import {
   moveStopToDate,
   moveStopWithinDate,
   removeStop,
+  reorderStop,
   replaceStopPlace,
   setOption,
   setStopTimes,
@@ -289,5 +290,37 @@ describe("draft edits", () => {
     itinerary = setOption(itinerary, position, [minh], "p002-m2", false);
     // A participant left with no options has no selection entry.
     expect(itinerary[0].stops[0].selections).toEqual([]);
+  });
+
+  it("reorders a stop past others both ways, keeping identities and times", () => {
+    const four = twelveStops().slice(0, 4);
+    const ids = four.map((stop) => stop.stopId);
+    const itinerary = itineraryOf({ "2026-12-12": four });
+    const date = "2026-12-12";
+
+    const down = reorderStop(itinerary, { date, index: 0 }, 3);
+    expect(down[0].stops.map((stop) => stop.stopId)).toEqual([
+      ids[1],
+      ids[2],
+      ids[3],
+      ids[0],
+    ]);
+    expect(down[0].stops[3]).toEqual(itinerary[0].stops[0]);
+
+    const up = reorderStop(itinerary, { date, index: 3 }, 1);
+    expect(up[0].stops.map((stop) => stop.stopId)).toEqual([
+      ids[0],
+      ids[3],
+      ids[1],
+      ids[2],
+    ]);
+    expect(up[0].stops.map((stop) => stop.startMinute)).toEqual([
+      480, 570, 510, 540,
+    ]);
+
+    expect(reorderStop(itinerary, { date, index: 2 }, 2)).toEqual(itinerary);
+    expect(() => reorderStop(itinerary, { date, index: 0 }, 4)).toThrow(
+      RangeError,
+    );
   });
 });

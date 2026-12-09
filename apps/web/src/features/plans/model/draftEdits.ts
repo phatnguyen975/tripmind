@@ -197,6 +197,25 @@ export function moveStopWithinDate(
   return withStops(itinerary, position.date, stops);
 }
 
+/**
+ * Moves a stop to another place in its date's order, as a drag does. Stops
+ * between the two places shift by one, and every stop keeps its times.
+ */
+export function reorderStop(
+  itinerary: EditableDay[],
+  position: StopPosition,
+  toIndex: number,
+): EditableDay[] {
+  const stops = [...stopsOn(itinerary, position.date)];
+  const moving = stopAt(itinerary, position);
+  if (toIndex < 0 || toIndex >= stops.length) {
+    throw new RangeError(`No stop ${toIndex} on ${position.date}`);
+  }
+  stops.splice(position.index, 1);
+  stops.splice(toIndex, 0, moving);
+  return withStops(itinerary, position.date, stops);
+}
+
 /** Moves a stop to the end of another date, keeping its identity and times. */
 export function moveStopToDate(
   itinerary: EditableDay[],

@@ -150,6 +150,111 @@ test.describe("Planner", () => {
     });
   });
 
+  test("reorders a stop and moves it to another day with the keyboard alone", async ({
+    page,
+  }) => {
+    await mockPlanner(page);
+    const { drafts } = await mockSession(page, session);
+    await page.goto(plannerPath);
+    const history = "Bảo tàng Lịch sử Thành phố Hồ Chí Minh";
+    const moveUp = page.getByRole("button", { name: `Chuyển ${history} lên` });
+    await moveUp.focus();
+    await page.keyboard.press("Enter");
+    const moveDown = page.getByRole("button", {
+      name: `Chuyển ${history} xuống`,
+    });
+    // p002 is now first, so focus moves to its Down.
+    await expect(moveDown).toBeFocused();
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.itinerary[0]!.stops.map((stop) => stop.placeId)).toEqual([
+      "p002",
+      "p001",
+    ]);
+
+    await page.keyboard.press("Tab");
+    const dec12 = page.getByRole("region", { name: /12\/12/ });
+    await expect(
+      dec12.getByRole("button", { name: "Chuyển sang ngày" }).first(),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu");
+    await expect(
+      menu.getByRole("menuitem", { name: "Chủ Nhật 13/12" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    const dec13 = page.getByRole("region", { name: /13\/12/ });
+    await expect(
+      dec13.getByRole("heading", { name: new RegExp(history) }),
+    ).toBeVisible();
+    await expect(
+      dec13.getByRole("button", { name: "Chuyển sang ngày" }),
+    ).toBeFocused();
+    expect(drafts).toHaveLength(2);
+    expect(drafts[1]!.itinerary[1]).toEqual({
+      date: "2026-12-13",
+      stops: [
+        {
+          stopId: "8d0f2a4c-6e8a-4b0d-9f1e-5a7c9b1d3f46",
+          placeId: "p002",
+          startMinute: 660,
+          endMinute: 750,
+          selections: [],
+        },
+      ],
+    });
+  });
+
+  test("reorders stops within a date by dragging the handle", async ({
+    page,
+  }) => {
+    const [s1, s2, s3] = [
+      "6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24",
+      "8d0f2a4c-6e8a-4b0d-9f1e-5a7c9b1d3f46",
+      "9e1f3b5d-7a9c-4b2d-8e0f-6a8c0e2f4b68",
+    ];
+    await mockPlanner(page);
+    const { drafts } = await mockSession(
+      page,
+      plannerSession({
+        itinerary: {
+          "2026-12-12": [
+            { stopId: s1, placeId: "p001", startMinute: 540, endMinute: 630 },
+            { stopId: s2, placeId: "p002", startMinute: 660, endMinute: 750 },
+            { stopId: s3, placeId: "p015", startMinute: 780, endMinute: 810 },
+          ],
+        },
+      }),
+    );
+    await page.goto(plannerPath);
+    const card = (stopId: string) =>
+      page.locator(`li[data-stop-id="${stopId}"]`);
+    const handle = (stopId: string) =>
+      card(stopId).locator("[data-drag-handle]");
+    // The third stop is dropped onto the first, so it moves ahead of both;
+    // a swap would leave p002 last.
+    // Both ends of the drag must be in the viewport.
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    await card(s1).scrollIntoViewIfNeeded();
+    const from = (await handle(s3).boundingBox())!;
+    const to = (await card(s1).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2, from.y - 10, { steps: 5 });
+    await page.mouse.move(from.x + from.width / 2, to.y + 10, { steps: 20 });
+    await page.mouse.up();
+
+    await expect.poll(() => drafts.length).toBe(1);
+    expect(drafts[0]!.itinerary[0]!.stops).toEqual([
+      expect.objectContaining({ stopId: s3, startMinute: 780 }),
+      expect.objectContaining({ stopId: s1, startMinute: 540 }),
+      expect.objectContaining({ stopId: s2, startMinute: 660 }),
+    ]);
+    await expect(
+      card(s3).getByRole("button", { name: "Đổi địa điểm" }),
+    ).toBeFocused();
+  });
+
   test("updates the participants with the keyboard alone", async ({ page }) => {
     await mockPlanner(page);
     const { participantChanges } = await mockSession(page, groupSession);
@@ -228,6 +333,23 @@ test.describe("Planner", () => {
         await page.setViewportSize({ width, height: 900 });
         await expectNoOverflow(page);
       }
+    });
+
+    test(`has no axe violations with Move to day open in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await mockPlanner(page);
+      await mockSession(page, session);
+      await page.goto(plannerPath);
+      await page
+        .getByRole("button", {
+          name: locale === "vi" ? "Chuyển sang ngày" : "Move to day",
+        })
+        .first()
+        .click();
+      await expect(page.getByRole("menuitem")).toHaveCount(1);
+      await expectNoSeriousViolations(page);
     });
 
     test(`has no axe violations for a group trip in ${locale} ${theme}`, async ({

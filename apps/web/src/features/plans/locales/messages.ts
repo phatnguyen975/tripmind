@@ -134,6 +134,7 @@ const vi = {
   noStops: "Chưa có điểm dừng.",
   addStop: "Thêm điểm dừng",
   dateFull: "Ngày này đã có 12 điểm dừng, số tối đa cho một ngày.",
+  dateFullShort: "đã đủ 12 điểm dừng",
   outsideTrip:
     "Ngày này không còn trong chuyến đi. Hãy chuyển hoặc xoá các điểm dừng.",
   stopNumber: "Điểm dừng {n}",
@@ -331,6 +332,7 @@ const en: PlansMessages = {
   noStops: "No stops yet.",
   addStop: "Add a stop",
   dateFull: "This date has 12 stops, the most a date can hold.",
+  dateFullShort: "already has 12 stops",
   outsideTrip: "This date is no longer in the trip. Move or remove its stops.",
   stopNumber: "Stop {n}",
   startTime: "Start time",

@@ -13,9 +13,9 @@ import {
   plannerSessionId,
   placeSummary,
   problem,
+  serveDraftWrites,
   serveSession,
   stopUuid,
-  type PlannerSessionFixture,
   type StopFixture,
 } from "../../tests/support/plans";
 import { server } from "../../tests/support/server";
@@ -33,69 +33,6 @@ function renderPlanner() {
       </AppProviders>
     </MemoryRouter>,
   );
-}
-
-interface DraftBody {
-  draftRevision: number;
-  itinerary: {
-    date: string;
-    stops: {
-      stopId?: string;
-      placeId: string;
-      startMinute: number;
-      endMinute: number;
-      selections: { participantId: string; optionIds: string[] }[];
-    }[];
-  }[];
-}
-
-/**
- * Serves the session and stores each draft as the server would: a new stop,
- * or a stop whose place changed, gets a new identity and no selections.
- */
-function serveDrafts(initial: PlannerSessionFixture) {
-  let state = initial;
-  let issued = 0;
-  const bodies: DraftBody[] = [];
-  server.use(
-    http.get(`${api}/planning-sessions/:id`, () =>
-      HttpResponse.json(plannerSession(state)),
-    ),
-    http.put(`${api}/planning-sessions/:id/draft`, async ({ request }) => {
-      const body = (await request.json()) as DraftBody;
-      bodies.push(body);
-      const before = new Map(
-        Object.values(state.itinerary ?? {})
-          .flat()
-          .map((stop) => [stop.stopId, stop.placeId]),
-      );
-      const itinerary: Record<string, StopFixture[]> = {};
-      for (const day of body.itinerary) {
-        itinerary[day.date] = day.stops.map((stop) => {
-          const kept =
-            stop.stopId !== undefined &&
-            before.get(stop.stopId) === stop.placeId;
-          return {
-            stopId: kept ? stop.stopId! : stopUuid(++issued),
-            placeId: stop.placeId,
-            startMinute: stop.startMinute,
-            endMinute: stop.endMinute,
-            selections: kept
-              ? Object.fromEntries(
-                  stop.selections.map((item) => [
-                    item.participantId,
-                    item.optionIds,
-                  ]),
-                )
-              : {},
-          };
-        });
-      }
-      state = { ...state, draftRevision: body.draftRevision + 1, itinerary };
-      return HttpResponse.json(plannerSession(state));
-    }),
-  );
-  return bodies;
 }
 
 /** Place search over a few hcm-r1 places, matching by token as FEAT-002. */
@@ -164,7 +101,7 @@ function fullDay(count: number): Record<string, StopFixture[]> {
 describe("adding, replacing and removing stops", () => {
   it("adds stops after the previous one with the place's typical duration", async () => {
     serveSession("member");
-    const bodies = serveDrafts({});
+    const bodies = serveDraftWrites({});
     servePlaceSearch();
     const reads = servePlaceDetails((placeId) =>
       HttpResponse.json(
@@ -242,7 +179,7 @@ describe("adding, replacing and removing stops", () => {
 
   it("focuses the search, announces the matches and closes on Escape without a write", async () => {
     serveSession("member");
-    const bodies = serveDrafts({});
+    const bodies = serveDraftWrites({});
     servePlaceSearch();
     const user = userEvent.setup();
     renderPlanner();
@@ -296,7 +233,7 @@ describe("adding, replacing and removing stops", () => {
 
   it("replaces a place, removes a stop and moves focus by position", async () => {
     serveSession("member");
-    const bodies = serveDrafts({
+    const bodies = serveDraftWrites({
       itinerary: {
         [dec12]: [
           { stopId: s2, placeId: "p002", startMinute: 540, endMinute: 630 },
@@ -405,7 +342,7 @@ describe("adding, replacing and removing stops", () => {
 
   it("moves focus to the previous stop's Remove after removing the last stop", async () => {
     serveSession("member");
-    serveDrafts({
+    serveDraftWrites({
       itinerary: {
         [dec12]: [
           { stopId: s2, placeId: "p002", startMinute: 540, endMinute: 630 },
@@ -431,7 +368,7 @@ describe("adding, replacing and removing stops", () => {
 
   it("adds a 12th stop, then shows the limit and focuses the new stop's Change place", async () => {
     serveSession("member");
-    const bodies = serveDrafts({ itinerary: fullDay(11) });
+    const bodies = serveDraftWrites({ itinerary: fullDay(11) });
     servePlaceSearch();
     servePlaceDetails(() => HttpResponse.json(plannedPlace("p015", 30)));
     const user = userEvent.setup();
@@ -465,7 +402,7 @@ describe("adding, replacing and removing stops", () => {
 
   it("disables Add a stop at 12 stops and keeps 11 stops after a rejected 12th", async () => {
     serveSession("member");
-    serveDrafts({ itinerary: fullDay(12) });
+    serveDraftWrites({ itinerary: fullDay(12) });
     const user = userEvent.setup();
     const { unmount } = renderPlanner();
     const day = await screen.findByRole("region", { name: /12\/12/ });
@@ -535,7 +472,7 @@ describe("adding, replacing and removing stops", () => {
     "writes nothing when reading the place details gives %s",
     async (_status, respond, message) => {
       serveSession("member");
-      const bodies = serveDrafts({});
+      const bodies = serveDraftWrites({});
       servePlaceSearch();
       servePlaceDetails(respond);
       const user = userEvent.setup();

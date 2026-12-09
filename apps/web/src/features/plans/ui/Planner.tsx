@@ -17,7 +17,10 @@ import { plansMessages } from "../locales/messages";
 import {
   addStop,
   MAX_STOPS_PER_DATE,
+  moveStopToDate,
+  moveStopWithinDate,
   removeStop,
+  reorderStop,
   replaceStopPlace,
   setStopTimes,
   toDraftRequest,
@@ -37,7 +40,7 @@ import { useDraftWrites, type WriteOutcome } from "../model/useDraftWrites";
 import { DayCard } from "./DayCard";
 import { ParticipantsCard } from "./ParticipantsCard";
 import { PlacePicker, type PickNotice } from "./PlacePicker";
-import type { TimeCommit } from "./StopCard";
+import type { StopActions, TimeCommit } from "./StopCard";
 import { TripDetailsDialog } from "./TripDetailsDialog";
 
 const linkClass =
@@ -285,6 +288,70 @@ export function Planner({
     );
   };
 
+  /**
+   * Swaps a stop with its neighbour. Focus stays on the moved stop's control
+   * in the same direction, or the opposite one at the edge; after a
+   * rejection it stays where it was.
+   */
+  const move = (position: StopPosition, offset: -1 | 1) => {
+    const count = stopsOn(position.date).length;
+    const index = position.index + offset;
+    const atEdge = offset < 0 ? index === 0 : index === count - 1;
+    const direction = offset < 0 ? "up" : "down";
+    const opposite = offset < 0 ? "down" : "up";
+    editDraft(
+      (itinerary) => ({
+        ok: true,
+        itinerary: moveStopWithinDate(itinerary, position, offset),
+      }),
+      stopFocusKey(
+        { date: position.date, index },
+        atEdge ? opposite : direction,
+      ),
+      copy.stopMoved.replace("{place}", stopName(position)),
+      stopFocusKey(position, direction),
+    );
+  };
+
+  /** Moves a dragged stop; focus goes to its Change place. */
+  const reorder = (position: StopPosition, toIndex: number) => {
+    editDraft(
+      (itinerary) => ({
+        ok: true,
+        itinerary: reorderStop(itinerary, position, toIndex),
+      }),
+      stopFocusKey({ date: position.date, index: toIndex }, "replace"),
+      copy.stopMoved.replace("{place}", stopName(position)),
+      stopFocusKey(position, "replace"),
+    );
+  };
+
+  /**
+   * Appends a stop to another trip date. Focus follows it to its Move to
+   * day, or to Change place when a one-day trip leaves no other date.
+   */
+  const moveToDay = (position: StopPosition, date: string) => {
+    const index = stopsOn(date).length;
+    editDraft(
+      (itinerary) => moveStopToDate(itinerary, position, date),
+      stopFocusKey(
+        { date, index },
+        session.inputs.days.length > 1 ? "moveDay" : "replace",
+      ),
+      copy.stopMoved.replace("{place}", stopName(position)),
+      stopFocusKey(position, "moveDay"),
+    );
+  };
+
+  const stopActions: StopActions = {
+    commitTimes,
+    move,
+    reorder,
+    moveToDay,
+    replace: (position) => openPicker({ kind: "replace", position }),
+    remove: removeAt,
+  };
+
   /** Sends changed trip details; the dialog shows field errors itself. */
   const changeTrip = (changes: TripChanges): Promise<WriteOutcome> => {
     if (writes.isBusy()) return Promise.resolve({ kind: "skipped" });
@@ -326,6 +393,10 @@ export function Planner({
   };
 
   const days = plannerDays(session);
+  const tripDates = session.inputs.days.map(({ date }) => ({
+    date,
+    full: stopsOn(date).length >= MAX_STOPS_PER_DATE,
+  }));
   const pickerTitle = (target: PickerTarget) => {
     if (target.kind === "add") return copy.pickerTitle;
     const { date, index } = target.position;
@@ -471,13 +542,10 @@ export function Planner({
               key={day.date}
               {...day}
               disabled={disabled}
+              tripDates={tripDates}
               syncToken={syncToken}
-              onCommitTimes={commitTimes}
+              actions={stopActions}
               onAddStop={(date) => openPicker({ kind: "add", date })}
-              onReplace={(position) =>
-                openPicker({ kind: "replace", position })
-              }
-              onRemove={removeAt}
             />
           ))}
         </div>
