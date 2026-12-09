@@ -378,9 +378,10 @@ describe("Saved tab", () => {
     );
     renderSaved();
     await cards();
+    const user = userEvent.setup();
     const button = screen.getByRole("button", { name: "Xem thêm" });
     button.focus();
-    await userEvent.keyboard("{Enter}");
+    await user.keyboard("{Enter}");
     await waitFor(async () => expect(await cards()).toHaveLength(2));
     expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
     const [, second] = await cards();
