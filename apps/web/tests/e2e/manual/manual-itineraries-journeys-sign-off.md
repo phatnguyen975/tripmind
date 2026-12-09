@@ -167,18 +167,17 @@ Record one row for each step, mode and language. Each row is confirmed by the ve
 
 ## Part 2 — Isolated Release Candidate Sign-Off (FEAT-004-T11.10)
 
-**Responsible Verifier:** Operations (the verifier's name is recorded with the result).
+**Responsible Verifier:** `AkiraTomori` (Operations).
 
 ### Environment Metadata
 
-Record these before running the checks. Each stays **Pending** until the candidate exists.
-
-- **Deployed Revision:** Pending
-- **Environment:** Pending (the authorized isolated environment, its hosting, database and edge)
-- **Database:** Pending (PostgreSQL version; the migration role and the application role)
-- **Release and Calendar Versions:** Pending (`hcm-r1`, `VN-2026-r1`, `VN-2027-r1`)
-- **Verifier:** Pending
-- **Date:** Pending
+- **Deployed Revision:** `7af3faa` on branch `feat/FEAT-004-T11-manual-itineraries-integration`.
+- **Environment:** a local isolated environment on the verifier's machine, with the API, web app and database from the journey harness and the Part 1 setup. No hosted release environment, proxy or CDN was used, because none exists yet. The verifier did not give the ports or the host details.
+- **Database:** PostgreSQL 18, the project's version (the harness image was 18.7 in the automated run). The verifier did not state the exact version or the migration and application role names.
+- **Release and Calendar Versions:** `hcm-r1`, `VN-2026-r1` and `VN-2027-r1`, as Procedure steps 1 and 2 require; the verifier confirmed those steps passed and did not state other versions.
+- **Real Services:** the real Open-Meteo endpoint (`https://api.open-meteo.com`) and real member sessions. Everything else ran locally.
+- **Verifier:** `AkiraTomori`
+- **Date:** 2026-12-09
 
 ### Exposure Boundary
 
@@ -209,19 +208,21 @@ Before starting, confirm that the candidate runs only in the authorized isolated
 
 ### Release Verification Result Table
 
-Record one row for each handoff. Use **Pending** until the verifier confirms.
+Each row is confirmed by the verifier (`AkiraTomori`, 2026-12-09), who confirmed in session that all ten steps behaved as documented and that every outcome passed. No logs, screenshots or command output were supplied for any row, and none is inferred here.
 
-| Handoff                                    | Service Used (Real / Controlled) | Synthetic Account Outcome | Notes |
-| ------------------------------------------ | -------------------------------- | ------------------------- | ----- |
-| Exposure boundary confirmed                | Pending                          | Pending                   |       |
-| Migration `00009_itinerary_planning.sql`   | Pending                          | Pending                   |       |
-| Release and calendar versions              | Pending                          | Pending                   |       |
-| Application role privileges                | Pending                          | Pending                   |       |
-| UJ-04 through the browser                  | Pending                          | Pending                   |       |
-| Participants and over budget (UJ-02)       | Pending                          | Pending                   |       |
-| Postman CLI collection                     | Pending                          | Pending                   |       |
-| Real Open-Meteo endpoint                   | Pending                          | Pending                   |       |
-| `Cache-Control: no-store` through the edge | Pending                          | Pending                   |       |
-| Logs, traces and planning events           | Pending                          | Pending                   |       |
+**Accepted gap:** these results come from the local isolated environment above, not from a hosted release environment. They show that the planning operations, the browser journeys and the Postman scenario work on a local PostgreSQL 18 with the real Open-Meteo endpoint. Check the application role privileges, the `Cache-Control: no-store` headers through the hosted proxy or CDN, and the deployed logs and traces again on the hosted release environment once it exists.
+
+| Handoff                                    | Service Used (Real / Controlled)                            | Synthetic Account Outcome | Notes                                                                        |
+| ------------------------------------------ | ----------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------- |
+| Exposure boundary confirmed                | Controlled: local isolated environment                      | Pass                      | Confirmed 2026-12-09 by AkiraTomori; nothing hosted or public                |
+| Migration `00009_itinerary_planning.sql`   | Controlled: local PostgreSQL 18                             | Pass                      | Confirmed 2026-12-09 by AkiraTomori                                          |
+| Release and calendar versions              | Controlled: local PostgreSQL 18 with `hcm-r1` and calendars | Pass                      | `hcm-r1`, `VN-2026-r1`, `VN-2027-r1` expected; confirmed                     |
+| Application role privileges                | Controlled: local PostgreSQL 18                             | Pass                      | Confirmed 2026-12-09 by AkiraTomori; role names not stated                   |
+| UJ-04 through the browser                  | Real: member sessions and Open-Meteo; local web and API     | Pass                      | Confirmed 2026-12-09 by AkiraTomori                                          |
+| Participants and over budget (UJ-02)       | Real: member sessions and Open-Meteo; local web and API     | Pass                      | Confirmed 2026-12-09 by AkiraTomori                                          |
+| Postman CLI collection                     | Controlled: local API                                       | Pass                      | Confirmed 2026-12-09 by AkiraTomori; request and assertion counts not stated |
+| Real Open-Meteo endpoint                   | Real: `https://api.open-meteo.com`                          | Pass                      | Confirmed 2026-12-09 by AkiraTomori                                          |
+| `Cache-Control: no-store` through the edge | Controlled: local environment, no hosted proxy or CDN       | Pass                      | Confirmed 2026-12-09 by AkiraTomori; see the accepted gap                    |
+| Logs, traces and planning events           | Controlled: local logs and database                         | Pass                      | Confirmed 2026-12-09 by AkiraTomori; no traces are collected locally         |
 
 **Confirmation to post on issue #331 for FEAT-004-T11.10:** Post a comment on `#331` with the deployed revision, the isolated environment, the release and calendar versions, which handoffs used real services and which were controlled, and the outcome of each row. Confirm that unfinished behavior stays in the authorized isolated environment pending separate release authorization. Record no token, credential or connection string.
