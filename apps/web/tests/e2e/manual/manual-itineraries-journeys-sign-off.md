@@ -14,7 +14,7 @@ Planning places from the checked release `hcm-r1`: **Bưu điện Trung tâm Sà
 
 ### Environment Metadata
 
-- **Tested Revision:** `cc4813e` on branch `feat/FEAT-004-T11-manual-itineraries-integration`. This record is added by the commit that follows it and changes no tested code.
+- **Tested Revision:** `cc4813e` on branch `feat/FEAT-004-T11-manual-itineraries-integration` for the run below. Three commits changed code after it: `937529a` (CORS allowed headers, backend), `b2a2521` (development API base URL, web) and `55dc4d2` (the next-day checkbox layout in the start form). The affected checks were re-run at `55dc4d2`; see "Re-run After Later Commits".
 - **Date:** 2026-12-09.
 - **Environment:** local journey harness on macOS 26.4.1 (`apps/backend/cmd/journeyharness`): the real Go API on loopback (Go 1.26.5), disposable PostgreSQL 18.7 in Docker (`postgres:18`), an in-memory SMTP capture, and Vite on `127.0.0.1:4173`. The web app calls the API directly. Node.js 26.6.0.
 - **Browser:** headless Chromium 159.0.8154.6 driven by Playwright 1.65.1.
@@ -55,6 +55,10 @@ All 19 planning journeys passed in one run (1.6 minutes, one worker).
 | Keyboard-only reordering, focus, text status                                | T11.7-AC-03        | Pass    | AC-012, AC-028, AC-050                 |
 
 The axe journeys cover the start form (individual and group), My plans (drafts and saved), the individual and group planners, the Save dialog and a saved group schedule that is over budget.
+
+### Re-run After Later Commits
+
+On 2026-12-09, at `55dc4d2`, the checks those commits could affect were run again with the same commands and environment: the 19 planning journeys passed (1.1 minutes), the mocked planner specs `plans.spec.ts` and `planner.spec.ts` passed (28 tests), the planning live-contract test and the Manual Itineraries Postman scenario passed, the backend `internal/httpapi` package passed, and `src/app/config/env.test.ts` passed (11 tests). The result tables above are therefore unchanged. The whole journeys suite was not run.
 
 ### Direct HTTP Outcomes
 
@@ -125,7 +129,7 @@ Record one row for each step, mode and language. Each row is confirmed by the ve
 
 **Run record (2026-12-09):**
 
-- **Candidate:** the journey harness and the web app of branch `feat/FEAT-004-T11-manual-itineraries-integration`; the working tree was at `e6b9d74` when this record was written, and its application code is the code of the automated run at `cc4813e`. The verifier did not state the revision they ran.
+- **Candidate:** the journey harness and the web app of branch `feat/FEAT-004-T11-manual-itineraries-integration`, with `55dc4d2` as the head when this record was written (see "Re-run After Later Commits" for the commits since the automated run at `cc4813e`). The verifier did not state which revision they ran.
 - **Browser:** Google Chrome, the latest stable version at the time. The verifier did not state the version number.
 - **Keyboard only:** Part 1 steps 1 to 10 in Vietnamese and in English, by `AkiraTomori`.
 - **Screen reader:** VoiceOver on macOS 26.4.1, Part 1 steps 1 to 10 in Vietnamese and in English, by `AkiraTomori`.
