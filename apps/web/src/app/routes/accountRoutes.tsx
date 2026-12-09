@@ -6,6 +6,7 @@ import { useSession } from "@/app/providers/SessionContext";
 import { postSignInPath } from "@/app/routes/postSignIn";
 import {
   AccountPage,
+  AdminAccountDetailPage,
   AdminAccountsPage,
   AdminBusinessInvitationsPage,
   businessActivationMessages,
@@ -252,6 +253,17 @@ export function AdminAccountsRoute() {
   const { status, account, httpClient } = useSession();
   return (
     <AdminAccountsPage
+      httpClient={httpClient}
+      sessionStatus={status}
+      account={account}
+    />
+  );
+}
+
+export function AdminAccountDetailRoute() {
+  const { status, account, httpClient } = useSession();
+  return (
+    <AdminAccountDetailPage
       httpClient={httpClient}
       sessionStatus={status}
       account={account}
