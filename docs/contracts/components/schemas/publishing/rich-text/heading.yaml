@@ -1,0 +1,26 @@
+type: object
+description: A section heading of level 2 or 3.
+additionalProperties: false
+required:
+  - type
+  - attrs
+properties:
+  type:
+    type: string
+    const: heading
+  attrs:
+    type: object
+    additionalProperties: false
+    required:
+      - level
+    properties:
+      level:
+        type: integer
+        enum:
+          - 2
+          - 3
+  content:
+    type: array
+    maxItems: 500
+    items:
+      $ref: ./inline.yaml

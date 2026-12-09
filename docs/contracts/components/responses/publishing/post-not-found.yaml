@@ -1,0 +1,13 @@
+description: No visible post has this identifier. A post that does not exist, a malformed identifier, a withdrawn moment and a post whose author is suspended all receive `post-not-found`, including for the author. Nothing changes.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:post-not-found
+      title: Post not found
+      status: 404
+      detail: This post is not available.

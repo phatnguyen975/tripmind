@@ -1,0 +1,19 @@
+type: object
+description: A run of text with optional formatting marks.
+additionalProperties: false
+required:
+  - type
+  - text
+properties:
+  type:
+    type: string
+    const: text
+  text:
+    type: string
+    minLength: 1
+    maxLength: 5000
+  marks:
+    type: array
+    maxItems: 4
+    items:
+      $ref: ./mark.yaml

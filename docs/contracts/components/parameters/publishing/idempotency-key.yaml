@@ -1,0 +1,10 @@
+name: Idempotency-Key
+in: header
+required: true
+description: Client-chosen key, for example a UUID generated when the user presses Publish or Send. Reuse it only to retry the same content. Keys are scoped to the requesting account and the operation.
+schema:
+  type: string
+  minLength: 16
+  maxLength: 128
+  pattern: "^[A-Za-z0-9_-]+$"
+example: 7f3c9a2e-5b1d-4e8f-a6c4-2d9b0e7f1a35

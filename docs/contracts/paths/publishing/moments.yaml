@@ -1,0 +1,121 @@
+post:
+  operationId: publishMoment
+  tags:
+    - Publishing
+  summary: Publish a moment
+  description: |-
+    ### Access
+
+    Requires an active member account. Business accounts and administrators receive `403 access-denied`.
+
+    ### Effect
+
+    The moment is published immediately without approval and leads the feed. Its `revision` is 1 and `editedAt` is null.
+
+    ### Content
+
+    `content` must be a moment content document in the supported Tiptap subset. Content is never changed silently: unsupported content is rejected.
+
+    ### Idempotency
+
+    `Idempotency-Key` is scoped to the requester's moments. A key is bound only when a moment with it is accepted; a rejected request binds nothing.
+
+    - Same key and same `content` as an accepted moment: `200` with that moment as it is now, including later edits. If it was withdrawn or is no longer visible, `404 post-not-found`. Nothing is created.
+    - Concurrent identical requests publish at most one moment: one receives `201` and the rest `200`.
+    - Same key with different `content`: `409 idempotency-key-reused`.
+
+    ### Order of checks
+
+    1. Access: `401`, then `403`.
+    2. Request: `415`, then `400 invalid-json` or `invalid-idempotency-key`.
+    3. Key: `200` replay, `404` for a replay of a moment that is no longer visible, or `409 idempotency-key-reused`.
+    4. Content: `422 invalid-input`.
+  security:
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/publishing/idempotency-key.yaml
+  requestBody:
+    required: true
+    description: The moment content.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - content
+          properties:
+            content:
+              $ref: ../../components/schemas/publishing/rich-text/document.yaml
+        example:
+          content:
+            type: doc
+            content:
+              - type: paragraph
+                content:
+                  - type: text
+                    text: Bánh mì at dawn in District 1
+  responses:
+    "200":
+      description: Replay of an accepted moment, as it is now.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/post.yaml
+    "201":
+      description: Moment published and visible.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+        Location:
+          required: true
+          description: URL of the published post.
+          schema:
+            type: string
+            format: uri-reference
+          example: /posts/5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/post.yaml
+          example:
+            postId: 5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24
+            kind: moment
+            revision: 1
+            author:
+              displayName: Lan
+              avatarUrl: null
+            content:
+              type: doc
+              content:
+                - type: paragraph
+                  content:
+                    - type: text
+                      text: Bánh mì at dawn in District 1
+            publishedAt: "2026-12-09T02:00:00Z"
+            editedAt: null
+            likeCount: 0
+            commentCount: 0
+            viewer:
+              likedByMe: false
+              canEdit: true
+              canWithdraw: true
+    "400":
+      $ref: ../../components/responses/publishing/request-unreadable.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/moment-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "409":
+      $ref: ../../components/responses/publishing/idempotency-key-reused.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/publishing/invalid-moment-content.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

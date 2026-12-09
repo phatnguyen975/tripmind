@@ -1,0 +1,35 @@
+type: object
+description: A link to an `http` or `https` URL. `target`, `rel` and `class` are accepted only because the editor emits them; TripMind ignores them and renders every link with its own safe attributes.
+additionalProperties: false
+required:
+  - type
+  - attrs
+properties:
+  type:
+    type: string
+    const: link
+  attrs:
+    type: object
+    additionalProperties: false
+    required:
+      - href
+    properties:
+      href:
+        type: string
+        description: Absolute `http` or `https` URL.
+        maxLength: 2048
+        pattern: "^[Hh][Tt][Tt][Pp][Ss]?://[^\\s]+$"
+        examples:
+          - https://example.com/food
+      target:
+        oneOf:
+          - type: string
+            const: _blank
+          - type: "null"
+      rel:
+        oneOf:
+          - type: string
+            maxLength: 100
+          - type: "null"
+      class:
+        type: "null"

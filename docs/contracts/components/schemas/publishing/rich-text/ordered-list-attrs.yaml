@@ -1,0 +1,10 @@
+type: object
+description: Editor defaults for a numbered list. `start` is the first number shown. `type` is always null.
+additionalProperties: false
+properties:
+  start:
+    type: integer
+    minimum: 1
+    maximum: 10000
+  type:
+    type: "null"

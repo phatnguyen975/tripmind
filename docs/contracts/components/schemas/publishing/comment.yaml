@@ -1,0 +1,49 @@
+type: object
+description: A visible comment. The text is plain text; render it as text and never interpret markup.
+additionalProperties: false
+required:
+  - commentId
+  - text
+  - author
+  - createdAt
+  - viewer
+properties:
+  commentId:
+    $ref: ./comment-id.yaml
+  text:
+    type: string
+    description: Stored comment text, without leading or trailing whitespace. Inner line breaks are kept.
+    minLength: 1
+    maxLength: 1000
+    examples:
+      - Which stall was this?
+  author:
+    $ref: ./author.yaml
+  createdAt:
+    type: string
+    format: date-time
+    description: Creation time, used for discussion order.
+    examples:
+      - "2026-12-09T03:30:00Z"
+  viewer:
+    description: The requester's own state, or null under the same conditions as a post's `viewer`.
+    oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+          - canDelete
+        properties:
+          canDelete:
+            type: boolean
+            description: True when the requester wrote this comment.
+      - type: "null"
+    examples:
+      - canDelete: true
+examples:
+  - commentId: 8e0a2c4e-6a8c-4e0a-b2c4-5d7f9b1d3f46
+    text: Which stall was this?
+    author:
+      displayName: Minh
+      avatarUrl: null
+    createdAt: "2026-12-09T03:30:00Z"
+    viewer: null

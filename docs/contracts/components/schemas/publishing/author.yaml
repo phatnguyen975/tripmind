@@ -1,0 +1,24 @@
+type: object
+description: Public identity of the account that wrote a post or comment. No account identifier, role or email is exposed.
+additionalProperties: false
+required:
+  - displayName
+  - avatarUrl
+properties:
+  displayName:
+    type: string
+    description: Account display name.
+    minLength: 1
+    examples:
+      - Lan
+  avatarUrl:
+    description: Current profile image URL, or null when the default avatar applies.
+    oneOf:
+      - type: string
+        format: uri
+      - type: "null"
+    examples:
+      - null
+examples:
+  - displayName: Lan
+    avatarUrl: null

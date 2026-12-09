@@ -1,0 +1,36 @@
+description: Problem for a moment edit that names a revision that is no longer current. Nothing changes. `currentPost` lets the author rebase without another read.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    required:
+      - currentPost
+    properties:
+      currentPost:
+        $ref: ./post.yaml
+examples:
+  - type: urn:tripmind:problem:post-revision-stale
+    title: This moment changed elsewhere
+    status: 409
+    detail: Your moment was changed in another tab. Review the latest version and try again.
+    currentPost:
+      postId: 5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24
+      kind: moment
+      revision: 2
+      author:
+        displayName: Lan
+        avatarUrl: null
+      content:
+        type: doc
+        content:
+          - type: paragraph
+            content:
+              - type: text
+                text: Bánh mì at dawn in District 1, near Bến Thành
+      publishedAt: "2026-12-09T02:00:00Z"
+      editedAt: "2026-12-09T04:00:00Z"
+      likeCount: 3
+      commentCount: 2
+      viewer:
+        likedByMe: false
+        canEdit: true
+        canWithdraw: true
