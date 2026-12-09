@@ -38,6 +38,8 @@ export interface StartPlanOptions {
   date: string;
   /** The individual budget in VND; ignored for a group trip. */
   budgetVnd?: number;
+  /** The place each day starts from; the walking street by default. */
+  startingPlace?: JourneyPlace;
 }
 
 /**
@@ -46,7 +48,12 @@ export interface StartPlanOptions {
  */
 export async function startPlanThroughForm(
   page: Page,
-  { groupName, date, budgetVnd }: StartPlanOptions,
+  {
+    groupName,
+    date,
+    budgetVnd,
+    startingPlace = PLACES.nguyenHue,
+  }: StartPlanOptions,
 ): Promise<string> {
   await page.goto("/plans/new");
   await expect(
@@ -62,8 +69,8 @@ export async function startPlanThroughForm(
   await page.getByLabel("Ngày bắt đầu").fill(date);
 
   const start = page.getByRole("combobox", { name: /Điểm xuất phát/ });
-  await start.fill(PLACES.nguyenHue.search);
-  await page.getByRole("option", { name: PLACES.nguyenHue.name }).click();
+  await start.fill(startingPlace.search);
+  await page.getByRole("option", { name: startingPlace.name }).click();
 
   if (!groupName) {
     await page
