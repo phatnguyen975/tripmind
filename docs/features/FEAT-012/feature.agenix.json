@@ -68,5 +68,49 @@
       }
     ],
     "exposure-boundary": "Confine unfinished moment publishing behavior—including the feed and post routes, the moments navigation entry, the moment editor and all ten Publishing API operations under /posts and /moments—to isolated development, CI or authorized release verification environments. Before public exposure, demonstrate on the release candidate through the browser, Go API, PostgreSQL and real FEAT-001 sessions in an authorized isolated environment that a member publishes, edits and withdraws a moment; another member and a business account like and comment and the commenter deletes a comment; a signed-out traveler reads the feed and is offered sign-in on like; and an author's content and counts disappear on suspension and return on reactivation through FEAT-010. Confirm protected and public publishing responses are excluded from shared caches, hostile rich-text and comment payloads are rejected or rendered inert, moment and comment content is never supplied to Itinerary Planning inputs, and logs and traces contain no personal fields, then obtain separate release authorization."
-  }
+  },
+  "tickets": [
+    {
+      "id": "FEAT-012-T01",
+      "native-ref": {
+        "number": 466,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/466"
+      }
+    },
+    {
+      "id": "FEAT-012-T02",
+      "native-ref": {
+        "number": 467,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/467"
+      }
+    },
+    {
+      "id": "FEAT-012-T03",
+      "native-ref": {
+        "number": 468,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/468"
+      }
+    },
+    {
+      "id": "FEAT-012-T04",
+      "native-ref": {
+        "number": 469,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/469"
+      }
+    },
+    {
+      "id": "FEAT-012-T05",
+      "native-ref": {
+        "number": 470,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/470"
+      }
+    },
+    {
+      "id": "FEAT-012-T06",
+      "native-ref": {
+        "number": 471,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/471"
+      }
+    }
+  ]
 }
