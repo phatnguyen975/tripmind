@@ -12,6 +12,11 @@ import { dayHeading } from "../model/dayHeading";
 import type { StopPosition } from "../model/draftEdits";
 import { stopFocusKey } from "../model/focusKeys";
 import { clockTime, formatMinute, timeToMinute } from "../model/stopTime";
+import {
+  StopOptions,
+  type OptionChange,
+  type OptionsTrip,
+} from "./StopOptions";
 
 export type CommitOutcome = "accepted" | "ignored" | "refused";
 
@@ -32,6 +37,7 @@ export interface StopActions {
   moveToDay: (position: StopPosition, date: string) => void;
   replace: (position: StopPosition) => void;
   remove: (position: StopPosition) => void;
+  setOption: OptionChange;
 }
 
 /** A trip date the stop can move to. */
@@ -51,6 +57,7 @@ interface Props {
   window: TripWindow | null;
   /** The other trip dates. */
   moveTargets: MoveTarget[];
+  trip: OptionsTrip;
   disabled: boolean;
   /** Changes when the fields must show the stored times again. */
   syncToken: string;
@@ -64,6 +71,7 @@ export function StopCard({
   number,
   window,
   moveTargets,
+  trip,
   disabled,
   syncToken,
   actions,
@@ -130,6 +138,13 @@ export function StopCard({
         <p>
           {copy.endsAt.replace("{time}", formatMinute(stop.endMinute, locale))}
         </p>
+        <StopOptions
+          stop={stop}
+          position={position}
+          trip={trip}
+          disabled={disabled}
+          onChange={actions.setOption}
+        />
         <div className="flex flex-wrap gap-2">
           <Button
             aria-label={copy.moveUpName.replace("{place}", name)}

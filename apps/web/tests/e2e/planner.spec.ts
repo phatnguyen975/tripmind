@@ -9,6 +9,7 @@ import {
   draft,
   linh,
   minh,
+  mockPlaceDetails,
   mockPlacePicker,
   mockPlanner,
   mockSession,
@@ -39,6 +40,22 @@ const session = plannerSession({
         placeId: "p015",
         startMinute: 600,
         endMinute: 630,
+      },
+    ],
+  },
+});
+
+// A group trip whose p002 stop has an unresolved option chosen for An.
+const optionsSession = plannerSession({
+  scope: "group",
+  itinerary: {
+    "2026-12-12": [
+      {
+        stopId: "8d0f2a4c-6e8a-4b0d-9f1e-5a7c9b1d3f46",
+        placeId: "p002",
+        startMinute: 660,
+        endMinute: 750,
+        selections: { [an]: ["p002-m3"] },
       },
     ],
   },
@@ -255,6 +272,37 @@ test.describe("Planner", () => {
     ).toBeFocused();
   });
 
+  test("chooses a priced option with the keyboard alone", async ({ page }) => {
+    await mockPlanner(page);
+    await mockPlaceDetails(page);
+    const { drafts } = await mockSession(page, session);
+    await page.goto(plannerPath);
+    const stop = page.locator(
+      'li[data-stop-id="8d0f2a4c-6e8a-4b0d-9f1e-5a7c9b1d3f46"]',
+    );
+    const summary = stop.getByText("Lựa chọn (0)");
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    const adult = stop
+      .getByRole("group", { name: "Áp dụng cho: Vé tham quan (người lớn)" })
+      .getByRole("checkbox", { name: "Linh" });
+    await expect(adult).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(adult).toBeFocused();
+    await page.keyboard.press("Space");
+
+    await expect(stop.getByText("Lựa chọn (1)")).toBeVisible();
+    await expect(adult).toBeChecked();
+    await expect(adult).toBeFocused();
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.itinerary[0]!.stops[1]!.selections).toEqual([
+      {
+        participantId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+        optionIds: ["p002-m1"],
+      },
+    ]);
+  });
+
   test("updates the participants with the keyboard alone", async ({ page }) => {
     await mockPlanner(page);
     const { participantChanges } = await mockSession(page, groupSession);
@@ -328,6 +376,30 @@ test.describe("Planner", () => {
         .click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByRole("listitem")).toHaveCount(2);
+      await expectNoSeriousViolations(page);
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectNoOverflow(page);
+      }
+    });
+
+    test(`has no axe violations with an options panel open in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await mockPlanner(page);
+      await mockPlaceDetails(page);
+      await mockSession(page, optionsSession);
+      await page.goto(plannerPath);
+      await page
+        .getByText(locale === "vi" ? "Lựa chọn (1)" : "Options (1)")
+        .click();
+      const stop = page.locator(
+        'li[data-stop-id="8d0f2a4c-6e8a-4b0d-9f1e-5a7c9b1d3f46"]',
+      );
+      await expect(
+        stop.getByRole("checkbox", { name: "An", exact: true }),
+      ).toHaveCount(3);
       await expectNoSeriousViolations(page);
       for (const width of [320, 1440]) {
         await page.setViewportSize({ width, height: 900 });

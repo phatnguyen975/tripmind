@@ -102,7 +102,7 @@ export function plannedPlace(
     nameVi,
     nameEn,
     ...(typicalDurationMin === null ? {} : { typicalDurationMin }),
-    pricedOptions: [],
+    pricedOptions: pricedOptions(placeId),
   };
 }
 
@@ -121,7 +121,13 @@ export interface StopFixture {
 
 const optionFacts: Record<
   string,
-  { name: string; priceVnd: number; visitChargeRelation: string }
+  {
+    name: string;
+    priceVnd: number;
+    visitChargeRelation: string;
+    /** The option left the release: no longer in the place's details. */
+    retired?: boolean;
+  }
 > = {
   "p001-d1": {
     name: "Nước suối (fixture)",
@@ -138,12 +144,48 @@ const optionFacts: Record<
     priceVnd: 30000,
     visitChargeRelation: "coversVisit",
   },
+  "p002-m3": {
+    name: "Thuyết minh theo đoàn (fixture)",
+    priceVnd: 200000,
+    visitChargeRelation: "unresolved",
+  },
+  "p002-r1": {
+    name: "Vé cũ (fixture)",
+    priceVnd: 40000,
+    visitChargeRelation: "coversVisit",
+    retired: true,
+  },
   "p015-m2": {
     name: "Gửi xe máy",
     priceVnd: 5000,
     visitChargeRelation: "addOn",
   },
 };
+
+/** The options of one participant's selection, as the session shows them. */
+export function selectedOptions(optionIds: string[]) {
+  return optionIds.map((optionId) => {
+    const facts = optionFacts[optionId];
+    if (facts === undefined) {
+      throw new Error(`Add option ${optionId} to the planner fixtures`);
+    }
+    const { retired = false, ...shown } = facts;
+    return { optionId, ...shown, available: !retired };
+  });
+}
+
+/** The current priced options of a place, as its details list them. */
+function pricedOptions(placeId: string) {
+  return Object.entries(optionFacts)
+    .filter(([id, facts]) => id.startsWith(`${placeId}-`) && !facts.retired)
+    .map(([id, { name, priceVnd, visitChargeRelation }]) => ({
+      id,
+      name,
+      kind: "ticket",
+      priceVnd,
+      visitChargeRelation,
+    }));
+}
 
 function stopBody({
   stopId,
@@ -159,13 +201,7 @@ function stopBody({
     endMinute,
     selections: Object.entries(selections).map(([participantId, ids]) => ({
       participantId,
-      options: ids.map((optionId) => {
-        const facts = optionFacts[optionId];
-        if (facts === undefined) {
-          throw new Error(`Add option ${optionId} to the planner fixtures`);
-        }
-        return { optionId, ...facts, available: true };
-      }),
+      options: selectedOptions(ids),
     })),
   };
 }

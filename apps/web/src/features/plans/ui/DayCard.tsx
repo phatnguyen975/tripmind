@@ -21,6 +21,7 @@ import { MAX_STOPS_PER_DATE } from "../model/draftEdits";
 import { addStopFocusKey } from "../model/focusKeys";
 import { clockTime, formatMinute } from "../model/stopTime";
 import { StopCard, type MoveTarget, type StopActions } from "./StopCard";
+import type { OptionsTrip } from "./StopOptions";
 
 // The planner announces each stored move itself, so dragging says nothing.
 const silent: Announcements = {
@@ -40,6 +41,7 @@ interface Props {
   firstNumber: number;
   /** Every trip date with whether it is full. */
   tripDates: MoveTarget[];
+  trip: OptionsTrip;
   disabled: boolean;
   syncToken: string;
   actions: StopActions;
@@ -53,6 +55,7 @@ export function DayCard({
   stops,
   firstNumber,
   tripDates,
+  trip,
   disabled,
   syncToken,
   actions,
@@ -117,6 +120,7 @@ export function DayCard({
                     number={firstNumber + index}
                     window={window}
                     moveTargets={moveTargets}
+                    trip={trip}
                     disabled={disabled}
                     syncToken={syncToken}
                     actions={actions}

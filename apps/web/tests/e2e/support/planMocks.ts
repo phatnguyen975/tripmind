@@ -8,6 +8,7 @@ import {
   plannedPlace,
   plannerSession,
   plannerSessionId,
+  selectedOptions,
   stopUuid,
 } from "../../support/plannerFixtures.ts";
 
@@ -167,8 +168,19 @@ interface DraftRequest {
       placeId: string;
       startMinute: number;
       endMinute: number;
+      selections: { participantId: string; optionIds: string[] }[];
     }[];
   }[];
+}
+
+/** Serves place details, each with a 90-minute typical duration. */
+export async function mockPlaceDetails(page: Page) {
+  await page.route(/\/places\/p\d+$/, (route) => {
+    // A place page itself is served by the dev server.
+    if (route.request().resourceType() === "document") return route.fallback();
+    const id = new URL(route.request().url()).pathname.split("/").pop()!;
+    return route.fulfill({ json: plannedPlace(id, 90) });
+  });
 }
 
 /**
@@ -186,12 +198,7 @@ export async function mockPlacePicker(page: Page) {
       },
     }),
   );
-  await page.route(/\/places\/p\d+$/, (route) => {
-    // A place page itself is served by the dev server.
-    if (route.request().resourceType() === "document") return route.fallback();
-    const id = new URL(route.request().url()).pathname.split("/").pop()!;
-    return route.fulfill({ json: plannedPlace(id, 90) });
-  });
+  await mockPlaceDetails(page);
 }
 
 interface ParticipantsRequest {
@@ -249,15 +256,30 @@ export async function mockSession(
     drafts.push(request);
     const stops = current.draft.itinerary.flatMap((day) => day.stops);
     // A new stop, or a stop whose place changed, gets a new identity.
-    const stored = (stop: DraftRequest["itinerary"][number]["stops"][number]) =>
-      stops.find(
+    // A new stop, or a stop whose place changed, gets a new identity and no
+    // selections; any other stop keeps the selections it was sent with.
+    const stored = (
+      stop: DraftRequest["itinerary"][number]["stops"][number],
+    ) => {
+      const kept = stops.find(
         (item) =>
           item.stopId === stop.stopId && item.place.placeId === stop.placeId,
-      ) ?? {
-        stopId: stopUuid(++issued),
-        place: placeRef(stop.placeId),
-        selections: [],
+      );
+      if (!kept) {
+        return {
+          stopId: stopUuid(++issued),
+          place: placeRef(stop.placeId),
+          selections: [],
+        };
+      }
+      return {
+        ...kept,
+        selections: stop.selections.map(({ participantId, optionIds }) => ({
+          participantId,
+          options: selectedOptions(optionIds),
+        })),
       };
+    };
     current = {
       ...current,
       updatedAt: "2026-12-07T03:05:00.000Z",

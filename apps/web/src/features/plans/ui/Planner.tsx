@@ -22,6 +22,7 @@ import {
   removeStop,
   reorderStop,
   replaceStopPlace,
+  setOption,
   setStopTimes,
   toDraftRequest,
   toEditableItinerary,
@@ -41,6 +42,7 @@ import { DayCard } from "./DayCard";
 import { ParticipantsCard } from "./ParticipantsCard";
 import { PlacePicker, type PickNotice } from "./PlacePicker";
 import type { StopActions, TimeCommit } from "./StopCard";
+import type { OptionChange, OptionsTrip } from "./StopOptions";
 import { TripDetailsDialog } from "./TripDetailsDialog";
 
 const linkClass =
@@ -343,6 +345,25 @@ export function Planner({
     );
   };
 
+  /** Selects or clears one option for the given participants at a stop. */
+  const changeOption: OptionChange = (position, change) => {
+    editDraft(
+      (itinerary) => ({
+        ok: true,
+        itinerary: setOption(
+          itinerary,
+          position,
+          change.participantIds,
+          change.optionId,
+          change.selected,
+        ),
+      }),
+      change.focusKey,
+      copy.optionsChanged.replace("{place}", stopName(position)),
+      change.rejectedFocusKey,
+    );
+  };
+
   const stopActions: StopActions = {
     commitTimes,
     move,
@@ -350,6 +371,7 @@ export function Planner({
     moveToDay,
     replace: (position) => openPicker({ kind: "replace", position }),
     remove: removeAt,
+    setOption: changeOption,
   };
 
   /** Sends changed trip details; the dialog shows field errors itself. */
@@ -393,6 +415,11 @@ export function Planner({
   };
 
   const days = plannerDays(session);
+  const optionsTrip: OptionsTrip = {
+    client,
+    participants: session.inputs.participants,
+    group: session.inputs.scope === "group",
+  };
   const tripDates = session.inputs.days.map(({ date }) => ({
     date,
     full: stopsOn(date).length >= MAX_STOPS_PER_DATE,
@@ -543,6 +570,7 @@ export function Planner({
               {...day}
               disabled={disabled}
               tripDates={tripDates}
+              trip={optionsTrip}
               syncToken={syncToken}
               actions={stopActions}
               onAddStop={(date) => openPicker({ kind: "add", date })}
