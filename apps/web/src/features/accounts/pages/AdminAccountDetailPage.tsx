@@ -4,10 +4,20 @@ import { useEffect, useRef } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { ApiError, type HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
-import { Button } from "@/shared/ui";
+import { Button, StatusChip, type StatusTone } from "@/shared/ui";
 import { getManagedAccountDetail } from "../api/adminAccountsApi";
 import { adminAccountsMessages } from "../locales/adminAccountsMessages";
-import type { ManagedAccountDetail } from "../model/adminAccountsSchema";
+import type {
+  ManagedAccountDetail,
+  ManagedAccountStatus,
+} from "../model/adminAccountsSchema";
+import { formatAdminTimestamp } from "../model/formatAdminTimestamp";
+
+const STATUS_TONE: Record<ManagedAccountStatus, StatusTone> = {
+  active: "success",
+  pending_activation: "pending",
+  suspended: "error",
+};
 
 export interface AdminAccountDetailPageProps {
   httpClient: HttpClient;
@@ -196,7 +206,7 @@ export function AdminAccountDetailPage({
       )}
 
       {detail && (
-        <div className="mt-3">
+        <div className="mt-3 space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <h1
@@ -211,6 +221,118 @@ export function AdminAccountDetailPage({
                 {detail.email}
               </p>
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <section
+              aria-labelledby="metadata-heading"
+              className="rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 shadow-sm"
+            >
+              <h2
+                id="metadata-heading"
+                className="text-base font-semibold text-[var(--color-text)]"
+              >
+                {detailCopy.metadataTitle}
+              </h2>
+              <dl className="mt-4 space-y-3 text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-border)] pb-2">
+                  <dt className="font-medium text-[var(--color-text-muted)]">
+                    {detailCopy.displayNameLabel}
+                  </dt>
+                  <dd className="break-words text-right text-[var(--color-text)]">
+                    {detail.displayName}
+                  </dd>
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-border)] pb-2">
+                  <dt className="font-medium text-[var(--color-text-muted)]">
+                    {detailCopy.emailLabel}
+                  </dt>
+                  <dd className="break-all text-right text-[var(--color-text)]">
+                    {detail.email}
+                  </dd>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-2">
+                  <dt className="font-medium text-[var(--color-text-muted)]">
+                    {detailCopy.roleLabel}
+                  </dt>
+                  <dd>
+                    <StatusChip
+                      tone="neutral"
+                      label={copy.roles[detail.role]}
+                    />
+                  </dd>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-2">
+                  <dt className="font-medium text-[var(--color-text-muted)]">
+                    {detailCopy.statusLabel}
+                  </dt>
+                  <dd>
+                    <StatusChip
+                      tone={STATUS_TONE[detail.status]}
+                      label={copy.statuses[detail.status]}
+                    />
+                  </dd>
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-border)] pb-2">
+                  <dt className="font-medium text-[var(--color-text-muted)]">
+                    {detailCopy.createdAtLabel}
+                  </dt>
+                  <dd className="text-right text-[var(--color-text)]">
+                    {formatAdminTimestamp(detail.createdAt, locale)}
+                  </dd>
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-border)] pb-2">
+                  <dt className="font-medium text-[var(--color-text-muted)]">
+                    {detailCopy.activatedAtLabel}
+                  </dt>
+                  <dd className="text-right text-[var(--color-text)]">
+                    {detail.activatedAt
+                      ? formatAdminTimestamp(detail.activatedAt, locale)
+                      : detailCopy.notActivated}
+                  </dd>
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--color-border)] pb-2">
+                  <dt className="font-medium text-[var(--color-text-muted)]">
+                    {detailCopy.signInMethodsLabel}
+                  </dt>
+                  <dd className="break-words text-right text-[var(--color-text)]">
+                    {(() => {
+                      const methods: string[] = [];
+                      if (detail.signInMethods.hasLocalPassword) {
+                        methods.push(detailCopy.localPassword);
+                      }
+                      for (const provider of detail.signInMethods
+                        .linkedProviders) {
+                        methods.push(provider);
+                      }
+                      return methods.length > 0
+                        ? methods.join(", ")
+                        : detailCopy.noSignInMethods;
+                    })()}
+                  </dd>
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <dt className="font-medium text-[var(--color-text-muted)]">
+                    {detailCopy.activeSessionsLabel}
+                  </dt>
+                  <dd className="text-right font-medium text-[var(--color-text)]">
+                    {detail.activeSessionCount}
+                  </dd>
+                </div>
+              </dl>
+
+              {detail.role === "business" &&
+                detail.status === "pending_activation" && (
+                  <div className="mt-5">
+                    <Link
+                      to="/admin/business-invitations"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]"
+                    >
+                      {detailCopy.openBusinessInvitations}
+                    </Link>
+                  </div>
+                )}
+            </section>
           </div>
         </div>
       )}
