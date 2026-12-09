@@ -1,0 +1,110 @@
+import type { SupportedLocale } from "@/shared/i18n";
+
+/** Text whose wording depends on a count. */
+export interface CountForms {
+  one: string;
+  other: string;
+}
+
+const vi = {
+  nav: "Khoảnh khắc",
+  loading: "Đang tải…",
+  tryAgain: "Thử lại",
+  close: "Đóng",
+
+  feedTitle: "Khoảnh khắc",
+  feedIntro: "Những khoảnh khắc du lịch mới nhất ở Thành phố Hồ Chí Minh.",
+  feedLabel: "Khoảnh khắc",
+  showMore: "Xem thêm",
+  allShown: "Đã hiển thị tất cả.",
+  emptyTitle: "Chưa có khoảnh khắc nào",
+  emptyBody: "Hãy là người đầu tiên chia sẻ một khoảnh khắc du lịch.",
+  errorTitle: "Không tải được khoảnh khắc",
+  errorBody: "Đã có lỗi khi kết nối. Hãy thử lại.",
+  edited: "Đã sửa {time}",
+
+  like: "Thích",
+  comment: "Bình luận",
+  likeLabel: {
+    one: "Thích khoảnh khắc của {name}, {count} lượt thích",
+    other: "Thích khoảnh khắc của {name}, {count} lượt thích",
+  } satisfies CountForms,
+  commentLabel: {
+    one: "Bình luận về khoảnh khắc của {name}, {count} bình luận",
+    other: "Bình luận về khoảnh khắc của {name}, {count} bình luận",
+  } satisfies CountForms,
+  toComments: {
+    one: "Đến phần bình luận, {count} bình luận",
+    other: "Đến phần bình luận, {count} bình luận",
+  } satisfies CountForms,
+  liked: "Đã thích.",
+  unliked: "Đã bỏ thích.",
+  actionFailed: "Không thực hiện được. Hãy thử lại.",
+
+  back: "Khoảnh khắc",
+  commentsTitle: "Bình luận",
+  postDocumentTitle: "{name} · Khoảnh khắc",
+  notFoundTitle: "Không tìm thấy khoảnh khắc",
+  notFoundBody: "Khoảnh khắc này không còn hiển thị.",
+
+  signInPromptTitle: "Đăng nhập để tiếp tục",
+  signInPromptBody:
+    "Bạn cần đăng nhập để thích, bình luận hoặc chia sẻ khoảnh khắc. Bạn vẫn có thể xem khoảnh khắc mà không cần đăng nhập.",
+  signIn: "Đăng nhập",
+  notNow: "Để sau",
+};
+
+type PublishingMessages = typeof vi;
+
+const en: PublishingMessages = {
+  nav: "Moments",
+  loading: "Loading…",
+  tryAgain: "Try again",
+  close: "Close",
+
+  feedTitle: "Moments",
+  feedIntro: "The latest travel moments from Ho Chi Minh City.",
+  feedLabel: "Moments",
+  showMore: "Show more",
+  allShown: "Everything is shown.",
+  emptyTitle: "No moments yet",
+  emptyBody: "Be the first to share a travel moment.",
+  errorTitle: "Moments could not be loaded",
+  errorBody: "Something went wrong with the connection. Try again.",
+  edited: "Edited {time}",
+
+  like: "Like",
+  comment: "Comment",
+  likeLabel: {
+    one: "Like {name}'s moment, {count} like",
+    other: "Like {name}'s moment, {count} likes",
+  },
+  commentLabel: {
+    one: "Comment on {name}'s moment, {count} comment",
+    other: "Comment on {name}'s moment, {count} comments",
+  },
+  toComments: {
+    one: "Go to comments, {count} comment",
+    other: "Go to comments, {count} comments",
+  },
+  liked: "Liked.",
+  unliked: "Like removed.",
+  actionFailed: "That did not work. Try again.",
+
+  back: "Moments",
+  commentsTitle: "Comments",
+  postDocumentTitle: "{name} · Moments",
+  notFoundTitle: "Moment not found",
+  notFoundBody: "This moment is no longer shown.",
+
+  signInPromptTitle: "Sign in to continue",
+  signInPromptBody:
+    "Sign in to like, comment on or share moments. You can keep reading moments without signing in.",
+  signIn: "Sign in",
+  notNow: "Not now",
+};
+
+export const publishingMessages: Record<SupportedLocale, PublishingMessages> = {
+  vi,
+  en,
+};

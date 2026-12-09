@@ -1,0 +1,57 @@
+import { z } from "zod";
+
+// The publishing feature reads only the fields its screens use. Objects are
+// not strict, so other fields of a real body never cause a rejection.
+
+/**
+ * Moment content as stored. It is checked here only as a document object:
+ * the renderer keeps the supported subset and shows everything else inert,
+ * so one unsupported node never fails a whole feed page.
+ */
+export const richTextDocumentSchema = z.looseObject({
+  type: z.string(),
+});
+
+const authorSchema = z.object({
+  displayName: z.string().min(1),
+  // An avatar that is not an http(s) address falls back to the default one.
+  avatarUrl: z
+    .url({ protocol: /^https?$/ })
+    .nullable()
+    .catch(null),
+});
+
+const postViewerSchema = z.object({
+  likedByMe: z.boolean(),
+  canEdit: z.boolean(),
+  canWithdraw: z.boolean(),
+});
+
+export const postSchema = z.object({
+  postId: z.uuid(),
+  kind: z.enum(["moment", "promotion"]),
+  revision: z.number().int().min(1),
+  author: authorSchema,
+  content: richTextDocumentSchema,
+  publishedAt: z.iso.datetime({ offset: true }),
+  editedAt: z.iso.datetime({ offset: true }).nullable(),
+  likeCount: z.number().int().min(0),
+  commentCount: z.number().int().min(0),
+  viewer: postViewerSchema.nullable(),
+});
+
+export const postPageSchema = z.object({
+  items: z.array(postSchema).max(50),
+  nextCursor: z.string().min(1).max(512).nullable(),
+});
+
+export const likeStateSchema = z.object({
+  postId: z.uuid(),
+  likeCount: z.number().int().min(0),
+  likedByMe: z.boolean(),
+});
+
+export type RichTextDocument = z.infer<typeof richTextDocumentSchema>;
+export type Post = z.infer<typeof postSchema>;
+export type PostPage = z.infer<typeof postPageSchema>;
+export type LikeState = z.infer<typeof likeStateSchema>;
