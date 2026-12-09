@@ -67,6 +67,29 @@ func (q *Queries) DeletePostLike(ctx context.Context, arg DeletePostLikeParams) 
 	return err
 }
 
+const findCommentByCreateKey = `-- name: FindCommentByCreateKey :one
+SELECT id, create_digest FROM post_comments
+WHERE author_id = $1 AND create_key = $2
+`
+
+type FindCommentByCreateKeyParams struct {
+	AuthorID  pgtype.UUID
+	CreateKey string
+}
+
+type FindCommentByCreateKeyRow struct {
+	ID           pgtype.UUID
+	CreateDigest []byte
+}
+
+// The comment an author's creation key is bound to, whatever its visibility.
+func (q *Queries) FindCommentByCreateKey(ctx context.Context, arg FindCommentByCreateKeyParams) (FindCommentByCreateKeyRow, error) {
+	row := q.db.QueryRow(ctx, findCommentByCreateKey, arg.AuthorID, arg.CreateKey)
+	var i FindCommentByCreateKeyRow
+	err := row.Scan(&i.ID, &i.CreateDigest)
+	return i, err
+}
+
 const findMomentByCreateKey = `-- name: FindMomentByCreateKey :one
 SELECT id, create_digest FROM posts
 WHERE author_id = $1 AND kind = 'moment' AND create_key = $2
@@ -87,6 +110,43 @@ func (q *Queries) FindMomentByCreateKey(ctx context.Context, arg FindMomentByCre
 	row := q.db.QueryRow(ctx, findMomentByCreateKey, arg.AuthorID, arg.CreateKey)
 	var i FindMomentByCreateKeyRow
 	err := row.Scan(&i.ID, &i.CreateDigest)
+	return i, err
+}
+
+const getVisibleCommentByID = `-- name: GetVisibleCommentByID :one
+SELECT c.id, c.post_id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+JOIN posts p ON p.id = c.post_id AND p.state = 'published'
+JOIN accounts pa ON pa.id = p.author_id AND pa.status = 'active'
+WHERE c.id = $1 AND c.deleted_at IS NULL
+`
+
+type GetVisibleCommentByIDRow struct {
+	ID                pgtype.UUID
+	PostID            pgtype.UUID
+	AuthorID          pgtype.UUID
+	Body              *string
+	CreatedAt         pgtype.Timestamptz
+	AuthorDisplayName string
+	AuthorAvatarUrl   *string
+}
+
+// One visible comment: not deleted, active author, on a published post with an
+// active author.
+func (q *Queries) GetVisibleCommentByID(ctx context.Context, commentID pgtype.UUID) (GetVisibleCommentByIDRow, error) {
+	row := q.db.QueryRow(ctx, getVisibleCommentByID, commentID)
+	var i GetVisibleCommentByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.AuthorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.AuthorDisplayName,
+		&i.AuthorAvatarUrl,
+	)
 	return i, err
 }
 
@@ -215,6 +275,44 @@ func (q *Queries) InsertNextRevision(ctx context.Context, arg InsertNextRevision
 		arg.At,
 	)
 	return err
+}
+
+const insertPostComment = `-- name: InsertPostComment :one
+INSERT INTO post_comments (id, post_id, author_id, body, created_at, create_key, create_digest)
+VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)
+ON CONFLICT (author_id, create_key) DO NOTHING
+RETURNING id, created_at
+`
+
+type InsertPostCommentParams struct {
+	PostID       pgtype.UUID
+	AuthorID     pgtype.UUID
+	Body         *string
+	CreatedAt    pgtype.Timestamptz
+	CreateKey    string
+	CreateDigest []byte
+}
+
+type InsertPostCommentRow struct {
+	ID        pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+// Stores a plain-text comment on a visible post. A conflicting creation key
+// inserts nothing and returns no row; the caller then reads the winner in a
+// separate statement.
+func (q *Queries) InsertPostComment(ctx context.Context, arg InsertPostCommentParams) (InsertPostCommentRow, error) {
+	row := q.db.QueryRow(ctx, insertPostComment,
+		arg.PostID,
+		arg.AuthorID,
+		arg.Body,
+		arg.CreatedAt,
+		arg.CreateKey,
+		arg.CreateDigest,
+	)
+	var i InsertPostCommentRow
+	err := row.Scan(&i.ID, &i.CreatedAt)
+	return i, err
 }
 
 const insertPostLike = `-- name: InsertPostLike :exec

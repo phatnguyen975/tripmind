@@ -50,6 +50,11 @@ type PostLiker interface {
 	Unlike(ctx context.Context, actor publishing.Actor, postID string) (publishing.LikeState, error)
 }
 
+// CommentAdder adds a plain-text comment to a visible post.
+type CommentAdder interface {
+	Add(ctx context.Context, actor publishing.Actor, req publishing.AddCommentRequest) (publishing.AddCommentOutcome, error)
+}
+
 // Services supplies the publishing operations exposed by this package. An
 // operation that is not supplied has no route.
 type Services struct {
@@ -60,6 +65,7 @@ type Services struct {
 	Read          PostReader
 	Feed          FeedLister
 	Like          PostLiker
+	AddComment    CommentAdder
 }
 
 // RegisterRoutes composes the publishing endpoints on the shared router.
@@ -81,6 +87,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.Like != nil {
 		registerLikePost(router, services.Authorization, services.Like)
+	}
+	if services.AddComment != nil {
+		registerAddComment(router, services.Authorization, services.AddComment)
 	}
 }
 

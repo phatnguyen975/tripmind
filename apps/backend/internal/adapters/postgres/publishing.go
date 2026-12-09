@@ -418,3 +418,139 @@ func (p Publishing) setPostLike(ctx context.Context, accountID, postID string, l
 		LikedByMe: liked,
 	}, nil
 }
+
+// FindCommentByKey returns the comment the author's creation key is bound to.
+func (p Publishing) FindCommentByKey(ctx context.Context, authorID, key string) (publishing.BoundComment, bool, error) {
+	var author pgtype.UUID
+	if err := author.Scan(authorID); err != nil {
+		return publishing.BoundComment{}, false, fmt.Errorf("find comment by key author id: %w", err)
+	}
+	row, err := publishingsql.New(p.Pool).FindCommentByCreateKey(ctx, publishingsql.FindCommentByCreateKeyParams{
+		AuthorID:  author,
+		CreateKey: key,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return publishing.BoundComment{}, false, nil
+	}
+	if err != nil {
+		return publishing.BoundComment{}, false, fmt.Errorf("find comment by key: %w", err)
+	}
+	var digest [32]byte
+	copy(digest[:], row.CreateDigest)
+	comment, err := p.visibleCommentByID(ctx, p.Pool, row.ID, authorID)
+	if err != nil {
+		return publishing.BoundComment{}, false, err
+	}
+	return publishing.BoundComment{Digest: digest, Comment: comment}, true, nil
+}
+
+// AddComment stores a plain-text comment on a visible post in one transaction
+// after taking a shared lock on the visible post.
+func (p Publishing) AddComment(ctx context.Context, comment publishing.NewComment) (publishing.BoundComment, bool, error) {
+	var account, post pgtype.UUID
+	if err := account.Scan(comment.AuthorID); err != nil {
+		return publishing.BoundComment{}, false, fmt.Errorf("add comment author id: %w", err)
+	}
+	if err := post.Scan(comment.PostID); err != nil {
+		return publishing.BoundComment{}, false, publishing.ErrPostNotFound
+	}
+	var commentID pgtype.UUID
+	var created bool
+	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockActiveAccount(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		if _, err := queries.LockVisiblePost(ctx, post); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrPostNotFound
+		} else if err != nil {
+			return err
+		}
+		inserted, err := queries.InsertPostComment(ctx, publishingsql.InsertPostCommentParams{
+			PostID:       post,
+			AuthorID:     account,
+			Body:         &comment.Text,
+			CreatedAt:    pgtype.Timestamptz{Time: comment.At, Valid: true},
+			CreateKey:    comment.CreateKey,
+			CreateDigest: comment.Digest[:],
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		commentID = inserted.ID
+		created = true
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, publishing.ErrAccessDenied) || errors.Is(err, publishing.ErrPostNotFound) {
+			return publishing.BoundComment{}, false, err
+		}
+		return publishing.BoundComment{}, false, fmt.Errorf("add comment: %w", err)
+	}
+	if !created {
+		bound, found, err := p.FindCommentByKey(ctx, comment.AuthorID, comment.CreateKey)
+		if err != nil {
+			return publishing.BoundComment{}, false, err
+		}
+		if !found {
+			return publishing.BoundComment{}, false, publishing.ErrPostNotFound
+		}
+		return bound, false, nil
+	}
+	visible, err := p.visibleCommentByID(ctx, p.Pool, commentID, comment.AuthorID)
+	if err != nil {
+		return publishing.BoundComment{}, false, err
+	}
+	return publishing.BoundComment{Digest: comment.Digest, Comment: visible}, true, nil
+}
+
+func (p Publishing) visibleCommentByID(ctx context.Context, db publishingsql.DBTX, commentID pgtype.UUID, viewerID string) (*publishing.Comment, error) {
+	row, err := publishingsql.New(db).GetVisibleCommentByID(ctx, commentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get visible comment: %w", err)
+	}
+	var body string
+	if row.Body != nil {
+		body = *row.Body
+	}
+	var viewer *publishing.CommentViewer
+	if viewerID != "" {
+		viewer = &publishing.CommentViewer{CanDelete: row.AuthorID.String() == viewerID}
+	}
+	return &publishing.Comment{
+		ID:   row.ID.String(),
+		Text: body,
+		Author: publishing.Author{
+			DisplayName: row.AuthorDisplayName,
+			AvatarURL:   row.AuthorAvatarUrl,
+		},
+		CreatedAt: row.CreatedAt.Time.UTC(),
+		Viewer:    viewer,
+	}, nil
+}
+
+// IsPostVisible reports whether postID is currently published with an active author.
+func (p Publishing) IsPostVisible(ctx context.Context, postID string) (bool, error) {
+	var post pgtype.UUID
+	if err := post.Scan(postID); err != nil {
+		return false, nil
+	}
+	var visible bool
+	err := p.Pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM posts p
+		JOIN accounts a ON a.id = p.author_id AND a.status = 'active'
+		WHERE p.id = $1 AND p.state = 'published'
+	)`, post).Scan(&visible)
+	if err != nil {
+		return false, fmt.Errorf("is post visible: %w", err)
+	}
+	return visible, nil
+}

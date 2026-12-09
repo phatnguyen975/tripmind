@@ -164,3 +164,29 @@ WHERE l.post_id = @post_id AND la.status = 'active';
 -- Removes only the requester's like from the post.
 DELETE FROM post_likes
 WHERE post_id = @post_id AND account_id = @account_id;
+
+
+-- name: InsertPostComment :one
+-- Stores a plain-text comment on a visible post. A conflicting creation key
+-- inserts nothing and returns no row; the caller then reads the winner in a
+-- separate statement.
+INSERT INTO post_comments (id, post_id, author_id, body, created_at, create_key, create_digest)
+VALUES (gen_random_uuid(), @post_id, @author_id, @body, @created_at, @create_key, @create_digest)
+ON CONFLICT (author_id, create_key) DO NOTHING
+RETURNING id, created_at;
+
+-- name: FindCommentByCreateKey :one
+-- The comment an author's creation key is bound to, whatever its visibility.
+SELECT id, create_digest FROM post_comments
+WHERE author_id = @author_id AND create_key = @create_key;
+
+-- name: GetVisibleCommentByID :one
+-- One visible comment: not deleted, active author, on a published post with an
+-- active author.
+SELECT c.id, c.post_id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+JOIN posts p ON p.id = c.post_id AND p.state = 'published'
+JOIN accounts pa ON pa.id = p.author_id AND pa.status = 'active'
+WHERE c.id = @comment_id AND c.deleted_at IS NULL;
