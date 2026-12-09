@@ -12,6 +12,7 @@ import type { PostActions } from "../model/postActions";
 import { useLike } from "../model/useLike";
 import { RichText } from "./RichText";
 import { MomentEdit } from "./MomentEdit";
+import { MomentWithdrawDialog } from "./MomentWithdrawDialog";
 
 const actionClass =
   "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border px-3 font-semibold no-underline";
@@ -77,10 +78,13 @@ export function PostCard({
   const name = post.author.displayName;
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const openingEditor = useRef(false);
+  const openingAction = useRef(false);
+  const [withdrawViewer, setWithdrawViewer] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ post: Post; viewer: string } | null>(null);
   const canEdit =
     actions.signedIn && post.kind === "moment" && post.viewer?.canEdit;
+  const canWithdraw =
+    actions.signedIn && post.kind === "moment" && post.viewer?.canWithdraw;
   const activeEdit =
     canEdit && edit?.viewer === actions.viewerKey ? edit.post : null;
   const closeEdit = () => {
@@ -129,7 +133,7 @@ export function PostCard({
             )}
           </p>
         </div>
-        {canEdit && (
+        {(canEdit || canWithdraw) && (
           <DropdownMenu.Root modal={false}>
             <DropdownMenu.Trigger asChild>
               <button
@@ -149,26 +153,47 @@ export function PostCard({
                 sideOffset={4}
                 className="z-20 rounded-md border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--text)] shadow-md"
                 onCloseAutoFocus={(event) => {
-                  if (openingEditor.current) {
+                  if (openingAction.current) {
                     event.preventDefault();
-                    openingEditor.current = false;
+                    openingAction.current = false;
                   }
                 }}
               >
-                <DropdownMenu.Item
-                  className="min-h-11 cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-[var(--soft)]"
-                  onSelect={() => {
-                    openingEditor.current = true;
-                    setEdit({ post, viewer: actions.viewerKey });
-                  }}
-                >
-                  {locale === "vi" ? "Sửa" : "Edit"}
-                </DropdownMenu.Item>
+                {canEdit && (
+                  <DropdownMenu.Item
+                    className="min-h-11 cursor-pointer rounded px-3 py-2 outline-none data-highlighted:bg-[var(--soft)]"
+                    onSelect={() => {
+                      openingAction.current = true;
+                      setEdit({ post, viewer: actions.viewerKey });
+                    }}
+                  >
+                    {locale === "vi" ? "Sửa" : "Edit"}
+                  </DropdownMenu.Item>
+                )}
+                {canWithdraw && (
+                  <DropdownMenu.Item
+                    className="min-h-11 cursor-pointer rounded px-3 py-2 text-[var(--error)] outline-none data-highlighted:bg-[var(--soft)]"
+                    onSelect={() => {
+                      openingAction.current = true;
+                      setWithdrawViewer(actions.viewerKey);
+                    }}
+                  >
+                    {copy.withdraw}
+                  </DropdownMenu.Item>
+                )}
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
         )}
       </div>
+      {canWithdraw && withdrawViewer === actions.viewerKey && (
+        <MomentWithdrawDialog
+          postId={post.postId}
+          actions={actions}
+          close={() => setWithdrawViewer(null)}
+          restoreFocus={() => menuTrigger.current?.focus()}
+        />
+      )}
 
       {activeEdit ? (
         <MomentEdit

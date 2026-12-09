@@ -141,6 +141,107 @@ it.each(["Keep my edit", "Edit the latest version", "Cancel"] as const)(
   },
 );
 
+it.each([false, true])(
+  "withdraws only after confirmation on detail route %s",
+  async (detail) => {
+    const user = userEvent.setup();
+    const original = post({
+      viewer: { canEdit: false, canWithdraw: true, likedByMe: false },
+    });
+    const tokens: Array<string | null> = [];
+    serveSession("member");
+    serveFeed([original]);
+    servePost(original);
+    server.use(
+      http.delete(`${api}/moments/${original.postId}`, ({ request }) => {
+        tokens.push(request.headers.get("Authorization"));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderFeed(detail ? `/moments/${original.postId}` : "/moments");
+    const trigger = await screen.findByRole("button", {
+      name: "Moment actions",
+    });
+    await user.click(trigger);
+    expect(
+      screen.queryByRole("menuitem", { name: "Edit" }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Withdraw moment" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Withdraw this moment?",
+    });
+    expect(dialog).toHaveAccessibleDescription(/likes and its comments/);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(tokens).toHaveLength(0);
+    await user.click(trigger);
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Withdraw moment" }),
+    );
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Withdraw moment",
+      }),
+    );
+    expect(await screen.findByText("Moment withdrawn.")).toBeInTheDocument();
+    expect(tokens).toEqual(["Bearer member-token"]);
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", {
+        name: detail ? "Moment not found" : "Moments",
+      }),
+    ).toHaveFocus();
+  },
+);
+
+it.each([204, 404])(
+  "reconciles withdrawal after a lost response and retry %s",
+  async (status) => {
+    const user = userEvent.setup();
+    const original = post({
+      viewer: { canEdit: true, canWithdraw: true, likedByMe: false },
+    });
+    let calls = 0;
+    serveSession("member");
+    serveFeed([original]);
+    server.use(
+      http.delete(`${api}/moments/${original.postId}`, () => {
+        calls += 1;
+        if (calls === 1) return HttpResponse.error();
+        return status === 404
+          ? problem("post-not-found", 404)
+          : new HttpResponse(null, { status });
+      }),
+    );
+    renderFeed();
+    await user.click(
+      await screen.findByRole("button", { name: "Moment actions" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Withdraw moment" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Withdraw moment" }),
+    );
+    const retry = await within(dialog).findByRole("button", {
+      name: "Try again",
+    });
+    expect(retry).toHaveFocus();
+    await user.click(retry);
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(calls).toBe(2);
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+    if (status === 204) {
+      expect(await screen.findByText("Moment withdrawn.")).toBeInTheDocument();
+    } else {
+      expect(screen.getByTestId("moments-announcer")).toBeEmptyDOMElement();
+    }
+  },
+);
+
 it("cancels editing without sending a write and returns focus to the menu", async () => {
   const user = userEvent.setup();
   serveSession("member");

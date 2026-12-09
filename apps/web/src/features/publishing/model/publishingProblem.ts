@@ -5,6 +5,7 @@ export type PublishingProblem =
   | { kind: "invalidListQuery" }
   | { kind: "unauthenticated" }
   | { kind: "accessDenied" }
+  | { kind: "notAuthor" }
   | { kind: "postNotFound" }
   | { kind: "invalidContent"; code: "required" | "tooLong" | "invalid" }
   | { kind: "staleRevision"; current: Post }
@@ -25,6 +26,7 @@ export function describePublishingProblem(error: unknown): PublishingProblem {
     status === expected && problem.type === problemType(name);
   if (is("invalid-post-list-query", 400)) return { kind: "invalidListQuery" };
   if (is("access-denied", 403)) return { kind: "accessDenied" };
+  if (is("not-author", 403)) return { kind: "notAuthor" };
   if (is("post-not-found", 404)) return { kind: "postNotFound" };
   if (is("post-revision-stale", 409)) {
     const current = postSchema.safeParse(problem.currentPost);

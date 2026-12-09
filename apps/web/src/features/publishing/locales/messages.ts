@@ -11,6 +11,7 @@ const vi = {
   loading: "Đang tải…",
   tryAgain: "Thử lại",
   close: "Đóng",
+  withdraw: "Gỡ khoảnh khắc",
 
   feedTitle: "Khoảnh khắc",
   feedIntro: "Những khoảnh khắc du lịch mới nhất ở Thành phố Hồ Chí Minh.",
@@ -62,6 +63,7 @@ const en: PublishingMessages = {
   loading: "Loading…",
   tryAgain: "Try again",
   close: "Close",
+  withdraw: "Withdraw moment",
 
   feedTitle: "Moments",
   feedIntro: "The latest travel moments from Ho Chi Minh City.",

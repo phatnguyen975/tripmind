@@ -72,6 +72,18 @@ export async function publishMoment(
   );
 }
 
+export async function withdrawMoment(
+  client: HttpClient,
+  postId: string,
+  signal: AbortSignal,
+): Promise<void> {
+  await client.request<void>(`/moments/${encodeURIComponent(postId)}`, {
+    method: "DELETE",
+    auth: true,
+    signal,
+  });
+}
+
 export async function editMoment(
   client: HttpClient,
   postId: string,
