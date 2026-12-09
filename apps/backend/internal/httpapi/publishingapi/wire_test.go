@@ -43,13 +43,14 @@ type publisherStub struct {
 }
 
 type publishCall struct {
-	actor    publishing.Actor
-	key      string
-	document string
+	actor        publishing.Actor
+	key          string
+	document     string
+	bodyRejected bool
 }
 
-func (s *publisherStub) Publish(_ context.Context, actor publishing.Actor, key string, document []byte) (publishing.PublishOutcome, error) {
-	s.calls = append(s.calls, publishCall{actor, key, string(document)})
+func (s *publisherStub) Publish(_ context.Context, actor publishing.Actor, request publishing.PublishRequest) (publishing.PublishOutcome, error) {
+	s.calls = append(s.calls, publishCall{actor, request.Key, string(request.Document), request.BodyRejected})
 	return s.outcome, s.err
 }
 

@@ -2,6 +2,7 @@ package publishingapi
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -31,10 +32,22 @@ func registerPublishMoment(router *gin.Engine, auth accounts.Authorization, publ
 			return
 		}
 		document := decodeMoment(body)
-		if body.WriteInvalidIfAny(c) {
-			return
+		// A body with field issues still goes to the operation: the key's
+		// binding is checked before any 422, so a bound key is a 409.
+		rejected := body.HasIssues()
+		outcome, err := publish.Publish(c.Request.Context(), actor, publishing.PublishRequest{Key: key, Document: document, BodyRejected: rejected})
+		if rejected {
+			switch {
+			case errors.Is(err, publishing.ErrInvalidRequest):
+				body.WriteInvalidIfAny(c)
+				return
+			case err == nil:
+				// The operation accepted what the transport layer rejected.
+				slog.Error("publish accepted a rejected request body")
+				httpapi.WriteInternalError(c)
+				return
+			}
 		}
-		outcome, err := publish.Publish(c.Request.Context(), actor, key, document)
 		if writeMomentError(c, err) {
 			return
 		}
@@ -94,6 +107,7 @@ func writeMomentError(c *gin.Context, err error) bool {
 	case errors.Is(err, publishing.ErrInvalidIdempotencyKey):
 		writeInvalidKey(c)
 	default:
+		slog.Error("publish moment failed", "error", err)
 		httpapi.WriteInternalError(c)
 	}
 	return true

@@ -1,8 +1,10 @@
 package publishingapi
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"strings"
@@ -203,6 +205,7 @@ func TestPublishMomentRejectsInvalidBodies(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newRig(account("member", "active"))
+			r.stub.err = publishing.ErrInvalidRequest // the key is not bound
 			req := r.valid(t)
 			req.body = test.body
 			response := r.post(t, req)
@@ -223,8 +226,8 @@ func TestPublishMomentRejectsInvalidBodies(t *testing.T) {
 			if !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("errors = %v, want %v", got, test.want)
 			}
-			if len(r.stub.calls) != 0 {
-				t.Fatal("an invalid body reached the operation")
+			if len(r.stub.calls) != 1 || !r.stub.calls[0].bodyRejected || r.stub.calls[0].key != validKey {
+				t.Fatalf("calls = %+v, want one call that carries the key and the rejection", r.stub.calls)
 			}
 		})
 	}
@@ -281,5 +284,65 @@ func TestPublishMomentMapsOperationErrors(t *testing.T) {
 				t.Fatalf("the response leaks the failure: %s", response.Body.String())
 			}
 		})
+	}
+}
+
+// TestPublishMomentChecksTheKeyBeforeARejectedBody covers the contract order:
+// the key's binding comes before every 422, so the operation decides.
+func TestPublishMomentChecksTheKeyBeforeARejectedBody(t *testing.T) {
+	for name, body := range map[string]string{
+		"missing content":  `{}`,
+		"unknown property": `{"authorId":"` + lanID + `","content":` + breakfast + `}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(account("member", "active"))
+			r.stub.err = publishing.ErrIdempotencyKeyReused
+			req := r.valid(t)
+			req.body = body
+			response := r.post(t, req)
+			if response.Code != http.StatusConflict {
+				t.Fatalf("status = %d, want 409: %s", response.Code, response.Body.String())
+			}
+			if got := decodeProblem(t, response).Type; got != "urn:tripmind:problem:idempotency-key-reused" {
+				t.Fatalf("type = %q", got)
+			}
+		})
+	}
+}
+
+// A rejected body that the operation accepts would publish something the
+// transport layer found malformed, so it is an internal fault, not a success.
+func TestPublishMomentNeverPublishesARejectedBody(t *testing.T) {
+	r := newRig(account("member", "active"))
+	r.stub.outcome = publishing.PublishOutcome{Post: lanPost()}
+	req := r.valid(t)
+	req.body = `{}`
+	if response := r.post(t, req); response.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", response.Code)
+	}
+}
+
+// An unexpected failure is logged once for operators, with the error and
+// without the request's content, display names or tokens.
+func TestPublishMomentLogsAnInternalFailureOnce(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(previous)
+
+	r := newRig(account("member", "active"))
+	r.stub.err = errors.New("publish moment: insert failed (SQLSTATE 53300)")
+	req := r.valid(t)
+	if response := r.post(t, req); response.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", response.Code)
+	}
+	got := logs.String()
+	if strings.Count(got, "publish moment failed") != 1 || !strings.Contains(got, "SQLSTATE 53300") {
+		t.Fatalf("logs = %q, want one \"publish moment failed\" record carrying the error", got)
+	}
+	for _, secret := range []string{"Bánh mì", strings.TrimPrefix(req.authorization, "Bearer "), validKey} {
+		if strings.Contains(got, secret) {
+			t.Fatalf("logs hold %q: %s", secret, got)
+		}
 	}
 }

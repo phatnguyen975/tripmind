@@ -20,7 +20,7 @@ const (
 
 // MomentPublisher publishes a moment for an active member.
 type MomentPublisher interface {
-	Publish(ctx context.Context, actor publishing.Actor, key string, document []byte) (publishing.PublishOutcome, error)
+	Publish(ctx context.Context, actor publishing.Actor, request publishing.PublishRequest) (publishing.PublishOutcome, error)
 }
 
 // Services supplies the publishing operations exposed by this package. An

@@ -85,3 +85,53 @@ func (p *contentParser) value(pointer string, depth int) (any, error) {
 func escapePointer(token string) string {
 	return strings.NewReplacer("~", "~0", "/", "~1").Replace(token)
 }
+
+// hasUnpairedSurrogate reports a \uD800 to \uDFFF escape that is not half of a
+// valid surrogate pair. A decoder turns it into U+FFFD without a word, and
+// PostgreSQL cannot store it in jsonb, so the rule rejects it before either
+// can change or refuse the document. It must run on a document that parsed:
+// every backslash is then inside a string.
+func hasUnpairedSurrogate(document []byte) bool {
+	for i := 0; i < len(document); i++ {
+		if document[i] != '\\' {
+			continue
+		}
+		if i+1 >= len(document) || document[i+1] != 'u' {
+			i++ // an escaped character, such as \\ or \"
+			continue
+		}
+		unit, ok := hexUnit(document, i+2)
+		switch {
+		case !ok:
+			return false
+		case unit >= 0xD800 && unit <= 0xDBFF:
+			low, ok := pairedLowSurrogate(document, i+6)
+			if !ok || low < 0xDC00 || low > 0xDFFF {
+				return true
+			}
+			i += 11
+		case unit >= 0xDC00 && unit <= 0xDFFF:
+			return true
+		default:
+			i += 5
+		}
+	}
+	return false
+}
+
+// pairedLowSurrogate reads a \uXXXX escape that starts at i.
+func pairedLowSurrogate(document []byte, i int) (uint64, bool) {
+	if i+1 >= len(document) || document[i] != '\\' || document[i+1] != 'u' {
+		return 0, false
+	}
+	return hexUnit(document, i+2)
+}
+
+// hexUnit reads four hexadecimal digits that start at i.
+func hexUnit(document []byte, i int) (uint64, bool) {
+	if i+4 > len(document) {
+		return 0, false
+	}
+	unit, err := strconv.ParseUint(string(document[i:i+4]), 16, 16)
+	return unit, err == nil
+}

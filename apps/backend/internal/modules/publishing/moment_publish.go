@@ -15,6 +15,19 @@ type MomentPublisher struct {
 	Now   func() time.Time
 }
 
+// PublishRequest is one publish request, as the transport layer read it.
+type PublishRequest struct {
+	// Key is the Idempotency-Key header.
+	Key string
+	// Document is the submitted content document, empty when the body had none.
+	Document []byte
+	// BodyRejected reports that the transport layer found the request body
+	// malformed: content missing, or a field that is not declared. Such a
+	// request is checked against its key like any other, but can never be
+	// accepted.
+	BodyRejected bool
+}
+
 // PublishOutcome is the result of a publish request.
 type PublishOutcome struct {
 	Post Post
@@ -27,7 +40,8 @@ type PublishOutcome struct {
 // Checks run in the contract order: access, the key's shape, then the key's
 // binding (replay, a moment no longer visible, or reuse), then content. A
 // request that is rejected binds no key.
-func (p MomentPublisher) Publish(ctx context.Context, actor Actor, key string, document []byte) (PublishOutcome, error) {
+func (p MomentPublisher) Publish(ctx context.Context, actor Actor, request PublishRequest) (PublishOutcome, error) {
+	key, document := request.Key, request.Document
 	if !Eligible(actor) {
 		return PublishOutcome{}, ErrAccessDenied
 	}
@@ -38,6 +52,10 @@ func (p MomentPublisher) Publish(ctx context.Context, actor Actor, key string, d
 		return PublishOutcome{}, errStoreNotConfigured
 	}
 	content, fields := ValidateMomentContent(document)
+	if request.BodyRejected {
+		// Whatever the document holds, the request can never be accepted.
+		content, fields = MomentContent{}, []FieldError{{Pointer: ContentPointer, Code: CodeInvalid}}
+	}
 
 	bound, found, err := p.Store.FindMomentByKey(ctx, actor.AccountID, key)
 	if err != nil {
@@ -48,6 +66,9 @@ func (p MomentPublisher) Publish(ctx context.Context, actor Actor, key string, d
 	}
 	if len(fields) > 0 {
 		// A rejected request binds no key.
+		if request.BodyRejected {
+			return PublishOutcome{}, ErrInvalidRequest
+		}
 		return PublishOutcome{}, &InvalidContentError{Fields: fields}
 	}
 

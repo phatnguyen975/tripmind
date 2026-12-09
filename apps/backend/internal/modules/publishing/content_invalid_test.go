@@ -92,6 +92,11 @@ func TestMomentContentRejectsUnsupportedContent(t *testing.T) {
 		{"ordered list start of 0", rawDoc(`{"type":"orderedList","attrs":{"start":0},"content":[{"type":"listItem","content":[` + para + `]}]}`), invalidAt("/content/content/0/attrs/start")},
 		{"ordered list start that is not whole", rawDoc(`{"type":"orderedList","attrs":{"start":1.5},"content":[{"type":"listItem","content":[` + para + `]}]}`), invalidAt("/content/content/0/attrs/start")},
 		{"too many blocks", `{"type":"doc","content":[` + strings.TrimSuffix(strings.Repeat(para+",", 201), ",") + `]}`, invalidAt("/content/content")},
+		{"lone high surrogate escape", rawDoc(`{"type":"paragraph","content":[{"type":"text","text":"a\ud800b"}]}`), invalidAt("/content")},
+		{"lone low surrogate escape", rawDoc(`{"type":"paragraph","content":[{"type":"text","text":"a\udc00b"}]}`), invalidAt("/content")},
+		{"high surrogate followed by a letter", rawDoc(`{"type":"paragraph","content":[{"type":"text","text":"\ud83dx"}]}`), invalidAt("/content")},
+		{"reversed surrogate pair", rawDoc(`{"type":"paragraph","content":[{"type":"text","text":"\ude00\ud83d"}]}`), invalidAt("/content")},
+		{"lone surrogate in a link", rawDoc(withMarks(link(`{"href":"https://example.com/\ud800"}`))), invalidAt("/content")},
 		{"two offenders are both reported", rawDoc(`{"type":"image"}`, `{"type":"codeBlock"}`), invalidAt("/content/content/0", "/content/content/1")},
 		{"an unsupported node hides the length rule", rawDoc(`{"type":"image"}`), invalidAt("/content/content/0")},
 	} {
@@ -117,5 +122,23 @@ func TestMomentContentCapsFieldErrors(t *testing.T) {
 	_, got := ValidateMomentContent([]byte(rawDoc(blocks...)))
 	if len(got) != MaxFieldErrors {
 		t.Fatalf("field errors = %d, want %d", len(got), MaxFieldErrors)
+	}
+}
+
+// TestMomentContentAcceptsWhatLooksLikeASurrogateEscape keeps the check from
+// over-rejecting: a valid pair, a literal U+FFFD and an escaped backslash
+// followed by the text "ud800" are all ordinary text.
+func TestMomentContentAcceptsWhatLooksLikeASurrogateEscape(t *testing.T) {
+	for name, text := range map[string]string{
+		"valid pair":           `\ud83d\ude00`,
+		"literal U+FFFD":       "\ufffd and \uFFFD",
+		"escaped backslash":    `\\ud800`,
+		"backslash then quote": `a\\\"b`,
+		"BMP escape":           `\u00e9\u1ebf`,
+	} {
+		document := rawDoc(`{"type":"paragraph","content":[{"type":"text","text":"` + text + `"}]}`)
+		if _, errs := ValidateMomentContent([]byte(document)); len(errs) != 0 {
+			t.Errorf("%s: errors = %+v, want the document accepted", name, errs)
+		}
 	}
 }

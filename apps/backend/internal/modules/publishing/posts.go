@@ -15,6 +15,10 @@ var (
 	ErrAccessDenied = errors.New("access denied")
 	// ErrInvalidIdempotencyKey reports a missing or malformed key.
 	ErrInvalidIdempotencyKey = errors.New("invalid idempotency key")
+	// ErrInvalidRequest reports a request whose body the transport layer found
+	// malformed and whose key is not bound. The transport layer reports the
+	// fields it found.
+	ErrInvalidRequest = errors.New("invalid request")
 	// ErrIdempotencyKeyReused reports a key that already belongs to an accepted
 	// request of the same account with different content.
 	ErrIdempotencyKeyReused = errors.New("idempotency key reused")

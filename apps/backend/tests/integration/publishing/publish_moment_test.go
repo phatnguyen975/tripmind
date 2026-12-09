@@ -279,6 +279,20 @@ func TestRetriesReplayAndKeysAreScopedToTheAuthor(t *testing.T) {
 		s.documented(s.publishAs(lanID, keyOne, `{"type":"doc","content":[{"type":"image"}]}`), "409")
 	})
 
+	t.Run("a bound key conflicts before the body's shape is judged", func(t *testing.T) {
+		for name, body := range map[string]string{
+			"missing content":  `{}`,
+			"null content":     `{"content":null}`,
+			"unknown property": `{"authorId":"` + minhID + `","content":` + breakfast + `}`,
+		} {
+			response := s.publish(call{authorization: s.bearer(lanID), contentType: "application/json", key: keyOne, body: body})
+			s.documented(response, "409")
+			if got := problemType(t, response); got != "idempotency-key-reused" {
+				t.Errorf("%s: type = %q", name, got)
+			}
+		}
+	})
+
 	t.Run("another member may use the same key", func(t *testing.T) {
 		response := s.publishAs(minhID, keyOne, breakfast)
 		s.documented(response, "201")
@@ -413,4 +427,25 @@ func TestPublishResponsesAreNotStoredAndLogsHoldNoContent(t *testing.T) {
 			t.Errorf("logs hold the %s %q:\n%s", name, secret, logs)
 		}
 	}
+}
+
+// PostgreSQL cannot store an unpaired surrogate escape in jsonb, and a Go
+// decoder would turn it into U+FFFD without a word. The rule must reject it,
+// not let the insert fail as a 500.
+func TestUnpairedSurrogateEscapesAreRejected(t *testing.T) {
+	s := newServer(t)
+	for _, text := range []string{
+		`a\ud800b`,
+		`a\udc00b`,
+		`\ud83dx`,
+		`\ude00\ud83d`,
+	} {
+		document := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"` + text + `"}]}]}`
+		s.documented(s.publishAs(lanID, keyOne, document), "422")
+	}
+	if got := s.count(`SELECT count(*) FROM posts`); got != 0 {
+		t.Fatalf("a rejected surrogate created %d posts", got)
+	}
+	// A valid pair and a literal U+FFFD are ordinary text.
+	s.documented(s.publishAs(lanID, keyOne, `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"\ud83d\ude00 \ufffd \u00e9"}]}]}`), "201")
 }

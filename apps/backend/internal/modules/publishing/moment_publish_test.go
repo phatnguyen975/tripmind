@@ -61,7 +61,7 @@ func publisher(store *momentStoreStub) MomentPublisher {
 
 func TestPublishPublishesANewMoment(t *testing.T) {
 	store := &momentStoreStub{created: true, published: BoundMoment{Post: visiblePost("post-1")}}
-	outcome, err := publisher(store).Publish(context.Background(), lanActor, validKey, []byte(breakfast))
+	outcome, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(breakfast)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestPublishRefusesAccountsThatAreNotActiveMembersBeforeAnythingElse(t *test
 		t.Run(name, func(t *testing.T) {
 			store := &momentStoreStub{}
 			// A malformed key and invalid content must not be reported first.
-			_, err := publisher(store).Publish(context.Background(), actor, "short", []byte(`{`))
+			_, err := publisher(store).Publish(context.Background(), actor, PublishRequest{Key: "short", Document: []byte(`{`)})
 			if !errors.Is(err, ErrAccessDenied) {
 				t.Fatalf("error = %v, want ErrAccessDenied", err)
 			}
@@ -109,7 +109,7 @@ func TestPublishRefusesAccountsThatAreNotActiveMembersBeforeAnythingElse(t *test
 func TestPublishRefusesAMalformedKeyBeforeTheStoreIsUsed(t *testing.T) {
 	for _, key := range []string{"", "short", strings.Repeat("k", 129), "has spaces in the key 1234", "has/slash/in/the/key/1234"} {
 		store := &momentStoreStub{}
-		_, err := publisher(store).Publish(context.Background(), lanActor, key, []byte(breakfast))
+		_, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: key, Document: []byte(breakfast)})
 		if !errors.Is(err, ErrInvalidIdempotencyKey) {
 			t.Errorf("key %q: error = %v, want ErrInvalidIdempotencyKey", key, err)
 		}
@@ -121,7 +121,7 @@ func TestPublishRefusesAMalformedKeyBeforeTheStoreIsUsed(t *testing.T) {
 
 func TestPublishRejectsInvalidContentAndBindsNothing(t *testing.T) {
 	store := &momentStoreStub{}
-	_, err := publisher(store).Publish(context.Background(), lanActor, validKey, []byte(`{"type":"doc","content":[{"type":"image"}]}`))
+	_, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(`{"type":"doc","content":[{"type":"image"}]}`)})
 	var invalid *InvalidContentError
 	if !errors.As(err, &invalid) {
 		t.Fatalf("error = %v, want InvalidContentError", err)
@@ -138,7 +138,7 @@ func TestPublishReplaysAnAcceptedMomentAsItIsNow(t *testing.T) {
 	store := &momentStoreStub{found: true, bound: BoundMoment{Digest: digestOfDocument(t, breakfast), Post: visiblePost("post-1")}}
 	// The same content with its keys in another order is the same request.
 	reordered := `{"content":[{"content":[{"text":"Bánh mì at dawn in District 1","type":"text"}],"type":"paragraph"}],"type":"doc"}`
-	outcome, err := publisher(store).Publish(context.Background(), lanActor, validKey, []byte(reordered))
+	outcome, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(reordered)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestPublishReplaysAnAcceptedMomentAsItIsNow(t *testing.T) {
 
 func TestPublishReplayOfAMomentThatIsNoLongerVisibleIsNotFound(t *testing.T) {
 	store := &momentStoreStub{found: true, bound: BoundMoment{Digest: digestOfDocument(t, breakfast)}}
-	_, err := publisher(store).Publish(context.Background(), lanActor, validKey, []byte(breakfast))
+	_, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(breakfast)})
 	if !errors.Is(err, ErrPostNotFound) {
 		t.Fatalf("error = %v, want ErrPostNotFound", err)
 	}
@@ -172,7 +172,7 @@ func TestPublishReusedKeyWithDifferentContentIsAConflictBeforeContentIsChecked(t
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := &momentStoreStub{found: true, bound: BoundMoment{Digest: digestOfDocument(t, breakfast), Post: visiblePost("post-1")}}
-			_, err := publisher(store).Publish(context.Background(), lanActor, validKey, []byte(document))
+			_, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(document)})
 			if !errors.Is(err, ErrIdempotencyKeyReused) {
 				t.Fatalf("error = %v, want ErrIdempotencyKeyReused", err)
 			}
@@ -186,21 +186,21 @@ func TestPublishReusedKeyWithDifferentContentIsAConflictBeforeContentIsChecked(t
 func TestPublishResolvesALostRaceByTheMomentThatWon(t *testing.T) {
 	t.Run("same content replays", func(t *testing.T) {
 		store := &momentStoreStub{published: BoundMoment{Digest: digestOfDocument(t, breakfast), Post: visiblePost("post-1")}}
-		outcome, err := publisher(store).Publish(context.Background(), lanActor, validKey, []byte(breakfast))
+		outcome, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(breakfast)})
 		if err != nil || !outcome.Replayed || outcome.Post.ID != "post-1" {
 			t.Fatalf("outcome = %+v, err = %v, want a replay of the winner", outcome, err)
 		}
 	})
 	t.Run("different content conflicts", func(t *testing.T) {
 		store := &momentStoreStub{published: BoundMoment{Digest: digestOfDocument(t, otherDoc), Post: visiblePost("post-1")}}
-		_, err := publisher(store).Publish(context.Background(), lanActor, validKey, []byte(breakfast))
+		_, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(breakfast)})
 		if !errors.Is(err, ErrIdempotencyKeyReused) {
 			t.Fatalf("error = %v, want ErrIdempotencyKeyReused", err)
 		}
 	})
 	t.Run("a winner already withdrawn is not found", func(t *testing.T) {
 		store := &momentStoreStub{published: BoundMoment{Digest: digestOfDocument(t, breakfast)}}
-		_, err := publisher(store).Publish(context.Background(), lanActor, validKey, []byte(breakfast))
+		_, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(breakfast)})
 		if !errors.Is(err, ErrPostNotFound) {
 			t.Fatalf("error = %v, want ErrPostNotFound", err)
 		}
@@ -213,12 +213,12 @@ func TestPublishPassesStoreFailuresThrough(t *testing.T) {
 		"lookup":  {findErr: boom},
 		"publish": {publishErr: boom},
 	} {
-		if _, err := publisher(store).Publish(context.Background(), lanActor, validKey, []byte(breakfast)); !errors.Is(err, boom) {
+		if _, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(breakfast)}); !errors.Is(err, boom) {
 			t.Errorf("%s: error = %v, want the store's failure", name, err)
 		}
 	}
 	store := &momentStoreStub{publishErr: ErrAccessDenied}
-	if _, err := publisher(store).Publish(context.Background(), lanActor, validKey, []byte(breakfast)); !errors.Is(err, ErrAccessDenied) {
+	if _, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(breakfast)}); !errors.Is(err, ErrAccessDenied) {
 		t.Errorf("an account suspended during the request: error = %v, want ErrAccessDenied", err)
 	}
 }
@@ -238,4 +238,51 @@ func TestValidIdempotencyKey(t *testing.T) {
 			t.Errorf("ValidIdempotencyKey(%q) = %t, want %t", key, got, want)
 		}
 	}
+}
+
+// A request whose body the transport layer rejected is still checked against
+// its key first: a bound key is a conflict, an unbound one is an invalid
+// request, and neither reaches the store's write.
+func TestPublishChecksTheKeyBeforeARejectedBody(t *testing.T) {
+	rejected := PublishRequest{Key: validKey, BodyRejected: true}
+	t.Run("a bound key conflicts", func(t *testing.T) {
+		store := &momentStoreStub{found: true, bound: BoundMoment{Digest: digestOfDocument(t, breakfast), Post: visiblePost("post-1")}}
+		_, err := publisher(store).Publish(context.Background(), lanActor, rejected)
+		if !errors.Is(err, ErrIdempotencyKeyReused) {
+			t.Fatalf("error = %v, want ErrIdempotencyKeyReused", err)
+		}
+		if len(store.publishes) != 0 {
+			t.Fatal("a rejected body wrote to the store")
+		}
+	})
+	t.Run("an unbound key is an invalid request", func(t *testing.T) {
+		store := &momentStoreStub{}
+		_, err := publisher(store).Publish(context.Background(), lanActor, rejected)
+		if !errors.Is(err, ErrInvalidRequest) {
+			t.Fatalf("error = %v, want ErrInvalidRequest", err)
+		}
+		if len(store.publishes) != 0 {
+			t.Fatal("a rejected body wrote to the store")
+		}
+	})
+	t.Run("a valid document does not rescue a rejected body", func(t *testing.T) {
+		store := &momentStoreStub{created: true, published: BoundMoment{Post: visiblePost("post-1")}}
+		_, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: validKey, Document: []byte(breakfast), BodyRejected: true})
+		if !errors.Is(err, ErrInvalidRequest) {
+			t.Fatalf("error = %v, want ErrInvalidRequest", err)
+		}
+		if len(store.publishes) != 0 {
+			t.Fatal("a rejected body wrote to the store")
+		}
+	})
+	t.Run("access and the key's shape still come first", func(t *testing.T) {
+		store := &momentStoreStub{}
+		pending := Actor{AccountID: lan, Role: "member", Status: "pending_activation"}
+		if _, err := publisher(store).Publish(context.Background(), pending, rejected); !errors.Is(err, ErrAccessDenied) {
+			t.Errorf("error = %v, want ErrAccessDenied", err)
+		}
+		if _, err := publisher(store).Publish(context.Background(), lanActor, PublishRequest{Key: "short", BodyRejected: true}); !errors.Is(err, ErrInvalidIdempotencyKey) {
+			t.Errorf("error = %v, want ErrInvalidIdempotencyKey", err)
+		}
+	})
 }

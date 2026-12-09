@@ -71,6 +71,9 @@ func ValidateMomentContent(document []byte) (MomentContent, []FieldError) {
 	if root == nil {
 		return MomentContent{}, []FieldError{{Pointer: ContentPointer, Code: CodeRequired}}
 	}
+	if hasUnpairedSurrogate(document) {
+		return MomentContent{}, []FieldError{{Pointer: ContentPointer, Code: CodeInvalid}}
+	}
 
 	v := &validator{}
 	for _, pointer := range duplicates {
