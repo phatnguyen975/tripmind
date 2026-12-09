@@ -4,7 +4,7 @@ import { parseEnv } from "@/app/config/env";
 describe("parseEnv", () => {
   it("defaults VITE_API_BASE_URL to local backend in dev or test", () => {
     const env = parseEnv({ DEV: true, MODE: "test" });
-    expect(env.apiBaseUrl).toBe("http://127.0.0.1:8080");
+    expect(env.apiBaseUrl).toBe("http://localhost:8080");
   });
 
   it("accepts a valid configured VITE_API_BASE_URL and strips trailing slash", () => {
