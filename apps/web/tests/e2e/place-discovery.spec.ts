@@ -79,13 +79,6 @@ const card = (page: Page, id: string) =>
 const cards = (page: Page) => page.locator('a[href^="/places/"]');
 const weekdayTrigger = (page: Page) =>
   page.getByRole("combobox", { name: /^(Thứ|Day)/ });
-const priceChip = (page: Page, level: number) =>
-  page.locator("label").filter({
-    has: page.getByRole("checkbox", {
-      name: new RegExp(`${level} (trên|of) 4`),
-    }),
-  });
-
 /** Query parameters as name to values, for comparing the outgoing request. */
 function shape(params: URLSearchParams | undefined) {
   if (!params) return undefined;
