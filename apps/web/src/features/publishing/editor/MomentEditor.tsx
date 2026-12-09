@@ -1,0 +1,218 @@
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { useEffect, useId, useState } from "react";
+import type { SupportedLocale } from "@/shared/i18n";
+import type { RichTextDocument } from "../api/publishingSchemas";
+import {
+  MOMENT_TEXT_LIMIT as limit,
+  momentTextLength,
+} from "../model/momentTextLength";
+import { isSafeHref } from "../model/richTextSubset";
+import { momentExtensions } from "./momentExtensions";
+
+const copy = {
+  en: {
+    label: "Moment text",
+    toolbar: "Formatting",
+    link: "Link address",
+    apply: "Apply",
+    cancel: "Cancel",
+    names: [
+      "Paragraph",
+      "Heading",
+      "Subheading",
+      "Bold",
+      "Italic",
+      "Strikethrough",
+      "Quote",
+      "Bulleted list",
+      "Numbered list",
+      "Link",
+    ],
+    required: "Write something before publishing.",
+    tooLong: "Use at most 5,000 characters.",
+    invalid:
+      "The content uses unsupported formatting. Links must start with http:// or https://.",
+  },
+  vi: {
+    label: "Nội dung khoảnh khắc",
+    toolbar: "Định dạng",
+    link: "Địa chỉ liên kết",
+    apply: "Áp dụng",
+    cancel: "Hủy",
+    names: [
+      "Đoạn văn",
+      "Tiêu đề",
+      "Tiêu đề phụ",
+      "Đậm",
+      "Nghiêng",
+      "Gạch ngang",
+      "Trích dẫn",
+      "Danh sách dấu chấm",
+      "Danh sách đánh số",
+      "Liên kết",
+    ],
+    required: "Hãy viết nội dung trước khi đăng.",
+    tooLong: "Dùng tối đa 5.000 ký tự.",
+    invalid:
+      "Nội dung có định dạng không được hỗ trợ. Liên kết phải bắt đầu bằng http:// hoặc https://.",
+  },
+};
+
+export interface MomentEditorProps {
+  locale: SupportedLocale;
+  initialContent?: RichTextDocument;
+  error?: "required" | "tooLong" | "invalid";
+  onChange: (content: RichTextDocument) => void;
+}
+
+export default function MomentEditor({
+  locale,
+  initialContent,
+  error,
+  onChange,
+}: MomentEditorProps) {
+  const text = copy[locale];
+  const id = useId();
+  const [tab, setTab] = useState(0);
+  const [link, setLink] = useState<string | null>(null);
+  const [invalidLink, setInvalidLink] = useState(false);
+  const editor = useEditor({
+    extensions: momentExtensions,
+    content: initialContent,
+    onUpdate: ({ editor }) => {
+      const content = editor.getJSON();
+      onChange({ ...content, type: "doc" });
+    },
+  });
+  const count =
+    useEditorState({
+      editor,
+      selector: ({ editor }) =>
+        editor ? momentTextLength(editor.getJSON()) : 0,
+    }) ?? 0;
+  const issue = error ?? (count > limit ? "tooLong" : undefined);
+  useEffect(() => {
+    if (!editor) return;
+    editor.view.dom.focus();
+  }, [editor]);
+  useEffect(() => {
+    editor?.setOptions({
+      editorProps: {
+        attributes: {
+          role: "textbox",
+          "aria-multiline": "true",
+          "aria-labelledby": `${id}-label`,
+          "aria-describedby": issue ? `${id}-count ${id}-error` : `${id}-count`,
+          "aria-invalid": String(Boolean(issue)),
+          class:
+            "min-h-28 break-words rounded-b-md p-3 outline-offset-[-2px] focus-visible:outline-2 [&_ol]:list-decimal [&_ul]:list-disc [&_li]:ms-5 [&_a]:underline [&_blockquote]:border-s-2 [&_blockquote]:ps-3 [&_h2]:text-xl [&_h3]:text-lg",
+        },
+      },
+    });
+  }, [editor, id, issue]);
+  if (!editor) return null;
+  const commands = [
+    () => editor.chain().focus().setParagraph().run(),
+    () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+    () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
+    () => editor.chain().focus().toggleBold().run(),
+    () => editor.chain().focus().toggleItalic().run(),
+    () => editor.chain().focus().toggleStrike().run(),
+    () => editor.chain().focus().toggleBlockquote().run(),
+    () => editor.chain().focus().toggleBulletList().run(),
+    () => editor.chain().focus().toggleOrderedList().run(),
+    () => {
+      setInvalidLink(false);
+      setLink(String(editor.getAttributes("link").href ?? ""));
+    },
+  ];
+  return (
+    <div className="space-y-2">
+      <p id={`${id}-label`} className="font-semibold">
+        {text.label}
+      </p>
+      <div className="rounded-md border border-[var(--line)]">
+        <div
+          role="toolbar"
+          aria-label={text.toolbar}
+          className="flex flex-wrap gap-1 border-b border-[var(--line)] p-1"
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            const buttons = Array.from(
+              event.currentTarget.querySelectorAll("button"),
+            );
+            const current = buttons.indexOf(event.target as HTMLButtonElement);
+            const next =
+              (current +
+                (event.key === "ArrowRight" ? 1 : -1) +
+                buttons.length) %
+              buttons.length;
+            buttons[next]?.focus();
+          }}
+        >
+          {["¶", "H2", "H3", "B", "I", "S", "❝", "•", "1.", "↗"].map(
+            (glyph, index) => (
+              <button
+                key={glyph}
+                type="button"
+                tabIndex={tab === index ? 0 : -1}
+                onFocus={() => setTab(index)}
+                onClick={commands[index]}
+                aria-label={text.names[index]}
+                className="min-h-11 min-w-11 rounded font-semibold hover:bg-[var(--soft)] focus-visible:outline-2"
+              >
+                <span aria-hidden="true">{glyph}</span>
+              </button>
+            ),
+          )}
+        </div>
+        {link !== null && (
+          <div className="flex flex-wrap gap-2 p-2">
+            <input
+              autoFocus
+              aria-label={text.link}
+              value={link}
+              onChange={(event) => setLink(event.target.value)}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const href = link.trim();
+                if (href && !isSafeHref(href)) {
+                  setInvalidLink(true);
+                  return;
+                }
+                const chain = editor.chain().focus().extendMarkRange("link");
+                if (href) chain.setLink({ href }).run();
+                else chain.unsetLink().run();
+                setLink(null);
+              }}
+            >
+              {text.apply}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLink(null);
+                editor.commands.focus();
+              }}
+            >
+              {text.cancel}
+            </button>
+            {invalidLink && <p role="alert">{text.invalid}</p>}
+          </div>
+        )}
+        <EditorContent editor={editor} />
+      </div>
+      <p id={`${id}-count`}>
+        {count}/{limit.toLocaleString(locale)}
+      </p>
+      {issue && (
+        <p id={`${id}-error`} role="alert" className="text-[var(--error)]">
+          {text[issue]}
+        </p>
+      )}
+    </div>
+  );
+}
