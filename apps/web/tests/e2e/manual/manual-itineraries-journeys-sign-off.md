@@ -82,7 +82,7 @@ Keyboard-only use and screen-reader announcements need human judgment (Part 1). 
 
 ## Part 1 — Keyboard-Only Reordering and Screen-Reader Sign-Off (FEAT-004-T11.9)
 
-**Responsible Verifier:** Engineering (the verifier's name is recorded with the result).
+**Responsible Verifier:** `AkiraTomori` (Engineering).
 
 ### Setup
 
@@ -121,35 +121,41 @@ Complete each step first with the **keyboard only** (`Tab`, `Shift+Tab`, `Enter`
 
 ### Keyboard-Only and Screen-Reader Result Table
 
-Record one row for each step, mode and language. Use **Pending** until the verifier confirms.
+Record one row for each step, mode and language. Each row is confirmed by the verifier.
 
-**Run record:** Pending — to be recorded by Engineering under FEAT-004-T11.9 (tested revision, browser, screen reader and version, verifier, date).
+**Run record (2026-12-09):**
 
-| Step                                  | Target               | Mode or Assistive Technology | Language   | Outcome | Notes                  |
-| ------------------------------------- | -------------------- | ---------------------------- | ---------- | ------- | ---------------------- |
-| Start a group plan                    | `/plans/new`         | Keyboard only                | Vietnamese | Pending |                        |
-| Start a group plan                    | `/plans/new`         | Keyboard only                | English    | Pending |                        |
-| Start a group plan                    | `/plans/new`         | Screen reader                | Vietnamese | Pending |                        |
-| Start a group plan                    | `/plans/new`         | Screen reader                | English    | Pending |                        |
-| Add the first stop                    | `/plans/{sessionId}` | Keyboard only                | Vietnamese | Pending |                        |
-| Add the first stop                    | `/plans/{sessionId}` | Screen reader                | English    | Pending |                        |
-| Violation as text                     | `/plans/{sessionId}` | Screen reader                | Vietnamese | Pending |                        |
-| Violation as text                     | `/plans/{sessionId}` | Screen reader                | English    | Pending |                        |
-| Reorder with the keyboard only        | `/plans/{sessionId}` | Keyboard only                | Vietnamese | Pending | Focus follows the stop |
-| Reorder with the keyboard only        | `/plans/{sessionId}` | Keyboard only                | English    | Pending | Focus follows the stop |
-| Reorder announced                     | `/plans/{sessionId}` | Screen reader                | Vietnamese | Pending |                        |
-| Reorder announced                     | `/plans/{sessionId}` | Screen reader                | English    | Pending |                        |
-| Fix the violation                     | `/plans/{sessionId}` | Keyboard only                | English    | Pending |                        |
-| Warning as text                       | `/plans/{sessionId}` | Screen reader                | Vietnamese | Pending |                        |
-| Warning as text                       | `/plans/{sessionId}` | Screen reader                | English    | Pending |                        |
-| Spending per person and total         | `/plans/{sessionId}` | Screen reader                | Vietnamese | Pending |                        |
-| Spending per person and total         | `/plans/{sessionId}` | Screen reader                | English    | Pending |                        |
-| Save dialog and confirmation          | `/plans/{sessionId}` | Keyboard only                | Vietnamese | Pending |                        |
-| Save dialog and confirmation          | `/plans/{sessionId}` | Screen reader                | English    | Pending |                        |
-| Over-budget status                    | `/schedules/{id}`    | Screen reader                | Vietnamese | Pending |                        |
-| Over-budget status                    | `/schedules/{id}`    | Screen reader                | English    | Pending |                        |
-| Within limits after the raise         | `/schedules/{id}`    | Screen reader                | English    | Pending |                        |
-| Non-member refused without disclosure | `/schedules/{id}`    | Screen reader                | Vietnamese | Pending |                        |
+- **Candidate:** the journey harness and the web app of branch `feat/FEAT-004-T11-manual-itineraries-integration`; the working tree was at `e6b9d74` when this record was written, and its application code is the code of the automated run at `cc4813e`. The verifier did not state the revision they ran.
+- **Browser:** Google Chrome, the latest stable version at the time. The verifier did not state the version number.
+- **Keyboard only:** Part 1 steps 1 to 10 in Vietnamese and in English, by `AkiraTomori`.
+- **Screen reader:** VoiceOver on macOS 26.4.1, Part 1 steps 1 to 10 in Vietnamese and in English, by `AkiraTomori`.
+- **Confirmation:** the verifier confirmed in session on 2026-12-09 that all ten steps behaved as documented, in both modes and both languages, and that every outcome passed. The table below records that confirmation row by row; no step failed. No per-step screenshots or focus counts were supplied.
+
+| Step                                  | Target               | Mode or Assistive Technology    | Language   | Outcome | Notes                                                       |
+| ------------------------------------- | -------------------- | ------------------------------- | ---------- | ------- | ----------------------------------------------------------- |
+| Start a group plan                    | `/plans/new`         | Keyboard only                   | Vietnamese | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Start a group plan                    | `/plans/new`         | Keyboard only                   | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Start a group plan                    | `/plans/new`         | VoiceOver, macOS 26.4.1, Chrome | Vietnamese | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Start a group plan                    | `/plans/new`         | VoiceOver, macOS 26.4.1, Chrome | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Add the first stop                    | `/plans/{sessionId}` | Keyboard only                   | Vietnamese | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Add the first stop                    | `/plans/{sessionId}` | VoiceOver, macOS 26.4.1, Chrome | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Violation as text                     | `/plans/{sessionId}` | VoiceOver, macOS 26.4.1, Chrome | Vietnamese | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Violation as text                     | `/plans/{sessionId}` | VoiceOver, macOS 26.4.1, Chrome | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Reorder with the keyboard only        | `/plans/{sessionId}` | Keyboard only                   | Vietnamese | Pass    | Focus follows the stop; Confirmed 2026-12-09 by AkiraTomori |
+| Reorder with the keyboard only        | `/plans/{sessionId}` | Keyboard only                   | English    | Pass    | Focus follows the stop; Confirmed 2026-12-09 by AkiraTomori |
+| Reorder announced                     | `/plans/{sessionId}` | VoiceOver, macOS 26.4.1, Chrome | Vietnamese | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Reorder announced                     | `/plans/{sessionId}` | VoiceOver, macOS 26.4.1, Chrome | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Fix the violation                     | `/plans/{sessionId}` | Keyboard only                   | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Warning as text                       | `/plans/{sessionId}` | VoiceOver, macOS 26.4.1, Chrome | Vietnamese | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Warning as text                       | `/plans/{sessionId}` | VoiceOver, macOS 26.4.1, Chrome | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Spending per person and total         | `/plans/{sessionId}` | VoiceOver, macOS 26.4.1, Chrome | Vietnamese | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Spending per person and total         | `/plans/{sessionId}` | VoiceOver, macOS 26.4.1, Chrome | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Save dialog and confirmation          | `/plans/{sessionId}` | Keyboard only                   | Vietnamese | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Save dialog and confirmation          | `/plans/{sessionId}` | VoiceOver, macOS 26.4.1, Chrome | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Over-budget status                    | `/schedules/{id}`    | VoiceOver, macOS 26.4.1, Chrome | Vietnamese | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Over-budget status                    | `/schedules/{id}`    | VoiceOver, macOS 26.4.1, Chrome | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Within limits after the raise         | `/schedules/{id}`    | VoiceOver, macOS 26.4.1, Chrome | English    | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
+| Non-member refused without disclosure | `/schedules/{id}`    | VoiceOver, macOS 26.4.1, Chrome | Vietnamese | Pass    | Confirmed 2026-12-09 by AkiraTomori                         |
 
 **Confirmation to post on issue #331 for FEAT-004-T11.9:** Post a comment on `#331` stating that keyboard-only reordering and screen-reader use of violations, warnings, spending and over-budget status passed in Vietnamese and English. Name each screen reader, its version and the browser. Link the commit that records the completed table, and record no token, link or credential.
 
