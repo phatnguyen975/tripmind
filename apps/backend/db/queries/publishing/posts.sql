@@ -158,3 +158,9 @@ SELECT count(*)::bigint
 FROM post_likes l
 JOIN accounts la ON la.id = l.account_id
 WHERE l.post_id = @post_id AND la.status = 'active';
+
+
+-- name: DeletePostLike :exec
+-- Removes only the requester's like from the post.
+DELETE FROM post_likes
+WHERE post_id = @post_id AND account_id = @account_id;

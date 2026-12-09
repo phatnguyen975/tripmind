@@ -44,9 +44,10 @@ type FeedLister interface {
 	List(ctx context.Context, viewer *publishing.Actor, query publishing.FeedQuery) (publishing.FeedPage, error)
 }
 
-// PostLiker adds the requester's like to a visible post.
+// PostLiker adds or removes the requester's like on a visible post.
 type PostLiker interface {
 	Like(ctx context.Context, actor publishing.Actor, postID string) (publishing.LikeState, error)
+	Unlike(ctx context.Context, actor publishing.Actor, postID string) (publishing.LikeState, error)
 }
 
 // Services supplies the publishing operations exposed by this package. An

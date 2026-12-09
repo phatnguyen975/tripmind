@@ -51,6 +51,22 @@ func (q *Queries) CountActivePostLikes(ctx context.Context, postID pgtype.UUID) 
 	return column_1, err
 }
 
+const deletePostLike = `-- name: DeletePostLike :exec
+DELETE FROM post_likes
+WHERE post_id = $1 AND account_id = $2
+`
+
+type DeletePostLikeParams struct {
+	PostID    pgtype.UUID
+	AccountID pgtype.UUID
+}
+
+// Removes only the requester's like from the post.
+func (q *Queries) DeletePostLike(ctx context.Context, arg DeletePostLikeParams) error {
+	_, err := q.db.Exec(ctx, deletePostLike, arg.PostID, arg.AccountID)
+	return err
+}
+
 const findMomentByCreateKey = `-- name: FindMomentByCreateKey :one
 SELECT id, create_digest FROM posts
 WHERE author_id = $1 AND kind = 'moment' AND create_key = $2

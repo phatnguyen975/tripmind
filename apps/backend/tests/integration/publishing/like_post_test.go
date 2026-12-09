@@ -160,3 +160,109 @@ func TestLikePostIntegration(t *testing.T) {
 		}
 	})
 }
+
+func (s *server) deleteLike(postID, bearer string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodDelete, "/posts/"+postID+"/my-like", nil)
+	if bearer != "" {
+		req.Header.Set("Authorization", bearer)
+	}
+	rec := httptest.NewRecorder()
+	s.handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestUnlikePostIntegration(t *testing.T) {
+	s := newServer(t)
+	postID := s.lanMoment(richMoment)
+	s.seedLikes(postID, lanID, minhID, bitesID, anID)
+
+	t.Run("AC-01: unlike removes only requester row and works for any active role", func(t *testing.T) {
+		resp := s.deleteLike(postID, s.bearer(minhID))
+		if resp.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200: %s", resp.Code, resp.Body.String())
+		}
+		s.documentedAt(resp, "paths/publishing/my-like.yaml", "delete", "200")
+		var got map[string]any
+		_ = json.Unmarshal(resp.Body.Bytes(), &got)
+		if got["likeCount"] != float64(3) || got["likedByMe"] != false {
+			t.Fatalf("got %v, want likeCount=3 likedByMe=false", got)
+		}
+
+		for i, acc := range []string{bitesID, anID} {
+			r := s.deleteLike(postID, s.bearer(acc))
+			if r.Code != http.StatusOK {
+				t.Fatalf("role %d: status = %d", i, r.Code)
+			}
+		}
+		if rows := s.count(`SELECT count(*) FROM post_likes WHERE post_id = $1`, postID); rows != 1 {
+			t.Fatalf("remaining rows = %d, want 1 (lan)", rows)
+		}
+	})
+
+	t.Run("AC-02: repeated, unneeded, and 20 concurrent unlikes", func(t *testing.T) {
+		resp := s.deleteLike(postID, s.bearer(minhID))
+		if resp.Code != http.StatusOK {
+			t.Fatalf("repeat status = %d", resp.Code)
+		}
+		var got map[string]any
+		_ = json.Unmarshal(resp.Body.Bytes(), &got)
+		if got["likeCount"] != float64(1) || got["likedByMe"] != false {
+			t.Fatalf("got %v", got)
+		}
+
+		const workers = 20
+		var wg sync.WaitGroup
+		wg.Add(workers)
+		for range workers {
+			go func() {
+				defer wg.Done()
+				if r := s.deleteLike(postID, s.bearer(minhID)); r.Code != http.StatusOK {
+					t.Errorf("concurrent unlike status = %d", r.Code)
+				}
+			}()
+		}
+		wg.Wait()
+
+		// Like after unlike creates a new row.
+		if r := s.putLike(postID, s.bearer(minhID)); r.Code != http.StatusOK {
+			t.Fatalf("re-like status = %d", r.Code)
+		}
+		if rows := s.count(`SELECT count(*) FROM post_likes WHERE post_id = $1 AND account_id = $2`, postID, minhID); rows != 1 {
+			t.Fatalf("rows after re-like = %d, want 1", rows)
+		}
+	})
+
+	t.Run("AC-03: 401 and 403 rejections", func(t *testing.T) {
+		if r := s.deleteLike(postID, ""); r.Code != http.StatusUnauthorized {
+			t.Fatalf("signed out: %d", r.Code)
+		}
+		for _, acc := range []string{pendingID, suspendedID} {
+			r := s.deleteLike(postID, s.bearer(acc))
+			if r.Code != http.StatusForbidden {
+				t.Fatalf("account %q: %d", acc, r.Code)
+			}
+			s.documentedAt(r, "paths/publishing/my-like.yaml", "delete", "403")
+		}
+	})
+
+	t.Run("AC-04: 404 for unknown, malformed, withdrawn leaves retained row, suspended author", func(t *testing.T) {
+		wID := postOf(t, s.publishAs(lanID, "unlike-ac04-withdraw", richMoment))["postId"].(string)
+		s.seedLikes(wID, minhID)
+		s.withdraw(wID)
+
+		resp := s.deleteLike(wID, s.bearer(minhID))
+		if resp.Code != http.StatusNotFound {
+			t.Fatalf("withdrawn: status = %d, want 404", resp.Code)
+		}
+		s.documentedAt(resp, "paths/publishing/my-like.yaml", "delete", "404")
+		if rows := s.count(`SELECT count(*) FROM post_likes WHERE post_id = $1 AND account_id = $2`, wID, minhID); rows != 1 {
+			t.Fatalf("retained like row was removed: rows = %d", rows)
+		}
+
+		for _, target := range []string{"00000000-0000-0000-0000-000000000000", "not-a-uuid"} {
+			if r := s.deleteLike(target, s.bearer(minhID)); r.Code != http.StatusNotFound {
+				t.Fatalf("target %q: %d", target, r.Code)
+			}
+		}
+	})
+}

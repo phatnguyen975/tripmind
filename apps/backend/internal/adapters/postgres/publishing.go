@@ -363,9 +363,19 @@ func (p Publishing) WithdrawMoment(ctx context.Context, postID, memberID string)
 // LikePost records the active account's like on a visible post and returns the
 // updated active like count.
 func (p Publishing) LikePost(ctx context.Context, accountID, postID string) (publishing.LikeState, error) {
+	return p.setPostLike(ctx, accountID, postID, true)
+}
+
+// UnlikePost removes the active account's like from a visible post and returns
+// the updated active like count.
+func (p Publishing) UnlikePost(ctx context.Context, accountID, postID string) (publishing.LikeState, error) {
+	return p.setPostLike(ctx, accountID, postID, false)
+}
+
+func (p Publishing) setPostLike(ctx context.Context, accountID, postID string, liked bool) (publishing.LikeState, error) {
 	var account, post pgtype.UUID
 	if err := account.Scan(accountID); err != nil {
-		return publishing.LikeState{}, fmt.Errorf("like post account id: %w", err)
+		return publishing.LikeState{}, fmt.Errorf("post like account id: %w", err)
 	}
 	if err := post.Scan(postID); err != nil {
 		return publishing.LikeState{}, publishing.ErrPostNotFound
@@ -383,8 +393,14 @@ func (p Publishing) LikePost(ctx context.Context, accountID, postID string) (pub
 		} else if err != nil {
 			return err
 		}
-		if err := queries.InsertPostLike(ctx, publishingsql.InsertPostLikeParams{PostID: post, AccountID: account}); err != nil {
-			return err
+		if liked {
+			if err := queries.InsertPostLike(ctx, publishingsql.InsertPostLikeParams{PostID: post, AccountID: account}); err != nil {
+				return err
+			}
+		} else {
+			if err := queries.DeletePostLike(ctx, publishingsql.DeletePostLikeParams{PostID: post, AccountID: account}); err != nil {
+				return err
+			}
 		}
 		var err error
 		count, err = queries.CountActivePostLikes(ctx, post)
@@ -394,11 +410,11 @@ func (p Publishing) LikePost(ctx context.Context, accountID, postID string) (pub
 		if errors.Is(err, publishing.ErrAccessDenied) || errors.Is(err, publishing.ErrPostNotFound) {
 			return publishing.LikeState{}, err
 		}
-		return publishing.LikeState{}, fmt.Errorf("like post: %w", err)
+		return publishing.LikeState{}, fmt.Errorf("set post like: %w", err)
 	}
 	return publishing.LikeState{
 		PostID:    postID,
 		LikeCount: count,
-		LikedByMe: true,
+		LikedByMe: liked,
 	}, nil
 }
