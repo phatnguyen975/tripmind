@@ -43,7 +43,7 @@ func browserCORS(origin string) gin.HandlerFunc {
 		c.Header("Access-Control-Expose-Headers", "Retry-After")
 		if preflight {
 			c.Header("Access-Control-Allow-Methods", corsAllowedMethods)
-			c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key")
 			c.AbortWithStatus(http.StatusNoContent)
 			return
 		}

@@ -62,8 +62,34 @@ func TestRouterCORSPreflightAllowsPatch(t *testing.T) {
 			t.Errorf("Access-Control-Allow-Methods = %q, missing %s", header.Get("Access-Control-Allow-Methods"), method)
 		}
 	}
-	if got := header.Get("Access-Control-Allow-Headers"); got != "Authorization, Content-Type" {
-		t.Errorf("Access-Control-Allow-Headers = %q, want Authorization, Content-Type", got)
+	if got := header.Get("Access-Control-Allow-Headers"); got != "Authorization, Content-Type, Idempotency-Key" {
+		t.Errorf("Access-Control-Allow-Headers = %q, want Authorization, Content-Type, Idempotency-Key", got)
+	}
+}
+
+func TestRouterCORSPreflightAllowsScheduleSave(t *testing.T) {
+	const origin = "http://127.0.0.1:5173"
+	router := NewRouter(origin)
+	router.POST("/schedules", func(c *gin.Context) {
+		c.Status(http.StatusCreated)
+	})
+
+	request := httptest.NewRequest(http.MethodOptions, "/schedules", nil)
+	request.Header.Set("Origin", origin)
+	request.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	request.Header.Set(
+		"Access-Control-Request-Headers",
+		"authorization, content-type, idempotency-key",
+	)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("preflight status = %d, want 204", response.Code)
+	}
+	if got, want := response.Header().Get("Access-Control-Allow-Headers"),
+		"Authorization, Content-Type, Idempotency-Key"; got != want {
+		t.Errorf("Access-Control-Allow-Headers = %q, want %q", got, want)
 	}
 }
 
