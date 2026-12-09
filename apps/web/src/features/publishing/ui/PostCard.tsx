@@ -51,13 +51,24 @@ interface Props {
   headingLevel: 1 | 2;
   headingRef?: Ref<HTMLHeadingElement>;
   actions: PostActions;
+  /**
+   * On the post page, the comment button goes to the comments on the page
+   * instead of opening the post.
+   */
+  onComment?: () => void;
 }
 
 /**
  * One post: its author, publication time, edited marker, content and
  * action row. The card is an article named by its author heading.
  */
-export function PostCard({ post, headingLevel, headingRef, actions }: Props) {
+export function PostCard({
+  post,
+  headingLevel,
+  headingRef,
+  actions,
+  onComment,
+}: Props) {
   const { locale } = useLocale();
   const copy = publishingMessages[locale];
   const headingId = useId();
@@ -133,19 +144,31 @@ export function PostCard({ post, headingLevel, headingRef, actions }: Props) {
           </button>
         </Tooltip>
         <Tooltip label={copy.comment}>
-          <Link
-            to={`/moments/${encodeURIComponent(post.postId)}`}
-            aria-label={countText(
-              copy.commentLabel,
-              post.commentCount,
-              locale,
-              { name },
-            )}
-            className={`${actionClass} ${restingClass}`}
-          >
-            <MessageCircle size={20} aria-hidden="true" />
-            <span>{formatCount(post.commentCount, locale)}</span>
-          </Link>
+          {onComment ? (
+            <button
+              type="button"
+              aria-label={countText(copy.toComments, post.commentCount, locale)}
+              onClick={onComment}
+              className={`${actionClass} ${restingClass}`}
+            >
+              <MessageCircle size={20} aria-hidden="true" />
+              <span>{formatCount(post.commentCount, locale)}</span>
+            </button>
+          ) : (
+            <Link
+              to={`/moments/${encodeURIComponent(post.postId)}`}
+              aria-label={countText(
+                copy.commentLabel,
+                post.commentCount,
+                locale,
+                { name },
+              )}
+              className={`${actionClass} ${restingClass}`}
+            >
+              <MessageCircle size={20} aria-hidden="true" />
+              <span>{formatCount(post.commentCount, locale)}</span>
+            </Link>
+          )}
         </Tooltip>
       </div>
 

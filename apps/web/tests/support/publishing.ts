@@ -82,3 +82,22 @@ export function serveFeed(
   );
   return requests;
 }
+
+/** Serves one post by id, or `respond`'s answer. Returns the requests. */
+export function servePost(respond: ReturnType<typeof post> | (() => Response)) {
+  const requests: { postId: string; authorization: string | null }[] = [];
+  server.use(
+    http.get(`${api}/posts/:postId`, ({ params, request }) => {
+      requests.push({
+        postId: String(params.postId),
+        authorization: request.headers.get("Authorization"),
+      });
+      return typeof respond === "function"
+        ? respond()
+        : HttpResponse.json(respond, {
+            headers: { "Cache-Control": "no-store" },
+          });
+    }),
+  );
+  return requests;
+}

@@ -11,6 +11,7 @@ import {
 import {
   mockFeed,
   mockLikes,
+  mockPost,
   mockSignedIn,
   mockSignedOut,
 } from "./support/publishingMocks.ts";
@@ -191,5 +192,74 @@ test.describe("Liking moments", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(heart).toBeFocused();
+  });
+});
+
+test.describe("A single moment", () => {
+  test.beforeEach(async ({ page }) => {
+    await mockSignedOut(page);
+  });
+
+  test("opens from the feed with the author heading focused, free of serious axe violations", async ({
+    page,
+  }) => {
+    await mockFeed(page, [richMoment, minhPost()]);
+    await mockPost(page, richMoment);
+    await page.goto("/moments");
+    await page
+      .getByRole("link", { name: /^Bình luận về khoảnh khắc của Lan,/ })
+      .click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Lan" }),
+    ).toBeFocused();
+    await expect(page).toHaveTitle("Lan · Khoảnh khắc · TripMind");
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Breakfast walk" }),
+    ).toBeVisible();
+    await expectNoSeriousViolations(page);
+
+    await page.getByRole("button", { name: /^Đến phần bình luận,/ }).click();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Bình luận" }),
+    ).toBeFocused();
+  });
+
+  for (const width of [320, 1440]) {
+    test(`reflows the moment and the not-found page at ${width} CSS px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockPost(page, richMoment);
+      await page.goto(`/moments/${richMoment.postId}`);
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Lan" }),
+      ).toBeVisible();
+      await expectNoOverflow(page);
+
+      await page.unroute("**/posts/*");
+      await mockPost(page, "not-found");
+      await page.reload();
+      await expect(
+        page.getByRole("heading", {
+          level: 1,
+          name: "Không tìm thấy khoảnh khắc",
+        }),
+      ).toBeVisible();
+      await expectNoOverflow(page);
+    });
+  }
+
+  test("shows Moment not found without serious axe violations", async ({
+    page,
+  }) => {
+    await mockPost(page, "not-found");
+    await page.goto("/moments/unknown");
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "Không tìm thấy khoảnh khắc",
+      }),
+    ).toBeVisible();
+    await expectNoSeriousViolations(page);
   });
 });

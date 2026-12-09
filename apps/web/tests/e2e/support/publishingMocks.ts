@@ -84,3 +84,21 @@ export async function mockLikes(page: Page, posts: FeedPost[]) {
     return route.fulfill({ json: { postId, ...state } });
   });
 }
+
+/** Serves one post at /posts/{postId}, or the not-found problem. */
+export async function mockPost(page: Page, item: FeedPost | "not-found") {
+  await page.route("**/posts/*", (route) =>
+    item === "not-found"
+      ? route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          json: {
+            type: "urn:tripmind:problem:post-not-found",
+            title: "Moment not found",
+            status: 404,
+            detail: "This moment is no longer shown.",
+          },
+        })
+      : route.fulfill({ json: item }),
+  );
+}

@@ -1,0 +1,272 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+import { AppRoutes } from "@/app/App";
+import { AppProviders } from "@/app/providers/AppProviders";
+import {
+  api,
+  lanMomentId,
+  minhPost,
+  post,
+  problem,
+  serveFeed,
+  servePost,
+  serveSession,
+} from "../../tests/support/publishing";
+import { server } from "../../tests/support/server";
+
+const lanPath = `/moments/${lanMomentId}`;
+const notLiked = { likedByMe: false, canEdit: false, canWithdraw: false };
+
+// Lan's moment with a level 2 heading in its content.
+const lanMoment = (overrides = {}) =>
+  post({
+    likeCount: 3,
+    commentCount: 2,
+    content: {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 2 },
+          content: [{ type: "text", text: "Breakfast walk" }],
+        },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Bánh mì at dawn in District 1" }],
+        },
+      ],
+    },
+    ...overrides,
+  });
+
+function renderApp(path = lanPath) {
+  localStorage.clear();
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AppProviders>
+        <AppRoutes />
+      </AppProviders>
+    </MemoryRouter>,
+  );
+}
+
+/** The Moments link on the page, not the one in the header. */
+const backLink = () =>
+  within(screen.getByRole("main")).getByRole("link", { name: "Khoảnh khắc" });
+const pageHeading = (name: string) =>
+  screen.findByRole("heading", { level: 1, name });
+
+describe("a single moment", () => {
+  it("shows the moment with its author as the page heading, counts and comments area", async () => {
+    serveSession("member");
+    const requests = servePost(lanMoment({ viewer: notLiked }));
+    renderApp();
+    const heading = await pageHeading("Lan");
+    const card = screen.getByRole("article", { name: "Lan" });
+    expect(card).toContainElement(heading);
+    expect(
+      within(card).getByRole("heading", { level: 2, name: "Breakfast walk" }),
+    ).toBeVisible();
+    expect(
+      within(card).getByText("Bánh mì at dawn in District 1"),
+    ).toBeVisible();
+    expect(card.querySelector("time")).toHaveTextContent(/09:00/);
+    expect(
+      within(card).getByRole("button", {
+        name: "Thích khoảnh khắc của Lan, 3 lượt thích",
+      }),
+    ).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(card).getByRole("button", {
+        name: "Đến phần bình luận, 2 bình luận",
+      }),
+    ).toHaveTextContent("2");
+    expect(
+      screen.getByRole("region", { name: "Bình luận" }),
+    ).toBeInTheDocument();
+    expect(backLink()).toHaveAttribute("href", "/moments");
+    expect(document.title).toBe("Lan · Khoảnh khắc · TripMind");
+    expect(requests).toEqual([
+      { postId: lanMomentId, authorization: "Bearer member-token" },
+    ]);
+  });
+
+  it("names the author in the browser title as written", async () => {
+    serveSession(null);
+    servePost(lanMoment({ author: "A$&B $1" }));
+    renderApp();
+    await pageHeading("A$&B $1");
+    expect(document.title).toBe("A$&B $1 · Khoảnh khắc · TripMind");
+  });
+
+  it("keeps focus at the document start when the page is the first load", async () => {
+    serveSession(null);
+    servePost(lanMoment());
+    renderApp();
+    await pageHeading("Lan");
+    expect(document.body).toHaveFocus();
+  });
+
+  it("focuses the page heading after opening the moment from the feed", async () => {
+    serveSession(null);
+    serveFeed([lanMoment(), minhPost()]);
+    servePost(lanMoment());
+    const user = userEvent.setup();
+    renderApp("/moments");
+    await user.click(
+      await screen.findByRole("link", {
+        name: "Bình luận về khoảnh khắc của Lan, 2 bình luận",
+      }),
+    );
+    await waitFor(async () => expect(await pageHeading("Lan")).toHaveFocus());
+    expect(document.title).toBe("Lan · Khoảnh khắc · TripMind");
+  });
+
+  it("moves focus to the comments area from the comment button", async () => {
+    serveSession(null);
+    servePost(lanMoment());
+    const user = userEvent.setup();
+    renderApp();
+    await pageHeading("Lan");
+    await user.click(
+      screen.getByRole("button", { name: "Đến phần bình luận, 2 bình luận" }),
+    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Bình luận" }),
+    ).toHaveFocus();
+  });
+
+  it("returns to the feed through the Moments link", async () => {
+    serveSession(null);
+    servePost(lanMoment());
+    serveFeed([lanMoment(), minhPost()]);
+    const user = userEvent.setup();
+    renderApp();
+    await pageHeading("Lan");
+    await user.click(backLink());
+    expect(
+      await screen.findByRole("list", { name: "Khoảnh khắc" }),
+    ).toBeVisible();
+    await waitFor(async () =>
+      expect(await pageHeading("Khoảnh khắc")).toHaveFocus(),
+    );
+  });
+});
+
+describe("a moment that can't be shown", () => {
+  it.each([
+    ["a withdrawn moment", lanPath],
+    ["an unknown moment", "/moments/unknown"],
+  ])("shows Moment not found for %s", async (_, path) => {
+    serveSession("member");
+    servePost(() => problem("post-not-found", 404));
+    renderApp(path);
+    expect(await pageHeading("Không tìm thấy khoảnh khắc")).toBeVisible();
+    expect(
+      screen.getByText("Khoảnh khắc này không còn hiển thị."),
+    ).toBeVisible();
+    expect(backLink()).toHaveAttribute("href", "/moments");
+    expect(screen.queryByRole("article")).toBeNull();
+    expect(document.title).toBe("Không tìm thấy khoảnh khắc · TripMind");
+  });
+
+  it("recovers from a failed load with Try again, keeping focus on the page", async () => {
+    serveSession(null);
+    let failures = 1;
+    servePost(() =>
+      failures-- > 0
+        ? problem("internal-error", 500)
+        : HttpResponse.json(lanMoment()),
+    );
+    const user = userEvent.setup();
+    renderApp();
+    const alert = await screen.findByRole("alert");
+    expect(
+      within(alert).getByRole("heading", {
+        level: 1,
+        name: "Không tải được khoảnh khắc",
+      }),
+    ).toBeVisible();
+    await user.click(within(alert).getByRole("button", { name: "Thử lại" }));
+    expect(backLink()).toHaveFocus();
+    expect(await pageHeading("Lan")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("liking on the moment's page", () => {
+  it("likes from the page and shows the response", async () => {
+    serveSession("member");
+    servePost(lanMoment({ viewer: notLiked }));
+    server.use(
+      http.put(`${api}/posts/:id/my-like`, () =>
+        HttpResponse.json({
+          postId: lanMomentId,
+          likeCount: 4,
+          likedByMe: true,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp();
+    await pageHeading("Lan");
+    const heart = screen.getByRole("button", {
+      name: "Thích khoảnh khắc của Lan, 3 lượt thích",
+    });
+    await user.click(heart);
+    await waitFor(() => expect(heart).toHaveAttribute("aria-pressed", "true"));
+    expect(heart).toHaveAccessibleName(
+      "Thích khoảnh khắc của Lan, 4 lượt thích",
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("moments-announcer")).toHaveTextContent(
+        "Đã thích.",
+      ),
+    );
+  });
+
+  it("shows Moment not found when the moment was withdrawn after it was shown", async () => {
+    serveSession("member");
+    servePost(lanMoment({ viewer: notLiked }));
+    server.use(
+      http.put(`${api}/posts/:id/my-like`, () =>
+        problem("post-not-found", 404),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp();
+    await pageHeading("Lan");
+    await user.click(
+      screen.getByRole("button", {
+        name: "Thích khoảnh khắc của Lan, 3 lượt thích",
+      }),
+    );
+    const heading = await pageHeading("Không tìm thấy khoảnh khắc");
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(screen.queryByRole("article")).toBeNull();
+  });
+
+  it("offers sign-in to a signed-out traveler and returns to this moment", async () => {
+    serveSession(null);
+    servePost(lanMoment());
+    const user = userEvent.setup();
+    renderApp();
+    await pageHeading("Lan");
+    await user.click(
+      screen.getByRole("button", {
+        name: "Thích khoảnh khắc của Lan, 3 lượt thích",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Đăng nhập để tiếp tục",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Đăng nhập" }));
+    expect(await pageHeading("Đăng nhập")).toBeVisible();
+    expect(sessionStorage.getItem("tripmind-pending-moments-return")).toBe(
+      lanPath,
+    );
+  });
+});
