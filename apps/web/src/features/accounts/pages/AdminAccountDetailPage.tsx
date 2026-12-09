@@ -10,6 +10,7 @@ import { adminAccountsMessages } from "../locales/adminAccountsMessages";
 import type {
   ManagedAccountDetail,
   ManagedAccountStatus,
+  StatusDeliveryState,
 } from "../model/adminAccountsSchema";
 import { formatAdminTimestamp } from "../model/formatAdminTimestamp";
 
@@ -17,6 +18,12 @@ const STATUS_TONE: Record<ManagedAccountStatus, StatusTone> = {
   active: "success",
   pending_activation: "pending",
   suspended: "error",
+};
+
+const DELIVERY_TONE: Record<StatusDeliveryState, StatusTone> = {
+  sent: "success",
+  pending: "pending",
+  failed: "error",
 };
 
 export interface AdminAccountDetailPageProps {
@@ -332,6 +339,63 @@ export function AdminAccountDetailPage({
                     </Link>
                   </div>
                 )}
+            </section>
+
+            <section
+              aria-labelledby="history-heading"
+              className="rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-5 shadow-sm"
+            >
+              <h2
+                id="history-heading"
+                className="text-base font-semibold text-[var(--color-text)]"
+              >
+                {detailCopy.historyTitle}
+              </h2>
+              {detail.statusHistory.length === 0 ? (
+                <p className="mt-4 text-sm text-[var(--color-text-muted)]">
+                  {detailCopy.historyEmpty}
+                </p>
+              ) : (
+                <ol className="mt-4 space-y-3">
+                  {detail.statusHistory.map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--color-text)]">
+                          {detailCopy.actionLabels[entry.action]}
+                        </span>
+                        <StatusChip
+                          tone={DELIVERY_TONE[entry.deliveryState]}
+                          label={detailCopy.deliveryStates[entry.deliveryState]}
+                        />
+                      </div>
+                      <p className="mt-1.5 break-words text-[var(--color-text)]">
+                        {entry.reason && entry.reason.trim().length > 0
+                          ? entry.reason
+                          : detailCopy.noReason}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-[var(--color-text-muted)]">
+                        <span className="break-words">
+                          {detailCopy.actedByLabel}: {entry.actedBy.displayName}{" "}
+                          ({entry.actedBy.email})
+                        </span>
+                        <span>
+                          {formatAdminTimestamp(entry.actedAt, locale)}
+                        </span>
+                      </div>
+                      {entry.deliveryState === "failed" &&
+                        entry.deliveryErrorCode && (
+                          <p className="mt-2 break-all text-xs font-medium text-[var(--color-danger-text)]">
+                            {detailCopy.deliveryErrorCodeLabel}:{" "}
+                            {entry.deliveryErrorCode}
+                          </p>
+                        )}
+                    </li>
+                  ))}
+                </ol>
+              )}
             </section>
           </div>
         </div>
