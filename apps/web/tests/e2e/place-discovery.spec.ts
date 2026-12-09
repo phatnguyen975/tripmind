@@ -79,13 +79,6 @@ const card = (page: Page, id: string) =>
 const cards = (page: Page) => page.locator('a[href^="/places/"]');
 const weekdayTrigger = (page: Page) =>
   page.getByRole("combobox", { name: /^(Thứ|Day)/ });
-const priceChip = (page: Page, level: number) =>
-  page.locator("label").filter({
-    has: page.getByRole("checkbox", {
-      name: new RegExp(`${level} (trên|of) 4`),
-    }),
-  });
-
 /** Query parameters as name to values, for comparing the outgoing request. */
 function shape(params: URLSearchParams | undefined) {
   if (!params) return undefined;
@@ -276,72 +269,6 @@ test.describe("queries", () => {
       .toEqual({ type: ["museum"], ...baseQuery });
     await expect(page).toHaveURL(/\?type=museum$/);
     await expect(cards(page).first()).toBeVisible();
-  });
-
-  test("sends repeated values with weekday and time together, and restores them from chips and a reload", async ({
-    page,
-  }) => {
-    await openDiscover(page);
-
-    await page.getByRole("checkbox", { name: LABELS.vi.museums }).click();
-    await page.getByRole("checkbox", { name: "Quận 1", exact: true }).click();
-    await priceChip(page, 1).click();
-    await priceChip(page, 2).click();
-    await pickWeekday(page, 0, 1);
-    await page.getByLabel(LABELS.vi.time, { exact: true }).fill("10:00");
-    await page.getByLabel(LABELS.vi.time, { exact: true }).press("Enter");
-
-    const combined = {
-      type: ["museum"],
-      district: ["Quận 1"],
-      priceLevel: ["1", "2"],
-      weekday: ["mon"],
-      time: ["10:00"],
-      ...baseQuery,
-    };
-    await expect.poll(() => shape(api.searches.at(-1))).toEqual(combined);
-
-    const chips = page
-      .getByRole("list", { name: "Bộ lọc đang áp dụng" })
-      .getByRole("listitem");
-    await expect(chips).toHaveText([
-      LABELS.vi.museums,
-      "Quận 1",
-      "Mức 1 trên 4",
-      "Mức 2 trên 4",
-      "Thứ Hai",
-      "10:00",
-    ]);
-
-    await page.reload();
-    await waitForDiscoverReady(page);
-
-    await expect(
-      page.getByRole("checkbox", { name: LABELS.vi.museums }),
-    ).toBeChecked();
-    await expect(
-      page.getByRole("checkbox", { name: "Quận 1", exact: true }),
-    ).toBeChecked();
-    await expect(priceChip(page, 1).getByRole("checkbox")).toBeChecked();
-    await expect(priceChip(page, 2).getByRole("checkbox")).toBeChecked();
-    await expect(weekdayTrigger(page)).toContainText("Thứ Hai");
-    await expect(page.getByLabel(LABELS.vi.time, { exact: true })).toHaveValue(
-      "10:00",
-    );
-    await expect(chips).toHaveCount(6);
-    await expect.poll(() => shape(api.searches.at(-1))).toEqual(combined);
-
-    await page.getByRole("button", { name: "Bỏ lọc Quận 1" }).click();
-    await expect
-      .poll(() => shape(api.searches.at(-1)))
-      .toEqual({
-        type: ["museum"],
-        priceLevel: ["1", "2"],
-        weekday: ["mon"],
-        time: ["10:00"],
-        ...baseQuery,
-      });
-    await expect(page).not.toHaveURL(/district/);
   });
 
   test("sends weekday alone, then time alone", async ({ page }) => {

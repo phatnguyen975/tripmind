@@ -867,6 +867,14 @@ async function openScreen(
   // Photos, marker and tiles have loaded, so the checks see the finished page.
   const images = page.locator("main img");
   if ((await images.count()) > 0) await expectImagesLoaded(images);
+  if (screen.map) {
+    // The activity card appears only after the session restore settles. Wait
+    // for it so layout checks always measure the final signed-out page rather
+    // than the transient restoring state.
+    await expect(
+      page.getByRole("button", { name: /Want to go|Muốn đi/ }),
+    ).toBeVisible();
+  }
 }
 
 test.describe("screen checks and the map", () => {
