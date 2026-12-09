@@ -33,10 +33,10 @@ export const accountStatusActorSchema = z.object({
 });
 
 export const accountStatusHistoryEntrySchema = z.object({
-  id: z.string(),
+  actionId: z.string(),
   action: accountStatusActionTypeSchema,
   reason: z.string().nullable(),
-  actedBy: accountStatusActorSchema,
+  actor: accountStatusActorSchema,
   actedAt: z.string(),
   deliveryState: statusDeliveryStateSchema,
   deliveryErrorCode: z.string().nullable(),
@@ -77,6 +77,21 @@ export type AccountStatusHistoryEntry = z.infer<
   typeof accountStatusHistoryEntrySchema
 >;
 export type ManagedAccountDetail = z.infer<typeof managedAccountDetailSchema>;
+
+export function toManagedAccountSummary(
+  detail: ManagedAccountDetail,
+): ManagedAccountSummary {
+  return {
+    accountId: detail.accountId,
+    displayName: detail.displayName,
+    email: detail.email,
+    avatarUrl: detail.avatarUrl,
+    role: detail.role,
+    status: detail.status,
+    createdAt: detail.createdAt,
+    activatedAt: detail.activatedAt,
+  };
+}
 
 export interface AdminAccountsFilter {
   q: string;

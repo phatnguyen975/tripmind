@@ -47,10 +47,10 @@ const SAMPLE_DETAIL = {
   activeSessionCount: 0,
   statusHistory: [
     {
-      id: "4c8d1e2f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+      actionId: "4c8d1e2f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
       action: "suspend" as const,
       reason: "Repeated spam reports",
-      actedBy: {
+      actor: {
         accountId: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
         displayName: "Admin Minh",
         email: "minh@tripmind.example",

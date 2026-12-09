@@ -9,6 +9,10 @@ export {
   type AdminAccountsPageProps,
 } from "./pages/AdminAccountsPage";
 export {
+  AdminAccountDetailPage,
+  type AdminAccountDetailPageProps,
+} from "./pages/AdminAccountDetailPage";
+export {
   AdminBusinessInvitationsPage,
   type AdminBusinessInvitationsPageProps,
 } from "./pages/AdminBusinessInvitationsPage";

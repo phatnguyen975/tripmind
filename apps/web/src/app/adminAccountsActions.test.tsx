@@ -116,10 +116,10 @@ describe("Admin Accounts suspend and reactivate modals", () => {
             activeSessionCount: 0,
             statusHistory: [
               {
-                id: "act-1",
+                actionId: "act-1",
                 action: "suspend",
                 reason: "Spam",
-                actedBy: {
+                actor: {
                   accountId: "admin-1",
                   displayName: "Admin Minh",
                   email: "minh@tripmind.example",
@@ -161,10 +161,10 @@ describe("Admin Accounts suspend and reactivate modals", () => {
             activeSessionCount: 0,
             statusHistory: [
               {
-                id: "act-2",
+                actionId: "act-2",
                 action: "reactivate",
                 reason: null,
-                actedBy: {
+                actor: {
                   accountId: "admin-1",
                   displayName: "Admin Minh",
                   email: "minh@tripmind.example",
