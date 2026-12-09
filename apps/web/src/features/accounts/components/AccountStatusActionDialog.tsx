@@ -159,7 +159,14 @@ export function AccountStatusActionDialog({
     : copy.modal.reactivateReasonPlaceholder;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          handleClose();
+        }
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"
@@ -167,7 +174,7 @@ export function AccountStatusActionDialog({
         aria-describedby={descriptionId}
         className="w-full max-w-lg rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--overlay-shadow)]"
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-center justify-between gap-4">
           <h2 id={titleId} className="text-lg font-bold text-[var(--text)]">
             {title}
           </h2>
@@ -176,7 +183,7 @@ export function AccountStatusActionDialog({
             aria-label={copy.modal.closeLabel}
             onClick={handleClose}
             disabled={isSubmitting}
-            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-control)] text-[var(--muted)] hover:bg-[var(--soft)]"
+            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--soft)]"
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -211,7 +218,7 @@ export function AccountStatusActionDialog({
               placeholder={placeholder}
               aria-invalid={errorMessage ? "true" : undefined}
               aria-describedby={errorMessage ? errorId : undefined}
-              className="w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:ring-2 focus:ring-[var(--route)] focus:outline-none"
+              className="w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:border-transparent focus:ring-2 focus:ring-[var(--action)] focus:outline-none"
             />
             {errorMessage ? (
               <p

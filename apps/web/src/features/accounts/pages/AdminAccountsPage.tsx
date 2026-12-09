@@ -22,6 +22,7 @@ import { adminAccountsMessages } from "../locales/adminAccountsMessages";
 import {
   describeAdminAccountProblem,
   type AdminAccountsFilter,
+  type ManagedAccountDetail,
   type ManagedAccountRole,
   type ManagedAccountStatus,
   type ManagedAccountSummary,
@@ -64,9 +65,24 @@ function accountStatusTone(status: ManagedAccountStatus): StatusTone {
   return "pending";
 }
 
+function toManagedAccountSummary(
+  detail: ManagedAccountDetail,
+): ManagedAccountSummary {
+  return {
+    accountId: detail.accountId,
+    displayName: detail.displayName,
+    email: detail.email,
+    avatarUrl: detail.avatarUrl,
+    role: detail.role,
+    status: detail.status,
+    createdAt: detail.createdAt,
+    activatedAt: detail.activatedAt,
+  };
+}
+
 function RoleChip({ label }: { label: string }) {
   return (
-    <span className="inline-block rounded-[var(--radius-pill)] border border-cyan-600/30 bg-cyan-500/10 px-2.5 py-0.5 text-sm font-bold text-cyan-800 dark:border-cyan-400/30 dark:bg-cyan-400/15 dark:text-cyan-200">
+    <span className="inline-block rounded-[var(--radius-pill)] border border-cyan-700 bg-cyan-50 px-2.5 py-0.5 text-sm font-bold whitespace-nowrap text-cyan-900 dark:border-cyan-400 dark:bg-cyan-950/60 dark:text-cyan-200">
       {label}
     </span>
   );
@@ -320,7 +336,7 @@ export function AdminAccountsPage({
                 updateFilters({ ...filters, q: event.target.value });
               }}
               placeholder={copy.searchPlaceholder}
-              className="min-h-[44px] w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:ring-2 focus:ring-[var(--route)] focus:outline-none"
+              className="min-h-[44px] w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)] placeholder:text-[var(--muted)] focus:border-transparent focus:ring-2 focus:ring-[var(--action)] focus:outline-none"
             />
           </div>
 
@@ -410,24 +426,24 @@ export function AdminAccountsPage({
           role="region"
           aria-label={copy.tableRegionLabel}
           tabIndex={0}
-          className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] focus:ring-2 focus:ring-[var(--route)] focus:outline-none"
+          className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] focus:ring-2 focus:ring-[var(--action)] focus:outline-none"
         >
           <table className="w-full table-fixed border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--line)] bg-[var(--soft)] text-xs font-bold tracking-wide text-[var(--muted)] uppercase">
-                <th scope="col" className="w-[30%] px-4 py-3">
+                <th scope="col" className="w-[30%] px-4 py-3 whitespace-nowrap">
                   {copy.columns.account}
                 </th>
-                <th scope="col" className="w-[14%] px-4 py-3">
+                <th scope="col" className="w-[14%] px-4 py-3 whitespace-nowrap">
                   {copy.columns.role}
                 </th>
-                <th scope="col" className="w-[16%] px-4 py-3">
+                <th scope="col" className="w-[16%] px-4 py-3 whitespace-nowrap">
                   {copy.columns.status}
                 </th>
-                <th scope="col" className="w-[18%] px-4 py-3">
+                <th scope="col" className="w-[18%] px-4 py-3 whitespace-nowrap">
                   {copy.columns.createdAt}
                 </th>
-                <th scope="col" className="w-[22%] px-4 py-3 text-right">
+                <th scope="col" className="w-[22%] px-4 py-3 whitespace-nowrap">
                   {copy.columns.actions}
                 </th>
               </tr>
@@ -456,7 +472,7 @@ export function AdminAccountsPage({
                     {formatAdminTimestamp(item.createdAt, locale)}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                    <div className="flex items-center justify-start gap-2 whitespace-nowrap">
                       <Link
                         to={`/admin/accounts/${item.accountId}`}
                         className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-control)] border border-[var(--line)] px-3 py-1.5 text-sm font-semibold text-[var(--text)] no-underline hover:bg-[var(--soft)]"
@@ -587,16 +603,7 @@ export function AdminAccountsPage({
           setItems((prev) =>
             prev.map((row) =>
               row.accountId === detail.accountId
-                ? {
-                    accountId: detail.accountId,
-                    displayName: detail.displayName,
-                    email: detail.email,
-                    avatarUrl: detail.avatarUrl,
-                    role: detail.role,
-                    status: detail.status,
-                    createdAt: detail.createdAt,
-                    activatedAt: detail.activatedAt,
-                  }
+                ? toManagedAccountSummary(detail)
                 : row,
             ),
           );
@@ -623,16 +630,7 @@ export function AdminAccountsPage({
             setItems((prev) =>
               prev.map((row) =>
                 row.accountId === refreshed.accountId
-                  ? {
-                      accountId: refreshed.accountId,
-                      displayName: refreshed.displayName,
-                      email: refreshed.email,
-                      avatarUrl: refreshed.avatarUrl,
-                      role: refreshed.role,
-                      status: refreshed.status,
-                      createdAt: refreshed.createdAt,
-                      activatedAt: refreshed.activatedAt,
-                    }
+                  ? toManagedAccountSummary(refreshed)
                   : row,
               ),
             );
