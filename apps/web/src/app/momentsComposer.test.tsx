@@ -18,11 +18,14 @@ import {
 import { server } from "../../tests/support/server";
 
 // jsdom implements text ranges without the geometry ProseMirror uses to scroll.
-beforeAll(() => {
+beforeAll(async () => {
   Object.defineProperties(Range.prototype, {
     getClientRects: { configurable: true, value: () => [] },
     getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
   });
+  // Chromium verifies the lazy-load boundary. This suite verifies authoring
+  // behavior with the real editor after its module has been loaded.
+  await import("@/features/publishing/editor/MomentEditor");
 });
 afterAll(() => {
   Reflect.deleteProperty(Range.prototype, "getClientRects");
@@ -39,6 +42,17 @@ function renderFeed(path = "/moments") {
       </AppProviders>
     </MemoryRouter>,
   );
+}
+
+async function openEdit(
+  user: ReturnType<typeof userEvent.setup>,
+  trigger: HTMLElement,
+) {
+  trigger.focus();
+  await user.keyboard("{Enter}");
+  const item = await screen.findByRole("menuitem", { name: "Edit" });
+  await waitFor(() => expect(item).toHaveFocus());
+  await user.keyboard("{Enter}");
 }
 
 it.each([false, true])(
@@ -69,8 +83,7 @@ it.each([false, true])(
     const trigger = await screen.findByRole("button", {
       name: "Moment actions",
     });
-    await user.click(trigger);
-    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    await openEdit(user, trigger);
     const editor = await screen.findByRole("textbox", { name: "Moment text" });
     expect(editor).toHaveTextContent("Original");
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -112,10 +125,10 @@ it.each(["Keep my edit", "Edit the latest version", "Cancel"] as const)(
       }),
     );
     renderFeed();
-    await user.click(
+    await openEdit(
+      user,
       await screen.findByRole("button", { name: "Moment actions" }),
     );
-    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     await screen.findByRole("textbox", { name: "Moment text" });
     await user.click(screen.getByRole("button", { name: "Save" }));
     const keep = await screen.findByRole("button", { name: "Keep my edit" });
@@ -257,8 +270,7 @@ it("cancels editing without sending a write and returns focus to the menu", asyn
   );
   renderFeed();
   const trigger = await screen.findByRole("button", { name: "Moment actions" });
-  await user.click(trigger);
-  await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+  await openEdit(user, trigger);
   expect(
     await screen.findByRole("textbox", { name: "Moment text" }),
   ).toHaveFocus();
