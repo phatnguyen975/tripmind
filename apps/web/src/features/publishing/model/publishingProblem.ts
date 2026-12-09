@@ -1,4 +1,5 @@
 import { ApiError } from "@/shared/api";
+import { postSchema, type Post } from "../api/publishingSchemas";
 
 export type PublishingProblem =
   | { kind: "invalidListQuery" }
@@ -6,6 +7,7 @@ export type PublishingProblem =
   | { kind: "accessDenied" }
   | { kind: "postNotFound" }
   | { kind: "invalidContent"; code: "required" | "tooLong" | "invalid" }
+  | { kind: "staleRevision"; current: Post }
   | { kind: "error" };
 
 const problemType = (name: string) => `urn:tripmind:problem:${name}`;
@@ -24,6 +26,16 @@ export function describePublishingProblem(error: unknown): PublishingProblem {
   if (is("invalid-post-list-query", 400)) return { kind: "invalidListQuery" };
   if (is("access-denied", 403)) return { kind: "accessDenied" };
   if (is("post-not-found", 404)) return { kind: "postNotFound" };
+  if (is("post-revision-stale", 409)) {
+    const current = postSchema.safeParse(problem.currentPost);
+    if (
+      current.success &&
+      current.data.kind === "moment" &&
+      current.data.content.type === "doc"
+    ) {
+      return { kind: "staleRevision", current: current.data };
+    }
+  }
   if (is("invalid-input", 422)) {
     const field = problem.errors?.find(
       ({ pointer }) =>

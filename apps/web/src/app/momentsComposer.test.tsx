@@ -83,6 +83,64 @@ it.each([false, true])(
   },
 );
 
+it.each(["Keep my edit", "Edit the latest version", "Cancel"] as const)(
+  "recovers from a stale revision with %s",
+  async (choice) => {
+    const user = userEvent.setup();
+    const original = post({
+      content: paragraph("Original"),
+      viewer: { canEdit: true, canWithdraw: true, likedByMe: false },
+    });
+    const latest = {
+      ...original,
+      revision: 2,
+      content: paragraph("Latest version"),
+    };
+    const writes: unknown[] = [];
+    serveSession("member");
+    serveFeed([original]);
+    server.use(
+      http.put(`${api}/moments/${original.postId}`, async ({ request }) => {
+        writes.push(await request.json());
+        return writes.length === 1
+          ? problem("post-revision-stale", 409, { currentPost: latest })
+          : HttpResponse.json({
+              ...latest,
+              revision: 3,
+              content: paragraph("Saved"),
+            });
+      }),
+    );
+    renderFeed();
+    await user.click(
+      await screen.findByRole("button", { name: "Moment actions" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    await screen.findByRole("textbox", { name: "Moment text" });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const keep = await screen.findByRole("button", { name: "Keep my edit" });
+    expect(keep).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent("Latest version");
+    expect(
+      screen.getByRole("textbox", { name: "Moment text" }),
+    ).toHaveTextContent("Original");
+    await user.click(screen.getByRole("button", { name: choice }));
+    expect(writes).toHaveLength(1);
+    if (choice === "Cancel") {
+      expect(screen.getByText("Latest version")).toBeVisible();
+      return;
+    }
+    const expected =
+      choice === "Keep my edit" ? original.content : latest.content;
+    expect(
+      await screen.findByRole("textbox", { name: "Moment text" }),
+    ).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved")).toBeVisible();
+    expect(writes[1]).toEqual({ revision: 2, content: expected });
+  },
+);
+
 it("cancels editing without sending a write and returns focus to the menu", async () => {
   const user = userEvent.setup();
   serveSession("member");

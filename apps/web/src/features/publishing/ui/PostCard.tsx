@@ -171,7 +171,12 @@ export function PostCard({
       </div>
 
       {activeEdit ? (
-        <MomentEdit post={activeEdit} actions={actions} close={closeEdit} />
+        <MomentEdit
+          post={activeEdit}
+          actions={actions}
+          close={closeEdit}
+          headingLevel={headingLevel}
+        />
       ) : (
         <RichText content={post.content} cardHeadingLevel={headingLevel} />
       )}
