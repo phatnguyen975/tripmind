@@ -88,10 +88,10 @@ describe("Admin Account Detail status history card (FEAT-010-T04.3)", () => {
           activeSessionCount: 1,
           statusHistory: [
             {
-              id: "act-2",
+              actionId: "act-2",
               action: "reactivate",
               reason: null,
-              actedBy: {
+              actor: {
                 accountId: "admin-1",
                 displayName: "Admin Minh",
                 email: "minh@tripmind.example",
@@ -101,10 +101,10 @@ describe("Admin Account Detail status history card (FEAT-010-T04.3)", () => {
               deliveryErrorCode: "smtp_timeout",
             },
             {
-              id: "act-1",
+              actionId: "act-1",
               action: "suspend",
               reason: "Repeated spam reports",
-              actedBy: {
+              actor: {
                 accountId: "admin-2",
                 displayName: "Admin Lan",
                 email: "lan@tripmind.example",

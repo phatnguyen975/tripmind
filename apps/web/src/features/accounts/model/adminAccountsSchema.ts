@@ -33,10 +33,10 @@ export const accountStatusActorSchema = z.object({
 });
 
 export const accountStatusHistoryEntrySchema = z.object({
-  id: z.string(),
+  actionId: z.string(),
   action: accountStatusActionTypeSchema,
   reason: z.string().nullable(),
-  actedBy: accountStatusActorSchema,
+  actor: accountStatusActorSchema,
   actedAt: z.string(),
   deliveryState: statusDeliveryStateSchema,
   deliveryErrorCode: z.string().nullable(),

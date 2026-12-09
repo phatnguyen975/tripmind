@@ -51,10 +51,10 @@ describe("Admin Account Detail responsive layout, theme, and i18n (FEAT-010-T04.
           activeSessionCount: 0,
           statusHistory: [
             {
-              id: "act-1",
+              actionId: "act-1",
               action: "suspend",
               reason: "Long reason text that should wrap cleanly inside card",
-              actedBy: {
+              actor: {
                 accountId: "admin-1",
                 displayName: "Admin Minh",
                 email: "minh@tripmind.example",

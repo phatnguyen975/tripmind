@@ -399,7 +399,7 @@ export function AdminAccountDetailPage({
                 <ol className="mt-4 space-y-3">
                   {detail.statusHistory.map((entry) => (
                     <li
-                      key={entry.id}
+                      key={entry.actionId}
                       className="rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 text-sm"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -418,8 +418,8 @@ export function AdminAccountDetailPage({
                       </p>
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-[var(--color-text-muted)]">
                         <span className="break-words">
-                          {detailCopy.actedByLabel}: {entry.actedBy.displayName}{" "}
-                          ({entry.actedBy.email})
+                          {detailCopy.actedByLabel}: {entry.actor.displayName} (
+                          {entry.actor.email})
                         </span>
                         <span>
                           {formatAdminTimestamp(entry.actedAt, locale)}

@@ -70,10 +70,10 @@ describe("Admin Account Detail suspend and reactivate actions (FEAT-010-T04.4)",
             activeSessionCount: 0,
             statusHistory: [
               {
-                id: "act-1",
+                actionId: "act-1",
                 action: "suspend",
                 reason: "Repeated spam",
-                actedBy: {
+                actor: {
                   accountId: "admin-1",
                   displayName: "Admin Minh",
                   email: "minh@tripmind.example",
@@ -203,10 +203,10 @@ describe("Admin Account Detail suspend and reactivate actions (FEAT-010-T04.4)",
             activeSessionCount: 0,
             statusHistory: [
               {
-                id: "act-2",
+                actionId: "act-2",
                 action: "reactivate",
                 reason: null,
-                actedBy: {
+                actor: {
                   accountId: "admin-1",
                   displayName: "Admin Minh",
                   email: "minh@tripmind.example",
