@@ -27,9 +27,16 @@ export const PLACES = {
   buuLong: { id: "p035", name: "Chùa Bửu Long", search: "Bửu Long" },
   /** Indoor, open 07:00–18:00 every day, 120 minutes. */
   palace: { id: "p013", name: "Dinh Độc Lập", search: "Dinh Độc Lập" },
-} as const;
+} as const satisfies Record<string, JourneyPlace>;
 
-export type JourneyPlace = (typeof PLACES)[keyof typeof PLACES];
+/** A place a journey drives through the picker. */
+export interface JourneyPlace {
+  id: string;
+  /** The Vietnamese name, or its leading part, as the planner shows it. */
+  name: string;
+  /** What to type in the picker to find it. */
+  search: string;
+}
 
 export interface StartPlanOptions {
   /** The group to plan for, by its name; omit for an individual trip. */
