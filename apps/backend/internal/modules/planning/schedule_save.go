@@ -227,8 +227,11 @@ type ScheduleStore interface {
 	// session's move to saved. When a concurrent Save bound the key first, it
 	// rolls back and runs the transaction once more.
 	SaveSchedule(ctx context.Context, command SaveCommand, decide DecideSave) (SavedSchedule, error)
-	// ReadSchedule returns the stored schedule.
+	// ReadSchedule returns the stored schedule, or ErrScheduleNotFound when no
+	// schedule has the identifier.
 	ReadSchedule(ctx context.Context, scheduleID string) (StoredSchedule, error)
+	// ListSchedules returns up to request.Limit schedules of the list.
+	ListSchedules(ctx context.Context, request ScheduleListRequest) ([]ScheduleListRow, error)
 	// RecordRejectedSave records a rejected Save in a transaction of its own,
 	// after the Save's transaction rolled back. It takes the session row and
 	// records nothing unless the session is still open.
@@ -348,6 +351,8 @@ type Saves struct {
 	Releases  AcceptedReleaseSource
 	// Choices reads the name of a group schedule's group.
 	Choices GroupChoicesSource
+	// MemberGroups reads the groups the actor belongs to, for the list.
+	MemberGroups MemberGroupsSource
 	// NewScheduleID makes the identity of a schedule. It defaults to a random
 	// version 4 UUID.
 	NewScheduleID func() string
@@ -741,6 +746,45 @@ func (s Saves) read(ctx context.Context, actor Actor, scheduleID string, languag
 // viewer's own view of the group supplies; a viewer who no longer belongs to
 // the group gets the schedule without either. It never returns a cap.
 func (s Saves) project(ctx context.Context, actor Actor, stored StoredSchedule, language Language) (Schedule, error) {
+	schedule, err := s.projectBody(ctx, stored, language)
+	if err != nil {
+		return Schedule{}, err
+	}
+	if stored.GroupID == nil {
+		return schedule, nil
+	}
+	schedule.Scope = GroupTrip
+	group, err := s.Choices.Read(ctx, actor, *stored.GroupID)
+	switch {
+	case errors.Is(err, ErrGroupNotFound):
+		// The viewer, the creator, is no longer a member of the group. The
+		// schedule stays theirs and is returned whole, as a replay of their
+		// accepted Save must be, but the group's name and its current status
+		// are the members' to see: both are left out.
+	case err != nil:
+		return Schedule{}, fmt.Errorf("read the group of schedule %s: %w", stored.ID, err)
+	default:
+		current, err := s.Evaluator.Groups.Read(ctx, actor, *stored.GroupID)
+		if err != nil {
+			return Schedule{}, fmt.Errorf("read the limits of the group of schedule %s: %w", stored.ID, err)
+		}
+		attachGroup(&schedule, group, current, stored.BudgetVnd)
+	}
+	return schedule, nil
+}
+
+// attachGroup gives a group schedule its group and its status against the
+// group's current limits.
+func attachGroup(schedule *Schedule, group GroupChoices, current GroupInputs, acceptedBudgetVnd int64) {
+	status := CurrentBudgetStatus(schedule.Participants, current, acceptedBudgetVnd)
+	schedule.Group, schedule.BudgetStatus = &StartedGroup{ID: group.GroupID, Name: group.Name}, &status
+}
+
+// projectBody describes a stored schedule without its group: the facts of the
+// release it was accepted with, the accepted estimates and the saved warnings in
+// the viewer's language. It sets the scope to individual; a group schedule is
+// completed by its caller.
+func (s Saves) projectBody(ctx context.Context, stored StoredSchedule, language Language) (Schedule, error) {
 	read, err := s.Releases.ReadRelease(ctx, stored.ReleaseID, scheduleReferences(stored))
 	if err != nil {
 		return Schedule{}, fmt.Errorf("read the release of schedule %s: %w", stored.ID, err)
@@ -802,27 +846,6 @@ func (s Saves) project(ctx context.Context, actor Actor, stored StoredSchedule, 
 		day.Stops = append(day.Stops, view)
 	}
 
-	if stored.GroupID != nil {
-		schedule.Scope = GroupTrip
-		group, err := s.Choices.Read(ctx, actor, *stored.GroupID)
-		switch {
-		case errors.Is(err, ErrGroupNotFound):
-			// The viewer, the creator, is no longer a member of the group. The
-			// schedule stays theirs and is returned whole, as a replay of their
-			// accepted Save must be, but the group's name and its current status
-			// are the members' to see: both are left out.
-		case err != nil:
-			return Schedule{}, fmt.Errorf("read the group of schedule %s: %w", stored.ID, err)
-		default:
-			current, err := s.Evaluator.Groups.Read(ctx, actor, *stored.GroupID)
-			if err != nil {
-				return Schedule{}, fmt.Errorf("read the limits of the group of schedule %s: %w", stored.ID, err)
-			}
-			status := CurrentBudgetStatus(schedule.Participants, current, stored.BudgetVnd)
-			schedule.Group, schedule.BudgetStatus = &StartedGroup{ID: group.GroupID, Name: group.Name}, &status
-		}
-	}
-
 	names := MessageNames{Places: evidence.PlaceNames, Options: evidence.OptionNames, StopPlaces: stopPlaces, OptionPlaces: map[OptionID]PlaceID{}}
 	for id, option := range evidence.Facts.Options {
 		names.OptionPlaces[id] = option.PlaceID
@@ -861,4 +884,73 @@ func scheduleReferences(stored StoredSchedule) places.PlanningFactsRequest {
 		}
 	}
 	return request
+}
+
+// ErrScheduleNotFound reports a saved schedule that does not exist or that the
+// viewer may not read. It is one error for both, so it reveals nothing.
+var ErrScheduleNotFound = errors.New("schedule not found")
+
+// View returns a saved schedule to a viewer who may read it, from the rows it
+// was saved with: names and prices come from the release it was accepted with,
+// never from the active release, so it keeps working while no release is
+// active. Access is decided before anything is projected. An individual schedule
+// is readable only by its creator; a group schedule by the current members of
+// its group, decided by Travel Groups. A malformed identifier, an unknown
+// schedule and a schedule the viewer may not read are one ErrScheduleNotFound.
+func (s Saves) View(ctx context.Context, actor Actor, scheduleID string, language Language) (Schedule, error) {
+	if !Eligible(actor) {
+		return Schedule{}, ErrAccessDenied
+	}
+	if s.Store == nil || s.Releases == nil {
+		return Schedule{}, errors.New("planning schedule sources are not configured")
+	}
+	id, ok := canonicalSessionID(scheduleID)
+	if !ok {
+		return Schedule{}, ErrScheduleNotFound
+	}
+	stored, err := s.Store.ReadSchedule(ctx, id)
+	if err != nil {
+		return Schedule{}, err
+	}
+	if stored.GroupID == nil {
+		if stored.CreatorID != actor.AccountID {
+			return Schedule{}, ErrScheduleNotFound
+		}
+		return s.project(ctx, actor, stored, language)
+	}
+	return s.viewGroupSchedule(ctx, actor, stored, language)
+}
+
+// viewGroupSchedule serves a group schedule to a current member of its group,
+// whether or not they took part and whether or not its creator is still active.
+// Travel Groups decides access first, by reading the group for the viewer, and
+// only then is the schedule projected. The status is computed from the limits
+// read now. A viewer the group refuses at either read is not a member any more,
+// so the answer is ErrScheduleNotFound and never a schedule without its group or
+// its status. Nothing here returns a cap.
+func (s Saves) viewGroupSchedule(ctx context.Context, actor Actor, stored StoredSchedule, language Language) (Schedule, error) {
+	if s.Choices == nil || s.Evaluator.Groups == nil {
+		return Schedule{}, errors.New("planning group sources are not configured")
+	}
+	group, err := s.Choices.Read(ctx, actor, *stored.GroupID)
+	if errors.Is(err, ErrGroupNotFound) {
+		return Schedule{}, ErrScheduleNotFound
+	}
+	if err != nil {
+		return Schedule{}, fmt.Errorf("read the group of schedule %s: %w", stored.ID, err)
+	}
+	current, err := s.Evaluator.Groups.Read(ctx, actor, *stored.GroupID)
+	if errors.Is(err, ErrGroupNotFound) {
+		return Schedule{}, ErrScheduleNotFound
+	}
+	if err != nil {
+		return Schedule{}, fmt.Errorf("read the limits of the group of schedule %s: %w", stored.ID, err)
+	}
+	schedule, err := s.projectBody(ctx, stored, language)
+	if err != nil {
+		return Schedule{}, err
+	}
+	schedule.Scope = GroupTrip
+	attachGroup(&schedule, group, current, stored.BudgetVnd)
+	return schedule, nil
 }

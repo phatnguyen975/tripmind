@@ -103,6 +103,12 @@ export function PlannerPage(props: PlannerPageProps) {
         access={access}
         load={load}
         onRetry={() => void session.refetch()}
+        notFound={{
+          title: copy.notFoundTitle,
+          body: copy.notFoundBody,
+          to: "/plans",
+          label: copy.backToPlans,
+        }}
       >
         {session.data && (
           <Planner

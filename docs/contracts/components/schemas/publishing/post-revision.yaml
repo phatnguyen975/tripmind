@@ -1,0 +1,5 @@
+type: integer
+minimum: 1
+description: Content revision of a post. It starts at 1 and advances on every accepted edit. Send the latest value you received to edit a moment.
+examples:
+  - 2

@@ -81,6 +81,38 @@ func (q *Queries) ListGroupPlanningMembers(ctx context.Context, arg ListGroupPla
 	return items, nil
 }
 
+const listMemberGroupIDs = `-- name: ListMemberGroupIDs :many
+SELECT m.group_id
+FROM group_memberships AS m
+WHERE m.account_id = $1
+ORDER BY m.group_id
+`
+
+// The identifier of every group one account belongs to, in identifier order,
+// from a single read of group_memberships_account_joined_idx. It selects
+// nothing but identifiers, so Itinerary Planning can build the saved schedule
+// list without reading group memberships, names, budgets or caps itself. It
+// serves no HTTP route.
+func (q *Queries) ListMemberGroupIDs(ctx context.Context, accountID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, listMemberGroupIDs, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var group_id pgtype.UUID
+		if err := rows.Scan(&group_id); err != nil {
+			return nil, err
+		}
+		items = append(items, group_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockGroupForPlanning = `-- name: LockGroupForPlanning :one
 SELECT g.id
 FROM travel_groups AS g

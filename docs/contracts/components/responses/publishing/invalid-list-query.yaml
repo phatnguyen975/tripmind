@@ -1,0 +1,13 @@
+description: The list query was rejected with `invalid-post-list-query`. `limit` is outside 1–50, `cursor` is malformed or belongs to another list, or an unknown parameter was sent. Restart from the first page.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:invalid-post-list-query
+      title: The list request is not valid
+      status: 400
+      detail: Reload the list and try again.

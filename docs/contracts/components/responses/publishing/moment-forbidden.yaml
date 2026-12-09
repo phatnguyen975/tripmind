@@ -1,0 +1,25 @@
+description: |-
+  The account cannot perform this action. Nothing changes.
+
+  - `access-denied`: only active member accounts can publish, edit or withdraw moments. Pending and suspended accounts, business accounts and administrators receive it.
+  - `not-author`: the moment belongs to another member.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      accessDenied:
+        value:
+          type: urn:tripmind:problem:access-denied
+          title: Account is not eligible for this operation
+          status: 403
+          detail: Your account cannot perform this action.
+      notAuthor:
+        value:
+          type: urn:tripmind:problem:not-author
+          title: Only the author can do this
+          status: 403
+          detail: You can only change content you wrote.

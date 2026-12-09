@@ -5,6 +5,9 @@ import { AppProviders } from "@/app/providers/AppProviders";
 import { useSession } from "@/app/providers/SessionContext";
 import {
   AccountRoute,
+  AdminAccountsRoute,
+  AdminBusinessInvitationsRoute,
+  BusinessInvitationActivateRoute,
   GoogleContactEmailRoute,
   GoogleLinkRoute,
   HomeRedirect,
@@ -24,6 +27,7 @@ import {
   NewPlanRoute,
   PlannerRoute,
   PlansRoute,
+  ScheduleRoute,
 } from "@/app/routes/plansRoutes";
 import { RedirectIfAuthenticated, RequireAuth } from "@/app/routes/RouteGuards";
 import { signOutSession } from "@/features/accounts";
@@ -62,6 +66,16 @@ export function AppRoutes() {
         <Route path="/plans" element={<PlansRoute />} />
         <Route path="/plans/new" element={<NewPlanRoute />} />
         <Route path="/plans/:sessionId" element={<PlannerRoute />} />
+        <Route path="/schedules/:scheduleId" element={<ScheduleRoute />} />
+        <Route path="/admin/accounts" element={<AdminAccountsRoute />} />
+        <Route
+          path="/admin/business-invitations"
+          element={<AdminBusinessInvitationsRoute />}
+        />
+        <Route
+          path="/business-invitations/activate"
+          element={<BusinessInvitationActivateRoute />}
+        />
 
         <Route
           path="/forgot-password"

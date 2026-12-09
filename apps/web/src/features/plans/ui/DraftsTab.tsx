@@ -10,8 +10,8 @@ import {
 } from "@/shared/ui";
 import type { PlanningSessionSummary } from "../api/plansApi";
 import { plansMessages } from "../locales/messages";
-import { formatLocalDate } from "../model/formatLocalDate";
 import type { PlanningProblem } from "../model/planningProblem";
+import { describeTrip } from "../model/tripLabels";
 import { CancelDraftDialog, type CancelOutcome } from "./CancelDraftDialog";
 
 export const OPEN_SESSION_LIMIT = 20;
@@ -96,17 +96,7 @@ export function DraftsTab({
           className="grid grid-cols-1 gap-4 md:grid-cols-2"
         >
           {drafts.map((item) => {
-            const scope =
-              item.scope === "group" && item.group
-                ? copy.groupScope.replace("{name}", item.group.name)
-                : copy.individual;
-            const start = formatLocalDate(item.startDate, locale);
-            const dates =
-              item.startDate === item.endDate
-                ? start
-                : copy.dates
-                    .replace("{start}", start)
-                    .replace("{end}", formatLocalDate(item.endDate, locale));
+            const { scope, dates } = describeTrip(item, locale);
             const description = `${scope}, ${dates}`;
             return (
               <li

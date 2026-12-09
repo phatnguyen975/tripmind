@@ -59,17 +59,7 @@ func scheduleBody(schedule planning.Schedule) scheduleResponse {
 		response.Group = &groupRefResponse{GroupID: schedule.Group.ID, Name: schedule.Group.Name}
 	}
 	if status := schedule.BudgetStatus; status != nil {
-		body := &budgetStatusResponse{
-			State: string(status.State), CurrentGroupBudgetVnd: status.CurrentGroupBudgetVnd,
-			ExceededLimits: make([]string, len(status.ExceededLimits)), ParticipantsOverCap: make([]string, len(status.ParticipantsOverCap)),
-		}
-		for i, limit := range status.ExceededLimits {
-			body.ExceededLimits[i] = string(limit)
-		}
-		for i, participant := range status.ParticipantsOverCap {
-			body.ParticipantsOverCap[i] = string(participant)
-		}
-		response.BudgetStatus = body
+		response.BudgetStatus = budgetStatusBody(*status)
 	}
 	for i, day := range schedule.Days {
 		response.Days[i] = dayResponse{Date: day.Date.String(), OpensAtMinute: day.OpensAtMinute, ClosesAtMinute: day.ClosesAtMinute}
@@ -87,4 +77,20 @@ func scheduleBody(schedule planning.Schedule) scheduleResponse {
 		}
 	}
 	return response
+}
+
+// budgetStatusBody maps a budget status to its response. Both lists are present,
+// never null.
+func budgetStatusBody(status planning.BudgetStatus) *budgetStatusResponse {
+	body := &budgetStatusResponse{
+		State: string(status.State), CurrentGroupBudgetVnd: status.CurrentGroupBudgetVnd,
+		ExceededLimits: make([]string, len(status.ExceededLimits)), ParticipantsOverCap: make([]string, len(status.ParticipantsOverCap)),
+	}
+	for i, limit := range status.ExceededLimits {
+		body.ExceededLimits[i] = string(limit)
+	}
+	for i, participant := range status.ParticipantsOverCap {
+		body.ParticipantsOverCap[i] = string(participant)
+	}
+	return body
 }

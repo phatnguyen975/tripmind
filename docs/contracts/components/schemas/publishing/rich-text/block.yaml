@@ -1,0 +1,7 @@
+description: A top-level block of moment content.
+oneOf:
+  - $ref: ./paragraph.yaml
+  - $ref: ./heading.yaml
+  - $ref: ./bullet-list.yaml
+  - $ref: ./ordered-list.yaml
+  - $ref: ./blockquote.yaml

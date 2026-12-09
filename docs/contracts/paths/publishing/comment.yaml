@@ -1,0 +1,72 @@
+parameters:
+  - $ref: ../../components/parameters/publishing/post-id.yaml
+  - name: commentId
+    in: path
+    required: true
+    description: Comment identifier. A malformed value is treated as an unknown comment.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 64
+    example: 8e0a2c4e-6a8c-4e0a-b2c4-5d7f9b1d3f46
+delete:
+  operationId: deletePostComment
+  tags:
+    - Publishing
+  summary: Delete the requester's own comment
+  description: |-
+    ### Access
+
+    Requires an active account. Only the comment's author can delete it; post authors and administrators cannot delete other accounts' comments.
+
+    ### Effect
+
+    The comment leaves every list and count and cannot be restored. Deleting a comment the requester already deleted returns `204` again. Retry freely after a lost response.
+
+    ### Order of checks
+
+    1. Access: `401`, then `403 access-denied`.
+    2. Post: `404 post-not-found` when the post is not visible.
+    3. Comment: `404 comment-not-found` when no comment with this identifier belongs to the post, or when another account's comment is deleted or hidden.
+    4. Author: `403 not-author`.
+    5. Already deleted by the requester: `204`, with no change.
+  security:
+    - accessToken: []
+  responses:
+    "204":
+      description: The comment is deleted.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/comment-forbidden.yaml
+    "404":
+      description: |-
+        Nothing was deleted.
+
+        - `post-not-found`: no visible post has this identifier.
+        - `comment-not-found`: no visible comment with this identifier belongs to the post.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            postNotFound:
+              value:
+                type: urn:tripmind:problem:post-not-found
+                title: Post not found
+                status: 404
+                detail: This post is not available.
+            commentNotFound:
+              value:
+                type: urn:tripmind:problem:comment-not-found
+                title: Comment not found
+                status: 404
+                detail: This comment is not available.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

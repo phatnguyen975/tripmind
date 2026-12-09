@@ -1,0 +1,223 @@
+type: object
+description: Non-private administrative detail view of a managed `member` or `business` account, including sign-in method summary, active session count, and up to 50 most recent suspension/reactivation records. Never includes private `interest_tags`, personal spending caps, password hashes, raw tokens, or provider subject identifiers.
+additionalProperties: false
+required:
+  - accountId
+  - displayName
+  - email
+  - avatarUrl
+  - role
+  - status
+  - createdAt
+  - activatedAt
+  - signInMethods
+  - activeSessionCount
+  - statusHistory
+properties:
+  accountId:
+    type: string
+    format: uuid
+    description: Stable TripMind identifier of the managed account.
+    examples:
+      - 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+  displayName:
+    type: string
+    minLength: 1
+    maxLength: 120
+    description: Current display name of the account.
+    examples:
+      - Linh Tran
+  email:
+    type: string
+    format: email
+    maxLength: 254
+    description: Canonical contact email address of the account.
+    examples:
+      - linh@example.com
+  avatarUrl:
+    type:
+      - string
+      - "null"
+    format: uri
+    maxLength: 2048
+    description: Current HTTPS profile avatar URL, or `null` when the default avatar is used.
+    examples:
+      - null
+  role:
+    type: string
+    enum:
+      - member
+      - business
+    description: Managed account role. `admin` accounts are excluded from Account Administration.
+    examples:
+      - member
+  status:
+    type: string
+    enum:
+      - pending_activation
+      - active
+      - suspended
+    description: Current access state of the account.
+    examples:
+      - active
+  createdAt:
+    type: string
+    format: date-time
+    description: UTC timestamp when the account was created.
+    examples:
+      - "2026-12-01T08:00:00Z"
+  activatedAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    description: UTC timestamp when the account completed activation, or `null` if never activated (including when suspended while pending).
+    examples:
+      - "2026-12-01T08:05:00Z"
+  signInMethods:
+    type: object
+    additionalProperties: false
+    description: Non-sensitive summary of configured authentication methods for this account.
+    required:
+      - hasLocalPassword
+      - linkedProviders
+    properties:
+      hasLocalPassword:
+        type: boolean
+        description: "`true` when a local Argon2id password verifier is set; `false` otherwise."
+        examples:
+          - true
+      linkedProviders:
+        type: array
+        uniqueItems: true
+        maxItems: 10
+        description: Linked external identity provider keys (for example `google`). Empty for accounts without linked external identities and always empty for `business` accounts.
+        items:
+          type: string
+          enum:
+            - google
+        examples:
+          - - google
+  activeSessionCount:
+    type: integer
+    minimum: 0
+    description: Count of currently unrevoked, unexpired refresh-grant sessions for this account. Always `0` immediately after suspension commits.
+    examples:
+      - 1
+  statusHistory:
+    type: array
+    maxItems: 50
+    description: Up to 50 most recent suspension and reactivation actions for this account, ordered newest first (`actedAt DESC`, then `id DESC`).
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - action
+        - reason
+        - actedBy
+        - actedAt
+        - deliveryState
+        - deliveryErrorCode
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Stable identifier of the administrative status action record.
+          examples:
+            - 4c8d1e2f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
+        action:
+          type: string
+          enum:
+            - suspend
+            - reactivate
+          description: Administrative status transition performed.
+          examples:
+            - suspend
+        reason:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 500
+          description: Trimmed administrative reason recorded with the action. Always non-null for `suspend`; nullable for `reactivate`.
+          examples:
+            - Repeated spam reports verified by moderation
+        actedBy:
+          type: object
+          additionalProperties: false
+          description: Summary of the administrator who performed the action.
+          required:
+            - accountId
+            - displayName
+            - email
+          properties:
+            accountId:
+              type: string
+              format: uuid
+              description: Identifier of the acting administrator account.
+              examples:
+                - 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+            displayName:
+              type: string
+              minLength: 1
+              maxLength: 120
+              description: Display name of the acting administrator.
+              examples:
+                - Admin Minh
+            email:
+              type: string
+              format: email
+              maxLength: 254
+              description: Canonical email address of the acting administrator.
+              examples:
+                - minh@tripmind.example
+        actedAt:
+          type: string
+          format: date-time
+          description: UTC timestamp when the status transition committed.
+          examples:
+            - "2026-12-09T02:00:00Z"
+        deliveryState:
+          type: string
+          enum:
+            - pending
+            - sent
+            - failed
+          description: Notification email delivery status recorded for this action.
+          examples:
+            - sent
+        deliveryErrorCode:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 64
+          description: Safe failure classification present only when `deliveryState` is `failed`; `null` otherwise.
+          examples:
+            - null
+examples:
+  - accountId: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+    displayName: Linh Tran
+    email: linh@example.com
+    avatarUrl: null
+    role: member
+    status: suspended
+    createdAt: "2026-12-01T08:00:00Z"
+    activatedAt: "2026-12-01T08:05:00Z"
+    signInMethods:
+      hasLocalPassword: true
+      linkedProviders:
+        - google
+    activeSessionCount: 0
+    statusHistory:
+      - id: 4c8d1e2f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
+        action: suspend
+        reason: Repeated spam reports verified by moderation
+        actedBy:
+          accountId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+          displayName: Admin Minh
+          email: minh@tripmind.example
+        actedAt: "2026-12-09T02:00:00Z"
+        deliveryState: sent
+        deliveryErrorCode: null

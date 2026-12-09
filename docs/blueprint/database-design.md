@@ -187,6 +187,21 @@ Tracks activation links and delivery.
 | Invitation lifetime    | `consumed_at` and `revoked_at` are mutually exclusive. Activation requires a live, unconsumed, unrevoked invitation and an eligible pending business.                                   |
 | One open invitation    | Partial unique key on `account_id` where `consumed_at` is null and `revoked_at` is null. Reissuing revokes any open invitation under the account lock before inserting the replacement. |
 
+#### `account_status_actions`
+
+Records administrator suspension and reactivation decisions and their notification email delivery state for `member` and `business` accounts.
+
+| Column                | Type          | Nullable | Default / Generation | Constraint / Rule                                                                | Meaning                                                |
+| --------------------- | ------------- | -------- | -------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `id`                  | `uuid`        | No       | —                    | PK                                                                               | Status action identity.                                |
+| `account_id`          | `uuid`        | No       | —                    | FK to `accounts`                                                                 | Target managed `member` or `business` account.         |
+| `admin_id`            | `uuid`        | No       | —                    | FK to `accounts`                                                                 | Administrator who performed the action.                |
+| `action`              | `text`        | No       | —                    | `suspend` or `reactivate`                                                        | Administrative transition applied.                     |
+| `reason`              | `text`        | Yes      | —                    | Nonblank 1–500 chars for `suspend`; null or nonblank ≤500 chars for `reactivate` | Recorded explanation; included in suspension email.    |
+| `acted_at`            | `timestamptz` | No       | `now()`              | —                                                                                | Commit timestamp of the status transition.             |
+| `delivery_state`      | `text`        | No       | —                    | `pending`, `sent`, or `failed`                                                   | Notification email delivery state.                     |
+| `delivery_error_code` | `text`        | Yes      | —                    | Nonblank ≤64 chars when `delivery_state = 'failed'`; null otherwise              | Safe failure classification when email delivery fails. |
+
 Only authorized administrators provision businesses or change access for member and business accounts. When provisioning a business, the administrator supplies its email address and required display name. The invitation opens the web activation form, where the recipient optionally provides an avatar and chooses their initial password.
 
 Opening the form leaves the invitation available for submission.
@@ -197,7 +212,7 @@ Delivery retries can issue a replacement invitation, revoke superseded links whi
 
 Refresh checks the current account and locks the grant before consuming a token and inserting its successor. Reuse of a consumed token revokes that family.
 
-Suspension updates account state and increments `auth_version` while revoking its refresh grants in one transaction. Operational telemetry records the administrative action.
+Suspension updates account state, increments `auth_version`, revokes active refresh grants and any open business invitation or member activation challenge, and inserts an `account_status_actions` row in one transaction. Notification email delivery runs after commit and records `sent` or `failed` with a safe error code without rolling back suspension. Operational telemetry records the administrative action.
 
 Access tokens carry the account's `auth_version` at issuance. Protected requests and SSE require an active account and a matching token version. Reactivation preserves the incremented version and restores the applicable active or pending state.
 
@@ -924,20 +939,24 @@ FR-18–FR-20, CON-03, FEAT-012, FEAT-015, FEAT-016.
 
 Gives moment and promotional posts a shared interaction target.
 
-| Column                | Type          | Nullable | Default / Generation | Constraint / Rule                                                    | Meaning                                                             |
-| --------------------- | ------------- | -------- | -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `id`                  | `uuid`        | No       | —                    | PK                                                                   | Common interaction target for moments and promotions.               |
-| `author_id`           | `uuid`        | No       | —                    | FK to `accounts`                                                     | Member or business account that owns the post.                      |
-| `kind`                | `text`        | No       | —                    | `moment` or `promotion`                                              | Publication workflow.                                               |
-| `current_revision_no` | `bigint`      | No       | —                    | Scoped FK to `post_revisions`                                        | Current submitted content.                                          |
-| `state`               | `text`        | No       | —                    | `pending_review`, `published`, `rejected`, `withdrawn`, or `removed` | Current moderation and display state.                               |
-| `created_at`          | `timestamptz` | No       | —                    | —                                                                    | Creation time used for the owner's list.                            |
-| `visible_since`       | `timestamptz` | Yes      | —                    | —                                                                    | Publication time of the current revision, used for the public list. |
+| Column                | Type          | Nullable | Default / Generation | Constraint / Rule                                                    | Meaning                                                                                               |
+| --------------------- | ------------- | -------- | -------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`        | No       | —                    | PK                                                                   | Common interaction target for moments and promotions.                                                 |
+| `author_id`           | `uuid`        | No       | —                    | FK to `accounts`                                                     | Member or business account that owns the post.                                                        |
+| `kind`                | `text`        | No       | —                    | `moment` or `promotion`                                              | Publication workflow.                                                                                 |
+| `current_revision_no` | `bigint`      | No       | —                    | Scoped FK to `post_revisions`                                        | Current submitted content.                                                                            |
+| `state`               | `text`        | No       | —                    | `pending_review`, `published`, `rejected`, `withdrawn`, or `removed` | Current moderation and display state.                                                                 |
+| `created_at`          | `timestamptz` | No       | —                    | —                                                                    | Creation time used for the owner's list.                                                              |
+| `visible_since`       | `timestamptz` | Yes      | —                    | —                                                                    | Publication time used for the public list. A moment keeps its original publication time across edits. |
+| `create_key`          | `text`        | Yes      | —                    | 16–128 chars                                                         | Author's idempotency key for the creating request. Required for moments.                              |
+| `create_digest`       | `bytea`       | Yes      | —                    | 32 bytes                                                             | SHA-256 of the canonical creating request, compared on replay.                                        |
 
-| Table-Level Constraint | Definition                                                                                                             |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Current revision FK    | `(id, current_revision_no)` references `post_revisions(post_id, revision_no)`, deferred for the initial insert.        |
-| Public visibility      | `visible_since` is present exactly when `state` is `published`. Likes and comments follow the current post visibility. |
+| Table-Level Constraint | Definition                                                                                                                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current revision FK    | `(id, current_revision_no)` references `post_revisions(post_id, revision_no)`, deferred for the initial insert.                                                                   |
+| Public visibility      | `visible_since` is present exactly when `state` is `published`. Likes and comments follow the current post visibility.                                                            |
+| Moment states          | A `moment` is `published` or `withdrawn`. Promotion states and transitions belong to FEAT-016.                                                                                    |
+| Creation key           | `create_key` and `create_digest` are both present or both null, and present for every `moment`. Partial unique key `(author_id, kind, create_key)` where `create_key` is present. |
 
 #### `post_revisions`
 
@@ -981,19 +1000,33 @@ Uses primary key `(post_id, account_id)` to represent one active like by an elig
 
 Holds each independently listed comment.
 
-| Column       | Type          | Nullable | Default / Generation | Constraint / Rule | Meaning                                  |
-| ------------ | ------------- | -------- | -------------------- | ----------------- | ---------------------------------------- |
-| `id`         | `uuid`        | No       | —                    | PK                | Comment identity.                        |
-| `post_id`    | `uuid`        | No       | —                    | FK to `posts`     | Post receiving the comment.              |
-| `author_id`  | `uuid`        | No       | —                    | FK to `accounts`  | Account that wrote the comment.          |
-| `body`       | `text`        | No       | —                    | —                 | Comment text.                            |
-| `created_at` | `timestamptz` | No       | —                    | —                 | Creation time used for discussion order. |
+| Column          | Type          | Nullable | Default / Generation | Constraint / Rule | Meaning                                                      |
+| --------------- | ------------- | -------- | -------------------- | ----------------- | ------------------------------------------------------------ |
+| `id`            | `uuid`        | No       | —                    | PK                | Comment identity.                                            |
+| `post_id`       | `uuid`        | No       | —                    | FK to `posts`     | Post receiving the comment.                                  |
+| `author_id`     | `uuid`        | No       | —                    | FK to `accounts`  | Account that wrote the comment.                              |
+| `body`          | `text`        | Yes      | —                    | 1–1,000 chars     | Trimmed comment text. Null after deletion.                   |
+| `created_at`    | `timestamptz` | No       | —                    | —                 | Creation time used for discussion order.                     |
+| `deleted_at`    | `timestamptz` | Yes      | —                    | —                 | Deletion time by the comment's author.                       |
+| `create_key`    | `text`        | No       | —                    | 16–128 chars      | Author's idempotency key for the creating request.           |
+| `create_digest` | `bytea`       | No       | —                    | 32 bytes          | SHA-256 of the post ID and trimmed text, compared on replay. |
+
+| Table-Level Constraint | Definition                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| Comment tombstone      | `body` is null exactly when `deleted_at` is present. A deleted comment keeps its other fields. |
+| Creation key           | Unique `(author_id, create_key)`.                                                              |
 
 Moment posts start published under member ownership. Business accounts submit their own promotions and may edit or withdraw them. For promotional edits, insert a new revision, mark it pending and clear public visibility in one transaction.
 
+Publish a moment by inserting the post with `ON CONFLICT (author_id, kind, create_key) DO NOTHING` and its first revision in one transaction, relying on the deferred revision FK. When no row is returned, read the existing post in a **separate statement** and compare `create_digest` for a replay or a reused key. Add comments the same way on `(author_id, create_key)`.
+
+A moment edit locks the post, checks the author, `published` state and expected `current_revision_no`, inserts the next revision and advances `current_revision_no` in one transaction. It leaves `visible_since` unchanged. The last edit time is the current revision's `submitted_at` when `current_revision_no` is above 1. Withdrawal sets `state` to `withdrawn` and clears `visible_since`. Deleting a comment sets `deleted_at` and clears `body`.
+
+Public reads, lists and counts show a post, like or comment only when its writer's account is `active`, by joining `accounts.status` at read time. Count likes and visible comments on read rather than storing counters, so suspension and reactivation change them without rewriting rows.
+
 Moderation locks the post, checks the expected revision and permitted transition, then commits the decision history and visibility together. Withdrawal and removal preserve submitted text and earlier decisions. Require current post visibility and actor eligibility before adding a like or comment.
 
-Lock the post for that check so moderation or edits cannot change visibility during the write. Hide interactions with the post when it is withdrawn, removed or pending.
+Lock the post for that check, using a shared row lock for likes and comments, so moderation, withdrawal or edits cannot change visibility during the write. Hide interactions with the post when it is withdrawn, removed or pending.
 
 ### Matching Eligibility and Reports
 
@@ -1062,6 +1095,7 @@ Primary and unique keys already support exact identity, replay, versioned detail
 | Find a member's groups                                 | B-tree on `group_memberships(account_id, joined_at DESC, group_id)`.                                                                                                                                                                              |
 | Revoke an account's grants and clean up expired tokens | B-tree on `refresh_grants(account_id)` for revocation, and on `refresh_tokens(grant_id)` to find both consumed and current tokens in an expired family.                                                                                           |
 | List business accounts and check invitation limits     | Partial B-tree on `accounts(created_at DESC, id DESC)` where `role = 'business'`, and B-tree on `business_invitations(account_id, created_at DESC, id DESC)` for latest invitation lookup and 24-hour issuance-limit accounting.                  |
+| List managed accounts and inspect status history       | Partial B-tree on `accounts(created_at DESC, id DESC)` where `role IN ('member', 'business')`, and B-tree on `account_status_actions(account_id, acted_at DESC, id DESC)` for account detail history.                                             |
 | Resume the creator's latest open planning work         | Partial B-tree on `planning_sessions(creator_id, updated_at DESC, id)` for open sessions.                                                                                                                                                         |
 | Claim pending or expired agent work                    | Partial B-trees on `agent_runs(queued_at, id)` for queued work and `agent_runs(claim_expires_at, id)` for processing work. Use the unique start key for replay. The run event primary key supports ordered evidence retrieval.                    |
 | List personal or shared saved schedules                | Partial B-tree on `schedules(creator_id, created_at DESC, id)` for individual scope and on `schedules(group_id, created_at DESC, id)` for group scope, in Save order.                                                                             |
@@ -1088,6 +1122,7 @@ Review real execution plans and write costs before adding new indexes for second
 | Suspended accounts and hidden promotions                                     | Retain account data, promotional revisions, and moderation history. Current access and visibility are determined by their respective states.                                                                                                                                                                                                                                                                                               |
 | Activation, invitation, and refresh state                                    | Enforce expiry from stored timestamps. Keep consumed refresh digests until the family expires for reuse detection, then purge expired credential state separately from account data. Purge invitation attempt windows after they end. Keep the latest business invitation per business account and all business invitations within the trailing 24-hour issuance window; older superseded rows may be purged separately from account data. |
 | Save replay and private drafts                                               | Keep replay mappings while the original operation can still be validly retried; a session is saved only once, so mappings have no expiry yet. The session-to-schedule uniqueness guard remains after mappings expire. Clear mutable draft content after publication once no active work depends on it; until a cleanup job exists, drafts remain after Save.                                                                               |
+| Moment posts, likes and comments                                             | Retain withdrawn moments with their revisions, likes and comments, and keep suspended accounts' posts, likes and comments. Unliking deletes the like row. A deleted comment keeps a tombstone without its text, for replay and repeated deletion. Creation keys have no expiry yet.                                                                                                                                                        |
 | Saved places, check-ins and ratings                                          | Retain them with the account, including while it is suspended. Removing a saved place deletes its row; check-ins and ratings have no delete path. Keep referenced `places` rows.                                                                                                                                                                                                                                                           |
 | Abandoned drafts and unreferenced evidence                                   | Cleanup periods are unspecified. Establish replay windows, dependency checks, and recovery requirements before scheduling purge.                                                                                                                                                                                                                                                                                                           |
 

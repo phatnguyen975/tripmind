@@ -1,0 +1,14 @@
+type: object
+description: A paragraph. An empty paragraph has no `content`.
+additionalProperties: false
+required:
+  - type
+properties:
+  type:
+    type: string
+    const: paragraph
+  content:
+    type: array
+    maxItems: 500
+    items:
+      $ref: ./inline.yaml

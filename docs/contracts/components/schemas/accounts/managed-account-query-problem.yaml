@@ -1,0 +1,57 @@
+description: Problem for a rejected managed accounts list query. `invalidParameters` is required for `invalid-managed-account-query`.
+allOf:
+  - $ref: ./problem.yaml
+  - type: object
+    properties:
+      invalidParameters:
+        type: array
+        description: Each rejected query parameter and the reason.
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required:
+            - name
+            - code
+            - message
+          properties:
+            name:
+              type: string
+              description: Query parameter name.
+              examples:
+                - role
+            code:
+              type: string
+              description: Stable parameter error code.
+              enum:
+                - unknownParameter
+                - invalidValue
+                - invalidFormat
+                - outOfRange
+                - repeated
+              examples:
+                - invalidValue
+            message:
+              type: string
+              minLength: 1
+              examples:
+                - Choose member or business.
+if:
+  required:
+    - type
+  properties:
+    type:
+      const: urn:tripmind:problem:invalid-managed-account-query
+then:
+  type: object
+  required:
+    - invalidParameters
+examples:
+  - type: urn:tripmind:problem:invalid-managed-account-query
+    title: Managed account list parameters could not be accepted
+    status: 400
+    detail: Correct the listed parameters and try again.
+    invalidParameters:
+      - name: role
+        code: invalidValue
+        message: Choose member or business.

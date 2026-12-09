@@ -1,0 +1,82 @@
+type: object
+description: Non-private administrative summary of a managed `member` or `business` account. Never includes private `interest_tags`, personal spending caps, password hashes, or provider subject identifiers.
+additionalProperties: false
+required:
+  - accountId
+  - displayName
+  - email
+  - avatarUrl
+  - role
+  - status
+  - createdAt
+  - activatedAt
+properties:
+  accountId:
+    type: string
+    format: uuid
+    description: Stable TripMind identifier of the managed account.
+    examples:
+      - 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+  displayName:
+    type: string
+    minLength: 1
+    maxLength: 120
+    description: Current display name of the account.
+    examples:
+      - Linh Tran
+  email:
+    type: string
+    format: email
+    maxLength: 254
+    description: Canonical contact email address of the account.
+    examples:
+      - linh@example.com
+  avatarUrl:
+    type:
+      - string
+      - "null"
+    format: uri
+    maxLength: 2048
+    description: Current HTTPS profile avatar URL, or `null` when the default avatar is used.
+    examples:
+      - null
+  role:
+    type: string
+    enum:
+      - member
+      - business
+    description: Managed account role. `admin` accounts are excluded from Account Administration.
+    examples:
+      - member
+  status:
+    type: string
+    enum:
+      - pending_activation
+      - active
+      - suspended
+    description: Current access state of the account.
+    examples:
+      - active
+  createdAt:
+    type: string
+    format: date-time
+    description: UTC timestamp when the account was created.
+    examples:
+      - "2026-12-01T08:00:00Z"
+  activatedAt:
+    type:
+      - string
+      - "null"
+    format: date-time
+    description: UTC timestamp when the account completed activation, or `null` if never activated (including when suspended while pending).
+    examples:
+      - "2026-12-01T08:05:00Z"
+examples:
+  - accountId: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+    displayName: Linh Tran
+    email: linh@example.com
+    avatarUrl: null
+    role: member
+    status: active
+    createdAt: "2026-12-01T08:00:00Z"
+    activatedAt: "2026-12-01T08:05:00Z"

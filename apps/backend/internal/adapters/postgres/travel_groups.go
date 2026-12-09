@@ -433,6 +433,26 @@ func (s TravelGroups) PlanningInputsForMember(ctx context.Context, groupID, acco
 	return readPlanningInputs(ctx, groupsql.New(s.Pool), group, requester)
 }
 
+// MemberGroupIDs returns the identifier of every group the account belongs to,
+// in identifier order, from one statement. A malformed account identifier
+// belongs to no group. The result is never nil. Travel Groups owns this read so
+// that planning SQL never reads group memberships.
+func (s TravelGroups) MemberGroupIDs(ctx context.Context, accountID string) ([]string, error) {
+	var account pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return []string{}, nil
+	}
+	rows, err := groupsql.New(s.Pool).ListMemberGroupIDs(ctx, account)
+	if err != nil {
+		return nil, fmt.Errorf("list member group ids: %w", err)
+	}
+	ids := make([]string, len(rows))
+	for i, row := range rows {
+		ids[i] = row.String()
+	}
+	return ids, nil
+}
+
 // LockedGroupPlanningInputs is the transaction-bound form of
 // PlanningInputsForMember for Itinerary Planning's Save. It runs on the
 // caller's transaction: it takes the group row FOR UPDATE, so group budget,

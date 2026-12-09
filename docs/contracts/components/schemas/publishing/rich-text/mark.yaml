@@ -1,0 +1,14 @@
+description: A formatting mark. Bold, italic and strike carry no attributes.
+oneOf:
+  - type: object
+    additionalProperties: false
+    required:
+      - type
+    properties:
+      type:
+        type: string
+        enum:
+          - bold
+          - italic
+          - strike
+  - $ref: ./link-mark.yaml

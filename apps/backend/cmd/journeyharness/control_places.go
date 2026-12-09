@@ -62,6 +62,10 @@ func (m *mediaStub) Handler() http.Handler {
 			w.WriteHeader(status)
 			return
 		}
+		if r.Method == http.MethodPut || r.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Cache-Control", "public, max-age=60")
 		w.WriteHeader(http.StatusOK)

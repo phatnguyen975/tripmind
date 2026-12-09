@@ -280,6 +280,178 @@ func (q *Queries) InsertScheduleStopOption(ctx context.Context, arg InsertSchedu
 	return err
 }
 
+const listReadableSchedulesAfter = `-- name: ListReadableSchedulesAfter :many
+SELECT c.id, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
+       r.start_date, r.end_date, r.budget_vnd
+FROM (
+    (SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
+     FROM schedules AS s
+     WHERE $1::boolean AND s.group_id IS NULL AND s.creator_id = $2::uuid
+       AND (s.created_at < $3::timestamptz
+            OR (s.created_at = $3::timestamptz AND s.id > $4::uuid))
+     ORDER BY s.created_at DESC, s.id
+     LIMIT $5::integer)
+    UNION ALL
+    (SELECT g.id, g.group_id, g.creator_id, g.mode, g.current_revision_no, g.created_at
+     FROM unnest($6::uuid[]) AS member_group (id)
+     CROSS JOIN LATERAL (
+         SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
+         FROM schedules AS s
+         WHERE s.group_id = member_group.id
+           AND (s.created_at < $3::timestamptz
+                OR (s.created_at = $3::timestamptz AND s.id > $4::uuid))
+         ORDER BY s.created_at DESC, s.id
+         LIMIT $5::integer) AS g)
+) AS c
+JOIN accounts AS a ON a.id = c.creator_id
+JOIN schedule_revisions AS r ON r.schedule_id = c.id AND r.revision_no = c.current_revision_no
+ORDER BY c.created_at DESC, c.id
+LIMIT $5::integer
+`
+
+type ListReadableSchedulesAfterParams struct {
+	IncludeIndividual bool
+	AccountID         pgtype.UUID
+	AfterCreatedAt    pgtype.Timestamptz
+	AfterID           pgtype.UUID
+	PageSize          int32
+	GroupIds          []pgtype.UUID
+}
+
+type ListReadableSchedulesAfterRow struct {
+	ID                 pgtype.UUID
+	GroupID            pgtype.UUID
+	Mode               string
+	CreatedAt          pgtype.Timestamptz
+	CreatorDisplayName string
+	StartDate          pgtype.Date
+	EndDate            pgtype.Date
+	BudgetVnd          int64
+}
+
+// The pages after a keyset position, in the same order: saved earlier than the
+// position, or at the same instant with a later identifier.
+func (q *Queries) ListReadableSchedulesAfter(ctx context.Context, arg ListReadableSchedulesAfterParams) ([]ListReadableSchedulesAfterRow, error) {
+	rows, err := q.db.Query(ctx, listReadableSchedulesAfter,
+		arg.IncludeIndividual,
+		arg.AccountID,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.PageSize,
+		arg.GroupIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReadableSchedulesAfterRow
+	for rows.Next() {
+		var i ListReadableSchedulesAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.GroupID,
+			&i.Mode,
+			&i.CreatedAt,
+			&i.CreatorDisplayName,
+			&i.StartDate,
+			&i.EndDate,
+			&i.BudgetVnd,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReadableSchedulesFirstPage = `-- name: ListReadableSchedulesFirstPage :many
+SELECT c.id, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
+       r.start_date, r.end_date, r.budget_vnd
+FROM (
+    (SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
+     FROM schedules AS s
+     WHERE $1::boolean AND s.group_id IS NULL AND s.creator_id = $2::uuid
+     ORDER BY s.created_at DESC, s.id
+     LIMIT $3::integer)
+    UNION ALL
+    (SELECT g.id, g.group_id, g.creator_id, g.mode, g.current_revision_no, g.created_at
+     FROM unnest($4::uuid[]) AS member_group (id)
+     CROSS JOIN LATERAL (
+         SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
+         FROM schedules AS s
+         WHERE s.group_id = member_group.id
+         ORDER BY s.created_at DESC, s.id
+         LIMIT $3::integer) AS g)
+) AS c
+JOIN accounts AS a ON a.id = c.creator_id
+JOIN schedule_revisions AS r ON r.schedule_id = c.id AND r.revision_no = c.current_revision_no
+ORDER BY c.created_at DESC, c.id
+LIMIT $3::integer
+`
+
+type ListReadableSchedulesFirstPageParams struct {
+	IncludeIndividual bool
+	AccountID         pgtype.UUID
+	PageSize          int32
+	GroupIds          []pgtype.UUID
+}
+
+type ListReadableSchedulesFirstPageRow struct {
+	ID                 pgtype.UUID
+	GroupID            pgtype.UUID
+	Mode               string
+	CreatedAt          pgtype.Timestamptz
+	CreatorDisplayName string
+	StartDate          pgtype.Date
+	EndDate            pgtype.Date
+	BudgetVnd          int64
+}
+
+// The first page of the saved schedule list: the account's own schedules that
+// have no group, when include_individual is set, and the schedules of each group
+// in group_ids, newest saved first and then by identifier. The groups are the
+// ones Travel Groups says the account belongs to, passed in, so this statement
+// never reads group membership. Each branch reads its own index in order and
+// stops at page_size rows, a group at a time, so a page never reads a whole
+// history. The caller asks for one row more than a page to know whether another
+// page follows. A schedule is read through its current revision.
+func (q *Queries) ListReadableSchedulesFirstPage(ctx context.Context, arg ListReadableSchedulesFirstPageParams) ([]ListReadableSchedulesFirstPageRow, error) {
+	rows, err := q.db.Query(ctx, listReadableSchedulesFirstPage,
+		arg.IncludeIndividual,
+		arg.AccountID,
+		arg.PageSize,
+		arg.GroupIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReadableSchedulesFirstPageRow
+	for rows.Next() {
+		var i ListReadableSchedulesFirstPageRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.GroupID,
+			&i.Mode,
+			&i.CreatedAt,
+			&i.CreatorDisplayName,
+			&i.StartDate,
+			&i.EndDate,
+			&i.BudgetVnd,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listScheduleParticipants = `-- name: ListScheduleParticipants :many
 SELECT p.account_id, a.display_name, p.estimated_spend_vnd
 FROM schedules s
@@ -384,6 +556,50 @@ func (q *Queries) ListScheduleStops(ctx context.Context, scheduleID pgtype.UUID)
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.PlaceID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSchedulesParticipants = `-- name: ListSchedulesParticipants :many
+SELECT s.id AS schedule_id, p.account_id, a.display_name, p.estimated_spend_vnd
+FROM schedules AS s
+JOIN schedule_participants AS p ON p.schedule_id = s.id AND p.revision_no = s.current_revision_no
+JOIN accounts AS a ON a.id = p.account_id
+WHERE s.id = ANY($1::uuid[])
+ORDER BY s.id, p.account_id
+`
+
+type ListSchedulesParticipantsRow struct {
+	ScheduleID        pgtype.UUID
+	AccountID         pgtype.UUID
+	DisplayName       string
+	EstimatedSpendVnd int64
+}
+
+// The travelers of the current revision of each listed schedule with their
+// accepted estimates, in account order as the single read lists them. The cap is
+// not selected: no read of a schedule returns it.
+func (q *Queries) ListSchedulesParticipants(ctx context.Context, scheduleIds []pgtype.UUID) ([]ListSchedulesParticipantsRow, error) {
+	rows, err := q.db.Query(ctx, listSchedulesParticipants, scheduleIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSchedulesParticipantsRow
+	for rows.Next() {
+		var i ListSchedulesParticipantsRow
+		if err := rows.Scan(
+			&i.ScheduleID,
+			&i.AccountID,
+			&i.DisplayName,
+			&i.EstimatedSpendVnd,
 		); err != nil {
 			return nil, err
 		}

@@ -106,12 +106,7 @@ async function setPreferences(page: Page, locale: Locale, theme: string) {
   );
 }
 
-async function openDiscover(
-  page: Page,
-  path = "/places",
-  locale: Locale = "vi",
-) {
-  await page.goto(path);
+async function waitForDiscoverReady(page: Page, locale: Locale = "vi") {
   await expect(
     page.getByRole("heading", { level: 1, name: LABELS[locale].heading }),
   ).toBeFocused();
@@ -125,6 +120,15 @@ async function openDiscover(
   while ((await collapsed.count()) > 0) {
     await collapsed.first().click();
   }
+}
+
+async function openDiscover(
+  page: Page,
+  path = "/places",
+  locale: Locale = "vi",
+) {
+  await page.goto(path);
+  await waitForDiscoverReady(page, locale);
 }
 
 /** Opens the weekday Select with the keyboard and moves to a day with arrow keys. */
@@ -310,12 +314,7 @@ test.describe("queries", () => {
     ]);
 
     await page.reload();
-    const collapsedAfterReload = page.locator(
-      'aside fieldset > legend > button[aria-expanded="false"]',
-    );
-    while ((await collapsedAfterReload.count()) > 0) {
-      await collapsedAfterReload.first().click();
-    }
+    await waitForDiscoverReady(page);
 
     await expect(
       page.getByRole("checkbox", { name: LABELS.vi.museums }),

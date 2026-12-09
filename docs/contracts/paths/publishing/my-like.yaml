@@ -1,0 +1,84 @@
+parameters:
+  - $ref: ../../components/parameters/publishing/post-id.yaml
+put:
+  operationId: likePost
+  tags:
+    - Publishing
+  summary: Like a visible post
+  description: |-
+    ### Access
+
+    Requires an active account of any role: member, business account or administrator. Authors may like their own posts.
+
+    ### Effect
+
+    Adds the requester's like. An account has at most one like per post: liking a post the requester already likes returns `200` with the unchanged count. Concurrent likes from one account produce one like. Retry freely after a lost response.
+
+    ### Checks
+
+    Access (`401`, then `403`), then a visible post (`404`). A like is accepted only while the post is visible; one evaluated after a withdrawal or the author's suspension returns `404`.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The requester now likes the post.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/like-state.yaml
+          example:
+            postId: 5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24
+            likeCount: 3
+            likedByMe: true
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/account-ineligible.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+delete:
+  operationId: unlikePost
+  tags:
+    - Publishing
+  summary: Remove the requester's like from a visible post
+  description: |-
+    ### Access
+
+    Requires an active account of any role.
+
+    ### Effect
+
+    Removes the requester's like. Unliking a post the requester does not like returns `200` with the unchanged count. Retry freely after a lost response.
+
+    ### Checks
+
+    Access (`401`, then `403`), then a visible post (`404`).
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The requester no longer likes the post.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/like-state.yaml
+          example:
+            postId: 5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24
+            likeCount: 2
+            likedByMe: false
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/account-ineligible.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

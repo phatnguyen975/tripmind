@@ -1,0 +1,60 @@
+parameters:
+  - name: accountId
+    in: path
+    required: true
+    description: Identifier of the managed `member` or `business` account to inspect.
+    schema:
+      type: string
+      format: uuid
+    example: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+
+get:
+  operationId: getManagedAccount
+  tags:
+    - Account Administration
+  summary: Inspect a managed member or business account
+  description: |-
+    ### Access
+
+    Requires an active `admin` account authenticated with a bearer access token. Signed-out callers receive `401`, and non-administrator or suspended callers receive `403 access-denied`.
+
+    ### Managed Account Boundary and Privacy
+
+    Returns non-private administrative metadata, sign-in method summary (`hasLocalPassword` and `linkedProviders`), current `activeSessionCount`, and up to `50` most recent `statusHistory` entries (ordered `actedAt DESC`, then `id DESC`).
+
+    Private member data (`interest_tags`, personal spending caps, password hashes, raw tokens, and external provider subjects) is never exposed. If `accountId` does not exist or belongs to an `admin` account, returns `404 managed-account-not-found`.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Administrative detail view of the managed account.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/accounts/managed-account-detail.yaml
+          example:
+            accountId: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+            displayName: Linh Tran
+            email: linh@example.com
+            avatarUrl: null
+            role: member
+            status: active
+            createdAt: "2026-12-01T08:00:00Z"
+            activatedAt: "2026-12-01T08:05:00Z"
+            signInMethods:
+              hasLocalPassword: true
+              linkedProviders:
+                - google
+            activeSessionCount: 1
+            statusHistory: []
+    "401":
+      $ref: ../../components/responses/accounts/admin-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/accounts/admin-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/accounts/managed-account-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

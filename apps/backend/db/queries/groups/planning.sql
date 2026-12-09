@@ -38,3 +38,14 @@ FROM travel_groups AS g
 WHERE g.id = $1
   AND EXISTS (SELECT 1 FROM group_memberships AS r WHERE r.group_id = g.id AND r.account_id = $2)
 FOR UPDATE OF g;
+
+-- name: ListMemberGroupIDs :many
+-- The identifier of every group one account belongs to, in identifier order,
+-- from a single read of group_memberships_account_joined_idx. It selects
+-- nothing but identifiers, so Itinerary Planning can build the saved schedule
+-- list without reading group memberships, names, budgets or caps itself. It
+-- serves no HTTP route.
+SELECT m.group_id
+FROM group_memberships AS m
+WHERE m.account_id = $1
+ORDER BY m.group_id;

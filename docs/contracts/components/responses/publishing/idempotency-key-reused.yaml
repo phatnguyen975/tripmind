@@ -1,0 +1,13 @@
+description: The `Idempotency-Key` already belongs to an accepted request from this account with different content (`idempotency-key-reused`). Nothing is created. Use a new key for new content.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:idempotency-key-reused
+      title: This request key was already used
+      status: 409
+      detail: Use a new key for different content.

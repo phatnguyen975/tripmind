@@ -116,6 +116,7 @@ export const placeDetailsSchema = z.strictObject({
   openingHoursNote: z.string().nullable(),
   listedVisitPriceVnd: z.number().int().min(0),
   priceLevel: priceLevelSchema,
+  typicalDurationMin: z.number().int().min(1).optional(),
   images: z.array(placeImageSchema).max(MAX_IMAGES),
   pricedOptions: z.array(pricedOptionSchema).max(MAX_PRICED_OPTIONS),
   sources: z.array(placeSourceSchema).min(1).max(MAX_SOURCES),

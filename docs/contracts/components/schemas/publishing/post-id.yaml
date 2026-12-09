@@ -1,0 +1,5 @@
+type: string
+format: uuid
+description: Stable post identifier, shared by moments and promotions.
+examples:
+  - 5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24

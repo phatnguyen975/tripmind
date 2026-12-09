@@ -25,6 +25,23 @@ func (m Mailpit) SendPasswordRecovery(ctx context.Context, recipient, link strin
 	return m.send(ctx, recipient, "Reset your TripMind password", "To reset your TripMind password, open this link: "+link)
 }
 
+func (m Mailpit) SendAccountSuspended(ctx context.Context, recipient, displayName, reason string) error {
+	body := "Hello " + sanitizeMailText(displayName) + ", your TripMind account has been suspended. Reason: " + sanitizeMailText(reason)
+	return m.send(ctx, recipient, "Your TripMind account has been suspended", body)
+}
+
+func (m Mailpit) SendAccountReactivated(ctx context.Context, recipient, displayName string, reason *string) error {
+	body := "Hello " + sanitizeMailText(displayName) + ", your TripMind account access has been restored."
+	if reason != nil && strings.TrimSpace(*reason) != "" {
+		body += " Note: " + sanitizeMailText(*reason)
+	}
+	return m.send(ctx, recipient, "Your TripMind account has been reactivated", body)
+}
+
+func sanitizeMailText(value string) string {
+	return strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ").Replace(value))
+}
+
 func (m Mailpit) send(ctx context.Context, recipient, subject, body string) error {
 	if strings.ContainsAny(m.From+recipient+subject+body, "\r\n") {
 		return ErrDeliveryUnavailable

@@ -13,6 +13,8 @@ tags:
     description: Registration, sign-in, sessions, recovery and member interests.
   - name: Business Invitations
     description: Administrator provisioning, management, and recipient activation of business accounts.
+  - name: Account Administration
+    description: Administrator search, inspection, suspension, and reactivation of member and business accounts.
   - name: Places
     description: Public search and details of checked places.
   - name: Place Activity
@@ -21,6 +23,8 @@ tags:
     description: Travel groups, invitation links, group budgets and personal caps.
   - name: Itinerary Planning
     description: Private Manual Mode planning sessions and drafts, checked spending and validation, idempotent Save and saved schedules with over-budget status.
+  - name: Publishing
+    description: Public feed of visible posts, member moments, likes and comments.
 paths:
   /health:
     $ref: ./paths/system/health.yaml
@@ -58,6 +62,14 @@ paths:
     $ref: ./paths/accounts/business-invitation-preview.yaml
   /business-invitations/activation:
     $ref: ./paths/accounts/business-invitation-activation.yaml
+  /admin/accounts:
+    $ref: ./paths/accounts/admin-accounts.yaml
+  /admin/accounts/{accountId}:
+    $ref: ./paths/accounts/admin-account.yaml
+  /admin/accounts/{accountId}/suspension:
+    $ref: ./paths/accounts/admin-account-suspension.yaml
+  /admin/accounts/{accountId}/reactivation:
+    $ref: ./paths/accounts/admin-account-reactivation.yaml
   /places:
     $ref: ./paths/places/places.yaml
   /places/{placeId}:
@@ -104,6 +116,20 @@ paths:
     $ref: ./paths/planning/schedules.yaml
   /schedules/{scheduleId}:
     $ref: ./paths/planning/schedule.yaml
+  /posts:
+    $ref: ./paths/publishing/posts.yaml
+  /posts/{postId}:
+    $ref: ./paths/publishing/post.yaml
+  /posts/{postId}/my-like:
+    $ref: ./paths/publishing/my-like.yaml
+  /posts/{postId}/comments:
+    $ref: ./paths/publishing/comments.yaml
+  /posts/{postId}/comments/{commentId}:
+    $ref: ./paths/publishing/comment.yaml
+  /moments:
+    $ref: ./paths/publishing/moments.yaml
+  /moments/{postId}:
+    $ref: ./paths/publishing/moment.yaml
 components:
   securitySchemes:
     accessToken:

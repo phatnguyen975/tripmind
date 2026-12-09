@@ -10,13 +10,15 @@ import (
 )
 
 var (
-	activationCodePattern = regexp.MustCompile(`Your TripMind verification code is: ([0-9]{6})`)
-	recoveryLinkPattern   = regexp.MustCompile(`https?://[^\s<>"]+/reset-password\?token=[^\s<>"]+`)
+	activationCodePattern         = regexp.MustCompile(`Your TripMind verification code is: ([0-9]{6})`)
+	recoveryLinkPattern           = regexp.MustCompile(`https?://[^\s<>"]+/reset-password\?token=[^\s<>"]+`)
+	businessInvitationLinkPattern = regexp.MustCompile(`https?://[^\s<>"]+/business-invitations/activate\?token=[^\s<>"]+`)
 )
 
 type capturedEmail struct {
-	Code         string `json:"code,omitempty"`
-	RecoveryLink string `json:"recoveryLink,omitempty"`
+	Code                   string `json:"code,omitempty"`
+	RecoveryLink           string `json:"recoveryLink,omitempty"`
+	BusinessInvitationLink string `json:"businessInvitationLink,omitempty"`
 }
 
 type smtpCapture struct {
@@ -24,8 +26,9 @@ type smtpCapture struct {
 	done     chan struct{}
 	workers  sync.WaitGroup
 
-	mu     sync.Mutex
-	latest map[string]capturedEmail
+	mu       sync.Mutex
+	latest   map[string]capturedEmail
+	rejected map[string]bool
 }
 
 func startSMTPCapture() (*smtpCapture, error) {
@@ -37,6 +40,7 @@ func startSMTPCapture() (*smtpCapture, error) {
 		listener: listener,
 		done:     make(chan struct{}),
 		latest:   make(map[string]capturedEmail),
+		rejected: make(map[string]bool),
 	}
 	go s.accept()
 	return s, nil
@@ -50,6 +54,28 @@ func (s *smtpCapture) Latest(email string) capturedEmail {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.latest[strings.ToLower(strings.TrimSpace(email))]
+}
+
+func (s *smtpCapture) RejectNext(email string, reject bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := strings.ToLower(strings.TrimSpace(email))
+	if reject {
+		s.rejected[key] = true
+		return
+	}
+	delete(s.rejected, key)
+}
+
+func (s *smtpCapture) consumeRejection(email string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := strings.ToLower(strings.TrimSpace(email))
+	if s.rejected[key] {
+		delete(s.rejected, key)
+		return true
+	}
+	return false
 }
 
 func (s *smtpCapture) Close() error {
@@ -97,6 +123,10 @@ func (s *smtpCapture) handle(conn net.Conn) {
 		case strings.HasPrefix(upper, "RCPT TO:"):
 			addr := strings.TrimSpace(strings.TrimPrefix(trimmed[len("RCPT TO:"):], " "))
 			addr = strings.Trim(addr, "<>")
+			if addr != "" && s.consumeRejection(addr) {
+				_, _ = fmt.Fprint(conn, "550 5.1.1 Mailbox unavailable\r\n")
+				continue
+			}
 			if addr != "" {
 				recipients = append(recipients, strings.ToLower(addr))
 			}
@@ -134,7 +164,8 @@ func (s *smtpCapture) handle(conn net.Conn) {
 func (s *smtpCapture) record(recipients []string, body string) {
 	codeMatch := activationCodePattern.FindStringSubmatch(body)
 	linkMatch := recoveryLinkPattern.FindString(body)
-	if len(codeMatch) < 2 && linkMatch == "" {
+	bizLinkMatch := businessInvitationLinkPattern.FindString(body)
+	if len(codeMatch) < 2 && linkMatch == "" && bizLinkMatch == "" {
 		return
 	}
 	s.mu.Lock()
@@ -146,6 +177,9 @@ func (s *smtpCapture) record(recipients []string, body string) {
 		}
 		if linkMatch != "" {
 			entry.RecoveryLink = linkMatch
+		}
+		if bizLinkMatch != "" {
+			entry.BusinessInvitationLink = bizLinkMatch
 		}
 		s.latest[recipient] = entry
 	}

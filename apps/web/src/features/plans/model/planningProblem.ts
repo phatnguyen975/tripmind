@@ -8,6 +8,8 @@ export type PlanningProblem =
   | { kind: "groupNotFound" }
   | { kind: "sessionNotFound" }
   | { kind: "placeNotFound" }
+  | { kind: "scheduleNotFound" }
+  | { kind: "invalidQuery"; parameters: string[] }
   | { kind: "groupBudgetRequired" }
   | { kind: "openSessionLimit" }
   | {
@@ -34,6 +36,10 @@ const staleRevision = z.object({
   currentDraft: draftSchema,
 });
 
+const rejectedQuery = z.object({
+  invalidParameters: z.array(z.object({ name: z.string().min(1) })).min(1),
+});
+
 const problemType = (name: string) => `urn:tripmind:problem:${name}`;
 
 /**
@@ -51,6 +57,16 @@ export function describePlanningProblem(error: unknown): PlanningProblem {
   if (is("group-not-found", 404)) return { kind: "groupNotFound" };
   if (is("planning-session-not-found", 404)) return { kind: "sessionNotFound" };
   if (is("place-not-found", 404)) return { kind: "placeNotFound" };
+  if (is("schedule-not-found", 404)) return { kind: "scheduleNotFound" };
+  if (is("invalid-planning-query", 400)) {
+    const rejected = rejectedQuery.safeParse(problem);
+    return rejected.success
+      ? {
+          kind: "invalidQuery",
+          parameters: rejected.data.invalidParameters.map(({ name }) => name),
+        }
+      : { kind: "error" };
+  }
   if (is("group-budget-required", 409)) return { kind: "groupBudgetRequired" };
   if (is("open-session-limit", 409)) return { kind: "openSessionLimit" };
   if (is("planning-session-closed", 409)) {

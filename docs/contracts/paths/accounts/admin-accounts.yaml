@@ -1,0 +1,165 @@
+get:
+  operationId: listManagedAccounts
+  tags:
+    - Account Administration
+  summary: Search, filter, and list managed member and business accounts
+  description: |-
+    ### Access
+
+    Requires an active `admin` account authenticated with a bearer access token. Signed-out callers receive `401`, and non-administrator or suspended callers receive `403 access-denied`.
+
+    ### Managed Account Boundary
+
+    Returns `member` and `business` accounts only. `admin` accounts are always excluded from results, and private member data (`interest_tags`, personal spending caps, password hashes, and external provider subjects) is never returned.
+
+    ### Search and Filters
+
+    All query parameters are optional and may be combined:
+
+    - `q` trims leading and trailing whitespace (up to `254` characters). When `q` is blank, the endpoint browses without text filtering. When `q` is nonblank, the backend matches both exact canonical `email` (prioritized first) and full-text tokens on `accounts.search_document` (display name and searchable email tokens). A nonblank `q` with no searchable tokens and no exact email match returns an empty `items` array.
+    - `role` filters by managed role (`member` or `business`). Passing `admin` or any unsupported value is rejected.
+    - `status` filters by account access state (`pending_activation`, `active`, or `suspended`).
+
+    Unknown query parameters, repeated parameters, unsupported enum values, `q` longer than `254` characters, out-of-range `limit`, or malformed `cursor` values are rejected with `400 invalid-managed-account-query`.
+
+    ### Order and Pages
+
+    - With nonblank `q`: ordered by exact canonical email match first, then full-text relevance rank descending, then `accountId DESC`.
+    - Without `q`: ordered by account creation time, most recent first (`createdAt DESC`), then `accountId DESC`.
+
+    Pass `nextCursor` unchanged with the same `q`, `role`, and `status` to read the next page; `limit` may vary between pages. `nextCursor` is `null` on the final page. An empty `items` array is a valid `200` response.
+  security:
+    - accessToken: []
+  parameters:
+    - name: q
+      in: query
+      description: Search keyword (display name or email tokens) or exact canonical email address. Leading and trailing whitespace is ignored.
+      schema:
+        type: string
+        maxLength: 254
+      example: Saigon
+    - name: role
+      in: query
+      description: Filter by managed account role (`member` or `business`).
+      schema:
+        type: string
+        enum:
+          - member
+          - business
+      example: member
+    - name: status
+      in: query
+      description: Filter by current account access status.
+      schema:
+        type: string
+        enum:
+          - pending_activation
+          - active
+          - suspended
+      example: suspended
+    - name: limit
+      in: query
+      description: Maximum number of accounts to return on this page (`1`–`50`).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    - name: cursor
+      in: query
+      description: Opaque `nextCursor` returned by the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+  responses:
+    "200":
+      description: One page of managed `member` and `business` accounts.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                maxItems: 50
+                description: Managed accounts on this page.
+                items:
+                  $ref: ../../components/schemas/accounts/managed-account-summary.yaml
+                examples:
+                  - - accountId: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+                      displayName: Linh Tran
+                      email: linh@example.com
+                      avatarUrl: null
+                      role: member
+                      status: active
+                      createdAt: "2026-12-01T08:00:00Z"
+                      activatedAt: "2026-12-01T08:05:00Z"
+              nextCursor:
+                description: Opaque cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - eyJjIjoiMjAyNi0xMi0wOFQwOTowMDowMFoiLCJpZCI6IjlkNGUyZjEwLTNhOGItNGM2ZC04ZTFmLTJiNWE3YzlkMGUxMSJ9
+          examples:
+            pageWithRecords:
+              summary: Page containing member and business accounts
+              value:
+                items:
+                  - accountId: 9d4e2f10-3a8b-4c6d-8e1f-2b5a7c9d0e11
+                    displayName: Linh Tran
+                    email: linh@example.com
+                    avatarUrl: null
+                    role: member
+                    status: active
+                    createdAt: "2026-12-01T08:00:00Z"
+                    activatedAt: "2026-12-01T08:05:00Z"
+                  - accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                    displayName: Saigon Craft Coffee
+                    email: hello@saigoncraft.example
+                    avatarUrl: null
+                    role: business
+                    status: pending_activation
+                    createdAt: "2026-12-08T09:00:00Z"
+                    activatedAt: null
+                nextCursor: null
+            emptyPage:
+              summary: No accounts match the supplied filters
+              value:
+                items: []
+                nextCursor: null
+    "400":
+      description: One or more query parameters are unknown, repeated, malformed, or out of range.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/managed-account-query-problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-managed-account-query
+            title: Managed account list parameters could not be accepted
+            status: 400
+            detail: Correct the listed parameters and try again.
+            invalidParameters:
+              - name: role
+                code: invalidValue
+                message: Choose member or business.
+    "401":
+      $ref: ../../components/responses/accounts/admin-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/accounts/admin-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -266,9 +266,14 @@ describe("In progress drafts", () => {
     expect(screen.getByText("0/20 bản nháp đang mở")).toBeVisible();
   });
 
-  it("marks the current tab and leaves the Saved tab region empty", async () => {
+  it("marks the current tab and shows the Saved tab region", async () => {
     serveSession("member");
     serveDrafts([older]);
+    server.use(
+      http.get(`${api}/schedules`, () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+    );
     renderPlans("/plans?tab=saved", "en");
     const tabs = await screen.findByRole("navigation", { name: "Plans" });
     expect(within(tabs).getByRole("link", { name: "Saved" })).toHaveAttribute(
@@ -281,7 +286,7 @@ describe("In progress drafts", () => {
     expect(
       within(tabs).getByRole("link", { name: "In progress" }),
     ).toHaveAttribute("href", "/plans?tab=drafts");
-    expect(screen.getByRole("region", { name: "Saved" })).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Saved" })).toBeVisible();
     expect(screen.queryByRole("list", { name: "In progress" })).toBeNull();
     await userEvent.click(
       within(tabs).getByRole("link", { name: "In progress" }),

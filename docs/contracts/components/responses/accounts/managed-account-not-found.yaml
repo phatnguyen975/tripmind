@@ -1,0 +1,13 @@
+description: Target managed account does not exist or is an `admin` account excluded from Account Administration.
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:managed-account-not-found
+      title: Managed account not found
+      status: 404
+      detail: No manageable member or business account matches this identifier.

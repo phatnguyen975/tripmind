@@ -66,7 +66,11 @@ export function Select<T extends string>({
         <RadixSelect.Content
           position="popper"
           sideOffset={6}
-          className="z-50 min-w-[10rem] overflow-hidden rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--text)] shadow-[var(--overlay-shadow)]"
+          className={`z-50 overflow-hidden rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--text)] shadow-[var(--overlay-shadow)] ${
+            variant === "field"
+              ? "w-[var(--radix-select-trigger-width)]"
+              : "min-w-[10rem]"
+          }`}
         >
           <RadixSelect.Viewport>
             {options.map((option) => (

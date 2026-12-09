@@ -1,6 +1,11 @@
 import { useSession } from "@/app/providers/SessionContext";
 import { useParams } from "react-router";
-import { NewPlanPage, PlannerPage, PlansPage } from "@/features/plans";
+import {
+  NewPlanPage,
+  PlannerPage,
+  PlansPage,
+  SchedulePage,
+} from "@/features/plans";
 
 function usePlanPageProps() {
   const {
@@ -43,4 +48,9 @@ export function PlannerRoute() {
   return (
     <PlannerPage key={`${key}:${sessionId}`} {...props} sessionId={sessionId} />
   );
+}
+
+export function ScheduleRoute() {
+  const { key, props } = usePlanPageProps();
+  return <SchedulePage key={key} {...props} />;
 }

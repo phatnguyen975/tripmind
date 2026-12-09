@@ -1,0 +1,19 @@
+type: object
+description: A quotation containing paragraphs and lists.
+additionalProperties: false
+required:
+  - type
+  - content
+properties:
+  type:
+    type: string
+    const: blockquote
+  content:
+    type: array
+    minItems: 1
+    maxItems: 50
+    items:
+      oneOf:
+        - $ref: ./paragraph.yaml
+        - $ref: ./bullet-list.yaml
+        - $ref: ./ordered-list.yaml

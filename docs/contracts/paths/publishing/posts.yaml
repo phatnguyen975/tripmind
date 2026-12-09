@@ -1,0 +1,100 @@
+get:
+  operationId: listPosts
+  tags:
+    - Publishing
+  summary: Read the public feed of visible posts
+  description: |-
+    ### Access
+
+    Public. A signed-out request receives the feed. With a valid access token of an active account, each post also carries the requester's `viewer` state. A missing, invalid or expired token, or a token of a pending or suspended account, is never rejected here: the feed is served as for a signed-out reader, with `viewer: null`.
+
+    ### Content
+
+    The feed contains every visible post: a published post whose author's account is active. Withdrawn moments and posts of suspended authors are absent. Counts include only likes and comments of active accounts.
+
+    ### Order and pages
+
+    Posts are ordered by `publishedAt`, newest first, then by `postId`. Edits do not move a post. Follow `nextCursor` unchanged; `limit` may change. Posts that stay visible are returned exactly once across pages. Posts published after the first page appear when the feed is read again from the start. A post hidden between pages is simply absent. `nextCursor` is null on the last page.
+  security:
+    - {}
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/publishing/limit.yaml
+    - $ref: ../../components/parameters/publishing/cursor.yaml
+  responses:
+    "200":
+      description: One page of visible posts. An empty `items` list is a valid result.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Posts on this page.
+                examples:
+                  - - postId: 5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24
+                      kind: moment
+                      revision: 1
+                      author:
+                        displayName: Lan
+                        avatarUrl: null
+                      content:
+                        type: doc
+                        content:
+                          - type: paragraph
+                            content:
+                              - type: text
+                                text: Bánh mì at dawn in District 1
+                      publishedAt: "2026-12-09T02:00:00Z"
+                      editedAt: null
+                      likeCount: 3
+                      commentCount: 2
+                      viewer: null
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/publishing/post.yaml
+              nextCursor:
+                description: Cursor for the next page, or null on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - eyJwIjoiMjAyNi0xMi0wOVQwMjowMDowMFoifQ
+          example:
+            items:
+              - postId: 5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24
+                kind: moment
+                revision: 1
+                author:
+                  displayName: Lan
+                  avatarUrl: null
+                content:
+                  type: doc
+                  content:
+                    - type: paragraph
+                      content:
+                        - type: text
+                          text: Bánh mì at dawn in District 1
+                publishedAt: "2026-12-09T02:00:00Z"
+                editedAt: null
+                likeCount: 3
+                commentCount: 2
+                viewer:
+                  likedByMe: true
+                  canEdit: false
+                  canWithdraw: false
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/publishing/invalid-list-query.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
