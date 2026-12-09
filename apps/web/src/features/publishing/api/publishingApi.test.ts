@@ -5,6 +5,7 @@ import {
   api,
   lanMomentId,
   minhPost,
+  paragraph,
   post,
   problem,
 } from "../../../../tests/support/publishing";
@@ -14,6 +15,7 @@ import {
   getPost,
   likePost,
   listPosts,
+  publishMoment,
   publishingQueryKeys,
   unlikePost,
   viewerKey,
@@ -56,6 +58,33 @@ function capture(
 }
 
 const liked = { likedByMe: true, canEdit: false, canWithdraw: false };
+
+it("publishes authenticated content with the caller's idempotency key", async () => {
+  const content = paragraph("A day in town");
+  const saved = post({ content });
+  const received: Array<{
+    token: string | null;
+    key: string | null;
+    body: unknown;
+  }> = [];
+  server.use(
+    http.post(`${api}/moments`, async ({ request }) => {
+      received.push({
+        token: request.headers.get("Authorization"),
+        key: request.headers.get("Idempotency-Key"),
+        body: await request.json(),
+      });
+      return HttpResponse.json(saved, { status: 201 });
+    }),
+  );
+  const key = "moment-publish-request-1";
+  await expect(
+    publishMoment(client("member-token"), content, key),
+  ).resolves.toEqual(saved);
+  expect(received).toEqual([
+    { token: "Bearer member-token", key, body: { content: saved.content } },
+  ]);
+});
 
 describe("publishing schemas", () => {
   it("reads a feed page with signed-out and viewer posts, keeping their content", async () => {

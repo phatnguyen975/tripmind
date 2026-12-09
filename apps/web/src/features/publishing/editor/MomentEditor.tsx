@@ -1,5 +1,5 @@
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { SupportedLocale } from "@/shared/i18n";
 import type { RichTextDocument } from "../api/publishingSchemas";
 import {
@@ -73,6 +73,7 @@ export default function MomentEditor({
 }: MomentEditorProps) {
   const text = copy[locale];
   const id = useId();
+  const host = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState(0);
   const [link, setLink] = useState<string | null>(null);
   const [invalidLink, setInvalidLink] = useState(false);
@@ -91,9 +92,9 @@ export default function MomentEditor({
         editor ? momentTextLength(editor.getJSON()) : 0,
     }) ?? 0;
   const issue = error ?? (count > limit ? "tooLong" : undefined);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!editor) return;
-    editor.view.dom.focus();
+    host.current?.querySelector<HTMLElement>("[contenteditable=true]")?.focus();
   }, [editor]);
   useEffect(() => {
     editor?.setOptions({
@@ -203,7 +204,7 @@ export default function MomentEditor({
             {invalidLink && <p role="alert">{text.invalid}</p>}
           </div>
         )}
-        <EditorContent editor={editor} />
+        <EditorContent ref={host} editor={editor} />
       </div>
       <p id={`${id}-count`}>
         {count}/{limit.toLocaleString(locale)}
