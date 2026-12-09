@@ -94,6 +94,15 @@ export function PlannerPage(props: PlannerPageProps) {
     return true;
   }, [session, isCurrent, heading]);
 
+  // One read of the session: the 200 replaces the shown session, and a
+  // failure keeps the shown one. A 401, 403 or 404 reaches the page's own
+  // outcome handling through the query error.
+  const onRecheck = useCallback(async () => {
+    const result = await session.refetch();
+    if (!result.isSuccess || !isCurrent()) return null;
+    return result.data;
+  }, [session, isCurrent]);
+
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
       <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">
@@ -118,6 +127,7 @@ export function PlannerPage(props: PlannerPageProps) {
             onClosed={onClosed}
             onSessionProblem={onSessionProblem}
             onReload={onReload}
+            onRecheck={onRecheck}
             beforeSend={beforeSend}
             isCurrent={isCurrent}
           />

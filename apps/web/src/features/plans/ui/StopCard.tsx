@@ -11,7 +11,9 @@ import { plansMessages } from "../locales/messages";
 import { dayHeading } from "../model/dayHeading";
 import type { StopPosition } from "../model/draftEdits";
 import { stopFocusKey } from "../model/focusKeys";
+import type { StopNotes } from "../model/evaluationReview";
 import { clockTime, formatMinute, timeToMinute } from "../model/stopTime";
+import { StopNoteList } from "./NoteList";
 import {
   StopOptions,
   type OptionChange,
@@ -62,6 +64,8 @@ interface Props {
   /** Changes when the fields must show the stored times again. */
   syncToken: string;
   actions: StopActions;
+  /** The stop's violations and warnings from the shown evaluation. */
+  notes?: StopNotes;
 }
 
 export function StopCard({
@@ -75,6 +79,7 @@ export function StopCard({
   disabled,
   syncToken,
   actions,
+  notes,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -93,6 +98,8 @@ export function StopCard({
     <li
       ref={setNodeRef}
       data-stop-id={stop.stopId}
+      // Go to stop moves focus here.
+      tabIndex={-1}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={`relative flex gap-3 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-3 sm:p-4 ${isDragging ? "z-10 shadow-[var(--overlay-shadow)]" : ""}`}
     >
@@ -214,8 +221,12 @@ export function StopCard({
             {copy.remove}
           </Button>
         </div>
-        {/* FEAT-004-T09 lists this stop's violations and warnings here. */}
-        <div data-stop-problems={stop.stopId} />
+        <div data-stop-problems={stop.stopId}>
+          <StopNoteList
+            violations={notes?.violations ?? []}
+            warnings={notes?.warnings ?? []}
+          />
+        </div>
       </div>
     </li>
   );

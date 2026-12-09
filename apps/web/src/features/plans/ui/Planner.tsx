@@ -31,6 +31,7 @@ import {
   type StopPosition,
 } from "../model/draftEdits";
 import { addStopFocusKey, stopFocusKey } from "../model/focusKeys";
+import { reviewEvaluation } from "../model/evaluationReview";
 import { formatLocalDate } from "../model/formatLocalDate";
 import {
   describePlanningProblem,
@@ -41,6 +42,7 @@ import { useDraftWrites, type WriteOutcome } from "../model/useDraftWrites";
 import { DayCard } from "./DayCard";
 import { ParticipantsCard } from "./ParticipantsCard";
 import { PlacePicker, type PickNotice } from "./PlacePicker";
+import { ReviewPanel, type RecheckResult } from "./ReviewPanel";
 import type { StopActions, TimeCommit } from "./StopCard";
 import type { OptionChange, OptionsTrip } from "./StopOptions";
 import { TripDetailsDialog } from "./TripDetailsDialog";
@@ -91,6 +93,8 @@ interface Props {
   onSessionProblem: (problem: PlanningProblem) => void;
   /** Reads the latest session; true when it is shown. */
   onReload: () => Promise<boolean>;
+  /** Reads the session again; the session shown, or null when it failed. */
+  onRecheck: () => Promise<PlanningSession | null>;
   beforeSend: () => void;
   isCurrent: () => boolean;
 }
@@ -102,6 +106,7 @@ export function Planner({
   onClosed,
   onSessionProblem,
   onReload,
+  onRecheck,
   beforeSend,
   isCurrent,
 }: Props) {
@@ -410,6 +415,42 @@ export function Planner({
     });
   };
 
+  const review = reviewEvaluation({
+    evaluationStatus: session.evaluationStatus,
+    evaluation: session.evaluation,
+    draft: session.draft,
+  });
+
+  const stopTitle = (stopId: string) => {
+    for (const day of session.draft.itinerary) {
+      const found = day.stops.find((stop) => stop.stopId === stopId);
+      if (found) return startingPlaceName(found.place, locale);
+    }
+    return "";
+  };
+
+  const goToStop = (stopId: string) =>
+    container.current
+      ?.querySelector<HTMLElement>(`[data-stop-id="${stopId}"]`)
+      ?.focus();
+
+  /** Check again reads the session; it is a read, so it skips the writes. */
+  const recheck = async (): Promise<RecheckResult> => {
+    if (writes.isBusy() || stale) return { kind: "skipped" };
+    const next = await onRecheck();
+    if (next === null) return { kind: "failed" };
+    const checked = reviewEvaluation({
+      evaluationStatus: next.evaluationStatus,
+      evaluation: next.evaluation,
+      draft: next.draft,
+    });
+    return {
+      kind: "checked",
+      problemCount:
+        next.evaluationStatus === "available" ? checked.problemCount : null,
+    };
+  };
+
   const loadLatest = async () => {
     if (await onReload()) writes.resume();
   };
@@ -573,12 +614,22 @@ export function Planner({
               trip={optionsTrip}
               syncToken={syncToken}
               actions={stopActions}
+              stopNotes={review.stopNotes}
               onAddStop={(date) => openPicker({ kind: "add", date })}
             />
           ))}
         </div>
-        {/* FEAT-004-T09 fills this region with the spending and checks panel. */}
-        <div data-testid="planner-review" className="min-w-0 lg:col-span-2" />
+        <div data-testid="planner-review" className="min-w-0 lg:col-span-2">
+          {open && (
+            <ReviewPanel
+              review={review}
+              stopName={stopTitle}
+              blocked={writes.busy ? "writing" : stale ? "stale" : null}
+              onGoToStop={goToStop}
+              onRecheck={recheck}
+            />
+          )}
+        </div>
       </div>
       {picker && (
         <PlacePicker
