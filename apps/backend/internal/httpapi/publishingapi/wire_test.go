@@ -72,22 +72,42 @@ func (s *editorStub) Edit(_ context.Context, actor publishing.Actor, request pub
 	return s.post, s.err
 }
 
+// withdrawerStub records each call and returns what the test sets.
+type withdrawerStub struct {
+	err error
+
+	calls []withdrawCall
+}
+
+type withdrawCall struct {
+	actor  publishing.Actor
+	postID string
+}
+
+func (s *withdrawerStub) Withdraw(_ context.Context, actor publishing.Actor, postID string) error {
+	s.calls = append(s.calls, withdrawCall{actor, postID})
+	return s.err
+}
+
 // rig is a router over the publishing routes, with a real token verifier.
 type rig struct {
 	router *gin.Engine
 	tokens accounts.AccessTokens
 	stub   *publisherStub
 	editor *editorStub
+	// withdrawer is the operation behind DELETE /moments/{postId}.
+	withdrawer *withdrawerStub
 }
 
 func newRig(authority accounts.Authority) *rig {
 	gin.SetMode(gin.TestMode)
-	r := &rig{tokens: accounts.NewAccessTokens(bytes.Repeat([]byte{0x47}, 32)), stub: &publisherStub{}, editor: &editorStub{}}
+	r := &rig{tokens: accounts.NewAccessTokens(bytes.Repeat([]byte{0x47}, 32)), stub: &publisherStub{}, editor: &editorStub{}, withdrawer: &withdrawerStub{}}
 	r.router = httpapi.NewRouter("")
 	RegisterRoutes(r.router, Services{
 		Authorization: accounts.Authorization{Tokens: r.tokens, Store: authorityStub{authority}},
 		Publish:       r.stub,
 		Edit:          r.editor,
+		Withdraw:      r.withdrawer,
 	})
 	return r
 }

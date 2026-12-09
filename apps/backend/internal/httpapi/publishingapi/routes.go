@@ -28,6 +28,11 @@ type MomentEditor interface {
 	Edit(ctx context.Context, actor publishing.Actor, request publishing.EditRequest) (publishing.Post, error)
 }
 
+// MomentWithdrawer withdraws the requester's moment.
+type MomentWithdrawer interface {
+	Withdraw(ctx context.Context, actor publishing.Actor, postID string) error
+}
+
 // PostReader reads one visible post. viewer is nil for a signed-out reader.
 type PostReader interface {
 	Read(ctx context.Context, postID string, viewer *publishing.Actor) (publishing.Post, error)
@@ -45,6 +50,7 @@ type Services struct {
 	Authorization accounts.Authorization
 	Publish       MomentPublisher
 	Edit          MomentEditor
+	Withdraw      MomentWithdrawer
 	Read          PostReader
 	Feed          FeedLister
 }
@@ -56,6 +62,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.Edit != nil {
 		registerEditMoment(router, services.Authorization, services.Edit)
+	}
+	if services.Withdraw != nil {
+		registerWithdrawMoment(router, services.Authorization, services.Withdraw)
 	}
 	if services.Read != nil {
 		registerGetPost(router, services.Authorization, services.Read)

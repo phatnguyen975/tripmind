@@ -121,6 +121,7 @@ func newServer(t *testing.T) *server {
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: pool}},
 		Publish:       publishing.MomentPublisher{Store: postgres.Publishing{Pool: pool}, Now: clock.Now},
 		Edit:          publishing.MomentEditor{Store: postgres.Publishing{Pool: pool}, Now: clock.Now},
+		Withdraw:      publishing.MomentWithdrawer{Store: postgres.Publishing{Pool: pool}},
 		Read:          publishing.PostReader{Store: postgres.Publishing{Pool: pool}},
 		Feed:          publishing.FeedReader{Store: postgres.Publishing{Pool: pool}},
 	})

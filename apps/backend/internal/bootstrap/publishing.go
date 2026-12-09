@@ -21,9 +21,10 @@ func registerPublishing(router *gin.Engine, pool *pgxpool.Pool, settings account
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Publish: publishing.MomentPublisher{Store: store},
-		Edit:    publishing.MomentEditor{Store: store},
-		Read:    publishing.PostReader{Store: store},
-		Feed:    publishing.FeedReader{Store: store},
+		Publish:  publishing.MomentPublisher{Store: store},
+		Edit:     publishing.MomentEditor{Store: store},
+		Withdraw: publishing.MomentWithdrawer{Store: store},
+		Read:     publishing.PostReader{Store: store},
+		Feed:     publishing.FeedReader{Store: store},
 	})
 }

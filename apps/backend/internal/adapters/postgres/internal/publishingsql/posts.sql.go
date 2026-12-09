@@ -283,3 +283,47 @@ func (q *Queries) LockMemberAuthor(ctx context.Context, accountID pgtype.UUID) (
 	err := row.Scan(&id)
 	return id, err
 }
+
+const momentWithdrawnBy = `-- name: MomentWithdrawnBy :one
+SELECT EXISTS (
+    SELECT 1 FROM posts
+    WHERE id = $1 AND author_id = $2 AND kind = 'moment' AND state = 'withdrawn'
+) AS withdrawn
+`
+
+type MomentWithdrawnByParams struct {
+	PostID   pgtype.UUID
+	MemberID pgtype.UUID
+}
+
+// Whether the moment is one the member withdrew. Scoped to the member, so
+// another member's withdrawn moment answers false and stays not found.
+func (q *Queries) MomentWithdrawnBy(ctx context.Context, arg MomentWithdrawnByParams) (bool, error) {
+	row := q.db.QueryRow(ctx, momentWithdrawnBy, arg.PostID, arg.MemberID)
+	var withdrawn bool
+	err := row.Scan(&withdrawn)
+	return withdrawn, err
+}
+
+const setMomentWithdrawn = `-- name: SetMomentWithdrawn :one
+UPDATE posts SET state = 'withdrawn', visible_since = NULL
+WHERE id = $1 AND author_id = $2 AND kind = 'moment' AND state = 'published'
+RETURNING id
+`
+
+type SetMomentWithdrawnParams struct {
+	PostID   pgtype.UUID
+	AuthorID pgtype.UUID
+}
+
+// Withdraws the author's visible moment. State and visibility change in one
+// statement, as the visibility check requires; nothing else is touched, so the
+// revisions, likes and comments stay stored. A moment that is not visible, is
+// not the author's or is already withdrawn matches no row, so a concurrent
+// second withdrawal changes nothing.
+func (q *Queries) SetMomentWithdrawn(ctx context.Context, arg SetMomentWithdrawnParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, setMomentWithdrawn, arg.PostID, arg.AuthorID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}

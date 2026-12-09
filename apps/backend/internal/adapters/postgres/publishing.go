@@ -14,9 +14,10 @@ import (
 )
 
 var (
-	_ publishing.MomentStore = Publishing{}
-	_ publishing.PostStore   = Publishing{}
-	_ publishing.EditStore   = Publishing{}
+	_ publishing.MomentStore   = Publishing{}
+	_ publishing.PostStore     = Publishing{}
+	_ publishing.EditStore     = Publishing{}
+	_ publishing.WithdrawStore = Publishing{}
 )
 
 // maxPublishAttempts bounds how often a publish runs again after the moment it
@@ -276,4 +277,67 @@ func (p Publishing) EditMoment(ctx context.Context, edit publishing.NewRevision)
 		return publishing.Post{}, false, fmt.Errorf("edit moment: %w", err)
 	}
 	return post, applied, nil
+}
+
+// HasWithdrawnMoment reports whether the moment is one the member withdrew. The
+// read is scoped to the member, so another member's withdrawn moment is not
+// theirs and reports false.
+func (p Publishing) HasWithdrawnMoment(ctx context.Context, postID, memberID string) (bool, error) {
+	var id pgtype.UUID
+	if err := id.Scan(postID); err != nil {
+		// An identifier that is not a UUID cannot name a moment.
+		return false, nil
+	}
+	member, err := parseUUID(memberID)
+	if err != nil {
+		return false, publishing.ErrAccessDenied
+	}
+	withdrawn, err := publishingsql.New(p.Pool).MomentWithdrawnBy(ctx, publishingsql.MomentWithdrawnByParams{PostID: id, MemberID: member})
+	if err != nil {
+		return false, fmt.Errorf("check withdrawn moment: %w", err)
+	}
+	return withdrawn, nil
+}
+
+// WithdrawMoment withdraws the member's visible moment in one transaction. It
+// takes the member's account row FOR SHARE and confirms the member is still an
+// active member, so a suspension cannot interleave with the write. One update
+// sets the state and clears the visibility; revisions, likes and comments are
+// not touched. A moment that is not visible, is not the member's or was
+// withdrawn by a concurrent request matches no row and reports applied false.
+func (p Publishing) WithdrawMoment(ctx context.Context, postID, memberID string) (bool, error) {
+	member, err := parseUUID(memberID)
+	if err != nil {
+		return false, publishing.ErrAccessDenied
+	}
+	var id pgtype.UUID
+	if err := id.Scan(postID); err != nil {
+		// An identifier that is not a UUID cannot name a moment.
+		return false, nil
+	}
+	var applied bool
+	err = pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockMemberAuthor(ctx, member); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		_, err := queries.SetMomentWithdrawn(ctx, publishingsql.SetMomentWithdrawnParams{PostID: id, AuthorID: member})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		applied = true
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, publishing.ErrAccessDenied) {
+			return false, err
+		}
+		return false, fmt.Errorf("withdraw moment: %w", err)
+	}
+	return applied, nil
 }

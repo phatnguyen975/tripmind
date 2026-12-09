@@ -78,3 +78,21 @@ RETURNING current_revision_no;
 -- together, as the deferred current-revision key requires.
 INSERT INTO post_revisions (post_id, revision_no, content, submitted_at)
 VALUES (@post_id, @revision_no, @content, @at);
+
+-- name: SetMomentWithdrawn :one
+-- Withdraws the author's visible moment. State and visibility change in one
+-- statement, as the visibility check requires; nothing else is touched, so the
+-- revisions, likes and comments stay stored. A moment that is not visible, is
+-- not the author's or is already withdrawn matches no row, so a concurrent
+-- second withdrawal changes nothing.
+UPDATE posts SET state = 'withdrawn', visible_since = NULL
+WHERE id = @post_id AND author_id = @author_id AND kind = 'moment' AND state = 'published'
+RETURNING id;
+
+-- name: MomentWithdrawnBy :one
+-- Whether the moment is one the member withdrew. Scoped to the member, so
+-- another member's withdrawn moment answers false and stays not found.
+SELECT EXISTS (
+    SELECT 1 FROM posts
+    WHERE id = @post_id AND author_id = @member_id AND kind = 'moment' AND state = 'withdrawn'
+) AS withdrawn;
