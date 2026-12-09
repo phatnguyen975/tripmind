@@ -75,7 +75,20 @@ func (w MomentWithdrawer) check(ctx context.Context, actor Actor, postID string)
 	if err != nil {
 		return false, err
 	}
-	if !found || post.Kind != KindMoment {
+	if !found {
+		// The two reads are separate statements: the author's own concurrent
+		// withdrawal can commit between them and hide the moment from the
+		// second. Withdrawn is final, so asking again settles it.
+		withdrawn, err := w.Store.HasWithdrawnMoment(ctx, postID, actor.AccountID)
+		if err != nil {
+			return false, err
+		}
+		if withdrawn {
+			return true, nil
+		}
+		return false, ErrPostNotFound
+	}
+	if post.Kind != KindMoment {
 		return false, ErrPostNotFound
 	}
 	if post.Viewer == nil || !post.Viewer.CanWithdraw {
