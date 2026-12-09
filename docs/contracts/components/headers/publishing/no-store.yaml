@@ -1,0 +1,5 @@
+required: true
+description: Prevent storage of posts, comments, like counts and their problem responses, including in shared caches. Withdrawals, comment deletions, suspensions and reactivations must take effect on the next read.
+schema:
+  type: string
+  const: no-store

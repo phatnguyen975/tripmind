@@ -1,0 +1,5 @@
+type: string
+format: uuid
+description: Stable comment identifier.
+examples:
+  - 8e0a2c4e-6a8c-4e0a-b2c4-5d7f9b1d3f46

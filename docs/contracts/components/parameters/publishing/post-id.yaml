@@ -1,0 +1,9 @@
+name: postId
+in: path
+required: true
+description: Post identifier. A malformed value is treated as an unknown post.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 64
+example: 5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24

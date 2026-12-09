@@ -1,0 +1,25 @@
+type: object
+description: The requester's like state for a post after a like or unlike.
+additionalProperties: false
+required:
+  - postId
+  - likeCount
+  - likedByMe
+properties:
+  postId:
+    $ref: ./post-id.yaml
+  likeCount:
+    type: integer
+    minimum: 0
+    description: Likes from active accounts, including the requester's.
+    examples:
+      - 3
+  likedByMe:
+    type: boolean
+    description: True when the requester now likes the post.
+    examples:
+      - true
+examples:
+  - postId: 5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24
+    likeCount: 3
+    likedByMe: true

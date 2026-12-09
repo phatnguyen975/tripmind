@@ -23,6 +23,8 @@ tags:
     description: Travel groups, invitation links, group budgets and personal caps.
   - name: Itinerary Planning
     description: Private Manual Mode planning sessions and drafts, checked spending and validation, idempotent Save and saved schedules with over-budget status.
+  - name: Publishing
+    description: Public feed of visible posts, member moments, likes and comments.
 paths:
   /health:
     $ref: ./paths/system/health.yaml
@@ -114,6 +116,20 @@ paths:
     $ref: ./paths/planning/schedules.yaml
   /schedules/{scheduleId}:
     $ref: ./paths/planning/schedule.yaml
+  /posts:
+    $ref: ./paths/publishing/posts.yaml
+  /posts/{postId}:
+    $ref: ./paths/publishing/post.yaml
+  /posts/{postId}/my-like:
+    $ref: ./paths/publishing/my-like.yaml
+  /posts/{postId}/comments:
+    $ref: ./paths/publishing/comments.yaml
+  /posts/{postId}/comments/{commentId}:
+    $ref: ./paths/publishing/comment.yaml
+  /moments:
+    $ref: ./paths/publishing/moments.yaml
+  /moments/{postId}:
+    $ref: ./paths/publishing/moment.yaml
 components:
   securitySchemes:
     accessToken:

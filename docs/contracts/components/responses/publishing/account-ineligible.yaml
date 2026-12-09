@@ -1,0 +1,13 @@
+description: Only active accounts can like and comment. Pending and suspended accounts receive `access-denied`. Nothing changes.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:access-denied
+      title: Account is not eligible for this operation
+      status: 403
+      detail: Your account cannot perform this action.

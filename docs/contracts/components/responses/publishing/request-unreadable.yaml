@@ -1,0 +1,25 @@
+description: |-
+  The request could not be read. Nothing is created.
+
+  - `invalid-json`: the body is not valid JSON.
+  - `invalid-idempotency-key`: `Idempotency-Key` is missing or malformed.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      invalidKey:
+        value:
+          type: urn:tripmind:problem:invalid-idempotency-key
+          title: A valid Idempotency-Key is required
+          status: 400
+          detail: Send an Idempotency-Key of 16–128 letters, digits, hyphens or underscores.
+      invalidJson:
+        value:
+          type: urn:tripmind:problem:invalid-json
+          title: Invalid JSON request
+          status: 400
+          detail: Send a valid JSON request body and try again.

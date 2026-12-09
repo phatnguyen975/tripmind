@@ -1,0 +1,9 @@
+type: object
+description: A line break within a paragraph or heading.
+additionalProperties: false
+required:
+  - type
+properties:
+  type:
+    type: string
+    const: hardBreak

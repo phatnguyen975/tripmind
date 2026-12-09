@@ -1,0 +1,4 @@
+description: Inline content of a paragraph or heading.
+oneOf:
+  - $ref: ./text.yaml
+  - $ref: ./hard-break.yaml

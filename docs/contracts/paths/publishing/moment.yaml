@@ -1,0 +1,148 @@
+parameters:
+  - $ref: ../../components/parameters/publishing/post-id.yaml
+put:
+  operationId: editMoment
+  tags:
+    - Publishing
+  summary: Edit the requester's moment
+  description: |-
+    ### Access
+
+    Requires an active member account that wrote the moment.
+
+    ### Effect
+
+    Replaces the content with a new revision. The moment stays visible without approval and keeps its `publishedAt`, feed position, likes and comments. `revision` advances by one and `editedAt` becomes the edit time.
+
+    ### Revision check
+
+    Send the `revision` you are editing. If it is no longer current, the edit is rejected with `409 post-revision-stale` and `currentPost`. Of two concurrent edits naming the same revision, exactly one is accepted.
+
+    ### Order of checks
+
+    1. Access: `401`, then `403 access-denied`.
+    2. Request: `415`, then `400 invalid-json`.
+    3. Moment: `404 post-not-found` when no visible moment has this identifier, including a withdrawn moment and a promotion.
+    4. Author: `403 not-author`.
+    5. Revision: `409 post-revision-stale`.
+    6. Content: `422 invalid-input`.
+
+    A rejected edit leaves the moment unchanged.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: The revision being edited and the new content.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - revision
+            - content
+          properties:
+            revision:
+              $ref: ../../components/schemas/publishing/post-revision.yaml
+            content:
+              $ref: ../../components/schemas/publishing/rich-text/document.yaml
+        example:
+          revision: 1
+          content:
+            type: doc
+            content:
+              - type: paragraph
+                content:
+                  - type: text
+                    text: Bánh mì at dawn in District 1, near Bến Thành
+  responses:
+    "200":
+      description: Edit accepted. Returns the moment with its new revision.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/post.yaml
+          example:
+            postId: 5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24
+            kind: moment
+            revision: 2
+            author:
+              displayName: Lan
+              avatarUrl: null
+            content:
+              type: doc
+              content:
+                - type: paragraph
+                  content:
+                    - type: text
+                      text: Bánh mì at dawn in District 1, near Bến Thành
+            publishedAt: "2026-12-09T02:00:00Z"
+            editedAt: "2026-12-09T04:00:00Z"
+            likeCount: 3
+            commentCount: 2
+            viewer:
+              likedByMe: false
+              canEdit: true
+              canWithdraw: true
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/moment-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "409":
+      description: The edit named a revision that is no longer current (`post-revision-stale`). Nothing changes. Review `currentPost` and edit again.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/publishing/post-revision-stale-problem.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/publishing/invalid-moment-content.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+delete:
+  operationId: withdrawMoment
+  tags:
+    - Publishing
+  summary: Withdraw the requester's moment
+  description: |-
+    ### Access
+
+    Requires an active member account that wrote the moment.
+
+    ### Effect
+
+    The moment leaves the feed and every read returns `404 post-not-found`, including for its author. Its likes and comments are no longer shown. Its revisions, likes and comments are kept in storage. A withdrawal cannot be undone. Withdrawing a moment the requester already withdrew returns `204` again.
+
+    ### Order of checks
+
+    1. Access: `401`, then `403 access-denied`.
+    2. Already withdrawn by the requester: `204`, with no change.
+    3. Moment: `404 post-not-found` when no visible moment has this identifier.
+    4. Author: `403 not-author`.
+  security:
+    - accessToken: []
+  responses:
+    "204":
+      description: The moment is withdrawn.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/moment-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -1,0 +1,7 @@
+name: cursor
+in: query
+description: Opaque `nextCursor` from the previous page of the same list.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 512

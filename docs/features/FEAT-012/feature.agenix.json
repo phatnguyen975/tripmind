@@ -18,7 +18,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -26,6 +26,36 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify moment publication, likes, comments and access rules."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-012/spec.md",
+      "revision": "c5a2bf4b754cfd9009fd748be306b06770879b2a"
+    },
+    {
+      "target": "docs/features/FEAT-012/api-contract.md",
+      "revision": "40d96a1040247c2840ebc0a7d11037835968ab98"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "5881e0012bd88f340be81aeae839008191916b48"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "40d96a1040247c2840ebc0a7d11037835968ab98"
+    },
+    {
+      "target": "docs/features/FEAT-012/data-impact.md",
+      "revision": "006207737403a104c28fc59e64f33950b63e9677"
+    },
+    {
+      "target": "docs/blueprint/database-design.md",
+      "revision": "006207737403a104c28fc59e64f33950b63e9677"
+    },
+    {
+      "target": "docs/features/FEAT-012/ui-prototype/README.md",
+      "revision": "d13515d4c4bf7e67b32a10c05fb9c9b9513b10f3"
     }
   ]
 }

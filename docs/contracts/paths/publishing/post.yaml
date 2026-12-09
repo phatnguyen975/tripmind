@@ -1,0 +1,32 @@
+parameters:
+  - $ref: ../../components/parameters/publishing/post-id.yaml
+get:
+  operationId: getPost
+  tags:
+    - Publishing
+  summary: Read one visible post
+  description: |-
+    ### Access
+
+    Public, with the same token handling as `GET /posts`: `viewer` is present only for an active account and never causes a rejection.
+
+    ### Visibility
+
+    Only a visible post is returned. A withdrawn moment or a post whose author is suspended returns `404 post-not-found` to everyone, including its author.
+  security:
+    - {}
+    - accessToken: []
+  responses:
+    "200":
+      description: The visible post with its counts.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/post.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

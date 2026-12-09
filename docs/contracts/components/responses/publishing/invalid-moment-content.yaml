@@ -1,0 +1,35 @@
+description: |-
+  The moment content could not be accepted (`invalid-input`). Nothing is created or changed. Field errors point into the request body:
+
+  - `/content` with `required`: the text is empty or whitespace-only.
+  - `/content` with `tooLong`: the text exceeds 5,000 code points.
+  - `/content` or a deeper pointer with `invalid`: an unsupported node, mark, attribute or link scheme, lists nested deeper than three levels, a repeated mark or a malformed document.
+  - `/revision` with `required` or `invalid` on an edit.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      tooLong:
+        value:
+          type: urn:tripmind:problem:invalid-input
+          title: Request fields could not be accepted
+          status: 422
+          detail: Check the highlighted fields.
+          errors:
+            - pointer: /content
+              code: tooLong
+              message: Use at most 5,000 characters.
+      unsupportedLink:
+        value:
+          type: urn:tripmind:problem:invalid-input
+          title: Request fields could not be accepted
+          status: 422
+          detail: Check the highlighted fields.
+          errors:
+            - pointer: /content/content/0/content/0/marks/0/attrs/href
+              code: invalid
+              message: Use a link that starts with http:// or https://.

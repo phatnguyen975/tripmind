@@ -1,0 +1,54 @@
+type: object
+title: Moment content
+description: |-
+  Tiptap (ProseMirror) JSON document limited to the supported subset: paragraphs, level 2 and 3 headings, bullet and ordered lists nested at most three levels deep, blockquotes, hard breaks, and bold, italic, strike and link marks. Configure the editor so it cannot produce anything else.
+
+  The backend also enforces rules this schema cannot express, and rejects violations with `422 invalid-input` on `/content`:
+
+  - the text length, counted in Unicode code points over all `text` values plus one per `hardBreak`, after removing leading and trailing whitespace of the whole document, is from 1 to 5,000 (`required` when empty or whitespace-only, `tooLong` above the limit);
+  - each mark type appears at most once on a text node (`invalid`).
+
+  Content is never silently changed: an unsupported node, mark, attribute or link scheme is rejected with `invalid`. Accepted content is returned exactly as submitted.
+additionalProperties: false
+required:
+  - type
+  - content
+properties:
+  type:
+    type: string
+    const: doc
+  content:
+    type: array
+    minItems: 1
+    maxItems: 200
+    items:
+      $ref: ./block.yaml
+examples:
+  - type: doc
+    content:
+      - type: heading
+        attrs:
+          level: 2
+        content:
+          - type: text
+            text: Breakfast walk
+      - type: paragraph
+        content:
+          - type: text
+            text: Bánh mì at dawn,
+          - type: text
+            marks:
+              - type: bold
+            text: " best in District 1"
+      - type: bulletList
+        content:
+          - type: listItem
+            content:
+              - type: paragraph
+                content:
+                  - type: text
+                    marks:
+                      - type: link
+                        attrs:
+                          href: https://example.com/food
+                    text: Stall map

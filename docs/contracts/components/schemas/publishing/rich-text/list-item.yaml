@@ -1,0 +1,20 @@
+type: object
+description: A first-level list item. Its first child is a paragraph, optionally followed by paragraphs and second-level lists.
+additionalProperties: false
+required:
+  - type
+  - content
+properties:
+  type:
+    type: string
+    const: listItem
+  content:
+    type: array
+    minItems: 1
+    maxItems: 20
+    prefixItems:
+      - $ref: ./paragraph.yaml
+    items:
+      oneOf:
+        - $ref: ./paragraph.yaml
+        - $ref: ./nested-list-2.yaml

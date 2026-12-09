@@ -1,0 +1,25 @@
+description: |-
+  The comment cannot be deleted by this account. Nothing changes.
+
+  - `access-denied`: the account is pending or suspended.
+  - `not-author`: the account did not write this comment. Post authors and administrators cannot delete other accounts' comments.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      accessDenied:
+        value:
+          type: urn:tripmind:problem:access-denied
+          title: Account is not eligible for this operation
+          status: 403
+          detail: Your account cannot perform this action.
+      notAuthor:
+        value:
+          type: urn:tripmind:problem:not-author
+          title: Only the author can do this
+          status: 403
+          detail: You can only change content you wrote.

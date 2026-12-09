@@ -1,0 +1,200 @@
+parameters:
+  - $ref: ../../components/parameters/publishing/post-id.yaml
+get:
+  operationId: listPostComments
+  tags:
+    - Publishing
+  summary: List the visible comments of a visible post
+  description: |-
+    ### Access
+
+    Public, with the same token handling as `GET /posts`: each comment carries `viewer` only for an active account, and a token never causes a rejection.
+
+    ### Content
+
+    Lists comments that are not deleted and whose authors are active. Comments of a suspended account are absent until it is reactivated. A post that is not visible returns `404 post-not-found`.
+
+    ### Order and pages
+
+    Comments are ordered by `createdAt`, oldest first, then by `commentId`. Follow `nextCursor` unchanged; `limit` may change. Comments that stay visible are returned exactly once across pages, and newer comments appear on later pages. `nextCursor` is null on the last page.
+  security:
+    - {}
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/publishing/limit.yaml
+    - $ref: ../../components/parameters/publishing/cursor.yaml
+  responses:
+    "200":
+      description: One page of comments. An empty `items` list is a valid result.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Comments on this page.
+                examples:
+                  - - commentId: 8e0a2c4e-6a8c-4e0a-b2c4-5d7f9b1d3f46
+                      text: Which stall was this?
+                      author:
+                        displayName: Minh
+                        avatarUrl: null
+                      createdAt: "2026-12-09T03:30:00Z"
+                      viewer: null
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/publishing/comment.yaml
+              nextCursor:
+                description: Cursor for the next page, or null on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - eyJjIjoiMjAyNi0xMi0wOVQwMzozMDowMFoifQ
+          example:
+            items:
+              - commentId: 2c4e6a8c-0e2a-4c6e-8a0c-3f5b7d9f1b68
+                text: Looks great
+                author:
+                  displayName: Saigon Bites
+                  avatarUrl: null
+                createdAt: "2026-12-09T03:00:00Z"
+                viewer:
+                  canDelete: false
+              - commentId: 8e0a2c4e-6a8c-4e0a-b2c4-5d7f9b1d3f46
+                text: Which stall was this?
+                author:
+                  displayName: Minh
+                  avatarUrl: null
+                createdAt: "2026-12-09T03:30:00Z"
+                viewer:
+                  canDelete: true
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/publishing/invalid-list-query.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+post:
+  operationId: addPostComment
+  tags:
+    - Publishing
+  summary: Comment on a visible post
+  description: |-
+    ### Access
+
+    Requires an active account of any role: member, business account or administrator.
+
+    ### Text
+
+    Plain text. Leading and trailing whitespace is removed and inner line breaks are kept. The stored text has 1 to 1,000 Unicode code points. Markup is stored and returned as text and never interpreted.
+
+    ### Idempotency
+
+    `Idempotency-Key` is scoped to the requester's comments on all posts. A key is bound only when a comment with it is accepted; a rejected request binds nothing.
+
+    - Same key, same post and same stored text as an accepted comment: `200` with that comment as it is now. If it was deleted or is no longer visible, `404`. Nothing is created.
+    - Concurrent identical requests create at most one comment: one receives `201` and the rest `200`.
+    - Same key with a different post or text: `409 idempotency-key-reused`.
+
+    ### Order of checks
+
+    1. Access: `401`, then `403`.
+    2. Request: `415`, then `400 invalid-json` or `invalid-idempotency-key`.
+    3. Post: `404 post-not-found`.
+    4. Key: `200` replay or `409 idempotency-key-reused`.
+    5. Text: `422 invalid-input`.
+  security:
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/publishing/idempotency-key.yaml
+  requestBody:
+    required: true
+    description: The comment text.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - text
+          properties:
+            text:
+              type: string
+              maxLength: 4000
+              description: Comment text before trimming. After trimming it must have 1 to 1,000 code points.
+              examples:
+                - Which stall was this?
+        example:
+          text: Which stall was this?
+  responses:
+    "200":
+      description: Replay of an accepted comment, as it is now.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/comment.yaml
+    "201":
+      description: Comment added. It is listed last and the post's comment count increases.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/comment.yaml
+          example:
+            commentId: 8e0a2c4e-6a8c-4e0a-b2c4-5d7f9b1d3f46
+            text: Which stall was this?
+            author:
+              displayName: Minh
+              avatarUrl: null
+            createdAt: "2026-12-09T03:30:00Z"
+            viewer:
+              canDelete: true
+    "400":
+      $ref: ../../components/responses/publishing/request-unreadable.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/account-ineligible.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "409":
+      $ref: ../../components/responses/publishing/idempotency-key-reused.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: The comment text could not be accepted (`invalid-input`). Field errors on `/text` use `required` for empty or whitespace-only text, `tooLong` above 1,000 code points after trimming and `invalid` for a non-string value; an unknown field is `invalid` at its pointer. Nothing is created.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Request fields could not be accepted
+            status: 422
+            detail: Check the highlighted fields.
+            errors:
+              - pointer: /text
+                code: tooLong
+                message: Use at most 1,000 characters.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
