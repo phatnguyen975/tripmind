@@ -1,11 +1,18 @@
 import { z } from "zod";
 import type { HttpClient } from "@/shared/api";
 import type { SupportedLocale } from "@/shared/i18n";
+import type { ReplaceDraftRequest } from "../model/draftEdits";
+import {
+  plannedPlaceSchema,
+  planningSessionSchema,
+  type PlannedPlace,
+  type PlanningSession,
+} from "./planningSchemas";
 import { listMyGroupNames } from "./schedulesApi";
 
 // The plans feature reads only the fields its screens use. Objects are not
-// strict, so other fields of a real body never cause a rejection; the
-// planner owns the full session schema.
+// strict, so other fields of a real body never cause a rejection. The full
+// session schema lives in planningSchemas.ts.
 const localDate = z.iso.date();
 
 const session = z.object({
@@ -41,10 +48,23 @@ const placePage = z.object({
   ),
 });
 
+// The place picker also shows each match's district.
+const pickerPlacePage = z.object({
+  items: z.array(
+    z.object({
+      id: z.string().min(1),
+      nameVi: z.string().min(1),
+      nameEn: z.string().min(1).nullable(),
+      district: z.string().min(1),
+    }),
+  ),
+});
+
 export type PlanningSessionRef = z.infer<typeof session>;
 export type PlanningSessionSummary = z.infer<typeof sessionSummary>;
 export type PlanningSessionPage = z.infer<typeof sessionPage>;
 export type StartingPlace = z.infer<typeof placePage>["items"][number];
+export type PickerPlace = z.infer<typeof pickerPlacePage>["items"][number];
 
 export interface TripDay {
   date: string;
@@ -66,6 +86,15 @@ export type StartPlanningRequest =
       startingPlaceId: string;
     };
 
+/** Input changes of an open session: the revision and at least one field. */
+export interface ChangeInputsRequest {
+  inputRevision: number;
+  days?: TripDay[];
+  startingPlaceId?: string;
+  individualBudgetVnd?: number;
+  participantIds?: string[];
+}
+
 export type GroupBudget =
   { kind: "set"; vnd: number } | { kind: "none" } | { kind: "unknown" };
 
@@ -78,12 +107,22 @@ export interface PlanningGroup {
 /** Page size of the open-session list; one page holds all 20 open drafts. */
 export const SESSION_PAGE_SIZE = 50;
 const PLACE_SUGGESTIONS = 10;
+const PICKER_PLACES = 20;
 
 export const plansQueryKeys = {
   all: (accountId: string) => ["plans", accountId] as const,
   sessions: (accountId: string) => ["plans", accountId, "sessions"] as const,
   groups: (accountId: string) => ["plans", accountId, "groups"] as const,
+  // Rule messages follow the language, so each language is its own read.
+  session: (accountId: string, sessionId: string, locale: SupportedLocale) =>
+    ["plans", accountId, "session", sessionId, locale] as const,
+  place: (placeId: string) => ["plans", "place", placeId] as const,
+  placeSearch: (query: string, locale: SupportedLocale) =>
+    ["plans", "placeSearch", locale, query] as const,
 };
+
+const sessionPath = (sessionId: string) =>
+  `/planning-sessions/${encodeURIComponent(sessionId)}`;
 
 export async function listPlanningSessions(
   client: HttpClient,
@@ -124,10 +163,72 @@ export async function cancelPlanningSession(
   sessionId: string,
 ): Promise<PlanningSessionRef> {
   return session.parse(
-    await client.request<unknown>(
-      `/planning-sessions/${encodeURIComponent(sessionId)}/cancellation`,
-      { method: "POST", auth: true },
-    ),
+    await client.request<unknown>(`${sessionPath(sessionId)}/cancellation`, {
+      method: "POST",
+      auth: true,
+    }),
+  );
+}
+
+/** Reads a session with its inputs, draft and a current evaluation. */
+export async function getPlanningSession(
+  client: HttpClient,
+  sessionId: string,
+  locale: SupportedLocale,
+  signal: AbortSignal,
+): Promise<PlanningSession> {
+  return planningSessionSchema.parse(
+    await client.request<unknown>(sessionPath(sessionId), {
+      auth: true,
+      headers: { "Accept-Language": locale },
+      signal,
+    }),
+  );
+}
+
+export async function changePlanningInputs(
+  client: HttpClient,
+  sessionId: string,
+  request: ChangeInputsRequest,
+  locale: SupportedLocale,
+): Promise<PlanningSession> {
+  return planningSessionSchema.parse(
+    await client.request<unknown>(sessionPath(sessionId), {
+      method: "PATCH",
+      auth: true,
+      headers: { "Accept-Language": locale },
+      body: request,
+    }),
+  );
+}
+
+/** Stores the whole draft; the response session replaces the shown one. */
+export async function replacePlanningDraft(
+  client: HttpClient,
+  sessionId: string,
+  request: ReplaceDraftRequest,
+  locale: SupportedLocale,
+): Promise<PlanningSession> {
+  return planningSessionSchema.parse(
+    await client.request<unknown>(`${sessionPath(sessionId)}/draft`, {
+      method: "PUT",
+      auth: true,
+      headers: { "Accept-Language": locale },
+      body: request,
+    }),
+  );
+}
+
+/** Reads a place's options and typical duration. Place details are public. */
+export async function getPlannedPlace(
+  client: HttpClient,
+  placeId: string,
+  signal: AbortSignal,
+): Promise<PlannedPlace> {
+  return plannedPlaceSchema.parse(
+    await client.request<unknown>(`/places/${encodeURIComponent(placeId)}`, {
+      signal,
+    }),
   );
 }
 
@@ -184,6 +285,27 @@ export async function searchStartingPlaces(
     limit: String(PLACE_SUGGESTIONS),
   });
   const { items } = placePage.parse(
+    await client.request<unknown>(`/places?${params}`, { signal }),
+  );
+  return items;
+}
+
+/**
+ * Lists places for the place picker. A blank query browses the active
+ * release by name. Place search is public.
+ */
+export async function searchPlannerPlaces(
+  client: HttpClient,
+  query: string,
+  locale: SupportedLocale,
+  signal: AbortSignal,
+): Promise<PickerPlace[]> {
+  const params = new URLSearchParams({
+    q: query.trim(),
+    lang: locale,
+    limit: String(PICKER_PLACES),
+  });
+  const { items } = pickerPlacePage.parse(
     await client.request<unknown>(`/places?${params}`, { signal }),
   );
   return items;

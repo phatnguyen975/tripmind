@@ -1,8 +1,16 @@
 import { http, HttpResponse } from "msw";
+import {
+  plannerSession,
+  saigonWeekend,
+  stopUuid,
+  type PlannerSessionFixture,
+  type StopFixture,
+} from "./plannerFixtures.ts";
 import { server } from "./server.ts";
 
+export * from "./plannerFixtures.ts";
+
 export const api = "http://127.0.0.1:8080";
-export const saigonWeekend = "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51";
 export const noBudgetGroup = "c7e9a1b3-5d7f-4a2c-9e4b-6f8a0c2e4d57";
 
 export type Role = "member" | "business" | "administrator";
@@ -129,4 +137,67 @@ export function serveGroups(groups: GroupFixture[] = plannerGroups) {
       });
     }),
   );
+}
+
+export interface DraftBody {
+  draftRevision: number;
+  itinerary: {
+    date: string;
+    stops: {
+      stopId?: string;
+      placeId: string;
+      startMinute: number;
+      endMinute: number;
+      selections: { participantId: string; optionIds: string[] }[];
+    }[];
+  }[];
+}
+
+/**
+ * Serves the session and stores each draft as the server would: a new stop,
+ * or a stop whose place changed, gets a new identity and no selections.
+ */
+export function serveDraftWrites(initial: PlannerSessionFixture) {
+  let state = initial;
+  let issued = 0;
+  const bodies: DraftBody[] = [];
+  server.use(
+    http.get(`${api}/planning-sessions/:id`, () =>
+      HttpResponse.json(plannerSession(state)),
+    ),
+    http.put(`${api}/planning-sessions/:id/draft`, async ({ request }) => {
+      const body = (await request.json()) as DraftBody;
+      bodies.push(body);
+      const before = new Map(
+        Object.values(state.itinerary ?? {})
+          .flat()
+          .map((stop) => [stop.stopId, stop.placeId]),
+      );
+      const itinerary: Record<string, StopFixture[]> = {};
+      for (const day of body.itinerary) {
+        itinerary[day.date] = day.stops.map((stop) => {
+          const kept =
+            stop.stopId !== undefined &&
+            before.get(stop.stopId) === stop.placeId;
+          return {
+            stopId: kept ? stop.stopId! : stopUuid(++issued),
+            placeId: stop.placeId,
+            startMinute: stop.startMinute,
+            endMinute: stop.endMinute,
+            selections: kept
+              ? Object.fromEntries(
+                  stop.selections.map((item) => [
+                    item.participantId,
+                    item.optionIds,
+                  ]),
+                )
+              : {},
+          };
+        });
+      }
+      state = { ...state, draftRevision: body.draftRevision + 1, itinerary };
+      return HttpResponse.json(plannerSession(state));
+    }),
+  );
+  return bodies;
 }

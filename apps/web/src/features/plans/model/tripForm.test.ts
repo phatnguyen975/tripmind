@@ -1,10 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { plannerSession } from "../../../../tests/support/plans";
+import { planningSessionSchema } from "../api/planningSchemas";
 import {
   addDays,
   defaultTripForm,
   fieldForPointer,
   hcmToday,
+  tripFormFromSession,
   validateTrip,
+  validateTripChange,
   type TripFormValues,
 } from "./tripForm";
 
@@ -231,5 +235,148 @@ describe("fieldForPointer", () => {
     ["/scope", true, null],
   ] as const)("maps %s", (pointer, sameHours, field) => {
     expect(fieldForPointer(pointer, sameHours)).toBe(field);
+  });
+});
+
+const inputsOf = (fixture: Parameters<typeof plannerSession>[0] = {}) =>
+  planningSessionSchema.parse(plannerSession(fixture)).inputs;
+
+describe("trip details from a session", () => {
+  it("fills the form from the stored inputs", () => {
+    const values = tripFormFromSession(inputsOf(), "Phố đi bộ Nguyễn Huệ");
+    expect(values).toMatchObject({
+      scope: "individual",
+      startDate: "2026-12-12",
+      dayCount: "2",
+      sameHours: true,
+      startingPlace: { id: "p017", label: "Phố đi bộ Nguyễn Huệ" },
+      budget: "1000000",
+    });
+    expect(values.hours).toHaveLength(7);
+    expect(values.hours[0]).toEqual(row("08:00", "21:00"));
+  });
+
+  it("shows windows that end the next day, including at midnight, per date", () => {
+    const values = tripFormFromSession(
+      inputsOf({
+        days: [
+          { date: "2026-12-12", opensAtMinute: 1080, closesAtMinute: 1560 },
+          { date: "2026-12-13", opensAtMinute: 480, closesAtMinute: 1440 },
+        ],
+      }),
+      "Phố đi bộ Nguyễn Huệ",
+    );
+    expect(values.sameHours).toBe(false);
+    expect(values.hours.slice(0, 2)).toEqual([
+      row("18:00", "02:00", true),
+      row("08:00", "00:00", true),
+    ]);
+    // Unchanged entries round-trip without a change.
+    expect(
+      validateTripChange(
+        values,
+        inputsOf({
+          days: [
+            { date: "2026-12-12", opensAtMinute: 1080, closesAtMinute: 1560 },
+            { date: "2026-12-13", opensAtMinute: 480, closesAtMinute: 1440 },
+          ],
+        }),
+        now,
+      ),
+    ).toEqual({ errors: [], changes: {} });
+  });
+});
+
+describe("validateTripChange", () => {
+  it("sends only the changed dates when a trip is shortened", () => {
+    const inputs = inputsOf();
+    const values = { ...tripFormFromSession(inputs, "x"), dayCount: "1" };
+    expect(validateTripChange(values, inputs, now)).toEqual({
+      errors: [],
+      changes: {
+        days: [
+          { date: "2026-12-12", opensAtMinute: 480, closesAtMinute: 1260 },
+        ],
+      },
+    });
+  });
+
+  it("keeps a passed first date when only a window changes", () => {
+    // The trip started on 2026-12-12; it is now 2026-12-14.
+    const later = new Date("2026-12-14T03:00:00Z");
+    const inputs = inputsOf();
+    const values = {
+      ...tripFormFromSession(inputs, "x"),
+      sameHours: false,
+      hours: [
+        row("09:00", "20:00"),
+        row("08:00", "21:00"),
+        ...Array.from({ length: 5 }, () => row("08:00", "21:00")),
+      ],
+    };
+    expect(validateTripChange(values, inputs, later)).toEqual({
+      errors: [],
+      changes: {
+        days: [
+          { date: "2026-12-12", opensAtMinute: 540, closesAtMinute: 1200 },
+          { date: "2026-12-13", opensAtMinute: 480, closesAtMinute: 1260 },
+        ],
+      },
+    });
+  });
+
+  it("applies the first-date bounds when the first date changes", () => {
+    const inputs = inputsOf();
+    const values = {
+      ...tripFormFromSession(inputs, "x"),
+      startDate: "2026-12-06",
+    };
+    expect(validateTripChange(values, inputs, now).errors).toEqual([
+      { field: "start-date", message: "e.firstDate" },
+    ]);
+  });
+
+  it("still checks windows and overlaps when the first date is kept", () => {
+    const inputs = inputsOf();
+    const values = {
+      ...tripFormFromSession(inputs, "x"),
+      hours: [
+        row("21:00", "08:00"),
+        ...Array.from({ length: 6 }, () => row("08:00", "21:00")),
+      ],
+    };
+    expect(validateTripChange(values, inputs, now).errors).toEqual([
+      { field: "closes-0", message: "e.window" },
+    ]);
+  });
+
+  it("sends a changed starting point and budget, and nothing when nothing changed", () => {
+    const inputs = inputsOf();
+    const values = tripFormFromSession(inputs, "x");
+    expect(validateTripChange(values, inputs, now)).toEqual({
+      errors: [],
+      changes: {},
+    });
+    expect(
+      validateTripChange(
+        {
+          ...values,
+          startingPlace: { id: "p015", label: "Nhà thờ Đức Bà" },
+          budget: "1.500.000",
+        },
+        inputs,
+        now,
+      ).changes,
+    ).toEqual({ startingPlaceId: "p015", individualBudgetVnd: 1500000 });
+  });
+
+  it("never sends a budget for a group trip", () => {
+    const inputs = inputsOf({ scope: "group" });
+    const values = { ...tripFormFromSession(inputs, "x"), budget: "5000" };
+    expect(values.scope).toBe("group");
+    expect(validateTripChange(values, inputs, now)).toEqual({
+      errors: [],
+      changes: {},
+    });
   });
 });

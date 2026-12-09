@@ -25,6 +25,7 @@ import {
 } from "@/app/routes/placesRoutes";
 import {
   NewPlanRoute,
+  PlannerRoute,
   PlansRoute,
   ScheduleRoute,
 } from "@/app/routes/plansRoutes";
@@ -64,6 +65,7 @@ export function AppRoutes() {
         <Route path="/join" element={<JoinRoute />} />
         <Route path="/plans" element={<PlansRoute />} />
         <Route path="/plans/new" element={<NewPlanRoute />} />
+        <Route path="/plans/:sessionId" element={<PlannerRoute />} />
         <Route path="/schedules/:scheduleId" element={<ScheduleRoute />} />
         <Route path="/admin/accounts" element={<AdminAccountsRoute />} />
         <Route

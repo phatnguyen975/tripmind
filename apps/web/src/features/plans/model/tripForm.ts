@@ -1,6 +1,11 @@
 import { parseVndAmount } from "@/shared/i18n";
 import type { ComboboxOption } from "@/shared/ui";
-import type { StartPlanningRequest, TripDay } from "../api/plansApi";
+import type { TripInputs } from "../api/planningSchemas";
+import type {
+  ChangeInputsRequest,
+  StartPlanningRequest,
+  TripDay,
+} from "../api/plansApi";
 
 export const MAX_TRIP_DAYS = 7;
 const MAX_DAYS_AHEAD = 365;
@@ -108,24 +113,29 @@ const isDate = (text: string) =>
   !Number.isNaN(new Date(`${text}T00:00:00Z`).getTime()) &&
   new Date(`${text}T00:00:00Z`).toISOString().startsWith(text);
 
+interface CheckedTrip {
+  days: TripDay[];
+  startingPlaceId: string;
+  /** The individual budget, or null for a group trip. */
+  budget: number | null;
+}
+
 /**
- * Checks the entries against the start contract's bounds and builds the
- * request. Errors are listed in the order the fields appear.
+ * Checks the dates, hours, starting point and budget. The today and 365-day
+ * bounds apply only when `checkFirstDate` is set.
  */
-export function validateTrip(
+function checkTripFields(
   values: TripFormValues,
   now: Date,
-): { errors: TripError[]; request?: StartPlanningRequest } {
+  checkFirstDate: boolean,
+): { errors: TripError[]; trip?: CheckedTrip } {
   const errors: TripError[] = [];
-  if (values.scope === "group" && !values.groupId) {
-    errors.push({ field: "group", message: "e.group" });
-  }
-
   const today = hcmToday(now);
   const dateValid =
     isDate(values.startDate) &&
-    values.startDate >= today &&
-    values.startDate <= addDays(today, MAX_DAYS_AHEAD);
+    (!checkFirstDate ||
+      (values.startDate >= today &&
+        values.startDate <= addDays(today, MAX_DAYS_AHEAD)));
   if (!dateValid) errors.push({ field: "start-date", message: "e.firstDate" });
 
   const count = parseDayCount(values.dayCount);
@@ -172,7 +182,7 @@ export function validateTrip(
   }
 
   if (errors.length > 0 || count === null || !values.startingPlace) {
-    return { errors: sortByField(errors) };
+    return { errors };
   }
   const days: TripDay[] = Array.from({ length: count }, (_, index) => {
     const window = windows[values.sameHours ? 0 : index]!;
@@ -182,7 +192,29 @@ export function validateTrip(
       closesAtMinute: window.closes,
     };
   });
-  const startingPlaceId = values.startingPlace.id;
+  return {
+    errors,
+    trip: { days, startingPlaceId: values.startingPlace.id, budget },
+  };
+}
+
+/**
+ * Checks the entries against the start contract's bounds and builds the
+ * request. Errors are listed in the order the fields appear.
+ */
+export function validateTrip(
+  values: TripFormValues,
+  now: Date,
+): { errors: TripError[]; request?: StartPlanningRequest } {
+  const groupErrors: TripError[] =
+    values.scope === "group" && !values.groupId
+      ? [{ field: "group", message: "e.group" }]
+      : [];
+  const { errors, trip } = checkTripFields(values, now, true);
+  if (groupErrors.length > 0 || !trip) {
+    return { errors: sortByField([...groupErrors, ...errors]) };
+  }
+  const { days, startingPlaceId, budget } = trip;
   return {
     errors,
     request:
@@ -194,6 +226,91 @@ export function validateTrip(
             startingPlaceId,
             individualBudgetVnd: budget!,
           },
+  };
+}
+
+export type TripChanges = Omit<ChangeInputsRequest, "inputRevision">;
+
+const sameDays = (a: TripDay[], b: TripDay[]) =>
+  a.length === b.length &&
+  a.every(
+    (day, index) =>
+      day.date === b[index]!.date &&
+      day.opensAtMinute === b[index]!.opensAtMinute &&
+      day.closesAtMinute === b[index]!.closesAtMinute,
+  );
+
+/**
+ * Checks edited trip details and lists only the inputs that changed. As in
+ * the input change contract, the today and 365-day bounds apply only when
+ * the first date changes, and a group trip never sends a budget.
+ */
+export function validateTripChange(
+  values: TripFormValues,
+  inputs: TripInputs,
+  now: Date,
+): { errors: TripError[]; changes?: TripChanges } {
+  const firstDate = inputs.days[0]!.date;
+  const { errors, trip } = checkTripFields(
+    values,
+    now,
+    values.startDate !== firstDate,
+  );
+  if (!trip) return { errors: sortByField(errors) };
+  const changes: TripChanges = {};
+  if (!sameDays(trip.days, inputs.days)) changes.days = trip.days;
+  if (trip.startingPlaceId !== inputs.startingPlace.placeId) {
+    changes.startingPlaceId = trip.startingPlaceId;
+  }
+  if (
+    inputs.scope === "individual" &&
+    trip.budget !== null &&
+    trip.budget !== inputs.individualBudgetVnd
+  ) {
+    changes.individualBudgetVnd = trip.budget;
+  }
+  return { errors, changes };
+}
+
+const clock = (minute: number) => {
+  const inDay = minute % MINUTES_PER_DAY;
+  return `${String(Math.floor(inDay / 60)).padStart(2, "0")}:${String(inDay % 60).padStart(2, "0")}`;
+};
+
+/** The trip details form filled from a session's stored inputs. */
+export function tripFormFromSession(
+  inputs: TripInputs,
+  startingPlaceLabel: string,
+): TripFormValues {
+  const rows: HoursRow[] = inputs.days.map((day) => ({
+    opensAt: clock(day.opensAtMinute),
+    closesAt: clock(day.closesAtMinute),
+    // Midnight closes the day as 00:00 on the next date.
+    nextDay: day.closesAtMinute >= MINUTES_PER_DAY,
+  }));
+  const first = inputs.days[0]!;
+  return {
+    scope: inputs.scope,
+    groupId: inputs.group?.groupId ?? null,
+    startDate: first.date,
+    dayCount: String(inputs.days.length),
+    sameHours: inputs.days.every(
+      (day) =>
+        day.opensAtMinute === first.opensAtMinute &&
+        day.closesAtMinute === first.closesAtMinute,
+    ),
+    hours: Array.from(
+      { length: MAX_TRIP_DAYS },
+      (_, index) => rows[index] ?? { ...rows[0]! },
+    ),
+    startingPlace: {
+      id: inputs.startingPlace.placeId,
+      label: startingPlaceLabel,
+    },
+    budget:
+      inputs.individualBudgetVnd === null
+        ? ""
+        : String(inputs.individualBudgetVnd),
   };
 }
 
