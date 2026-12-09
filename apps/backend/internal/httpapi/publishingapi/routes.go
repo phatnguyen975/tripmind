@@ -23,17 +23,26 @@ type MomentPublisher interface {
 	Publish(ctx context.Context, actor publishing.Actor, request publishing.PublishRequest) (publishing.PublishOutcome, error)
 }
 
+// PostReader reads one visible post. viewer is nil for a signed-out reader.
+type PostReader interface {
+	Read(ctx context.Context, postID string, viewer *publishing.Actor) (publishing.Post, error)
+}
+
 // Services supplies the publishing operations exposed by this package. An
 // operation that is not supplied has no route.
 type Services struct {
 	Authorization accounts.Authorization
 	Publish       MomentPublisher
+	Read          PostReader
 }
 
 // RegisterRoutes composes the publishing endpoints on the shared router.
 func RegisterRoutes(router *gin.Engine, services Services) {
 	if services.Publish != nil {
 		registerPublishMoment(router, services.Authorization, services.Publish)
+	}
+	if services.Read != nil {
+		registerGetPost(router, services.Authorization, services.Read)
 	}
 }
 

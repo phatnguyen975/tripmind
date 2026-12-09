@@ -100,7 +100,7 @@ func writeMomentError(c *gin.Context, err error) bool {
 		httpapi.WriteProblemKind(c, http.StatusConflict, "idempotency-key-reused", "This request key was already used",
 			"Use a new key for different content.")
 	case errors.Is(err, publishing.ErrPostNotFound):
-		httpapi.WriteProblemKind(c, http.StatusNotFound, "post-not-found", "Post not found", "This post is not available.")
+		writePostNotFound(c)
 	case errors.Is(err, publishing.ErrAccessDenied):
 		httpapi.WriteProblemKind(c, http.StatusForbidden, "access-denied", "Account is not eligible for this operation",
 			"Your account cannot perform this action.")

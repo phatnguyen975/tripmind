@@ -120,6 +120,7 @@ func newServer(t *testing.T) *server {
 	publishingapi.RegisterRoutes(router, publishingapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: pool}},
 		Publish:       publishing.MomentPublisher{Store: postgres.Publishing{Pool: pool}, Now: clock.Now},
+		Read:          publishing.PostReader{Store: postgres.Publishing{Pool: pool}},
 	})
 	s := &server{t: t, db: db, pool: pool, tokens: tokens, clock: clock, contracts: contractschema.New(t), logs: logs, handler: router}
 	seedAccounts(t, ctx, db)
@@ -189,11 +190,18 @@ func (s *server) publishAs(account, key, document string) *httptest.ResponseReco
 	return s.publish(call{authorization: s.bearer(account), contentType: "application/json", key: key, body: `{"content":` + document + `}`})
 }
 
-// documented checks a response against the pinned contract: the documented
-// status, media type and Cache-Control header, and the documented schema.
+// documented checks a response of POST /moments against the pinned contract.
 func (s *server) documented(response *httptest.ResponseRecorder, status string) {
 	s.t.Helper()
-	want := s.contracts.ResponseOf(s.t, momentsContract, "post", status)
+	s.documentedAt(response, momentsContract, "post", status)
+}
+
+// documentedAt checks a response against the pinned contract: the documented
+// status, media type and Cache-Control header, and the documented schema of the
+// operation at the path item file and lower-case method.
+func (s *server) documentedAt(response *httptest.ResponseRecorder, pathItem, method, status string) {
+	s.t.Helper()
+	want := s.contracts.ResponseOf(s.t, pathItem, method, status)
 	if strconv.Itoa(response.Code) != status {
 		s.t.Fatalf("status = %d, want %s: %s", response.Code, status, response.Body.String())
 	}

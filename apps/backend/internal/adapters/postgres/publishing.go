@@ -13,7 +13,10 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/publishing"
 )
 
-var _ publishing.MomentStore = Publishing{}
+var (
+	_ publishing.MomentStore = Publishing{}
+	_ publishing.PostStore   = Publishing{}
+)
 
 // maxPublishAttempts bounds how often a publish runs again after the moment it
 // lost to rolled back before the loser could read it. One retry is enough in
@@ -160,4 +163,30 @@ func postFromRow(row publishingsql.GetVisiblePostRow, viewer pgtype.UUID) publis
 		post.Viewer = &publishing.Viewer{LikedByMe: row.LikedByViewer, CanEdit: own, CanWithdraw: own}
 	}
 	return post
+}
+
+// FindVisiblePost returns the visible post with its counts and the viewer's
+// state, or found false when the post is unknown or hidden. The post, its
+// author and the counts come from one statement that joins the author's and
+// every writer's account status (data impact D-04), so a suspended author hides
+// the post and a suspended liker or commenter leaves the counts, with no write.
+func (p Publishing) FindVisiblePost(ctx context.Context, postID, viewerID string) (publishing.Post, bool, error) {
+	var id, viewer pgtype.UUID
+	if err := id.Scan(postID); err != nil {
+		// An identifier that is not a UUID cannot name a post.
+		return publishing.Post{}, false, nil
+	}
+	if viewerID != "" {
+		if err := viewer.Scan(viewerID); err != nil {
+			return publishing.Post{}, false, fmt.Errorf("find visible post: viewer: %w", err)
+		}
+	}
+	row, err := publishingsql.New(p.Pool).GetVisiblePost(ctx, publishingsql.GetVisiblePostParams{PostID: id, ViewerID: viewer})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return publishing.Post{}, false, nil
+	}
+	if err != nil {
+		return publishing.Post{}, false, fmt.Errorf("find visible post: %w", err)
+	}
+	return postFromRow(row, viewer), true, nil
 }

@@ -23,6 +23,20 @@ func TestRegisterPublishingExposesTheMomentRoute(t *testing.T) {
 	}
 }
 
+// A malformed identifier is answered by the registered route as an unavailable
+// post, before any store is read, so a bare 404 from the router cannot pass.
+func TestRegisterPublishingExposesThePostRoute(t *testing.T) {
+	router := httpapi.NewRouter("")
+	registerPublishing(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/posts/not-a-uuid", nil))
+	if response.Code != http.StatusNotFound || !strings.Contains(response.Body.String(), "urn:tripmind:problem:post-not-found") ||
+		response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("GET /posts/not-a-uuid = %d, Cache-Control %q, body %q; want the post-not-found problem from the registered route",
+			response.Code, response.Header().Get("Cache-Control"), response.Body.String())
+	}
+}
+
 func TestNewHandlerWithoutDatabaseLeavesPublishingAbsent(t *testing.T) {
 	handler, closeHandler, err := NewHandler(t.Context(), settings(accountSettingsValues()), "https://tripmind.example.test")
 	if err != nil {
@@ -33,5 +47,10 @@ func TestNewHandlerWithoutDatabaseLeavesPublishingAbsent(t *testing.T) {
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/moments", strings.NewReader(`{}`)))
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("POST /moments without a database = %d, want 404", response.Code)
+	}
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/posts/5b7d9f1a-3c5e-4a7b-9d1f-2e4a6c8e0a24", nil))
+	if response.Code != http.StatusNotFound || strings.Contains(response.Body.String(), "post-not-found") {
+		t.Fatalf("GET /posts/{postId} without a database = %d %q, want the router's own 404", response.Code, response.Body.String())
 	}
 }

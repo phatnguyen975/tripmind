@@ -22,5 +22,6 @@ func registerPublishing(router *gin.Engine, pool *pgxpool.Pool, settings account
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
 		Publish: publishing.MomentPublisher{Store: store},
+		Read:    publishing.PostReader{Store: store},
 	})
 }
