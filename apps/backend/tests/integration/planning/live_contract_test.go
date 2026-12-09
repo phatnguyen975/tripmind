@@ -1,0 +1,401 @@
+//go:build integration && livecontract
+
+package planningintegration
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os/exec"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"golang.org/x/crypto/argon2"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/tests/internal/contractschema"
+)
+
+var runPostman = flag.Bool("postman", false, "run the isolated Itinerary Planning Postman scenario")
+
+const (
+	liveWebOrigin = "http://127.0.0.1:5173"
+	livePassword  = "contract-fixture"
+
+	openMeteoHost        = "api.open-meteo.com"
+	liveIndoorStopPlace  = "p001"
+	liveOutdoorStopPlace = "p015"
+)
+
+// ict is Vietnam's fixed offset, the zone Itinerary Planning dates use.
+var liveICT = time.FixedZone("ICT", 7*3600)
+
+// tripDay is the civil date that many days after today in Vietnam. The server
+// runs on the real clock, so trip dates derive from the run date and stay
+// inside the seven-day forecast horizon.
+func tripDay(daysFromToday int) string {
+	return time.Now().In(liveICT).AddDate(0, 0, daysFromToday).Format(time.DateOnly)
+}
+
+// forecastStub is a controlled Open-Meteo. It stands in for the process
+// default transport, which the product's Open-Meteo client uses because it sets
+// none, answers the provider's host with a forecast of little rain and records
+// each such request. Every other host goes through unchanged, so the suite
+// makes no external network call.
+type forecastStub struct {
+	next http.RoundTripper
+
+	mu       sync.Mutex
+	requests []string
+}
+
+func installForecastStub(t *testing.T) *forecastStub {
+	t.Helper()
+	stub := &forecastStub{next: http.DefaultTransport}
+	http.DefaultTransport = stub
+	t.Cleanup(func() { http.DefaultTransport = stub.next })
+	return stub
+}
+
+func (f *forecastStub) RoundTrip(req *http.Request) (*http.Response, error) {
+	if !strings.EqualFold(req.URL.Hostname(), openMeteoHost) {
+		return f.next.RoundTrip(req)
+	}
+	f.mu.Lock()
+	f.requests = append(f.requests, req.URL.String())
+	f.mu.Unlock()
+	var times []string
+	var rain []int
+	start := time.Now().In(liveICT).Truncate(24 * time.Hour)
+	for day := range 9 {
+		for hour := range 24 {
+			times = append(times, start.AddDate(0, 0, day).Add(time.Duration(hour)*time.Hour).Format("2006-01-02T15:04"))
+			rain = append(rain, 10)
+		}
+	}
+	body, _ := json.Marshal(map[string]any{
+		"latitude": 10.78, "longitude": 106.7,
+		"hourly": map[string]any{"time": times, "precipitation_probability": rain},
+	})
+	return &http.Response{
+		StatusCode: http.StatusOK, Status: "200 OK", Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
+		Header:  http.Header{"Content-Type": {"application/json"}},
+		Body:    io.NopCloser(bytes.NewReader(body)),
+		Request: req,
+	}, nil
+}
+
+func (f *forecastStub) requested() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.requests)
+}
+
+// liveServer is the production HTTP handler on loopback over a disposable
+// PostgreSQL 18 database with the hcm-r1 release and the holiday calendars
+// published, and a controlled forecast.
+type liveServer struct {
+	*store
+	url       string
+	tokens    accounts.AccessTokens
+	forecast  *forecastStub
+	contracts *contractschema.Contracts
+}
+
+func newLiveServer(t *testing.T, seed func(*store)) *liveServer {
+	t.Helper()
+	s := newStore(t)
+	s.publishRelease(release1())
+	s.publishCalendars()
+	seed(s)
+	forecast := installForecastStub(t)
+
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]string{
+		"DATABASE_URL":                 s.database.DSN,
+		"ACCESS_TOKEN_SIGNING_KEY":     base64.StdEncoding.EncodeToString(key),
+		"REGISTRATION_REF_SIGNING_KEY": randomKey(t),
+		"ACTIVATION_CODE_DIGEST_KEY":   randomKey(t),
+		"GOOGLE_CLIENT_ID":             "contract-client.apps.googleusercontent.com",
+		"EMAIL_PROVIDER":               "mailpit",
+		"EMAIL_FROM":                   "TripMind <noreply@example.test>",
+		"MAILPIT_SMTP_ADDR":            "127.0.0.1:1",
+	}
+	handler, closeHandler, err := bootstrap.NewHandler(s.ctx, func(name string) string { return values[name] }, liveWebOrigin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeHandler)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	return &liveServer{
+		store: s, url: server.URL, tokens: accounts.NewAccessTokens(key), forecast: forecast,
+		contracts: contractschema.New(t),
+	}
+}
+
+func randomKey(t *testing.T) string {
+	t.Helper()
+	var key [32]byte
+	if _, err := rand.Read(key[:]); err != nil {
+		t.Fatal(err)
+	}
+	return base64.StdEncoding.EncodeToString(key[:])
+}
+
+// liveResponse is a response read over HTTP.
+type liveResponse struct {
+	status int
+	header http.Header
+	body   []byte
+}
+
+func (r liveResponse) json(t *testing.T) map[string]any {
+	t.Helper()
+	var out map[string]any
+	if err := json.Unmarshal(r.body, &out); err != nil {
+		t.Fatalf("body %q: %v", r.body, err)
+	}
+	return out
+}
+
+// call sends a request over HTTP as the account, or signed out when it is
+// empty. Headers are given as "Name: value".
+func (l *liveServer) call(t *testing.T, account, method, target, body string, headers ...string) liveResponse {
+	t.Helper()
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	request, err := http.NewRequest(method, l.url+target, reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body != "" {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	request.Header.Set("Accept-Language", "en")
+	if account != "" {
+		raw, err := l.tokens.Issue(account, 1, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Authorization", "Bearer "+raw)
+	}
+	for _, header := range headers {
+		name, value, _ := strings.Cut(header, ": ")
+		request.Header.Set(name, value)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	raw, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return liveResponse{status: response.StatusCode, header: response.Header, body: raw}
+}
+
+// conforms checks a response against the pinned contract of the operation:
+// the documented status, media type, Cache-Control and schema. Every success
+// and every RFC 9457 problem of the suite goes through it.
+func (l *liveServer) conforms(t *testing.T, r liveResponse, item, method string, status int) {
+	t.Helper()
+	want := l.contracts.ResponseOf(t, item, method, strconv.Itoa(status))
+	if r.status != status {
+		t.Fatalf("%s %s = %d, want %d; body %s", method, item, r.status, status, r.body)
+	}
+	if got := r.header.Get("Content-Type"); !strings.HasPrefix(got, want.MediaType) {
+		t.Fatalf("%s %s %d: media type = %q, want %q", method, item, status, got, want.MediaType)
+	}
+	if got := r.header.Get("Cache-Control"); got != "no-store" || got != want.CacheControl {
+		t.Fatalf("%s %s %d: Cache-Control = %q, want no-store (documented %q)", method, item, status, got, want.CacheControl)
+	}
+	if err := l.contracts.Validate(t, want, r.body); err != nil {
+		t.Fatalf("%s %s %d does not match the contract: %v\n%s", method, item, status, err, r.body)
+	}
+}
+
+// TestLiveContracts checks Itinerary Planning over HTTP against the OpenAPI
+// contract, and, with -args -postman, runs the Postman scenario against a second
+// isolated backend.
+func TestLiveContracts(t *testing.T) {
+	t.Run("conformance", testPlanningConformance)
+	t.Run("postman", testPlanningPostman)
+}
+
+func testPlanningConformance(t *testing.T) {
+	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) })
+	first := tripDay(2)
+	days := week(first, 2)
+
+	// An individual start and a group start.
+	start := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(days, budget))
+	l.conforms(t, start, sessionsPathItem, "post", http.StatusCreated)
+	linhSession := start.json(t)["sessionId"].(string)
+	if got := start.header.Get("Location"); got != "/planning-sessions/"+linhSession {
+		t.Errorf("start Location = %q, want /planning-sessions/%s", got, linhSession)
+	}
+	groupStart := l.call(t, minhID, http.MethodPost, "/planning-sessions",
+		`{"scope":"group","groupId":"`+groupID+`","days":`+days+`,"startingPlaceId":"p017"}`)
+	l.conforms(t, groupStart, sessionsPathItem, "post", http.StatusCreated)
+	minhSession := groupStart.json(t)["sessionId"].(string)
+
+	// A draft, and its replacement with an outdoor stop that needs a forecast.
+	draft := l.call(t, linhID, http.MethodPut, "/planning-sessions/"+linhSession+"/draft",
+		edit(1, first, stopJSON("", liveIndoorStopPlace, 540, 600, "")))
+	l.conforms(t, draft, draftItem, "put", http.StatusOK)
+	replaced := l.call(t, linhID, http.MethodPut, "/planning-sessions/"+linhSession+"/draft",
+		edit(2, first, stopJSON("", liveIndoorStopPlace, 540, 600, ""), stopJSON("", liveOutdoorStopPlace, 610, 660, "")))
+	l.conforms(t, replaced, draftItem, "put", http.StatusOK)
+	if got := replaced.json(t)["draft"].(map[string]any)["draftRevision"]; got != float64(3) {
+		t.Errorf("replaced draftRevision = %v, want 3", got)
+	}
+	if l.forecast.requested() == 0 {
+		t.Fatal("the outdoor stop asked for no forecast, so the controlled forecast was not exercised")
+	}
+
+	// An evaluation, a 201 Save and its 200 replay.
+	review := l.reviewLive(t, linhID, linhSession)
+	if !review.saveable {
+		t.Fatalf("Linh's draft is not saveable: %v", review.violations)
+	}
+	const key1 = "live-save-key-linh-0001"
+	saved := l.call(t, linhID, http.MethodPost, "/schedules", review.body(linhSession), "Idempotency-Key: "+key1)
+	l.conforms(t, saved, schedulesItem, "post", http.StatusCreated)
+	scheduleID := saved.json(t)["scheduleId"].(string)
+	if got := saved.header.Get("Location"); got != "/schedules/"+scheduleID {
+		t.Errorf("Save Location = %q, want /schedules/%s", got, scheduleID)
+	}
+	replay := l.call(t, linhID, http.MethodPost, "/schedules", review.body(linhSession), "Idempotency-Key: "+key1)
+	l.conforms(t, replay, schedulesItem, "post", http.StatusOK)
+	if got := replay.json(t)["scheduleId"]; got != scheduleID {
+		t.Errorf("replay scheduleId = %v, want %s", got, scheduleID)
+	}
+
+	// A saved schedule and the schedule list.
+	read := l.call(t, linhID, http.MethodGet, "/schedules/"+scheduleID, "")
+	l.conforms(t, read, scheduleItem, "get", http.StatusOK)
+	list := l.call(t, linhID, http.MethodGet, "/schedules", "")
+	l.conforms(t, list, schedulesItem, "get", http.StatusOK)
+	if !strings.Contains(string(list.body), scheduleID) {
+		t.Errorf("schedule list does not hold %s: %s", scheduleID, list.body)
+	}
+
+	// A group session is saved and shown to the other member.
+	l.call(t, minhID, http.MethodPut, "/planning-sessions/"+minhSession+"/draft",
+		edit(1, first, stopJSON("", liveIndoorStopPlace, 540, 600, "")))
+	groupReview := l.reviewLive(t, minhID, minhSession)
+	groupSaved := l.call(t, minhID, http.MethodPost, "/schedules", groupReview.body(minhSession), "Idempotency-Key: live-save-key-minh-0001")
+	l.conforms(t, groupSaved, schedulesItem, "post", http.StatusCreated)
+	groupScheduleID := groupSaved.json(t)["scheduleId"].(string)
+	l.conforms(t, l.call(t, linhID, http.MethodGet, "/schedules/"+groupScheduleID, ""), scheduleItem, "get", http.StatusOK)
+	l.conforms(t, l.call(t, linhID, http.MethodGet, "/schedules?groupId="+groupID, ""), schedulesItem, "get", http.StatusOK)
+
+	// RFC 9457 problems carry no-store and validate too.
+	l.conforms(t, l.call(t, "", http.MethodPost, "/schedules", review.body(linhSession), "Idempotency-Key: live-save-key-none-0001"),
+		schedulesItem, "post", http.StatusUnauthorized)
+	l.conforms(t, l.call(t, linhID, http.MethodGet, "/planning-sessions/"+minhSession, ""),
+		sessionItem, "get", http.StatusNotFound)
+	l.conforms(t, l.call(t, linhID, http.MethodGet, "/schedules/00000000-0000-4000-8000-000000000001", ""),
+		scheduleItem, "get", http.StatusNotFound)
+
+	second2 := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(days, budget))
+	l.conforms(t, second2, sessionsPathItem, "post", http.StatusCreated)
+	secondSession := second2.json(t)["sessionId"].(string)
+	l.call(t, linhID, http.MethodPut, "/planning-sessions/"+secondSession+"/draft",
+		edit(1, first, stopJSON("", liveIndoorStopPlace, 540, 600, "")))
+	secondReview := l.reviewLive(t, linhID, secondSession)
+	l.conforms(t, l.call(t, linhID, http.MethodPost, "/schedules", secondReview.body(secondSession), "Idempotency-Key: "+key1),
+		schedulesItem, "post", http.StatusConflict)
+
+	invalid := l.call(t, linhID, http.MethodPut, "/planning-sessions/"+secondSession+"/draft",
+		edit(2, first, stopJSON("", liveIndoorStopPlace, 360, 420, "")))
+	l.conforms(t, invalid, draftItem, "put", http.StatusOK)
+	invalidReview := l.reviewLive(t, linhID, secondSession)
+	l.conforms(t, l.call(t, linhID, http.MethodPost, "/schedules", invalidReview.body(secondSession), "Idempotency-Key: live-save-key-linh-0002"),
+		schedulesItem, "post", http.StatusUnprocessableEntity)
+}
+
+// liveReview is what a member saw before pressing Save.
+type liveReview struct {
+	input, draft float64
+	digest       string
+	saveable     bool
+	violations   []any
+}
+
+func (l *liveServer) reviewLive(t *testing.T, account, session string) liveReview {
+	t.Helper()
+	response := l.call(t, account, http.MethodGet, "/planning-sessions/"+session+"/evaluation", "")
+	l.conforms(t, response, evaluationItem, "get", http.StatusOK)
+	body := response.json(t)
+	violations, _ := body["violations"].([]any)
+	return liveReview{
+		input: body["inputRevision"].(float64), draft: body["draftRevision"].(float64),
+		digest: body["estimateDigest"].(string), saveable: body["saveable"].(bool), violations: violations,
+	}
+}
+
+func (r liveReview) body(session string) string {
+	return fmt.Sprintf(`{"sessionId":%q,"inputRevision":%d,"draftRevision":%d,"estimateDigest":%q}`, session, int(r.input), int(r.draft), r.digest)
+}
+
+func testPlanningPostman(t *testing.T) {
+	if !*runPostman {
+		t.Skip("pass -args -postman to run the Itinerary Planning Postman scenario")
+	}
+	l := newLiveServer(t, seedPostmanAccounts)
+	npm := "npm"
+	if runtime.GOOS == "windows" {
+		npm = "npm.cmd"
+	}
+	collection := exec.CommandContext(l.ctx, npm, "exec", "--no", "--", "postman", "collection", "run",
+		"tests/api/planning/manual-itineraries.postman_collection.json",
+		"--env-var", "baseUrl="+l.url,
+		"--env-var", "webOrigin="+liveWebOrigin,
+		"--env-var", "password="+livePassword)
+	collection.Dir = "../../../../../docs/contracts"
+	output, err := collection.CombinedOutput()
+	if err != nil {
+		t.Fatalf("manual itineraries collection: %v\n%s", err, output)
+	}
+	t.Log(strings.TrimSpace(string(output)))
+}
+
+// postmanAccounts are the synthetic accounts the collection signs in as. Bao
+// never joins the group.
+var postmanAccounts = []struct{ email, name string }{
+	{"linh@planning.example.test", "Linh"},
+	{"minh@planning.example.test", "Minh"},
+	{"an@planning.example.test", "An"},
+	{"bao@planning.example.test", "Bao"},
+}
+
+func seedPostmanAccounts(s *store) {
+	s.t.Helper()
+	salt := []byte("synthetic-salt12")
+	encoding := base64.RawStdEncoding
+	hash := "$argon2id$v=19$m=19456,t=2,p=1$" + encoding.EncodeToString(salt) + "$" +
+		encoding.EncodeToString(argon2.IDKey([]byte(livePassword), salt, 2, 19456, 1, 32))
+	for _, account := range postmanAccounts {
+		s.exec(`INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at)
+			VALUES (gen_random_uuid(), $1, $2, 'member', 'active', $3, now())`, account.email, account.name, hash)
+	}
+}

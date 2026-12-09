@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const DEFAULT_DEV_API_BASE_URL = "http://127.0.0.1:8080";
+const DEFAULT_DEV_API_BASE_URL = "http://localhost:8080";
 const DEFAULT_MAP_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 const envSchema = z.object({

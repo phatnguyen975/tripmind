@@ -1,0 +1,1475 @@
+{
+  "info": {
+    "name": "TripMind Manual Itineraries API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Journeys run on the real clock: trip dates derive from today in Vietnam (UTC+7).",
+          "if (!pm.collectionVariables.get(\"day1\")) {",
+          "  const day = (offset) => new Date(Date.now() + 7 * 3600 * 1000 + offset * 86400000).toISOString().slice(0, 10);",
+          "  pm.collectionVariables.set(\"day1\", day(2));",
+          "  pm.collectionVariables.set(\"day2\", day(3));",
+          "  pm.collectionVariables.set(\"days\", JSON.stringify([",
+          "    { date: day(2), opensAtMinute: 480, closesAtMinute: 1260 },",
+          "    { date: day(3), opensAtMinute: 480, closesAtMinute: 1260 },",
+          "  ]));",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every planning response, including problems, must not be stored.",
+          "if (pm.request.url.getPath().match(/^\\/(planning-sessions|schedules)(\\/|$)/)) {",
+          "  pm.test(\"carries Cache-Control: no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.equal(\"no-store\"));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "linhToken",
+      "value": ""
+    },
+    {
+      "key": "minhToken",
+      "value": ""
+    },
+    {
+      "key": "anToken",
+      "value": ""
+    },
+    {
+      "key": "baoToken",
+      "value": ""
+    },
+    {
+      "key": "groupId",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "day1",
+      "value": ""
+    },
+    {
+      "key": "day2",
+      "value": ""
+    },
+    {
+      "key": "days",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Sign In as Linh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"linh@planning.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"linhToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh@planning.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"minhToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as An",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"an@planning.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"anToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Bao",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"bao@planning.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"baoToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create the Group as Linh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Saigon Weekend\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"groupId\", pm.response.json().groupId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set the Group Budget to 3,000,000 VND",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"groupBudgetVnd\":3000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue a Link as Linh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"token\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join as Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/group-invitations/acceptance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\":\"{{token}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join as An",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/group-invitations/acceptance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\":\"{{token}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Another Member Cannot Reach a Private Session (AC-017)",
+      "item": [
+        {
+          "name": "Linh Starts a Group Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"group\",\"groupId\":\"{{groupId}}\",\"days\":{{days}},\"startingPlaceId\":\"p017\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const s = pm.response.json();",
+                  "pm.test(\"starts an open manual session\", () => { pm.expect(s.state).to.equal(\"open\"); pm.expect(s.mode).to.equal(\"manual\"); });",
+                  "pm.test(\"points Location at the session\", () => pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/planning-sessions/\" + s.sessionId));",
+                  "pm.collectionVariables.set(\"groupSession\", s.sessionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Adds a Stop to the Draft",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/draft",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"draftRevision\":1,\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"placeId\":\"p001\",\"startMinute\":540,\"endMinute\":600}]}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.collectionVariables.set(\"groupDraftRev\", String(s.draft.draftRevision));",
+                  "pm.collectionVariables.set(\"groupDraftBefore\", JSON.stringify(s.draft));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Reviews the Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/evaluation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const e = pm.response.json();",
+                  "pm.test(\"the draft is saveable\", () => pm.expect(e.saveable).to.equal(true));",
+                  "pm.collectionVariables.set(\"groupInput\", String(e.inputRevision));",
+                  "pm.collectionVariables.set(\"groupDraft\", String(e.draftRevision));",
+                  "pm.collectionVariables.set(\"groupDigest\", e.estimateDigest);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Read Linh's Session",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"is the documented problem planning-session-not-found\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(p.type).to.equal(\"urn:tripmind:problem:planning-session-not-found\");",
+                  "  pm.expect(p.status).to.equal(404);",
+                  "});",
+                  "pm.collectionVariables.set(\"sessionDenial\", JSON.stringify(p));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Edit Linh's Draft",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/draft",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"draftRevision\":{{groupDraftRev}},\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"placeId\":\"p002\",\"startMinute\":540,\"endMinute\":600}]}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"is the documented problem planning-session-not-found\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(p.type).to.equal(\"urn:tripmind:problem:planning-session-not-found\");",
+                  "  pm.expect(p.status).to.equal(404);",
+                  "});",
+                  "pm.test(\"is identical to the earlier denial and discloses nothing more\", () => pm.expect(pm.response.text()).to.equal(pm.collectionVariables.get(\"sessionDenial\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Save Linh's Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "minh-save-key-0001"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sessionId\":\"{{groupSession}}\",\"inputRevision\":{{groupInput}},\"draftRevision\":{{groupDraft}},\"estimateDigest\":\"{{groupDigest}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"is the documented problem planning-session-not-found\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(p.type).to.equal(\"urn:tripmind:problem:planning-session-not-found\");",
+                  "  pm.expect(p.status).to.equal(404);",
+                  "});",
+                  "pm.test(\"is identical to the earlier denial and discloses nothing more\", () => pm.expect(pm.response.text()).to.equal(pm.collectionVariables.get(\"sessionDenial\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh's Session and Draft Are Unchanged",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.test(\"is still open at the same draft revision\", () => {",
+                  "  pm.expect(s.state).to.equal(\"open\");",
+                  "  pm.expect(String(s.draft.draftRevision)).to.equal(pm.collectionVariables.get(\"groupDraftRev\"));",
+                  "});",
+                  "pm.test(\"holds the draft Linh made, unchanged by Minh\", () => pm.expect(JSON.stringify(s.draft)).to.equal(pm.collectionVariables.get(\"groupDraftBefore\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A Non-Member Cannot Read a Saved Group Schedule (AC-047)",
+      "item": [
+        {
+          "name": "Linh Saves the Group Schedule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "linh-group-save-0001"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sessionId\":\"{{groupSession}}\",\"inputRevision\":{{groupInput}},\"draftRevision\":{{groupDraft}},\"estimateDigest\":\"{{groupDigest}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"groupSchedule\", pm.response.json().scheduleId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh, a Member, Reads It",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupSchedule}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"is the group schedule\", () => { const s = pm.response.json(); pm.expect(s.scheduleId).to.equal(pm.collectionVariables.get(\"groupSchedule\")); pm.expect(s.scope).to.equal(\"group\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bao, a Non-Member, Cannot Read It",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{baoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupSchedule}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"is the documented problem schedule-not-found\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(p.type).to.equal(\"urn:tripmind:problem:schedule-not-found\");",
+                  "  pm.expect(p.status).to.equal(404);",
+                  "});",
+                  "pm.collectionVariables.set(\"scheduleDenial\", JSON.stringify(p));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An Unknown Schedule Looks the Same",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{baoToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"is the documented problem schedule-not-found\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(p.type).to.equal(\"urn:tripmind:problem:schedule-not-found\");",
+                  "  pm.expect(p.status).to.equal(404);",
+                  "});",
+                  "pm.test(\"is identical to the earlier denial and discloses nothing more\", () => pm.expect(pm.response.text()).to.equal(pm.collectionVariables.get(\"scheduleDenial\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Save Keys, Concurrency and Invalid Saves (AC-044, AC-045)",
+      "item": [
+        {
+          "name": "Save without a Session Is Refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "anonymous-save-key-0001"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sessionId\":\"{{groupSession}}\",\"inputRevision\":{{groupInput}},\"draftRevision\":{{groupDraft}},\"estimateDigest\":\"{{groupDigest}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Starts an Individual Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"individual\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"individualBudgetVnd\":1000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const s = pm.response.json();",
+                  "pm.test(\"starts an open manual session\", () => { pm.expect(s.state).to.equal(\"open\"); pm.expect(s.mode).to.equal(\"manual\"); });",
+                  "pm.test(\"points Location at the session\", () => pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/planning-sessions/\" + s.sessionId));",
+                  "pm.collectionVariables.set(\"oneSession\", s.sessionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Adds a Stop",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{oneSession}}/draft",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"draftRevision\":1,\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"placeId\":\"p001\",\"startMinute\":540,\"endMinute\":600}]}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.collectionVariables.set(\"oneDraftRev\", String(s.draft.draftRevision));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Reviews the Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{oneSession}}/evaluation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const e = pm.response.json();",
+                  "pm.test(\"the draft is saveable\", () => pm.expect(e.saveable).to.equal(true));",
+                  "pm.collectionVariables.set(\"oneInput\", String(e.inputRevision));",
+                  "pm.collectionVariables.set(\"oneDraft\", String(e.draftRevision));",
+                  "pm.collectionVariables.set(\"oneDigest\", e.estimateDigest);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save with Key K1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "linh-save-key-k1-0001"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sessionId\":\"{{oneSession}}\",\"inputRevision\":{{oneInput}},\"draftRevision\":{{oneDraft}},\"estimateDigest\":\"{{oneDigest}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const s = pm.response.json();",
+                  "pm.test(\"points Location at the schedule\", () => pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/schedules/\" + s.scheduleId));",
+                  "pm.collectionVariables.set(\"oneSchedule\", s.scheduleId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replay Key K1 Returns the Same Schedule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "linh-save-key-k1-0001"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sessionId\":\"{{oneSession}}\",\"inputRevision\":{{oneInput}},\"draftRevision\":{{oneDraft}},\"estimateDigest\":\"{{oneDigest}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"is the schedule saved under K1\", () => pm.expect(pm.response.json().scheduleId).to.equal(pm.collectionVariables.get(\"oneSchedule\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Starts Another Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"individual\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"individualBudgetVnd\":1000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const s = pm.response.json();",
+                  "pm.test(\"starts an open manual session\", () => { pm.expect(s.state).to.equal(\"open\"); pm.expect(s.mode).to.equal(\"manual\"); });",
+                  "pm.test(\"points Location at the session\", () => pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/planning-sessions/\" + s.sessionId));",
+                  "pm.collectionVariables.set(\"otherSession\", s.sessionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Adds a Stop to the Other Draft",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{otherSession}}/draft",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"draftRevision\":1,\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"placeId\":\"p001\",\"startMinute\":540,\"endMinute\":600}]}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.collectionVariables.set(\"otherDraftRev\", String(s.draft.draftRevision));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Reviews the Other Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{otherSession}}/evaluation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const e = pm.response.json();",
+                  "pm.test(\"the draft is saveable\", () => pm.expect(e.saveable).to.equal(true));",
+                  "pm.collectionVariables.set(\"otherInput\", String(e.inputRevision));",
+                  "pm.collectionVariables.set(\"otherDraft\", String(e.draftRevision));",
+                  "pm.collectionVariables.set(\"otherDigest\", e.estimateDigest);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Key K1 with a Different Submission Conflicts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "linh-save-key-k1-0001"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sessionId\":\"{{otherSession}}\",\"inputRevision\":{{otherInput}},\"draftRevision\":{{otherDraft}},\"estimateDigest\":\"{{otherDigest}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 409\", () => pm.response.to.have.status(409));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"is the documented problem idempotency-key-reused\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(p.type).to.equal(\"urn:tripmind:problem:idempotency-key-reused\");",
+                  "  pm.expect(p.status).to.equal(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Moves the Stop before Opening Time",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{otherSession}}/draft",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"draftRevision\":{{otherDraftRev}},\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"placeId\":\"p001\",\"startMinute\":360,\"endMinute\":420}]}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.collectionVariables.set(\"otherDraftRev\", String(s.draft.draftRevision));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Reviews the Invalid Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{otherSession}}/evaluation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const e = pm.response.json();",
+                  "pm.test(\"the draft is not saveable\", () => pm.expect(e.saveable).to.equal(false));",
+                  "pm.collectionVariables.set(\"otherInput\", String(e.inputRevision));",
+                  "pm.collectionVariables.set(\"otherDraft\", String(e.draftRevision));",
+                  "pm.collectionVariables.set(\"otherDigest\", e.estimateDigest);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An Invalid Save Is Refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "linh-save-key-k2-0001"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sessionId\":\"{{otherSession}}\",\"inputRevision\":{{otherInput}},\"draftRevision\":{{otherDraft}},\"estimateDigest\":\"{{otherDigest}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 422\", () => pm.response.to.have.status(422));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"is the documented problem schedule-invalid\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  pm.expect(p.type).to.equal(\"urn:tripmind:problem:schedule-invalid\");",
+                  "  pm.expect(p.status).to.equal(422);",
+                  "});",
+                  "pm.test(\"lists the violation\", () => pm.expect(p.violations.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Starts the Session for Concurrent Saves",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"individual\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"individualBudgetVnd\":1000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const s = pm.response.json();",
+                  "pm.test(\"starts an open manual session\", () => { pm.expect(s.state).to.equal(\"open\"); pm.expect(s.mode).to.equal(\"manual\"); });",
+                  "pm.test(\"points Location at the session\", () => pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/planning-sessions/\" + s.sessionId));",
+                  "pm.collectionVariables.set(\"raceSession\", s.sessionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Adds a Stop to the Racing Draft",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{raceSession}}/draft",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"draftRevision\":1,\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"placeId\":\"p001\",\"startMinute\":540,\"endMinute\":600}]}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.collectionVariables.set(\"raceDraftRev\", String(s.draft.draftRevision));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Reviews the Racing Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{raceSession}}/evaluation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const e = pm.response.json();",
+                  "pm.test(\"the draft is saveable\", () => pm.expect(e.saveable).to.equal(true));",
+                  "pm.collectionVariables.set(\"raceInput\", String(e.inputRevision));",
+                  "pm.collectionVariables.set(\"raceDraft\", String(e.draftRevision));",
+                  "pm.collectionVariables.set(\"raceDigest\", e.estimateDigest);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Two Identical Saves at Once Create One Schedule",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules?limit=50"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Both Saves are sent from this script without waiting for each other.",
+                  "const submission = {",
+                  "  sessionId: pm.collectionVariables.get(\"raceSession\"),",
+                  "  inputRevision: Number(pm.collectionVariables.get(\"raceInput\")),",
+                  "  draftRevision: Number(pm.collectionVariables.get(\"raceDraft\")),",
+                  "  estimateDigest: pm.collectionVariables.get(\"raceDigest\"),",
+                  "};",
+                  "const send = () => new Promise((resolve, reject) => pm.sendRequest({",
+                  "  url: pm.variables.get(\"baseUrl\") + \"/schedules\",",
+                  "  method: \"POST\",",
+                  "  header: {",
+                  "    Authorization: \"Bearer \" + pm.collectionVariables.get(\"linhToken\"),",
+                  "    \"Content-Type\": \"application/json\",",
+                  "    \"Idempotency-Key\": \"linh-save-key-k3-0001\",",
+                  "  },",
+                  "  body: { mode: \"raw\", raw: JSON.stringify(submission) },",
+                  "}, (err, res) => (err ? reject(err) : resolve({ status: res.code, body: res.json() }))));",
+                  "const results = [send(), send()];",
+                  "Promise.all(results).then((saved) => {",
+                  "  pm.collectionVariables.set(\"raceResults\", JSON.stringify(saved));",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const saved = JSON.parse(pm.collectionVariables.get(\"raceResults\"));",
+                  "pm.test(\"one Save is answered 201 and the other 200\", () => pm.expect(saved.map((s) => s.status).sort()).to.eql([200, 201]));",
+                  "pm.test(\"both answer with the same schedule\", () => pm.expect(saved[0].body.scheduleId).to.equal(saved[1].body.scheduleId));",
+                  "const list = pm.response.json().items;",
+                  "const raceId = saved[0].body.scheduleId;",
+                  "pm.test(\"exactly one schedule exists for the racing session\", () => pm.expect(list.filter((s) => s.scheduleId === raceId)).to.have.length(1));",
+                  "pm.test(\"Linh has exactly the two individual schedules she saved\", () => pm.expect(list.filter((s) => s.scope === \"individual\").map((s) => s.scheduleId).sort()).to.eql([pm.collectionVariables.get(\"oneSchedule\"), raceId].sort()));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

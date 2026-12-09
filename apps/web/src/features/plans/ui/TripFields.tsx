@@ -167,22 +167,24 @@ export function TripFields({
                 )}
               </FormField>
             </div>
-            <label className="mt-2 inline-flex min-h-[44px] flex-wrap items-center gap-2">
-              <input
-                type="checkbox"
-                checked={row.nextDay}
-                onChange={(event) =>
-                  updateRow(index, { nextDay: event.target.checked })
-                }
-                className={checkboxClass}
-              />
-              {copy.nextDay}
-            </label>
-            {row.nextDay && (
-              <span className="ms-2 text-sm text-[var(--muted)]">
-                {copy.plusDay}
-              </span>
-            )}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <label className="inline-flex min-h-[44px] items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={row.nextDay}
+                  onChange={(event) =>
+                    updateRow(index, { nextDay: event.target.checked })
+                  }
+                  className={checkboxClass}
+                />
+                {copy.nextDay}
+              </label>
+              {row.nextDay && (
+                <span className="text-sm text-[var(--muted)]">
+                  {copy.plusDay}
+                </span>
+              )}
+            </div>
           </Fieldset>
         );
       })}

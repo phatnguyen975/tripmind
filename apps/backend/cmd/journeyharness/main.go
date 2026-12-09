@@ -145,6 +145,14 @@ func run(webOrigin, migrationsDir, logFile string) error {
 		return fmt.Errorf("seed hcm-r1: %w", err)
 	}
 
+	// The product's Open-Meteo client sets no transport, so it uses the process
+	// default. Standing in for it here lets journeys simulate a provider outage
+	// without a product change; every other host goes through unchanged.
+	realTransport := http.DefaultTransport
+	forecastGate := newOpenMeteoGate(realTransport, time.Now)
+	http.DefaultTransport = forecastGate
+	defer func() { http.DefaultTransport = realTransport }()
+
 	media := newMediaStub()
 	_, mediaURL, closeMedia, err := serveHTTP(media.Handler())
 	if err != nil {
@@ -217,6 +225,7 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	registerAccountControlRoutes(controlMux, pool, smtp, gStub, accounts.NewPasswords())
 	registerPlaceControlRoutes(controlMux, pool, dsn, media)
 	registerGroupControlRoutes(controlMux, pool)
+	registerPlanningControlRoutes(controlMux, pool, forecastGate)
 	_, controlURL, closeControl, err := serveHTTP(controlMux)
 	if err != nil {
 		return fmt.Errorf("start control server: %w", err)
