@@ -134,8 +134,11 @@ func TestWithdrawOfAMomentAnotherMemberWithdrewIsNotFound(t *testing.T) {
 	if !errors.Is(err, ErrPostNotFound) {
 		t.Fatalf("error = %v, want ErrPostNotFound", err)
 	}
-	if want := []string{postID + "/" + minh}; !reflect.DeepEqual(store.withdrawnCalls, want) {
-		t.Fatalf("withdrawn checks = %v, want one scoped to the requester: %v", store.withdrawnCalls, want)
+	// One check before the visibility read and one after it, which settles a
+	// withdrawal that committed in between. Both are scoped to the requester.
+	scoped := postID + "/" + minh
+	if want := []string{scoped, scoped}; !reflect.DeepEqual(store.withdrawnCalls, want) {
+		t.Fatalf("withdrawn checks = %v, want both scoped to the requester: %v", store.withdrawnCalls, want)
 	}
 	if len(store.writes) != 0 {
 		t.Fatal("a moment that is not visible reached the write")
@@ -205,6 +208,23 @@ func TestWithdrawThatLosesTheRaceIsAnsweredFromAFreshCheck(t *testing.T) {
 			t.Fatalf("error = %v, want errWithdrawNotApplied", err)
 		}
 	})
+}
+
+// The check reads the withdrawn state and the visible moment in two statements.
+// A concurrent withdrawal by the same author can commit between them: the first
+// read says not withdrawn, the second finds the moment gone. That is the
+// author's own replay, not a missing moment.
+func TestWithdrawCommittedBetweenTheCheckReadsIsTheAuthorsReplay(t *testing.T) {
+	store := &withdrawStoreStub{
+		withdrawn: []withdrawnResult{{withdrawn: false}, {withdrawn: true}},
+		reads:     []readResult{{found: false}},
+	}
+	if err := withdrawer(store).Withdraw(context.Background(), lanActor, postID); err != nil {
+		t.Fatalf("error = %v, want success: the moment vanished because the author's own request withdrew it", err)
+	}
+	if len(store.writes) != 0 {
+		t.Fatalf("writes = %d, want none: the moment is already withdrawn", len(store.writes))
+	}
 }
 
 func TestWithdrawPassesStoreFailuresThrough(t *testing.T) {
