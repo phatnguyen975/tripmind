@@ -397,19 +397,33 @@ func (c *accountControl) handleSeedManagedAccount(w http.ResponseWriter, r *http
 		}
 	}
 	if req.PersonalCapVnd != nil {
+		tx, err := c.pool.Begin(r.Context())
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		defer func() { _ = tx.Rollback(r.Context()) }()
+		if _, err := tx.Exec(r.Context(), `SET CONSTRAINTS ALL DEFERRED`); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 		var groupID string
-		if err := c.pool.QueryRow(r.Context(), `
-			INSERT INTO travel_groups (id, name, currency, owner_account_id)
-			VALUES (gen_random_uuid(), 'Journey Cap Group', 'VND', $1::uuid)
+		if err := tx.QueryRow(r.Context(), `
+			INSERT INTO travel_groups (id, name, organizer_account_id, created_at)
+			VALUES (gen_random_uuid(), 'Journey Cap Group', $1::uuid, now())
 			RETURNING id::text
 		`, accountID).Scan(&groupID); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		if _, err := c.pool.Exec(r.Context(), `
-			INSERT INTO group_memberships (group_id, account_id, role, personal_cap_vnd)
-			VALUES ($1::uuid, $2::uuid, 'owner', $3)
+		if _, err := tx.Exec(r.Context(), `
+			INSERT INTO group_memberships (group_id, account_id, personal_cap_vnd, joined_at)
+			VALUES ($1::uuid, $2::uuid, $3, now())
 		`, groupID, accountID, *req.PersonalCapVnd); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if err := tx.Commit(r.Context()); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
