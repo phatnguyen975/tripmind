@@ -1,0 +1,98 @@
+// Package publishingapi registers the Moments and Reactions HTTP routes and
+// maps requests to publishing operations. It owns the publishing wire types
+// and request validation but no business rules.
+package publishingapi
+
+import (
+	"context"
+
+	"github.com/gin-gonic/gin"
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/publishing"
+)
+
+const (
+	publishingActorKey = "publishingActor"
+	momentsPath        = "/moments"
+	postsPath          = "/posts"
+)
+
+// MomentPublisher publishes a moment for an active member.
+type MomentPublisher interface {
+	Publish(ctx context.Context, actor publishing.Actor, request publishing.PublishRequest) (publishing.PublishOutcome, error)
+}
+
+// MomentEditor adds a revision to the requester's moment.
+type MomentEditor interface {
+	Edit(ctx context.Context, actor publishing.Actor, request publishing.EditRequest) (publishing.Post, error)
+}
+
+// MomentWithdrawer withdraws the requester's moment.
+type MomentWithdrawer interface {
+	Withdraw(ctx context.Context, actor publishing.Actor, postID string) error
+}
+
+// PostReader reads one visible post. viewer is nil for a signed-out reader.
+type PostReader interface {
+	Read(ctx context.Context, postID string, viewer *publishing.Actor) (publishing.Post, error)
+}
+
+// FeedLister pages through the visible posts. viewer is nil for a signed-out
+// reader.
+type FeedLister interface {
+	List(ctx context.Context, viewer *publishing.Actor, query publishing.FeedQuery) (publishing.FeedPage, error)
+}
+
+// Services supplies the publishing operations exposed by this package. An
+// operation that is not supplied has no route.
+type Services struct {
+	Authorization accounts.Authorization
+	Publish       MomentPublisher
+	Edit          MomentEditor
+	Withdraw      MomentWithdrawer
+	Read          PostReader
+	Feed          FeedLister
+}
+
+// RegisterRoutes composes the publishing endpoints on the shared router.
+func RegisterRoutes(router *gin.Engine, services Services) {
+	if services.Publish != nil {
+		registerPublishMoment(router, services.Authorization, services.Publish)
+	}
+	if services.Edit != nil {
+		registerEditMoment(router, services.Authorization, services.Edit)
+	}
+	if services.Withdraw != nil {
+		registerWithdrawMoment(router, services.Authorization, services.Withdraw)
+	}
+	if services.Read != nil {
+		registerGetPost(router, services.Authorization, services.Read)
+	}
+	if services.Feed != nil {
+		registerListPosts(router, services.Authorization, services.Feed)
+	}
+}
+
+// requireActiveMember authenticates the request and admits only active member
+// accounts, before the body, the key or any moment is read. The signed-in actor
+// is kept for the handler; nothing in the request body can change it.
+func requireActiveMember(auth accounts.Authorization) gin.HandlerFunc {
+	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
+		actor := publishing.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}
+		if !publishing.Eligible(actor) {
+			return false
+		}
+		c.Set(publishingActorKey, actor)
+		return true
+	})
+}
+
+func actorFromContext(c *gin.Context) (publishing.Actor, bool) {
+	value, ok := c.Get(publishingActorKey)
+	if !ok {
+		return publishing.Actor{}, false
+	}
+	actor, ok := value.(publishing.Actor)
+	return actor, ok
+}

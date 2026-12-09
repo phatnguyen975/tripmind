@@ -1,0 +1,361 @@
+package postgres
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/publishingsql"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/publishing"
+)
+
+var (
+	_ publishing.MomentStore   = Publishing{}
+	_ publishing.PostStore     = Publishing{}
+	_ publishing.EditStore     = Publishing{}
+	_ publishing.WithdrawStore = Publishing{}
+)
+
+// maxPublishAttempts bounds how often a publish runs again after the moment it
+// lost to rolled back before the loser could read it. One retry is enough in
+// practice; the bound keeps a pathological sequence from looping.
+const maxPublishAttempts = 3
+
+// errKeyWinnerGone reports that the moment a conflicting insert lost to is not
+// readable: its transaction rolled back. The publish runs again.
+var errKeyWinnerGone = errors.New("the moment that held the key was rolled back")
+
+// Publishing persists moments and their revisions. Every query is scoped by the
+// account the caller passes; none takes an author from request input. It reads
+// accounts through scoped queries and never writes them.
+type Publishing struct {
+	Pool *pgxpool.Pool
+}
+
+// FindMomentByKey returns the moment the author's creation key is bound to,
+// with the moment as it is now, or without a post once it is not visible.
+func (p Publishing) FindMomentByKey(ctx context.Context, authorID, key string) (publishing.BoundMoment, bool, error) {
+	author, err := parseUUID(authorID)
+	if err != nil {
+		return publishing.BoundMoment{}, false, publishing.ErrAccessDenied
+	}
+	queries := publishingsql.New(p.Pool)
+	row, err := queries.FindMomentByCreateKey(ctx, publishingsql.FindMomentByCreateKeyParams{AuthorID: author, CreateKey: &key})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return publishing.BoundMoment{}, false, nil
+	}
+	if err != nil {
+		return publishing.BoundMoment{}, false, fmt.Errorf("find moment by creation key: %w", err)
+	}
+	bound, err := boundMoment(ctx, queries, author, row.ID, row.CreateDigest)
+	return bound, err == nil, err
+}
+
+// PublishMoment publishes a moment and its revision 1 in one transaction. It
+// takes the author's account row FOR SHARE and confirms the author is still an
+// active member, so a suspension cannot interleave with the write. The insert
+// binds the creation key and does nothing when the key is taken. In that case
+// a separate statement reads the moment that holds it, which sees a concurrent
+// request that committed first.
+func (p Publishing) PublishMoment(ctx context.Context, moment publishing.NewMoment) (publishing.BoundMoment, bool, error) {
+	author, err := parseUUID(moment.AuthorID)
+	if err != nil {
+		return publishing.BoundMoment{}, false, publishing.ErrAccessDenied
+	}
+	for attempt := 1; ; attempt++ {
+		bound, created, err := p.publishOnce(ctx, author, moment)
+		if errors.Is(err, errKeyWinnerGone) && attempt < maxPublishAttempts {
+			continue
+		}
+		if err != nil {
+			if errors.Is(err, publishing.ErrAccessDenied) {
+				return publishing.BoundMoment{}, false, err
+			}
+			return publishing.BoundMoment{}, false, fmt.Errorf("publish moment: %w", err)
+		}
+		return bound, created, nil
+	}
+}
+
+func (p Publishing) publishOnce(ctx context.Context, author pgtype.UUID, moment publishing.NewMoment) (publishing.BoundMoment, bool, error) {
+	var bound publishing.BoundMoment
+	var created bool
+	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockMemberAuthor(ctx, author); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		at := pgtype.Timestamptz{Time: moment.At, Valid: true}
+		id, err := queries.InsertMoment(ctx, publishingsql.InsertMomentParams{
+			AuthorID: author, At: at, CreateKey: &moment.CreateKey, CreateDigest: moment.Digest[:],
+		})
+		switch {
+		case err == nil:
+			if err := queries.InsertFirstRevision(ctx, publishingsql.InsertFirstRevisionParams{
+				PostID: id, Content: moment.Content, At: at,
+			}); err != nil {
+				return err
+			}
+			created = true
+			bound, err = boundMoment(ctx, queries, author, id, moment.Digest[:])
+			return err
+		case errors.Is(err, pgx.ErrNoRows):
+			// The key is taken. Read its moment in a separate statement.
+			existing, err := queries.FindMomentByCreateKey(ctx, publishingsql.FindMomentByCreateKeyParams{
+				AuthorID: author, CreateKey: &moment.CreateKey,
+			})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return errKeyWinnerGone
+			}
+			if err != nil {
+				return err
+			}
+			bound, err = boundMoment(ctx, queries, author, existing.ID, existing.CreateDigest)
+			return err
+		default:
+			return err
+		}
+	})
+	return bound, created, err
+}
+
+// boundMoment reads the moment as the author sees it now. A moment that is no
+// longer visible has no post.
+func boundMoment(ctx context.Context, queries *publishingsql.Queries, viewer, id pgtype.UUID, digest []byte) (publishing.BoundMoment, error) {
+	var bound publishing.BoundMoment
+	if len(digest) != sha256.Size {
+		return bound, fmt.Errorf("creation digest has %d bytes, want %d", len(digest), sha256.Size)
+	}
+	copy(bound.Digest[:], digest)
+	row, err := queries.GetVisiblePost(ctx, publishingsql.GetVisiblePostParams{PostID: id, ViewerID: viewer})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return bound, nil
+	}
+	if err != nil {
+		return bound, fmt.Errorf("read post: %w", err)
+	}
+	post := postFromRow(row, viewer)
+	bound.Post = &post
+	return bound, nil
+}
+
+// postFromRow maps a visible post to the module type. The viewer is the
+// session account; an author may edit and withdraw their own moment.
+func postFromRow(row publishingsql.GetVisiblePostRow, viewer pgtype.UUID) publishing.Post {
+	post := publishing.Post{
+		ID: row.ID.String(), Kind: row.Kind, Revision: row.Revision,
+		Author:       publishing.Author{DisplayName: row.AuthorDisplayName, AvatarURL: row.AuthorAvatarUrl},
+		Content:      row.Content,
+		PublishedAt:  row.PublishedAt.Time.UTC(),
+		LikeCount:    row.LikeCount,
+		CommentCount: row.CommentCount,
+	}
+	if row.Revision > 1 {
+		edited := row.RevisedAt.Time.UTC()
+		post.EditedAt = &edited
+	}
+	if viewer.Valid {
+		own := row.AuthorID == viewer && row.Kind == publishing.KindMoment
+		post.Viewer = &publishing.Viewer{LikedByMe: row.LikedByViewer, CanEdit: own, CanWithdraw: own}
+	}
+	return post
+}
+
+// FindVisiblePost returns the visible post with its counts and the viewer's
+// state, or found false when the post is unknown or hidden. The post, its
+// author and the counts come from one statement that joins the author's and
+// every writer's account status (data impact D-04), so a suspended author hides
+// the post and a suspended liker or commenter leaves the counts, with no write.
+func (p Publishing) FindVisiblePost(ctx context.Context, postID, viewerID string) (publishing.Post, bool, error) {
+	var id, viewer pgtype.UUID
+	if err := id.Scan(postID); err != nil {
+		// An identifier that is not a UUID cannot name a post.
+		return publishing.Post{}, false, nil
+	}
+	if viewerID != "" {
+		if err := viewer.Scan(viewerID); err != nil {
+			return publishing.Post{}, false, fmt.Errorf("find visible post: viewer: %w", err)
+		}
+	}
+	row, err := publishingsql.New(p.Pool).GetVisiblePost(ctx, publishingsql.GetVisiblePostParams{PostID: id, ViewerID: viewer})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return publishing.Post{}, false, nil
+	}
+	if err != nil {
+		return publishing.Post{}, false, fmt.Errorf("find visible post: %w", err)
+	}
+	return postFromRow(row, viewer), true, nil
+}
+
+var _ publishing.FeedStore = Publishing{}
+
+// ListVisiblePosts returns a page of the feed in one statement that joins the
+// author's and every writer's account status like FindVisiblePost, so a hidden
+// author's posts are skipped by position, leaving no gap or repeat. The first
+// page and a page after a position are separate statements: the second reads
+// the published-feed index from the position, so its cost does not grow with
+// the position's distance from the newest post.
+func (p Publishing) ListVisiblePosts(ctx context.Context, viewerID string, after *publishing.FeedPosition, limit int) ([]publishing.Post, error) {
+	var viewer pgtype.UUID
+	if viewerID != "" {
+		if err := viewer.Scan(viewerID); err != nil {
+			return nil, fmt.Errorf("list visible posts: viewer: %w", err)
+		}
+	}
+	queries := publishingsql.New(p.Pool)
+	var rows []publishingsql.ListVisiblePostsRow
+	if after == nil {
+		first, err := queries.ListVisiblePosts(ctx, publishingsql.ListVisiblePostsParams{ViewerID: viewer, PageSize: int32(limit)})
+		if err != nil {
+			return nil, fmt.Errorf("list visible posts: %w", err)
+		}
+		rows = first
+	} else {
+		params := publishingsql.ListVisiblePostsAfterParams{
+			ViewerID: viewer, AfterAt: pgtype.Timestamptz{Time: after.PublishedAt, Valid: true}, PageSize: int32(limit),
+		}
+		if err := params.AfterID.Scan(after.PostID); err != nil {
+			return nil, fmt.Errorf("list visible posts: position: %w", err)
+		}
+		next, err := queries.ListVisiblePostsAfter(ctx, params)
+		if err != nil {
+			return nil, fmt.Errorf("list visible posts: %w", err)
+		}
+		for _, row := range next {
+			// The row types have the same columns in the same order, so the
+			// conversion stops compiling if either query changes alone.
+			rows = append(rows, publishingsql.ListVisiblePostsRow(row))
+		}
+	}
+	posts := make([]publishing.Post, len(rows))
+	for i, row := range rows {
+		// The row types have the same columns in the same order, so the
+		// conversion stops compiling if either query changes alone.
+		posts[i] = postFromRow(publishingsql.GetVisiblePostRow(row), viewer)
+	}
+	return posts, nil
+}
+
+// EditMoment adds the next revision of the editor's visible moment in one
+// transaction. It takes the editor's account row FOR SHARE and confirms the
+// editor is still an active member, so a suspension cannot interleave with the
+// write. The update names the revision being replaced, so of two concurrent
+// edits naming one revision only the first to lock the row matches; the other
+// matches nothing once it sees the new revision and reports applied false.
+func (p Publishing) EditMoment(ctx context.Context, edit publishing.NewRevision) (publishing.Post, bool, error) {
+	editor, err := parseUUID(edit.EditorID)
+	if err != nil {
+		return publishing.Post{}, false, publishing.ErrAccessDenied
+	}
+	var id pgtype.UUID
+	if err := id.Scan(edit.PostID); err != nil {
+		// An identifier that is not a UUID cannot name a moment.
+		return publishing.Post{}, false, nil
+	}
+	var post publishing.Post
+	var applied bool
+	err = pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockMemberAuthor(ctx, editor); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		next, err := queries.AdvanceMomentRevision(ctx, publishingsql.AdvanceMomentRevisionParams{
+			PostID: id, EditorID: editor, Revision: edit.Revision,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := queries.InsertNextRevision(ctx, publishingsql.InsertNextRevisionParams{
+			PostID: id, RevisionNo: next, Content: edit.Content, At: pgtype.Timestamptz{Time: edit.At, Valid: true},
+		}); err != nil {
+			return err
+		}
+		row, err := queries.GetVisiblePost(ctx, publishingsql.GetVisiblePostParams{PostID: id, ViewerID: editor})
+		if err != nil {
+			return fmt.Errorf("read edited post: %w", err)
+		}
+		post, applied = postFromRow(row, editor), true
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, publishing.ErrAccessDenied) {
+			return publishing.Post{}, false, err
+		}
+		return publishing.Post{}, false, fmt.Errorf("edit moment: %w", err)
+	}
+	return post, applied, nil
+}
+
+// HasWithdrawnMoment reports whether the moment is one the member withdrew. The
+// read is scoped to the member, so another member's withdrawn moment is not
+// theirs and reports false.
+func (p Publishing) HasWithdrawnMoment(ctx context.Context, postID, memberID string) (bool, error) {
+	var id pgtype.UUID
+	if err := id.Scan(postID); err != nil {
+		// An identifier that is not a UUID cannot name a moment.
+		return false, nil
+	}
+	member, err := parseUUID(memberID)
+	if err != nil {
+		return false, publishing.ErrAccessDenied
+	}
+	withdrawn, err := publishingsql.New(p.Pool).MomentWithdrawnBy(ctx, publishingsql.MomentWithdrawnByParams{PostID: id, MemberID: member})
+	if err != nil {
+		return false, fmt.Errorf("check withdrawn moment: %w", err)
+	}
+	return withdrawn, nil
+}
+
+// WithdrawMoment withdraws the member's visible moment in one transaction. It
+// takes the member's account row FOR SHARE and confirms the member is still an
+// active member, so a suspension cannot interleave with the write. One update
+// sets the state and clears the visibility; revisions, likes and comments are
+// not touched. A moment that is not visible, is not the member's or was
+// withdrawn by a concurrent request matches no row and reports applied false.
+func (p Publishing) WithdrawMoment(ctx context.Context, postID, memberID string) (bool, error) {
+	member, err := parseUUID(memberID)
+	if err != nil {
+		return false, publishing.ErrAccessDenied
+	}
+	var id pgtype.UUID
+	if err := id.Scan(postID); err != nil {
+		// An identifier that is not a UUID cannot name a moment.
+		return false, nil
+	}
+	var applied bool
+	err = pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockMemberAuthor(ctx, member); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		_, err := queries.SetMomentWithdrawn(ctx, publishingsql.SetMomentWithdrawnParams{PostID: id, AuthorID: member})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		applied = true
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, publishing.ErrAccessDenied) {
+			return false, err
+		}
+		return false, fmt.Errorf("withdraw moment: %w", err)
+	}
+	return applied, nil
+}
