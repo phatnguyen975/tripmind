@@ -159,7 +159,11 @@ export function PlannerPage(props: PlannerPageProps) {
 
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
-      <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="text-3xl font-bold break-words"
+      >
         {copy.plannerTitle}
       </h1>
       <PlanAccessGate
