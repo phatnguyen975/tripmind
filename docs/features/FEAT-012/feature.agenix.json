@@ -57,5 +57,60 @@
       "target": "docs/features/FEAT-012/ui-prototype/README.md",
       "revision": "d13515d4c4bf7e67b32a10c05fb9c9b9513b10f3"
     }
+  ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver the Go backend and React web application as independently verifiable tracks coordinated by the pinned FEAT-012 Publishing OpenAPI contract (ten /posts and /moments operations and the supported Tiptap rich-text document schema). One maintainer owns both tracks, so they may run in sequence or interleave without blocking each other before integration. The backend track owns the new publishing capability: the single additive Goose migration creating posts, post_revisions, post_likes and post_comments with the D-01 creation keys and digests, D-02 moment-state check, D-03 comment tombstone, the deferred revision foreign key and the published-feed and comment-list keyset indexes; sqlc bindings; server-side rich-text schema validation; and the publish, edit (revision-checked), withdraw, feed, single post, like/unlike, comment add/list/delete operations and HTTP endpoints, with public reads carrying viewer state only for active sessions, suspended-writer content hidden and counts computed on read (D-04), Idempotency-Key replay and no-store cache headers. It reads account role, status and display fields only through narrow Accounts and Access operations. It is verified with Go unit tests, in-process HTTP contract tests for documented successes and RFC 9457 problems, and disposable PostgreSQL 18 persistence, concurrency and retention integration tests, including TS-14 suspension and reactivation driven through the merged FEAT-010 account administration operations. The web track owns the public feed and single post views, the lazily loaded Tiptap StarterKit editor restricted to the supported schema for publishing and editing (with stale-revision recovery), withdrawal, the like control, plain-text comments with deletion, sign-in prompts for signed-out travelers, Vietnamese and English localization with Ho Chi Minh City time, both themes and accessibility, following the approved UI prototype; it is verified with Vitest and React Testing Library component tests and MSW using contract-aligned responses, including inert rendering of hostile content. A final integration ticket proves the joined boundary through Chromium, the running Go API, isolated PostgreSQL 18 and real FEAT-001 sessions with synthetic accounts: the four NFR-004 journey steps, with author suspension and reactivation driven through the merged FEAT-010 admin HTTP operations rather than the unfinished FEAT-010 detail UI; direct 401/403/404/409/422 API denials, cache headers and live OpenAPI conformance with Postman CLI (TS-15); and TS-08 WCAG 2.2 AA, responsive and theme checks. Promotion display through the shared feed is verified by FEAT-016, not here.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-012/spec.md#nfr-004-real-boundary-acceptance-before-exposure",
+        "revision": "c5a2bf4b754cfd9009fd748be306b06770879b2a"
+      }
+    ],
+    "exposure-boundary": "Confine unfinished moment publishing behavior—including the feed and post routes, the moments navigation entry, the moment editor and all ten Publishing API operations under /posts and /moments—to isolated development, CI or authorized release verification environments. Before public exposure, demonstrate on the release candidate through the browser, Go API, PostgreSQL and real FEAT-001 sessions in an authorized isolated environment that a member publishes, edits and withdraws a moment; another member and a business account like and comment and the commenter deletes a comment; a signed-out traveler reads the feed and is offered sign-in on like; and an author's content and counts disappear on suspension and return on reactivation through FEAT-010. Confirm protected and public publishing responses are excluded from shared caches, hostile rich-text and comment payloads are rejected or rendered inert, moment and comment content is never supplied to Itinerary Planning inputs, and logs and traces contain no personal fields, then obtain separate release authorization."
+  },
+  "tickets": [
+    {
+      "id": "FEAT-012-T01",
+      "native-ref": {
+        "number": 466,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/466"
+      }
+    },
+    {
+      "id": "FEAT-012-T02",
+      "native-ref": {
+        "number": 467,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/467"
+      }
+    },
+    {
+      "id": "FEAT-012-T03",
+      "native-ref": {
+        "number": 468,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/468"
+      }
+    },
+    {
+      "id": "FEAT-012-T04",
+      "native-ref": {
+        "number": 469,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/469"
+      }
+    },
+    {
+      "id": "FEAT-012-T05",
+      "native-ref": {
+        "number": 470,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/470"
+      }
+    },
+    {
+      "id": "FEAT-012-T06",
+      "native-ref": {
+        "number": 471,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/471"
+      }
+    }
   ]
 }
