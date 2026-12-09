@@ -61,6 +61,7 @@ const copy = {
 export interface MomentEditorProps {
   locale: SupportedLocale;
   initialContent?: RichTextDocument;
+  readOnly?: boolean;
   error?: "required" | "tooLong" | "invalid";
   onChange: (content: RichTextDocument) => void;
 }
@@ -68,6 +69,7 @@ export interface MomentEditorProps {
 export default function MomentEditor({
   locale,
   initialContent,
+  readOnly = false,
   error,
   onChange,
 }: MomentEditorProps) {
@@ -91,6 +93,11 @@ export default function MomentEditor({
       selector: ({ editor }) =>
         editor ? momentTextLength(editor.getJSON()) : 0,
     }) ?? 0;
+  useEffect(() => {
+    if (editor && editor.isEditable === readOnly) {
+      editor.setEditable(!readOnly, false);
+    }
+  }, [editor, readOnly]);
   const issue = error ?? (count > limit ? "tooLong" : undefined);
   useLayoutEffect(() => {
     if (!editor) return;
@@ -105,12 +112,13 @@ export default function MomentEditor({
           "aria-labelledby": `${id}-label`,
           "aria-describedby": issue ? `${id}-count ${id}-error` : `${id}-count`,
           "aria-invalid": String(Boolean(issue)),
+          "aria-readonly": String(readOnly),
           class:
             "min-h-28 break-words rounded-b-md p-3 outline-offset-[-2px] focus-visible:outline-2 [&_ol]:list-decimal [&_ul]:list-disc [&_li]:ms-5 [&_a]:underline [&_blockquote]:border-s-2 [&_blockquote]:ps-3 [&_h2]:text-xl [&_h3]:text-lg",
         },
       },
     });
-  }, [editor, id, issue]);
+  }, [editor, id, issue, readOnly]);
   if (!editor) return null;
   const commands = [
     () => editor.chain().focus().setParagraph().run(),
@@ -178,6 +186,7 @@ export default function MomentEditor({
             />
             <button
               type="button"
+              disabled={readOnly}
               onClick={() => {
                 const href = link.trim();
                 if (href && !isSafeHref(href)) {

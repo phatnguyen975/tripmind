@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { ApiError } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel, Spinner } from "@/shared/ui";
 import { publishMoment, publishingQueryKeys } from "../api/publishingApi";
 import type { PostPage, RichTextDocument } from "../api/publishingSchemas";
 import { momentTextLength, MOMENT_TEXT_LIMIT } from "../model/momentTextLength";
 import type { PostActions } from "../model/postActions";
+import { describePublishingProblem } from "../model/publishingProblem";
 
 const MomentEditor = lazy(() => import("../editor/MomentEditor"));
 const empty: RichTextDocument = {
@@ -20,6 +22,9 @@ const messages = {
     pending: "Publishing…",
     published: "Moment published.",
     failed: "That did not work. Your text is kept.",
+    retry: "Try again",
+    uncertain:
+      "Connection lost. Try again; the moment will not be published twice.",
     loading: "Loading…",
   },
   vi: {
@@ -29,6 +34,9 @@ const messages = {
     pending: "Đang đăng…",
     published: "Đã đăng khoảnh khắc.",
     failed: "Đã có lỗi. Nội dung bạn đang viết vẫn được giữ.",
+    retry: "Thử lại",
+    uncertain:
+      "Mất kết nối. Hãy thử lại, khoảnh khắc sẽ không bị đăng hai lần.",
     loading: "Đang tải…",
   },
 };
@@ -39,13 +47,22 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
   const client = useQueryClient();
   const trigger = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
+  const attempt = useRef<{ content: RichTextDocument; key: string } | null>(
+    null,
+  );
+  const retryButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(empty);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"required" | "tooLong" | "failed">();
+  const [error, setError] = useState<
+    "required" | "tooLong" | "invalid" | "failed" | "uncertain"
+  >();
 
   useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (error === "uncertain") retryButton.current?.focus();
+  }, [error]);
   useEffect(() => {
     if (!open && restoreFocus.current) {
       restoreFocus.current = false;
@@ -80,6 +97,11 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
       return;
     }
     const controller = new AbortController();
+    const key =
+      attempt.current?.content === draft
+        ? attempt.current.key
+        : crypto.randomUUID();
+    attempt.current = { content: draft, key };
     request.current = controller;
     setError(undefined);
     setPending(true);
@@ -87,7 +109,7 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
       const post = await publishMoment(
         actions.client,
         draft,
-        crypto.randomUUID(),
+        key,
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -101,13 +123,19 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
             pages: [{ items: [post], nextCursor: null }],
             pageParams: [null],
           };
+        const alreadyShown = feed.pages.some(({ items }) =>
+          items.some((item) => item.postId === post.postId),
+        );
         return {
           ...feed,
           pages: feed.pages.map((page, index) => {
-            const items = page.items.filter(
-              (item) => item.postId !== post.postId,
+            const items = page.items.map((item) =>
+              item.postId === post.postId ? post : item,
             );
-            return { ...page, items: index === 0 ? [post, ...items] : items };
+            return {
+              ...page,
+              items: index === 0 && !alreadyShown ? [post, ...items] : items,
+            };
           }),
         };
       });
@@ -117,11 +145,21 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
         refetchType: hadFeed ? "none" : "active",
       });
       setDraft(empty);
+      attempt.current = null;
       restoreFocus.current = true;
       setOpen(false);
       actions.announce(copy.published);
-    } catch {
-      if (!controller.signal.aborted) setError("failed");
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (!(error instanceof ApiError) || error.status >= 500) {
+        setError("uncertain");
+        return;
+      }
+      attempt.current = null;
+      const problem = describePublishingProblem(error);
+      if (problem.kind === "unauthenticated") actions.signInAgain();
+      else
+        setError(problem.kind === "invalidContent" ? problem.code : "failed");
     } finally {
       if (!controller.signal.aborted) {
         request.current = null;
@@ -136,9 +174,13 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
         <MomentEditor
           locale={locale}
           initialContent={empty}
-          error={error === "failed" ? undefined : error}
+          error={
+            error === "failed" || error === "uncertain" ? undefined : error
+          }
+          readOnly={pending}
           onChange={(content) => {
             setDraft(content);
+            attempt.current = null;
             setError(undefined);
           }}
         />
@@ -146,6 +188,18 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
           <p role="alert" className="text-[var(--error)]">
             {copy.failed}
           </p>
+        )}
+        {error === "uncertain" && (
+          <div role="alert" className="space-y-2 text-[var(--error)]">
+            <p>{copy.uncertain}</p>
+            <Button
+              ref={retryButton}
+              type="button"
+              onClick={() => void submit()}
+            >
+              {copy.retry}
+            </Button>
+          </div>
         )}
         <Button
           type="button"
