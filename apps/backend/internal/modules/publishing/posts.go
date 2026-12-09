@@ -54,6 +54,12 @@ func Eligible(actor Actor) bool {
 	return actor.AccountID != "" && actor.Role == roleMember && actor.Status == statusActive
 }
 
+// Active reports whether the actor is an active account of any role, which is
+// eligible to like and comment on visible posts.
+func Active(actor Actor) bool {
+	return actor.AccountID != "" && actor.Status == statusActive
+}
+
 // idempotencyKeyShape is the contract's Idempotency-Key: 16 to 128 letters,
 // digits, hyphens or underscores.
 var idempotencyKeyShape = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)

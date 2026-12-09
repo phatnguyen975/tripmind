@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -358,4 +359,335 @@ func (p Publishing) WithdrawMoment(ctx context.Context, postID, memberID string)
 		return false, fmt.Errorf("withdraw moment: %w", err)
 	}
 	return applied, nil
+}
+
+// LikePost records the active account's like on a visible post and returns the
+// updated active like count.
+func (p Publishing) LikePost(ctx context.Context, accountID, postID string) (publishing.LikeState, error) {
+	return p.setPostLike(ctx, accountID, postID, true)
+}
+
+// UnlikePost removes the active account's like from a visible post and returns
+// the updated active like count.
+func (p Publishing) UnlikePost(ctx context.Context, accountID, postID string) (publishing.LikeState, error) {
+	return p.setPostLike(ctx, accountID, postID, false)
+}
+
+func (p Publishing) setPostLike(ctx context.Context, accountID, postID string, liked bool) (publishing.LikeState, error) {
+	var account, post pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return publishing.LikeState{}, fmt.Errorf("post like account id: %w", err)
+	}
+	if err := post.Scan(postID); err != nil {
+		return publishing.LikeState{}, publishing.ErrPostNotFound
+	}
+	var count int64
+	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockActiveAccount(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		if _, err := queries.LockVisiblePost(ctx, post); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrPostNotFound
+		} else if err != nil {
+			return err
+		}
+		if liked {
+			if err := queries.InsertPostLike(ctx, publishingsql.InsertPostLikeParams{PostID: post, AccountID: account}); err != nil {
+				return err
+			}
+		} else {
+			if err := queries.DeletePostLike(ctx, publishingsql.DeletePostLikeParams{PostID: post, AccountID: account}); err != nil {
+				return err
+			}
+		}
+		var err error
+		count, err = queries.CountActivePostLikes(ctx, post)
+		return err
+	})
+	if err != nil {
+		if errors.Is(err, publishing.ErrAccessDenied) || errors.Is(err, publishing.ErrPostNotFound) {
+			return publishing.LikeState{}, err
+		}
+		return publishing.LikeState{}, fmt.Errorf("set post like: %w", err)
+	}
+	return publishing.LikeState{
+		PostID:    postID,
+		LikeCount: count,
+		LikedByMe: liked,
+	}, nil
+}
+
+// FindCommentByKey returns the comment the author's creation key is bound to.
+func (p Publishing) FindCommentByKey(ctx context.Context, authorID, key string) (publishing.BoundComment, bool, error) {
+	var author pgtype.UUID
+	if err := author.Scan(authorID); err != nil {
+		return publishing.BoundComment{}, false, fmt.Errorf("find comment by key author id: %w", err)
+	}
+	row, err := publishingsql.New(p.Pool).FindCommentByCreateKey(ctx, publishingsql.FindCommentByCreateKeyParams{
+		AuthorID:  author,
+		CreateKey: key,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return publishing.BoundComment{}, false, nil
+	}
+	if err != nil {
+		return publishing.BoundComment{}, false, fmt.Errorf("find comment by key: %w", err)
+	}
+	var digest [32]byte
+	copy(digest[:], row.CreateDigest)
+	comment, err := p.visibleCommentByID(ctx, p.Pool, row.ID, authorID)
+	if err != nil {
+		return publishing.BoundComment{}, false, err
+	}
+	return publishing.BoundComment{Digest: digest, Comment: comment}, true, nil
+}
+
+// AddComment stores a plain-text comment on a visible post in one transaction
+// after taking a shared lock on the visible post.
+func (p Publishing) AddComment(ctx context.Context, comment publishing.NewComment) (publishing.BoundComment, bool, error) {
+	var account, post pgtype.UUID
+	if err := account.Scan(comment.AuthorID); err != nil {
+		return publishing.BoundComment{}, false, fmt.Errorf("add comment author id: %w", err)
+	}
+	if err := post.Scan(comment.PostID); err != nil {
+		return publishing.BoundComment{}, false, publishing.ErrPostNotFound
+	}
+	var commentID pgtype.UUID
+	var created bool
+	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockActiveAccount(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		if _, err := queries.LockVisiblePost(ctx, post); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrPostNotFound
+		} else if err != nil {
+			return err
+		}
+		inserted, err := queries.InsertPostComment(ctx, publishingsql.InsertPostCommentParams{
+			PostID:       post,
+			AuthorID:     account,
+			Body:         &comment.Text,
+			CreatedAt:    pgtype.Timestamptz{Time: comment.At, Valid: true},
+			CreateKey:    comment.CreateKey,
+			CreateDigest: comment.Digest[:],
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		commentID = inserted.ID
+		created = true
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, publishing.ErrAccessDenied) || errors.Is(err, publishing.ErrPostNotFound) {
+			return publishing.BoundComment{}, false, err
+		}
+		return publishing.BoundComment{}, false, fmt.Errorf("add comment: %w", err)
+	}
+	if !created {
+		bound, found, err := p.FindCommentByKey(ctx, comment.AuthorID, comment.CreateKey)
+		if err != nil {
+			return publishing.BoundComment{}, false, err
+		}
+		if !found {
+			return publishing.BoundComment{}, false, publishing.ErrPostNotFound
+		}
+		return bound, false, nil
+	}
+	visible, err := p.visibleCommentByID(ctx, p.Pool, commentID, comment.AuthorID)
+	if err != nil {
+		return publishing.BoundComment{}, false, err
+	}
+	return publishing.BoundComment{Digest: comment.Digest, Comment: visible}, true, nil
+}
+
+func (p Publishing) visibleCommentByID(ctx context.Context, db publishingsql.DBTX, commentID pgtype.UUID, viewerID string) (*publishing.Comment, error) {
+	row, err := publishingsql.New(db).GetVisibleCommentByID(ctx, commentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get visible comment: %w", err)
+	}
+	var body string
+	if row.Body != nil {
+		body = *row.Body
+	}
+	var viewer *publishing.CommentViewer
+	if viewerID != "" {
+		viewer = &publishing.CommentViewer{CanDelete: row.AuthorID.String() == viewerID}
+	}
+	return &publishing.Comment{
+		ID:   row.ID.String(),
+		Text: body,
+		Author: publishing.Author{
+			DisplayName: row.AuthorDisplayName,
+			AvatarURL:   row.AuthorAvatarUrl,
+		},
+		CreatedAt: row.CreatedAt.Time.UTC(),
+		Viewer:    viewer,
+	}, nil
+}
+
+// IsPostVisible reports whether postID is currently published with an active author.
+func (p Publishing) IsPostVisible(ctx context.Context, postID string) (bool, error) {
+	var post pgtype.UUID
+	if err := post.Scan(postID); err != nil {
+		return false, nil
+	}
+	var visible bool
+	err := p.Pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM posts p
+		JOIN accounts a ON a.id = p.author_id AND a.status = 'active'
+		WHERE p.id = $1 AND p.state = 'published'
+	)`, post).Scan(&visible)
+	if err != nil {
+		return false, fmt.Errorf("is post visible: %w", err)
+	}
+	return visible, nil
+}
+
+// ListVisibleComments returns one keyset page of visible comments on a visible post.
+func (p Publishing) ListVisibleComments(ctx context.Context, postID, viewerID string, afterAt *time.Time, afterID string, limit int) ([]publishing.Comment, error) {
+	visible, err := p.IsPostVisible(ctx, postID)
+	if err != nil {
+		return nil, err
+	}
+	if !visible {
+		return nil, publishing.ErrPostNotFound
+	}
+	var post pgtype.UUID
+	if err := post.Scan(postID); err != nil {
+		return nil, publishing.ErrPostNotFound
+	}
+
+	queries := publishingsql.New(p.Pool)
+	var out []publishing.Comment
+	if afterAt == nil {
+		rows, err := queries.ListVisibleComments(ctx, publishingsql.ListVisibleCommentsParams{
+			PostID:   post,
+			PageSize: int32(limit),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list visible comments: %w", err)
+		}
+		out = make([]publishing.Comment, 0, len(rows))
+		for _, r := range rows {
+			out = append(out, mapListedComment(r.ID, r.AuthorID, r.Body, r.CreatedAt, r.AuthorDisplayName, r.AuthorAvatarUrl, viewerID))
+		}
+		return out, nil
+	}
+
+	var cursorID pgtype.UUID
+	if err := cursorID.Scan(afterID); err != nil {
+		return nil, publishing.ErrInvalidFeedQuery
+	}
+	rows, err := queries.ListVisibleCommentsAfter(ctx, publishingsql.ListVisibleCommentsAfterParams{
+		PostID:   post,
+		AfterAt:  pgtype.Timestamptz{Time: *afterAt, Valid: true},
+		AfterID:  cursorID,
+		PageSize: int32(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list visible comments after: %w", err)
+	}
+	out = make([]publishing.Comment, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, mapListedComment(r.ID, r.AuthorID, r.Body, r.CreatedAt, r.AuthorDisplayName, r.AuthorAvatarUrl, viewerID))
+	}
+	return out, nil
+}
+
+func mapListedComment(id, authorID pgtype.UUID, body *string, createdAt pgtype.Timestamptz, displayName string, avatarURL *string, viewerID string) publishing.Comment {
+	var text string
+	if body != nil {
+		text = *body
+	}
+	var viewer *publishing.CommentViewer
+	if viewerID != "" {
+		viewer = &publishing.CommentViewer{CanDelete: authorID.String() == viewerID}
+	}
+	return publishing.Comment{
+		ID:   id.String(),
+		Text: text,
+		Author: publishing.Author{
+			DisplayName: displayName,
+			AvatarURL:   avatarURL,
+		},
+		CreatedAt: createdAt.Time.UTC(),
+		Viewer:    viewer,
+	}
+}
+
+// DeleteComment tombstones the requester's own comment on a visible post.
+func (p Publishing) DeleteComment(ctx context.Context, accountID, postID, commentID string, at time.Time) error {
+	var account, post, comment pgtype.UUID
+	if err := account.Scan(accountID); err != nil {
+		return fmt.Errorf("delete comment account id: %w", err)
+	}
+	if err := post.Scan(postID); err != nil {
+		return publishing.ErrPostNotFound
+	}
+	if err := comment.Scan(commentID); err != nil {
+		return publishing.ErrCommentNotFound
+	}
+	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
+		queries := publishingsql.New(tx)
+		if _, err := queries.LockActiveAccount(ctx, account); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrAccessDenied
+		} else if err != nil {
+			return err
+		}
+		if _, err := queries.LockVisiblePost(ctx, post); errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrPostNotFound
+		} else if err != nil {
+			return err
+		}
+		row, err := queries.GetCommentForDelete(ctx, publishingsql.GetCommentForDeleteParams{
+			CommentID: comment,
+			PostID:    post,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return publishing.ErrCommentNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if row.AuthorID != account {
+			if row.DeletedAt.Valid || row.AuthorStatus != "active" {
+				return publishing.ErrCommentNotFound
+			}
+			return publishing.ErrNotAuthor
+		}
+		if row.DeletedAt.Valid {
+			return nil
+		}
+		_, err = queries.TombstoneComment(ctx, publishingsql.TombstoneCommentParams{
+			DeletedAt: pgtype.Timestamptz{Time: at, Valid: true},
+			CommentID: comment,
+			PostID:    post,
+			AuthorID:  account,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	})
+	if err != nil {
+		if errors.Is(err, publishing.ErrAccessDenied) || errors.Is(err, publishing.ErrPostNotFound) ||
+			errors.Is(err, publishing.ErrCommentNotFound) || errors.Is(err, publishing.ErrNotAuthor) {
+			return err
+		}
+		return fmt.Errorf("delete comment: %w", err)
+	}
+	return nil
 }

@@ -44,6 +44,27 @@ type FeedLister interface {
 	List(ctx context.Context, viewer *publishing.Actor, query publishing.FeedQuery) (publishing.FeedPage, error)
 }
 
+// PostLiker adds or removes the requester's like on a visible post.
+type PostLiker interface {
+	Like(ctx context.Context, actor publishing.Actor, postID string) (publishing.LikeState, error)
+	Unlike(ctx context.Context, actor publishing.Actor, postID string) (publishing.LikeState, error)
+}
+
+// CommentAdder adds a plain-text comment to a visible post.
+type CommentAdder interface {
+	Add(ctx context.Context, actor publishing.Actor, req publishing.AddCommentRequest) (publishing.AddCommentOutcome, error)
+}
+
+// CommentLister pages through the visible comments of a visible post.
+type CommentLister interface {
+	List(ctx context.Context, viewer *publishing.Actor, query publishing.CommentListQuery) (publishing.CommentPage, error)
+}
+
+// CommentDeleter deletes the requester's own comment.
+type CommentDeleter interface {
+	Delete(ctx context.Context, actor publishing.Actor, postID, commentID string) error
+}
+
 // Services supplies the publishing operations exposed by this package. An
 // operation that is not supplied has no route.
 type Services struct {
@@ -53,6 +74,10 @@ type Services struct {
 	Withdraw      MomentWithdrawer
 	Read          PostReader
 	Feed          FeedLister
+	Like          PostLiker
+	AddComment    CommentAdder
+	ListComments  CommentLister
+	DeleteComment CommentDeleter
 }
 
 // RegisterRoutes composes the publishing endpoints on the shared router.
@@ -72,6 +97,18 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	if services.Feed != nil {
 		registerListPosts(router, services.Authorization, services.Feed)
 	}
+	if services.Like != nil {
+		registerLikePost(router, services.Authorization, services.Like)
+	}
+	if services.AddComment != nil {
+		registerAddComment(router, services.Authorization, services.AddComment)
+	}
+	if services.ListComments != nil {
+		registerListComments(router, services.Authorization, services.ListComments)
+	}
+	if services.DeleteComment != nil {
+		registerDeleteComment(router, services.Authorization, services.DeleteComment)
+	}
 }
 
 // requireActiveMember authenticates the request and admits only active member
@@ -81,6 +118,19 @@ func requireActiveMember(auth accounts.Authorization) gin.HandlerFunc {
 	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
 		actor := publishing.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}
 		if !publishing.Eligible(actor) {
+			return false
+		}
+		c.Set(publishingActorKey, actor)
+		return true
+	})
+}
+
+// requireActiveAccount authenticates the request and admits any active account
+// regardless of role (member, business or admin).
+func requireActiveAccount(auth accounts.Authorization) gin.HandlerFunc {
+	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
+		actor := publishing.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}
+		if !publishing.Active(actor) {
 			return false
 		}
 		c.Set(publishingActorKey, actor)

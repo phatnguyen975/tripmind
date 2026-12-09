@@ -36,6 +36,60 @@ func (q *Queries) AdvanceMomentRevision(ctx context.Context, arg AdvanceMomentRe
 	return current_revision_no, err
 }
 
+const countActivePostLikes = `-- name: CountActivePostLikes :one
+SELECT count(*)::bigint
+FROM post_likes l
+JOIN accounts la ON la.id = l.account_id
+WHERE l.post_id = $1 AND la.status = 'active'
+`
+
+// Counts likes of active accounts on the post (data impact D-04).
+func (q *Queries) CountActivePostLikes(ctx context.Context, postID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActivePostLikes, postID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const deletePostLike = `-- name: DeletePostLike :exec
+DELETE FROM post_likes
+WHERE post_id = $1 AND account_id = $2
+`
+
+type DeletePostLikeParams struct {
+	PostID    pgtype.UUID
+	AccountID pgtype.UUID
+}
+
+// Removes only the requester's like from the post.
+func (q *Queries) DeletePostLike(ctx context.Context, arg DeletePostLikeParams) error {
+	_, err := q.db.Exec(ctx, deletePostLike, arg.PostID, arg.AccountID)
+	return err
+}
+
+const findCommentByCreateKey = `-- name: FindCommentByCreateKey :one
+SELECT id, create_digest FROM post_comments
+WHERE author_id = $1 AND create_key = $2
+`
+
+type FindCommentByCreateKeyParams struct {
+	AuthorID  pgtype.UUID
+	CreateKey string
+}
+
+type FindCommentByCreateKeyRow struct {
+	ID           pgtype.UUID
+	CreateDigest []byte
+}
+
+// The comment an author's creation key is bound to, whatever its visibility.
+func (q *Queries) FindCommentByCreateKey(ctx context.Context, arg FindCommentByCreateKeyParams) (FindCommentByCreateKeyRow, error) {
+	row := q.db.QueryRow(ctx, findCommentByCreateKey, arg.AuthorID, arg.CreateKey)
+	var i FindCommentByCreateKeyRow
+	err := row.Scan(&i.ID, &i.CreateDigest)
+	return i, err
+}
+
 const findMomentByCreateKey = `-- name: FindMomentByCreateKey :one
 SELECT id, create_digest FROM posts
 WHERE author_id = $1 AND kind = 'moment' AND create_key = $2
@@ -56,6 +110,70 @@ func (q *Queries) FindMomentByCreateKey(ctx context.Context, arg FindMomentByCre
 	row := q.db.QueryRow(ctx, findMomentByCreateKey, arg.AuthorID, arg.CreateKey)
 	var i FindMomentByCreateKeyRow
 	err := row.Scan(&i.ID, &i.CreateDigest)
+	return i, err
+}
+
+const getCommentForDelete = `-- name: GetCommentForDelete :one
+SELECT c.author_id, c.deleted_at, a.status AS author_status
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id
+WHERE c.id = $1 AND c.post_id = $2
+`
+
+type GetCommentForDeleteParams struct {
+	CommentID pgtype.UUID
+	PostID    pgtype.UUID
+}
+
+type GetCommentForDeleteRow struct {
+	AuthorID     pgtype.UUID
+	DeletedAt    pgtype.Timestamptz
+	AuthorStatus string
+}
+
+// Reads a comment's author, deletion state, and writer status for deletion
+// checks on a visible post.
+func (q *Queries) GetCommentForDelete(ctx context.Context, arg GetCommentForDeleteParams) (GetCommentForDeleteRow, error) {
+	row := q.db.QueryRow(ctx, getCommentForDelete, arg.CommentID, arg.PostID)
+	var i GetCommentForDeleteRow
+	err := row.Scan(&i.AuthorID, &i.DeletedAt, &i.AuthorStatus)
+	return i, err
+}
+
+const getVisibleCommentByID = `-- name: GetVisibleCommentByID :one
+SELECT c.id, c.post_id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+JOIN posts p ON p.id = c.post_id AND p.state = 'published'
+JOIN accounts pa ON pa.id = p.author_id AND pa.status = 'active'
+WHERE c.id = $1 AND c.deleted_at IS NULL
+`
+
+type GetVisibleCommentByIDRow struct {
+	ID                pgtype.UUID
+	PostID            pgtype.UUID
+	AuthorID          pgtype.UUID
+	Body              *string
+	CreatedAt         pgtype.Timestamptz
+	AuthorDisplayName string
+	AuthorAvatarUrl   *string
+}
+
+// One visible comment: not deleted, active author, on a published post with an
+// active author.
+func (q *Queries) GetVisibleCommentByID(ctx context.Context, commentID pgtype.UUID) (GetVisibleCommentByIDRow, error) {
+	row := q.db.QueryRow(ctx, getVisibleCommentByID, commentID)
+	var i GetVisibleCommentByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.PostID,
+		&i.AuthorID,
+		&i.Body,
+		&i.CreatedAt,
+		&i.AuthorDisplayName,
+		&i.AuthorAvatarUrl,
+	)
 	return i, err
 }
 
@@ -184,6 +302,189 @@ func (q *Queries) InsertNextRevision(ctx context.Context, arg InsertNextRevision
 		arg.At,
 	)
 	return err
+}
+
+const insertPostComment = `-- name: InsertPostComment :one
+INSERT INTO post_comments (id, post_id, author_id, body, created_at, create_key, create_digest)
+VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)
+ON CONFLICT (author_id, create_key) DO NOTHING
+RETURNING id, created_at
+`
+
+type InsertPostCommentParams struct {
+	PostID       pgtype.UUID
+	AuthorID     pgtype.UUID
+	Body         *string
+	CreatedAt    pgtype.Timestamptz
+	CreateKey    string
+	CreateDigest []byte
+}
+
+type InsertPostCommentRow struct {
+	ID        pgtype.UUID
+	CreatedAt pgtype.Timestamptz
+}
+
+// Stores a plain-text comment on a visible post. A conflicting creation key
+// inserts nothing and returns no row; the caller then reads the winner in a
+// separate statement.
+func (q *Queries) InsertPostComment(ctx context.Context, arg InsertPostCommentParams) (InsertPostCommentRow, error) {
+	row := q.db.QueryRow(ctx, insertPostComment,
+		arg.PostID,
+		arg.AuthorID,
+		arg.Body,
+		arg.CreatedAt,
+		arg.CreateKey,
+		arg.CreateDigest,
+	)
+	var i InsertPostCommentRow
+	err := row.Scan(&i.ID, &i.CreatedAt)
+	return i, err
+}
+
+const insertPostLike = `-- name: InsertPostLike :exec
+INSERT INTO post_likes (post_id, account_id)
+VALUES ($1, $2)
+ON CONFLICT (post_id, account_id) DO NOTHING
+`
+
+type InsertPostLikeParams struct {
+	PostID    pgtype.UUID
+	AccountID pgtype.UUID
+}
+
+// Records the account's like on a post. Concurrent or repeated likes from one
+// account leave one row.
+func (q *Queries) InsertPostLike(ctx context.Context, arg InsertPostLikeParams) error {
+	_, err := q.db.Exec(ctx, insertPostLike, arg.PostID, arg.AccountID)
+	return err
+}
+
+const listVisibleComments = `-- name: ListVisibleComments :many
+SELECT c.id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+WHERE c.post_id = $1 AND c.deleted_at IS NULL
+ORDER BY c.created_at ASC, c.id ASC
+LIMIT $2
+`
+
+type ListVisibleCommentsParams struct {
+	PostID   pgtype.UUID
+	PageSize int32
+}
+
+type ListVisibleCommentsRow struct {
+	ID                pgtype.UUID
+	AuthorID          pgtype.UUID
+	Body              *string
+	CreatedAt         pgtype.Timestamptz
+	AuthorDisplayName string
+	AuthorAvatarUrl   *string
+}
+
+// First page of visible comments on a post, oldest first then by ID.
+func (q *Queries) ListVisibleComments(ctx context.Context, arg ListVisibleCommentsParams) ([]ListVisibleCommentsRow, error) {
+	rows, err := q.db.Query(ctx, listVisibleComments, arg.PostID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVisibleCommentsRow
+	for rows.Next() {
+		var i ListVisibleCommentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorID,
+			&i.Body,
+			&i.CreatedAt,
+			&i.AuthorDisplayName,
+			&i.AuthorAvatarUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVisibleCommentsAfter = `-- name: ListVisibleCommentsAfter :many
+WITH page AS (
+    (SELECT c.id
+     FROM post_comments c
+     JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+     WHERE c.post_id = $2 AND c.deleted_at IS NULL AND c.created_at > $3::timestamptz
+     ORDER BY c.created_at ASC, c.id ASC
+     LIMIT $1)
+    UNION ALL
+    (SELECT c.id
+     FROM post_comments c
+     JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+     WHERE c.post_id = $2 AND c.deleted_at IS NULL AND c.created_at = $3::timestamptz AND c.id > $4::uuid
+     ORDER BY c.id ASC
+     LIMIT $1)
+)
+SELECT c.id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM page
+JOIN post_comments c ON c.id = page.id
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+ORDER BY c.created_at ASC, c.id ASC
+LIMIT $1
+`
+
+type ListVisibleCommentsAfterParams struct {
+	PageSize int32
+	PostID   pgtype.UUID
+	AfterAt  pgtype.Timestamptz
+	AfterID  pgtype.UUID
+}
+
+type ListVisibleCommentsAfterRow struct {
+	ID                pgtype.UUID
+	AuthorID          pgtype.UUID
+	Body              *string
+	CreatedAt         pgtype.Timestamptz
+	AuthorDisplayName string
+	AuthorAvatarUrl   *string
+}
+
+// One page of visible comments after a keyset cursor, using two index ranges
+// on post_comments_list_idx so cost stays bounded at depth.
+func (q *Queries) ListVisibleCommentsAfter(ctx context.Context, arg ListVisibleCommentsAfterParams) ([]ListVisibleCommentsAfterRow, error) {
+	rows, err := q.db.Query(ctx, listVisibleCommentsAfter,
+		arg.PageSize,
+		arg.PostID,
+		arg.AfterAt,
+		arg.AfterID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListVisibleCommentsAfterRow
+	for rows.Next() {
+		var i ListVisibleCommentsAfterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorID,
+			&i.Body,
+			&i.CreatedAt,
+			&i.AuthorDisplayName,
+			&i.AuthorAvatarUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listVisiblePosts = `-- name: ListVisiblePosts :many
@@ -357,6 +658,19 @@ func (q *Queries) ListVisiblePostsAfter(ctx context.Context, arg ListVisiblePost
 	return items, nil
 }
 
+const lockActiveAccount = `-- name: LockActiveAccount :one
+SELECT id FROM accounts WHERE id = $1 AND status = 'active' FOR SHARE
+`
+
+// Takes the requester's account row FOR SHARE and confirms it is still active,
+// so a suspension that commits first refuses the write.
+func (q *Queries) LockActiveAccount(ctx context.Context, accountID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockActiveAccount, accountID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockMemberAuthor = `-- name: LockMemberAuthor :one
 SELECT id FROM accounts WHERE id = $1 AND role = 'member' AND status = 'active' FOR SHARE
 `
@@ -366,6 +680,23 @@ SELECT id FROM accounts WHERE id = $1 AND role = 'member' AND status = 'active' 
 // waits sees the write commit. Publishing only reads accounts.
 func (q *Queries) LockMemberAuthor(ctx context.Context, accountID pgtype.UUID) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, lockMemberAuthor, accountID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockVisiblePost = `-- name: LockVisiblePost :one
+SELECT p.id
+FROM posts p
+JOIN accounts a ON a.id = p.author_id AND a.status = 'active'
+WHERE p.id = $1 AND p.state = 'published'
+FOR SHARE OF p
+`
+
+// Takes a shared lock on a visible post (published, with an active author) so
+// concurrent likes and comments share the lock while a withdrawal waits.
+func (q *Queries) LockVisiblePost(ctx context.Context, postID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockVisiblePost, postID)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -410,6 +741,34 @@ type SetMomentWithdrawnParams struct {
 // second withdrawal changes nothing.
 func (q *Queries) SetMomentWithdrawn(ctx context.Context, arg SetMomentWithdrawnParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, setMomentWithdrawn, arg.PostID, arg.AuthorID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const tombstoneComment = `-- name: TombstoneComment :one
+UPDATE post_comments
+SET body = NULL, deleted_at = $1
+WHERE id = $2 AND post_id = $3 AND author_id = $4 AND deleted_at IS NULL
+RETURNING id
+`
+
+type TombstoneCommentParams struct {
+	DeletedAt pgtype.Timestamptz
+	CommentID pgtype.UUID
+	PostID    pgtype.UUID
+	AuthorID  pgtype.UUID
+}
+
+// Clears the comment text and sets deleted_at in one statement, conditioned
+// on the author and not yet deleted.
+func (q *Queries) TombstoneComment(ctx context.Context, arg TombstoneCommentParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, tombstoneComment,
+		arg.DeletedAt,
+		arg.CommentID,
+		arg.PostID,
+		arg.AuthorID,
+	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err

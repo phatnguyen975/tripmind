@@ -129,3 +129,118 @@ SELECT EXISTS (
     SELECT 1 FROM posts
     WHERE id = @post_id AND author_id = @member_id AND kind = 'moment' AND state = 'withdrawn'
 ) AS withdrawn;
+
+
+-- name: LockActiveAccount :one
+-- Takes the requester's account row FOR SHARE and confirms it is still active,
+-- so a suspension that commits first refuses the write.
+SELECT id FROM accounts WHERE id = @account_id AND status = 'active' FOR SHARE;
+
+-- name: LockVisiblePost :one
+-- Takes a shared lock on a visible post (published, with an active author) so
+-- concurrent likes and comments share the lock while a withdrawal waits.
+SELECT p.id
+FROM posts p
+JOIN accounts a ON a.id = p.author_id AND a.status = 'active'
+WHERE p.id = @post_id AND p.state = 'published'
+FOR SHARE OF p;
+
+-- name: InsertPostLike :exec
+-- Records the account's like on a post. Concurrent or repeated likes from one
+-- account leave one row.
+INSERT INTO post_likes (post_id, account_id)
+VALUES (@post_id, @account_id)
+ON CONFLICT (post_id, account_id) DO NOTHING;
+
+-- name: CountActivePostLikes :one
+-- Counts likes of active accounts on the post (data impact D-04).
+SELECT count(*)::bigint
+FROM post_likes l
+JOIN accounts la ON la.id = l.account_id
+WHERE l.post_id = @post_id AND la.status = 'active';
+
+
+-- name: DeletePostLike :exec
+-- Removes only the requester's like from the post.
+DELETE FROM post_likes
+WHERE post_id = @post_id AND account_id = @account_id;
+
+
+-- name: InsertPostComment :one
+-- Stores a plain-text comment on a visible post. A conflicting creation key
+-- inserts nothing and returns no row; the caller then reads the winner in a
+-- separate statement.
+INSERT INTO post_comments (id, post_id, author_id, body, created_at, create_key, create_digest)
+VALUES (gen_random_uuid(), @post_id, @author_id, @body, @created_at, @create_key, @create_digest)
+ON CONFLICT (author_id, create_key) DO NOTHING
+RETURNING id, created_at;
+
+-- name: FindCommentByCreateKey :one
+-- The comment an author's creation key is bound to, whatever its visibility.
+SELECT id, create_digest FROM post_comments
+WHERE author_id = @author_id AND create_key = @create_key;
+
+-- name: GetVisibleCommentByID :one
+-- One visible comment: not deleted, active author, on a published post with an
+-- active author.
+SELECT c.id, c.post_id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+JOIN posts p ON p.id = c.post_id AND p.state = 'published'
+JOIN accounts pa ON pa.id = p.author_id AND pa.status = 'active'
+WHERE c.id = @comment_id AND c.deleted_at IS NULL;
+
+
+-- name: ListVisibleComments :many
+-- First page of visible comments on a post, oldest first then by ID.
+SELECT c.id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+WHERE c.post_id = @post_id AND c.deleted_at IS NULL
+ORDER BY c.created_at ASC, c.id ASC
+LIMIT @page_size;
+
+-- name: ListVisibleCommentsAfter :many
+-- One page of visible comments after a keyset cursor, using two index ranges
+-- on post_comments_list_idx so cost stays bounded at depth.
+WITH page AS (
+    (SELECT c.id
+     FROM post_comments c
+     JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+     WHERE c.post_id = @post_id AND c.deleted_at IS NULL AND c.created_at > @after_at::timestamptz
+     ORDER BY c.created_at ASC, c.id ASC
+     LIMIT @page_size)
+    UNION ALL
+    (SELECT c.id
+     FROM post_comments c
+     JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+     WHERE c.post_id = @post_id AND c.deleted_at IS NULL AND c.created_at = @after_at::timestamptz AND c.id > @after_id::uuid
+     ORDER BY c.id ASC
+     LIMIT @page_size)
+)
+SELECT c.id, c.author_id, c.body, c.created_at,
+       a.display_name AS author_display_name, a.avatar_url AS author_avatar_url
+FROM page
+JOIN post_comments c ON c.id = page.id
+JOIN accounts a ON a.id = c.author_id AND a.status = 'active'
+ORDER BY c.created_at ASC, c.id ASC
+LIMIT @page_size;
+
+
+-- name: GetCommentForDelete :one
+-- Reads a comment's author, deletion state, and writer status for deletion
+-- checks on a visible post.
+SELECT c.author_id, c.deleted_at, a.status AS author_status
+FROM post_comments c
+JOIN accounts a ON a.id = c.author_id
+WHERE c.id = @comment_id AND c.post_id = @post_id;
+
+-- name: TombstoneComment :one
+-- Clears the comment text and sets deleted_at in one statement, conditioned
+-- on the author and not yet deleted.
+UPDATE post_comments
+SET body = NULL, deleted_at = @deleted_at
+WHERE id = @comment_id AND post_id = @post_id AND author_id = @author_id AND deleted_at IS NULL
+RETURNING id;

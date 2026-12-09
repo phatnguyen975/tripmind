@@ -97,17 +97,21 @@ type rig struct {
 	editor *editorStub
 	// withdrawer is the operation behind DELETE /moments/{postId}.
 	withdrawer *withdrawerStub
+	liker      *likerStub
+	addComment *commentAdderStub
 }
 
 func newRig(authority accounts.Authority) *rig {
 	gin.SetMode(gin.TestMode)
-	r := &rig{tokens: accounts.NewAccessTokens(bytes.Repeat([]byte{0x47}, 32)), stub: &publisherStub{}, editor: &editorStub{}, withdrawer: &withdrawerStub{}}
+	r := &rig{tokens: accounts.NewAccessTokens(bytes.Repeat([]byte{0x47}, 32)), stub: &publisherStub{}, editor: &editorStub{}, withdrawer: &withdrawerStub{}, liker: &likerStub{}, addComment: &commentAdderStub{}}
 	r.router = httpapi.NewRouter("")
 	RegisterRoutes(r.router, Services{
 		Authorization: accounts.Authorization{Tokens: r.tokens, Store: authorityStub{authority}},
 		Publish:       r.stub,
 		Edit:          r.editor,
 		Withdraw:      r.withdrawer,
+		Like:          r.liker,
+		AddComment:    r.addComment,
 	})
 	return r
 }
