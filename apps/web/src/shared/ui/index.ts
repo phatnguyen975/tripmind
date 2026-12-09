@@ -34,3 +34,4 @@ export { StatusChip, type StatusTone } from "./StatusChip";
 export { ThemeProvider } from "./ThemeProvider";
 export { THEME_STORAGE_KEY, useTheme, type ThemePreference } from "./useTheme";
 export { useMediaQuery } from "./useMediaQuery";
+export { usePageHeading } from "./usePageHeading";
