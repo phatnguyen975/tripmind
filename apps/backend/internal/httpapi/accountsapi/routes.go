@@ -30,28 +30,30 @@ func memberActorFromContext(c *gin.Context, contextKey string) (accounts.Authori
 
 // Services supplies the account operations exposed by this package.
 type Services struct {
-	Authorization           accounts.Authorization
-	Interests               MemberInterestService
-	SignIn                  PasswordSigner
-	Refresh                 RefreshSessionService
-	Registration            RegistrationStarter
-	Resend                  RegistrationResender
-	Verification            RegistrationVerifier
-	Recovery                PasswordRecoveryRequester
-	RecoveryCompletion      PasswordRecoveryCompleter
-	GoogleAttempts          GoogleAttemptPreparer
-	GoogleSignIn            GoogleSignInExchanger
-	GoogleContactEmail      GoogleContactEmailSubmitter
-	GoogleVerification      GoogleRegistrationVerifier
-	GoogleLink              GoogleIdentityLinker
-	BusinessProvisioner     BusinessInvitationProvisionerService
-	BusinessInvitations     BusinessInvitationListerService
-	BusinessReissuer        BusinessInvitationReissuerService
-	BusinessRevoker         BusinessInvitationRevokerService
-	BusinessPreviewer       BusinessInvitationPreviewService
-	BusinessActivator       BusinessAccountActivationService
-	ManagedAccountLister    ManagedAccountListerService
-	ManagedAccountInspector ManagedAccountInspectorService
+	Authorization             accounts.Authorization
+	Interests                 MemberInterestService
+	SignIn                    PasswordSigner
+	Refresh                   RefreshSessionService
+	Registration              RegistrationStarter
+	Resend                    RegistrationResender
+	Verification              RegistrationVerifier
+	Recovery                  PasswordRecoveryRequester
+	RecoveryCompletion        PasswordRecoveryCompleter
+	GoogleAttempts            GoogleAttemptPreparer
+	GoogleSignIn              GoogleSignInExchanger
+	GoogleContactEmail        GoogleContactEmailSubmitter
+	GoogleVerification        GoogleRegistrationVerifier
+	GoogleLink                GoogleIdentityLinker
+	BusinessProvisioner       BusinessInvitationProvisionerService
+	BusinessInvitations       BusinessInvitationListerService
+	BusinessReissuer          BusinessInvitationReissuerService
+	BusinessRevoker           BusinessInvitationRevokerService
+	BusinessPreviewer         BusinessInvitationPreviewService
+	BusinessActivator         BusinessAccountActivationService
+	ManagedAccountLister      ManagedAccountListerService
+	ManagedAccountInspector   ManagedAccountInspectorService
+	ManagedAccountSuspender   ManagedAccountSuspenderService
+	ManagedAccountReactivator ManagedAccountReactivatorService
 }
 
 // RegisterRoutes composes every account endpoint on the shared router.
@@ -70,5 +72,12 @@ func RegisterRoutes(router *gin.Engine, origin string, services Services) {
 	registerGoogleIdentityLink(router, services.Authorization, services.GoogleLink)
 	registerBusinessInvitations(router, services.Authorization, services.BusinessProvisioner, services.BusinessInvitations, services.BusinessReissuer, services.BusinessRevoker)
 	registerBusinessInvitationActivation(router, origin, services.BusinessPreviewer, services.BusinessActivator)
-	registerManagedAccounts(router, services.Authorization, services.ManagedAccountLister, services.ManagedAccountInspector)
+	registerManagedAccounts(
+		router,
+		services.Authorization,
+		services.ManagedAccountLister,
+		services.ManagedAccountInspector,
+		services.ManagedAccountSuspender,
+		services.ManagedAccountReactivator,
+	)
 }

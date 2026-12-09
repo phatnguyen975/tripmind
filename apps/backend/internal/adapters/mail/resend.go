@@ -30,6 +30,19 @@ func (r Resend) SendPasswordRecovery(ctx context.Context, recipient, link string
 	return r.send(ctx, recipient, "Reset your TripMind password", "To reset your TripMind password, open this link: "+link)
 }
 
+func (r Resend) SendAccountSuspended(ctx context.Context, recipient, displayName, reason string) error {
+	body := "Hello " + sanitizeMailText(displayName) + ", your TripMind account has been suspended. Reason: " + sanitizeMailText(reason)
+	return r.send(ctx, recipient, "Your TripMind account has been suspended", body)
+}
+
+func (r Resend) SendAccountReactivated(ctx context.Context, recipient, displayName string, reason *string) error {
+	body := "Hello " + sanitizeMailText(displayName) + ", your TripMind account access has been restored."
+	if reason != nil && sanitizeMailText(*reason) != "" {
+		body += " Note: " + sanitizeMailText(*reason)
+	}
+	return r.send(ctx, recipient, "Your TripMind account has been reactivated", body)
+}
+
 func (r Resend) send(ctx context.Context, recipient, subject, text string) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()

@@ -57,6 +57,10 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 	if err != nil {
 		return accountSettings{}, false, fmt.Errorf("configure business invitation email delivery: %w", err)
 	}
+	statusDelivery, err := mail.NewAccountStatusDelivery(get, nil)
+	if err != nil {
+		return accountSettings{}, false, fmt.Errorf("configure account status email delivery: %w", err)
+	}
 	var businessAvatars accounts.BusinessAvatarStorage
 	if r2Cfg, r2Enabled, err := get.OptionalR2Upload(); err != nil {
 		return accountSettings{}, false, fmt.Errorf("configure business avatar storage: %w", err)
@@ -71,6 +75,7 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 		accessTokenKey: key, registration: registrationKeys,
 		google:   googleSettings,
 		delivery: delivery, recoveryDelivery: recoveryDelivery, businessDelivery: businessDelivery,
+		statusDelivery:  statusDelivery,
 		businessAvatars: businessAvatars,
 	}, true, nil
 }
@@ -127,16 +132,18 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 			Store: googleAccounts, Verifier: googleProofs, Continuations: continuations,
 			ContactEmail: googleContactEmail, Tokens: tokens,
 		},
-		GoogleContactEmail:      googleContactEmail,
-		GoogleLink:              accounts.GoogleLink{Store: googleAccounts, Continuations: continuations},
-		BusinessProvisioner:     accounts.NewBusinessInvitationProvisioner(businessInvitations, settings.businessDelivery, nil),
-		BusinessInvitations:     accounts.NewBusinessInvitationLister(businessInvitations, nil),
-		ManagedAccountLister:    accounts.NewManagedAccountListService(managedAccountStore),
-		ManagedAccountInspector: accounts.NewManagedAccountInspectService(managedAccountStore),
-		BusinessReissuer:        accounts.NewBusinessInvitationReissuer(businessInvitations, settings.businessDelivery, nil),
-		BusinessRevoker:         accounts.NewBusinessInvitationRevoker(businessInvitations, nil),
-		BusinessPreviewer:       accounts.NewBusinessInvitationPreviewer(businessInvitations, nil),
-		BusinessActivator:       accounts.NewBusinessAccountActivator(businessInvitations, settings.businessAvatars, passwords, tokens, nil),
+		GoogleContactEmail:        googleContactEmail,
+		GoogleLink:                accounts.GoogleLink{Store: googleAccounts, Continuations: continuations},
+		BusinessProvisioner:       accounts.NewBusinessInvitationProvisioner(businessInvitations, settings.businessDelivery, nil),
+		BusinessInvitations:       accounts.NewBusinessInvitationLister(businessInvitations, nil),
+		ManagedAccountLister:      accounts.NewManagedAccountListService(managedAccountStore),
+		ManagedAccountInspector:   accounts.NewManagedAccountInspectService(managedAccountStore),
+		ManagedAccountSuspender:   accounts.NewManagedAccountSuspendService(managedAccountStore, settings.statusDelivery),
+		ManagedAccountReactivator: accounts.NewManagedAccountReactivateService(managedAccountStore, settings.statusDelivery),
+		BusinessReissuer:          accounts.NewBusinessInvitationReissuer(businessInvitations, settings.businessDelivery, nil),
+		BusinessRevoker:           accounts.NewBusinessInvitationRevoker(businessInvitations, nil),
+		BusinessPreviewer:         accounts.NewBusinessInvitationPreviewer(businessInvitations, nil),
+		BusinessActivator:         accounts.NewBusinessAccountActivator(businessInvitations, settings.businessAvatars, passwords, tokens, nil),
 	})
 	stopRecovery := startPasswordRecoveryCleanup(ctx, postgres.PasswordRecoveryChallengeCleaner{Pool: pool})
 	stopGoogle := startGoogleAttemptCleanup(ctx, googleAccounts)
@@ -153,6 +160,7 @@ type accountSettings struct {
 	delivery         accounts.ActivationDelivery
 	recoveryDelivery accounts.PasswordRecoveryDelivery
 	businessDelivery accounts.BusinessInvitationDelivery
+	statusDelivery   accounts.AccountStatusDelivery
 	businessAvatars  accounts.BusinessAvatarStorage
 }
 
