@@ -41,7 +41,9 @@ export function describePublishingProblem(error: unknown): PublishingProblem {
   if (is("invalid-input", 422)) {
     const field = problem.errors?.find(
       ({ pointer }) =>
-        pointer === "/content" || pointer.startsWith("/content/"),
+        pointer === "/text" ||
+        pointer === "/content" ||
+        pointer.startsWith("/content/"),
     );
     const code = field?.code;
     if (code === "required" || code === "tooLong" || code === "invalid")

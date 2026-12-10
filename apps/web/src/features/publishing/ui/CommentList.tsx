@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale } from "@/shared/i18n";
 import { Button, Spinner } from "@/shared/ui";
 import type { HttpClient } from "@/shared/api";
@@ -12,6 +12,7 @@ import {
 } from "../api/publishingApi";
 import type { Comment } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
+import { describePublishingProblem } from "../model/publishingProblem";
 import type { PostActions } from "../model/postActions";
 
 interface Props {
@@ -20,8 +21,6 @@ interface Props {
   accountId: string | null;
   enabled: boolean;
   actions: PostActions;
-  commentCount: number;
-  onCountChange: (count: number) => void;
 }
 
 function CommentRow({
@@ -68,19 +67,22 @@ export function CommentList({
   accountId,
   enabled,
   actions,
-  commentCount,
-  onCountChange,
 }: Props) {
   const { locale } = useLocale();
   const copy = publishingMessages[locale];
   const queryClient = useQueryClient();
   const queryKey = publishingQueryKeys.comments(viewerKey(accountId), postId);
   const input = useRef<HTMLTextAreaElement>(null);
+  const submit = useRef<HTMLButtonElement>(null);
+  const request = useRef(false);
   const retry = useRef<{ key: string; text: string } | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState(false);
   const [sending, setSending] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (retrying && !sending) submit.current?.focus();
+  }, [retrying, sending]);
   const query = useInfiniteQuery({
     queryKey: publishingQueryKeys.comments(viewerKey(accountId), postId),
     queryFn: ({ pageParam, signal }) =>
@@ -107,6 +109,7 @@ export function CommentList({
       </div>
     );
   const send = async () => {
+    if (request.current) return;
     if (!actions.signedIn) {
       if (input.current) actions.offerSignIn(input.current);
       return;
@@ -121,10 +124,14 @@ export function CommentList({
         ? retry.current
         : { key: crypto.randomUUID(), text: value };
     retry.current = pending;
+    request.current = true;
     setSending(true);
     setError(false);
     try {
       const saved = await addComment(client, postId, value, pending.key);
+      if (!input.current) return;
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      if (!input.current) return;
       queryClient.setQueryData(queryKey, (data: typeof query.data) => {
         if (!data)
           return {
@@ -144,16 +151,29 @@ export function CommentList({
         };
         return { ...data, pages };
       });
-      onCountChange(commentCount + 1);
+      void queryClient.invalidateQueries({
+        queryKey: publishingQueryKeys.post(actions.viewerKey, postId),
+        exact: true,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: publishingQueryKeys.feed(actions.viewerKey),
+      });
       retry.current = null;
       setRetrying(false);
       setText("");
       actions.announce(copy.commentSent);
       input.current?.focus();
-    } catch {
-      setError(true);
-      setRetrying(true);
+    } catch (failure) {
+      if (!input.current) return;
+      const problem = describePublishingProblem(failure);
+      if (problem.kind !== "error") retry.current = null;
+      setRetrying(problem.kind === "error");
+      setError(problem.kind === "invalidContent");
+      if (problem.kind === "unauthenticated") actions.signInAgain();
+      if (problem.kind === "postNotFound") actions.onGone(postId);
+      if (problem.kind === "accessDenied") actions.announce(copy.ineligible);
     } finally {
+      request.current = false;
       setSending(false);
     }
   };
@@ -190,8 +210,11 @@ export function CommentList({
             rows={3}
             value={text}
             maxLength={4000}
+            readOnly={sending}
             onChange={(event) => {
               setText(event.target.value);
+              retry.current = null;
+              setRetrying(false);
               setError(false);
             }}
             aria-invalid={error}
@@ -203,7 +226,13 @@ export function CommentList({
               {copy.commentInvalid}
             </p>
           )}
-          <Button variant="primary" type="submit" disabled={sending}>
+          {retrying && <p role="alert">{copy.actionFailed}</p>}
+          <Button
+            ref={submit}
+            variant="primary"
+            type="submit"
+            disabled={sending}
+          >
             {sending ? copy.sending : retrying ? copy.tryAgain : copy.send}
           </Button>
         </form>

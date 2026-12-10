@@ -60,6 +60,54 @@ const pageHeading = (name: string) =>
   screen.findByRole("heading", { level: 1, name });
 
 describe("a single moment", () => {
+  it("replays an interrupted comment with the same key and refreshes the server count", async () => {
+    serveSession("member");
+    const keys: Array<string | null> = [];
+    const saved = {
+      commentId: "8e0a2c4e-6a8c-4e0a-b2c4-5d7f9b1d3f46",
+      text: "A new comment",
+      author: { displayName: "Minh", avatarUrl: null },
+      createdAt: "2026-12-09T03:30:00Z",
+      viewer: { canDelete: true },
+    };
+    server.use(
+      http.get(`${api}/posts/${lanMomentId}`, () =>
+        HttpResponse.json(
+          lanMoment({ viewer: notLiked, commentCount: keys.length ? 1 : 0 }),
+        ),
+      ),
+      http.get(`${api}/posts/${lanMomentId}/comments`, () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.post(`${api}/posts/${lanMomentId}/comments`, ({ request }) => {
+        keys.push(request.headers.get("Idempotency-Key"));
+        return keys.length === 1
+          ? HttpResponse.error()
+          : HttpResponse.json(saved);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp();
+    const field = await screen.findByRole("textbox", {
+      name: "Viết bình luận",
+    });
+    await user.type(field, saved.text);
+    await user.click(screen.getByRole("button", { name: "Gửi" }));
+    const retry = await screen.findByRole("button", {
+      name: "Thử lại",
+    });
+    expect(field).toHaveValue(saved.text);
+    await waitFor(() => expect(retry).toHaveFocus());
+    await user.click(retry);
+    expect(await screen.findAllByText(saved.text)).toHaveLength(1);
+    expect(keys).toEqual([expect.any(String), keys[0]]);
+    expect(
+      await screen.findByRole("button", {
+        name: "Đến phần bình luận, 1 bình luận",
+      }),
+    ).toBeVisible();
+  });
+
   it("shows the moment with its author as the page heading, counts and comments area", async () => {
     serveSession("member");
     const requests = servePost(lanMoment({ viewer: notLiked }));
