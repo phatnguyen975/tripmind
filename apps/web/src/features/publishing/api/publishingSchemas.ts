@@ -51,7 +51,24 @@ export const likeStateSchema = z.object({
   likedByMe: z.boolean(),
 });
 
+export const commentSchema = z.object({
+  commentId: z.uuid(),
+  text: z.string(),
+  author: authorSchema,
+  createdAt: z.iso.datetime({ offset: true }),
+  viewer: z.object({ canDelete: z.boolean() }).nullable(),
+});
+
+export const commentPageSchema = z.object({
+  items: z.array(commentSchema).max(50),
+  nextCursor: z.string().min(1).max(512).nullable(),
+});
+
+export const commentWriteSchema = commentSchema;
+
 export type RichTextDocument = z.infer<typeof richTextDocumentSchema>;
 export type Post = z.infer<typeof postSchema>;
 export type PostPage = z.infer<typeof postPageSchema>;
 export type LikeState = z.infer<typeof likeStateSchema>;
+export type Comment = z.infer<typeof commentSchema>;
+export type CommentPage = z.infer<typeof commentPageSchema>;

@@ -7,6 +7,7 @@ export type PublishingProblem =
   | { kind: "accessDenied" }
   | { kind: "notAuthor" }
   | { kind: "postNotFound" }
+  | { kind: "commentNotFound" }
   | { kind: "invalidContent"; code: "required" | "tooLong" | "invalid" }
   | { kind: "staleRevision"; current: Post }
   | { kind: "error" };
@@ -28,6 +29,7 @@ export function describePublishingProblem(error: unknown): PublishingProblem {
   if (is("access-denied", 403)) return { kind: "accessDenied" };
   if (is("not-author", 403)) return { kind: "notAuthor" };
   if (is("post-not-found", 404)) return { kind: "postNotFound" };
+  if (is("comment-not-found", 404)) return { kind: "commentNotFound" };
   if (is("post-revision-stale", 409)) {
     const current = postSchema.safeParse(problem.currentPost);
     if (
@@ -41,7 +43,9 @@ export function describePublishingProblem(error: unknown): PublishingProblem {
   if (is("invalid-input", 422)) {
     const field = problem.errors?.find(
       ({ pointer }) =>
-        pointer === "/content" || pointer.startsWith("/content/"),
+        pointer === "/text" ||
+        pointer === "/content" ||
+        pointer.startsWith("/content/"),
     );
     const code = field?.code;
     if (code === "required" || code === "tooLong" || code === "invalid")

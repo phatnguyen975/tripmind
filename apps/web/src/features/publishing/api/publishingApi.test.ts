@@ -15,6 +15,7 @@ import {
   getPost,
   likePost,
   listPosts,
+  listComments,
   publishMoment,
   publishingQueryKeys,
   unlikePost,
@@ -135,6 +136,20 @@ describe("publishing schemas", () => {
 });
 
 describe("publishing calls", () => {
+  it("reads comment pages with an encoded post ID, cursor and viewer auth", async () => {
+    const requests = capture("get", `/posts/a%2Fb/comments`, {
+      items: [],
+      nextCursor: null,
+    });
+    await listComments(client("member-token"), "a/b", { cursor: "a+b/c=" });
+    const url = new URL(requests[0]!.url);
+    expect(url.pathname).toBe("/posts/a%2Fb/comments");
+    expect(url.searchParams.get("cursor")).toBe("a+b/c=");
+    expect(url.searchParams.get("limit")).toBe("10");
+    expect(requests[0]!.headers.get("Authorization")).toBe(
+      "Bearer member-token",
+    );
+  });
   it("reads the first feed page with ten posts and no cursor", async () => {
     const requests = capture("get", "/posts", { items: [], nextCursor: null });
     await listPosts(client(), {});

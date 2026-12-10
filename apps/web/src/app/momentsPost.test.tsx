@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -60,6 +66,161 @@ const pageHeading = (name: string) =>
   screen.findByRole("heading", { level: 1, name });
 
 describe("a single moment", () => {
+  it.each([1, 1000])(
+    "accepts %i Unicode code points and retains a server-rejected draft",
+    async (length) => {
+      serveSession("member");
+      servePost(lanMoment({ viewer: notLiked }));
+      const requests: unknown[] = [];
+      server.use(
+        http.get(`${api}/posts/${lanMomentId}/comments`, () =>
+          HttpResponse.json({ items: [], nextCursor: null }),
+        ),
+        http.post(
+          `${api}/posts/${lanMomentId}/comments`,
+          async ({ request }) => {
+            requests.push(await request.json());
+            return problem("invalid-input", 422, {
+              errors: [
+                { pointer: "/text", code: "invalid", message: "Invalid text" },
+              ],
+            });
+          },
+        ),
+      );
+      renderApp();
+      const field = await screen.findByRole("textbox", {
+        name: "Viết bình luận",
+      });
+      const send = screen.getByRole("button", { name: "Gửi" });
+      for (const invalid of ["   ", "😀".repeat(1001)]) {
+        fireEvent.change(field, { target: { value: invalid } });
+        fireEvent.click(send);
+        expect(field).toHaveAttribute("aria-invalid", "true");
+        expect(requests).toHaveLength(0);
+      }
+      const value = "😀".repeat(length);
+      fireEvent.change(field, { target: { value: ` ${value} ` } });
+      fireEvent.click(send);
+      await waitFor(() =>
+        expect(field).toHaveAttribute("aria-invalid", "true"),
+      );
+      expect(requests).toEqual([{ text: value }]);
+      expect(field).toHaveValue(` ${value} `);
+      expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    },
+  );
+
+  it.each(["success", "lost", "forbidden"])(
+    "confirms deletion and handles %s",
+    async (outcome) => {
+      serveSession("member");
+      servePost(lanMoment({ viewer: notLiked }));
+      const own = {
+        commentId: "8e0a2c4e-6a8c-4e0a-b2c4-5d7f9b1d3f46",
+        text: "My comment",
+        author: { displayName: "Minh", avatarUrl: null },
+        createdAt: "2026-12-09T03:30:00Z",
+        viewer: { canDelete: true },
+      };
+      let deletions = 0;
+      server.use(
+        http.get(`${api}/posts/${lanMomentId}/comments`, () =>
+          HttpResponse.json({
+            items: deletions && outcome !== "forbidden" ? [] : [own],
+            nextCursor: null,
+          }),
+        ),
+        http.delete(
+          `${api}/posts/${lanMomentId}/comments/${own.commentId}`,
+          () => {
+            deletions++;
+            if (outcome === "forbidden") return problem("not-author", 403);
+            if (outcome === "lost" && deletions === 1)
+              return HttpResponse.error();
+            return new HttpResponse(null, { status: 204 });
+          },
+        ),
+      );
+      const user = userEvent.setup();
+      renderApp();
+      const trigger = await screen.findByRole("button", {
+        name: "Xóa bình luận của bạn",
+      });
+      await user.click(trigger);
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(trigger).toHaveFocus());
+      expect(deletions).toBe(0);
+      await user.click(trigger);
+      const dialog = screen.getByRole("dialog", { name: "Xóa bình luận này?" });
+      await user.click(within(dialog).getByRole("button", { name: "Xóa" }));
+      if (outcome === "forbidden") {
+        expect(await within(dialog).findByRole("alert")).toBeVisible();
+        expect(screen.getByText(own.text)).toBeInTheDocument();
+        expect(
+          within(dialog).queryByRole("button", { name: "Thử lại" }),
+        ).toBeNull();
+        return;
+      }
+      if (outcome === "lost") {
+        expect(await within(dialog).findByRole("alert")).toBeVisible();
+        await user.click(
+          within(dialog).getByRole("button", { name: "Thử lại" }),
+        );
+      }
+      await waitFor(() => expect(screen.queryByText(own.text)).toBeNull());
+      expect(deletions).toBe(outcome === "lost" ? 2 : 1);
+    },
+  );
+
+  it("replays an interrupted comment with the same key and refreshes the server count", async () => {
+    serveSession("member");
+    const keys: Array<string | null> = [];
+    const saved = {
+      commentId: "8e0a2c4e-6a8c-4e0a-b2c4-5d7f9b1d3f46",
+      text: "A new comment",
+      author: { displayName: "Minh", avatarUrl: null },
+      createdAt: "2026-12-09T03:30:00Z",
+      viewer: { canDelete: true },
+    };
+    server.use(
+      http.get(`${api}/posts/${lanMomentId}`, () =>
+        HttpResponse.json(
+          lanMoment({ viewer: notLiked, commentCount: keys.length ? 1 : 0 }),
+        ),
+      ),
+      http.get(`${api}/posts/${lanMomentId}/comments`, () =>
+        HttpResponse.json({ items: [], nextCursor: null }),
+      ),
+      http.post(`${api}/posts/${lanMomentId}/comments`, ({ request }) => {
+        keys.push(request.headers.get("Idempotency-Key"));
+        return keys.length === 1
+          ? HttpResponse.error()
+          : HttpResponse.json(saved);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp();
+    const field = await screen.findByRole("textbox", {
+      name: "Viết bình luận",
+    });
+    await user.type(field, saved.text);
+    await user.click(screen.getByRole("button", { name: "Gửi" }));
+    const retry = await screen.findByRole("button", {
+      name: "Thử lại",
+    });
+    expect(field).toHaveValue(saved.text);
+    await waitFor(() => expect(retry).toHaveFocus());
+    await user.click(retry);
+    expect(await screen.findAllByText(saved.text)).toHaveLength(1);
+    expect(keys).toEqual([expect.any(String), keys[0]]);
+    expect(
+      await screen.findByRole("button", {
+        name: "Đến phần bình luận, 1 bình luận",
+      }),
+    ).toBeVisible();
+  });
+
   it("shows the moment with its author as the page heading, counts and comments area", async () => {
     serveSession("member");
     const requests = servePost(lanMoment({ viewer: notLiked }));

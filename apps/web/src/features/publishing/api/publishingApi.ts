@@ -1,9 +1,13 @@
 import type { HttpClient } from "@/shared/api";
 import {
   likeStateSchema,
+  commentPageSchema,
+  commentWriteSchema,
   postPageSchema,
   postSchema,
   type LikeState,
+  type CommentPage,
+  type Comment,
   type Post,
   type PostPage,
   type RichTextDocument,
@@ -21,6 +25,8 @@ export const publishingQueryKeys = {
   feed: (viewerKey: string) => ["publishing", viewerKey, "feed"] as const,
   post: (viewerKey: string, postId: string) =>
     ["publishing", viewerKey, "post", postId] as const,
+  comments: (viewerKey: string, postId: string) =>
+    ["publishing", viewerKey, "post", postId, "comments"] as const,
 };
 
 /** The cache identity of a reader: the account, or signed out. */
@@ -29,6 +35,51 @@ export function viewerKey(accountId: string | null | undefined): string {
 }
 
 const postPath = (postId: string) => `/posts/${encodeURIComponent(postId)}`;
+
+export async function listComments(
+  client: HttpClient,
+  postId: string,
+  {
+    cursor = null,
+    signal,
+  }: { cursor?: string | null; signal?: AbortSignal } = {},
+): Promise<CommentPage> {
+  const params = new URLSearchParams({ limit: String(FEED_PAGE_SIZE) });
+  if (cursor !== null) params.set("cursor", cursor);
+  return commentPageSchema.parse(
+    await client.request<unknown>(`${postPath(postId)}/comments?${params}`, {
+      auth: true,
+      signal,
+    }),
+  );
+}
+
+export async function addComment(
+  client: HttpClient,
+  postId: string,
+  text: string,
+  key: string,
+): Promise<Comment> {
+  return commentWriteSchema.parse(
+    await client.request<unknown>(`${postPath(postId)}/comments`, {
+      method: "POST",
+      auth: true,
+      headers: { "Idempotency-Key": key },
+      body: { text },
+    }),
+  );
+}
+
+export async function deleteComment(
+  client: HttpClient,
+  postId: string,
+  commentId: string,
+): Promise<void> {
+  await client.request<void>(
+    `${postPath(postId)}/comments/${encodeURIComponent(commentId)}`,
+    { method: "DELETE", auth: true },
+  );
+}
 
 // Reads are public. The token is sent when a session exists, so an active
 // account receives its `viewer` state; the server never rejects a read for
