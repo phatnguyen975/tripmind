@@ -1,9 +1,11 @@
 import type { HttpClient } from "@/shared/api";
 import {
   likeStateSchema,
+  commentPageSchema,
   postPageSchema,
   postSchema,
   type LikeState,
+  type CommentPage,
   type Post,
   type PostPage,
   type RichTextDocument,
@@ -21,6 +23,8 @@ export const publishingQueryKeys = {
   feed: (viewerKey: string) => ["publishing", viewerKey, "feed"] as const,
   post: (viewerKey: string, postId: string) =>
     ["publishing", viewerKey, "post", postId] as const,
+  comments: (viewerKey: string, postId: string) =>
+    ["publishing", viewerKey, "post", postId, "comments"] as const,
 };
 
 /** The cache identity of a reader: the account, or signed out. */
@@ -29,6 +33,24 @@ export function viewerKey(accountId: string | null | undefined): string {
 }
 
 const postPath = (postId: string) => `/posts/${encodeURIComponent(postId)}`;
+
+export async function listComments(
+  client: HttpClient,
+  postId: string,
+  {
+    cursor = null,
+    signal,
+  }: { cursor?: string | null; signal?: AbortSignal } = {},
+): Promise<CommentPage> {
+  const params = new URLSearchParams({ limit: String(FEED_PAGE_SIZE) });
+  if (cursor !== null) params.set("cursor", cursor);
+  return commentPageSchema.parse(
+    await client.request<unknown>(`${postPath(postId)}/comments?${params}`, {
+      auth: true,
+      signal,
+    }),
+  );
+}
 
 // Reads are public. The token is sent when a session exists, so an active
 // account receives its `viewer` state; the server never rejects a read for

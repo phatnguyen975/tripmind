@@ -16,6 +16,7 @@ import { publishingMessages } from "../locales/messages";
 import { describePublishingProblem } from "../model/publishingProblem";
 import { usePostActions } from "../model/usePostActions";
 import { PostCard } from "../ui/PostCard";
+import { CommentList } from "../ui/CommentList";
 import { SignInDialog } from "../ui/SignInDialog";
 
 export interface PostPageProps {
@@ -160,7 +161,12 @@ export function PostPage({ client, status, account, postId }: PostPageProps) {
           >
             {copy.commentsTitle}
           </h2>
-          {/* FEAT-012-T05 adds the comment list and form here. */}
+          <CommentList
+            client={client}
+            postId={postId}
+            accountId={account?.id ?? null}
+            enabled={post.isSuccess && status !== "restoring"}
+          />
         </section>
       </>
     );

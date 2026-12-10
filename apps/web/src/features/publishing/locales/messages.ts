@@ -45,6 +45,8 @@ const vi = {
 
   back: "Khoảnh khắc",
   commentsTitle: "Bình luận",
+  noComments: "Chưa có bình luận nào.",
+  commentsError: "Không tải được bình luận.",
   postDocumentTitle: "{name} · Khoảnh khắc",
   notFoundTitle: "Không tìm thấy khoảnh khắc",
   notFoundBody: "Khoảnh khắc này không còn hiển thị.",
@@ -97,6 +99,8 @@ const en: PublishingMessages = {
 
   back: "Moments",
   commentsTitle: "Comments",
+  noComments: "No comments yet.",
+  commentsError: "Comments could not be loaded.",
   postDocumentTitle: "{name} · Moments",
   notFoundTitle: "Moment not found",
   notFoundBody: "This moment is no longer shown.",
