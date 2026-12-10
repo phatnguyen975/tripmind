@@ -146,7 +146,11 @@ export function CommentList({
       const problem = describePublishingProblem(failure);
       if (problem.kind === "unauthenticated") actions.signInAgain();
       else if (problem.kind === "postNotFound") actions.onGone(postId);
-      else setDeleteFailed(true);
+      else if (problem.kind === "commentNotFound") {
+        void queryClient.invalidateQueries({ queryKey, exact: true });
+        refreshCounts();
+        setSelected(null);
+      } else setDeleteFailed(true);
     } finally {
       request.current = false;
       setDeleting(false);
@@ -170,10 +174,6 @@ export function CommentList({
     );
   const send = async () => {
     if (request.current) return;
-    if (!actions.signedIn) {
-      if (input.current) actions.offerSignIn(input.current);
-      return;
-    }
     const value = text.trim();
     if (!value || [...value].length > 1000) {
       setError(true);
@@ -313,7 +313,12 @@ export function CommentList({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-      {enabled && (
+      {!actions.signedIn && (
+        <Button onClick={(event) => actions.offerSignIn(event.currentTarget)}>
+          {copy.signInPromptTitle}
+        </Button>
+      )}
+      {enabled && actions.signedIn && (
         <form
           className="space-y-2 border-t border-[var(--line)]/40 pt-3"
           onSubmit={(event) => {
