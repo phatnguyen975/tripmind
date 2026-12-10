@@ -64,6 +64,8 @@ export const commentPageSchema = z.object({
   nextCursor: z.string().min(1).max(512).nullable(),
 });
 
+export const commentWriteSchema = commentSchema;
+
 export type RichTextDocument = z.infer<typeof richTextDocumentSchema>;
 export type Post = z.infer<typeof postSchema>;
 export type PostPage = z.infer<typeof postPageSchema>;

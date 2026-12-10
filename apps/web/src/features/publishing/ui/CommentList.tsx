@@ -1,4 +1,5 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { useLocale } from "@/shared/i18n";
 import { Button, Spinner } from "@/shared/ui";
 import type { HttpClient } from "@/shared/api";
@@ -7,15 +8,20 @@ import {
   listComments,
   publishingQueryKeys,
   viewerKey,
+  addComment,
 } from "../api/publishingApi";
 import type { Comment } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
+import type { PostActions } from "../model/postActions";
 
 interface Props {
   client: HttpClient;
   postId: string;
   accountId: string | null;
   enabled: boolean;
+  actions: PostActions;
+  commentCount: number;
+  onCountChange: (count: number) => void;
 }
 
 function CommentRow({
@@ -56,9 +62,25 @@ function CommentRow({
   );
 }
 
-export function CommentList({ client, postId, accountId, enabled }: Props) {
+export function CommentList({
+  client,
+  postId,
+  accountId,
+  enabled,
+  actions,
+  commentCount,
+  onCountChange,
+}: Props) {
   const { locale } = useLocale();
   const copy = publishingMessages[locale];
+  const queryClient = useQueryClient();
+  const queryKey = publishingQueryKeys.comments(viewerKey(accountId), postId);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const retry = useRef<{ key: string; text: string } | null>(null);
+  const [text, setText] = useState("");
+  const [error, setError] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const query = useInfiniteQuery({
     queryKey: publishingQueryKeys.comments(viewerKey(accountId), postId),
     queryFn: ({ pageParam, signal }) =>
@@ -84,10 +106,61 @@ export function CommentList({ client, postId, accountId, enabled }: Props) {
         </Button>
       </div>
     );
-  if (!comments.length) return <p>{copy.noComments}</p>;
+  const send = async () => {
+    if (!actions.signedIn) {
+      if (input.current) actions.offerSignIn(input.current);
+      return;
+    }
+    const value = text.trim();
+    if (!value || [...value].length > 1000) {
+      setError(true);
+      return;
+    }
+    const pending =
+      retry.current?.text === value
+        ? retry.current
+        : { key: crypto.randomUUID(), text: value };
+    retry.current = pending;
+    setSending(true);
+    setError(false);
+    try {
+      const saved = await addComment(client, postId, value, pending.key);
+      queryClient.setQueryData(queryKey, (data: typeof query.data) => {
+        if (!data)
+          return {
+            pages: [{ items: [saved], nextCursor: null }],
+            pageParams: [null],
+          };
+        const pages = data.pages.map((page) => ({
+          ...page,
+          items: page.items.filter(
+            (item) => item.commentId !== saved.commentId,
+          ),
+        }));
+        const index = pages.length - 1;
+        pages[index] = {
+          ...pages[index]!,
+          items: [...pages[index]!.items, saved],
+        };
+        return { ...data, pages };
+      });
+      onCountChange(commentCount + 1);
+      retry.current = null;
+      setRetrying(false);
+      setText("");
+      actions.announce(copy.commentSent);
+      input.current?.focus();
+    } catch {
+      setError(true);
+      setRetrying(true);
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
-    <div>
+    <div className="space-y-3">
+      {!comments.length && <p>{copy.noComments}</p>}
       {comments.map((comment) => (
         <CommentRow key={comment.commentId} comment={comment} locale={locale} />
       ))}
@@ -99,6 +172,41 @@ export function CommentList({ client, postId, accountId, enabled }: Props) {
         >
           {query.isFetchingNextPage ? copy.loading : copy.showMore}
         </Button>
+      )}
+      {enabled && (
+        <form
+          className="space-y-2 border-t border-[var(--line)]/40 pt-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send();
+          }}
+        >
+          <label htmlFor="moment-comment" className="font-semibold">
+            {copy.commentField}
+          </label>
+          <textarea
+            ref={input}
+            id="moment-comment"
+            rows={3}
+            value={text}
+            maxLength={4000}
+            onChange={(event) => {
+              setText(event.target.value);
+              setError(false);
+            }}
+            aria-invalid={error}
+            aria-describedby={error ? "comment-error" : undefined}
+            className="w-full rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-3"
+          />
+          {error && (
+            <p id="comment-error" role="alert">
+              {copy.commentInvalid}
+            </p>
+          )}
+          <Button variant="primary" type="submit" disabled={sending}>
+            {sending ? copy.sending : retrying ? copy.tryAgain : copy.send}
+          </Button>
+        </form>
       )}
     </div>
   );

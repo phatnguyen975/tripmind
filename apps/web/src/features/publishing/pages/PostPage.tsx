@@ -166,6 +166,17 @@ export function PostPage({ client, status, account, postId }: PostPageProps) {
             postId={postId}
             accountId={account?.id ?? null}
             enabled={post.isSuccess && status !== "restoring"}
+            actions={actions}
+            commentCount={post.data.commentCount}
+            onCountChange={(commentCount) => {
+              queryClient.setQueryData(queryKey, {
+                ...post.data,
+                commentCount,
+              });
+              void queryClient.invalidateQueries({
+                queryKey: publishingQueryKeys.feed(viewerKey(account?.id)),
+              });
+            }}
           />
         </section>
       </>

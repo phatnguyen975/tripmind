@@ -2,10 +2,12 @@ import type { HttpClient } from "@/shared/api";
 import {
   likeStateSchema,
   commentPageSchema,
+  commentWriteSchema,
   postPageSchema,
   postSchema,
   type LikeState,
   type CommentPage,
+  type Comment,
   type Post,
   type PostPage,
   type RichTextDocument,
@@ -49,6 +51,33 @@ export async function listComments(
       auth: true,
       signal,
     }),
+  );
+}
+
+export async function addComment(
+  client: HttpClient,
+  postId: string,
+  text: string,
+  key: string,
+): Promise<Comment> {
+  return commentWriteSchema.parse(
+    await client.request<unknown>(`${postPath(postId)}/comments`, {
+      method: "POST",
+      auth: true,
+      headers: { "Idempotency-Key": key },
+      body: { text },
+    }),
+  );
+}
+
+export async function deleteComment(
+  client: HttpClient,
+  postId: string,
+  commentId: string,
+): Promise<void> {
+  await client.request<void>(
+    `${postPath(postId)}/comments/${encodeURIComponent(commentId)}`,
+    { method: "DELETE", auth: true },
   );
 }
 
