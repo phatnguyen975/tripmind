@@ -87,6 +87,9 @@ export async function mockLikes(page: Page, posts: FeedPost[]) {
 
 /** Serves one post at /posts/{postId}, or the not-found problem. */
 export async function mockPost(page: Page, item: FeedPost | "not-found") {
+  await page.route("**/posts/*/comments?*", (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
   await page.route("**/posts/*", (route) =>
     item === "not-found"
       ? route.fulfill({
