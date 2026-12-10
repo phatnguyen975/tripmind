@@ -1,8 +1,7 @@
-# AI Travel Planner eval
+# TripMind — eval
 
-`eval.mjs` checks the plans your agent produces, using the same rules as the validator in
-section 3 of the class brief (_AI Travel Planner — the class project_). It works things out again
-from the data files and never trusts what a plan says about itself.
+`eval.mjs` checks the plans your agent produces. It works things out again from the data files
+and never trusts what a plan says about itself.
 
 ## What is published
 
