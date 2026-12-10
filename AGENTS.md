@@ -45,6 +45,7 @@ Use this file for repository-wide rules. Read the relevant README for scope owne
 - [Backend Application](apps/backend/README.md) — Go server, database migrations and backend tests.
 - [Planning Data Operations](data/README.md) — release inputs, validation, media publication and database activation.
 - [API Contracts](docs/contracts/README.md) — OpenAPI source, contract checks and API testing.
+- [Agent Planning Evaluation](tests/evaluation/README.md) — directory layout, data preparation, published JSONL formats and scorer commands for Windows and Linux.
 
 ## Operating Guardrails
 

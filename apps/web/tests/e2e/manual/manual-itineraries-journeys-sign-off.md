@@ -226,3 +226,16 @@ Each row is confirmed by the verifier (`AkiraTomori`, 2026-12-09), who confirmed
 | Logs, traces and planning events           | Controlled: local logs and database                         | Pass                      | Confirmed 2026-12-09 by AkiraTomori; no traces are collected locally         |
 
 **Confirmation to post on issue #331 for FEAT-004-T11.10:** Post a comment on `#331` with the deployed revision, the isolated environment, the release and calendar versions, which handoffs used real services and which were controlled, and the outcome of each row. Confirm that unfinished behavior stays in the authorized isolated environment pending separate release authorization. Record no token, credential or connection string.
+
+## FEAT-004 Implementation Closeout
+
+All twelve implementation and verification tickets are merged in `main` at `f681160`.
+
+- T01–T03 cover spending and limits, schedule feasibility, and backend evaluation (`92df5f9`, `a14b80e`, `abad79b`).
+- T04–T06 cover private planning sessions, validated and idempotent Save, and saved-schedule access (`58fab4a`, `87fa623`, `aa2094c`).
+- T07–T10 cover My Plans, manual itinerary editing, spending review and Save, and saved-schedule views (`ed1d335`, `21ab468`, `a75ba1f`, `6cd0aef`).
+- T11 records the integrated browser and HTTP journeys, accessibility checks, and isolated release sign-off (`3cf8eb5`). T12 verifies rejection of a false estimate digest and unresolved spending (`fa4bed5`).
+
+The implementation is complete based on the merged work and the recorded automated journeys, live contract and Postman checks, and manual sign-off above. At `1351e08`, the Go planning, planning HTTP, weather adapter, and bootstrap tests passed without cache, and all 229 web planning tests passed. The integrated and manual results retain the tested revisions and environments documented above.
+
+Public exposure still requires separate release authorization and checks on the hosted candidate. Verify the applied migration, active data releases, application role privileges, protected-response caching through the deployed edge, and privacy of deployed logs and traces.
