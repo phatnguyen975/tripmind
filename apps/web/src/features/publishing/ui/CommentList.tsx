@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "@/shared/i18n";
 import { Button, Spinner } from "@/shared/ui";
@@ -9,6 +10,7 @@ import {
   publishingQueryKeys,
   viewerKey,
   addComment,
+  deleteComment,
 } from "../api/publishingApi";
 import type { Comment } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
@@ -80,6 +82,11 @@ export function CommentList({
   const [error, setError] = useState(false);
   const [sending, setSending] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [selected, setSelected] = useState<Comment | null>(null);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (retrying && !sending) submit.current?.focus();
   }, [retrying, sending]);
@@ -91,7 +98,60 @@ export function CommentList({
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled,
   });
-  const comments = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const comments = [
+    ...new Map(
+      query.data?.pages.flatMap((page) =>
+        page.items.map((item) => [item.commentId, item] as const),
+      ),
+    ).values(),
+  ];
+  const refreshCounts = () => {
+    void queryClient.invalidateQueries({
+      queryKey: publishingQueryKeys.post(actions.viewerKey, postId),
+      exact: true,
+    });
+    void queryClient.invalidateQueries({
+      queryKey: publishingQueryKeys.feed(actions.viewerKey),
+    });
+  };
+
+  const confirmDelete = async () => {
+    if (!selected || request.current) return;
+    request.current = true;
+    setDeleting(true);
+    setDeleteFailed(false);
+    try {
+      await deleteComment(client, postId, selected.commentId);
+      if (!list.current) return;
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      if (!list.current) return;
+      queryClient.setQueryData(
+        queryKey,
+        (data: typeof query.data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              items: page.items.filter(
+                (item) => item.commentId !== selected.commentId,
+              ),
+            })),
+          },
+      );
+      refreshCounts();
+      actions.announce(copy.commentDeleted);
+      setSelected(null);
+    } catch (failure) {
+      if (!list.current) return;
+      const problem = describePublishingProblem(failure);
+      if (problem.kind === "unauthenticated") actions.signInAgain();
+      else if (problem.kind === "postNotFound") actions.onGone(postId);
+      else setDeleteFailed(true);
+    } finally {
+      request.current = false;
+      setDeleting(false);
+    }
+  };
 
   if (query.isPending)
     return (
@@ -179,10 +239,26 @@ export function CommentList({
   };
 
   return (
-    <div className="space-y-3">
+    <div ref={list} tabIndex={-1} className="space-y-3">
       {!comments.length && <p>{copy.noComments}</p>}
       {comments.map((comment) => (
-        <CommentRow key={comment.commentId} comment={comment} locale={locale} />
+        <div key={comment.commentId}>
+          <CommentRow comment={comment} locale={locale} />
+          {actions.signedIn && comment.viewer?.canDelete && (
+            <Button
+              variant="ghost"
+              aria-label={`${copy.deleteComment} ${copy.yourComment}`}
+              onClick={(event) => {
+                deleteTrigger.current = event.currentTarget;
+                setDeleteFailed(false);
+                setSelected(comment);
+              }}
+            >
+              {copy.deleteComment}
+              <span className="sr-only"> {copy.yourComment}</span>
+            </Button>
+          )}
+        </div>
       ))}
       {query.hasNextPage && (
         <Button
@@ -193,6 +269,50 @@ export function CommentList({
           {query.isFetchingNextPage ? copy.loading : copy.showMore}
         </Button>
       )}
+      <Dialog.Root
+        open={selected !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setSelected(null);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
+          <Dialog.Content
+            className="fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(92vw,28rem)] -translate-x-1/2 -translate-y-1/2 space-y-4 overflow-y-auto rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--overlay-shadow)]"
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              const trigger = deleteTrigger.current;
+              if (trigger?.isConnected) trigger.focus();
+              else list.current?.focus();
+            }}
+          >
+            <Dialog.Title className="text-lg font-bold">
+              {copy.deleteCommentTitle}
+            </Dialog.Title>
+            <Dialog.Description>
+              {copy.deleteCommentDescription}
+            </Dialog.Description>
+            <Dialog.Close asChild>
+              <Button variant="ghost" disabled={deleting}>
+                {copy.close}
+              </Button>
+            </Dialog.Close>
+            {deleteFailed && <p role="alert">{copy.actionFailed}</p>}
+            <div className="flex flex-wrap justify-end gap-3">
+              <Dialog.Close asChild>
+                <Button disabled={deleting}>{copy.cancelCommentDelete}</Button>
+              </Dialog.Close>
+              <Button
+                variant="primary"
+                disabled={deleting}
+                onClick={() => void confirmDelete()}
+              >
+                {deleteFailed ? copy.tryAgain : copy.deleteComment}
+              </Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
       {enabled && (
         <form
           className="space-y-2 border-t border-[var(--line)]/40 pt-3"

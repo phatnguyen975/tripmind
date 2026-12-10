@@ -60,6 +60,45 @@ const pageHeading = (name: string) =>
   screen.findByRole("heading", { level: 1, name });
 
 describe("a single moment", () => {
+  it("confirms before deleting a comment and restores focus when cancelled", async () => {
+    serveSession("member");
+    servePost(lanMoment({ viewer: notLiked }));
+    const own = {
+      commentId: "8e0a2c4e-6a8c-4e0a-b2c4-5d7f9b1d3f46",
+      text: "My comment",
+      author: { displayName: "Minh", avatarUrl: null },
+      createdAt: "2026-12-09T03:30:00Z",
+      viewer: { canDelete: true },
+    };
+    let deletions = 0;
+    server.use(
+      http.get(`${api}/posts/${lanMomentId}/comments`, () =>
+        HttpResponse.json({ items: deletions ? [] : [own], nextCursor: null }),
+      ),
+      http.delete(
+        `${api}/posts/${lanMomentId}/comments/${own.commentId}`,
+        () => {
+          deletions++;
+          return new HttpResponse(null, { status: 204 });
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp();
+    const trigger = await screen.findByRole("button", {
+      name: "Xóa bình luận của bạn",
+    });
+    await user.click(trigger);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(deletions).toBe(0);
+    await user.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: "Xóa bình luận này?" });
+    await user.click(within(dialog).getByRole("button", { name: "Xóa" }));
+    await waitFor(() => expect(screen.queryByText(own.text)).toBeNull());
+    expect(deletions).toBe(1);
+  });
+
   it("replays an interrupted comment with the same key and refreshes the server count", async () => {
     serveSession("member");
     const keys: Array<string | null> = [];
