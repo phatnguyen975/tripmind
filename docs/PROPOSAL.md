@@ -137,7 +137,7 @@ Use one shared, versioned set of checked place data for search, planning and val
 - **Available priced options**, including menus, tickets and activity packages, with stable IDs, checked prices and a clear place association. Coverage follows the options documented for each place.
 - A precomputed **motorbike travel-time matrix**, identifying the locations involved and their travel times, sufficient to plan supported starting points and validate travel gaps between scheduled stops.
 
-An agent candidate must have checked opening hours and a visit whose mandatory costs can be calculated from the checked release. Count the cost of entering or participating once per person at each stop. Discovery can display options with unresolved prices as unavailable for planning.
+An agent candidate must have checked opening hours and a visit whose mandatory costs can be calculated from the checked release. Each agent-generated stop records at least one checked priced option per participant, including a zero-priced option for free entry when that is the only selection. Record required admission through a selected ticket or package that covers the visit. The estimate sums the recorded selections, including any separate add-ons, at their checked prices and quantities. The place's listed visit price is reference information and adds no separate charge to the agent-generated estimate. Discovery can display options with unresolved prices as unavailable for planning.
 
 All scheduled place and item IDs must exist in the checked data. Search, Agent Mode, Manual Mode, cost calculation and validation use consistent data and identify the dataset version used for a plan or evaluation.
 
