@@ -301,7 +301,15 @@ test.describe("queries", () => {
     await openDiscover(page);
 
     // The Vietnamese label comes from the release, so select by type code.
-    await page.locator('input[type="checkbox"][value="nightlife"]').click();
+    const nightlife = page.locator('input[type="checkbox"][value="nightlife"]');
+    await nightlife.click();
+    // Wait for navigation and its controlled checkbox state before adding
+    // the district, which derives its next query from the current URL.
+    await expect(page).toHaveURL(/\?type=nightlife$/);
+    await expect(nightlife).toBeChecked();
+    await expect
+      .poll(() => shape(api.searches.at(-1)))
+      .toEqual({ type: ["nightlife"], ...baseQuery });
     await page.getByRole("checkbox", { name: "Củ Chi" }).click();
 
     await expect

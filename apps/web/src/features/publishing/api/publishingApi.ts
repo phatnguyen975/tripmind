@@ -6,6 +6,7 @@ import {
   type LikeState,
   type Post,
   type PostPage,
+  type RichTextDocument,
 } from "./publishingSchemas";
 
 /** Posts per feed page, as the approved feed shows them. */
@@ -51,6 +52,52 @@ export async function getPost(
 ): Promise<Post> {
   return postSchema.parse(
     await client.request<unknown>(postPath(postId), { auth: true, signal }),
+  );
+}
+
+export async function publishMoment(
+  client: HttpClient,
+  content: RichTextDocument,
+  key: string,
+  signal?: AbortSignal,
+): Promise<Post> {
+  return postSchema.parse(
+    await client.request<unknown>("/moments", {
+      method: "POST",
+      auth: true,
+      headers: { "Idempotency-Key": key },
+      body: { content },
+      signal,
+    }),
+  );
+}
+
+export async function withdrawMoment(
+  client: HttpClient,
+  postId: string,
+  signal: AbortSignal,
+): Promise<void> {
+  await client.request<void>(`/moments/${encodeURIComponent(postId)}`, {
+    method: "DELETE",
+    auth: true,
+    signal,
+  });
+}
+
+export async function editMoment(
+  client: HttpClient,
+  postId: string,
+  revision: number,
+  content: RichTextDocument,
+  signal: AbortSignal,
+): Promise<Post> {
+  return postSchema.parse(
+    await client.request<unknown>(`/moments/${encodeURIComponent(postId)}`, {
+      method: "PUT",
+      auth: true,
+      body: { revision, content },
+      signal,
+    }),
   );
 }
 

@@ -21,6 +21,7 @@ import { changesMark, reapplyChangesSince } from "../model/likeCache";
 import { describePublishingProblem } from "../model/publishingProblem";
 import { usePostActions } from "../model/usePostActions";
 import { PostCard } from "../ui/PostCard";
+import { MomentComposer } from "../ui/MomentComposer";
 import { SignInDialog } from "../ui/SignInDialog";
 
 export interface MomentsPageProps {
@@ -190,7 +191,10 @@ export function MomentsPage({ client, status, account }: MomentsPageProps) {
         </h1>
         <p className="text-[var(--muted)]">{copy.feedIntro}</p>
       </div>
-      {/* FEAT-012-T04 adds the composer here. */}
+      {(status === "unauthenticated" ||
+        (status === "authenticated" && account?.role === "member")) && (
+        <MomentComposer key={actions.viewerKey} actions={actions} />
+      )}
       {body}
       <SignInDialog {...signInDialog} />
       <LiveAnnouncer announcement={announcement} testId="moments-announcer" />
