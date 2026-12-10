@@ -83,7 +83,9 @@ export function CommentList({
   const [sending, setSending] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [selected, setSelected] = useState<Comment | null>(null);
-  const [deleteFailed, setDeleteFailed] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState<"retry" | "denied" | null>(
+    null,
+  );
   const [deleting, setDeleting] = useState(false);
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -119,7 +121,7 @@ export function CommentList({
     if (!selected || request.current) return;
     request.current = true;
     setDeleting(true);
-    setDeleteFailed(false);
+    setDeleteFailed(null);
     try {
       await deleteComment(client, postId, selected.commentId);
       if (!list.current) return;
@@ -150,7 +152,13 @@ export function CommentList({
         void queryClient.invalidateQueries({ queryKey, exact: true });
         refreshCounts();
         setSelected(null);
-      } else setDeleteFailed(true);
+      } else {
+        setDeleteFailed(
+          problem.kind === "notAuthor" || problem.kind === "accessDenied"
+            ? "denied"
+            : "retry",
+        );
+      }
     } finally {
       request.current = false;
       setDeleting(false);
@@ -250,7 +258,7 @@ export function CommentList({
               aria-label={`${copy.deleteComment} ${copy.yourComment}`}
               onClick={(event) => {
                 deleteTrigger.current = event.currentTarget;
-                setDeleteFailed(false);
+                setDeleteFailed(null);
                 setSelected(comment);
               }}
             >
@@ -297,17 +305,23 @@ export function CommentList({
                 {copy.close}
               </Button>
             </Dialog.Close>
-            {deleteFailed && <p role="alert">{copy.actionFailed}</p>}
+            {deleteFailed && (
+              <p role="alert">
+                {deleteFailed === "denied"
+                  ? copy.ineligible
+                  : copy.actionFailed}
+              </p>
+            )}
             <div className="flex flex-wrap justify-end gap-3">
               <Dialog.Close asChild>
                 <Button disabled={deleting}>{copy.cancelCommentDelete}</Button>
               </Dialog.Close>
               <Button
                 variant="primary"
-                disabled={deleting}
+                disabled={deleting || deleteFailed === "denied"}
                 onClick={() => void confirmDelete()}
               >
-                {deleteFailed ? copy.tryAgain : copy.deleteComment}
+                {deleteFailed === "retry" ? copy.tryAgain : copy.deleteComment}
               </Button>
             </div>
           </Dialog.Content>
