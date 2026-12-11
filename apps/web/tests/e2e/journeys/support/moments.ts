@@ -110,3 +110,73 @@ export async function commentOverHttp(
   }
   return res.body;
 }
+
+/** Publishes a moment with the given content document over HTTP and returns it. */
+export async function publishDocumentOverHttp(
+  token: string,
+  document: Record<string, unknown>,
+): Promise<MomentPost> {
+  const res = await momentsApi<MomentPost>(token, "POST", "/moments", {
+    body: { content: document },
+    idempotencyKey: randomUUID(),
+  });
+  if (res.status !== 201) {
+    throw new Error(`publishDocumentOverHttp failed with status ${res.status}`);
+  }
+  return res.body;
+}
+
+/**
+ * A moment with a heading, bold text, a list and a link, and one unbroken
+ * word, so layout checks see every kind of content that can widen a card.
+ */
+export function richDocument(
+  heading: string,
+  unbrokenWord: string,
+): Record<string, unknown> {
+  const text = (value: string, marks?: unknown[]) => ({
+    type: "text",
+    text: value,
+    ...(marks ? { marks } : {}),
+  });
+  const item = (value: string) => ({
+    type: "listItem",
+    content: [{ type: "paragraph", content: [text(value)] }],
+  });
+  return {
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 2 }, content: [text(heading)] },
+      {
+        type: "paragraph",
+        content: [
+          text("Một buổi sáng "),
+          text("rất dài", [{ type: "bold" }]),
+          text(` ${unbrokenWord}`),
+        ],
+      },
+      {
+        type: "bulletList",
+        content: [item("Chợ Bến Thành"), item("Phố đi bộ Nguyễn Huệ")],
+      },
+      {
+        type: "paragraph",
+        content: [
+          text("Xem "),
+          text("bản đồ", [
+            {
+              type: "link",
+              attrs: {
+                href: "https://example.test/ban-do",
+                target: "_blank",
+                rel: "noopener noreferrer nofollow ugc",
+                class: null,
+              },
+            },
+          ]),
+          text(" để biết thêm."),
+        ],
+      },
+    ],
+  };
+}
