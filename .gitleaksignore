@@ -47,3 +47,18 @@ b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/tests/integration/publishi
 # client test. No system issued this value; it is a fixed string that the test
 # sends to a controlled mock. Format: commit:file:rule:line.
 208e3b406f93de84c8b1d9c1f8c2252566335c43:apps/web/src/features/plans/api/schedulesApi.test.ts:generic-api-key:535
+
+# Verified false positives: fabricated Idempotency-Key values in the FEAT-012
+# publishing live-contract test (the publishKey, commentKey, withdrawKey,
+# otherKey and key constants). No system issued these values; they are fixed
+# UUIDs that the test sends to a disposable database. Format:
+# commit:file:rule:line.
+0c8ef1c886d43a121617a652a236f5ce7d1ed74b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:419
+0c8ef1c886d43a121617a652a236f5ce7d1ed74b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:518
+0c8ef1c886d43a121617a652a236f5ce7d1ed74b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:519
+0c8ef1c886d43a121617a652a236f5ce7d1ed74b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:520
+0c8ef1c886d43a121617a652a236f5ce7d1ed74b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:575
+0c8ef1c886d43a121617a652a236f5ce7d1ed74b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:632
+0c8ef1c886d43a121617a652a236f5ce7d1ed74b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:633
+3c34668201277b6f07381e9677d492457bd6fb2b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:223
+3c34668201277b6f07381e9677d492457bd6fb2b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:224
