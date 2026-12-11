@@ -63,6 +63,10 @@
     {
       "target": "docs/contracts/components/schemas/planning/agent-tool-results.yaml",
       "revision": "6aa6f9fa8dc0050e4f302eb3d579e6709dbda3b7"
+    },
+    {
+      "target": "docs/features/FEAT-006/data-impact.md",
+      "revision": "e33be82a35f6476ae7340c292d26478c2d68c8dc"
     }
   ],
   "quality-allocations": [
