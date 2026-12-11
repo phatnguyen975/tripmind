@@ -81,3 +81,32 @@ export async function publishMomentOverHttp(
   }
   return res.body;
 }
+
+/** Likes a post over HTTP for setup. */
+export async function likeOverHttp(
+  token: string,
+  postId: string,
+): Promise<void> {
+  const res = await momentsApi(token, "PUT", `/posts/${postId}/my-like`);
+  if (res.status !== 200) {
+    throw new Error(`likeOverHttp failed with status ${res.status}`);
+  }
+}
+
+/** Comments on a post over HTTP for setup and returns the comment. */
+export async function commentOverHttp(
+  token: string,
+  postId: string,
+  text: string,
+): Promise<MomentComment> {
+  const res = await momentsApi<MomentComment>(
+    token,
+    "POST",
+    `/posts/${postId}/comments`,
+    { body: { text }, idempotencyKey: randomUUID() },
+  );
+  if (res.status !== 201) {
+    throw new Error(`commentOverHttp failed with status ${res.status}`);
+  }
+  return res.body;
+}
