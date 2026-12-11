@@ -260,12 +260,15 @@ test.describe("Moment content safety in the real UI (FEAT-012-T06.7-AC-03)", () 
     ).toBeVisible();
     await expect(editor.locator("a")).toHaveCount(0);
 
-    const request = page.waitForRequest(
-      (req) =>
-        req.method() === "POST" && new URL(req.url()).pathname === "/moments",
+    const response = page.waitForResponse(
+      (res) =>
+        res.request().method() === "POST" &&
+        new URL(res.url()).pathname === "/moments",
     );
     await page.getByRole("button", { name: "Đăng", exact: true }).click();
-    expect(JSON.stringify((await request).postDataJSON())).not.toContain(
+    const published = await response;
+    expect(published.status()).toBe(201);
+    expect(JSON.stringify(published.request().postDataJSON())).not.toContain(
       "link",
     );
     await page.reload();
