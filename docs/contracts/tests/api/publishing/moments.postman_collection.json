@@ -1,0 +1,864 @@
+{
+  "info": {
+    "name": "TripMind Publishing API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every Publishing response, including problems, must not be stored.",
+          "if (pm.request.url.getPath().match(/^\\/(posts|moments)(\\/|$)/)) {",
+          "  pm.test(\"carries Cache-Control: no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.equal(\"no-store\"));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "lanToken",
+      "value": ""
+    },
+    {
+      "key": "minhToken",
+      "value": ""
+    },
+    {
+      "key": "bitesToken",
+      "value": ""
+    },
+    {
+      "key": "postId",
+      "value": ""
+    },
+    {
+      "key": "commentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Sign In as Lan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"lan@publishing.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"lanToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh@publishing.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"minhToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Saigon Bites",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"bites@publishing.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"bitesToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Publish and Replay a Moment (AC-001)",
+      "item": [
+        {
+          "name": "Lan Publishes a Moment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lanToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "5d0f8a1c-2b3e-4f60-9a7b-8c1d2e3f4a5b"
+              }
+            ],
+            "url": "{{baseUrl}}/moments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"content\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Bánh mì at dawn\"}]}]}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const post = pm.response.json();",
+                  "pm.test(\"is a moment at revision 1, not edited\", () => { pm.expect(post.kind).to.equal(\"moment\"); pm.expect(post.revision).to.equal(1); pm.expect(post.editedAt).to.equal(null); });",
+                  "pm.test(\"points Location at the moment\", () => pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/posts/\" + post.postId));",
+                  "pm.collectionVariables.set(\"postId\", post.postId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replaying the Key Returns the Same Moment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lanToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "5d0f8a1c-2b3e-4f60-9a7b-8c1d2e3f4a5b"
+              }
+            ],
+            "url": "{{baseUrl}}/moments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"content\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Bánh mì at dawn\"}]}]}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"is the published moment\", () => pm.expect(pm.response.json().postId).to.equal(pm.collectionVariables.get(\"postId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publishing without a Session Is Refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "6e1a9b2d-3c4f-4071-8b8c-9d2e3f4a5b6c"
+              }
+            ],
+            "url": "{{baseUrl}}/moments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"content\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Bánh mì at dawn\"}]}]}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"is an RFC 9457 problem\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
+                  "pm.test(\"names the documented problem\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:invalid-access-token\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Business Account Cannot Publish",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bitesToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "6e1a9b2d-3c4f-4071-8b8c-9d2e3f4a5b6c"
+              }
+            ],
+            "url": "{{baseUrl}}/moments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"content\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Bánh mì at dawn\"}]}]}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"is an RFC 9457 problem\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
+                  "pm.test(\"names the documented problem\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:access-denied\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Read the Feed and a Moment (AC-016)",
+      "item": [
+        {
+          "name": "A Signed-Out Reader Sees the Feed without Viewer State",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/posts"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const feed = pm.response.json();",
+                  "const post = feed.items.find((item) => item.postId === pm.collectionVariables.get(\"postId\"));",
+                  "pm.test(\"lists the moment\", () => pm.expect(post).to.be.an(\"object\"));",
+                  "pm.test(\"states no viewer\", () => pm.expect(feed.items.every((item) => item.viewer === null)).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Signed-In Reader Sees Viewer State",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/posts"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const post = pm.response.json().items.find((item) => item.postId === pm.collectionVariables.get(\"postId\"));",
+                  "pm.test(\"states that the reader has not liked it\", () => pm.expect(post.viewer.likedByMe).to.equal(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Signed-Out Reader Opens the Moment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/posts/{{postId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"states no viewer\", () => pm.expect(pm.response.json().viewer).to.equal(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Author Opens the Moment and May Edit It",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lanToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/posts/{{postId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"may edit and withdraw\", () => { const viewer = pm.response.json().viewer; pm.expect(viewer.canEdit).to.equal(true); pm.expect(viewer.canWithdraw).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An Unknown Moment Is Not Found",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/posts/00000000-0000-4000-8000-0000000000ff"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"is an RFC 9457 problem\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
+                  "pm.test(\"names the documented problem\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:post-not-found\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Like and Unlike (AC-005)",
+      "item": [
+        {
+          "name": "Liking without a Session Is Refused",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/posts/{{postId}}/my-like"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"is an RFC 9457 problem\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
+                  "pm.test(\"names the documented problem\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:invalid-access-token\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Likes the Moment",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/posts/{{postId}}/my-like"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"counts one like\", () => { const like = pm.response.json(); pm.expect(like.likeCount).to.equal(1); pm.expect(like.likedByMe).to.equal(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Unlikes the Moment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/posts/{{postId}}/my-like"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"counts no like\", () => { const like = pm.response.json(); pm.expect(like.likeCount).to.equal(0); pm.expect(like.likedByMe).to.equal(false); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Comment, List and Delete (AC-006, AC-007)",
+      "item": [
+        {
+          "name": "Minh Comments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "6e1a9b2d-3c4f-4071-8b8c-9d2e3f4a5b6c"
+              }
+            ],
+            "url": "{{baseUrl}}/posts/{{postId}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"text\":\"Looks great\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const comment = pm.response.json();",
+                  "pm.test(\"keeps the text\", () => pm.expect(comment.text).to.equal(\"Looks great\"));",
+                  "pm.collectionVariables.set(\"commentId\", comment.commentId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replaying the Key Returns the Same Comment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "6e1a9b2d-3c4f-4071-8b8c-9d2e3f4a5b6c"
+              }
+            ],
+            "url": "{{baseUrl}}/posts/{{postId}}/comments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"text\":\"Looks great\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"is the comment sent\", () => pm.expect(pm.response.json().commentId).to.equal(pm.collectionVariables.get(\"commentId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Signed-Out Reader Lists the Comments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/posts/{{postId}}/comments"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"lists the comment once\", () => pm.expect(pm.response.json().items.map((item) => item.commentId)).to.eql([pm.collectionVariables.get(\"commentId\")]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleting without a Session Is Refused",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/posts/{{postId}}/comments/{{commentId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"is an RFC 9457 problem\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
+                  "pm.test(\"names the documented problem\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:invalid-access-token\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Deletes the Comment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/posts/{{postId}}/comments/{{commentId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleting Again Still Succeeds",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/posts/{{postId}}/comments/{{commentId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Edit and Withdraw (AC-021, AC-027)",
+      "item": [
+        {
+          "name": "Lan Edits the Moment",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lanToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/moments/{{postId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\": 1, \"content\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Bánh mì at dusk\"}]}]}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"is revision 2 and edited\", () => { const post = pm.response.json(); pm.expect(post.revision).to.equal(2); pm.expect(post.editedAt).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Stale Revision Is a Conflict",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lanToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/moments/{{postId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\": 1, \"content\": {\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Stale\"}]}]}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"is an RFC 9457 problem\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lan Withdraws the Moment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lanToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/moments/{{postId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Withdrawn Moment Is Not Found",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{lanToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/posts/{{postId}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"is an RFC 9457 problem\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
+                  "pm.test(\"names the documented problem\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:post-not-found\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
