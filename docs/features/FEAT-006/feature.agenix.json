@@ -34,7 +34,13 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "READY",
+  "status": "IN-PROGRESS",
+  "references": [
+    {
+      "target": "docs/features/FEAT-006/spec.md",
+      "revision": "96908853958ed0f00dccfe695526a93c888ce566"
+    }
+  ],
   "quality-allocations": [
     {
       "requirement-ref": {
