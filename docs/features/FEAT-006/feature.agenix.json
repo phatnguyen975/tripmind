@@ -39,6 +39,30 @@
     {
       "target": "docs/features/FEAT-006/spec.md",
       "revision": "96908853958ed0f00dccfe695526a93c888ce566"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "6aa6f9fa8dc0050e4f302eb3d579e6709dbda3b7"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "6aa6f9fa8dc0050e4f302eb3d579e6709dbda3b7"
+    },
+    {
+      "target": "docs/features/FEAT-006/api-contract.md",
+      "revision": "6aa6f9fa8dc0050e4f302eb3d579e6709dbda3b7"
+    },
+    {
+      "target": "docs/contracts/components/schemas/planning/agent-stage-output.yaml",
+      "revision": "6aa6f9fa8dc0050e4f302eb3d579e6709dbda3b7"
+    },
+    {
+      "target": "docs/contracts/components/schemas/planning/agent-tool-arguments.yaml",
+      "revision": "6aa6f9fa8dc0050e4f302eb3d579e6709dbda3b7"
+    },
+    {
+      "target": "docs/contracts/components/schemas/planning/agent-tool-results.yaml",
+      "revision": "6aa6f9fa8dc0050e4f302eb3d579e6709dbda3b7"
     }
   ],
   "quality-allocations": [
