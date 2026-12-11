@@ -51,6 +51,14 @@ export interface MomentPost {
   viewer: { likedByMe: boolean; canEdit: boolean; canWithdraw: boolean } | null;
 }
 
+export interface MomentComment {
+  commentId: string;
+  author: { displayName: string; avatarUrl: string | null };
+  text: string;
+  createdAt: string;
+  viewer: { canDelete: boolean } | null;
+}
+
 /** A single-paragraph rich-text document. */
 export function paragraphDocument(text: string): Record<string, unknown> {
   return {
