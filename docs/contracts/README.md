@@ -33,6 +33,8 @@ Group contract tests and Postman scenarios under `tests/contract/<capability>/` 
 
 For feature context, use the [feature catalog](../features/catalog.agenix.json) and its linked `api-contract.md`, when present. Review compatibility before changing an operation, following the [HTTP Interface Conventions](../blueprint/conventions/interfaces.convention.md).
 
+The Agent Mode operations are registered under `/planning-sessions/{sessionId}/agent-runs` with JSON resource reads and a `text/event-stream` progress read. See the [FEAT-006 interface notes](../features/FEAT-006/api-contract.md) for internal model and tool schema entry points.
+
 ## Run Against the Backend
 
 Contract tests use `API_BASE_URL`, or the server URL in OpenAPI if unset. Start an isolated backend using the [backend guide](../../apps/backend/README.md), then run:

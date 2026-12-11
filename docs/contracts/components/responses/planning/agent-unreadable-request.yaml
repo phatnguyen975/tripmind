@@ -1,0 +1,21 @@
+description: The JSON body is unreadable or, for Start, the required retry key is missing or malformed.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      invalid-json:
+        value:
+          type: urn:tripmind:problem:invalid-json
+          title: Invalid JSON
+          status: 400
+          detail: Send a valid JSON object.
+      invalid-idempotency-key:
+        value:
+          type: urn:tripmind:problem:invalid-idempotency-key
+          title: A valid Idempotency-Key is required
+          status: 400
+          detail: Send a key of 16–128 letters, digits, hyphens or underscores.

@@ -1,0 +1,89 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session that owns the run.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+  - name: runId
+    in: path
+    required: true
+    description: Run in the specified session.
+    schema:
+      $ref: ../../components/schemas/planning/agent-run-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
+get:
+  operationId: getAgentProposal
+  tags:
+    - Itinerary Planning
+  summary: Read the checked candidate proposal
+  description: |-
+    ### Access
+
+    Creator only.
+
+    ### Content
+
+    Read this resource after the run snapshot says `proposalAvailable: true`. The proposal includes bounded checked place facts, suitability scores per participant, a suggested day frame and the saved selection for a complete proposal. Use its revision when updating or confirming selection.
+
+    The response uses the checked release pinned to the run. Current place details may come from a later release. The displayed rationale is authored in the run's `language`; changing the interface language does not rewrite it. Render rationales as text. Use the current run snapshot for the explanation and recovery action when a result is partial.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: A checked proposal or non-confirmable partial result.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-proposal.yaml
+          example:
+            runId: 125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+            inputRevision: 1
+            release:
+              version: hcm-r1
+            language: vi
+            kind: partial
+            candidates:
+              - place:
+                  placeId: p017
+                  nameVi: Phố đi bộ Nguyễn Huệ
+                  nameEn: Nguyen Hue Walking Street
+                  indoorOutdoor: outdoor
+                  available: true
+                scores:
+                  - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                    score: 8
+                    rationale: Không gian ngoài trời phù hợp với sở thích đi bộ.
+            dayFrame:
+              - date: "2026-12-12"
+                period: morning
+                placeIds:
+                  - p017
+            selection: null
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/agent-resource-not-found.yaml
+    "409":
+      description: There is no proposal result to read for this run.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            agent-proposal-unavailable:
+              value:
+                type: urn:tripmind:problem:agent-proposal-unavailable
+                title: Proposal unavailable
+                status: 409
+                detail: Read the run snapshot for the current progress or failure.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

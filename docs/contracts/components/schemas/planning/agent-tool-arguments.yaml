@@ -1,0 +1,131 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+description:
+  Internal Agent Tool Gateway argument contracts. Each named definition is used by the same tool in product and evaluation. Closed argument objects reject unknown and model-supplied
+  authority fields.
+$defs:
+  get_profile:
+    oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+          - member
+        properties:
+          member:
+            type: string
+            description: Run-local participant reference.
+            minLength: 1
+      - type: object
+        additionalProperties: false
+        required:
+          - members
+        properties:
+          members:
+            type: array
+            minItems: 1
+            maxItems: 20
+            uniqueItems: true
+            items:
+              type: string
+              description: Run-local participant reference.
+              minLength: 1
+  search_places:
+    type: object
+    additionalProperties: false
+    properties:
+      type:
+        type: string
+        description: Checked place type ID.
+      district:
+        type: string
+        description: Checked district ID.
+      setting:
+        type: string
+        enum:
+          - indoor
+          - outdoor
+      date:
+        $ref: ./local-date.yaml
+      time:
+        type: string
+        description: Local clock time.
+        pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+      priceLevel:
+        type: integer
+        minimum: 1
+        maximum: 4
+    description: Search the bounded eligible place projection. A time requires its civil date. An omitted filter imposes no additional restriction.
+  get_menu:
+    oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+          - place
+        properties:
+          place:
+            $ref: ../places/place-id.yaml
+      - type: object
+        additionalProperties: false
+        required:
+          - places
+        properties:
+          places:
+            type: array
+            minItems: 1
+            maxItems: 12
+            uniqueItems: true
+            items:
+              $ref: ../places/place-id.yaml
+  get_travel_time:
+    oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+          - from
+          - to
+        properties:
+          from:
+            $ref: ../places/place-id.yaml
+          to:
+            $ref: ../places/place-id.yaml
+      - type: object
+        additionalProperties: false
+        required:
+          - places
+        properties:
+          places:
+            type: array
+            minItems: 2
+            maxItems: 13
+            uniqueItems: true
+            items:
+              $ref: ../places/place-id.yaml
+        description: Request directed legs among these distinct nodes, which can include the run origin and eligible places.
+  get_weather:
+    oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+          - date
+        properties:
+          date:
+            $ref: ./local-date.yaml
+          hour:
+            type: integer
+            minimum: 0
+            maximum: 23
+      - type: object
+        additionalProperties: false
+        required:
+          - dates
+        properties:
+          dates:
+            type: array
+            minItems: 1
+            maxItems: 8
+            uniqueItems: true
+            items:
+              $ref: ./local-date.yaml
+  compute_cost:
+    $ref: ./agent-stage-output.yaml#/$defs/draft
+  validate_plan:
+    $ref: ./agent-stage-output.yaml#/$defs/draft

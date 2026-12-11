@@ -19,6 +19,9 @@ properties:
     minLength: 1
     examples:
       - Gửi xe máy
+  quantity:
+    $ref: ./quantity.yaml
+    description: Units selected. Omission means one. Agent Mode responses include it.
   priceVnd:
     type:
       - integer

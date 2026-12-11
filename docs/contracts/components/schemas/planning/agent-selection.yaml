@@ -1,0 +1,32 @@
+type: object
+additionalProperties: false
+required:
+  - selectionRevision
+  - pinnedPlaceIds
+  - removedPlaceIds
+  - confirmed
+properties:
+  selectionRevision:
+    $ref: ./revision.yaml
+    description: Version to supply when changing or confirming the selection.
+  pinnedPlaceIds:
+    type: array
+    maxItems: 12
+    uniqueItems: true
+    items:
+      $ref: ../places/place-id.yaml
+  removedPlaceIds:
+    type: array
+    maxItems: 12
+    uniqueItems: true
+    items:
+      $ref: ../places/place-id.yaml
+  confirmed:
+    type: boolean
+    description: True when this version was confirmed. An edit after generation creates a new unconfirmed version.
+description: The creator's saved choices on a complete proposal.
+examples:
+  - selectionRevision: 1
+    pinnedPlaceIds: []
+    removedPlaceIds: []
+    confirmed: false

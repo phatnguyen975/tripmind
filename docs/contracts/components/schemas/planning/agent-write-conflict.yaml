@@ -1,0 +1,15 @@
+description: A conflict using the existing planning error extensions when its problem type requires them.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - if:
+      properties:
+        type:
+          const: urn:tripmind:problem:planning-revision-stale
+    then:
+      $ref: ./stale-revision-problem.yaml
+  - if:
+      properties:
+        type:
+          const: urn:tripmind:problem:planning-session-closed
+    then:
+      $ref: ./session-closed-problem.yaml

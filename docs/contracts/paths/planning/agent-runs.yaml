@@ -1,0 +1,210 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session that owns the run.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
+post:
+  operationId: startAgentRun
+  tags:
+    - Itinerary Planning
+  summary: Start Agent Mode proposal work
+  description: |-
+    ### Access
+
+    Requires an active member and the creator of the session.
+
+    ### Admission
+
+    The session must be open in `agent` mode. Send the session's current `inputRevision`; trip inputs, participants and budget come from the session. TripMind accepts and queues one run with pinned evidence, returning `202` and its snapshot location. The previous editable draft remains available. Accepting a new start supersedes older active work in this workspace. Queue saturation returns `503 agent-queue-unavailable` before admission.
+
+    ### Retries
+
+    The optional `language` is part of the submitted request. Omission and explicit `vi` are equivalent. Keep it unchanged on retry even if the interface language changes.
+
+    Generate a new `Idempotency-Key` per intentional start. Authorized identical retries, including concurrent retries, return the original run's latest snapshot with `200`. The key is scoped to the creator across sessions for this operation and stays bound while the admitted run is retained. The submitted session, revision and normalized request fields define a matching retry. A changed budget, evidence release or calendar date after admission does not change that identity. Resolve an authorized replay before applying admission guards for new work. A rejected admission binds no key. A different submission using a bound key returns `409 idempotency-key-reused`.
+
+    ### Frontend Follow-Up
+
+    Use the `Location` snapshot and open a progress stream while the run is active. When a checked proposal is available, read it before confirming. Never retry a lost response with a fresh key.
+  security:
+    - accessToken: []
+  parameters:
+    - name: Idempotency-Key
+      in: header
+      required: true
+      description: Creator-generated retry identity. Follow the same syntax as planning Save.
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9_-]{16,128}$
+      example: d48af625-951e-457d-afd7-14572d126c3c
+  requestBody:
+    required: true
+    description: Reviewed session revision and optional language for model-written rationales.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - inputRevision
+          properties:
+            inputRevision:
+              $ref: ../../components/schemas/planning/revision.yaml
+            language:
+              type: string
+              enum: [vi, en]
+              default: vi
+              description: Language of model-written rationales for this run. Omission means `vi`. The `Accept-Language` header separately controls backend messages.
+        example:
+          inputRevision: 1
+          language: vi
+  responses:
+    "200":
+      description: The original run snapshot for a matching replay.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+        Location:
+          description: Relative URI of the run snapshot.
+          schema:
+            type: string
+            format: uri-reference
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-run.yaml
+          example:
+            runId: 125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+            inputRevision: 1
+            progressRevision: 1
+            state: queued
+            phase: proposal
+            milestone: queued
+            proposalAvailable: false
+            resultAvailable: false
+            actions:
+              editSelection: false
+              confirmSelection: false
+              adoptResult: false
+            selectionRevision: null
+            outcome: null
+    "202":
+      description: New run admitted and pending work recorded.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+        Location:
+          description: Relative URI of the run snapshot.
+          schema:
+            type: string
+            format: uri-reference
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-run.yaml
+          example:
+            runId: 125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+            inputRevision: 1
+            progressRevision: 1
+            state: queued
+            phase: proposal
+            milestone: queued
+            proposalAvailable: false
+            resultAvailable: false
+            actions:
+              editSelection: false
+              confirmSelection: false
+              adoptResult: false
+            selectionRevision: null
+            outcome: null
+    "400":
+      $ref: ../../components/responses/planning/agent-unreadable-request.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/session-not-found.yaml
+    "409":
+      description: The run was not admitted because the session or current inputs do not allow it, or the key is already bound.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-write-conflict.yaml
+          examples:
+            planning-session-closed:
+              value:
+                type: urn:tripmind:problem:planning-session-closed
+                title: Planning session closed
+                status: 409
+                detail: Open an editable session to start work.
+                state: cancelled
+                scheduleId: null
+            planning-mode-conflict:
+              value:
+                type: urn:tripmind:problem:planning-mode-conflict
+                title: Agent Mode required
+                status: 409
+                detail: Open an Agent Mode session before starting a run.
+            planning-revision-stale:
+              value:
+                type: urn:tripmind:problem:planning-revision-stale
+                title: Trip inputs have changed
+                status: 409
+                detail: Read the current session and review its inputs.
+                currentInputRevision: 2
+                currentDraft:
+                  draftRevision: 5
+                  itinerary: []
+            group-budget-required:
+              value:
+                type: urn:tripmind:problem:group-budget-required
+                title: Group budget required
+                status: 409
+                detail: Set the group budget before starting a run.
+            idempotency-key-reused:
+              value:
+                type: urn:tripmind:problem:idempotency-key-reused
+                title: This start key was already used
+                status: 409
+                detail: Send a new key for a different start.
+            agent-trip-inputs-invalid:
+              value:
+                type: urn:tripmind:problem:agent-trip-inputs-invalid
+                title: Trip inputs cannot be used for a new run
+                status: 409
+                detail: Read the session and correct its dates, budget or selected participants.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/planning/agent-invalid-input.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      description: No checked release is active or pending work is at capacity. No run is admitted.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            places-unavailable:
+              value:
+                type: urn:tripmind:problem:places-unavailable
+                title: Places are temporarily unavailable
+                status: 503
+                detail: Try again when a checked release is available.
+            agent-queue-unavailable:
+              value:
+                type: urn:tripmind:problem:agent-queue-unavailable
+                title: Agent planning is busy
+                status: 503
+                detail: Keep your draft and retry the same start later.

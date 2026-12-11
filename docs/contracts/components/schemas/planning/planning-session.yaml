@@ -53,6 +53,16 @@ properties:
       - type: "null"
   draft:
     $ref: ./draft.yaml
+  currentRunId:
+    description: Run to resume for Agent Mode. Null or omitted if the session has no current run. Omitted for Manual Mode.
+    oneOf:
+      - $ref: ./agent-run-id.yaml
+      - type: "null"
+  draftRunId:
+    description: Run that supplied the draft's agent material, when available. Starting another run or editing the draft retains this association. Applying another run's material replaces it, and clearing the draft removes it.
+    oneOf:
+      - $ref: ./agent-run-id.yaml
+      - type: "null"
   evaluationStatus:
     type: string
     enum:

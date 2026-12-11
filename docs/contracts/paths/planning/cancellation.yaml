@@ -19,6 +19,8 @@ post:
 
     Cancels the open session. It leaves the open-session list, frees one of the 20 open-session slots and can no longer be changed or saved. It remains readable by its creator with `state: cancelled`. This operation does not depend on the active checked release.
 
+    Closing an Agent Mode session also cancels its pending agent work and prevents late results from storing a draft.
+
     ### Retries
 
     A session can be cancelled once. Cancelling a session that is already cancelled or saved returns `409 planning-session-closed` with its `state`. After a lost response, treat `state: cancelled` as a completed cancellation.

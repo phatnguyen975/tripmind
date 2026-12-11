@@ -1,0 +1,141 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session that owns the run.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+  - name: runId
+    in: path
+    required: true
+    description: Run in the specified session.
+    schema:
+      $ref: ../../components/schemas/planning/agent-run-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
+put:
+  operationId: replaceAgentSelection
+  tags:
+    - Itinerary Planning
+  summary: Save pins and removals
+  description: |-
+    ### Access
+
+    Creator only. Use the current run of the open Agent Mode session.
+
+    ### Selection Revision
+
+    Replace the entire pinned and removed sets for the supplied `selectionRevision`; empty arrays clear the corresponding set. The sets must be disjoint subsets of the complete proposal and at least one candidate must remain. A successful change advances the revision and leaves the selection unconfirmed. Sending identical sets for the current revision returns the stored selection without a new revision.
+
+    ### Regeneration and Conflicts
+
+    After a generation attempt, a changed selection can return the same run to awaiting confirmation when the inputs are unchanged and the remaining allowance permits another generation. An edit alone queues no work. If the revision is stale, read the current proposal before editing again. If the trip inputs changed, start a new run. Keeping the prior editable draft lets the creator continue editing while the new selection is reviewed.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Expected selection revision and the complete pinned and removed sets.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - selectionRevision
+            - pinnedPlaceIds
+            - removedPlaceIds
+          properties:
+            selectionRevision:
+              $ref: ../../components/schemas/planning/revision.yaml
+            pinnedPlaceIds:
+              type: array
+              maxItems: 12
+              uniqueItems: true
+              examples:
+                - [p017]
+              items:
+                $ref: ../../components/schemas/planning/../places/place-id.yaml
+            removedPlaceIds:
+              type: array
+              maxItems: 12
+              uniqueItems: true
+              examples:
+                - []
+              items:
+                $ref: ../../components/schemas/planning/../places/place-id.yaml
+        example:
+          selectionRevision: 1
+          pinnedPlaceIds:
+            - p017
+          removedPlaceIds: []
+  responses:
+    "200":
+      description: The saved selection and its revision.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-selection.yaml
+          example:
+            selectionRevision: 2
+            pinnedPlaceIds:
+              - p017
+            removedPlaceIds: []
+            confirmed: false
+    "400":
+      $ref: ../../components/responses/planning/agent-unreadable-request.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/agent-resource-not-found.yaml
+    "409":
+      description: The selection is stale or not editable for this run.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-write-conflict.yaml
+          examples:
+            agent-selection-stale:
+              value:
+                type: urn:tripmind:problem:agent-selection-stale
+                title: Selection revision changed
+                status: 409
+                detail: Read the latest proposal and review the saved selection.
+            agent-selection-not-editable:
+              value:
+                type: urn:tripmind:problem:agent-selection-not-editable
+                title: Selection cannot be edited
+                status: 409
+                detail: Read the current run status for the available action.
+            agent-input-revision-stale:
+              value:
+                type: urn:tripmind:problem:agent-input-revision-stale
+                title: Trip inputs changed
+                status: 409
+                detail: Start a new run for these trip inputs.
+            agent-run-limit-reached:
+              value:
+                type: urn:tripmind:problem:agent-run-limit-reached
+                title: Run allowance exhausted
+                status: 409
+                detail: Review the current result or continue editing the existing draft.
+            planning-session-closed:
+              value:
+                type: urn:tripmind:problem:planning-session-closed
+                title: Planning session closed
+                status: 409
+                detail: This session cannot be changed.
+                state: cancelled
+                scheduleId: null
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/planning/agent-invalid-input.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

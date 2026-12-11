@@ -122,6 +122,8 @@ post:
 
     ### Effect
 
+    For Agent Mode, send the estimate digest from the reviewed workspace evaluation. Run results and previews cannot supply that digest. The backend checks the originating confirmed run when the draft contains agent material. Current checked selections and quantities determine accepted spending.
+
     On acceptance it stores, in one step, the schedule with its inputs, stops, selections, participant estimates, applicable budget, warnings and evidence; marks the session saved; records the Save key; and, for a group trip, makes the schedule visible to the group's current eligible members. Warnings do not prevent Save.
 
     ### Idempotency
