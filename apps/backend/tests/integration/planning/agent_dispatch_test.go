@@ -1,0 +1,221 @@
+//go:build integration
+
+package planningintegration
+
+import (
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
+)
+
+func dispatchFixture(t *testing.T) (*store, postgres.PlanningAgentWork, planning.AgentClaim, *time.Time) {
+	t.Helper()
+	s := newStore(t)
+	seedAgentWork(t, s)
+	now := time.Date(2026, 12, 7, 3, 1, 0, 0, time.UTC)
+	work := postgres.PlanningAgentWork{Pool: s.pool, Now: func() time.Time { return now }}
+	claim, found, err := work.Claim(s.ctx, 1, time.Minute)
+	if err != nil || !found || claim.RunID != workOne {
+		t.Fatalf("initial claim = %+v, %t, %v", claim, found, err)
+	}
+	return s, work, claim, &now
+}
+
+func requireDispatchCounters(t *testing.T, s *store, run string, calls, rounds, milliseconds int) {
+	t.Helper()
+	var actual [3]int
+	err := s.conn.QueryRow(s.ctx, `SELECT tool_attempt_count, repair_rounds_used, processing_ms
+		FROM agent_runs WHERE id = $1`, run).Scan(&actual[0], &actual[1], &actual[2])
+	if want := [3]int{calls, rounds, milliseconds}; err != nil || actual != want {
+		t.Fatalf("run counters = %v, %v, want %v", actual, err, want)
+	}
+}
+
+func requireDispatchEvents(t *testing.T, s *store, reservation planning.AgentDispatchReservation, want ...string) {
+	t.Helper()
+	rows, err := s.conn.Query(s.ctx, `SELECT outcome FROM agent_run_events
+		WHERE run_id = $1 AND event_no >= $2 AND event_no < $2 + $3 ORDER BY event_no`,
+		reservation.RunID, reservation.FirstEventNo, len(want))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var outcome string
+		if err := rows.Scan(&outcome); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, outcome)
+	}
+	if err := rows.Err(); err != nil || !slices.Equal(got, want) {
+		t.Fatalf("dispatch event outcomes = %v, %v, want %v", got, err, want)
+	}
+}
+
+func TestAgentDispatchReservesBatchAndSettlesOnce(t *testing.T) {
+	s, work, claim, now := dispatchFixture(t)
+	*now = now.Add(2 * time.Second)
+	request := planning.AgentDispatchRequest{Operation: planning.AgentOptionalToolBatch, BatchSize: 2, Window: 10 * time.Second}
+	reserved, err := work.ReserveDispatch(s.ctx, claim, request)
+	if err != nil || reserved.RunID != claim.RunID || reserved.FirstEventNo <= 0 ||
+		reserved.AttemptCount != 2 || !reserved.Deadline.Equal(now.Add(10*time.Second)) {
+		t.Fatalf("reservation = %+v, %v", reserved, err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 6, 1, 22_000)
+	requireDispatchEvents(t, s, reserved, "reserved", "reserved")
+	if next, err := work.ReserveDispatch(s.ctx, claim, request); err == nil || next.FirstEventNo != 0 {
+		t.Fatalf("second reservation during unresolved batch = %+v, %v", next, err)
+	}
+	if err := work.PublishProgress(s.ctx, claim, planning.AgentProgress{Milestone: "findingCandidates", State: "awaiting_confirmation"}); err == nil {
+		t.Fatal("stage released its slot with unresolved work")
+	}
+
+	// The observed result arrived three seconds after dispatch. Two further
+	// seconds pass before its settlement reaches the store.
+	settled := planning.AgentDispatchSettlement{
+		CompletedAt: now.Add(3 * time.Second),
+		Outcomes:    []planning.AgentAttemptOutcome{planning.AgentAttemptSucceeded, planning.AgentAttemptRejected},
+	}
+	*now = now.Add(5 * time.Second)
+	settlements := make(chan error, 2)
+	for range 2 {
+		go func() { settlements <- work.SettleDispatch(s.ctx, claim, reserved, settled) }()
+	}
+	for range 2 {
+		if err := <-settlements; err != nil {
+			t.Fatalf("settle or replay: %v", err)
+		}
+	}
+	// Replaying an acknowledgement cannot refund a second time. A changed
+	// result for the same event identity is rejected.
+	changed := settled
+	changed.Outcomes = []planning.AgentAttemptOutcome{planning.AgentAttemptSucceeded, planning.AgentAttemptSucceeded}
+	if err := work.SettleDispatch(s.ctx, claim, reserved, changed); err == nil {
+		t.Fatal("conflicting settlement was accepted")
+	}
+	requireDispatchCounters(t, s, claim.RunID, 6, 1, 15_000)
+	requireDispatchEvents(t, s, reserved, "succeeded", "rejected")
+
+	*now = now.Add(time.Second)
+	next, err := work.ReserveDispatch(s.ctx, claim, planning.AgentDispatchRequest{Operation: planning.AgentModelAttempt, Window: time.Second})
+	if err != nil || next.FirstEventNo != reserved.FirstEventNo+2 {
+		t.Fatalf("next reservation = %+v, %v", next, err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 6, 1, 19_000)
+	requireDispatchEvents(t, s, next, "reserved")
+}
+
+func TestAgentDispatchRejectsBatchAndRollsBackFailedEventWrite(t *testing.T) {
+	s, work, claim, _ := dispatchFixture(t)
+	s.exec("UPDATE agent_runs SET tool_attempt_count = 9 WHERE id = $1", claim.RunID)
+	before := s.count("agent_run_events")
+	request := planning.AgentDispatchRequest{Operation: planning.AgentOptionalToolBatch, BatchSize: 2, Window: time.Second}
+	if got, err := work.ReserveDispatch(s.ctx, claim, request); !errors.Is(err, planning.AgentToolLimitReached) || got.FirstEventNo != 0 {
+		t.Fatalf("denied batch = %+v, %v", got, err)
+	}
+	s.exec(`ALTER TABLE agent_run_events ADD CHECK (event_type <> 'tool_attempt')`)
+	request.BatchSize = 1
+	if got, err := work.ReserveDispatch(s.ctx, claim, request); err == nil || got.FirstEventNo != 0 {
+		t.Fatalf("batch with failed event insert = %+v, %v", got, err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 9, 1, 10_000)
+	if s.count("agent_run_events") != before {
+		t.Fatal("denied dispatch changed event history")
+	}
+}
+
+func TestAgentDispatchInterruptedReservationStaysCharged(t *testing.T) {
+	s, work, claim, now := dispatchFixture(t)
+	s.exec("UPDATE agent_runs SET tool_attempt_count = 8 WHERE id = $1", claim.RunID)
+	request := planning.AgentDispatchRequest{Operation: planning.AgentOptionalToolBatch, BatchSize: 1, Window: 15 * time.Second}
+	reserved, err := work.ReserveDispatch(s.ctx, claim, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 9, 1, 25_000)
+	done := planning.AgentDispatchSettlement{CompletedAt: now.Add(time.Second), Outcomes: []planning.AgentAttemptOutcome{planning.AgentAttemptSucceeded}}
+	*now = claim.ExpiresAt
+	if err := work.SettleDispatch(s.ctx, claim, reserved, done); !errors.Is(err, planning.ErrAgentClaimStale) {
+		t.Fatalf("expired owner settled work: %v", err)
+	}
+	recovered, ok, err := work.Claim(s.ctx, 1, time.Minute)
+	if err != nil || !ok || recovered.RunID != claim.RunID || recovered.Token == claim.Token {
+		t.Fatalf("recovered claim = %+v, %t, %v", recovered, ok, err)
+	}
+	requireDispatchEvents(t, s, reserved, "interrupted")
+	requireDispatchCounters(t, s, claim.RunID, 9, 1, 25_000)
+	if err := work.SettleDispatch(s.ctx, recovered, reserved, done); err == nil {
+		t.Fatal("replacement owner settled prior interrupted work")
+	}
+	var checkpoint string
+	if err := s.conn.QueryRow(s.ctx, "SELECT checkpoint::text FROM agent_runs WHERE id = $1", claim.RunID).Scan(&checkpoint); err != nil ||
+		checkpoint != `{"v": 1}` {
+		t.Fatalf("recovered checkpoint = %q, %v", checkpoint, err)
+	}
+	request.Window = 5 * time.Second
+	replacement, err := work.ReserveDispatch(s.ctx, recovered, request)
+	if err != nil || replacement.FirstEventNo <= reserved.FirstEventNo {
+		t.Fatalf("replacement reservation = %+v, %v", replacement, err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 10, 1, 30_000)
+}
+
+func TestAgentDispatchCancellationPreservesReservation(t *testing.T) {
+	s, work, claim, now := dispatchFixture(t)
+	request := planning.AgentDispatchRequest{Operation: planning.AgentModelAttempt, Window: 10 * time.Second}
+	reserved, err := work.ReserveDispatch(s.ctx, claim, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(time.Second)
+	sessions := postgres.PlanningSessions{Pool: s.pool, AgentModeEnabled: true}
+	if _, err := sessions.CancelSession(s.ctx, claim.ActorID, claim.SessionID, *now); err != nil {
+		t.Fatal(err)
+	}
+	settlement := planning.AgentDispatchSettlement{CompletedAt: *now, Outcomes: []planning.AgentAttemptOutcome{planning.AgentAttemptSucceeded}}
+	if err := work.SettleDispatch(s.ctx, claim, reserved, settlement); !errors.Is(err, planning.ErrAgentClaimStale) {
+		t.Fatalf("cancelled owner settled its attempt: %v", err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 4, 1, 20_000)
+	requireDispatchEvents(t, s, reserved, "interrupted")
+}
+
+func TestAgentDispatchConfirmationWaitAndFinalChecks(t *testing.T) {
+	s, work, claim, now := dispatchFixture(t)
+	*now = now.Add(2 * time.Second)
+	if err := work.PublishProgress(s.ctx, claim, planning.AgentProgress{Milestone: "findingCandidates", State: "awaiting_confirmation"}); err != nil {
+		t.Fatal(err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 4, 1, 12_000)
+	*now = now.Add(5 * time.Minute)
+	// Confirmation belongs to the proposal ticket. Simulate its committed
+	// generation handoff, then leave the run queued for one more minute.
+	s.exec(`UPDATE agent_runs SET stage = 'generation', state = 'queued', queued_at = $2,
+		tool_attempt_count = 10 WHERE id = $1`, claim.RunID, *now)
+	*now = now.Add(time.Minute)
+	claim, ok, err := work.Claim(s.ctx, 1, time.Minute)
+	if err != nil || !ok || claim.Stage != "generation" {
+		t.Fatalf("generation claim = %+v, %t, %v", claim, ok, err)
+	}
+	for _, operation := range []planning.AgentOperation{planning.AgentCostCheck, planning.AgentValidationCheck} {
+		reserved, err := work.ReserveDispatch(s.ctx, claim, planning.AgentDispatchRequest{Operation: operation, Window: time.Second})
+		if err != nil {
+			t.Fatal(err)
+		}
+		*now = now.Add(500 * time.Millisecond)
+		if err := work.SettleDispatch(s.ctx, claim, reserved, planning.AgentDispatchSettlement{
+			CompletedAt: *now, Outcomes: []planning.AgentAttemptOutcome{planning.AgentAttemptSucceeded},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := work.PublishProgress(s.ctx, claim, planning.AgentProgress{Milestone: "finished", State: "completed"}); err != nil {
+		t.Fatal(err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 12, 1, 13_000)
+}
