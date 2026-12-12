@@ -1,8 +1,4 @@
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router";
 import { useLocale } from "@/shared/i18n";
@@ -10,7 +6,7 @@ import type {
   PlanningEvaluation,
   PlanningSession,
 } from "../api/planningSchemas";
-import { getPlanningSession, plansQueryKeys } from "../api/plansApi";
+import { plansQueryKeys } from "../api/plansApi";
 import type { Schedule } from "../api/scheduleSchemas";
 import { schedulesQueryKeys } from "../api/schedulesApi";
 import { plansMessages } from "../locales/messages";
@@ -23,6 +19,7 @@ import {
 } from "../model/planAccess";
 import type { PlanningProblem } from "../model/planningProblem";
 import { saveNoticeFor } from "../model/saveNotice";
+import { usePlanningSession } from "../model/usePlanningSession";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { Planner } from "../ui/Planner";
 import { usePageHeading } from "../ui/usePageHeading";
@@ -52,20 +49,12 @@ export function PlannerPage(props: PlannerPageProps) {
   const accountId = account?.id ?? "";
   const known = sessionIdPattern.test(sessionId);
   const queryClient = useQueryClient();
-  const queryKey = plansQueryKeys.session(accountId, sessionId, locale);
-  const session = useQuery({
-    queryKey,
-    queryFn: ({ signal }) =>
-      getPlanningSession(client, sessionId, locale, signal),
+  const { session, queryKey } = usePlanningSession({
+    client,
+    accountId,
+    sessionId,
+    locale,
     enabled: access === "eligible" && known,
-    retry: false,
-    gcTime: 0,
-    // A later read must never replace a stored write, so the session is
-    // read only on entry, on a language change and on request.
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    // Switching language keeps the planner shown until the new read lands.
-    placeholderData: keepPreviousData,
   });
   const outcome = usePlanRequestOutcome(session.error, props);
   const handleSessionProblem = useSessionProblemHandler(props);

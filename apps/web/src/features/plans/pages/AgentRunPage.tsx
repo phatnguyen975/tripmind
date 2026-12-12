@@ -1,7 +1,5 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLocale } from "@/shared/i18n";
 import { Button, FeedbackBanner } from "@/shared/ui";
-import { getPlanningSession, plansQueryKeys } from "../api/plansApi";
 import { plansMessages } from "../locales/messages";
 import {
   planAccess,
@@ -10,6 +8,7 @@ import {
   type PlanAccessProps,
 } from "../model/planAccess";
 import { useAgentRun } from "../model/useAgentRun";
+import { usePlanningSession } from "../model/usePlanningSession";
 import { AgentRunLayout } from "../ui/AgentRunLayout";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { RunStatus } from "../ui/RunStatus";
@@ -33,15 +32,12 @@ export function AgentRunPage(props: AgentRunPageProps) {
   const access = planAccess(props);
   const accountId = account?.id ?? "";
   const known = agentMode && sessionIdPattern.test(sessionId);
-  const session = useQuery({
-    queryKey: plansQueryKeys.session(accountId, sessionId, locale),
-    queryFn: ({ signal }) =>
-      getPlanningSession(client, sessionId, locale, signal),
+  const { session } = usePlanningSession({
+    client,
+    accountId,
+    sessionId,
+    locale,
     enabled: access === "eligible" && known,
-    retry: false,
-    gcTime: 0,
-    refetchOnReconnect: false,
-    placeholderData: keepPreviousData,
   });
   const runId =
     access === "eligible" && session.data?.mode === "agent"
