@@ -17,6 +17,10 @@ export interface PlanAccessProps {
   isCurrent: () => boolean;
 }
 
+// Session identifiers are UUIDs; any other address names no session.
+export const sessionIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export type PlanAccess = "restoring" | "signedOut" | "ineligible" | "eligible";
 
 export function planAccess({

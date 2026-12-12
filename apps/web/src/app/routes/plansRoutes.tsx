@@ -2,6 +2,7 @@ import { getAppEnv } from "@/app/config/env";
 import { useSession } from "@/app/providers/SessionContext";
 import { useParams } from "react-router";
 import {
+  AgentRunPage,
   NewPlanPage,
   PlannerPage,
   PlansPage,
@@ -48,6 +49,19 @@ export function PlannerRoute() {
   const { sessionId = "" } = useParams();
   return (
     <PlannerPage
+      key={`${key}:${sessionId}`}
+      {...props}
+      sessionId={sessionId}
+      agentMode={getAppEnv().agentMode}
+    />
+  );
+}
+
+export function AgentRunRoute() {
+  const { key, props } = usePlanPageProps();
+  const { sessionId = "" } = useParams();
+  return (
+    <AgentRunPage
       key={`${key}:${sessionId}`}
       {...props}
       sessionId={sessionId}

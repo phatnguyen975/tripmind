@@ -7,9 +7,7 @@ import {
   FeedbackBanner,
   LiveAnnouncer,
   Panel,
-  StatusChip,
   type Announcement,
-  type StatusTone,
 } from "@/shared/ui";
 import type { AgentRun } from "../api/agentRunSchemas";
 import type { PlanningSession } from "../api/planningSchemas";
@@ -18,31 +16,10 @@ import { describePlanningProblem } from "../model/planningProblem";
 import type { PlanningProblem } from "../model/planningProblem";
 import { useAgentRun } from "../model/useAgentRun";
 import { useAgentStart, type StartNotice } from "../model/useAgentStart";
+import { RunStatus } from "./RunStatus";
 
-type Copy = (typeof plansMessages)["vi"];
-
-const stateTone: Record<AgentRun["state"], StatusTone> = {
-  queued: "pending",
-  processing: "pending",
-  awaitingConfirmation: "pending",
-  completed: "success",
-  limited: "error",
-  failed: "error",
-  cancelled: "neutral",
-};
-
-/** The label of a known progress code; any other code is generic progress. */
-function milestoneLabel(copy: Copy, milestone: string): string {
-  const known: Record<string, string> = {
-    queued: copy["agent.milestone.queued"],
-    findingCandidates: copy["agent.milestone.findingCandidates"],
-    buildingSchedule: copy["agent.milestone.buildingSchedule"],
-    checkingSchedule: copy["agent.milestone.checkingSchedule"],
-    repairingDraft: copy["agent.milestone.repairingDraft"],
-    finished: copy["agent.milestone.finished"],
-  };
-  return known[milestone] ?? copy["agent.milestone.other"];
-}
+const linkClass =
+  "inline-flex min-h-11 items-center font-semibold underline underline-offset-4";
 
 interface Props {
   client: HttpClient;
@@ -153,10 +130,7 @@ export function AgentPanel({
     notice === "busy" || notice === "unconfirmed" ? (
       <Button onClick={retry}>{copy.tryAgain}</Button>
     ) : notice === "groupBudget" && groupId ? (
-      <Link
-        to={`/groups/${encodeURIComponent(groupId)}`}
-        className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-      >
+      <Link to={`/groups/${encodeURIComponent(groupId)}`} className={linkClass}>
         {copy.agentOpenGroup}
       </Link>
     ) : undefined;
@@ -171,22 +145,16 @@ export function AgentPanel({
           <p className="text-[var(--muted)]">{copy.agentIdle}</p>
         )}
         {reading && <p>{copy.agentChecking}</p>}
-        {run && (
-          <div className="space-y-2">
-            <p className="flex flex-wrap items-center gap-2">
-              <StatusChip
-                label={copy[`agent.state.${run.state}`]}
-                tone={stateTone[run.state]}
-              />
-              <span>{milestoneLabel(copy, run.milestone)}</span>
-            </p>
-            {run.outcome &&
-              (run.outcome.severity === "error" ? (
-                <FeedbackBanner tone="error" message={run.outcome.message} />
-              ) : (
-                <p>{run.outcome.message}</p>
-              ))}
-          </div>
+        {run && <RunStatus run={run} />}
+        {runId !== null && (
+          <p>
+            <Link
+              to={`/plans/${encodeURIComponent(session.sessionId)}/agent`}
+              className={linkClass}
+            >
+              {copy.agentViewRun}
+            </Link>
+          </p>
         )}
         {readKind === "runNotFound" && <p>{copy.agentRunMissing}</p>}
         {read.isError && readKind !== "runNotFound" && (

@@ -16,6 +16,7 @@ import { schedulesQueryKeys } from "../api/schedulesApi";
 import { plansMessages } from "../locales/messages";
 import {
   planAccess,
+  sessionIdPattern,
   usePlanRequestOutcome,
   useSessionProblemHandler,
   type PlanAccessProps,
@@ -35,10 +36,6 @@ export type PlannerPageProps = PlanAccessProps & {
 };
 
 const newSaveKey = () => crypto.randomUUID();
-
-// Session identifiers are UUIDs; any other address names no session.
-const sessionIdPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function PlannerPage(props: PlannerPageProps) {
   const {

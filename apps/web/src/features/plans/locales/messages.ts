@@ -51,6 +51,13 @@ const vi = {
     "Chọn ngày, khung giờ và điểm xuất phát. Bạn sẽ thêm điểm dừng ở bước sau.",
   draftModeManual: "Tự lập lịch",
   agentTitle: "Trợ lý lập lịch",
+  agentRunTitle: "Lượt lập lịch với AI",
+  agentViewRun: "Xem lượt chạy",
+  agentBackToPlanner: "Về kế hoạch",
+  agentRunNone:
+    "Kế hoạch này chưa có lượt chạy nào. Bạn có thể bắt đầu từ trang kế hoạch.",
+  agentRunManual:
+    "Kế hoạch này ở chế độ tự lập lịch nên không có lượt chạy với AI.",
   agentIdle: "Tìm địa điểm phù hợp trước khi tạo lịch.",
   agentStart: "Tìm địa điểm",
   agentStartNew: "Tìm đề xuất mới",
@@ -376,6 +383,12 @@ const en: PlansMessages = {
     "Choose the dates, daily hours and starting point. You add stops next.",
   draftModeManual: "Manual planning",
   agentTitle: "Itinerary assistant",
+  agentRunTitle: "Assistant run",
+  agentViewRun: "View run",
+  agentBackToPlanner: "Back to planner",
+  agentRunNone:
+    "This plan has no assistant run yet. You can start one from the planner.",
+  agentRunManual: "This plan is in Manual Mode, so it has no assistant run.",
   agentIdle: "Find suitable places before building an itinerary.",
   agentStart: "Find places",
   agentStartNew: "Find a new proposal",

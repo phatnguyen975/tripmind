@@ -572,3 +572,42 @@ test.describe("Agent panel", () => {
     }
   }
 });
+
+test.describe("Agent run route", () => {
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    for (const [state, currentRunId] of [
+      ["without a run", undefined],
+      ["with a stopped run", agentRunId],
+    ] as const) {
+      test(`fits narrow and wide widths without axe violations ${state} in ${locale} ${theme}`, async ({
+        page,
+      }) => {
+        await setPreferences(page, locale, theme);
+        await mockAgentWorkspace(page, currentRunId);
+        await page.goto(`${plannerPath}/agent`);
+        await expect(
+          page.getByRole("heading", {
+            level: 1,
+            name: locale === "vi" ? "Lượt lập lịch với AI" : "Assistant run",
+          }),
+        ).toBeVisible();
+        const back = page.getByRole("link", {
+          name: locale === "vi" ? "Về kế hoạch" : "Back to planner",
+        });
+        await expect(back).toBeVisible();
+        if (currentRunId) {
+          await expect(page.getByRole("alert")).toBeVisible();
+        }
+        await expectNoSeriousViolations(page);
+        for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(back).toBeVisible();
+          await expectNoOverflow(page);
+        }
+      });
+    }
+  }
+});
