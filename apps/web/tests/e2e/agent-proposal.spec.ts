@@ -321,6 +321,46 @@ test.describe("Agent proposal", () => {
     });
   }
 
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    const names = {
+      vi: {
+        details: "Thông tin chuyến đi",
+        steps: "Các bước lập lịch",
+        jump: "Đến phần xác nhận",
+      },
+      en: {
+        details: "Trip details",
+        steps: "Planning steps",
+        jump: "Jump to confirmation",
+      },
+    }[locale];
+
+    test(`shows the trip details and steps above the jump link in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await openProposal(page, { kind: "complete" });
+      const details = page.getByRole("list", { name: names.details });
+      const steps = page.getByRole("list", { name: names.steps });
+      const jump = page.getByRole("link", { name: names.jump });
+      await expect(details).toBeVisible();
+      await expect(steps.getByRole("listitem")).toHaveCount(3);
+      const [first, second, third] = [
+        (await details.boundingBox())!,
+        (await steps.boundingBox())!,
+        (await jump.boundingBox())!,
+      ];
+      expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+      expect(third.y).toBeGreaterThanOrEqual(second.y + second.height);
+      await expectNoOverflow(page);
+      await expectNoSeriousViolations(page);
+    });
+  }
+
   test("shows that the traveler list scrolls until its end", async ({
     page,
   }) => {

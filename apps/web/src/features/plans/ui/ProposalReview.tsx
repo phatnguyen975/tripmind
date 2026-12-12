@@ -5,20 +5,25 @@ import { Panel, Select } from "@/shared/ui";
 import type { AgentProposal, AgentRun } from "../api/agentRunSchemas";
 import type { TripInputs } from "../api/planningSchemas";
 import { plansMessages } from "../locales/messages";
+import { journeyStep } from "../model/journeyStep";
 import { isProposalConfirmable } from "../model/proposalConfirmability";
 import type { AgentConfirmationControls } from "../model/useAgentConfirmation";
 import type { AgentSelectionControls } from "../model/useAgentSelection";
 import { CandidateCard } from "./CandidateCard";
 import { ConfirmSelection } from "./ConfirmSelection";
 import { DayOutline } from "./DayOutline";
+import { JourneySteps } from "./JourneySteps";
 import { SelectionSummary } from "./SelectionSummary";
+import { TripBrief } from "./TripBrief";
 
 interface Props {
   sessionId: string;
   proposal: AgentProposal;
   run: AgentRun;
-  /** The travelers of the session, whose scores the proposal carries. */
-  participants: TripInputs["participants"];
+  /** The trip, whose participants' scores the proposal carries. */
+  inputs: TripInputs;
+  /** The budget of the trip; null when it cannot be read. */
+  budgetVnd: number | null;
   selections: AgentSelectionControls;
   confirmation: AgentConfirmationControls;
   /** The run is being read, so what it allows is not settled. */
@@ -33,13 +38,15 @@ export function ProposalReview({
   sessionId,
   proposal,
   run,
-  participants,
+  inputs,
+  budgetVnd,
   selections,
   confirmation,
   reading,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
+  const { participants } = inputs;
   const titleId = useId();
   const travelerLabel = useId();
   const travelerSelect = useId();
@@ -89,6 +96,23 @@ export function ProposalReview({
 
   return (
     <div className="space-y-4">
+      <TripBrief inputs={inputs} budgetVnd={budgetVnd} />
+      <JourneySteps current={journeyStep(run)} />
+      {selection && confirmable && (
+        <p className="lg:hidden">
+          <a
+            href={`#${selectionId}`}
+            className="inline-flex min-h-11 items-center font-semibold text-[var(--route)] underline underline-offset-4"
+            onClick={(event) => {
+              // Focus moves without a change of address.
+              event.preventDefault();
+              selectionRef.current?.focus();
+            }}
+          >
+            {copy.confirmJump}
+          </a>
+        </p>
+      )}
       {shortfall && (
         <section aria-labelledby={shortfallId}>
           <Panel className="space-y-2">
@@ -110,21 +134,6 @@ export function ProposalReview({
       {candidates.length > 0 && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] lg:items-start">
           <div className="min-w-0 space-y-3">
-            {selection && confirmable && (
-              <p className="lg:hidden">
-                <a
-                  href={`#${selectionId}`}
-                  className="inline-flex min-h-11 items-center font-semibold text-[var(--route)] underline underline-offset-4"
-                  onClick={(event) => {
-                    // Focus moves without a change of address.
-                    event.preventDefault();
-                    selectionRef.current?.focus();
-                  }}
-                >
-                  {copy.confirmJump}
-                </a>
-              </p>
-            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id={titleId} className="text-xl font-bold">
                 {copy.proposalTitle}

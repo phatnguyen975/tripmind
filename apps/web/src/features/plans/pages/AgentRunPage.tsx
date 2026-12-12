@@ -146,7 +146,12 @@ export function AgentRunPage(props: AgentRunPageProps) {
                   sessionId={sessionId}
                   proposal={proposal.data}
                   run={run.data}
-                  participants={session.data.inputs.participants}
+                  inputs={session.data.inputs}
+                  budgetVnd={
+                    // A group budget is read only through the evaluation.
+                    session.data.evaluation?.budget.amountVnd ??
+                    session.data.inputs.individualBudgetVnd
+                  }
                   selections={selections}
                   confirmation={confirmation}
                   reading={run.isFetching}

@@ -242,3 +242,29 @@ describe("confirmation messages", () => {
     },
   );
 });
+
+// Trip details and planning steps above the proposal.
+const journeyKeys = [
+  "tripBriefTravelers",
+  "journeyTitle",
+  "journey.proposal",
+  "journey.build",
+  "journey.review",
+] as const;
+
+describe("trip journey messages", () => {
+  it.each(["vi", "en"] as const)(
+    "defines every key in %s with text and matching placeholders",
+    (locale) => {
+      const messages = plansMessages[locale] as Record<string, unknown>;
+      const other = plansMessages.vi as Record<string, unknown>;
+      for (const key of journeyKeys) {
+        expect(typeof messages[key], `${locale}.${key}`).toBe("string");
+        expect(messages[key], `${locale}.${key}`).not.toBe("");
+        expect(String(messages[key]).match(/\{\w+\}/g), key).toEqual(
+          String(other[key]).match(/\{\w+\}/g),
+        );
+      }
+    },
+  );
+});
