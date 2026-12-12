@@ -14,18 +14,33 @@ import {
   useSessionProblemHandler,
   type PlanAccessProps,
 } from "../model/planAccess";
+import { isActiveRun } from "../model/followAgentRun";
+import { isRunSuperseded } from "../model/isRunSuperseded";
 import { describePlanningProblem } from "../model/planningProblem";
 import { useAgentConfirmation } from "../model/useAgentConfirmation";
 import { useAgentProgress } from "../model/useAgentProgress";
 import { useAgentProposal } from "../model/useAgentProposal";
+import { useAgentResult } from "../model/useAgentResult";
 import { useAgentRun } from "../model/useAgentRun";
 import { useAgentSelection } from "../model/useAgentSelection";
 import { usePlanningSession } from "../model/usePlanningSession";
 import { AgentRunLayout } from "../ui/AgentRunLayout";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { ProposalReview } from "../ui/ProposalReview";
+import {
+  RunPausedNotice,
+  RunProgressBar,
+  RunSupersededNotice,
+} from "../ui/RunProgress";
 import { RunStatus } from "../ui/RunStatus";
 import { usePageHeading } from "../ui/usePageHeading";
+import { useRunAnnouncement } from "../ui/useRunAnnouncement";
+
+const noActions = {
+  editSelection: false,
+  confirmSelection: false,
+  adoptResult: false,
+};
 
 export type AgentRunPageProps = PlanAccessProps & {
   sessionId: string;
@@ -71,10 +86,21 @@ export function AgentRunPage(props: AgentRunPageProps) {
     sessionId,
     runId: run.data?.proposalAvailable ? runId : null,
   });
+  const result = useAgentResult({
+    client,
+    accountId,
+    sessionId,
+    runId: run.data?.resultAvailable ? runId : null,
+  });
   const outcome = usePlanRequestOutcome(
-    session.error ?? run.error ?? proposal.error,
+    session.error ?? run.error ?? proposal.error ?? result.error,
     props,
   );
+  const runProgress = useRunAnnouncement(run.data);
+  const superseded =
+    run.data !== undefined &&
+    session.data !== undefined &&
+    isRunSuperseded(run.data, session.data.inputRevision);
   const onSessionProblem = useSessionProblemHandler(props);
   const writingRef = useRef(false);
   const writes = {
@@ -100,14 +126,17 @@ export function AgentRunPage(props: AgentRunPageProps) {
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const confirmation = useAgentConfirmation({
     ...writes,
-    onConfirmed: (next) =>
+    onConfirmed: (next) => {
+      // This message says the new state, so progress does not repeat it.
+      runProgress.markHeard(next);
       setAnnouncement((previous) => ({
         id: (previous?.id ?? 0) + 1,
         message: copy.confirmDone.replace(
           "{state}",
           copy[`agent.state.${next.state}`],
         ),
-      })),
+      }));
+    },
   });
   const load =
     !known || outcome === "sessionNotFound" || outcome === "runNotFound"
@@ -154,7 +183,10 @@ export function AgentRunPage(props: AgentRunPageProps) {
                 <ProposalReview
                   sessionId={sessionId}
                   proposal={proposal.data}
-                  run={run.data}
+                  // A replaced run keeps its content and offers no action.
+                  run={
+                    superseded ? { ...run.data, actions: noActions } : run.data
+                  }
                   inputs={session.data.inputs}
                   budgetVnd={
                     // A group budget is read only through the evaluation.
@@ -162,7 +194,11 @@ export function AgentRunPage(props: AgentRunPageProps) {
                     session.data.inputs.individualBudgetVnd
                   }
                   selections={selections}
-                  confirmation={confirmation}
+                  confirmation={
+                    superseded
+                      ? { ...confirmation, notice: null }
+                      : confirmation
+                  }
                   reading={run.isFetching}
                 />
               ) : proposalFailed ? (
@@ -187,8 +223,17 @@ export function AgentRunPage(props: AgentRunPageProps) {
             ) : run.data || run.isError ? (
               <>
                 {run.data && <RunStatus run={run.data} />}
+                {isActiveRun(run.data) && <RunProgressBar />}
+                {superseded && <RunSupersededNotice sessionId={sessionId} />}
+                {progress.paused && (
+                  <RunPausedNotice
+                    readFailed={run.isError}
+                    onCheck={progress.checkNow}
+                    fallbackFocus={heading}
+                  />
+                )}
                 {/* A failed reread keeps the old status, which may be out of date. */}
-                {run.isError && (
+                {run.isError && !progress.paused && (
                   <FeedbackBanner
                     tone="error"
                     message={copy.agentReadFailed}
@@ -207,6 +252,10 @@ export function AgentRunPage(props: AgentRunPageProps) {
         )}
       </PlanAccessGate>
       <LiveAnnouncer announcement={announcement} testId="confirm-announcer" />
+      <LiveAnnouncer
+        announcement={runProgress.announcement}
+        testId="progress-announcer"
+      />
     </section>
   );
 }

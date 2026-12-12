@@ -135,6 +135,13 @@ export const plansQueryKeys = {
   // so one read serves either interface language.
   proposal: (accountId: string, sessionId: string, runId: string) =>
     ["plans", accountId, "proposal", sessionId, runId] as const,
+  // Violation messages follow the language.
+  result: (
+    accountId: string,
+    sessionId: string,
+    runId: string,
+    locale: SupportedLocale,
+  ) => ["plans", accountId, "result", sessionId, runId, locale] as const,
   place: (placeId: string) => ["plans", "place", placeId] as const,
   placeSearch: (query: string, locale: SupportedLocale) =>
     ["plans", "placeSearch", locale, query] as const,

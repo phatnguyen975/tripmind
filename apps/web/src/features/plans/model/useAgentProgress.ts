@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import type { AgentRun } from "../api/agentRunSchemas";
@@ -42,6 +42,7 @@ export function useAgentProgress({
     latest.current = { run, isCurrent };
   });
   const wake = useRef<(() => void) | null>(null);
+  const [recovering, setRecovering] = useState(false);
 
   useEffect(() => {
     if (!active || runId === null) return;
@@ -61,14 +62,20 @@ export function useAgentProgress({
         void applyRunSnapshot(queryClient, key, next, () =>
           latest.current.isCurrent(),
         ),
+      onRecovering: setRecovering,
       read: () => latest.current.run.refetch(),
       wake,
       isCurrent: () => latest.current.isCurrent(),
     });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      setRecovering(false);
+    };
   }, [active, client, accountId, sessionId, runId, locale, queryClient]);
 
   return {
+    /** Live updates are lost; the shown status is the last saved one. */
+    paused: active && recovering,
     /** Reads the run at once and starts the poll schedule over. */
     checkNow: () => {
       if (wake.current) wake.current();

@@ -53,6 +53,8 @@ interface Follow {
   /** Opens one progress stream and resolves when it ends. */
   connect: (onProgress: (run: AgentRun) => void) => Promise<unknown>;
   apply: (run: AgentRun) => void;
+  /** True once a stream is lost, false when a stream answers again. */
+  onRecovering: (recovering: boolean) => void;
   /** Reads the saved snapshot, renewing the session when it expired. */
   read: () => Promise<{ data?: AgentRun; error: unknown }>;
   wake: Wake;
@@ -70,6 +72,7 @@ export async function followAgentRun({
   revision,
   connect,
   apply,
+  onRecovering,
   read,
   wake,
   isCurrent,
@@ -77,6 +80,14 @@ export async function followAgentRun({
   const { signal } = controller;
   let shown = revision;
   let retryAfter = 0;
+  let recovering = false;
+
+  // Only a change is reported, so a live stream renders nothing extra.
+  const report = (next: boolean) => {
+    if (next === recovering) return;
+    recovering = next;
+    onRecovering(next);
+  };
 
   /** True while the read leaves a run that is still worth following. */
   const reread = async () => {
@@ -94,7 +105,10 @@ export async function followAgentRun({
     let advanced = false;
     try {
       await connect((next) => {
-        if (next.runId !== runId || next.progressRevision <= shown) return;
+        if (next.runId !== runId) return;
+        // A repeat of the shown snapshot also proves the stream is back.
+        report(false);
+        if (next.progressRevision <= shown) return;
         apply(next);
         shown = next.progressRevision;
         advanced = true;
@@ -107,6 +121,7 @@ export async function followAgentRun({
     if (signal.aborted) return;
     failures = advanced ? 0 : failures + 1;
     if (!(await reread())) return;
+    report(true);
     if (failures < MAX_FAILURES && retryAfter > 0) {
       await pause(retryAfter, signal);
       if (signal.aborted) return;

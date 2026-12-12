@@ -132,6 +132,13 @@ const vi = {
   agentChecking: "Đang đọc trạng thái lượt chạy…",
   agentReadFailed: "Không đọc được trạng thái lượt chạy.",
   agentRunMissing: "Không tìm thấy lượt chạy gần nhất.",
+  agentProgressLabel: "Tiến độ lượt chạy",
+  agentPaused:
+    "Cập nhật trực tiếp đang tạm dừng. Đang hiển thị trạng thái đã lưu gần nhất.",
+  agentCheckAgain: "Kiểm tra lại",
+  agentSuperseded:
+    "Lượt chạy này không còn hiệu lực vì thông tin chuyến đi đã thay đổi hoặc đã có lượt mới. Bản nháp có thể chỉnh sửa vẫn được giữ.",
+  agentSupersededLink: "Mở kế hoạch để chỉnh lịch hoặc yêu cầu đề xuất mới",
   agentEarlierInputs:
     "Lượt chạy này dùng thông tin chuyến đi cũ. Hãy bắt đầu lượt mới để dùng thông tin hiện tại.",
   agentGroupBudget: "Nhóm cần có ngân sách trước khi bắt đầu.",
@@ -539,6 +546,13 @@ const en: PlansMessages = {
   agentChecking: "Reading the run status…",
   agentReadFailed: "The run status could not be read.",
   agentRunMissing: "The latest run was not found.",
+  agentProgressLabel: "Run progress",
+  agentPaused: "Live updates are paused. This is the last saved state.",
+  agentCheckAgain: "Check again",
+  agentSuperseded:
+    "This run no longer applies because trip details changed or a newer run replaced it. Your editable draft is kept.",
+  agentSupersededLink:
+    "Open the planner to edit the draft or request a new proposal",
   agentEarlierInputs:
     "This run used earlier trip details. Start a new one to use the current details.",
   agentGroupBudget: "The group needs a budget before you start.",
