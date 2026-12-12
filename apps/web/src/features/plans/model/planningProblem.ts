@@ -49,6 +49,7 @@ export type PlanningProblem =
   | { kind: "agentResultUnavailable" }
   | { kind: "agentResultStale" }
   | { kind: "agentResultNotEditable" }
+  | { kind: "agentStreamUnavailable"; retryAfterSeconds: number | null }
   | { kind: "invalidInput"; errors: FieldError[] }
   | { kind: "unavailable" }
   | { kind: "error" };
@@ -144,6 +145,12 @@ export function describePlanningProblem(error: unknown): PlanningProblem {
   if (is("agent-result-stale", 409)) return { kind: "agentResultStale" };
   if (is("agent-result-not-editable", 409))
     return { kind: "agentResultNotEditable" };
+  if (is("agent-stream-unavailable", 503)) {
+    return {
+      kind: "agentStreamUnavailable",
+      retryAfterSeconds: error.retryAfterSeconds ?? null,
+    };
+  }
   if (is("agent-queue-unavailable", 503))
     return { kind: "agentQueueUnavailable" };
   if (is("schedule-invalid", 422)) {

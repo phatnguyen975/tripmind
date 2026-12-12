@@ -17,6 +17,11 @@ export interface HttpClient {
     path: string,
     options?: RequestOptions,
   ) => Promise<{ status: number; body: T }>;
+  /**
+   * Like `request`, but hands over the successful response with its body
+   * unread, for a caller that streams it.
+   */
+  open: (path: string, options?: RequestOptions) => Promise<Response>;
 }
 
 export interface HttpClientConfig {
@@ -97,6 +102,7 @@ export function createHttpClient({
   };
 
   return {
+    open: (path: string, options: RequestOptions = {}) => send(path, options),
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
       const response = await send(path, options);
       if (response.status === 204) {

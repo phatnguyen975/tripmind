@@ -35,7 +35,7 @@ export interface AdoptAgentResultRequest {
 const runsPath = (sessionId: string) =>
   `/planning-sessions/${encodeURIComponent(sessionId)}/agent-runs`;
 
-const runPath = (sessionId: string, runId: string) =>
+export const runPath = (sessionId: string, runId: string) =>
   `${runsPath(sessionId)}/${encodeURIComponent(runId)}`;
 
 /**
