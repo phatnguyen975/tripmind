@@ -70,6 +70,7 @@ type serverConfig struct {
 	published bool
 	now       func() time.Time
 	agentMode bool
+	agentWake func()
 	// source replaces the controlled forecast when it is not nil.
 	source planning.ForecastSource
 	// release replaces release1 as the published release when it is not nil.
@@ -113,14 +114,21 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 		Releases: places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}}, Choices: choices,
 		MemberGroups: bootstrap.PlanningMemberGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: s.pool}}),
 	}
-	planningapi.RegisterRoutes(router, planningapi.Services{
+	services := planningapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: s.pool}},
 		Start:         planning.SessionStart{Evaluator: evaluator, Store: sessions, Choices: choices, AgentModeEnabled: cfg.agentMode},
 		Sessions:      planning.Sessions{Evaluator: evaluator, Store: sessions, Choices: choices},
 		Schedules:     saves,
 		ScheduleViews: saves,
 		ScheduleList:  saves,
-	})
+	}
+	if cfg.agentMode {
+		services.AgentStart = planning.AgentAdmissions{
+			Store: postgres.PlanningAgentAdmissions{Pool: s.pool}, Now: cfg.now,
+			ProfileVersion: "http-admission-fixture", PendingLimit: 1, Wake: cfg.agentWake,
+		}
+	}
+	planningapi.RegisterRoutes(router, services)
 	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast}
 }
 

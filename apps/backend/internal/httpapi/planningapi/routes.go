@@ -40,6 +40,7 @@ type Services struct {
 	Start          SessionStarter
 	Sessions       SessionReader
 	AgentSnapshots *planning.AgentSnapshots
+	AgentStart     AgentStarter
 	// Schedules saves reviewed drafts. Without it POST /schedules has no route.
 	Schedules ScheduleSaver
 	// ScheduleViews reads saved schedules. Without it GET /schedules/{scheduleId}
@@ -58,6 +59,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.AgentSnapshots != nil {
 		registerAgentSnapshot(router, services.Authorization, *services.AgentSnapshots)
+	}
+	if services.AgentStart != nil && services.Sessions != nil {
+		registerAgentStart(router, services.Authorization, services.AgentStart, services.Sessions)
 	}
 	if services.Schedules != nil {
 		registerSaveSchedule(router, services.Authorization, services.Schedules)

@@ -266,6 +266,70 @@ func testLiveAgentStart(t *testing.T) {
 	if replay.header.Get("Location") != location || l.store.count("agent_runs") != 1 {
 		t.Fatal("matching replay did not return the original run")
 	}
+	loaded := l.call(t, linhID, http.MethodGet, location, "")
+	l.conforms(t, loaded, agentRunItem, "get", http.StatusOK)
+	if !bytes.Equal(replay.body, loaded.body) || !bytes.Equal(first.body, replay.body) {
+		t.Fatal("Start and GET projected different queued snapshots")
+	}
+	freshKey := "Idempotency-Key: " + strings.Repeat("b", 16)
+	for _, tc := range []struct {
+		name, actor, path, body, key, problem string
+		status                                int
+	}{
+		{"signed out", "", path, `{"inputRevision":1}`, key, "", 401},
+		{"unreadable workspace", minhID, path, `{"inputRevision":1}`, key, "planning-session-not-found", 404},
+		{"unknown workspace", linhID, "/planning-sessions/" + unknownID + "/agent-runs", `{"inputRevision":1}`, key, "planning-session-not-found", 404},
+		{"malformed JSON", linhID, path, `{"inputRevision":`, key, "invalid-json", 400},
+		{"missing key", linhID, path, `{"inputRevision":1}`, "", "invalid-idempotency-key", 400},
+		{"bad key", linhID, path, `{"inputRevision":1}`, "Idempotency-Key: short", "invalid-idempotency-key", 400},
+		{"invalid fields", linhID, path, `{"inputRevision":0,"language":"fr","actor":"other"}`, key, "invalid-input", 422},
+		{"missing revision", linhID, path, `{}`, key, "invalid-input", 422},
+		{"bound key", linhID, path, `{"inputRevision":1,"language":"en"}`, key, "idempotency-key-reused", 409},
+		{"stale revision", linhID, path, `{"inputRevision":2}`, freshKey, "planning-revision-stale", 409},
+		{"queue full", linhID, path, `{"inputRevision":1}`, freshKey, "agent-queue-unavailable", 503},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var headers []string
+			if tc.key != "" {
+				headers = append(headers, tc.key)
+			}
+			response := l.call(t, tc.actor, http.MethodPost, tc.path, tc.body, headers...)
+			l.conforms(t, response, agentStartsItem, "post", tc.status)
+			if tc.problem != "" && response.json(t)["type"] != "urn:tripmind:problem:"+tc.problem {
+				t.Fatalf("unexpected problem: %s", response.body)
+			}
+		})
+	}
+	wrongMedia := l.call(t, linhID, http.MethodPost, path, `{"inputRevision":1}`, key, "Content-Type: text/plain")
+	l.conforms(t, wrongMedia, agentStartsItem, "post", http.StatusUnsupportedMediaType)
+	checkRefusal := func(target string, status int, problem string) {
+		t.Helper()
+		response := l.call(t, linhID, http.MethodPost, target, `{"inputRevision":1}`, freshKey)
+		l.conforms(t, response, agentStartsItem, "post", status)
+		if response.json(t)["type"] != "urn:tripmind:problem:"+problem {
+			t.Fatalf("unexpected problem: %s", response.body)
+		}
+	}
+	manual := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(week(tripDay(2), 1), budget))
+	l.conforms(t, manual, sessionsPathItem, "post", http.StatusCreated)
+	checkRefusal(manual.header.Get("Location")+"/agent-runs", 409, "planning-mode-conflict")
+	group := l.call(t, linhID, http.MethodPost, "/planning-sessions",
+		`{"scope":"group","groupId":"`+groupID+`","days":`+week(tripDay(2), 1)+`,"startingPlaceId":"p017","mode":"agent"}`)
+	l.conforms(t, group, sessionsPathItem, "post", http.StatusCreated)
+	groupPath := group.header.Get("Location") + "/agent-runs"
+	l.store.exec(`UPDATE travel_groups SET budget_vnd = NULL WHERE id = $1`, groupID)
+	checkRefusal(groupPath, 409, "group-budget-required")
+	l.store.exec(`UPDATE travel_groups SET budget_vnd = 3000000 WHERE id = $1`, groupID)
+	l.store.exec(`UPDATE accounts SET status = 'suspended' WHERE id = $1`, minhID)
+	checkRefusal(groupPath, 409, "agent-trip-inputs-invalid")
+	l.store.exec(`UPDATE accounts SET status = 'active' WHERE id = $1`, minhID)
+	l.store.exec(`UPDATE checked_releases SET is_active = false WHERE is_active`)
+	checkRefusal(groupPath, 503, "places-unavailable")
+	l.store.exec(`UPDATE planning_sessions SET state = 'cancelled' WHERE id = $1`, group.json(t)["sessionId"])
+	checkRefusal(groupPath, 409, "planning-session-closed")
+	if l.store.count("agent_runs") != 1 || l.store.count("agent_run_events") != 1 {
+		t.Fatal("rejected Start changed persisted run state")
+	}
 }
 
 func testLiveAgentWorkspace(t *testing.T) {
@@ -376,6 +440,11 @@ func testPlanningConformance(t *testing.T) {
 	start := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(days, budget))
 	l.conforms(t, start, sessionsPathItem, "post", http.StatusCreated)
 	linhSession := start.json(t)["sessionId"].(string)
+	disabledStart := l.call(t, linhID, http.MethodPost, "/planning-sessions/"+linhSession+"/agent-runs",
+		`{"inputRevision":1}`, "Idempotency-Key: "+strings.Repeat("x", 16))
+	if disabledStart.status != http.StatusNotFound {
+		t.Fatalf("Agent Start is exposed with the capability disabled: %s", disabledStart.body)
+	}
 	if got := start.header.Get("Location"); got != "/planning-sessions/"+linhSession {
 		t.Errorf("start Location = %q, want /planning-sessions/%s", got, linhSession)
 	}

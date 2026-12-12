@@ -39,6 +39,28 @@ func (get Settings) AgentModelProfileVersion() (string, error) {
 	return version, nil
 }
 
+type AgentPlanningConfig struct {
+	Enabled        bool
+	ProfileVersion string
+	PendingLimit   int
+}
+
+func (get Settings) AgentPlanning() (AgentPlanningConfig, error) {
+	enabled, err := get.AgentModeEnabled()
+	if err != nil || !enabled {
+		return AgentPlanningConfig{}, err
+	}
+	profile, err := get.AgentModelProfileVersion()
+	if err != nil {
+		return AgentPlanningConfig{}, err
+	}
+	limit, err := strconv.Atoi(get("AGENT_PENDING_LIMIT"))
+	if err != nil || limit < 1 {
+		return AgentPlanningConfig{}, errors.New("AGENT_PENDING_LIMIT must be a positive integer")
+	}
+	return AgentPlanningConfig{Enabled: true, ProfileVersion: profile, PendingLimit: limit}, nil
+}
+
 func (get Settings) Server() (ServerConfig, error) {
 	port := defaultPort
 	if value := get("PORT"); value != "" {

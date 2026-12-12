@@ -5,6 +5,8 @@ package planningintegration
 import (
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -13,6 +15,39 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
+
+func TestAgentAdmissionHTTPWakesOnlyForNewCommit(t *testing.T) {
+	wakes := 0
+	s := newConfiguredServer(t, serverConfig{
+		published: true, now: at(2026, time.December, 7, 10, 0), agentMode: true,
+		agentWake: func() { wakes++ },
+	})
+	insertAgentWorkspace(s, sessionRow{id: readOne})
+	token, err := s.tokens.Issue(linhID, 1, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		key    string
+		status int
+	}{
+		{strings.Repeat("w", 16), http.StatusAccepted},
+		{strings.Repeat("w", 16), http.StatusOK},
+		{strings.Repeat("q", 16), http.StatusServiceUnavailable},
+		{"short", http.StatusBadRequest},
+	} {
+		request := httptest.NewRequest(http.MethodPost, "/planning-sessions/"+readOne+"/agent-runs",
+			strings.NewReader(`{"inputRevision":1}`))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Authorization", "Bearer "+token)
+		request.Header.Set("Idempotency-Key", tt.key)
+		response := httptest.NewRecorder()
+		s.router.ServeHTTP(response, request)
+		if response.Code != tt.status || wakes != 1 {
+			t.Fatalf("status %d, want %d, wake calls %d: %s", response.Code, tt.status, wakes, response.Body.String())
+		}
+	}
+}
 
 func newAgentAdmissions(s *startServer, limit int) planning.AgentAdmissions {
 	return planning.AgentAdmissions{

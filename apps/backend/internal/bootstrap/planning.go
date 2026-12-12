@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/weather"
+	"github.com/phatnguyen975/tripmind/backend/internal/config"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi/planningapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
@@ -28,12 +29,12 @@ func forecastConfig() weather.Config { return weather.Config{BaseURL: openMeteoB
 // and account records they depend on, so the health-only configuration and a
 // server without account settings expose no planning route. The server calls
 // Open-Meteo for rain forecasts when it evaluates an outdoor stop.
-func registerPlanning(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings, agentModeEnabled bool) {
-	planningapi.RegisterRoutes(router, planningServices(pool, settings, agentModeEnabled))
+func registerPlanning(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings, agent config.AgentPlanningConfig) {
+	planningapi.RegisterRoutes(router, planningServices(pool, settings, agent))
 }
 
 // planningServices composes the planning operations.
-func planningServices(pool *pgxpool.Pool, settings accountSettings, agentModeEnabled bool) planningapi.Services {
+func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config.AgentPlanningConfig) planningapi.Services {
 	facts := places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: pool}}
 	evaluator := planning.Evaluator{
 		Evidence: planning.Evidence{
@@ -46,7 +47,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agentModeEna
 		Now:       time.Now,
 	}
 	choices := PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: pool}})
-	sessions := postgres.PlanningSessions{Pool: pool, AgentModeEnabled: agentModeEnabled}
+	sessions := postgres.PlanningSessions{Pool: pool, AgentModeEnabled: agent.Enabled}
 	// Protect the Manual Save path until Agent Mode validation is available.
 	saves := planning.Saves{
 		Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: pool},
@@ -58,15 +59,19 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agentModeEna
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Start:         planning.SessionStart{Evaluator: evaluator, Store: sessions, Choices: choices, AgentModeEnabled: agentModeEnabled},
+		Start:         planning.SessionStart{Evaluator: evaluator, Store: sessions, Choices: choices, AgentModeEnabled: agent.Enabled},
 		Sessions:      planning.Sessions{Evaluator: evaluator, Store: sessions, Choices: choices},
 		Schedules:     saves,
 		ScheduleViews: saves,
 		ScheduleList:  saves,
 	}
-	if agentModeEnabled {
+	if agent.Enabled {
 		services.AgentSnapshots = &planning.AgentSnapshots{
 			Sessions: sessions, Groups: evaluator.Groups, Runs: postgres.PlanningAgentSnapshots{Pool: pool},
+		}
+		services.AgentStart = planning.AgentAdmissions{
+			Store: postgres.PlanningAgentAdmissions{Pool: pool}, Now: time.Now,
+			ProfileVersion: agent.ProfileVersion, PendingLimit: agent.PendingLimit,
 		}
 	}
 	return services
