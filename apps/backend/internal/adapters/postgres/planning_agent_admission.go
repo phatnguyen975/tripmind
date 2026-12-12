@@ -1,12 +1,14 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/planningsql"
@@ -15,25 +17,61 @@ import (
 
 type PlanningAgentAdmissions struct {
 	Pool *pgxpool.Pool
+	// AfterCommit can observe a committed write and report a lost acknowledgement.
+	AfterCommit func() error
 }
+
+var errAgentReceiptRace = errors.New("agent start receipt was concurrently inserted")
 
 // AdmitAgentRun commits one new proposal, replacing work only in this
 // workspace. The preliminary read supplies lock scopes, not admission facts.
-func (a PlanningAgentAdmissions) AdmitAgentRun(ctx context.Context, command planning.AgentAdmissionCommand) (string, error) {
+func (a PlanningAgentAdmissions) AdmitAgentRun(ctx context.Context, command planning.AgentAdmissionCommand) (planning.AgentAdmissionResult, error) {
+	recoverOnly := false
+	var uncertain error
+	for attempt := 0; ; attempt++ {
+		result, committing, err := a.admitOnce(ctx, command, recoverOnly)
+		if err == nil {
+			return result, nil
+		}
+		if recoverOnly && errors.Is(err, pgx.ErrNoRows) {
+			return planning.AgentAdmissionResult{}, uncertain
+		}
+		if errors.Is(err, errAgentReceiptRace) {
+			recoverOnly, uncertain = true, err
+			continue
+		}
+		if !recoverOnly && committing && ambiguousAgentCommit(err) && ctx.Err() == nil {
+			recoverOnly, uncertain = true, err
+			continue
+		}
+		if attempt < maxTransientRetries && retryable(err) && ctx.Err() == nil {
+			continue
+		}
+		return planning.AgentAdmissionResult{}, fmt.Errorf("admit Agent run: %w", err)
+	}
+}
+
+func ambiguousAgentCommit(err error) bool {
+	var serverError *pgconn.PgError
+	return !errors.As(err, &serverError) && !errors.Is(err, pgx.ErrTxCommitRollback)
+}
+
+func (a PlanningAgentAdmissions) admitOnce(ctx context.Context, command planning.AgentAdmissionCommand, recoverOnly bool) (planning.AgentAdmissionResult, bool, error) {
 	sessionStore := PlanningSessions{Pool: a.Pool, AgentModeEnabled: true}
 	before, err := sessionStore.FindSession(ctx, command.ActorID, command.Request.SessionID)
 	if err != nil {
-		return "", err
+		return planning.AgentAdmissionResult{}, false, err
 	}
 	session, err := parseUUID(before.ID)
 	if err != nil {
-		return "", err
+		return planning.AgentAdmissionResult{}, false, err
 	}
 	actor, err := parseUUID(command.ActorID)
 	if err != nil {
-		return "", err
+		return planning.AgentAdmissionResult{}, false, err
 	}
-	var committed pgtype.UUID
+	var result planning.AgentAdmissionResult
+	var committing bool
 	err = pgx.BeginTxFunc(ctx, a.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := planningsql.New(tx)
 		pins, publicationErr := LockAgentAdmissionPublications(ctx, tx, before.Request, command.AdmittedAt)
@@ -59,14 +97,18 @@ func (a PlanningAgentAdmissions) AdmitAgentRun(ctx context.Context, command plan
 		if err != nil {
 			return err
 		}
-		bound, err := q.HasAgentStartKey(ctx, planningsql.HasAgentStartKeyParams{
+		receipt, err := q.FindAgentStartReceipt(ctx, planningsql.FindAgentStartReceiptParams{
 			ActorID: actor, StartKey: command.Request.IdempotencyKey,
 		})
-		if err != nil {
+		if err == nil {
+			if !bytes.Equal(receipt.StartDigest, command.Digest[:]) {
+				return planning.ErrAgentStartKeyBound
+			}
+			result, err = readAgentAdmissionResult(ctx, q, receipt.ID, actor, session, true)
 			return err
 		}
-		if bound {
-			return planning.ErrAgentStartKeyBound
+		if recoverOnly || !errors.Is(err, pgx.ErrNoRows) {
+			return err
 		}
 		if current.State != planning.StateOpen {
 			return &planning.SessionClosedError{State: current.State, ScheduleID: current.ScheduleID}
@@ -94,13 +136,32 @@ func (a PlanningAgentAdmissions) AdmitAgentRun(ctx context.Context, command plan
 		if pending >= int64(command.PendingLimit) {
 			return planning.ErrAgentQueueFull
 		}
-		committed, err = queueAgentRun(ctx, q, command, snapshot, pins, actor, session)
+		run, err := queueAgentRun(ctx, q, command, snapshot, pins, actor, session)
+		if err != nil {
+			return err
+		}
+		result, err = readAgentAdmissionResult(ctx, q, run, actor, session, false)
+		committing = err == nil
 		return err
 	})
-	if err != nil {
-		return "", fmt.Errorf("admit Agent run: %w", err)
+	if err == nil && committing && a.AfterCommit != nil {
+		err = a.AfterCommit()
 	}
-	return committed.String(), nil
+	return result, committing, err
+}
+
+func readAgentAdmissionResult(ctx context.Context, q *planningsql.Queries, run, actor, session pgtype.UUID, replayed bool) (planning.AgentAdmissionResult, error) {
+	row, err := q.FindPlanningAgentRun(ctx, planningsql.FindPlanningAgentRunParams{
+		RunID: run, ActorID: actor, SessionID: session,
+	})
+	if err != nil {
+		return planning.AgentAdmissionResult{}, err
+	}
+	return planning.AgentAdmissionResult{
+		RunID: row.ID.String(), Replayed: replayed, State: row.State, Stage: row.Stage,
+		InputRevision: row.InputRevision, ProgressRevision: row.ProgressRevision,
+		ProgressCode: row.ProgressCode, OutcomeCode: row.OutcomeCode, SelectionRevision: row.SelectionRevision,
+	}, nil
 }
 
 func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning.AgentAdmissionCommand, snapshot planning.AgentAdmissionSnapshot, pins planning.AgentPublicationPins, actor, session pgtype.UUID) (pgtype.UUID, error) {
@@ -120,7 +181,7 @@ func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning
 		ModelProfileVersion: snapshot.ProfileVersion, AdmittedAt: at,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return none, planning.ErrAgentStartKeyBound
+		return none, errAgentReceiptRace
 	}
 	if err != nil {
 		return none, err

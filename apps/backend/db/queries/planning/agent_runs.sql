@@ -16,10 +16,9 @@ SELECT pg_advisory_xact_lock(hashtextextended('planning-agent-pending', 0));
 SELECT count(*)::bigint
 FROM (SELECT 1 FROM agent_runs WHERE state = 'queued' LIMIT sqlc.arg(pending_limit)::bigint) AS pending;
 
--- name: HasAgentStartKey :one
-SELECT EXISTS (
-    SELECT 1 FROM agent_runs WHERE actor_id = sqlc.arg(actor_id) AND start_key = sqlc.arg(start_key)
-);
+-- name: FindAgentStartReceipt :one
+SELECT id, start_digest FROM agent_runs
+WHERE actor_id = sqlc.arg(actor_id) AND start_key = sqlc.arg(start_key);
 
 -- name: InsertQueuedAgentRun :one
 INSERT INTO agent_runs (

@@ -23,6 +23,28 @@ func (q *Queries) CountPendingAgentRuns(ctx context.Context, pendingLimit int64)
 	return column_1, err
 }
 
+const findAgentStartReceipt = `-- name: FindAgentStartReceipt :one
+SELECT id, start_digest FROM agent_runs
+WHERE actor_id = $1 AND start_key = $2
+`
+
+type FindAgentStartReceiptParams struct {
+	ActorID  pgtype.UUID
+	StartKey string
+}
+
+type FindAgentStartReceiptRow struct {
+	ID          pgtype.UUID
+	StartDigest []byte
+}
+
+func (q *Queries) FindAgentStartReceipt(ctx context.Context, arg FindAgentStartReceiptParams) (FindAgentStartReceiptRow, error) {
+	row := q.db.QueryRow(ctx, findAgentStartReceipt, arg.ActorID, arg.StartKey)
+	var i FindAgentStartReceiptRow
+	err := row.Scan(&i.ID, &i.StartDigest)
+	return i, err
+}
+
 const findPlanningAgentRun = `-- name: FindPlanningAgentRun :one
 SELECT id, state, stage, stage_revision, progress_revision, progress_code,
     outcome_code, input_revision, selection_revision
@@ -67,24 +89,6 @@ func (q *Queries) FindPlanningAgentRun(ctx context.Context, arg FindPlanningAgen
 		&i.SelectionRevision,
 	)
 	return i, err
-}
-
-const hasAgentStartKey = `-- name: HasAgentStartKey :one
-SELECT EXISTS (
-    SELECT 1 FROM agent_runs WHERE actor_id = $1 AND start_key = $2
-)
-`
-
-type HasAgentStartKeyParams struct {
-	ActorID  pgtype.UUID
-	StartKey string
-}
-
-func (q *Queries) HasAgentStartKey(ctx context.Context, arg HasAgentStartKeyParams) (bool, error) {
-	row := q.db.QueryRow(ctx, hasAgentStartKey, arg.ActorID, arg.StartKey)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const insertAgentRunCalendarPin = `-- name: InsertAgentRunCalendarPin :exec

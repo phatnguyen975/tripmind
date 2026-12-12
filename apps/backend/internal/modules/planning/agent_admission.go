@@ -33,7 +33,20 @@ type AgentAdmissionCommand struct {
 }
 
 type AgentAdmissionStore interface {
-	AdmitAgentRun(context.Context, AgentAdmissionCommand) (string, error)
+	AdmitAgentRun(context.Context, AgentAdmissionCommand) (AgentAdmissionResult, error)
+}
+
+// AgentAdmissionResult is persisted run state shared by admission and replay.
+type AgentAdmissionResult struct {
+	RunID             string
+	Replayed          bool
+	State             string
+	Stage             string
+	InputRevision     int64
+	ProgressRevision  int64
+	ProgressCode      *string
+	OutcomeCode       *string
+	SelectionRevision *int64
 }
 
 type AgentAdmissions struct {
@@ -46,32 +59,38 @@ type AgentAdmissions struct {
 
 // Start admits new proposal work. Only a committed admission wakes the executor.
 func (a AgentAdmissions) Start(ctx context.Context, actor Actor, request AgentStartRequest) (string, error) {
+	result, err := a.StartWithResult(ctx, actor, request)
+	return result.RunID, err
+}
+
+// StartWithResult returns the saved state of the newly admitted or replayed run.
+func (a AgentAdmissions) StartWithResult(ctx context.Context, actor Actor, request AgentStartRequest) (AgentAdmissionResult, error) {
 	if !Eligible(actor) {
-		return "", ErrAccessDenied
+		return AgentAdmissionResult{}, ErrAccessDenied
 	}
 	id, ok := canonicalSessionID(request.SessionID)
 	if !ok {
-		return "", ErrSessionNotFound
+		return AgentAdmissionResult{}, ErrSessionNotFound
 	}
 	language, err := NormalizeAgentLanguage(request.Language)
 	if err != nil || request.InputRevision <= 0 || !agentStartKeyShape.MatchString(request.IdempotencyKey) {
-		return "", ErrAgentTripInputs
+		return AgentAdmissionResult{}, ErrAgentTripInputs
 	}
 	if a.Store == nil || a.Now == nil || a.PendingLimit <= 0 {
-		return "", errors.New("Agent admission is not configured")
+		return AgentAdmissionResult{}, errors.New("agent admission is not configured")
 	}
 	request.SessionID, request.Language = id, language
 	// All three components exclude newlines, so the framing is unambiguous.
 	identity := id + "\n" + strconv.FormatInt(request.InputRevision, 10) + "\n" + string(language)
-	runID, err := a.Store.AdmitAgentRun(ctx, AgentAdmissionCommand{
+	result, err := a.Store.AdmitAgentRun(ctx, AgentAdmissionCommand{
 		Request: request, ActorID: actor.AccountID, Digest: sha256.Sum256([]byte(identity)),
 		ProfileVersion: a.ProfileVersion, AdmittedAt: a.Now(), PendingLimit: a.PendingLimit,
 	})
 	if err != nil {
-		return "", err
+		return AgentAdmissionResult{}, err
 	}
-	if a.Wake != nil {
+	if !result.Replayed && a.Wake != nil {
 		a.Wake()
 	}
-	return runID, nil
+	return result, nil
 }

@@ -4,6 +4,7 @@ package planningintegration
 
 import (
 	"errors"
+	"io"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -233,16 +234,106 @@ func TestAgentAdmissionReplayAcrossMidnight(t *testing.T) {
 	}
 	s.exec(`UPDATE checked_releases SET is_active = false WHERE is_active`)
 	s.exec(`UPDATE planning_sessions SET input_revision = 2 WHERE id = $1`, readOne)
+	s.exec(`UPDATE agent_runs SET state = 'completed', finished_at = admitted_at,
+		progress_code = 'finished', progress_revision = 2 WHERE id = $1`, id)
 	service.Now = at(2026, time.December, 8, 0, 1)
 	service.ProfileVersion = "another-profile"
 	request.Language = planning.Vietnamese
-	replayed, err := service.Start(s.ctx, agentMember(linhID), request)
-	if err != nil || replayed != id || wakes != 1 || s.count("agent_runs") != 1 || s.count("agent_run_events") != 1 {
-		t.Fatalf("cross-day replay = %q, %v, wakes %d; want original %q", replayed, err, wakes, id)
+	replayed, err := service.StartWithResult(s.ctx, agentMember(linhID), request)
+	if err != nil || replayed.RunID != id || !replayed.Replayed || replayed.State != "completed" ||
+		replayed.ProgressRevision != 2 || replayed.InputRevision != 1 ||
+		wakes != 1 || s.count("agent_runs") != 1 || s.count("agent_run_events") != 1 {
+		t.Fatalf("cross-day replay = %+v, %v, wakes %d; want original %q", replayed, err, wakes, id)
 	}
 	request.Language = planning.English
 	if _, err := service.Start(s.ctx, agentMember(linhID), request); !errors.Is(err, planning.ErrAgentStartKeyBound) {
 		t.Fatalf("changed request error = %v", err)
+	}
+}
+
+func TestAgentAdmissionConcurrentReplay(t *testing.T) {
+	s := newStartServer(t)
+	insertAgentWorkspace(s, sessionRow{id: readOne})
+	service := newAgentAdmissions(s, 1)
+	var wakes atomic.Int32
+	service.Wake = func() { wakes.Add(1) }
+	type result struct {
+		id  string
+		err error
+	}
+	results := make(chan result, 3)
+	start := make(chan struct{})
+	for _, lang := range []planning.Language{planning.Vietnamese, "", planning.English} {
+		go func() {
+			<-start
+			id, err := service.Start(s.ctx, agentMember(linhID), planning.AgentStartRequest{
+				SessionID: readOne, InputRevision: 1, Language: lang, IdempotencyKey: strings.Repeat("d", 16),
+			})
+			results <- result{id, err}
+		}()
+	}
+	close(start)
+	var run, language string
+	var matches, conflicts int
+	for range 3 {
+		got := <-results
+		if errors.Is(got.err, planning.ErrAgentStartKeyBound) {
+			conflicts++
+			continue
+		}
+		if got.err != nil || got.id == "" || (run != "" && run != got.id) {
+			t.Fatalf("unexpected replay: %+v", got)
+		}
+		run = got.id
+		matches++
+	}
+	if err := s.conn.QueryRow(s.ctx, `SELECT input_snapshot->>'language' FROM agent_runs WHERE id = $1`, run).Scan(&language); err != nil {
+		t.Fatal(err)
+	}
+	if (language == "vi" && (matches != 2 || conflicts != 1)) ||
+		(language == "en" && (matches != 1 || conflicts != 2)) ||
+		wakes.Load() != 1 || s.count("agent_runs") != 1 || s.count("agent_run_events") != 1 {
+		t.Fatalf("language %q, matches %d, conflicts %d, wakes %d", language, matches, conflicts, wakes.Load())
+	}
+}
+
+func TestAgentAdmissionRecoversLostCommitAcknowledgement(t *testing.T) {
+	s := newStartServer(t)
+	insertAgentWorkspace(s, sessionRow{id: readOne})
+	service := newAgentAdmissions(s, 1)
+	commits := 0
+	service.Store = postgres.PlanningAgentAdmissions{Pool: s.pool, AfterCommit: func() error {
+		commits++
+		return io.ErrUnexpectedEOF
+	}}
+	service.Wake = func() { t.Error("receipt recovery signalled another admission") }
+	id, err := service.Start(s.ctx, agentMember(linhID), planning.AgentStartRequest{
+		SessionID: readOne, InputRevision: 1, IdempotencyKey: strings.Repeat("u", 16),
+	})
+	if err != nil || id == "" || commits != 1 || s.count("agent_runs") != 1 || s.count("agent_run_events") != 1 {
+		t.Fatalf("recovered %q, error %v, commits %d", id, err, commits)
+	}
+}
+
+func TestAgentAdmissionRetriesWholeTransaction(t *testing.T) {
+	s := newStartServer(t)
+	insertAgentWorkspace(s, sessionRow{id: readOne})
+	s.exec(`CREATE SEQUENCE admission_attempt`)
+	s.exec(`CREATE FUNCTION reject_first_admission() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF nextval('admission_attempt') = 1 THEN
+				RAISE EXCEPTION USING ERRCODE = '40001', MESSAGE = 'retry test';
+			END IF;
+			RETURN NEW;
+		END; $$`)
+	s.exec(`CREATE TRIGGER reject_first_admission BEFORE UPDATE OF current_run_id ON planning_sessions
+		FOR EACH ROW EXECUTE FUNCTION reject_first_admission()`)
+	service := newAgentAdmissions(s, 1)
+	id, err := service.Start(s.ctx, agentMember(linhID), planning.AgentStartRequest{
+		SessionID: readOne, InputRevision: 1, IdempotencyKey: strings.Repeat("t", 16),
+	})
+	if err != nil || id == "" || s.count("agent_runs") != 1 || s.count("agent_run_events") != 1 {
+		t.Fatalf("retried admission = %q, %v", id, err)
 	}
 }
 

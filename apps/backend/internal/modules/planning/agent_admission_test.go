@@ -15,9 +15,9 @@ type admissionProbe struct {
 	err     error
 }
 
-func (p *admissionProbe) AdmitAgentRun(_ context.Context, command planning.AgentAdmissionCommand) (string, error) {
+func (p *admissionProbe) AdmitAgentRun(_ context.Context, command planning.AgentAdmissionCommand) (planning.AgentAdmissionResult, error) {
 	p.command = command
-	return "run-id", p.err
+	return planning.AgentAdmissionResult{RunID: "run-id"}, p.err
 }
 
 func TestAgentStartIdentityUsesOnlyNormalizedSubmission(t *testing.T) {
