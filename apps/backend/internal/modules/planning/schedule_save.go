@@ -467,6 +467,18 @@ func (s Saves) save(ctx context.Context, actor Actor, request SaveRequest) (Save
 	if err != nil {
 		return SaveOutcome{}, err
 	}
+	if record.Mode == AgentMode {
+		if record.GroupID != nil {
+			if _, err := s.Choices.Read(ctx, actor, *record.GroupID); err != nil {
+				return SaveOutcome{}, err
+			}
+		}
+		if record.State != StateOpen {
+			return SaveOutcome{}, &SessionClosedError{State: record.State, ScheduleID: record.ScheduleID}
+		}
+		// Open Agent drafts require checked-result validation before Save is enabled.
+		return SaveOutcome{}, ErrSessionNotFound
+	}
 	// One instant serves both evaluations and every time the Save stores.
 	at := s.Evaluator.Now().UTC().Truncate(time.Microsecond)
 	// A key that is already bound answers before the state of the session, the

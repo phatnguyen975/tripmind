@@ -24,7 +24,7 @@ var priorTables = []string{
 func TestPublishingSchemaMigrates(t *testing.T) {
 	t.Run("empty database", func(t *testing.T) {
 		ctx, db, migrations, _ := integrationtest.Postgres(t)
-		if _, err := migrations.Up(ctx); err != nil {
+		if _, err := migrations.UpTo(ctx, publishingVersion); err != nil {
 			t.Fatal(err)
 		}
 		if version := mustVersion(t, ctx, migrations); version != publishingVersion {
@@ -55,7 +55,7 @@ func TestPublishingSchemaMigrates(t *testing.T) {
 			}
 		}
 
-		if _, err := migrations.Up(ctx); err != nil {
+		if _, err := migrations.UpTo(ctx, publishingVersion); err != nil {
 			t.Fatal(err)
 		}
 		if version := mustVersion(t, ctx, migrations); version != publishingVersion {
@@ -76,7 +76,7 @@ func TestPublishingSchemaMigrates(t *testing.T) {
 
 	t.Run("guarded Down", func(t *testing.T) {
 		ctx, db, migrations, _ := integrationtest.Postgres(t)
-		if _, err := migrations.Up(ctx); err != nil {
+		if _, err := migrations.UpTo(ctx, publishingVersion); err != nil {
 			t.Fatal(err)
 		}
 		if version := mustVersion(t, ctx, migrations); version != publishingVersion {

@@ -76,7 +76,7 @@ func (s *readStore) ListOpenSessions(_ context.Context, creatorID string, after 
 	return s.items, nil
 }
 
-func (s *readStore) CancelSession(_ context.Context, creatorID, sessionID string) (planning.SessionRecord, error) {
+func (s *readStore) CancelSession(_ context.Context, creatorID, sessionID string, _ time.Time) (planning.SessionRecord, error) {
 	s.cancels = append(s.cancels, [2]string{creatorID, sessionID})
 	if s.notFound || creatorID != s.record.CreatorID || sessionID != s.record.ID {
 		return planning.SessionRecord{}, planning.ErrSessionNotFound

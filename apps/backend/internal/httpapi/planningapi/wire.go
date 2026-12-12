@@ -9,6 +9,7 @@ import (
 // sessionResponse is the contract's planning-session schema. Nullable fields
 // are pointers and lists are never nil, so each is always present.
 type sessionResponse struct {
+	*agentRunReferences
 	SessionID          string              `json:"sessionId"`
 	Mode               string              `json:"mode"`
 	State              string              `json:"state"`
@@ -21,6 +22,11 @@ type sessionResponse struct {
 	Draft              draftResponse       `json:"draft"`
 	EvaluationStatus   string              `json:"evaluationStatus"`
 	Evaluation         *evaluationResponse `json:"evaluation"`
+}
+
+type agentRunReferences struct {
+	CurrentRunID *string `json:"currentRunId"`
+	DraftRunID   *string `json:"draftRunId"`
 }
 
 type inputsResponse struct {
@@ -162,6 +168,9 @@ func sessionBody(session planning.Session) sessionResponse {
 		},
 		Draft:            draftResponse{DraftRevision: session.DraftRevision, Itinerary: itineraryBody(session.Itinerary)},
 		EvaluationStatus: session.EvaluationStatus,
+	}
+	if session.Mode == planning.AgentMode {
+		response.agentRunReferences = &agentRunReferences{CurrentRunID: session.CurrentRunID, DraftRunID: session.DraftRunID}
 	}
 	if session.Group != nil {
 		response.Inputs.Group = &groupRefResponse{GroupID: session.Group.ID, Name: session.Group.Name}

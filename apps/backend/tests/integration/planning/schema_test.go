@@ -313,8 +313,9 @@ func TestPlanningSessionsSchema(t *testing.T) {
 		requireState(t, err, "23503", "")
 	})
 
-	t.Run("has no Agent Mode column", func(t *testing.T) {
-		rows, err := s.conn.Query(s.ctx, `SELECT table_name || '.' || column_name FROM information_schema.columns
+	t.Run("original schema has no Agent Mode column", func(t *testing.T) {
+		original := newStoreAt(t, planningVersion)
+		rows, err := original.conn.Query(original.ctx, `SELECT table_name || '.' || column_name FROM information_schema.columns
 			WHERE table_schema = 'public' AND column_name IN ('current_run_id', 'draft_run_id', 'originating_run_id', 'run_id')`)
 		if err != nil {
 			t.Fatal(err)

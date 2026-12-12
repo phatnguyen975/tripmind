@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/planningsql"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
@@ -20,7 +22,8 @@ var (
 
 // PlanningSessions persists planning sessions and their events.
 type PlanningSessions struct {
-	Pool *pgxpool.Pool
+	Pool             *pgxpool.Pool
+	AgentModeEnabled bool
 }
 
 // eventPlanningStarted is the kind of the event a start records.
@@ -74,7 +77,7 @@ func (s PlanningSessions) StartSession(ctx context.Context, session planning.New
 			return planning.ErrOpenSessionLimit
 		}
 		id, err := queries.InsertPlanningSession(ctx, planningsql.InsertPlanningSessionParams{
-			CreatorID: creator, GroupID: group, Request: request, Draft: draft, At: at,
+			CreatorID: creator, GroupID: group, Mode: session.Mode, Request: request, Draft: draft, At: at,
 		})
 		if err != nil {
 			return err
@@ -112,7 +115,9 @@ func (s PlanningSessions) find(ctx context.Context, queries *planningsql.Queries
 	if err != nil {
 		return planning.SessionRecord{}, planning.ErrSessionNotFound
 	}
-	row, err := queries.FindPlanningSession(ctx, planningsql.FindPlanningSessionParams{SessionID: id, CreatorID: creator})
+	row, err := queries.FindPlanningSession(ctx, planningsql.FindPlanningSessionParams{
+		SessionID: id, CreatorID: creator, IncludeAgent: s.AgentModeEnabled,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return planning.SessionRecord{}, planning.ErrSessionNotFound
 	}
@@ -121,7 +126,7 @@ func (s PlanningSessions) find(ctx context.Context, queries *planningsql.Queries
 	}
 	record := planning.SessionRecord{
 		ID: row.ID.String(), CreatorID: row.CreatorID.String(), CreatorDisplayName: row.CreatorDisplayName,
-		State: row.State, InputRevision: row.InputRevision, DraftRevision: row.DraftRevision,
+		Mode: row.Mode, State: row.State, InputRevision: row.InputRevision, DraftRevision: row.DraftRevision,
 		CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time,
 	}
 	if row.GroupID.Valid {
@@ -131,6 +136,14 @@ func (s PlanningSessions) find(ctx context.Context, queries *planningsql.Queries
 	if row.ScheduleID.Valid {
 		schedule := row.ScheduleID.String()
 		record.ScheduleID = &schedule
+	}
+	if row.CurrentRunID.Valid {
+		run := row.CurrentRunID.String()
+		record.CurrentRunID = &run
+	}
+	if row.DraftRunID.Valid {
+		run := row.DraftRunID.String()
+		record.DraftRunID = &run
 	}
 	if err := json.Unmarshal(row.Request, &record.Request); err != nil {
 		return planning.SessionRecord{}, fmt.Errorf("decode the request of session %s: %w", record.ID, err)
@@ -151,7 +164,22 @@ func (s PlanningSessions) ListOpenSessions(ctx context.Context, creatorID string
 	if err != nil {
 		return nil, fmt.Errorf("creator of the list: %w", err)
 	}
-	params := planningsql.ListOpenPlanningSessionsParams{CreatorID: creator, PageSize: int32(limit)}
+	params := planningsql.ListOpenPlanningSessionsParams{
+		CreatorID: creator, PageSize: int32(limit), IncludeAgent: s.AgentModeEnabled,
+	}
+	if s.AgentModeEnabled {
+		groupIDs, err := (TravelGroups{Pool: s.Pool}).MemberGroupIDs(ctx, creatorID)
+		if err != nil {
+			return nil, err
+		}
+		for _, groupID := range groupIDs {
+			id, err := parseUUID(groupID)
+			if err != nil {
+				return nil, err
+			}
+			params.AgentGroupIds = append(params.AgentGroupIds, id)
+		}
+	}
 	if after != nil {
 		if params.AfterID, err = parseUUID(after.ID); err != nil {
 			return nil, fmt.Errorf("position of the list: %w", err)
@@ -164,7 +192,7 @@ func (s PlanningSessions) ListOpenSessions(ctx context.Context, creatorID string
 	}
 	items := make([]planning.SessionListItem, len(rows))
 	for i, row := range rows {
-		items[i] = planning.SessionListItem{ID: row.ID.String(), StartDate: row.StartDate, EndDate: row.EndDate, UpdatedAt: row.UpdatedAt.Time}
+		items[i] = planning.SessionListItem{ID: row.ID.String(), Mode: row.Mode, StartDate: row.StartDate, EndDate: row.EndDate, UpdatedAt: row.UpdatedAt.Time}
 		if row.GroupID.Valid && row.GroupName != nil {
 			items[i].Group = &planning.StartedGroup{ID: row.GroupID.String(), Name: *row.GroupName}
 		}
@@ -176,7 +204,7 @@ func (s PlanningSessions) ListOpenSessions(ctx context.Context, creatorID string
 // and returns it. When the update changes nothing, a read tells a session that
 // is not the creator's or does not exist (planning.ErrSessionNotFound) from
 // one that is not open (*planning.SessionClosedError).
-func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionID string) (planning.SessionRecord, error) {
+func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionID string, at time.Time) (planning.SessionRecord, error) {
 	creator, err := parseUUID(creatorID)
 	if err != nil {
 		return planning.SessionRecord{}, planning.ErrSessionNotFound
@@ -188,6 +216,19 @@ func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionI
 	var record planning.SessionRecord
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
+		var agent bool
+		if s.AgentModeEnabled {
+			before, err := s.find(ctx, queries, creatorID, sessionID)
+			if err != nil {
+				return err
+			}
+			agent = before.Mode == planning.AgentMode
+			if agent {
+				if err := lockAgentWorkspaceWriter(ctx, tx, queries, before, creator); err != nil {
+					return err
+				}
+			}
+		}
 		_, err := queries.CancelPlanningSession(ctx, planningsql.CancelPlanningSessionParams{SessionID: id, CreatorID: creator})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -202,12 +243,18 @@ func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionI
 			}
 			return &planning.SessionClosedError{State: found.State, ScheduleID: found.ScheduleID}
 		}
+		if agent {
+			if err := cancelPendingAgentRuns(ctx, queries, id, pgtype.UUID{},
+				pgtype.Timestamptz{Time: at, Valid: true}, "cancelled"); err != nil {
+				return err
+			}
+		}
 		record = found
 		return nil
 	})
 	var closed *planning.SessionClosedError
 	switch {
-	case errors.Is(err, planning.ErrSessionNotFound), errors.As(err, &closed):
+	case errors.Is(err, planning.ErrSessionNotFound), errors.Is(err, planning.ErrAccessDenied), errors.As(err, &closed):
 		return planning.SessionRecord{}, err
 	case err != nil:
 		return planning.SessionRecord{}, fmt.Errorf("cancel planning session: %w", err)
@@ -241,6 +288,9 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 	if edit.ExpectedDraftRevision != 0 {
 		params.ExpectedDraft = &edit.ExpectedDraftRevision
 	}
+	if edit.ExpectedInputRevision != 0 {
+		params.ExpectedInput = &edit.ExpectedInputRevision
+	}
 	if edit.Request != nil {
 		if params.Request, err = json.Marshal(edit.Request); err != nil {
 			return planning.SessionRecord{}, fmt.Errorf("encode session request: %w", err)
@@ -268,6 +318,19 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 	var current *planning.SessionRecord
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
+		agentEdit := false
+		if s.AgentModeEnabled {
+			before, err := s.find(ctx, queries, edit.CreatorID, edit.SessionID)
+			if err != nil {
+				return err
+			}
+			agentEdit = before.Mode == planning.AgentMode
+			if agentEdit {
+				if err := lockAgentWorkspaceWriter(ctx, tx, queries, before, creator); err != nil {
+					return err
+				}
+			}
+		}
 		revisions, err := queries.EditPlanningSession(ctx, params)
 		if errors.Is(err, pgx.ErrNoRows) {
 			found, findErr := s.find(ctx, queries, edit.CreatorID, edit.SessionID)
@@ -282,6 +345,11 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 		}
 		if err != nil {
 			return err
+		}
+		if agentEdit && edit.AdvanceInput {
+			if err := cancelPendingAgentRuns(ctx, queries, id, pgtype.UUID{}, params.At, "inputsChanged"); err != nil {
+				return err
+			}
 		}
 		event := planningsql.AppendPlanningEventParams{
 			SessionID: id, Kind: edit.Event, OccurredAt: params.At,
@@ -310,4 +378,23 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 		return planning.SessionRecord{}, fmt.Errorf("edit planning session: %w", err)
 	}
 	return record, nil
+}
+
+// lockAgentWorkspaceWriter checks current account and group authority in the
+// shared write order, before the workspace row is locked.
+func lockAgentWorkspaceWriter(ctx context.Context, tx pgx.Tx, q *planningsql.Queries, session planning.SessionRecord, creator pgtype.UUID) error {
+	if _, err := q.LockEligibleCreator(ctx, creator); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return planning.ErrAccessDenied
+		}
+		return err
+	}
+	if session.GroupID == nil {
+		return nil
+	}
+	_, err := LockedGroupPlanningInputs(ctx, tx, *session.GroupID, session.CreatorID)
+	if errors.Is(err, groups.ErrGroupNotFound) {
+		return planning.ErrSessionNotFound
+	}
+	return err
 }

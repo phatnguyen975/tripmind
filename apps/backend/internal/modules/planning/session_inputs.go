@@ -52,8 +52,14 @@ func (s Sessions) ChangeInputs(ctx context.Context, actor Actor, sessionID strin
 	if record.State != StateOpen {
 		return Session{}, &SessionClosedError{State: record.State, ScheduleID: record.ScheduleID}
 	}
+	hideGroupAccessLoss := func(err error) error {
+		if record.Mode == AgentMode && errors.Is(err, ErrGroupNotFound) {
+			return ErrSessionNotFound
+		}
+		return err
+	}
 	if change.InputRevision != 0 && change.InputRevision != record.InputRevision {
-		return Session{}, s.stale(ctx, actor, record)
+		return Session{}, hideGroupAccessLoss(s.stale(ctx, actor, record))
 	}
 	// The release decides before any value does: a change that sends the starting
 	// place cannot be answered while none is active, whatever else it holds.
@@ -70,7 +76,7 @@ func (s Sessions) ChangeInputs(ctx context.Context, actor Actor, sessionID strin
 		}
 		members, err := s.Choices.Read(ctx, actor, *record.GroupID)
 		if err != nil {
-			return Session{}, err
+			return Session{}, hideGroupAccessLoss(err)
 		}
 		choices = &members
 	}
@@ -95,7 +101,7 @@ func (s Sessions) ChangeInputs(ctx context.Context, actor Actor, sessionID strin
 	}
 	outcome, err := s.assess(ctx, next, evaluation)
 	if err != nil {
-		return Session{}, err
+		return Session{}, hideGroupAccessLoss(err)
 	}
 
 	saved, err := s.Store.EditSession(ctx, SessionEdit{
@@ -107,12 +113,13 @@ func (s Sessions) ChangeInputs(ctx context.Context, actor Actor, sessionID strin
 		Event: EventInputsChanged, At: now, ViolationCodes: violationCodes(outcome.evaluation),
 	})
 	if errors.Is(err, ErrRevisionStale) {
-		return Session{}, s.stale(ctx, actor, saved)
+		return Session{}, hideGroupAccessLoss(s.stale(ctx, actor, saved))
 	}
 	if err != nil {
 		return Session{}, err
 	}
-	return s.compose(ctx, actor, saved, evaluation, outcome)
+	response, err := s.compose(ctx, actor, saved, evaluation, outcome)
+	return response, hideGroupAccessLoss(err)
 }
 
 // inputsIssues checks the values of an inputs change. The issues the transport

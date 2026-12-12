@@ -46,8 +46,11 @@ func (e *SessionClosedError) Error() string { return "the planning session is " 
 
 // SessionRecord is a stored session as its creator reads it.
 type SessionRecord struct {
-	ID        string
-	CreatorID string
+	Mode         string
+	CurrentRunID *string
+	DraftRunID   *string
+	ID           string
+	CreatorID    string
 	// CreatorDisplayName is the creator's current display name.
 	CreatorDisplayName string
 	// GroupID is the group of a group session, or nil.
@@ -72,7 +75,8 @@ type ListPosition struct {
 
 // SessionListItem is one open session of a creator's list as stored.
 type SessionListItem struct {
-	ID string
+	Mode string
+	ID   string
 	// Group is the group of a group session, or nil.
 	Group     *StartedGroup
 	StartDate string
@@ -92,7 +96,7 @@ type SessionStore interface {
 	// CancelSession cancels the creator's open session in one conditional
 	// update and returns it. It returns ErrSessionNotFound, or a
 	// *SessionClosedError for a session that is not open.
-	CancelSession(ctx context.Context, creatorID, sessionID string) (SessionRecord, error)
+	CancelSession(ctx context.Context, creatorID, sessionID string, at time.Time) (SessionRecord, error)
 	// EditSession applies an accepted change in one transaction: a single
 	// conditional update on the revision the client edited, the event of the
 	// change and, when it has violations, the violations event of the new
@@ -206,7 +210,7 @@ func (s Sessions) List(ctx context.Context, actor Actor, query ListQuery) (Sessi
 			scope = GroupTrip
 		}
 		page.Items[i] = SessionSummary{
-			ID: item.ID, Mode: ManualMode, Scope: scope, Group: item.Group, StartDate: first, EndDate: last, UpdatedAt: item.UpdatedAt,
+			ID: item.ID, Mode: sessionMode(item.Mode), Scope: scope, Group: item.Group, StartDate: first, EndDate: last, UpdatedAt: item.UpdatedAt,
 		}
 	}
 	if more {
@@ -229,7 +233,14 @@ func (s Sessions) find(ctx context.Context, actor Actor, sessionID string) (Sess
 	if !ok {
 		return SessionRecord{}, ErrSessionNotFound
 	}
-	return s.Store.FindSession(ctx, actor.AccountID, id)
+	record, err := s.Store.FindSession(ctx, actor.AccountID, id)
+	if err != nil {
+		return SessionRecord{}, err
+	}
+	if err := authorizeAgentWorkspaceGroup(ctx, s.Evaluator.Groups, actor, record); err != nil {
+		return SessionRecord{}, err
+	}
+	return record, nil
 }
 
 // Get returns the actor's session with a current evaluation when it is open
@@ -276,11 +287,15 @@ func (s Sessions) Cancel(ctx context.Context, actor Actor, sessionID string, lan
 	if !ok {
 		return Session{}, ErrSessionNotFound
 	}
-	record, err := s.Store.CancelSession(ctx, actor.AccountID, id)
+	record, err := s.Store.CancelSession(ctx, actor.AccountID, id, s.Evaluator.Now())
 	if err != nil {
 		return Session{}, err
 	}
-	return s.view(ctx, actor, record, language)
+	view, err := s.view(ctx, actor, record, language)
+	if record.Mode == AgentMode && errors.Is(err, ErrGroupNotFound) {
+		return Session{}, ErrSessionNotFound
+	}
+	return view, err
 }
 
 // assessment is what one evaluation of a session established: the evaluation
@@ -335,7 +350,8 @@ func (s Sessions) view(ctx context.Context, actor Actor, record SessionRecord, l
 // compose builds the response of a session from its evaluation outcome.
 func (s Sessions) compose(ctx context.Context, actor Actor, record SessionRecord, request EvaluationRequest, outcome assessment) (Session, error) {
 	session := Session{
-		ID: record.ID, Mode: ManualMode, State: record.State, ScheduleID: record.ScheduleID,
+		ID: record.ID, Mode: sessionMode(record.Mode), State: record.State, ScheduleID: record.ScheduleID,
+		CurrentRunID: record.CurrentRunID, DraftRunID: record.DraftRunID,
 		CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt,
 		InputRevision: record.InputRevision, DraftRevision: record.DraftRevision,
 		Scope: request.Mode, Days: request.Days,

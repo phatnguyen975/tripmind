@@ -6,6 +6,37 @@ import (
 	"testing"
 )
 
+func TestAgentPlanningConfiguration(t *testing.T) {
+	for _, tt := range []struct {
+		name, enabled, profile, limit, errorKey string
+		want                                    AgentPlanningConfig
+	}{
+		{name: "disabled ignores admission values", limit: "bad"},
+		{name: "enabled", enabled: "true", profile: " profile-v1 ", limit: "20",
+			want: AgentPlanningConfig{Enabled: true, ProfileVersion: "profile-v1", PendingLimit: 20}},
+		{name: "invalid gate", enabled: "yes", errorKey: "AGENT_MODE_ENABLED"},
+		{name: "missing profile", enabled: "true", limit: "20", errorKey: "AGENT_MODEL_PROFILE_VERSION"},
+		{name: "missing bound", enabled: "true", profile: "profile-v1", errorKey: "AGENT_PENDING_LIMIT"},
+		{name: "zero bound", enabled: "true", profile: "profile-v1", limit: "0", errorKey: "AGENT_PENDING_LIMIT"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			values := map[string]string{
+				"AGENT_MODE_ENABLED": tt.enabled, "AGENT_MODEL_PROFILE_VERSION": tt.profile, "AGENT_PENDING_LIMIT": tt.limit,
+			}
+			got, err := Settings(func(key string) string { return values[key] }).AgentPlanning()
+			if tt.errorKey != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.errorKey) {
+					t.Fatalf("error = %v, want %s", err, tt.errorKey)
+				}
+				return
+			}
+			if err != nil || got != tt.want {
+				t.Fatalf("configuration = %+v, %v; want %+v", got, err, tt.want)
+			}
+		})
+	}
+}
+
 func TestLoadConfigurationPrecedence(t *testing.T) {
 	t.Chdir(t.TempDir())
 	for _, key := range []string{"PORT", "GIN_MODE"} {

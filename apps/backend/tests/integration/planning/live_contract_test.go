@@ -113,7 +113,7 @@ type liveServer struct {
 	contracts *contractschema.Contracts
 }
 
-func newLiveServer(t *testing.T, seed func(*store)) *liveServer {
+func newLiveServer(t *testing.T, seed func(*store), agentMode bool) *liveServer {
 	t.Helper()
 	s := newStore(t)
 	s.publishRelease(release1())
@@ -134,6 +134,11 @@ func newLiveServer(t *testing.T, seed func(*store)) *liveServer {
 		"EMAIL_PROVIDER":               "mailpit",
 		"EMAIL_FROM":                   "TripMind <noreply@example.test>",
 		"MAILPIT_SMTP_ADDR":            "127.0.0.1:1",
+	}
+	if agentMode {
+		values["AGENT_MODE_ENABLED"] = "true"
+		values["AGENT_MODEL_PROFILE_VERSION"] = "live-contract-profile-v1"
+		values["AGENT_PENDING_LIMIT"] = "1"
 	}
 	handler, closeHandler, err := bootstrap.NewHandler(s.ctx, func(name string) string { return values[name] }, liveWebOrigin)
 	if err != nil {
@@ -237,11 +242,220 @@ func (l *liveServer) conforms(t *testing.T, r liveResponse, item, method string,
 // isolated backend.
 func TestLiveContracts(t *testing.T) {
 	t.Run("conformance", testPlanningConformance)
+	t.Run("agent workspace", testLiveAgentWorkspace)
+	t.Run("agent start", testLiveAgentStart)
 	t.Run("postman", testPlanningPostman)
 }
 
+const agentStartsItem = "paths/planning/agent-runs.yaml"
+
+func testLiveAgentStart(t *testing.T) {
+	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, true)
+	work := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(week(tripDay(2), 1), budget+`,"mode":"agent"`))
+	l.conforms(t, work, sessionsPathItem, "post", http.StatusCreated)
+	path := work.header.Get("Location") + "/agent-runs"
+	key := "Idempotency-Key: " + strings.Repeat("a", 16)
+	first := l.call(t, linhID, http.MethodPost, path, `{"inputRevision":1}`, key)
+	l.conforms(t, first, agentStartsItem, "post", http.StatusAccepted)
+	location := first.header.Get("Location")
+	if location != path+"/"+first.json(t)["runId"].(string) {
+		t.Fatalf("unexpected Start Location %q", location)
+	}
+	replay := l.call(t, linhID, http.MethodPost, path, `{"inputRevision":1,"language":"vi"}`, key)
+	l.conforms(t, replay, agentStartsItem, "post", http.StatusOK)
+	if replay.header.Get("Location") != location || l.store.count("agent_runs") != 1 {
+		t.Fatal("matching replay did not return the original run")
+	}
+	loaded := l.call(t, linhID, http.MethodGet, location, "")
+	l.conforms(t, loaded, agentRunItem, "get", http.StatusOK)
+	if !bytes.Equal(replay.body, loaded.body) || !bytes.Equal(first.body, replay.body) {
+		t.Fatal("Start and GET projected different queued snapshots")
+	}
+	freshKey := "Idempotency-Key: " + strings.Repeat("b", 16)
+	for _, tc := range []struct {
+		name, actor, path, body, key, problem string
+		status                                int
+	}{
+		{"signed out", "", path, `{"inputRevision":1}`, key, "", 401},
+		{"unreadable workspace", minhID, path, `{"inputRevision":1}`, key, "planning-session-not-found", 404},
+		{"unknown workspace", linhID, "/planning-sessions/" + unknownID + "/agent-runs", `{"inputRevision":1}`, key, "planning-session-not-found", 404},
+		{"malformed JSON", linhID, path, `{"inputRevision":`, key, "invalid-json", 400},
+		{"missing key", linhID, path, `{"inputRevision":1}`, "", "invalid-idempotency-key", 400},
+		{"bad key", linhID, path, `{"inputRevision":1}`, "Idempotency-Key: short", "invalid-idempotency-key", 400},
+		{"invalid fields", linhID, path, `{"inputRevision":0,"language":"fr","actor":"other"}`, key, "invalid-input", 422},
+		{"missing revision", linhID, path, `{}`, key, "invalid-input", 422},
+		{"bound key", linhID, path, `{"inputRevision":1,"language":"en"}`, key, "idempotency-key-reused", 409},
+		{"stale revision", linhID, path, `{"inputRevision":2}`, freshKey, "planning-revision-stale", 409},
+		{"queue full", linhID, path, `{"inputRevision":1}`, freshKey, "agent-queue-unavailable", 503},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var headers []string
+			if tc.key != "" {
+				headers = append(headers, tc.key)
+			}
+			response := l.call(t, tc.actor, http.MethodPost, tc.path, tc.body, headers...)
+			l.conforms(t, response, agentStartsItem, "post", tc.status)
+			if tc.problem != "" && response.json(t)["type"] != "urn:tripmind:problem:"+tc.problem {
+				t.Fatalf("unexpected problem: %s", response.body)
+			}
+		})
+	}
+	wrongMedia := l.call(t, linhID, http.MethodPost, path, `{"inputRevision":1}`, key, "Content-Type: text/plain")
+	l.conforms(t, wrongMedia, agentStartsItem, "post", http.StatusUnsupportedMediaType)
+	checkRefusal := func(target string, status int, problem string) {
+		t.Helper()
+		response := l.call(t, linhID, http.MethodPost, target, `{"inputRevision":1}`, freshKey)
+		l.conforms(t, response, agentStartsItem, "post", status)
+		if response.json(t)["type"] != "urn:tripmind:problem:"+problem {
+			t.Fatalf("unexpected problem: %s", response.body)
+		}
+	}
+	manual := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(week(tripDay(2), 1), budget))
+	l.conforms(t, manual, sessionsPathItem, "post", http.StatusCreated)
+	checkRefusal(manual.header.Get("Location")+"/agent-runs", 409, "planning-mode-conflict")
+	group := l.call(t, linhID, http.MethodPost, "/planning-sessions",
+		`{"scope":"group","groupId":"`+groupID+`","days":`+week(tripDay(2), 1)+`,"startingPlaceId":"p017","mode":"agent"}`)
+	l.conforms(t, group, sessionsPathItem, "post", http.StatusCreated)
+	groupPath := group.header.Get("Location") + "/agent-runs"
+	l.store.exec(`UPDATE travel_groups SET budget_vnd = NULL WHERE id = $1`, groupID)
+	checkRefusal(groupPath, 409, "group-budget-required")
+	l.store.exec(`UPDATE travel_groups SET budget_vnd = 3000000 WHERE id = $1`, groupID)
+	l.store.exec(`UPDATE accounts SET status = 'suspended' WHERE id = $1`, minhID)
+	checkRefusal(groupPath, 409, "agent-trip-inputs-invalid")
+	l.store.exec(`UPDATE accounts SET status = 'active' WHERE id = $1`, minhID)
+	l.store.exec(`UPDATE checked_releases SET is_active = false WHERE is_active`)
+	checkRefusal(groupPath, 503, "places-unavailable")
+	l.store.exec(`UPDATE planning_sessions SET state = 'cancelled' WHERE id = $1`, group.json(t)["sessionId"])
+	checkRefusal(groupPath, 409, "planning-session-closed")
+	if l.store.count("agent_runs") != 1 || l.store.count("agent_run_events") != 1 {
+		t.Fatal("rejected Start changed persisted run state")
+	}
+	workspacePath := work.header.Get("Location")
+	cancel := l.call(t, linhID, http.MethodPost, workspacePath+"/cancellation", "")
+	l.conforms(t, cancel, cancelItem, "post", http.StatusOK)
+	if body := cancel.json(t); body["state"] != "cancelled" || body["evaluationStatus"] != "closed" {
+		t.Fatalf("Agent cancellation response: %s", cancel.body)
+	}
+	history := l.call(t, linhID, http.MethodGet, location, "")
+	l.conforms(t, history, agentRunItem, "get", http.StatusOK)
+	if body := history.json(t); body["state"] != "cancelled" || body["outcome"].(map[string]any)["code"] != "cancelled" {
+		t.Fatalf("cancelled run snapshot: %s", history.body)
+	}
+	repeated := l.call(t, linhID, http.MethodPost, workspacePath+"/cancellation", "")
+	l.conforms(t, repeated, cancelItem, "post", http.StatusConflict)
+}
+
+func testLiveAgentWorkspace(t *testing.T) {
+	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, true)
+	start := l.call(t, linhID, http.MethodPost, "/planning-sessions",
+		`{"scope":"group","groupId":"`+groupID+`","days":`+week(tripDay(2), 1)+`,"startingPlaceId":"p017","mode":"agent"}`)
+	l.conforms(t, start, sessionsPathItem, "post", http.StatusCreated)
+	path := start.header.Get("Location")
+	detail := l.call(t, linhID, http.MethodGet, path, "")
+	l.conforms(t, detail, sessionItem, "get", http.StatusOK)
+	if got := detail.json(t)["mode"]; got != "agent" {
+		t.Fatalf("stored mode = %v, want agent", got)
+	}
+	missing := l.call(t, minhID, http.MethodGet, path, "")
+	l.conforms(t, missing, sessionItem, "get", http.StatusNotFound)
+	if got := l.store.count("agent_runs"); got != 0 {
+		t.Fatalf("workspace creation added %d runs", got)
+	}
+	const runID = "125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13"
+	sessionID := start.json(t)["sessionId"].(string)
+	l.store.exec(`INSERT INTO agent_runs (id, session_id, actor_id, start_key, start_digest,
+		input_revision, input_snapshot, checked_release_id, model_profile_version, stage, state,
+		stage_revision, progress_revision, progress_code, queued_at, admitted_at)
+		VALUES ($1, $2, $3, 'snapshot-fixture', sha256('snapshot'::bytea), 1,
+		'{"v":1,"language":"vi","private":"snapshot-fixture"}', $4, 'snapshot-fixture',
+		'proposal', 'queued', 1, 1, 'queued', now(), now())`, runID, sessionID, linhID, l.store.releaseID("hcm-r1"))
+	l.store.exec(`UPDATE planning_sessions SET current_run_id = $1 WHERE id = $2`, runID, sessionID)
+	runPath := path + "/agent-runs/" + runID
+	snapshot := l.call(t, linhID, http.MethodGet, runPath, "")
+	l.conforms(t, snapshot, agentRunItem, "get", http.StatusOK)
+	body := snapshot.json(t)
+	if body["runId"] != runID || body["state"] != "queued" || body["progressRevision"] != float64(1) ||
+		body["proposalAvailable"] != false || body["resultAvailable"] != false || body["outcome"] != nil ||
+		body["selectionRevision"] != nil {
+		t.Fatalf("queued snapshot = %#v", body)
+	}
+	for _, missing := range []string{path + "/agent-runs/bad-id", path + "/agent-runs/" + unknownID} {
+		response := l.call(t, linhID, http.MethodGet, missing, "")
+		l.conforms(t, response, agentRunItem, "get", http.StatusNotFound)
+		if response.json(t)["type"] != "urn:tripmind:problem:agent-run-not-found" {
+			t.Fatalf("invalid or missing run disclosed a different response: %s", response.body)
+		}
+	}
+	l.conforms(t, l.call(t, "", http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusUnauthorized)
+	l.conforms(t, l.call(t, minhID, http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusNotFound)
+	another := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(week(tripDay(2), 1), budget+`,"mode":"agent"`))
+	l.conforms(t, another, sessionsPathItem, "post", http.StatusCreated)
+	wrongSession := l.call(t, linhID, http.MethodGet, another.header.Get("Location")+"/agent-runs/"+runID, "")
+	l.conforms(t, wrongSession, agentRunItem, "get", http.StatusNotFound)
+	l.store.exec(`INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
+		VALUES ($1, 1, '{}', '{}', '{}')`, runID)
+	l.store.exec(`UPDATE agent_runs SET selection_revision = 1, progress_revision = 2, state = 'awaiting_confirmation' WHERE id = $1`, runID)
+	current := l.call(t, linhID, http.MethodGet, runPath, "")
+	l.conforms(t, current, agentRunItem, "get", http.StatusOK)
+	if current.json(t)["actions"].(map[string]any)["confirmSelection"] != true {
+		t.Fatalf("current selection is unavailable: %s", current.body)
+	}
+	l.store.exec(`UPDATE agent_runs SET state = 'cancelled', progress_revision = 3, outcome_code = 'superseded',
+		progress_code = 'finished', finished_at = now() WHERE id = $1`, runID)
+	const newerRun = "225c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13"
+	l.store.exec(`INSERT INTO agent_runs (id, session_id, actor_id, start_key, start_digest, input_revision,
+		input_snapshot, checked_release_id, model_profile_version, stage, state, stage_revision,
+		progress_revision, progress_code, queued_at, admitted_at)
+		SELECT $2, session_id, actor_id, 'newer-fixture', sha256('newer'::bytea), input_revision, input_snapshot,
+			checked_release_id, model_profile_version, 'proposal', 'queued', 1, 1, 'queued', now(), now()
+		FROM agent_runs WHERE id = $1`, runID, newerRun)
+	l.store.exec(`UPDATE planning_sessions SET current_run_id = $3, draft_run_id = $1 WHERE id = $2`, runID, sessionID, newerRun)
+	workspace := l.call(t, linhID, http.MethodGet, path, "")
+	l.conforms(t, workspace, sessionItem, "get", http.StatusOK)
+	if body := workspace.json(t); body["currentRunId"] != newerRun || body["draftRunId"] != runID {
+		t.Fatalf("current run and draft provenance were conflated: %s", workspace.body)
+	}
+	for _, language := range []string{"en", "vi"} {
+		history := l.call(t, linhID, http.MethodGet, runPath, "", "Accept-Language: "+language)
+		l.conforms(t, history, agentRunItem, "get", http.StatusOK)
+		old := history.json(t)
+		for _, action := range old["actions"].(map[string]any) {
+			if action != false {
+				t.Fatalf("historical action enabled: %s", history.body)
+			}
+		}
+		outcome := old["outcome"].(map[string]any)
+		english := outcome["message"] == "A newer planning run replaced this run."
+		if old["proposalAvailable"] != true || old["progressRevision"] != float64(3) ||
+			outcome["code"] != "superseded" || english != (language == "en") {
+			t.Fatalf("historical snapshot: %s", history.body)
+		}
+	}
+	if l.store.count("agent_runs") != 2 || l.store.count("agent_run_events") != 0 {
+		t.Fatal("reading run snapshots changed persisted work")
+	}
+	patched := l.call(t, linhID, http.MethodPatch, path, change(1, `"days":`+week(tripDay(3), 1)))
+	l.conforms(t, patched, sessionItem, "patch", http.StatusOK)
+	if body := patched.json(t); body["draftRunId"] != runID || body["inputRevision"] != float64(2) {
+		t.Fatalf("input edit did not retain draft provenance: %s", patched.body)
+	}
+	fenced := l.call(t, linhID, http.MethodGet, path+"/agent-runs/"+newerRun, "")
+	l.conforms(t, fenced, agentRunItem, "get", http.StatusOK)
+	if body := fenced.json(t); body["state"] != "cancelled" || body["outcome"].(map[string]any)["code"] != "inputsChanged" {
+		t.Fatalf("input edit did not invalidate pending work: %s", fenced.body)
+	}
+	l.store.exec(`UPDATE accounts SET status = 'suspended' WHERE id = $1`, linhID)
+	l.conforms(t, l.call(t, linhID, http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusForbidden)
+	l.store.exec(`UPDATE accounts SET status = 'active' WHERE id = $1`, linhID)
+	l.store.exec(`UPDATE travel_groups SET organizer_account_id = $1 WHERE id = $2`, minhID, groupID)
+	l.store.exec(`DELETE FROM group_memberships WHERE account_id = $1 AND group_id = $2`, linhID, groupID)
+	l.conforms(t, l.call(t, linhID, http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusNotFound)
+}
+
+const agentRunItem = "paths/planning/agent-run.yaml"
+
 func testPlanningConformance(t *testing.T) {
-	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) })
+	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, false)
 	first := tripDay(2)
 	days := week(first, 2)
 
@@ -249,6 +463,11 @@ func testPlanningConformance(t *testing.T) {
 	start := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(days, budget))
 	l.conforms(t, start, sessionsPathItem, "post", http.StatusCreated)
 	linhSession := start.json(t)["sessionId"].(string)
+	disabledStart := l.call(t, linhID, http.MethodPost, "/planning-sessions/"+linhSession+"/agent-runs",
+		`{"inputRevision":1}`, "Idempotency-Key: "+strings.Repeat("x", 16))
+	if disabledStart.status != http.StatusNotFound {
+		t.Fatalf("Agent Start is exposed with the capability disabled: %s", disabledStart.body)
+	}
 	if got := start.header.Get("Location"); got != "/planning-sessions/"+linhSession {
 		t.Errorf("start Location = %q, want /planning-sessions/%s", got, linhSession)
 	}
@@ -280,6 +499,11 @@ func testPlanningConformance(t *testing.T) {
 	saved := l.call(t, linhID, http.MethodPost, "/schedules", review.body(linhSession), "Idempotency-Key: "+key1)
 	l.conforms(t, saved, schedulesItem, "post", http.StatusCreated)
 	scheduleID := saved.json(t)["scheduleId"].(string)
+	closedCancel := l.call(t, linhID, http.MethodPost, "/planning-sessions/"+linhSession+"/cancellation", "")
+	l.conforms(t, closedCancel, cancelItem, "post", http.StatusConflict)
+	if body := closedCancel.json(t); body["state"] != "saved" || body["scheduleId"] != scheduleID {
+		t.Fatalf("saved workspace cancellation: %s", closedCancel.body)
+	}
 	if got := saved.header.Get("Location"); got != "/schedules/"+scheduleID {
 		t.Errorf("Save Location = %q, want /schedules/%s", got, scheduleID)
 	}
@@ -361,7 +585,7 @@ func testPlanningPostman(t *testing.T) {
 	if !*runPostman {
 		t.Skip("pass -args -postman to run the Itinerary Planning Postman scenario")
 	}
-	l := newLiveServer(t, seedPostmanAccounts)
+	l := newLiveServer(t, seedPostmanAccounts, false)
 	npm := "npm"
 	if runtime.GOOS == "windows" {
 		npm = "npm.cmd"
