@@ -1,5 +1,5 @@
 import { Dialog } from "radix-ui";
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
 import { Button, FeedbackBanner, Panel } from "@/shared/ui";
 import type { AgentProposal } from "../api/agentRunSchemas";
@@ -57,6 +57,14 @@ export function CandidateCard({
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const keepId = useId();
+  const detailsRef = useRef<HTMLButtonElement>(null);
+  // A refusal can take the choice controls away, the pressed one included.
+  const dropped = notice !== null && !controls;
+  useEffect(() => {
+    if (dropped && document.activeElement === document.body) {
+      detailsRef.current?.focus();
+    }
+  }, [dropped]);
   const { place, scores } = candidate;
   const name = startingPlaceName(place, locale);
   const fit = scores.find(
@@ -140,6 +148,7 @@ export function CandidateCard({
           <Dialog.Root>
             <Dialog.Trigger asChild>
               <Button
+                ref={detailsRef}
                 aria-label={copy.proposalDetailsFor.replace("{place}", name)}
               >
                 {copy.proposalDetails}

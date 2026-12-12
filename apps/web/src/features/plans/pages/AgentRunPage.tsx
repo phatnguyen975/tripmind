@@ -77,6 +77,7 @@ export function AgentRunPage(props: AgentRunPageProps) {
     isCurrent,
     onSessionProblem,
     onReload: async () => !(await proposal.refetch()).isError,
+    onRefused: () => run.refetch(),
     // The reads answer with the not-found surface.
     onGone: () => {
       void session.refetch();
@@ -90,7 +91,6 @@ export function AgentRunPage(props: AgentRunPageProps) {
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const confirmation = useAgentConfirmation({
     ...writes,
-    onRefused: () => run.refetch(),
     onConfirmed: (next) =>
       setAnnouncement((previous) => ({
         id: (previous?.id ?? 0) + 1,
@@ -170,18 +170,22 @@ export function AgentRunPage(props: AgentRunPageProps) {
               <p>{copy.agentRunManual}</p>
             ) : runId === null ? (
               <p>{copy.agentRunNone}</p>
-            ) : run.data ? (
-              <RunStatus run={run.data} />
-            ) : run.isError ? (
-              <FeedbackBanner
-                tone="error"
-                message={copy.agentReadFailed}
-                action={
-                  <Button onClick={() => void run.refetch()}>
-                    {copy.tryAgain}
-                  </Button>
-                }
-              />
+            ) : run.data || run.isError ? (
+              <>
+                {run.data && <RunStatus run={run.data} />}
+                {/* A failed reread keeps the old status, which may be out of date. */}
+                {run.isError && (
+                  <FeedbackBanner
+                    tone="error"
+                    message={copy.agentReadFailed}
+                    action={
+                      <Button onClick={() => void run.refetch()}>
+                        {copy.tryAgain}
+                      </Button>
+                    }
+                  />
+                )}
+              </>
             ) : (
               <p role="status">{copy.agentChecking}</p>
             )}

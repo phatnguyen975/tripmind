@@ -463,6 +463,34 @@ describe("Agent confirmation: after a generation", () => {
   });
 });
 
+describe("Agent confirmation: a run that cannot be read again", () => {
+  it("says so and offers the reread that brings Confirm back", async () => {
+    const user = userEvent.setup();
+    serve({ saved: { confirmed: true }, snapshot: generated });
+    let reads = 0;
+    // The first read lands, the one after the stored choice fails.
+    server.use(
+      http.get(runUrl, () =>
+        ++reads === 2
+          ? problem("internal-error", 500)
+          : HttpResponse.json(proposalRun(run)),
+      ),
+    );
+    renderRoute();
+
+    await user.click(await button(`Ghim ${museum}`));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Không đọc được trạng thái lượt chạy.",
+    );
+    expect(queryConfirm()).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    expect(await confirmButton()).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
 describe("Agent confirmation: reaching it", () => {
   it("jumps from the start of the proposal to the confirmation region", async () => {
     const user = userEvent.setup();

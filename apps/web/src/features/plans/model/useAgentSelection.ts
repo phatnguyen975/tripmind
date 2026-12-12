@@ -38,6 +38,8 @@ interface Options {
   onSessionProblem: (problem: PlanningProblem) => void;
   /** Reads the proposal again; false when that read failed. */
   onReload: () => Promise<boolean>;
+  /** Reads the run again after it refused a choice. */
+  onRefused: () => Promise<unknown>;
   /** A choice was stored, which can change what the run allows. */
   onStored: () => void;
   /** The session or the run no longer exists. */
@@ -58,6 +60,7 @@ export function useAgentSelection({
   isCurrent,
   onSessionProblem,
   onReload,
+  onRefused,
   onStored,
   onGone,
 }: Options) {
@@ -71,8 +74,22 @@ export function useAgentSelection({
     explain: (notice: SelectionNotice) => void,
   ) => {
     switch (problem.kind) {
+      case "accessDenied":
+      case "unauthenticated":
+        onSessionProblem(problem);
+        return;
+      case "sessionNotFound":
+      case "runNotFound":
+        onGone();
+        return;
+    }
+    const reloaded =
+      problem.kind === "agentSelectionStale" ? await onReload() : true;
+    // A refusal means the run may no longer allow what is shown.
+    await onRefused();
+    switch (problem.kind) {
       case "agentSelectionStale":
-        explain((await onReload()) ? "stale" : "failed");
+        explain(reloaded ? "stale" : "failed");
         break;
       case "agentSelectionNotEditable":
         explain("notEditable");
@@ -85,14 +102,6 @@ export function useAgentSelection({
         break;
       case "sessionClosed":
         explain("sessionClosed");
-        break;
-      case "accessDenied":
-      case "unauthenticated":
-        onSessionProblem(problem);
-        break;
-      case "sessionNotFound":
-      case "runNotFound":
-        onGone();
         break;
       default:
         explain("failed");

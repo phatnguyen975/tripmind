@@ -370,6 +370,44 @@ describe("Agent selection: problems", () => {
     expect(choiceButtons()).toHaveLength(16);
   });
 
+  it("reads the run again after a refusal and drops what it no longer allows", async () => {
+    const user = userEvent.setup();
+    let allowed = true;
+    serve({
+      write: () => {
+        allowed = false;
+        return problem("agent-selection-not-editable", 409);
+      },
+    });
+    server.use(
+      http.get(`${api}/planning-sessions/:id/agent-runs/:runId`, () =>
+        HttpResponse.json(
+          proposalRun({
+            actions: {
+              editSelection: allowed,
+              confirmSelection: allowed,
+              adoptResult: false,
+            },
+          }),
+        ),
+      ),
+    );
+    renderRoute();
+
+    await user.click(await button(`Ghim ${museum}`));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Lượt chạy này hiện không cho sửa lựa chọn.",
+    );
+    expect(choiceButtons()).toEqual([]);
+    // The pressed control is gone, so focus stays on the card.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: `Chi tiết ${museum}` }),
+      ).toHaveFocus(),
+    );
+  });
+
   it("reports a write that failed for another reason", async () => {
     const user = userEvent.setup();
     serve({ write: () => problem("internal-error", 500) });
