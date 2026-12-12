@@ -15,7 +15,8 @@ const appendClaimedAgentProgress = `-- name: AppendClaimedAgentProgress :exec
 INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
 SELECT $1, coalesce(max(event_no), 0) + 1, $2, 'progress',
     $3, 'succeeded', jsonb_strip_nulls(jsonb_build_object(
-        'v', 1, 'milestone', $4::text, 'reason', nullif($5::text, '')))
+        'v', 1, 'milestone', $4::text, 'reason', nullif($5::text, ''),
+        'state', nullif($6::text, '')))
 FROM agent_run_events WHERE run_id = $1
 `
 
@@ -25,6 +26,7 @@ type AppendClaimedAgentProgressParams struct {
 	RecordedAt    pgtype.Timestamptz
 	Milestone     string
 	OutcomeCode   string
+	State         string
 }
 
 // All event writers serialize on the run row before allocating an event number.
@@ -35,6 +37,7 @@ func (q *Queries) AppendClaimedAgentProgress(ctx context.Context, arg AppendClai
 		arg.RecordedAt,
 		arg.Milestone,
 		arg.OutcomeCode,
+		arg.State,
 	)
 	return err
 }
@@ -56,7 +59,7 @@ WHERE r.id = $3 AND s.id = r.session_id
     AND s.current_run_id = r.id AND s.state = 'open' AND s.input_revision = r.input_revision
 RETURNING r.id, r.session_id, r.actor_id, r.claim_token, r.claim_expires_at,
     r.stage, r.stage_revision, r.input_revision, r.selection_revision,
-    s.draft_revision, r.model_profile_version, coalesce(r.progress_code, '')::text AS milestone
+    s.draft_revision, r.model_profile_version, r.queued_at, coalesce(r.progress_code, '')::text AS milestone
 `
 
 type AssignAgentClaimParams struct {
@@ -77,6 +80,7 @@ type AssignAgentClaimRow struct {
 	SelectionRevision   *int64
 	DraftRevision       int64
 	ModelProfileVersion string
+	QueuedAt            pgtype.Timestamptz
 	Milestone           string
 }
 
@@ -95,6 +99,7 @@ func (q *Queries) AssignAgentClaim(ctx context.Context, arg AssignAgentClaimPara
 		&i.SelectionRevision,
 		&i.DraftRevision,
 		&i.ModelProfileVersion,
+		&i.QueuedAt,
 		&i.Milestone,
 	)
 	return i, err
@@ -180,7 +185,7 @@ func (q *Queries) LockCurrentAgentClaim(ctx context.Context, arg LockCurrentAgen
 }
 
 const lockExpiredAgentWork = `-- name: LockExpiredAgentWork :one
-SELECT r.id, r.actor_id, s.group_id
+SELECT r.id, r.actor_id, s.group_id, r.state
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id AND s.current_run_id = r.id
 JOIN accounts a ON a.id = r.actor_id
@@ -202,6 +207,7 @@ type LockExpiredAgentWorkRow struct {
 	ID      pgtype.UUID
 	ActorID pgtype.UUID
 	GroupID pgtype.UUID
+	State   string
 }
 
 // Claim only locks the run row. It never waits for a workspace or authority
@@ -209,12 +215,17 @@ type LockExpiredAgentWorkRow struct {
 func (q *Queries) LockExpiredAgentWork(ctx context.Context, arg LockExpiredAgentWorkParams) (LockExpiredAgentWorkRow, error) {
 	row := q.db.QueryRow(ctx, lockExpiredAgentWork, arg.ClaimedAt, arg.SkippedRunIds)
 	var i LockExpiredAgentWorkRow
-	err := row.Scan(&i.ID, &i.ActorID, &i.GroupID)
+	err := row.Scan(
+		&i.ID,
+		&i.ActorID,
+		&i.GroupID,
+		&i.State,
+	)
 	return i, err
 }
 
 const lockQueuedAgentWork = `-- name: LockQueuedAgentWork :one
-SELECT r.id, r.actor_id, s.group_id
+SELECT r.id, r.actor_id, s.group_id, r.state
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id AND s.current_run_id = r.id
 JOIN accounts a ON a.id = r.actor_id
@@ -236,12 +247,18 @@ type LockQueuedAgentWorkRow struct {
 	ID      pgtype.UUID
 	ActorID pgtype.UUID
 	GroupID pgtype.UUID
+	State   string
 }
 
 func (q *Queries) LockQueuedAgentWork(ctx context.Context, arg LockQueuedAgentWorkParams) (LockQueuedAgentWorkRow, error) {
 	row := q.db.QueryRow(ctx, lockQueuedAgentWork, arg.ClaimedAt, arg.SkippedRunIds)
 	var i LockQueuedAgentWorkRow
-	err := row.Scan(&i.ID, &i.ActorID, &i.GroupID)
+	err := row.Scan(
+		&i.ID,
+		&i.ActorID,
+		&i.GroupID,
+		&i.State,
+	)
 	return i, err
 }
 

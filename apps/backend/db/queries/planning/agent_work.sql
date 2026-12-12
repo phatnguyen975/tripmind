@@ -12,7 +12,7 @@ FROM (SELECT 1 FROM agent_runs
 -- name: LockExpiredAgentWork :one
 -- Claim only locks the run row. It never waits for a workspace or authority
 -- lock while holding that row. Publication rechecks both under their locks.
-SELECT r.id, r.actor_id, s.group_id
+SELECT r.id, r.actor_id, s.group_id, r.state
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id AND s.current_run_id = r.id
 JOIN accounts a ON a.id = r.actor_id
@@ -25,7 +25,7 @@ LIMIT 1
 FOR UPDATE OF r SKIP LOCKED;
 
 -- name: LockQueuedAgentWork :one
-SELECT r.id, r.actor_id, s.group_id
+SELECT r.id, r.actor_id, s.group_id, r.state
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id AND s.current_run_id = r.id
 JOIN accounts a ON a.id = r.actor_id
@@ -54,7 +54,7 @@ WHERE r.id = sqlc.arg(run_id) AND s.id = r.session_id
     AND s.current_run_id = r.id AND s.state = 'open' AND s.input_revision = r.input_revision
 RETURNING r.id, r.session_id, r.actor_id, r.claim_token, r.claim_expires_at,
     r.stage, r.stage_revision, r.input_revision, r.selection_revision,
-    s.draft_revision, r.model_profile_version, coalesce(r.progress_code, '')::text AS milestone;
+    s.draft_revision, r.model_profile_version, r.queued_at, coalesce(r.progress_code, '')::text AS milestone;
 
 -- name: LockCurrentAgentClaim :one
 -- Authority and the workspace are locked first. The caller samples its clock
@@ -95,5 +95,6 @@ RETURNING stage_revision;
 INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
 SELECT sqlc.arg(run_id), coalesce(max(event_no), 0) + 1, sqlc.arg(stage_revision), 'progress',
     sqlc.arg(recorded_at), 'succeeded', jsonb_strip_nulls(jsonb_build_object(
-        'v', 1, 'milestone', sqlc.arg(milestone)::text, 'reason', nullif(sqlc.arg(outcome_code)::text, '')))
+        'v', 1, 'milestone', sqlc.arg(milestone)::text, 'reason', nullif(sqlc.arg(outcome_code)::text, ''),
+        'state', nullif(sqlc.arg(state)::text, '')))
 FROM agent_run_events WHERE run_id = sqlc.arg(run_id);

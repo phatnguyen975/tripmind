@@ -34,4 +34,5 @@ const (
 type AgentDispatchSettlement struct {
 	CompletedAt time.Time
 	Outcomes    []AgentAttemptOutcome
+	Evidence    []AgentAttemptEvidence
 }

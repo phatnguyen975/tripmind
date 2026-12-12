@@ -88,6 +88,17 @@ func (w PlanningAgentWork) SettleDispatch(ctx context.Context, claim planning.Ag
 	}
 
 	completedAt := settlement.CompletedAt.Truncate(time.Microsecond)
+	if len(settlement.Evidence) != 0 && len(settlement.Evidence) != len(outcomes) {
+		return errors.New("Agent evidence must match the attempt count")
+	}
+	safe := make([]planning.AgentAttemptEvidence, len(outcomes))
+	for i, evidence := range settlement.Evidence {
+		safe[i] = evidence.Sanitized()
+	}
+	evidence, err := json.Marshal(safe)
+	if err != nil {
+		return err
+	}
 	return w.withCurrentClaim(ctx, claim, func(q *planningsql.Queries, id pgtype.UUID, at, _ pgtype.Timestamptz) error {
 		key := planningsql.ListAgentDispatchOutcomesParams{
 			RunID: id, StageRevision: claim.StageRevision,
@@ -115,7 +126,7 @@ func (w PlanningAgentWork) SettleDispatch(ctx context.Context, claim planning.Ag
 		if completedAt.After(details.Deadline) && slices.Contains(outcomes, string(planning.AgentAttemptSucceeded)) {
 			return errors.New("Agent dispatch result arrived after its deadline")
 		}
-		return settleAgentReservation(ctx, q, key, details, event.RecordedAt.Time, completedAt, outcomes)
+		return settleAgentReservation(ctx, q, key, details, event.RecordedAt.Time, completedAt, outcomes, evidence)
 	})
 }
 
@@ -145,7 +156,7 @@ func replayAgentSettlement(ctx context.Context, q *planningsql.Queries, key plan
 }
 
 func settleAgentReservation(ctx context.Context, q *planningsql.Queries, key planningsql.ListAgentDispatchOutcomesParams,
-	details agentDispatchDetails, startedAt, completedAt time.Time, outcomes []string,
+	details agentDispatchDetails, startedAt, completedAt time.Time, outcomes []string, evidence []byte,
 ) error {
 	row, err := q.ReadAgentDispatchUsage(ctx, key.RunID)
 	if err != nil {
@@ -159,6 +170,7 @@ func settleAgentReservation(ctx context.Context, q *planningsql.Queries, key pla
 	updated, err := q.SettleAgentDispatchReservation(ctx, planningsql.SettleAgentDispatchReservationParams{
 		RunID: key.RunID, StageRevision: key.StageRevision, FirstNo: key.FirstNo,
 		CompletedAt: completion, DurationMs: agentMilliseconds(completedAt.Sub(startedAt)), Outcomes: outcomes,
+		Evidence: evidence,
 	})
 	if err != nil {
 		return err

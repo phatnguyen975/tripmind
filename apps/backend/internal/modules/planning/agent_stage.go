@@ -2,6 +2,7 @@ package planning
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -45,6 +46,7 @@ type AgentStageCheckpoint struct {
 }
 
 type AgentStageInput struct {
+	ConfirmationWait time.Duration
 	Usage            AgentUsage
 	Checkpoint       AgentStageData
 	CheckedReleaseID string
@@ -71,11 +73,12 @@ type AgentStageStore interface {
 }
 
 type AgentStage struct {
-	Claim    AgentClaim
-	Profile  AgentExecutionProfile
-	Input    AgentStageInput
-	Save     func(context.Context, AgentStageData, AgentProgress) error
-	Dispatch func(context.Context, AgentDispatchRequest, AgentDispatchCall) error
+	Claim            AgentClaim
+	Profile          AgentExecutionProfile
+	Input            AgentStageInput
+	Save             func(context.Context, AgentStageData, AgentProgress) error
+	Dispatch         func(context.Context, AgentDispatchRequest, AgentDispatchCall) error
+	DispatchObserved func(context.Context, AgentDispatchRequest, func(context.Context) ([]AgentAttemptReport, error)) error
 }
 
 // AgentDispatchCall returns outcomes in reservation order. An empty report
@@ -88,6 +91,9 @@ type AgentStageRunner struct {
 	ResolveProfile func(context.Context, string) (AgentExecutionProfile, error)
 	Execute        func(context.Context, AgentStage) (AgentStageOutput, error)
 	Notify         func(runID string)
+	Evidence       func(context.Context, AgentRunEvidence)
+	// IsolatedAttempts is supplied only by the isolated evaluation composition.
+	IsolatedAttempts func(AgentRunEvidence, json.RawMessage)
 }
 
 func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Duration) (bool, error) {
@@ -99,6 +105,7 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 		return found, err
 	}
 	r.notify(claim.RunID)
+	r.observe(ctx, claim, AgentRunEvidence{Kind: "queue_wait", Duration: claim.QueueWait, At: r.Now()})
 
 	input, err := r.Store.LoadAgentStage(ctx, claim)
 	if errors.Is(err, ErrAgentCheckpointInvalid) {
@@ -106,6 +113,10 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 	}
 	if err != nil {
 		return true, err
+	}
+	r.observe(ctx, claim, AgentRunEvidence{Kind: "processing", Duration: input.Usage.Processing, At: r.Now()})
+	if input.ConfirmationWait > 0 {
+		r.observe(ctx, claim, AgentRunEvidence{Kind: "confirmation_wait", Duration: input.ConfirmationWait, At: r.Now()})
 	}
 
 	remaining := claim.ExpiresAt.Sub(r.Now())
@@ -138,6 +149,19 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 			return nil
 		},
 		Dispatch: func(ctx context.Context, request AgentDispatchRequest, call AgentDispatchCall) error {
+			if call == nil {
+				return errors.New("Agent dispatch is missing its work")
+			}
+			return r.dispatch(ctx, claim, request, func(ctx context.Context) ([]AgentAttemptReport, error) {
+				outcomes, err := call(ctx)
+				reports := make([]AgentAttemptReport, len(outcomes))
+				for i, outcome := range outcomes {
+					reports[i].Outcome = outcome
+				}
+				return reports, err
+			})
+		},
+		DispatchObserved: func(ctx context.Context, request AgentDispatchRequest, call func(context.Context) ([]AgentAttemptReport, error)) error {
 			return r.dispatch(ctx, claim, request, call)
 		},
 	}
@@ -167,7 +191,7 @@ func (p AgentExecutionProfile) matches(version string) bool {
 		strings.TrimSpace(p.PromptRevision) != "" && strings.TrimSpace(p.ToolSchemaRevision) != ""
 }
 
-func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, request AgentDispatchRequest, call AgentDispatchCall) error {
+func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, request AgentDispatchRequest, call func(context.Context) ([]AgentAttemptReport, error)) error {
 	if call == nil {
 		return errors.New("Agent dispatch is missing its work")
 	}
@@ -183,15 +207,21 @@ func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, reques
 		return ErrAgentStageInterrupted
 	}
 	dispatchCtx, cancel := context.WithTimeout(ctx, remaining)
-	outcomes, callErr := call(dispatchCtx)
+	startedAt := r.Now()
+	reports, callErr := call(dispatchCtx)
 	completedAt := r.Now()
 	cancel()
-	if len(outcomes) == 0 {
+	if len(reports) == 0 {
 		// Recovery keeps the reservation when there is no reliable outcome.
+		r.observe(ctx, claim, AgentRunEvidence{Kind: "dispatch", EventNo: reservation.FirstEventNo, Outcome: "unknown", At: completedAt})
 		return ErrAgentStageInterrupted
 	}
+	outcomes := make([]AgentAttemptOutcome, len(reports))
+	evidence := make([]AgentAttemptEvidence, len(reports))
+	for i, report := range reports {
+		outcomes[i], evidence[i] = report.Outcome, report.Evidence.Sanitized()
+	}
 	if completedAt.After(reservation.Deadline) {
-		outcomes = slices.Clone(outcomes)
 		for i, outcome := range outcomes {
 			if outcome == AgentAttemptSucceeded {
 				outcomes[i] = AgentAttemptFailed
@@ -200,9 +230,18 @@ func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, reques
 		callErr = AgentProcessingLimitReached
 	}
 	if err := r.Store.SettleDispatch(ctx, claim, reservation, AgentDispatchSettlement{
-		CompletedAt: completedAt, Outcomes: outcomes,
+		CompletedAt: completedAt, Outcomes: outcomes, Evidence: evidence,
 	}); err != nil {
 		return err
+	}
+	for i, outcome := range outcomes {
+		event := r.observe(ctx, claim, AgentRunEvidence{
+			Kind: "dispatch", EventNo: reservation.FirstEventNo + int64(i), Outcome: string(outcome),
+			At: completedAt, Duration: completedAt.Sub(startedAt), Attempt: evidence[i],
+		})
+		if r.IsolatedAttempts != nil {
+			r.IsolatedAttempts(event, slices.Clone(reports[i].OriginalArguments))
+		}
 	}
 	return callErr
 }
@@ -224,7 +263,28 @@ func (r AgentStageRunner) commit(ctx context.Context, claim AgentClaim, data *Ag
 		return err
 	}
 	r.notify(claim.RunID)
+	kind := "progress"
+	if data != nil {
+		kind = "checkpoint"
+	}
+	outcome := progress.Outcome
+	if outcome == "" {
+		outcome = progress.Milestone
+	}
+	r.observe(ctx, claim, AgentRunEvidence{Kind: kind, Outcome: outcome, At: r.Now()})
 	return nil
+}
+
+func (r AgentStageRunner) observe(ctx context.Context, claim AgentClaim, event AgentRunEvidence) AgentRunEvidence {
+	event.RunID, event.Stage, event.StageRevision = claim.RunID, claim.Stage, claim.StageRevision
+	if claim.SelectionRevision != nil {
+		revision := *claim.SelectionRevision
+		event.SelectionRevision = &revision
+	}
+	if r.Evidence != nil {
+		r.Evidence(ctx, event)
+	}
+	return event
 }
 
 func (r AgentStageRunner) notify(runID string) {

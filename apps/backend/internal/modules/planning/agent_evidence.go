@@ -1,6 +1,15 @@
 package planning
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
+
+type AgentAttemptReport struct {
+	Outcome           AgentAttemptOutcome
+	Evidence          AgentAttemptEvidence
+	OriginalArguments json.RawMessage
+}
 
 type AgentAttemptEvidence struct {
 	Tool           string `json:"tool,omitempty"`
@@ -12,7 +21,28 @@ type AgentAttemptEvidence struct {
 }
 
 func (e AgentAttemptEvidence) Sanitized() AgentAttemptEvidence {
-	return AgentAttemptEvidence{}
+	switch e.Tool {
+	case "get_profile", "search_places", "get_menu", "get_travel_time", "get_weather", "compute_cost", "validate_plan":
+	default:
+		e.Tool = ""
+	}
+	switch e.Origin {
+	case "model", "backend":
+	default:
+		e.Origin = ""
+	}
+	e.InputTokens = nonnegativeAgentUsage(e.InputTokens)
+	e.OutputTokens = nonnegativeAgentUsage(e.OutputTokens)
+	e.CostMicros = nonnegativeAgentUsage(e.CostMicros)
+	return e
+}
+
+func nonnegativeAgentUsage(value *int64) *int64 {
+	if value == nil || *value < 0 {
+		return nil
+	}
+	copy := *value
+	return &copy
 }
 
 type AgentRunEvidence struct {

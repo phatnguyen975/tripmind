@@ -15,6 +15,7 @@ type AgentClaim struct {
 	DraftRevision                    int64
 	SelectionRevision                *int64
 	ExpiresAt                        time.Time
+	QueueWait                        time.Duration
 }
 
 // AgentProgress records a milestone or ends the processing stage.

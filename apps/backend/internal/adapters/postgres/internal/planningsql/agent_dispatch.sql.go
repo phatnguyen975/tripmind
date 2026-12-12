@@ -174,16 +174,18 @@ func (q *Queries) ReadAgentDispatchUsage(ctx context.Context, runID pgtype.UUID)
 const settleAgentDispatchReservation = `-- name: SettleAgentDispatchReservation :execrows
 UPDATE agent_run_events e
 SET outcome = attempt.outcome,
-    details = CASE WHEN attempt.position = 1 THEN e.details || jsonb_build_object(
-        'completedAt', $1::timestamptz, 'durationMs', $2::bigint)
-        ELSE e.details END
-FROM unnest($6::text[]) WITH ORDINALITY AS attempt(outcome, position)
-WHERE e.run_id = $3 AND e.stage_revision = $4
-    AND e.event_no = $5::bigint + attempt.position - 1 AND e.outcome = 'reserved'
-    AND e.details->'reservationEvent' = to_jsonb($5::bigint)
+    details = e.details || ($1::jsonb->(attempt.position::integer - 1))
+    || CASE WHEN attempt.position = 1 THEN jsonb_build_object(
+        'completedAt', $2::timestamptz, 'durationMs', $3::bigint)
+        ELSE '{}'::jsonb END
+FROM unnest($7::text[]) WITH ORDINALITY AS attempt(outcome, position)
+WHERE e.run_id = $4 AND e.stage_revision = $5
+    AND e.event_no = $6::bigint + attempt.position - 1 AND e.outcome = 'reserved'
+    AND e.details->'reservationEvent' = to_jsonb($6::bigint)
 `
 
 type SettleAgentDispatchReservationParams struct {
+	Evidence      []byte
 	CompletedAt   pgtype.Timestamptz
 	DurationMs    int64
 	RunID         pgtype.UUID
@@ -194,6 +196,7 @@ type SettleAgentDispatchReservationParams struct {
 
 func (q *Queries) SettleAgentDispatchReservation(ctx context.Context, arg SettleAgentDispatchReservationParams) (int64, error) {
 	result, err := q.db.Exec(ctx, settleAgentDispatchReservation,
+		arg.Evidence,
 		arg.CompletedAt,
 		arg.DurationMs,
 		arg.RunID,

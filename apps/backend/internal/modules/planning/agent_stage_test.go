@@ -2,6 +2,7 @@ package planning
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -71,8 +72,15 @@ func TestAgentStageRunnerUsesIsolatedAllowance(t *testing.T) {
 				input: AgentStageInput{Usage: AgentUsage{ToolAttempts: tc.started}},
 			}
 			dispatched := 0
+			var isolated int
 			run := AgentStageRunner{
 				Store: store, Now: func() time.Time { return now },
+				IsolatedAttempts: func(event AgentRunEvidence, args json.RawMessage) {
+					isolated++
+					if event.EventNo != int64(isolated) || string(args) != `{"private":"fixture"}` {
+						t.Errorf("isolated attempt = %+v, %s", event, args)
+					}
+				},
 				ResolveProfile: func(_ context.Context, version string) (AgentExecutionProfile, error) {
 					if version != profile.Version {
 						t.Fatalf("requested profile %q, want %q", version, profile.Version)
@@ -83,22 +91,22 @@ func TestAgentStageRunnerUsesIsolatedAllowance(t *testing.T) {
 					if stage.Profile != profile {
 						t.Fatalf("stage profile = %+v", stage.Profile)
 					}
-					call := func(ctx context.Context) ([]AgentAttemptOutcome, error) {
+					call := func(ctx context.Context) ([]AgentAttemptReport, error) {
 						if _, ok := ctx.Deadline(); !ok {
 							t.Error("dispatch has no deadline")
 						}
 						dispatched++
-						return []AgentAttemptOutcome{AgentAttemptSucceeded}, nil
+						return []AgentAttemptReport{{Outcome: AgentAttemptSucceeded, OriginalArguments: json.RawMessage(`{"private":"fixture"}`)}}, nil
 					}
 					result := &AgentAvailableResult[AgentStageResult]{SelectionRevision: tc.resultRevision,
 						Value: AgentStageResult{Validation: "unchecked", PlaceIDs: []string{"p001"}}}
 					data := &AgentStageData{Result: result}
 					if tc.started == 9 {
-						err := stage.Dispatch(ctx, AgentDispatchRequest{Operation: AgentOptionalToolBatch, BatchSize: 2, Window: time.Second}, call)
+						err := stage.DispatchObserved(ctx, AgentDispatchRequest{Operation: AgentOptionalToolBatch, BatchSize: 2, Window: time.Second}, call)
 						return AgentStageOutput{Data: data}, err
 					}
 					for _, operation := range []AgentOperation{AgentCostCheck, AgentValidationCheck} {
-						if err := stage.Dispatch(ctx, AgentDispatchRequest{Operation: operation, Window: time.Second}, call); err != nil {
+						if err := stage.DispatchObserved(ctx, AgentDispatchRequest{Operation: operation, Window: time.Second}, call); err != nil {
 							return AgentStageOutput{}, err
 						}
 					}
@@ -107,7 +115,7 @@ func TestAgentStageRunnerUsesIsolatedAllowance(t *testing.T) {
 				},
 			}
 			found, err := run.RunOne(t.Context(), 1, time.Minute)
-			if err != nil || !found || dispatched != tc.wantCalls ||
+			if err != nil || !found || dispatched != tc.wantCalls || isolated != tc.wantCalls ||
 				store.reserved != tc.wantCalls || store.resolutions != tc.wantCalls ||
 				store.progress.State != tc.wantState || store.progress.Outcome != tc.wantOutcome {
 				t.Fatalf("run = %t, %v, dispatched %d, store %+v", found, err, dispatched, store)

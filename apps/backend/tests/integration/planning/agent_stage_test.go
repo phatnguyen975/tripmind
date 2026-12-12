@@ -32,8 +32,12 @@ func TestAgentStageRunnerResumesPinnedProfileAndCompletedCheckpoint(t *testing.T
 		PromptRevision: "new-prompt", ToolSchemaRevision: "new-tools"}
 	profiles := map[string]planning.AgentExecutionProfile{newDefault.Version: newDefault, profile.Version: profile}
 	var lastProgress int64
+	var evidence []planning.AgentRunEvidence
 	runner := planning.AgentStageRunner{
 		Store: work, Now: clock,
+		Evidence: func(_ context.Context, event planning.AgentRunEvidence) {
+			evidence = append(evidence, event)
+		},
 		ResolveProfile: func(_ context.Context, version string) (planning.AgentExecutionProfile, error) {
 			return profiles[version], nil
 		},
@@ -130,6 +134,27 @@ func TestAgentStageRunnerResumesPinnedProfileAndCompletedCheckpoint(t *testing.T
 		t.Fatalf("generation stage = %t, %v", found, err)
 	}
 	requireDispatchCounters(t, s, workOne, 6, 1, 12_200)
+	var confirmation, processing time.Duration
+	var lastAttempt int64
+	for _, event := range evidence {
+		if event.RunID != workOne {
+			t.Fatalf("uncorrelated evidence: %+v", event)
+		}
+		switch event.Kind {
+		case "confirmation_wait":
+			confirmation = event.Duration
+		case "processing":
+			processing = event.Duration
+		case "dispatch":
+			if event.EventNo <= lastAttempt {
+				t.Fatalf("out of order dispatch evidence: %+v", event)
+			}
+			lastAttempt = event.EventNo
+		}
+	}
+	if confirmation != 5*time.Minute || processing != 12*time.Second || lastAttempt == 0 {
+		t.Fatalf("evidence timing = confirmation %v, active %v, attempt %d", confirmation, processing, lastAttempt)
+	}
 	var state, checkpoint, draft string
 	err := s.conn.QueryRow(s.ctx, `SELECT r.state, r.checkpoint::text, p.draft::text
 		FROM agent_runs r JOIN planning_sessions p ON p.id = r.session_id WHERE r.id = $1`, workOne).Scan(&state, &checkpoint, &draft)

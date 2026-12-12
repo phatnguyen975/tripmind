@@ -80,6 +80,7 @@ func TestAgentDispatchReservesBatchAndSettlesOnce(t *testing.T) {
 	settled := planning.AgentDispatchSettlement{
 		CompletedAt: now.Add(3 * time.Second),
 		Outcomes:    []planning.AgentAttemptOutcome{planning.AgentAttemptSucceeded, planning.AgentAttemptRejected},
+		Evidence:    []planning.AgentAttemptEvidence{{Tool: "search_places", Origin: "model"}, {Tool: "private@example.test", Origin: "model"}},
 	}
 	*now = now.Add(5 * time.Second)
 	settlements := make(chan error, 2)
@@ -100,6 +101,15 @@ func TestAgentDispatchReservesBatchAndSettlesOnce(t *testing.T) {
 	}
 	requireDispatchCounters(t, s, claim.RunID, 6, 1, 15_000)
 	requireDispatchEvents(t, s, reserved, "succeeded", "rejected")
+	var safe bool
+	err = s.conn.QueryRow(s.ctx, `SELECT count(*) = 2 AND
+		count(*) FILTER (WHERE details->>'tool' = 'search_places') = 1 AND
+		count(*) FILTER (WHERE details::text LIKE '%private@example.test%') = 0
+		FROM agent_run_events WHERE run_id = $1 AND event_no BETWEEN $2 AND $2 + 1`,
+		claim.RunID, reserved.FirstEventNo).Scan(&safe)
+	if err != nil || !safe {
+		t.Fatalf("durable attempt metadata was not sanitized: %t, %v", safe, err)
+	}
 
 	*now = now.Add(time.Second)
 	next, err := work.ReserveDispatch(s.ctx, claim, planning.AgentDispatchRequest{Operation: planning.AgentModelAttempt, Window: time.Second})

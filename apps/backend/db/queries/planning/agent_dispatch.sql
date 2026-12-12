@@ -38,9 +38,10 @@ WHERE run_id = sqlc.arg(run_id) AND event_no = sqlc.arg(event_no) AND stage_revi
 -- name: SettleAgentDispatchReservation :execrows
 UPDATE agent_run_events e
 SET outcome = attempt.outcome,
-    details = CASE WHEN attempt.position = 1 THEN e.details || jsonb_build_object(
+    details = e.details || (sqlc.arg(evidence)::jsonb->(attempt.position::integer - 1))
+    || CASE WHEN attempt.position = 1 THEN jsonb_build_object(
         'completedAt', sqlc.arg(completed_at)::timestamptz, 'durationMs', sqlc.arg(duration_ms)::bigint)
-        ELSE e.details END
+        ELSE '{}'::jsonb END
 FROM unnest(sqlc.arg(outcomes)::text[]) WITH ORDINALITY AS attempt(outcome, position)
 WHERE e.run_id = sqlc.arg(run_id) AND e.stage_revision = sqlc.arg(stage_revision)
     AND e.event_no = sqlc.arg(first_no)::bigint + attempt.position - 1 AND e.outcome = 'reserved'

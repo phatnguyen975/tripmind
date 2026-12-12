@@ -37,10 +37,11 @@ func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Dura
 			return err
 		}
 
-		id, err := lockEligibleAgentWork(ctx, tx, at)
+		candidate, err := lockEligibleAgentWork(ctx, tx, at)
 		if err != nil {
 			return err
 		}
+		id := candidate.ID
 		if err := q.InterruptAgentDispatchReservations(ctx, planningsql.InterruptAgentDispatchReservationsParams{
 			RunID: id, InterruptedAt: at,
 		}); err != nil {
@@ -63,6 +64,9 @@ func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Dura
 			Stage: row.Stage, ProfileVersion: row.ModelProfileVersion, StageRevision: row.StageRevision,
 			InputRevision: row.InputRevision, SelectionRevision: row.SelectionRevision, DraftRevision: row.DraftRevision,
 		}
+		if candidate.State == "queued" {
+			result.QueueWait = max(0, now.Sub(row.QueuedAt.Time))
+		}
 		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -76,10 +80,10 @@ func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Dura
 
 var errAgentCandidateIneligible = errors.New("Agent work creator no longer belongs to the group")
 
-func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz) (pgtype.UUID, error) {
+func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz) (planningsql.LockExpiredAgentWorkRow, error) {
 	skipped := make([]pgtype.UUID, 0)
 	for {
-		var id pgtype.UUID
+		var candidate planningsql.LockExpiredAgentWorkRow
 		// A denied candidate releases its row lock on savepoint rollback while
 		// the outer transaction continues to hold the processing capacity lock.
 		err := pgx.BeginFunc(ctx, tx, func(candidateTx pgx.Tx) error {
@@ -92,7 +96,7 @@ func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz
 			if err != nil {
 				return err
 			}
-			id = row.ID
+			candidate = row
 			if !row.GroupID.Valid {
 				return nil
 			}
@@ -106,9 +110,9 @@ func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz
 			return nil
 		})
 		if !errors.Is(err, errAgentCandidateIneligible) {
-			return id, err
+			return candidate, err
 		}
-		skipped = append(skipped, id)
+		skipped = append(skipped, candidate.ID)
 	}
 }
 
@@ -151,6 +155,7 @@ func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim plann
 		}
 		return q.AppendClaimedAgentProgress(ctx, planningsql.AppendClaimedAgentProgressParams{
 			RunID: id, StageRevision: revision, RecordedAt: at, Milestone: progress.Milestone, OutcomeCode: progress.Outcome,
+			State: state,
 		})
 	})
 }

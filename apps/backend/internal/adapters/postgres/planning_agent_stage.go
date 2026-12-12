@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/planningsql"
@@ -83,6 +84,7 @@ func readAgentStageSnapshot(row planningsql.ReadAgentStageInputsRow, claim plann
 		return planning.AgentStageInput{}, planning.ErrAgentCheckpointInvalid
 	}
 	input := planning.AgentStageInput{
+		ConfirmationWait: time.Duration(row.ConfirmationWaitMs) * time.Millisecond,
 		CheckedReleaseID: row.CheckedReleaseID.String(), Language: language, Days: scoped.Days, StartingPlaceID: scoped.StartingPlaceID,
 	}
 	for _, participant := range scoped.Participants {
