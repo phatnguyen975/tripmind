@@ -203,16 +203,8 @@ func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning
 	}); err != nil {
 		return none, err
 	}
-	staleRuns, err := q.LockSupersededAgentRuns(ctx, planningsql.LockSupersededAgentRunsParams{
-		SessionID: session, NewRunID: run,
-	})
-	if err != nil {
+	if err := cancelPendingAgentRuns(ctx, q, session, run, at, "superseded"); err != nil {
 		return none, err
-	}
-	if len(staleRuns) != 0 {
-		if err := q.SupersedeAgentRuns(ctx, planningsql.SupersedeAgentRunsParams{RunIds: staleRuns, FinishedAt: at}); err != nil {
-			return none, err
-		}
 	}
 	updated, err := q.SetCurrentAgentRun(ctx, planningsql.SetCurrentAgentRunParams{SessionID: session, RunID: run})
 	if err != nil {
@@ -222,4 +214,16 @@ func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning
 		return none, errors.New("agent admission did not update its locked workspace")
 	}
 	return run, nil
+}
+
+func cancelPendingAgentRuns(ctx context.Context, q *planningsql.Queries, session, keepRun pgtype.UUID, at pgtype.Timestamptz, reason string) error {
+	runs, err := q.LockPendingSessionAgentRuns(ctx, planningsql.LockPendingSessionAgentRunsParams{
+		SessionID: session, KeepRunID: keepRun,
+	})
+	if err != nil || len(runs) == 0 {
+		return err
+	}
+	return q.CancelPendingAgentRuns(ctx, planningsql.CancelPendingAgentRunsParams{
+		RunIds: runs, FinishedAt: at, Reason: reason,
+	})
 }

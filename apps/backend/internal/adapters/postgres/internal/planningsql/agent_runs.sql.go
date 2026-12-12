@@ -11,6 +11,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cancelPendingAgentRuns = `-- name: CancelPendingAgentRuns :exec
+WITH cancelled AS (
+    UPDATE agent_runs
+    SET state = 'cancelled', claim_token = NULL, claim_expires_at = NULL,
+        stage_revision = stage_revision + 1, progress_revision = progress_revision + 1,
+        progress_code = 'finished', outcome_code = $1::text, finished_at = $2
+    WHERE id = ANY($3::uuid[])
+    RETURNING id, stage_revision, finished_at, outcome_code
+)
+INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
+SELECT c.id, COALESCE((SELECT max(event_no) FROM agent_run_events WHERE run_id = c.id), 0) + 1,
+    c.stage_revision, 'progress', c.finished_at, 'succeeded',
+    jsonb_build_object('v', 1, 'milestone', 'finished', 'reason', c.outcome_code)
+FROM cancelled c
+`
+
+type CancelPendingAgentRunsParams struct {
+	Reason     string
+	FinishedAt pgtype.Timestamptz
+	RunIds     []pgtype.UUID
+}
+
+func (q *Queries) CancelPendingAgentRuns(ctx context.Context, arg CancelPendingAgentRunsParams) error {
+	_, err := q.db.Exec(ctx, cancelPendingAgentRuns, arg.Reason, arg.FinishedAt, arg.RunIds)
+	return err
+}
+
 const countPendingAgentRuns = `-- name: CountPendingAgentRuns :one
 SELECT count(*)::bigint
 FROM (SELECT 1 FROM agent_runs WHERE state = 'queued' LIMIT $1::bigint) AS pending
@@ -180,22 +207,24 @@ func (q *Queries) LockAgentPendingCapacity(ctx context.Context) error {
 	return err
 }
 
-const lockSupersededAgentRuns = `-- name: LockSupersededAgentRuns :many
+const lockPendingSessionAgentRuns = `-- name: LockPendingSessionAgentRuns :many
 SELECT id
 FROM agent_runs
-WHERE session_id = $1 AND id <> $2
+WHERE session_id = $1
+    AND ($2::uuid IS NULL OR id <> $2::uuid)
     AND state IN ('queued', 'processing', 'awaiting_confirmation')
 ORDER BY id
 FOR UPDATE
 `
 
-type LockSupersededAgentRunsParams struct {
+type LockPendingSessionAgentRunsParams struct {
 	SessionID pgtype.UUID
-	NewRunID  pgtype.UUID
+	KeepRunID pgtype.UUID
 }
 
-func (q *Queries) LockSupersededAgentRuns(ctx context.Context, arg LockSupersededAgentRunsParams) ([]pgtype.UUID, error) {
-	rows, err := q.db.Query(ctx, lockSupersededAgentRuns, arg.SessionID, arg.NewRunID)
+// The caller holds the workspace write lock before taking the ordered run locks.
+func (q *Queries) LockPendingSessionAgentRuns(ctx context.Context, arg LockPendingSessionAgentRunsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockPendingSessionAgentRuns, arg.SessionID, arg.KeepRunID)
 	if err != nil {
 		return nil, err
 	}
@@ -231,29 +260,4 @@ func (q *Queries) SetCurrentAgentRun(ctx context.Context, arg SetCurrentAgentRun
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const supersedeAgentRuns = `-- name: SupersedeAgentRuns :exec
-WITH cancelled AS (
-    UPDATE agent_runs
-    SET state = 'cancelled', claim_token = NULL, claim_expires_at = NULL,
-        stage_revision = stage_revision + 1, progress_revision = progress_revision + 1,
-        progress_code = 'finished', outcome_code = 'superseded', finished_at = $1
-    WHERE id = ANY($2::uuid[])
-    RETURNING id, stage_revision, finished_at
-)
-INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
-SELECT c.id, COALESCE((SELECT max(event_no) FROM agent_run_events WHERE run_id = c.id), 0) + 1,
-    c.stage_revision, 'progress', c.finished_at, 'succeeded', '{"v":1,"milestone":"finished","reason":"superseded"}'
-FROM cancelled c
-`
-
-type SupersedeAgentRunsParams struct {
-	FinishedAt pgtype.Timestamptz
-	RunIds     []pgtype.UUID
-}
-
-func (q *Queries) SupersedeAgentRuns(ctx context.Context, arg SupersedeAgentRunsParams) error {
-	_, err := q.db.Exec(ctx, supersedeAgentRuns, arg.FinishedAt, arg.RunIds)
-	return err
 }

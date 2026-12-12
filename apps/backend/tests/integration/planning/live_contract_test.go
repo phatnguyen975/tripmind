@@ -421,6 +421,16 @@ func testLiveAgentWorkspace(t *testing.T) {
 	if l.store.count("agent_runs") != 2 || l.store.count("agent_run_events") != 0 {
 		t.Fatal("reading run snapshots changed persisted work")
 	}
+	patched := l.call(t, linhID, http.MethodPatch, path, change(1, `"days":`+week(tripDay(3), 1)))
+	l.conforms(t, patched, sessionItem, "patch", http.StatusOK)
+	if body := patched.json(t); body["draftRunId"] != runID || body["inputRevision"] != float64(2) {
+		t.Fatalf("input edit did not retain draft provenance: %s", patched.body)
+	}
+	fenced := l.call(t, linhID, http.MethodGet, path+"/agent-runs/"+newerRun, "")
+	l.conforms(t, fenced, agentRunItem, "get", http.StatusOK)
+	if body := fenced.json(t); body["state"] != "cancelled" || body["outcome"].(map[string]any)["code"] != "inputsChanged" {
+		t.Fatalf("input edit did not invalidate pending work: %s", fenced.body)
+	}
 	l.store.exec(`UPDATE accounts SET status = 'suspended' WHERE id = $1`, linhID)
 	l.conforms(t, l.call(t, linhID, http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusForbidden)
 	l.store.exec(`UPDATE accounts SET status = 'active' WHERE id = $1`, linhID)

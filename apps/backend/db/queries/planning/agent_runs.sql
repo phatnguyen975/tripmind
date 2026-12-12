@@ -44,26 +44,29 @@ VALUES (gen_random_uuid(), sqlc.arg(run_id), sqlc.arg(calendar_release_id), sqlc
 INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
 VALUES (sqlc.arg(run_id), 1, 1, 'progress', sqlc.arg(recorded_at), 'succeeded', '{"v":1,"milestone":"queued"}');
 
--- name: LockSupersededAgentRuns :many
+-- name: LockPendingSessionAgentRuns :many
+-- The caller holds the workspace write lock before taking the ordered run locks.
 SELECT id
 FROM agent_runs
-WHERE session_id = sqlc.arg(session_id) AND id <> sqlc.arg(new_run_id)
+WHERE session_id = sqlc.arg(session_id)
+    AND (sqlc.narg(keep_run_id)::uuid IS NULL OR id <> sqlc.narg(keep_run_id)::uuid)
     AND state IN ('queued', 'processing', 'awaiting_confirmation')
 ORDER BY id
 FOR UPDATE;
 
--- name: SupersedeAgentRuns :exec
+-- name: CancelPendingAgentRuns :exec
 WITH cancelled AS (
     UPDATE agent_runs
     SET state = 'cancelled', claim_token = NULL, claim_expires_at = NULL,
         stage_revision = stage_revision + 1, progress_revision = progress_revision + 1,
-        progress_code = 'finished', outcome_code = 'superseded', finished_at = sqlc.arg(finished_at)
+        progress_code = 'finished', outcome_code = sqlc.arg(reason)::text, finished_at = sqlc.arg(finished_at)
     WHERE id = ANY(sqlc.arg(run_ids)::uuid[])
-    RETURNING id, stage_revision, finished_at
+    RETURNING id, stage_revision, finished_at, outcome_code
 )
 INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
 SELECT c.id, COALESCE((SELECT max(event_no) FROM agent_run_events WHERE run_id = c.id), 0) + 1,
-    c.stage_revision, 'progress', c.finished_at, 'succeeded', '{"v":1,"milestone":"finished","reason":"superseded"}'
+    c.stage_revision, 'progress', c.finished_at, 'succeeded',
+    jsonb_build_object('v', 1, 'milestone', 'finished', 'reason', c.outcome_code)
 FROM cancelled c;
 
 -- name: SetCurrentAgentRun :execrows

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/planningsql"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
@@ -281,6 +282,19 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 	var current *planning.SessionRecord
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
+		agentEdit := false
+		if s.AgentModeEnabled && edit.AdvanceInput {
+			before, err := s.find(ctx, queries, edit.CreatorID, edit.SessionID)
+			if err != nil {
+				return err
+			}
+			agentEdit = before.Mode == planning.AgentMode
+			if agentEdit {
+				if err := lockAgentWorkspaceWriter(ctx, tx, queries, before, creator); err != nil {
+					return err
+				}
+			}
+		}
 		revisions, err := queries.EditPlanningSession(ctx, params)
 		if errors.Is(err, pgx.ErrNoRows) {
 			found, findErr := s.find(ctx, queries, edit.CreatorID, edit.SessionID)
@@ -295,6 +309,11 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 		}
 		if err != nil {
 			return err
+		}
+		if agentEdit {
+			if err := cancelPendingAgentRuns(ctx, queries, id, pgtype.UUID{}, params.At, "inputsChanged"); err != nil {
+				return err
+			}
 		}
 		event := planningsql.AppendPlanningEventParams{
 			SessionID: id, Kind: edit.Event, OccurredAt: params.At,
@@ -323,4 +342,23 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 		return planning.SessionRecord{}, fmt.Errorf("edit planning session: %w", err)
 	}
 	return record, nil
+}
+
+// lockAgentWorkspaceWriter checks current account and group authority in the
+// shared write order, before the workspace row is locked.
+func lockAgentWorkspaceWriter(ctx context.Context, tx pgx.Tx, q *planningsql.Queries, session planning.SessionRecord, creator pgtype.UUID) error {
+	if _, err := q.LockEligibleCreator(ctx, creator); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return planning.ErrAccessDenied
+		}
+		return err
+	}
+	if session.GroupID == nil {
+		return nil
+	}
+	_, err := LockedGroupPlanningInputs(ctx, tx, *session.GroupID, session.CreatorID)
+	if errors.Is(err, groups.ErrGroupNotFound) {
+		return planning.ErrSessionNotFound
+	}
+	return err
 }
