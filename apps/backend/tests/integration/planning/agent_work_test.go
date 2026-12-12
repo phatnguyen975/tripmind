@@ -3,11 +3,15 @@
 package planningintegration
 
 import (
+	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
@@ -16,6 +20,74 @@ const (
 	workOne = "00000000-0000-0000-0000-0000000000b1"
 	workTwo = "00000000-0000-0000-0000-0000000000b2"
 )
+
+type agentClaimTrace map[string]pgx.TraceQueryStartData
+
+func (tr agentClaimTrace) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	for _, name := range []string{"LockExpiredAgentWork", "LockQueuedAgentWork"} {
+		if strings.HasPrefix(data.SQL, "-- name: "+name+" ") {
+			tr[name] = data
+		}
+	}
+	return ctx
+}
+
+func (agentClaimTrace) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func TestAgentWorkClaimIndexPaths(t *testing.T) {
+	s := newStore(t)
+	seedAgentWork(t, s)
+	s.exec(`INSERT INTO agent_runs (id, session_id, actor_id, start_key, start_digest, input_revision,
+		input_snapshot, checked_release_id, model_profile_version, stage, state, stage_revision,
+		progress_revision, queued_at, admitted_at, finished_at)
+		SELECT gen_random_uuid(), session_id, actor_id, 'history-' || n, start_digest, input_revision,
+		input_snapshot, checked_release_id, model_profile_version, stage, 'limited', stage_revision,
+		progress_revision, queued_at, admitted_at, admitted_at
+		FROM agent_runs CROSS JOIN generate_series(1, 2000) n WHERE id = $1`, workOne)
+	s.exec("ANALYZE agent_runs")
+
+	config := s.pool.Config()
+	trace := make(agentClaimTrace)
+	config.ConnConfig.Tracer = trace
+	pool, err := pgxpool.NewWithConfig(s.ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	now := time.Date(2026, 12, 7, 4, 5, 0, 0, time.UTC)
+	work := postgres.PlanningAgentWork{Pool: pool, Now: func() time.Time { return now }}
+	if got, ok, err := work.Claim(s.ctx, 1, time.Minute); err != nil || !ok || got.RunID != workOne {
+		t.Fatalf("first queued claim = %s, %t, %v, want %s", got.RunID, ok, err, workOne)
+	}
+	assertAgentClaimIndex(t, s, trace["LockQueuedAgentWork"], "agent_runs_queued_idx")
+
+	s.exec(`UPDATE agent_runs SET state = 'processing', claim_token = gen_random_uuid(), claim_expires_at = $1
+		WHERE id IN ($2, $3)`, now, workOne, workTwo)
+	s.exec("ANALYZE agent_runs")
+	if got, ok, err := work.Claim(s.ctx, 1, time.Minute); err != nil || !ok || got.RunID != workOne {
+		t.Fatalf("first expired claim = %s, %t, %v, want %s", got.RunID, ok, err, workOne)
+	}
+	assertAgentClaimIndex(t, s, trace["LockExpiredAgentWork"], "agent_runs_expired_idx")
+}
+
+func assertAgentClaimIndex(t *testing.T, s *store, query pgx.TraceQueryStartData, index string) {
+	t.Helper()
+	if query.SQL == "" {
+		t.Fatalf("claim query for %s was not executed", index)
+	}
+	rows, err := s.conn.Query(s.ctx, "EXPLAIN (COSTS OFF) "+query.SQL, query.Args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(plan, "\n")
+	if !strings.Contains(joined, index) {
+		t.Fatalf("expected claim plan to use %s:\n%s", index, joined)
+	}
+}
 
 func seedAgentWork(t *testing.T, s *store) {
 	t.Helper()
@@ -52,6 +124,9 @@ func TestAgentWorkClaimAndRecover(t *testing.T) {
 		t.Fatalf("claim with occupied capacity: found %t, error %v", ok, err)
 	}
 	now = now.Add(lease)
+	if err := work.PublishProgress(s.ctx, first, planning.AgentProgress{Milestone: "findingCandidates"}); !errors.Is(err, planning.ErrAgentClaimStale) {
+		t.Fatalf("owner published at expiry before any replacement: %v", err)
+	}
 	recovered, ok, err := work.Claim(s.ctx, 1, lease)
 	if err != nil || !ok || recovered.RunID != first.RunID || recovered.Token == first.Token ||
 		recovered.ProfileVersion != "work-profile-v1" || recovered.StageRevision != first.StageRevision {
@@ -100,6 +175,28 @@ func TestAgentWorkSkipsLockedCandidate(t *testing.T) {
 	}
 }
 
+func TestAgentWorkRejectsLostGroupAccess(t *testing.T) {
+	s := newStore(t)
+	seedAgentWork(t, s)
+	s.exec("UPDATE planning_sessions SET group_id = $1 WHERE id = $2", groupID, sessionOne)
+	now := time.Date(2026, 12, 7, 3, 1, 0, 0, time.UTC)
+	work := postgres.PlanningAgentWork{Pool: s.pool, Now: func() time.Time { return now }}
+	claim, ok, err := work.Claim(s.ctx, 1, time.Minute)
+	if err != nil || !ok || claim.RunID != workOne {
+		t.Fatalf("group claim = %+v, %t, %v", claim, ok, err)
+	}
+
+	s.exec("UPDATE travel_groups SET organizer_account_id = $1 WHERE id = $2", minhID, groupID)
+	s.exec("DELETE FROM group_memberships WHERE group_id = $1 AND account_id = $2", groupID, linhID)
+	if err := work.PublishProgress(s.ctx, claim, planning.AgentProgress{Milestone: "findingCandidates"}); !errors.Is(err, planning.ErrAgentClaimStale) {
+		t.Fatalf("creator without group access published progress: %v", err)
+	}
+	now = now.Add(time.Minute)
+	if next, ok, err := work.Claim(s.ctx, 1, time.Minute); err != nil || !ok || next.RunID != workTwo {
+		t.Fatalf("claim after loss of group access = %+v, %t, %v", next, ok, err)
+	}
+}
+
 func TestAgentWorkCompetingClaimsAndFences(t *testing.T) {
 	s := newStore(t)
 	seedAgentWork(t, s)
@@ -140,7 +237,10 @@ func TestAgentWorkCompetingClaimsAndFences(t *testing.T) {
 	}{
 		{"draft revision", "UPDATE planning_sessions SET draft_revision = 2 WHERE id = $1", "UPDATE planning_sessions SET draft_revision = 1 WHERE id = $1"},
 		{"input revision", "UPDATE planning_sessions SET input_revision = 2 WHERE id = $1", "UPDATE planning_sessions SET input_revision = 1 WHERE id = $1"},
+		{"stage revision", "UPDATE agent_runs SET stage_revision = 2 WHERE session_id = $1", "UPDATE agent_runs SET stage_revision = 1 WHERE session_id = $1"},
+		{"cancelled workspace", "UPDATE planning_sessions SET state = 'cancelled' WHERE id = $1", "UPDATE planning_sessions SET state = 'open' WHERE id = $1"},
 		{"supersession", "UPDATE planning_sessions SET current_run_id = NULL WHERE id = $1", "UPDATE planning_sessions SET current_run_id = '" + workOne + "' WHERE id = $1"},
+		{"suspended creator", "UPDATE accounts SET status = 'suspended' WHERE id = (SELECT creator_id FROM planning_sessions WHERE id = $1)", "UPDATE accounts SET status = 'active' WHERE id = (SELECT creator_id FROM planning_sessions WHERE id = $1)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s.exec(tc.change, winner.SessionID)
@@ -150,7 +250,21 @@ func TestAgentWorkCompetingClaimsAndFences(t *testing.T) {
 			s.exec(tc.restore, winner.SessionID)
 		})
 	}
+	s.exec(`INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
+		VALUES ($1, 1, '{}', '{}', '{}')`, winner.RunID)
+	s.exec(`UPDATE agent_runs SET selection_revision = 1 WHERE id = $1`, winner.RunID)
+	if err := work.PublishProgress(s.ctx, winner, progress); !errors.Is(err, planning.ErrAgentClaimStale) {
+		t.Errorf("publishing against stale selection: %v", err)
+	}
+	s.exec(`UPDATE agent_runs SET selection_revision = NULL WHERE id = $1`, winner.RunID)
 	if err := work.PublishProgress(s.ctx, winner, progress); err != nil {
 		t.Fatal(err)
+	}
+	var revision, events int64
+	err := s.conn.QueryRow(s.ctx, `SELECT r.progress_revision,
+		(SELECT count(*) FROM agent_run_events e WHERE e.run_id = r.id)
+		FROM agent_runs r WHERE r.id = $1`, winner.RunID).Scan(&revision, &events)
+	if err != nil || revision != 3 || events != 2 {
+		t.Fatalf("claim and successful write must be the only progress: revision %d, events %d, error %v", revision, events, err)
 	}
 }

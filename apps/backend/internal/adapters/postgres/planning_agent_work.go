@@ -3,9 +3,13 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres/internal/planningsql"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
@@ -15,9 +19,139 @@ type PlanningAgentWork struct {
 }
 
 func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Duration) (planning.AgentClaim, bool, error) {
-	return planning.AgentClaim{}, false, errors.New("durable Agent work claiming is unavailable")
+	if w.Pool == nil || w.Now == nil || limit <= 0 || lease < time.Microsecond {
+		return planning.AgentClaim{}, false, errors.New("invalid Agent claim configuration")
+	}
+	var result planning.AgentClaim
+	err := pgx.BeginTxFunc(ctx, w.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := planningsql.New(tx)
+		if err := q.LockAgentProcessingCapacity(ctx); err != nil {
+			return err
+		}
+		now := w.Now().Truncate(time.Microsecond)
+		at := pgtype.Timestamptz{Time: now, Valid: true}
+		active, err := q.CountLiveAgentClaims(ctx, planningsql.CountLiveAgentClaimsParams{
+			ClaimedAt: at, ProcessingLimit: int64(limit),
+		})
+		if err != nil || active >= int64(limit) {
+			return err
+		}
+
+		id, err := q.LockExpiredAgentWork(ctx, at)
+		if errors.Is(err, pgx.ErrNoRows) {
+			id, err = q.LockQueuedAgentWork(ctx, at)
+		}
+		if err != nil {
+			return err
+		}
+		row, err := q.AssignAgentClaim(ctx, planningsql.AssignAgentClaimParams{
+			RunID: id, ClaimedAt: at, ExpiresAt: pgtype.Timestamptz{Time: now.Add(lease), Valid: true},
+		})
+		if err != nil {
+			return err
+		}
+		if err := q.AppendClaimedAgentProgress(ctx, planningsql.AppendClaimedAgentProgressParams{
+			RunID: id, StageRevision: row.StageRevision, RecordedAt: at, Milestone: row.Milestone,
+		}); err != nil {
+			return err
+		}
+		result = planning.AgentClaim{
+			RunID: row.ID.String(), SessionID: row.SessionID.String(), ActorID: row.ActorID.String(),
+			Token: row.ClaimToken.String(), ExpiresAt: row.ClaimExpiresAt.Time,
+			Stage: row.Stage, ProfileVersion: row.ModelProfileVersion, StageRevision: row.StageRevision,
+			InputRevision: row.InputRevision, SelectionRevision: row.SelectionRevision, DraftRevision: row.DraftRevision,
+		}
+		return nil
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return planning.AgentClaim{}, false, nil
+	}
+	if err != nil {
+		return planning.AgentClaim{}, false, fmt.Errorf("claim Agent work: %w", err)
+	}
+	return result, result.Token != "", nil
 }
 
 func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.AgentClaim, progress planning.AgentProgress) error {
-	return errors.New("durable Agent progress is unavailable")
+	if err := progress.ValidateFor(claim.Stage); err != nil {
+		return err
+	}
+	state := progress.State
+	if state == "" {
+		state = "processing"
+	}
+	return w.withCurrentClaim(ctx, claim, func(q *planningsql.Queries, id pgtype.UUID, at pgtype.Timestamptz) error {
+		revision, err := q.UpdateClaimedAgentProgress(ctx, planningsql.UpdateClaimedAgentProgressParams{
+			RunID: id, NextState: state, Milestone: &progress.Milestone, OutcomeCode: progress.Outcome, RecordedAt: at,
+		})
+		if err != nil {
+			return err
+		}
+		return q.AppendClaimedAgentProgress(ctx, planningsql.AppendClaimedAgentProgressParams{
+			RunID: id, StageRevision: revision, RecordedAt: at, Milestone: progress.Milestone, OutcomeCode: progress.Outcome,
+		})
+	})
+}
+
+// withCurrentClaim follows the workspace write order and keeps the guarded
+// changes in one transaction. External work must stay outside this boundary.
+func (w PlanningAgentWork) withCurrentClaim(ctx context.Context, claim planning.AgentClaim,
+	write func(*planningsql.Queries, pgtype.UUID, pgtype.Timestamptz) error,
+) error {
+	if w.Pool == nil || w.Now == nil {
+		return errors.New("invalid Agent work store configuration")
+	}
+	actor, err := parseUUID(claim.ActorID)
+	if err != nil {
+		return planning.ErrAgentClaimStale
+	}
+	session, err := parseUUID(claim.SessionID)
+	if err != nil {
+		return planning.ErrAgentClaimStale
+	}
+	id, err := parseUUID(claim.RunID)
+	if err != nil {
+		return planning.ErrAgentClaimStale
+	}
+	token, err := parseUUID(claim.Token)
+	if err != nil {
+		return planning.ErrAgentClaimStale
+	}
+	sessions := PlanningSessions{Pool: w.Pool, AgentModeEnabled: true}
+	before, err := sessions.FindSession(ctx, claim.ActorID, claim.SessionID)
+	if errors.Is(err, planning.ErrSessionNotFound) {
+		return planning.ErrAgentClaimStale
+	}
+	if err != nil {
+		return err
+	}
+	err = pgx.BeginTxFunc(ctx, w.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := planningsql.New(tx)
+		if err := lockAgentWorkspaceWriter(ctx, tx, q, before, actor); err != nil {
+			return err
+		}
+		if _, err := q.LockPlanningSession(ctx, planningsql.LockPlanningSessionParams{SessionID: session, CreatorID: actor}); err != nil {
+			return err
+		}
+		expiry, err := q.LockCurrentAgentClaim(ctx, planningsql.LockCurrentAgentClaimParams{
+			RunID: id, SessionID: session, ActorID: actor, ClaimToken: token,
+			Stage: claim.Stage, StageRevision: claim.StageRevision, InputRevision: claim.InputRevision,
+			SelectionRevision: claim.SelectionRevision, DraftRevision: claim.DraftRevision,
+		})
+		if err != nil {
+			return err
+		}
+		now := w.Now().Truncate(time.Microsecond)
+		if !expiry.Valid || !now.Before(expiry.Time) {
+			return planning.ErrAgentClaimStale
+		}
+		return write(q, id, pgtype.Timestamptz{Time: now, Valid: true})
+	})
+	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, planning.ErrAccessDenied) || errors.Is(err, planning.ErrSessionNotFound) {
+		return planning.ErrAgentClaimStale
+	}
+	if err != nil {
+		return fmt.Errorf("write claimed Agent work: %w", err)
+	}
+	return nil
 }
