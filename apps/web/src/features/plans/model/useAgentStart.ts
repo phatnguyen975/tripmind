@@ -23,6 +23,14 @@ interface Attempt {
   key: string;
   language: SupportedLocale;
   inputRevision: number;
+  /** The session's run when the attempt was first sent. */
+  runId: string | null;
+}
+
+/** Why a Start failed, with the run of an attempt that can still be resent. */
+interface Failure {
+  notice: StartNotice;
+  retryRunId?: string | null;
 }
 
 interface Options {
@@ -41,7 +49,8 @@ interface Options {
 /**
  * Starts Agent Mode work, one request at a time. When a Start may or may not
  * have been admitted, or the queue was full, the next Start resends the same
- * request with the same key. Any other answer ends that attempt.
+ * request with the same key. Any other answer ends that attempt, and so does
+ * a session that shows another run: the next Start is then a new request.
  */
 export function useAgentStart({
   client,
@@ -57,15 +66,23 @@ export function useAgentStart({
   const attempt = useRef<Attempt | null>(null);
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<StartNotice | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const runId = session.currentRunId ?? null;
+  const setNotice = (notice: StartNotice, retryRunId?: string | null) =>
+    setFailure({ notice, retryRunId });
+  const notice =
+    failure &&
+    (failure.retryRunId === undefined || failure.retryRunId === runId)
+      ? failure.notice
+      : null;
 
-  const report = async (problem: PlanningProblem) => {
+  const report = async (problem: PlanningProblem, sent: Attempt) => {
     switch (problem.kind) {
       case "error":
-        setNotice("unconfirmed");
+        setNotice("unconfirmed", sent.runId);
         break;
       case "agentQueueUnavailable":
-        setNotice("busy");
+        setNotice("busy", sent.runId);
         break;
       case "groupBudgetRequired":
         setNotice("groupBudget");
@@ -97,18 +114,22 @@ export function useAgentStart({
     if (sending.current) return;
     const kept = attempt.current;
     // Changed trip inputs make a different request, which needs its own key.
+    // Another run means the kept request was answered or overtaken.
     const next =
-      kept && kept.inputRevision === session.inputRevision
+      kept &&
+      kept.inputRevision === session.inputRevision &&
+      kept.runId === runId
         ? kept
         : {
             key: createKey(),
             language: locale,
             inputRevision: session.inputRevision,
+            runId,
           };
     attempt.current = next;
     sending.current = true;
     setPending(true);
-    setNotice(null);
+    setFailure(null);
     try {
       const run = await startAgentRun(
         client,
@@ -126,7 +147,7 @@ export function useAgentStart({
       ) {
         attempt.current = null;
       }
-      if (isCurrent()) await report(problem);
+      if (isCurrent()) await report(problem, next);
     } finally {
       sending.current = false;
       setPending(false);

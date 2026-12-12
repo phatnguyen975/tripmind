@@ -381,6 +381,74 @@ describe("Agent panel: starting a run", () => {
     },
   );
 
+  it("drops a kept Start once the session shows another run", async () => {
+    const workspace = serveWorkspace(withStop);
+    serveRun(() => HttpResponse.json(failedRun()));
+    const starts = serveStarts(
+      () => HttpResponse.error(),
+      admitted({ runId: newRunId }),
+    );
+    const user = userEvent.setup();
+    renderWorkspace();
+    const region = await panel();
+    await user.click(startButton());
+    await within(region).findByRole("alert");
+
+    // The lost Start was admitted, and a later read carries its run.
+    workspace.current = { ...withStop, currentRunId: runId };
+    await user.click(screen.getByRole("combobox", { name: /Ngôn ngữ/ }));
+    await user.click(screen.getByRole("option", { name: "English" }));
+    await screen.findByText("Dịch vụ AI tạm thời gián đoạn.");
+    expect(
+      screen.queryByRole("button", { name: "Try again" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Find a new proposal" }),
+    );
+    await waitFor(() => expect(starts).toHaveLength(2));
+    expect(starts[1]!.key).not.toBe(starts[0]!.key);
+    expect(starts[1]!.body).toEqual({ inputRevision: 1, language: "en" });
+  });
+
+  it("uses a new key when the trip inputs change after a lost response", async () => {
+    const group: PlannerSessionFixture = { ...withStop, scope: "group" };
+    const workspace = serveWorkspace(group);
+    server.use(
+      http.patch(`${api}/planning-sessions/:id`, () => {
+        workspace.current = {
+          ...group,
+          inputRevision: 2,
+          participants: [linh, minh],
+        };
+        return HttpResponse.json(plannerSession(workspace.current));
+      }),
+    );
+    serveRun();
+    const starts = serveStarts(() => HttpResponse.error(), admitted());
+    const user = userEvent.setup();
+    renderWorkspace();
+    const region = await panel();
+    await user.click(startButton());
+    await within(region).findByRole("alert");
+
+    await user.click(screen.getByRole("checkbox", { name: /^An$/ }));
+    await user.click(
+      screen.getByRole("button", { name: "Cập nhật người tham gia" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("checkbox", { name: /^An$/ }),
+      ).not.toBeChecked(),
+    );
+    await waitFor(() => expectAvailable(startButton()));
+    await user.click(startButton());
+
+    await waitFor(() => expect(starts).toHaveLength(2));
+    expect(starts[1]!.key).not.toBe(starts[0]!.key);
+    expect(starts[1]!.body).toEqual({ inputRevision: 2, language: "vi" });
+  });
+
   it("uses a new key for a deliberate Start after an outcome", async () => {
     serveWorkspace(withStop);
     serveRun(() => HttpResponse.json(failedRun({ runId: newRunId })));
