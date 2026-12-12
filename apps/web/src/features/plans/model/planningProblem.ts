@@ -46,6 +46,9 @@ export type PlanningProblem =
   | { kind: "agentSelectionNotConfirmable" }
   | { kind: "agentInputRevisionStale" }
   | { kind: "agentRunLimitReached" }
+  | { kind: "agentResultUnavailable" }
+  | { kind: "agentResultStale" }
+  | { kind: "agentResultNotEditable" }
   | { kind: "invalidInput"; errors: FieldError[] }
   | { kind: "unavailable" }
   | { kind: "error" };
@@ -136,6 +139,11 @@ export function describePlanningProblem(error: unknown): PlanningProblem {
     return { kind: "agentInputRevisionStale" };
   if (is("agent-run-limit-reached", 409))
     return { kind: "agentRunLimitReached" };
+  if (is("agent-result-unavailable", 409))
+    return { kind: "agentResultUnavailable" };
+  if (is("agent-result-stale", 409)) return { kind: "agentResultStale" };
+  if (is("agent-result-not-editable", 409))
+    return { kind: "agentResultNotEditable" };
   if (is("agent-queue-unavailable", 503))
     return { kind: "agentQueueUnavailable" };
   if (is("schedule-invalid", 422)) {

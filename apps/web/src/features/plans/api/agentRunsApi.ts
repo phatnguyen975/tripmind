@@ -2,12 +2,15 @@ import type { HttpClient } from "@/shared/api";
 import type { SupportedLocale } from "@/shared/i18n";
 import {
   agentProposalSchema,
+  agentResultSchema,
   agentRunSchema,
   agentSelectionSchema,
   type AgentProposal,
+  type AgentResult,
   type AgentRun,
   type AgentSelection,
 } from "./agentRunSchemas";
+import { planningSessionSchema, type PlanningSession } from "./planningSchemas";
 
 export interface StartAgentRunRequest {
   inputRevision: number;
@@ -20,6 +23,13 @@ export interface ReplaceAgentSelectionRequest {
   /** The complete sets; an empty one clears it. */
   pinnedPlaceIds: string[];
   removedPlaceIds: string[];
+}
+
+export interface AdoptAgentResultRequest {
+  inputRevision: number;
+  draftRevision: number;
+  /** The revision of the result that the creator reviewed. */
+  resultRevision: number;
 }
 
 const runsPath = (sessionId: string) =>
@@ -120,5 +130,45 @@ export async function confirmAgentSelection(
       headers: { "Accept-Language": locale },
       body: { selectionRevision },
     }),
+  );
+}
+
+/** Reads the latest result of a run: its stops and the run's own check. */
+export async function getAgentRunResult(
+  client: HttpClient,
+  sessionId: string,
+  runId: string,
+  { locale, signal }: { locale: SupportedLocale; signal: AbortSignal },
+): Promise<AgentResult> {
+  return agentResultSchema.parse(
+    await client.request<unknown>(`${runPath(sessionId, runId)}/result`, {
+      auth: true,
+      headers: { "Accept-Language": locale },
+      signal,
+    }),
+  );
+}
+
+/**
+ * Replaces the editable draft with the reviewed result, only while the
+ * workspace is still at the sent revisions.
+ */
+export async function adoptAgentRunResult(
+  client: HttpClient,
+  sessionId: string,
+  runId: string,
+  request: AdoptAgentResultRequest,
+  locale: SupportedLocale,
+): Promise<PlanningSession> {
+  return planningSessionSchema.parse(
+    await client.request<unknown>(
+      `${runPath(sessionId, runId)}/result/adoption`,
+      {
+        method: "POST",
+        auth: true,
+        headers: { "Accept-Language": locale },
+        body: request,
+      },
+    ),
   );
 }

@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { localDate, placeRef, revision } from "./planningSchemas";
+import {
+  draftSchema,
+  evaluationSchema,
+  localDate,
+  placeRef,
+  revision,
+} from "./planningSchemas";
 
 // Wire shape of an Agent run snapshot. `milestone` and the outcome `code` are
 // open sets, so a value this client does not know stays a plain string.
@@ -80,5 +86,48 @@ export const agentProposalSchema = z.discriminatedUnion("kind", [
   proposalFields.extend({ kind: z.literal("partial"), selection: z.null() }),
 ]);
 
+const spending = evaluationSchema.pick({
+  participants: true,
+  stops: true,
+  totalVnd: true,
+});
+
+const { violations, warnings } = evaluationSchema.shape;
+
+// The run's own check, not an evaluation for Save. Spending is present only
+// when both mandatory checks finished.
+const resultValidation = z.discriminatedUnion("state", [
+  z.object({
+    state: z.literal("valid"),
+    spending,
+    violations: violations.max(0),
+    warnings,
+  }),
+  z.object({
+    state: z.literal("invalid"),
+    spending,
+    violations: violations.min(1),
+    warnings,
+  }),
+  z.object({
+    state: z.literal("unchecked"),
+    spending: z.null(),
+    violations,
+    warnings,
+  }),
+]);
+
+export const agentResultSchema = z.object({
+  runId: z.uuid(),
+  resultRevision: revision,
+  inputRevision: revision,
+  selectionRevision: revision,
+  appliedDraftRevision: revision.nullable(),
+  release: z.object({ version: z.string().min(1) }),
+  itinerary: draftSchema.shape.itinerary.max(7),
+  validation: resultValidation,
+});
+
+export type AgentResult = z.infer<typeof agentResultSchema>;
 export type AgentSelection = z.infer<typeof agentSelectionSchema>;
 export type AgentProposal = z.infer<typeof agentProposalSchema>;
