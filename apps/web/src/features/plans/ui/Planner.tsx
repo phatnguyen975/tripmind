@@ -558,7 +558,7 @@ export function Planner({
     participants: session.inputs.participants,
     group: session.inputs.scope === "group",
     quantities: session.mode === "agent",
-    rejections: writes.rejections,
+    rejected: writes.rejected,
   };
   const tripDates = session.inputs.days.map(({ date }) => ({
     date,

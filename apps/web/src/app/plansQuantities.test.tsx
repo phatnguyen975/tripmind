@@ -455,6 +455,34 @@ describe("Agent draft quantities: changes elsewhere", () => {
     expect(quantity("Linh")).toHaveValue(4);
   });
 
+  it("keeps a pending quantity when another stop's edit is rejected", async () => {
+    const agent = serveAgent(trip());
+    const user = userEvent.setup();
+    renderPlanner();
+    await openOptions(user, parkingStop, parking);
+    agent.next = () => problem("internal-error", 500);
+    await enter(user, quantity("Linh"), "4");
+    await screen.findByText("Chưa lưu. Bản nháp đang ghi 3.");
+
+    agent.next = () => problem("invalid-input", 422, { errors: [] });
+    const start =
+      card(museumStop).querySelector<HTMLInputElement>('input[type="time"]')!;
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.change(start, { target: { value: "11:30" } });
+    start.focus();
+    await user.tab();
+    await waitFor(() => expect(agent.bodies).toHaveLength(2));
+    // The rejected time returns to the stored one.
+    await waitFor(() => expect(start).toHaveValue("11:00"));
+
+    expect(quantity("Linh")).toHaveValue(4);
+    expect(
+      screen.getByRole("button", {
+        name: `Lưu số lượng cho Linh: ${parking}`,
+      }),
+    ).toBeVisible();
+  });
+
   it("removes only the selections of a traveler who left", async () => {
     const agent = serveAgent(
       trip({ [linh]: ["p015-m2"], [minh]: ["p015-m2"] }),

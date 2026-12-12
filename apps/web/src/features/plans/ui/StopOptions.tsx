@@ -22,8 +22,8 @@ export interface OptionsTrip {
   group: boolean;
   /** An Agent draft takes a quantity of each selected add-on. */
   quantities: boolean;
-  /** Counts rejected writes, so entered quantities return to stored ones. */
-  rejections: number;
+  /** The last rejected write, so only its field returns to the stored one. */
+  rejected: { count: number; key: string };
 }
 
 export type QuantityCommit = (
@@ -311,7 +311,7 @@ export function StopOptions({
                       option={row.name}
                       stored={quantityOf(stop, participantId, row.id)}
                       disabled={disabled}
-                      rejections={trip.rejections}
+                      rejected={trip.rejected}
                       focusKey={focusKey}
                       onCommit={(quantity) =>
                         onCommitQuantity(position, {

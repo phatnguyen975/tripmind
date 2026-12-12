@@ -93,6 +93,11 @@ export function useDraftWrites({
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const [rejections, setRejections] = useState(0);
+  // The control of the last rejected write, for fields that keep a value.
+  const [rejected, setRejected] = useState<{ count: number; key: string }>({
+    count: 0,
+    key: "",
+  });
   // The session shown when the last write was stored. The response reaches
   // the page a moment after the write ends, and an edit in between would
   // start from this older session, so writes wait until the page shows any
@@ -185,6 +190,8 @@ export function useDraftWrites({
             if (!write.inline) {
               setNotice({ kind: "rejected" });
               setRejections((count) => count + 1);
+              const key = write.rejectedFocusKey ?? write.focusKey;
+              setRejected(({ count }) => ({ count: count + 1, key }));
               counter.current += 1;
               setFocusRequest({
                 id: counter.current,
@@ -268,5 +275,6 @@ export function useDraftWrites({
     announcement,
     /** Counts rejected writes, so edited fields can return to stored values. */
     rejections,
+    rejected,
   };
 }

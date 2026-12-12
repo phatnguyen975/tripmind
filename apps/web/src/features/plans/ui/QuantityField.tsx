@@ -14,7 +14,7 @@ export function QuantityField({
   option,
   stored,
   disabled,
-  rejections,
+  rejected,
   focusKey,
   onCommit,
 }: {
@@ -22,7 +22,7 @@ export function QuantityField({
   option: string;
   stored: number;
   disabled: boolean;
-  rejections: number;
+  rejected: { count: number; key: string };
   focusKey: string;
   onCommit: (quantity: number) => CommitOutcome;
 }) {
@@ -33,13 +33,14 @@ export function QuantityField({
   const [typed, setTyped] = useState<string | null>(null);
   // Set by typing, so only leaving an edited field sends its value.
   const [edited, setEdited] = useState(false);
-  const [shown, setShown] = useState({ stored, rejections });
-  if (shown.stored !== stored || shown.rejections !== rejections) {
-    setShown({ stored, rejections });
-    // A rejected value is dropped, and a stored one is no longer pending.
-    if (shown.rejections !== rejections || Number(typed) === stored) {
-      setTyped(null);
-    }
+  const [shown, setShown] = useState({ stored, rejected: rejected.count });
+  if (shown.stored !== stored || shown.rejected !== rejected.count) {
+    setShown({ stored, rejected: rejected.count });
+    // This field's rejected value is dropped, and a stored one is no longer
+    // pending. Another control's rejection leaves the value alone.
+    const refused =
+      shown.rejected !== rejected.count && rejected.key === focusKey;
+    if (refused || Number(typed) === stored) setTyped(null);
   }
   const unsaved = typed !== null && Number(typed) !== stored;
   const named = (template: string) =>
