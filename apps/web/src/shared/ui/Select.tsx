@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { Select as RadixSelect } from "radix-ui";
 
 export interface SelectOption<T extends string> {
@@ -24,6 +24,9 @@ const triggerVariants = {
   ghost: "justify-center border-transparent bg-transparent",
   field: "w-full justify-between border-[var(--line)] bg-[var(--surface)]",
 } as const;
+
+const scrollCueClass =
+  "flex h-7 shrink-0 items-center justify-center text-[var(--muted)]";
 
 /**
  * Accessible styled Select built on Radix UI Select primitives.
@@ -66,12 +69,19 @@ export function Select<T extends string>({
         <RadixSelect.Content
           position="popper"
           sideOffset={6}
-          className={`z-50 overflow-hidden rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--text)] shadow-[var(--overlay-shadow)] ${
+          className={`z-50 max-h-[var(--radix-select-content-available-height)] overflow-hidden rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--text)] shadow-[var(--overlay-shadow)] ${
             variant === "field"
               ? "w-[var(--radix-select-trigger-width)]"
               : "min-w-[10rem]"
           }`}
         >
+          {/* Shown only while the list has more to scroll that way. */}
+          <RadixSelect.ScrollUpButton
+            data-testid="select-scroll-up"
+            className={scrollCueClass}
+          >
+            <ChevronUp size={16} />
+          </RadixSelect.ScrollUpButton>
           <RadixSelect.Viewport>
             {options.map((option) => (
               <RadixSelect.Item
@@ -86,6 +96,12 @@ export function Select<T extends string>({
               </RadixSelect.Item>
             ))}
           </RadixSelect.Viewport>
+          <RadixSelect.ScrollDownButton
+            data-testid="select-scroll-down"
+            className={scrollCueClass}
+          >
+            <ChevronDown size={16} />
+          </RadixSelect.ScrollDownButton>
         </RadixSelect.Content>
       </RadixSelect.Portal>
     </RadixSelect.Root>

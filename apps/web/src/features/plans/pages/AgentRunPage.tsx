@@ -1,16 +1,28 @@
+import { useRef, useState } from "react";
 import { useLocale } from "@/shared/i18n";
-import { Button, FeedbackBanner } from "@/shared/ui";
+import {
+  Button,
+  FeedbackBanner,
+  LiveAnnouncer,
+  type Announcement,
+} from "@/shared/ui";
 import { plansMessages } from "../locales/messages";
 import {
   planAccess,
   sessionIdPattern,
   usePlanRequestOutcome,
+  useSessionProblemHandler,
   type PlanAccessProps,
 } from "../model/planAccess";
+import { describePlanningProblem } from "../model/planningProblem";
+import { useAgentConfirmation } from "../model/useAgentConfirmation";
+import { useAgentProposal } from "../model/useAgentProposal";
 import { useAgentRun } from "../model/useAgentRun";
+import { useAgentSelection } from "../model/useAgentSelection";
 import { usePlanningSession } from "../model/usePlanningSession";
 import { AgentRunLayout } from "../ui/AgentRunLayout";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
+import { ProposalReview } from "../ui/ProposalReview";
 import { RunStatus } from "../ui/RunStatus";
 import { usePageHeading } from "../ui/usePageHeading";
 
@@ -25,7 +37,7 @@ export type AgentRunPageProps = PlanAccessProps & {
  * so opening or reloading it only reads and never starts work.
  */
 export function AgentRunPage(props: AgentRunPageProps) {
-  const { client, account, sessionId, agentMode } = props;
+  const { client, account, sessionId, agentMode, isCurrent } = props;
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const heading = usePageHeading(copy.agentRunTitle);
@@ -44,7 +56,50 @@ export function AgentRunPage(props: AgentRunPageProps) {
       ? (session.data.currentRunId ?? null)
       : null;
   const run = useAgentRun({ client, accountId, sessionId, runId });
-  const outcome = usePlanRequestOutcome(session.error ?? run.error, props);
+  const proposal = useAgentProposal({
+    client,
+    accountId,
+    sessionId,
+    runId: run.data?.proposalAvailable ? runId : null,
+  });
+  const outcome = usePlanRequestOutcome(
+    session.error ?? run.error ?? proposal.error,
+    props,
+  );
+  const onSessionProblem = useSessionProblemHandler(props);
+  const writingRef = useRef(false);
+  const writes = {
+    client,
+    accountId,
+    sessionId,
+    runId,
+    writingRef,
+    isCurrent,
+    onSessionProblem,
+    onReload: async () => !(await proposal.refetch()).isError,
+    onRefused: () => run.refetch(),
+    // The reads answer with the not-found surface.
+    onGone: () => {
+      void session.refetch();
+      void run.refetch();
+    },
+  };
+  const selections = useAgentSelection({
+    ...writes,
+    onStored: () => void run.refetch(),
+  });
+  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+  const confirmation = useAgentConfirmation({
+    ...writes,
+    onConfirmed: (next) =>
+      setAnnouncement((previous) => ({
+        id: (previous?.id ?? 0) + 1,
+        message: copy.confirmDone.replace(
+          "{state}",
+          copy[`agent.state.${next.state}`],
+        ),
+      })),
+  });
   const load =
     !known || outcome === "sessionNotFound" || outcome === "runNotFound"
       ? "notFound"
@@ -55,6 +110,11 @@ export function AgentRunPage(props: AgentRunPageProps) {
           : session.isError
             ? "error"
             : "pending";
+
+  // Without a proposal to read, the run status already says what happens.
+  const proposalFailed =
+    proposal.isError &&
+    describePlanningProblem(proposal.error).kind !== "agentProposalUnavailable";
 
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
@@ -77,29 +137,67 @@ export function AgentRunPage(props: AgentRunPageProps) {
         }}
       >
         {session.data && (
-          <AgentRunLayout sessionId={sessionId}>
+          <AgentRunLayout
+            sessionId={sessionId}
+            below={
+              run.data &&
+              (proposal.data ? (
+                <ProposalReview
+                  sessionId={sessionId}
+                  proposal={proposal.data}
+                  run={run.data}
+                  inputs={session.data.inputs}
+                  budgetVnd={
+                    // A group budget is read only through the evaluation.
+                    session.data.evaluation?.budget.amountVnd ??
+                    session.data.inputs.individualBudgetVnd
+                  }
+                  selections={selections}
+                  confirmation={confirmation}
+                  reading={run.isFetching}
+                />
+              ) : proposalFailed ? (
+                <FeedbackBanner
+                  tone="error"
+                  message={copy.proposalReadFailed}
+                  action={
+                    <Button onClick={() => void proposal.refetch()}>
+                      {copy.tryAgain}
+                    </Button>
+                  }
+                />
+              ) : proposal.isLoading ? (
+                <p role="status">{copy.proposalLoading}</p>
+              ) : null)
+            }
+          >
             {session.data.mode !== "agent" ? (
               <p>{copy.agentRunManual}</p>
             ) : runId === null ? (
               <p>{copy.agentRunNone}</p>
-            ) : run.data ? (
-              <RunStatus run={run.data} />
-            ) : run.isError ? (
-              <FeedbackBanner
-                tone="error"
-                message={copy.agentReadFailed}
-                action={
-                  <Button onClick={() => void run.refetch()}>
-                    {copy.tryAgain}
-                  </Button>
-                }
-              />
+            ) : run.data || run.isError ? (
+              <>
+                {run.data && <RunStatus run={run.data} />}
+                {/* A failed reread keeps the old status, which may be out of date. */}
+                {run.isError && (
+                  <FeedbackBanner
+                    tone="error"
+                    message={copy.agentReadFailed}
+                    action={
+                      <Button onClick={() => void run.refetch()}>
+                        {copy.tryAgain}
+                      </Button>
+                    }
+                  />
+                )}
+              </>
             ) : (
               <p role="status">{copy.agentChecking}</p>
             )}
           </AgentRunLayout>
         )}
       </PlanAccessGate>
+      <LiveAnnouncer announcement={announcement} testId="confirm-announcer" />
     </section>
   );
 }

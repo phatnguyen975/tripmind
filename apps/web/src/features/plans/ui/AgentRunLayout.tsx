@@ -6,14 +6,17 @@ import { plansMessages } from "../locales/messages";
 
 /**
  * The frame of every surface of a session's run route: the way back to the
- * workspace, which keeps the session open, then the surface itself.
+ * workspace, which keeps the session open, then the surface itself. `below`
+ * holds content that brings its own panels.
  */
 export function AgentRunLayout({
   sessionId,
   children,
+  below,
 }: {
   sessionId: string;
   children: ReactNode;
+  below?: ReactNode;
 }) {
   const { locale } = useLocale();
   return (
@@ -27,6 +30,7 @@ export function AgentRunLayout({
         </Link>
       </p>
       <Panel className="space-y-3">{children}</Panel>
+      {below}
     </div>
   );
 }
