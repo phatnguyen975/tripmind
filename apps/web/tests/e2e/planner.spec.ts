@@ -668,3 +668,88 @@ test.describe("Agent draft quantities", () => {
     });
   }
 });
+
+test.describe("Agent review and Save", () => {
+  const stopId = "c0ffee00-0000-4000-8000-000000000001";
+
+  /** A group draft with an evaluated amount, or an unknown one, per person. */
+  function reviewSession(unknown: boolean) {
+    const body = plannerSession({
+      mode: "agent",
+      scope: "group",
+      itinerary: {
+        "2026-12-12": [
+          {
+            stopId,
+            placeId: "p015",
+            startMinute: 540,
+            endMinute: 600,
+            selections: { [linh]: ["p015-m2"], [minh]: ["p015-m2"] },
+          },
+        ],
+      },
+      violations: unknown
+        ? [{ code: "admissionMissing", message: "Fixture", stopId }]
+        : [],
+    });
+    const evaluation = body.evaluation!;
+    const costs = evaluation.participants.map(({ participantId }, index) => ({
+      participantId,
+      visitChargeVnd: unknown && index === 1 ? null : 1000000,
+      addOnsVnd: 0,
+      totalVnd: unknown && index === 1 ? null : 1000000,
+    }));
+    Object.assign(evaluation, { stops: [{ stopId, costs }] });
+    Object.assign(evaluation.participants[1]!, { complete: !unknown });
+    return body;
+  }
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    for (const unknown of [true, false]) {
+      test(`fits every width without axe violations ${unknown ? "with an unknown amount" : "in the Save dialog"} in ${locale} ${theme}`, async ({
+        page,
+      }) => {
+        await setPreferences(page, locale, theme);
+        await mockPlanner(page);
+        await mockSession(page, reviewSession(unknown));
+        await page.goto(plannerPath);
+        const review = page.getByRole("region", {
+          name: locale === "vi" ? "Chi phí và kiểm tra" : "Spending and checks",
+        });
+        let shown = review;
+        if (unknown) {
+          await expect(
+            review.getByRole("button", {
+              name:
+                locale === "vi"
+                  ? /^Xem khoản chưa rõ tại/
+                  : /^See the unknown cost at/,
+            }),
+          ).toBeVisible();
+        } else {
+          await review
+            .getByRole("button", {
+              name: locale === "vi" ? "Lưu lịch trình" : "Save schedule",
+            })
+            .click();
+          shown = page.getByRole("dialog", {
+            name:
+              locale === "vi"
+                ? "Xem lại và lưu lịch trình"
+                : "Review and save the schedule",
+          });
+        }
+        await expect(shown).toBeVisible();
+        await expectNoSeriousViolations(page);
+        for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(shown).toBeVisible();
+          await expectNoOverflow(page);
+        }
+      });
+    }
+  }
+});

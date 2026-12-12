@@ -45,7 +45,18 @@ export interface StopNotes {
   warnings: ReviewNote[];
 }
 
+/** What one participant spends at one stop; null when it is unknown. */
+export interface StopCost {
+  participantId: string;
+  name: string;
+  amountVnd: number | null;
+}
+
 export interface EvaluationReview {
+  /** Each draft stop's amounts in participant order, keyed by `stopId`. */
+  stopCosts: Record<string, StopCost[]>;
+  /** The draft stops with an unknown amount, keyed by participant. */
+  unknownCostStops: Record<string, string[]>;
   saveBlocker: SaveBlocker | null;
   people: ReviewPerson[];
   total: ReviewTotal | null;
@@ -72,6 +83,29 @@ function saveBlocker(
   if (status === "closed") return "closed";
   if (status === "unavailable") return "unavailable";
   return problemCount > 0 ? "problems" : null;
+}
+
+/** The returned amounts of the draft's stops, in participant order. */
+function costsByStop(
+  evaluation: PlanningEvaluation | null,
+  draftStops: Set<string>,
+): Pick<EvaluationReview, "stopCosts" | "unknownCostStops"> {
+  const stopCosts: Record<string, StopCost[]> = {};
+  const unknownCostStops: Record<string, string[]> = {};
+  for (const { stopId, costs } of evaluation?.stops ?? []) {
+    if (!draftStops.has(stopId)) continue;
+    stopCosts[stopId] = evaluation!.participants.flatMap(
+      ({ participantId, displayName }) => {
+        const cost = costs.find((item) => item.participantId === participantId);
+        if (!cost) return [];
+        if (cost.totalVnd === null) {
+          (unknownCostStops[participantId] ??= []).push(stopId);
+        }
+        return [{ participantId, name: displayName, amountVnd: cost.totalVnd }];
+      },
+    );
+  }
+  return { stopCosts, unknownCostStops };
 }
 
 /** Arranges an evaluation and the draft it evaluated for the planner. */
@@ -134,6 +168,8 @@ export function reviewEvaluation({
           ),
         };
 
+  const { stopCosts, unknownCostStops } = costsByStop(evaluation, draftStops);
+
   return {
     saveBlocker: saveBlocker(evaluationStatus, problems.length),
     people: (evaluation?.participants ?? []).map((person) => ({
@@ -149,5 +185,7 @@ export function reviewEvaluation({
     problemCount: problems.length,
     stopNotes,
     releaseVersion: evaluation?.release.version ?? null,
+    stopCosts,
+    unknownCostStops,
   };
 }

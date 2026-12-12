@@ -728,6 +728,9 @@ export function Planner({
               syncToken={syncToken}
               actions={stopActions}
               stopNotes={review.stopNotes}
+              stopCosts={
+                session.mode === "agent" ? review.stopCosts : undefined
+              }
               onAddStop={(date) => openPicker({ kind: "add", date })}
             />
           ))}
@@ -736,6 +739,9 @@ export function Planner({
           {open && (
             <ReviewPanel
               review={review}
+              unknownCostStops={
+                session.mode === "agent" ? review.unknownCostStops : undefined
+              }
               stopName={stopTitle}
               blocked={writes.busy ? "writing" : stale ? "stale" : null}
               onGoToStop={goToStop}

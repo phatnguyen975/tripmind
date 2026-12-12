@@ -12,9 +12,10 @@ import { dayHeading } from "../model/dayHeading";
 import type { StopPosition } from "../model/draftEdits";
 import type { CommitOutcome } from "../model/commitOutcome";
 import { stopFocusKey } from "../model/focusKeys";
-import type { StopNotes } from "../model/evaluationReview";
+import type { StopCost, StopNotes } from "../model/evaluationReview";
 import { clockTime, formatMinute, timeToMinute } from "../model/stopTime";
 import { StopNoteList } from "./NoteList";
+import { StopCostList } from "./StopCostList";
 import {
   StopOptions,
   type OptionChange,
@@ -67,6 +68,8 @@ interface Props {
   actions: StopActions;
   /** The stop's violations and warnings from the shown evaluation. */
   notes?: StopNotes;
+  /** An Agent stop's amount for each traveler. */
+  costs?: StopCost[];
 }
 
 export function StopCard({
@@ -81,6 +84,7 @@ export function StopCard({
   syncToken,
   actions,
   notes,
+  costs,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -154,6 +158,9 @@ export function StopCard({
           onChange={actions.setOption}
           onCommitQuantity={actions.setQuantity}
         />
+        {costs && costs.length > 0 && (
+          <StopCostList place={name} costs={costs} />
+        )}
         <div className="flex flex-wrap gap-2">
           <Button
             aria-label={copy.moveUpName.replace("{place}", name)}

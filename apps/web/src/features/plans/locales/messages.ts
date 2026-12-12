@@ -283,6 +283,10 @@ const vi = {
   reviewWarningDate: "Ngày {date}",
   reviewRelease: "Dữ liệu {version}",
   reviewGoToStop: "Đến điểm dừng",
+  reviewUnknownCostAt: "Xem khoản chưa rõ tại {place}",
+  stopCosts: "Chi phí tại điểm dừng",
+  stopCostsName: "Chi phí theo người tại {place}",
+  costUnknown: "Chưa rõ",
   reviewUnavailable:
     "Tạm thời chưa kiểm tra được vì dữ liệu địa điểm không khả dụng.",
   reviewRecheckError: "Không kiểm tra lại được. Hãy thử lại.",
@@ -617,6 +621,10 @@ const en: PlansMessages = {
   reviewWarningDate: "Date {date}",
   reviewRelease: "Data release {version}",
   reviewGoToStop: "Go to stop",
+  reviewUnknownCostAt: "See the unknown cost at {place}",
+  stopCosts: "Cost at this stop",
+  stopCostsName: "Cost per traveler at {place}",
+  costUnknown: "Unknown",
   reviewUnavailable:
     "Checks are temporarily unavailable because place data can't be used right now.",
   reviewRecheckError: "The checks couldn't be run again. Try again.",
