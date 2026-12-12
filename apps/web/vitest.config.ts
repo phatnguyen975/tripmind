@@ -9,6 +9,7 @@ export default mergeConfig(
       maxWorkers: 4,
       env: {
         VITE_API_BASE_URL: "http://127.0.0.1:8080",
+        VITE_AGENT_MODE: "true",
       },
       include: ["src/**/*.test.{ts,tsx}"],
       setupFiles: ["./tests/setup/vitest.ts"],

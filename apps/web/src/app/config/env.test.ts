@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "@/app/config/env";
+import { parseEnv, type RawViteEnv } from "@/app/config/env";
 
 describe("parseEnv", () => {
   it("defaults VITE_API_BASE_URL to local backend in dev or test", () => {
@@ -84,5 +84,34 @@ describe("parseEnv map tile endpoint (T05.4-A)", () => {
     expect(() =>
       parseEnv({ VITE_MAP_TILE_URL: value, DEV: true, MODE: "test" }),
     ).toThrow(/VITE_MAP_TILE_URL/);
+  });
+});
+
+describe("parseEnv Agent Mode switch", () => {
+  const production = {
+    VITE_API_BASE_URL: "https://api.tripmind.example",
+    DEV: false,
+    MODE: "production",
+  };
+
+  it("is on for `true` or in development, and off otherwise", () => {
+    const agentMode = (raw: RawViteEnv) => parseEnv(raw).agentMode;
+    expect({
+      enabled: agentMode({ ...production, VITE_AGENT_MODE: "true" }),
+      development: agentMode({ DEV: true, MODE: "development" }),
+      unset: agentMode(production),
+      disabled: agentMode({ ...production, VITE_AGENT_MODE: "false" }),
+      otherValue: agentMode({ ...production, VITE_AGENT_MODE: "1" }),
+    }).toEqual({
+      enabled: true,
+      development: true,
+      unset: false,
+      disabled: false,
+      otherValue: false,
+    });
+  });
+
+  it("is turned on explicitly for Vitest", () => {
+    expect(import.meta.env.VITE_AGENT_MODE).toBe("true");
   });
 });

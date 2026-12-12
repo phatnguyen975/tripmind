@@ -21,6 +21,8 @@ export type RecheckResult =
 
 interface Props {
   review: EvaluationReview;
+  /** An Agent draft's stops with an unknown amount, by participant. */
+  unknownCostStops?: Record<string, string[]>;
   /** The name of a stop in the shown draft, for Go to stop. */
   stopName: (stopId: string) => string;
   /** Why the writes lock the panel: a draft write runs or the plan is stale. */
@@ -34,6 +36,7 @@ interface Props {
 /** The Spending and checks panel of an open session. */
 export function ReviewPanel({
   review,
+  unknownCostStops,
   stopName,
   blocked,
   onGoToStop,
@@ -120,7 +123,19 @@ export function ReviewPanel({
           <p className="font-medium">{copy.reviewUnavailable}</p>
         ) : (
           <>
-            <ReviewFigures review={review} />
+            <ReviewFigures
+              review={review}
+              personAction={(participantId) =>
+                unknownCostStops?.[participantId]?.map((stopId) => (
+                  <Button key={stopId} onClick={() => onGoToStop(stopId)}>
+                    {copy.reviewUnknownCostAt.replace(
+                      "{place}",
+                      stopName(stopId),
+                    )}
+                  </Button>
+                ))
+              }
+            />
             <div className="space-y-2">
               {review.problemCount > 0 ? (
                 <>

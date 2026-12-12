@@ -25,6 +25,7 @@ import {
   PlaceDetailsRoute,
 } from "@/app/routes/placesRoutes";
 import {
+  AgentRunRoute,
   NewPlanRoute,
   PlannerRoute,
   PlansRoute,
@@ -70,6 +71,7 @@ export function AppRoutes() {
         <Route path="/plans" element={<PlansRoute />} />
         <Route path="/plans/new" element={<NewPlanRoute />} />
         <Route path="/plans/:sessionId" element={<PlannerRoute />} />
+        <Route path="/plans/:sessionId/agent" element={<AgentRunRoute />} />
         <Route path="/schedules/:scheduleId" element={<ScheduleRoute />} />
         <Route path="/admin/accounts" element={<AdminAccountsRoute />} />
         <Route

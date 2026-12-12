@@ -1,4 +1,8 @@
-import type { PlanningDraft, TripWindow } from "../api/planningSchemas";
+import type {
+  PlanningDraft,
+  PlanningMode,
+  TripWindow,
+} from "../api/planningSchemas";
 
 /** Stops a date may hold, as the draft contract allows. */
 export const MAX_STOPS_PER_DATE = 12;
@@ -8,7 +12,17 @@ const MAX_END_MINUTE = 2880;
 export interface EditableSelection {
   participantId: string;
   optionIds: string[];
+  /** Units by option ID; only quantities other than one are kept. */
+  quantities?: Record<string, number>;
 }
+
+/** A selection as a draft write sends it; Agent drafts carry quantities. */
+export type SelectionRequest =
+  | { participantId: string; optionIds: string[] }
+  | {
+      participantId: string;
+      options: { optionId: string; quantity: number }[];
+    };
 
 /** A stop as the draft request sends it. A new stop has no `stopId` yet. */
 export interface EditableStop {
@@ -36,7 +50,26 @@ export type EditResult =
 
 export interface ReplaceDraftRequest {
   draftRevision: number;
-  itinerary: EditableDay[];
+  itinerary: {
+    date: string;
+    stops: (Omit<EditableStop, "selections"> & {
+      selections: SelectionRequest[];
+    })[];
+  }[];
+}
+
+/** A selection holding only the quantities of its options that are not one. */
+function selectionOf(
+  participantId: string,
+  optionIds: string[],
+  quantities: Record<string, number>,
+): EditableSelection {
+  const kept = Object.entries(quantities).filter(
+    ([optionId, quantity]) => quantity !== 1 && optionIds.includes(optionId),
+  );
+  return kept.length === 0
+    ? { participantId, optionIds }
+    : { participantId, optionIds, quantities: Object.fromEntries(kept) };
 }
 
 /**
@@ -53,19 +86,42 @@ export function toEditableItinerary(draft: PlanningDraft): EditableDay[] {
         placeId: place.placeId,
         startMinute,
         endMinute,
-        selections: selections.map(({ participantId, options }) => ({
-          participantId,
-          optionIds: options.map((option) => option.optionId),
-        })),
+        selections: selections.map(({ participantId, options }) =>
+          selectionOf(
+            participantId,
+            options.map((option) => option.optionId),
+            Object.fromEntries(
+              options.map((option) => [option.optionId, option.quantity]),
+            ),
+          ),
+        ),
       }),
     ),
   }));
 }
 
-/** Builds the whole-draft request; dates left without stops are omitted. */
+function selectionRequest(
+  { participantId, optionIds, quantities }: EditableSelection,
+  mode: PlanningMode,
+): SelectionRequest {
+  if (mode === "manual") return { participantId, optionIds };
+  return {
+    participantId,
+    options: optionIds.map((optionId) => ({
+      optionId,
+      quantity: quantities?.[optionId] ?? 1,
+    })),
+  };
+}
+
+/**
+ * Builds the whole-draft request; dates left without stops are omitted. An
+ * Agent draft states every quantity, or the server would read one unit.
+ */
 export function toDraftRequest(
   draftRevision: number,
   itinerary: EditableDay[],
+  mode: PlanningMode = "manual",
 ): ReplaceDraftRequest {
   return {
     draftRevision,
@@ -76,7 +132,9 @@ export function toDraftRequest(
         stops: stops.map(({ stopId, selections, ...rest }) => ({
           ...(stopId === undefined ? {} : { stopId }),
           ...rest,
-          selections: selections.filter((item) => item.optionIds.length > 0),
+          selections: selections
+            .filter((item) => item.optionIds.length > 0)
+            .map((item) => selectionRequest(item, mode)),
         })),
       })),
   };
@@ -278,24 +336,48 @@ export function setOption(
   selected: boolean,
 ): EditableDay[] {
   return updateStop(itinerary, position, (stop) => {
-    const selections = stop.selections.map((item) => ({ ...item }));
+    const selections = [...stop.selections];
     for (const participantId of participantIds) {
-      let entry = selections.find(
+      const found = selections.findIndex(
         (item) => item.participantId === participantId,
       );
-      if (entry === undefined) {
-        entry = { participantId, optionIds: [] };
-        selections.push(entry);
-      }
-      const has = entry.optionIds.includes(optionId);
-      if (selected && !has) entry.optionIds = [...entry.optionIds, optionId];
-      if (!selected && has) {
-        entry.optionIds = entry.optionIds.filter((id) => id !== optionId);
-      }
+      const index = found < 0 ? selections.length : found;
+      const { optionIds, quantities } = selections[index] ?? { optionIds: [] };
+      const others = optionIds.filter((id) => id !== optionId);
+      const next = !selected
+        ? others
+        : optionIds.includes(optionId)
+          ? optionIds
+          : [...optionIds, optionId];
+      // A cleared option forgets its quantity.
+      const kept = { ...quantities };
+      if (!selected) delete kept[optionId];
+      selections[index] = selectionOf(participantId, next, kept);
     }
     return {
       ...stop,
       selections: selections.filter((item) => item.optionIds.length > 0),
     };
   });
+}
+
+/** Sets how many units of a selected option one participant takes. */
+export function setQuantity(
+  itinerary: EditableDay[],
+  position: StopPosition,
+  participantId: string,
+  optionId: string,
+  quantity: number,
+): EditableDay[] {
+  return updateStop(itinerary, position, (stop) => ({
+    ...stop,
+    selections: stop.selections.map((item) =>
+      item.participantId === participantId && item.optionIds.includes(optionId)
+        ? selectionOf(participantId, item.optionIds, {
+            ...item.quantities,
+            [optionId]: quantity,
+          })
+        : item,
+    ),
+  }));
 }

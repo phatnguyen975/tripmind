@@ -20,7 +20,7 @@ import { dayHeading } from "../model/dayHeading";
 import { MAX_STOPS_PER_DATE } from "../model/draftEdits";
 import { addStopFocusKey } from "../model/focusKeys";
 import { clockTime, formatMinute } from "../model/stopTime";
-import type { StopNotes } from "../model/evaluationReview";
+import type { StopCost, StopNotes } from "../model/evaluationReview";
 import { StopCard, type MoveTarget, type StopActions } from "./StopCard";
 import type { OptionsTrip } from "./StopOptions";
 
@@ -48,6 +48,8 @@ interface Props {
   actions: StopActions;
   /** The shown evaluation's notes, by `stopId`. */
   stopNotes: Record<string, StopNotes>;
+  /** An Agent draft's amounts, by `stopId`. */
+  stopCosts?: Record<string, StopCost[]>;
   onAddStop: (date: string) => void;
 }
 
@@ -63,6 +65,7 @@ export function DayCard({
   syncToken,
   actions,
   stopNotes,
+  stopCosts,
   onAddStop,
 }: Props) {
   const { locale } = useLocale();
@@ -129,6 +132,7 @@ export function DayCard({
                     syncToken={syncToken}
                     actions={actions}
                     notes={stopNotes[stop.stopId]}
+                    costs={stopCosts?.[stop.stopId]}
                   />
                 ))}
               </ol>

@@ -1,8 +1,4 @@
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router";
 import { useLocale } from "@/shared/i18n";
@@ -10,33 +6,33 @@ import type {
   PlanningEvaluation,
   PlanningSession,
 } from "../api/planningSchemas";
-import { getPlanningSession, plansQueryKeys } from "../api/plansApi";
+import { plansQueryKeys } from "../api/plansApi";
 import type { Schedule } from "../api/scheduleSchemas";
 import { schedulesQueryKeys } from "../api/schedulesApi";
 import { plansMessages } from "../locales/messages";
 import {
   planAccess,
+  sessionIdPattern,
   usePlanRequestOutcome,
   useSessionProblemHandler,
   type PlanAccessProps,
 } from "../model/planAccess";
 import type { PlanningProblem } from "../model/planningProblem";
 import { saveNoticeFor } from "../model/saveNotice";
+import { usePlanningSession } from "../model/usePlanningSession";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { Planner } from "../ui/Planner";
 import { usePageHeading } from "../ui/usePageHeading";
 
 export type PlannerPageProps = PlanAccessProps & {
   sessionId: string;
-  /** Makes the `Idempotency-Key` of a Save; a test supplies its own. */
+  /** Whether Agent Mode sessions get their Agent panel. */
+  agentMode: boolean;
+  /** Makes the `Idempotency-Key` of a Save or Start; a test supplies its own. */
   createIdempotencyKey?: () => string;
 };
 
 const newSaveKey = () => crypto.randomUUID();
-
-// Session identifiers are UUIDs; any other address names no session.
-const sessionIdPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function PlannerPage(props: PlannerPageProps) {
   const {
@@ -53,20 +49,12 @@ export function PlannerPage(props: PlannerPageProps) {
   const accountId = account?.id ?? "";
   const known = sessionIdPattern.test(sessionId);
   const queryClient = useQueryClient();
-  const queryKey = plansQueryKeys.session(accountId, sessionId, locale);
-  const session = useQuery({
-    queryKey,
-    queryFn: ({ signal }) =>
-      getPlanningSession(client, sessionId, locale, signal),
+  const { session, queryKey } = usePlanningSession({
+    client,
+    accountId,
+    sessionId,
+    locale,
     enabled: access === "eligible" && known,
-    retry: false,
-    gcTime: 0,
-    // A later read must never replace a stored write, so the session is
-    // read only on entry, on a language change and on request.
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    // Switching language keeps the planner shown until the new read lands.
-    placeholderData: keepPreviousData,
   });
   const outcome = usePlanRequestOutcome(session.error, props);
   const handleSessionProblem = useSessionProblemHandler(props);
@@ -100,6 +88,15 @@ export function PlannerPage(props: PlannerPageProps) {
       queryClient.setQueryData(queryKey, next);
     },
     [queryClient, queryKey],
+  );
+  // Every language's read of the session resumes the new run.
+  const onRunStarted = useCallback(
+    (currentRunId: string) =>
+      queryClient.setQueriesData<PlanningSession>(
+        { queryKey: plansQueryKeys.sessionReads(accountId, sessionId) },
+        (current) => current && { ...current, currentRunId },
+      ),
+    [queryClient, accountId, sessionId],
   );
   const onClosed = useCallback(
     (state: "saved" | "cancelled", scheduleId: string | null) =>
@@ -181,12 +178,15 @@ export function PlannerPage(props: PlannerPageProps) {
           <Planner
             session={session.data}
             client={client}
+            agentMode={props.agentMode}
             onStored={onStored}
             onClosed={onClosed}
             onSessionProblem={onSessionProblem}
             onReload={onReload}
             onRecheck={onRecheck}
             createKey={createIdempotencyKey}
+            accountId={accountId}
+            onRunStarted={onRunStarted}
             onSaved={onSaved}
             onEvaluation={onEvaluation}
             beforeSend={beforeSend}

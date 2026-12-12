@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   expectNoOverflow,
   expectNoSeriousViolations,
@@ -465,5 +465,291 @@ test.describe("Planner", () => {
       await expect(page.getByRole("dialog")).toBeVisible();
       await expectNoSeriousViolations(page);
     });
+  }
+});
+
+const agentRunId = "125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13";
+
+/** An Agent session with the stops of `session`, and its run operations. */
+async function mockAgentWorkspace(page: Page, currentRunId?: string) {
+  await mockPlanner(page);
+  await mockSession(page, {
+    ...session,
+    mode: "agent",
+    ...(currentRunId === undefined ? {} : { currentRunId }),
+  });
+  const run = (locale: string) => ({
+    runId: agentRunId,
+    inputRevision: 1,
+    progressRevision: 4,
+    state: currentRunId === undefined ? "queued" : "limited",
+    phase: "repair",
+    milestone: currentRunId === undefined ? "queued" : "finished",
+    proposalAvailable: false,
+    resultAvailable: false,
+    actions: {
+      editSelection: false,
+      confirmSelection: false,
+      adoptResult: false,
+    },
+    selectionRevision: null,
+    outcome:
+      currentRunId === undefined
+        ? null
+        : {
+            code: "toolLimit",
+            message:
+              locale === "en"
+                ? "The run reached its tool limit."
+                : "Lượt chạy đã chạm giới hạn công cụ.",
+            severity: "error",
+          },
+  });
+  await page.route(/\/agent-runs(\/[0-9a-f-]{36})?$/, (route) =>
+    route.fulfill({
+      status: route.request().method() === "POST" ? 202 : 200,
+      json: run(route.request().headers()["accept-language"] ?? "vi"),
+    }),
+  );
+}
+
+test.describe("Agent panel", () => {
+  test("starts from the keyboard and keeps focus on Start", async ({
+    page,
+  }) => {
+    await mockAgentWorkspace(page);
+    await page.goto(plannerPath);
+    const panel = page.getByRole("region", { name: "Trợ lý lập lịch" });
+    const start = panel.getByRole("button", { name: "Tìm địa điểm" });
+    await expect(start).toBeVisible();
+    for (let step = 0; step < 40; step++) {
+      if (await start.evaluate((node) => node === document.activeElement)) {
+        break;
+      }
+      await page.keyboard.press("Tab");
+    }
+    await expect(start).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    await expect(page.getByTestId("agent-announcer")).toHaveText(
+      "Đã bắt đầu lượt mới. Đang chờ xử lý",
+    );
+    await expect(
+      panel.getByRole("button", { name: "Tìm đề xuất mới" }),
+    ).toBeFocused();
+  });
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    for (const [state, currentRunId] of [
+      ["without a run", undefined],
+      ["with a stopped run", agentRunId],
+    ] as const) {
+      test(`fits every width without axe violations ${state} in ${locale} ${theme}`, async ({
+        page,
+      }) => {
+        await setPreferences(page, locale, theme);
+        await mockAgentWorkspace(page, currentRunId);
+        await page.goto(plannerPath);
+        const panel = page.getByRole("region", {
+          name: locale === "vi" ? "Trợ lý lập lịch" : "Itinerary assistant",
+        });
+        await expect(panel.getByRole("button")).toBeVisible();
+        if (currentRunId) {
+          await expect(panel.getByRole("alert")).toBeVisible();
+        }
+        // A stopped run, like no run, leaves Start available.
+        await expect(panel.getByRole("button")).toBeEnabled();
+        await expectNoSeriousViolations(page);
+        for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(panel).toBeVisible();
+          await expectNoOverflow(page);
+        }
+      });
+    }
+  }
+});
+
+test.describe("Agent run route", () => {
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    for (const [state, currentRunId] of [
+      ["without a run", undefined],
+      ["with a stopped run", agentRunId],
+    ] as const) {
+      test(`fits narrow and wide widths without axe violations ${state} in ${locale} ${theme}`, async ({
+        page,
+      }) => {
+        await setPreferences(page, locale, theme);
+        await mockAgentWorkspace(page, currentRunId);
+        await page.goto(`${plannerPath}/agent`);
+        await expect(
+          page.getByRole("heading", {
+            level: 1,
+            name: locale === "vi" ? "Lượt lập lịch với AI" : "Assistant run",
+          }),
+        ).toBeVisible();
+        const back = page.getByRole("link", {
+          name: locale === "vi" ? "Về kế hoạch" : "Back to planner",
+        });
+        await expect(back).toBeVisible();
+        if (currentRunId) {
+          await expect(page.getByRole("alert")).toBeVisible();
+        }
+        await expectNoSeriousViolations(page);
+        for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(back).toBeVisible();
+          await expectNoOverflow(page);
+        }
+      });
+    }
+  }
+});
+
+test.describe("Agent draft quantities", () => {
+  const stopId = "c0ffee00-0000-4000-8000-000000000001";
+
+  /** A group stop where each traveler holds several of one add-on. */
+  function quantitySession() {
+    const body = plannerSession({
+      mode: "agent",
+      scope: "group",
+      itinerary: {
+        "2026-12-12": [
+          {
+            stopId,
+            placeId: "p015",
+            startMinute: 540,
+            endMinute: 600,
+            selections: { [linh]: ["p015-m2"], [minh]: ["p015-m2"] },
+          },
+        ],
+      },
+    });
+    for (const selection of body.draft.itinerary[0]!.stops[0]!.selections) {
+      Object.assign(selection.options[0]!, { quantity: 1000 });
+    }
+    return body;
+  }
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    test(`fits every width without axe violations with quantity controls in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await mockPlanner(page);
+      await mockPlaceDetails(page);
+      await mockSession(page, quantitySession());
+      await page.goto(plannerPath);
+      await page
+        .getByText(locale === "vi" ? "Lựa chọn (2)" : "Options (2)")
+        .click();
+      const controls = page
+        .locator(`li[data-stop-id="${stopId}"]`)
+        .getByRole("spinbutton", {
+          name: locale === "vi" ? /^Số lượng cho .*: / : /^Quantity for .*: /,
+        });
+      await expect(controls).toHaveCount(2);
+      await expectNoSeriousViolations(page);
+      for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(controls.first()).toBeVisible();
+        await expectNoOverflow(page);
+      }
+    });
+  }
+});
+
+test.describe("Agent review and Save", () => {
+  const stopId = "c0ffee00-0000-4000-8000-000000000001";
+
+  /** A group draft with an evaluated amount, or an unknown one, per person. */
+  function reviewSession(unknown: boolean) {
+    const body = plannerSession({
+      mode: "agent",
+      scope: "group",
+      itinerary: {
+        "2026-12-12": [
+          {
+            stopId,
+            placeId: "p015",
+            startMinute: 540,
+            endMinute: 600,
+            selections: { [linh]: ["p015-m2"], [minh]: ["p015-m2"] },
+          },
+        ],
+      },
+      violations: unknown
+        ? [{ code: "admissionMissing", message: "Fixture", stopId }]
+        : [],
+    });
+    const evaluation = body.evaluation!;
+    const costs = evaluation.participants.map(({ participantId }, index) => ({
+      participantId,
+      visitChargeVnd: unknown && index === 1 ? null : 1000000,
+      addOnsVnd: 0,
+      totalVnd: unknown && index === 1 ? null : 1000000,
+    }));
+    Object.assign(evaluation, { stops: [{ stopId, costs }] });
+    Object.assign(evaluation.participants[1]!, { complete: !unknown });
+    return body;
+  }
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    for (const unknown of [true, false]) {
+      test(`fits every width without axe violations ${unknown ? "with an unknown amount" : "in the Save dialog"} in ${locale} ${theme}`, async ({
+        page,
+      }) => {
+        await setPreferences(page, locale, theme);
+        await mockPlanner(page);
+        await mockSession(page, reviewSession(unknown));
+        await page.goto(plannerPath);
+        const review = page.getByRole("region", {
+          name: locale === "vi" ? "Chi phí và kiểm tra" : "Spending and checks",
+        });
+        let shown = review;
+        if (unknown) {
+          await expect(
+            review.getByRole("button", {
+              name:
+                locale === "vi"
+                  ? /^Xem khoản chưa rõ tại/
+                  : /^See the unknown cost at/,
+            }),
+          ).toBeVisible();
+        } else {
+          await review
+            .getByRole("button", {
+              name: locale === "vi" ? "Lưu lịch trình" : "Save schedule",
+            })
+            .click();
+          shown = page.getByRole("dialog", {
+            name:
+              locale === "vi"
+                ? "Xem lại và lưu lịch trình"
+                : "Review and save the schedule",
+          });
+        }
+        await expect(shown).toBeVisible();
+        await expectNoSeriousViolations(page);
+        for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(shown).toBeVisible();
+          await expectNoOverflow(page);
+        }
+      });
+    }
   }
 });

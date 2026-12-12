@@ -100,6 +100,7 @@ function renderPlanner(locale: "vi" | "en" = "en") {
                   signOutLocal={signOutLocal}
                   isCurrent={() => true}
                   sessionId={plannerSessionId}
+                  agentMode={false}
                 />
               }
             />

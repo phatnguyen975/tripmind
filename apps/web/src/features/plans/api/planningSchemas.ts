@@ -5,7 +5,7 @@ import { z } from "zod";
 // Violation and warning codes are an open set and stay plain strings.
 const localDate = z.iso.date();
 const instant = z.iso.datetime({ offset: true });
-const revision = z.number().int().min(1);
+export const revision = z.number().int().min(1);
 const memberId = z.uuid();
 const minute = z.number().int().min(0);
 
@@ -20,6 +20,8 @@ const placeRef = z.object({
 const selectedOption = z.object({
   optionId: z.string().min(1),
   name: z.string().min(1),
+  // Omission means one unit; Agent Mode responses always include it.
+  quantity: z.number().int().min(1).default(1),
   priceVnd: z.number().int().min(0).nullable(),
   visitChargeRelation: z
     .enum(["coversVisit", "addOn", "unresolved"])
@@ -41,6 +43,8 @@ export const draftSchema = z.object({
   draftRevision: revision,
   itinerary: z.array(z.object({ date: localDate, stops: z.array(stop) })),
 });
+
+export const planningMode = z.enum(["manual", "agent"]);
 
 const tripDay = z.object({
   date: localDate,
@@ -136,7 +140,7 @@ export const evaluationSchema = z.object({
 
 export const planningSessionSchema = z.object({
   sessionId: z.uuid(),
-  mode: z.string().min(1),
+  mode: planningMode,
   state: z.enum(["open", "saved", "cancelled"]),
   scheduleId: z.uuid().nullable(),
   createdAt: instant,
@@ -147,6 +151,9 @@ export const planningSessionSchema = z.object({
   draft: draftSchema,
   evaluationStatus: z.enum(["available", "unavailable", "closed"]),
   evaluation: evaluationSchema.nullable(),
+  // Agent Mode only: the run to resume, and the run behind the draft.
+  currentRunId: z.uuid().nullish(),
+  draftRunId: z.uuid().nullish(),
 });
 
 /** The place facts the planner needs: names, default duration and options. */
@@ -167,6 +174,7 @@ export const plannedPlaceSchema = z.object({
   ),
 });
 
+export type PlanningMode = z.infer<typeof planningMode>;
 export type PlanningSession = z.infer<typeof planningSessionSchema>;
 export type PlanningDraft = z.infer<typeof draftSchema>;
 export type DraftStop = PlanningDraft["itinerary"][number]["stops"][number];

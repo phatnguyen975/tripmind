@@ -68,6 +68,29 @@ const twoDays = [
 ];
 
 describe("plans API", () => {
+  it("keeps the mode of each open session", async () => {
+    const summary = {
+      sessionId,
+      mode: "agent",
+      scope: "individual",
+      group: null,
+      startDate: "2026-12-12",
+      endDate: "2026-12-13",
+      updatedAt: "2026-12-07T03:00:00Z",
+    };
+    const items = [summary, { ...summary, mode: "manual" }];
+    server.use(
+      http.get(`${api}/planning-sessions`, () =>
+        HttpResponse.json({ items, nextCursor: null }),
+      ),
+    );
+    const page = await listPlanningSessions(
+      client(),
+      new AbortController().signal,
+    );
+    expect(page.items).toEqual(items);
+  });
+
   it("sends an individual start with its budget and yields the session", async () => {
     let body: unknown;
     server.use(

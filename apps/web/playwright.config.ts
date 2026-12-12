@@ -31,6 +31,7 @@ export default defineConfig({
         process.env.VITE_API_BASE_URL || "http://127.0.0.1:8080",
       VITE_GOOGLE_CLIENT_ID:
         process.env.VITE_GOOGLE_CLIENT_ID || "e2e-google-client-id",
+      VITE_AGENT_MODE: "true",
     },
   },
 });

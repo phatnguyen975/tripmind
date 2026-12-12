@@ -5,6 +5,7 @@ import type { ReplaceDraftRequest } from "../model/draftEdits";
 import {
   plannedPlaceSchema,
   planningSessionSchema,
+  planningMode,
   type PlannedPlace,
   type PlanningSession,
 } from "./planningSchemas";
@@ -22,6 +23,7 @@ const session = z.object({
 
 const sessionSummary = z.object({
   sessionId: z.uuid(),
+  mode: planningMode,
   scope: z.enum(["individual", "group"]),
   group: z.object({ groupId: z.uuid(), name: z.string().min(1) }).nullable(),
   startDate: localDate,
@@ -72,7 +74,10 @@ export interface TripDay {
   closesAtMinute: number;
 }
 
-export type StartPlanningRequest =
+export type StartPlanningRequest = {
+  /** Omitted for Manual Mode, the server's default. */
+  mode?: "agent";
+} & (
   | {
       scope: "individual";
       days: TripDay[];
@@ -84,7 +89,8 @@ export type StartPlanningRequest =
       groupId: string;
       days: TripDay[];
       startingPlaceId: string;
-    };
+    }
+);
 
 /** Input changes of an open session: the revision and at least one field. */
 export interface ChangeInputsRequest {
@@ -116,6 +122,15 @@ export const plansQueryKeys = {
   // Rule messages follow the language, so each language is its own read.
   session: (accountId: string, sessionId: string, locale: SupportedLocale) =>
     ["plans", accountId, "session", sessionId, locale] as const,
+  /** Every language's read of one session. */
+  sessionReads: (accountId: string, sessionId: string) =>
+    ["plans", accountId, "session", sessionId] as const,
+  run: (
+    accountId: string,
+    sessionId: string,
+    runId: string,
+    locale: SupportedLocale,
+  ) => ["plans", accountId, "run", sessionId, runId, locale] as const,
   place: (placeId: string) => ["plans", "place", placeId] as const,
   placeSearch: (query: string, locale: SupportedLocale) =>
     ["plans", "placeSearch", locale, query] as const,

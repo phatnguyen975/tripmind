@@ -257,6 +257,43 @@ test.describe("New plan form", () => {
   }
 });
 
+test.describe("New plan planning mode", () => {
+  test("moves between the modes with the keyboard", async ({ page }) => {
+    await mockPlanner(page);
+    await page.goto("/plans/new");
+    const manual = page.getByRole("radio", { name: "Tự lập lịch" });
+    await expect(manual).toBeChecked();
+    await tabTo(page, manual);
+    await page.keyboard.press("ArrowRight");
+    const agent = page.getByRole("radio", { name: "Lập lịch với AI" });
+    await expect(agent).toBeChecked();
+    await expect(agent).toBeFocused();
+  });
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    test(`fits every width without axe violations in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await mockPlanner(page);
+      await page.goto("/plans/new");
+      const agent = page.getByRole("radio", {
+        name: locale === "vi" ? "Lập lịch với AI" : "Plan with AI",
+      });
+      await agent.check();
+      await expectNoSeriousViolations(page);
+      for (const width of [320, 390, 767, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(agent).toBeVisible();
+        await expectNoOverflow(page);
+      }
+    });
+  }
+});
+
 test.describe("Group page entry points", () => {
   test("Plan a group trip opens New plan with the group preselected", async ({
     page,

@@ -33,6 +33,7 @@ import {
   reorderStop,
   replaceStopPlace,
   setOption,
+  setQuantity,
   setStopTimes,
   toDraftRequest,
   toEditableItinerary,
@@ -50,6 +51,7 @@ import {
 import type { TripChanges } from "../model/tripForm";
 import { useDraftWrites, type WriteOutcome } from "../model/useDraftWrites";
 import { useScheduleSave } from "../model/useScheduleSave";
+import { AgentPanel } from "./AgentPanel";
 import { DayCard } from "./DayCard";
 import { ParticipantsCard } from "./ParticipantsCard";
 import { PlacePicker, type PickNotice } from "./PlacePicker";
@@ -57,7 +59,7 @@ import { ReviewPanel, type RecheckResult } from "./ReviewPanel";
 import { SaveScheduleDialog } from "./SaveScheduleDialog";
 import { SummaryBar } from "./SummaryBar";
 import type { StopActions, TimeCommit } from "./StopCard";
-import type { OptionChange, OptionsTrip } from "./StopOptions";
+import type { OptionChange, OptionsTrip, QuantityCommit } from "./StopOptions";
 import { TripDetailsDialog } from "./TripDetailsDialog";
 
 const linkClass =
@@ -101,6 +103,8 @@ type PickerTarget =
 interface Props {
   session: PlanningSession;
   client: HttpClient;
+  /** Whether Agent Mode sessions get their Agent panel. */
+  agentMode: boolean;
   onStored: (session: PlanningSession) => void;
   onClosed: (state: "saved" | "cancelled", scheduleId: string | null) => void;
   onSessionProblem: (problem: PlanningProblem) => void;
@@ -108,8 +112,12 @@ interface Props {
   onReload: () => Promise<boolean>;
   /** Reads the session again; the session shown, or null when it failed. */
   onRecheck: () => Promise<PlanningSession | null>;
-  /** Makes the `Idempotency-Key` of one review dialog. */
+  /** Makes the `Idempotency-Key` of one review dialog or Start. */
   createKey: () => string;
+  /** Keys this account's run reads. */
+  accountId: string;
+  /** A Start admitted a run; the session now resumes it. */
+  onRunStarted: (runId: string) => void;
   /** A Save was accepted; the page opens the schedule. */
   onSaved: (schedule: Schedule, groupName: string | null) => void;
   /** The evaluation of a rejected Save replaces the shown one. */
@@ -121,12 +129,15 @@ interface Props {
 export function Planner({
   session,
   client,
+  agentMode,
   onStored,
   onClosed,
   onSessionProblem,
   onReload,
   onRecheck,
   createKey,
+  accountId,
+  onRunStarted,
   onSaved,
   onEvaluation,
   beforeSend,
@@ -199,7 +210,11 @@ export function Planner({
         return replacePlanningDraft(
           client,
           current.sessionId,
-          toDraftRequest(current.draft.draftRevision, result.itinerary),
+          toDraftRequest(
+            current.draft.draftRevision,
+            result.itinerary,
+            current.mode,
+          ),
           locale,
         );
       },
@@ -391,6 +406,25 @@ export function Planner({
     );
   };
 
+  const changeQuantity: QuantityCommit = (position, change) => {
+    if (writes.isBusy()) return "ignored";
+    const stored = editDraft(
+      (itinerary) => ({
+        ok: true,
+        itinerary: setQuantity(
+          itinerary,
+          position,
+          change.participantId,
+          change.optionId,
+          change.quantity,
+        ),
+      }),
+      change.focusKey,
+      copy.optionsChanged.replace("{place}", stopName(position)),
+    );
+    return stored ? "accepted" : "refused";
+  };
+
   const stopActions: StopActions = {
     commitTimes,
     move,
@@ -399,6 +433,7 @@ export function Planner({
     replace: (position) => openPicker({ kind: "replace", position }),
     remove: removeAt,
     setOption: changeOption,
+    setQuantity: changeQuantity,
   };
 
   /** Sends changed trip details; the dialog shows field errors itself. */
@@ -522,6 +557,8 @@ export function Planner({
     client,
     participants: session.inputs.participants,
     group: session.inputs.scope === "group",
+    quantities: session.mode === "agent",
+    rejected: writes.rejected,
   };
   const tripDates = session.inputs.days.map(({ date }) => ({
     date,
@@ -667,6 +704,20 @@ export function Planner({
           className="min-w-0 space-y-4 lg:col-span-3"
           inert={stale}
         >
+          {agentMode && open && session.mode === "agent" && (
+            <AgentPanel
+              client={client}
+              accountId={accountId}
+              session={session}
+              blocked={writes.busy || stale}
+              createKey={createKey}
+              isCurrent={isCurrent}
+              onRunStarted={onRunStarted}
+              onRefresh={onRecheck}
+              onClosed={onClosed}
+              onSessionProblem={onSessionProblem}
+            />
+          )}
           {days.map((day) => (
             <DayCard
               key={day.date}
@@ -677,6 +728,9 @@ export function Planner({
               syncToken={syncToken}
               actions={stopActions}
               stopNotes={review.stopNotes}
+              stopCosts={
+                session.mode === "agent" ? review.stopCosts : undefined
+              }
               onAddStop={(date) => openPicker({ kind: "add", date })}
             />
           ))}
@@ -685,6 +739,9 @@ export function Planner({
           {open && (
             <ReviewPanel
               review={review}
+              unknownCostStops={
+                session.mode === "agent" ? review.unknownCostStops : undefined
+              }
               stopName={stopTitle}
               blocked={writes.busy ? "writing" : stale ? "stale" : null}
               onGoToStop={goToStop}

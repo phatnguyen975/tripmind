@@ -36,6 +36,10 @@ export type PlanningProblem =
       evaluation: PlanningEvaluation;
     }
   | { kind: "idempotencyKeyReused" }
+  | { kind: "runNotFound" }
+  | { kind: "agentTripInputsInvalid" }
+  | { kind: "planningModeConflict" }
+  | { kind: "agentQueueUnavailable" }
   | { kind: "invalidInput"; errors: FieldError[] }
   | { kind: "unavailable" }
   | { kind: "error" };
@@ -79,6 +83,7 @@ export function describePlanningProblem(error: unknown): PlanningProblem {
   if (is("planning-session-not-found", 404)) return { kind: "sessionNotFound" };
   if (is("place-not-found", 404)) return { kind: "placeNotFound" };
   if (is("schedule-not-found", 404)) return { kind: "scheduleNotFound" };
+  if (is("agent-run-not-found", 404)) return { kind: "runNotFound" };
   if (is("invalid-planning-query", 400)) {
     const rejected = rejectedQuery.safeParse(problem);
     return rejected.success
@@ -110,6 +115,12 @@ export function describePlanningProblem(error: unknown): PlanningProblem {
   }
   if (is("idempotency-key-reused", 409))
     return { kind: "idempotencyKeyReused" };
+  if (is("agent-trip-inputs-invalid", 409))
+    return { kind: "agentTripInputsInvalid" };
+  if (is("planning-mode-conflict", 409))
+    return { kind: "planningModeConflict" };
+  if (is("agent-queue-unavailable", 503))
+    return { kind: "agentQueueUnavailable" };
   if (is("schedule-invalid", 422)) {
     const invalid = invalidSchedule.safeParse(problem);
     return invalid.success

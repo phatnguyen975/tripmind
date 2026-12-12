@@ -27,12 +27,15 @@ export interface AppEnv {
   googleClientId?: string;
   /** Tile URL template of the base map. OpenStreetMap standard tiles by default. */
   mapTileUrl: string;
+  /** Whether Agent Mode entry points are available. */
+  agentMode: boolean;
 }
 
 export interface RawViteEnv {
   VITE_API_BASE_URL?: string;
   VITE_GOOGLE_CLIENT_ID?: string;
   VITE_MAP_TILE_URL?: string;
+  VITE_AGENT_MODE?: string;
   DEV?: boolean;
   MODE?: string;
 }
@@ -62,7 +65,8 @@ export function parseEnv(raw: RawViteEnv): AppEnv {
     );
   }
 
-  return parsed.data;
+  const agentMode = Boolean(raw.DEV) || raw.VITE_AGENT_MODE?.trim() === "true";
+  return { ...parsed.data, agentMode };
 }
 
 let cachedEnv: AppEnv | null = null;
@@ -76,6 +80,7 @@ export function getAppEnv(): AppEnv {
       VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
       VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID,
       VITE_MAP_TILE_URL: import.meta.env.VITE_MAP_TILE_URL,
+      VITE_AGENT_MODE: import.meta.env.VITE_AGENT_MODE,
       DEV: import.meta.env.DEV,
       MODE: import.meta.env.MODE,
     });

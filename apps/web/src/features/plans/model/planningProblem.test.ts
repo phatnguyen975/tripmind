@@ -137,6 +137,38 @@ describe("describePlanningProblem", () => {
     ).toEqual({ kind: "idempotencyKeyReused" });
   });
 
+  it("maps each rejected Agent start to its own outcome", () => {
+    const currentDraft = { draftRevision: 5, itinerary: [] };
+    const rejected = [
+      problem("planning-revision-stale", 409, {
+        currentInputRevision: 2,
+        currentDraft,
+      }),
+      problem("group-budget-required", 409),
+      problem("agent-trip-inputs-invalid", 409),
+      problem("planning-mode-conflict", 409),
+      problem("planning-session-closed", 409, {
+        state: "cancelled",
+        scheduleId: null,
+      }),
+      problem("idempotency-key-reused", 409),
+      problem("agent-queue-unavailable", 503),
+      problem("places-unavailable", 503),
+      problem("agent-run-not-found", 404),
+    ];
+    expect(rejected.map(describePlanningProblem)).toEqual([
+      { kind: "revisionStale", currentInputRevision: 2, currentDraft },
+      { kind: "groupBudgetRequired" },
+      { kind: "agentTripInputsInvalid" },
+      { kind: "planningModeConflict" },
+      { kind: "sessionClosed", state: "cancelled", scheduleId: null },
+      { kind: "idempotencyKeyReused" },
+      { kind: "agentQueueUnavailable" },
+      { kind: "unavailable" },
+      { kind: "runNotFound" },
+    ]);
+  });
+
   it("keeps every field pointer of an invalid input", () => {
     const errors = [
       {

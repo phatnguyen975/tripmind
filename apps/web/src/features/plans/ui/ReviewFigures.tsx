@@ -1,10 +1,18 @@
+import type { ReactNode } from "react";
 import { formatVnd, useLocale } from "@/shared/i18n";
 import { StatusChip } from "@/shared/ui";
 import { plansMessages } from "../locales/messages";
 import type { EvaluationReview } from "../model/evaluationReview";
 
 /** Each person's estimate with its flags, and the total against the budget. */
-export function ReviewFigures({ review }: { review: EvaluationReview }) {
+export function ReviewFigures({
+  review,
+  personAction,
+}: {
+  review: EvaluationReview;
+  /** A control beside one person's estimate, where the page has a target. */
+  personAction?: (participantId: string) => ReactNode;
+}) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const { total } = review;
@@ -26,6 +34,7 @@ export function ReviewFigures({ review }: { review: EvaluationReview }) {
               {person.overCap && (
                 <StatusChip tone="error" label={copy.reviewOverCap} />
               )}
+              {personAction?.(person.participantId)}
             </li>
           ))}
         </ul>
