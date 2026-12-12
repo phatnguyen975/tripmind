@@ -109,7 +109,7 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 	choices := bootstrap.PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: s.pool}})
 	sessions := postgres.PlanningSessions{Pool: s.pool, AgentModeEnabled: cfg.agentMode}
 	saves := planning.Saves{
-		Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: s.pool},
+		Evaluator: evaluator, Sessions: sessions,
 		Store:    postgres.PlanningSchedules{Pool: s.pool, Hook: cfg.hook},
 		Releases: places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}}, Choices: choices,
 		MemberGroups: bootstrap.PlanningMemberGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: s.pool}}),

@@ -89,6 +89,8 @@ func agentSnapshotOutcome(run planning.AgentAdmissionResult, language planning.L
 	}
 	vi, en := "Lượt lập kế hoạch đã kết thúc.", "The planning run has ended."
 	switch code {
+	case "cancelled":
+		vi, en = "Lượt lập kế hoạch đã bị hủy.", "The planning run was cancelled."
 	case "superseded":
 		vi, en = "Một lượt lập kế hoạch mới đã thay thế lượt này.", "A newer planning run replaced this run."
 	case "inputsChanged":

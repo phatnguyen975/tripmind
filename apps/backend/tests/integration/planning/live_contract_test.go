@@ -330,6 +330,19 @@ func testLiveAgentStart(t *testing.T) {
 	if l.store.count("agent_runs") != 1 || l.store.count("agent_run_events") != 1 {
 		t.Fatal("rejected Start changed persisted run state")
 	}
+	workspacePath := work.header.Get("Location")
+	cancel := l.call(t, linhID, http.MethodPost, workspacePath+"/cancellation", "")
+	l.conforms(t, cancel, cancelItem, "post", http.StatusOK)
+	if body := cancel.json(t); body["state"] != "cancelled" || body["evaluationStatus"] != "closed" {
+		t.Fatalf("Agent cancellation response: %s", cancel.body)
+	}
+	history := l.call(t, linhID, http.MethodGet, location, "")
+	l.conforms(t, history, agentRunItem, "get", http.StatusOK)
+	if body := history.json(t); body["state"] != "cancelled" || body["outcome"].(map[string]any)["code"] != "cancelled" {
+		t.Fatalf("cancelled run snapshot: %s", history.body)
+	}
+	repeated := l.call(t, linhID, http.MethodPost, workspacePath+"/cancellation", "")
+	l.conforms(t, repeated, cancelItem, "post", http.StatusConflict)
 }
 
 func testLiveAgentWorkspace(t *testing.T) {
@@ -486,6 +499,11 @@ func testPlanningConformance(t *testing.T) {
 	saved := l.call(t, linhID, http.MethodPost, "/schedules", review.body(linhSession), "Idempotency-Key: "+key1)
 	l.conforms(t, saved, schedulesItem, "post", http.StatusCreated)
 	scheduleID := saved.json(t)["scheduleId"].(string)
+	closedCancel := l.call(t, linhID, http.MethodPost, "/planning-sessions/"+linhSession+"/cancellation", "")
+	l.conforms(t, closedCancel, cancelItem, "post", http.StatusConflict)
+	if body := closedCancel.json(t); body["state"] != "saved" || body["scheduleId"] != scheduleID {
+		t.Fatalf("saved workspace cancellation: %s", closedCancel.body)
+	}
 	if got := saved.header.Get("Location"); got != "/schedules/"+scheduleID {
 		t.Errorf("Save Location = %q, want /schedules/%s", got, scheduleID)
 	}

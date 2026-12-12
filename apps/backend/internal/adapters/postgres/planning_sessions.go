@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -190,7 +191,7 @@ func (s PlanningSessions) ListOpenSessions(ctx context.Context, creatorID string
 // and returns it. When the update changes nothing, a read tells a session that
 // is not the creator's or does not exist (planning.ErrSessionNotFound) from
 // one that is not open (*planning.SessionClosedError).
-func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionID string) (planning.SessionRecord, error) {
+func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionID string, at time.Time) (planning.SessionRecord, error) {
 	creator, err := parseUUID(creatorID)
 	if err != nil {
 		return planning.SessionRecord{}, planning.ErrSessionNotFound
@@ -202,6 +203,19 @@ func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionI
 	var record planning.SessionRecord
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
+		var agent bool
+		if s.AgentModeEnabled {
+			before, err := s.find(ctx, queries, creatorID, sessionID)
+			if err != nil {
+				return err
+			}
+			agent = before.Mode == planning.AgentMode
+			if agent {
+				if err := lockAgentWorkspaceWriter(ctx, tx, queries, before, creator); err != nil {
+					return err
+				}
+			}
+		}
 		_, err := queries.CancelPlanningSession(ctx, planningsql.CancelPlanningSessionParams{SessionID: id, CreatorID: creator})
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -216,12 +230,18 @@ func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionI
 			}
 			return &planning.SessionClosedError{State: found.State, ScheduleID: found.ScheduleID}
 		}
+		if agent {
+			if err := cancelPendingAgentRuns(ctx, queries, id, pgtype.UUID{},
+				pgtype.Timestamptz{Time: at, Valid: true}, "cancelled"); err != nil {
+				return err
+			}
+		}
 		record = found
 		return nil
 	})
 	var closed *planning.SessionClosedError
 	switch {
-	case errors.Is(err, planning.ErrSessionNotFound), errors.As(err, &closed):
+	case errors.Is(err, planning.ErrSessionNotFound), errors.Is(err, planning.ErrAccessDenied), errors.As(err, &closed):
 		return planning.SessionRecord{}, err
 	case err != nil:
 		return planning.SessionRecord{}, fmt.Errorf("cancel planning session: %w", err)

@@ -96,7 +96,7 @@ type SessionStore interface {
 	// CancelSession cancels the creator's open session in one conditional
 	// update and returns it. It returns ErrSessionNotFound, or a
 	// *SessionClosedError for a session that is not open.
-	CancelSession(ctx context.Context, creatorID, sessionID string) (SessionRecord, error)
+	CancelSession(ctx context.Context, creatorID, sessionID string, at time.Time) (SessionRecord, error)
 	// EditSession applies an accepted change in one transaction: a single
 	// conditional update on the revision the client edited, the event of the
 	// change and, when it has violations, the violations event of the new
@@ -280,11 +280,15 @@ func (s Sessions) Cancel(ctx context.Context, actor Actor, sessionID string, lan
 	if !ok {
 		return Session{}, ErrSessionNotFound
 	}
-	record, err := s.Store.CancelSession(ctx, actor.AccountID, id)
+	record, err := s.Store.CancelSession(ctx, actor.AccountID, id, s.Evaluator.Now())
 	if err != nil {
 		return Session{}, err
 	}
-	return s.view(ctx, actor, record, language)
+	view, err := s.view(ctx, actor, record, language)
+	if record.Mode == AgentMode && errors.Is(err, ErrGroupNotFound) {
+		return Session{}, ErrSessionNotFound
+	}
+	return view, err
 }
 
 // assessment is what one evaluation of a session established: the evaluation

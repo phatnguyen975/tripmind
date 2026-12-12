@@ -48,9 +48,8 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 	}
 	choices := PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: pool}})
 	sessions := postgres.PlanningSessions{Pool: pool, AgentModeEnabled: agent.Enabled}
-	// Protect the Manual Save path until Agent Mode validation is available.
 	saves := planning.Saves{
-		Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: pool},
+		Evaluator: evaluator, Sessions: sessions,
 		Store: postgres.PlanningSchedules{Pool: pool}, Releases: facts, Choices: choices,
 		MemberGroups: PlanningMemberGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: pool}}),
 	}
