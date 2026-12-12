@@ -69,6 +69,7 @@ func newServerAtClock(t *testing.T, published bool, now func() time.Time) *start
 type serverConfig struct {
 	published bool
 	now       func() time.Time
+	agentMode bool
 	// source replaces the controlled forecast when it is not nil.
 	source planning.ForecastSource
 	// release replaces release1 as the published release when it is not nil.
