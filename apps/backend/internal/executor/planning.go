@@ -1,4 +1,4 @@
-package bootstrap
+package executor
 
 import (
 	"context"
@@ -10,9 +10,10 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
-type agentRunOne func(context.Context, int, time.Duration) (bool, error)
-
-func startPlanningExecutor(ctx context.Context, limit int, lease, poll time.Duration, run agentRunOne) (wake, stop func()) {
+// StartPlanning starts the worker pool and returns its wake and shutdown functions.
+func StartPlanning(ctx context.Context, limit int, lease, poll time.Duration,
+	run func(context.Context, int, time.Duration) (bool, error),
+) (wake, stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	signals := make([]chan struct{}, limit)

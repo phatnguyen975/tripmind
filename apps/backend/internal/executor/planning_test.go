@@ -1,4 +1,4 @@
-package bootstrap
+package executor
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 func TestPlanningExecutorStartsTwoWorkersAndJoinsOnShutdown(t *testing.T) {
 	entered := make(chan int, 2)
 	exited := make(chan struct{}, 2)
-	wake, stop := startPlanningExecutor(t.Context(), 2, time.Minute, time.Hour,
+	wake, stop := StartPlanning(t.Context(), 2, time.Minute, time.Hour,
 		func(ctx context.Context, limit int, _ time.Duration) (bool, error) {
 			entered <- limit
 			<-ctx.Done()
@@ -43,7 +43,7 @@ func TestPlanningExecutorWakesAndPolls(t *testing.T) {
 			poll = time.Hour
 		}
 		calls := make(chan int, 10)
-		wake, stop := startPlanningExecutor(t.Context(), 1, time.Minute, poll,
+		wake, stop := StartPlanning(t.Context(), 1, time.Minute, poll,
 			func(_ context.Context, limit int, _ time.Duration) (bool, error) {
 				select {
 				case calls <- limit:

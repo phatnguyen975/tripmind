@@ -60,7 +60,7 @@ func prepareRouteGroupsWithAgentStages(get config.Settings, webOrigin string, st
 		})
 		// Itinerary Planning needs the same session and account records.
 		groups = append(groups, func(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
-			return registerPlanningWithStages(ctx, router, pool, accounts, agentPlanning, stages)
+			return registerPlanning(ctx, router, pool, accounts, agentPlanning, stages)
 		})
 		// Moments and Reactions need the same session and account records.
 		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
