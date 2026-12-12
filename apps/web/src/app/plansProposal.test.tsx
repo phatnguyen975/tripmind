@@ -164,6 +164,26 @@ describe("Agent proposal: reading", () => {
   });
 });
 
+describe("Agent proposal: a place that is gone", () => {
+  it.each([
+    [undefined, "Không còn khả dụng", "Địa điểm đề xuất"],
+    ["en" as const, "No longer available", "Suggested places"],
+  ])(
+    "marks only that card, as the planner does (%s)",
+    async (locale, label, listName) => {
+      const body = proposal(group);
+      body.candidates[1]!.place.available = false;
+      serve({ body: () => HttpResponse.json(body) });
+      renderRoute(locale);
+
+      const shown = await cards(listName);
+      expect(within(shown[1]!).getByText(label)).toBeVisible();
+      expect(within(shown[0]!).queryByText(label)).not.toBeInTheDocument();
+      expect(screen.getAllByText(label)).toHaveLength(1);
+    },
+  );
+});
+
 describe("Agent proposal: traveler fit", () => {
   it("starts on the creator and shows the selected traveler's score", async () => {
     const user = userEvent.setup();

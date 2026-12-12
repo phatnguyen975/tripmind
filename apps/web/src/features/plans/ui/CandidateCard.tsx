@@ -1,7 +1,7 @@
 import { Dialog } from "radix-ui";
 import { useEffect, useId, useRef } from "react";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
-import { Button, FeedbackBanner, Panel } from "@/shared/ui";
+import { Button, FeedbackBanner, Panel, StatusChip } from "@/shared/ui";
 import type { AgentProposal } from "../api/agentRunSchemas";
 import type { TripInputs } from "../api/planningSchemas";
 import { startingPlaceName } from "../api/plansApi";
@@ -98,10 +98,16 @@ export function CandidateCard({
         className={`flex h-full flex-col gap-2 break-words ${removed ? "border-dashed" : ""}`}
       >
         <h3 className="text-lg font-bold">{name}</h3>
-        <p className="text-[var(--muted)]">
-          {place.indoorOutdoor === "indoor"
-            ? copy.proposalIndoor
-            : copy.proposalOutdoor}
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="text-[var(--muted)]">
+            {place.indoorOutdoor === "indoor"
+              ? copy.proposalIndoor
+              : copy.proposalOutdoor}
+          </span>
+          {/* The same mark as on a planner stop. */}
+          {!place.available && (
+            <StatusChip tone="error" label={copy.notAvailable} />
+          )}
         </p>
         {(pinned || removed) && (
           <p className="font-bold">

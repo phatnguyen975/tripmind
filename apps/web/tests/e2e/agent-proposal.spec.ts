@@ -50,11 +50,14 @@ async function openProposal(
     kind,
     sets,
     confirmations = [],
+    gone,
   }: {
     kind: "complete" | "partial";
     sets?: Sets;
     /** The status of each confirmation, in order. */
     confirmations?: (202 | 503)[];
+    /** The candidate that the active release no longer contains. */
+    gone?: number;
   },
 ) {
   const complete = kind === "complete";
@@ -110,6 +113,7 @@ async function openProposal(
   await page.route(/\/agent-runs\/[0-9a-f-]{36}\/proposal$/, (route) => {
     const body = proposal(people, { kind, count: complete ? 12 : 3 });
     if (body.selection) body.selection = saved;
+    if (gone !== undefined) body.candidates[gone]!.place.available = false;
     return route.fulfill({ json: body });
   });
   await page.route(/\/agent-runs\/[0-9a-f-]{36}\/selection$/, (route) => {
@@ -358,6 +362,29 @@ test.describe("Agent proposal", () => {
       expect(third.y).toBeGreaterThanOrEqual(second.y + second.height);
       await expectNoOverflow(page);
       await expectNoSeriousViolations(page);
+    });
+  }
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    const label = { vi: "Không còn khả dụng", en: "No longer available" }[
+      locale
+    ];
+
+    test(`marks a place that is gone without axe violations in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await openProposal(page, { kind: "complete", gone: 1 });
+      await expect(page.getByText(label)).toBeVisible();
+      await expectNoSeriousViolations(page);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectNoOverflow(page);
+      }
     });
   }
 
