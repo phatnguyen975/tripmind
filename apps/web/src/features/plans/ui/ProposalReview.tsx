@@ -1,0 +1,135 @@
+import { useId, useState } from "react";
+import { Link } from "react-router";
+import { useLocale } from "@/shared/i18n";
+import { Panel, Select } from "@/shared/ui";
+import type { AgentProposal, AgentRun } from "../api/agentRunSchemas";
+import type { TripInputs } from "../api/planningSchemas";
+import { plansMessages } from "../locales/messages";
+import { isProposalConfirmable } from "../model/proposalConfirmability";
+import { CandidateCard } from "./CandidateCard";
+import { DayOutline } from "./DayOutline";
+
+interface Props {
+  sessionId: string;
+  proposal: AgentProposal;
+  run: AgentRun;
+  /** The travelers of the session, whose scores the proposal carries. */
+  participants: TripInputs["participants"];
+}
+
+/**
+ * The checked candidates of a run, scored for one traveler at a time, with
+ * the suggested day outline beside them.
+ */
+export function ProposalReview({
+  sessionId,
+  proposal,
+  run,
+  participants,
+}: Props) {
+  const { locale } = useLocale();
+  const copy = plansMessages[locale];
+  const titleId = useId();
+  const travelerLabel = useId();
+  const travelerSelect = useId();
+  const shortfallId = useId();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const traveler =
+    participants.find(({ participantId }) => participantId === chosen) ??
+    participants.find(({ isCreator }) => isCreator) ??
+    participants[0]!;
+
+  const { candidates } = proposal;
+  const confirmable = isProposalConfirmable(
+    proposal,
+    participants.map(({ participantId }) => participantId),
+  );
+  const partial = proposal.kind === "partial";
+  const shortfall = confirmable
+    ? null
+    : {
+        title:
+          candidates.length === 0
+            ? copy.proposalEmptyTitle
+            : partial
+              ? copy.proposalShortTitle
+              : copy.proposalUnconfirmableTitle,
+        // The run status above already shows the run's own explanation.
+        body: run.outcome
+          ? null
+          : partial
+            ? copy.proposalShortBody
+            : copy.proposalUnconfirmableBody,
+      };
+
+  return (
+    <div className="space-y-4">
+      {shortfall && (
+        <section aria-labelledby={shortfallId}>
+          <Panel className="space-y-2">
+            <h2 id={shortfallId} className="text-xl font-bold">
+              {shortfall.title}
+            </h2>
+            {shortfall.body && <p>{shortfall.body}</p>}
+            <p>
+              <Link
+                to={`/plans/${encodeURIComponent(sessionId)}`}
+                className="inline-flex min-h-11 items-center font-semibold text-[var(--route)] underline underline-offset-4"
+              >
+                {copy.proposalOpenPlanner}
+              </Link>
+            </p>
+          </Panel>
+        </section>
+      )}
+      {candidates.length > 0 && (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] lg:items-start">
+          <div className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id={titleId} className="text-xl font-bold">
+                {copy.proposalTitle}
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <span id={travelerLabel} className="font-semibold">
+                  {copy.proposalTraveler}
+                </span>
+                <div className="w-44">
+                  <Select
+                    id={travelerSelect}
+                    labelledBy={travelerLabel}
+                    variant="field"
+                    value={traveler.participantId}
+                    options={participants.map((person) => ({
+                      value: person.participantId,
+                      label: person.displayName,
+                    }))}
+                    onValueChange={setChosen}
+                  />
+                </div>
+              </div>
+            </div>
+            <ul aria-labelledby={titleId} className="grid gap-4 sm:grid-cols-2">
+              {candidates.map((candidate) => (
+                <CandidateCard
+                  key={candidate.place.placeId}
+                  candidate={candidate}
+                  language={proposal.language}
+                  traveler={traveler}
+                  participants={participants}
+                />
+              ))}
+            </ul>
+          </div>
+          {proposal.dayFrame.length > 0 && (
+            <aside aria-label={copy.proposalSummary} className="min-w-0">
+              <DayOutline
+                dayFrame={proposal.dayFrame}
+                candidates={candidates}
+              />
+            </aside>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

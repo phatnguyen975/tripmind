@@ -7,10 +7,13 @@ import {
   usePlanRequestOutcome,
   type PlanAccessProps,
 } from "../model/planAccess";
+import { describePlanningProblem } from "../model/planningProblem";
+import { useAgentProposal } from "../model/useAgentProposal";
 import { useAgentRun } from "../model/useAgentRun";
 import { usePlanningSession } from "../model/usePlanningSession";
 import { AgentRunLayout } from "../ui/AgentRunLayout";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
+import { ProposalReview } from "../ui/ProposalReview";
 import { RunStatus } from "../ui/RunStatus";
 import { usePageHeading } from "../ui/usePageHeading";
 
@@ -44,7 +47,16 @@ export function AgentRunPage(props: AgentRunPageProps) {
       ? (session.data.currentRunId ?? null)
       : null;
   const run = useAgentRun({ client, accountId, sessionId, runId });
-  const outcome = usePlanRequestOutcome(session.error ?? run.error, props);
+  const proposal = useAgentProposal({
+    client,
+    accountId,
+    sessionId,
+    runId: run.data?.proposalAvailable ? runId : null,
+  });
+  const outcome = usePlanRequestOutcome(
+    session.error ?? run.error ?? proposal.error,
+    props,
+  );
   const load =
     !known || outcome === "sessionNotFound" || outcome === "runNotFound"
       ? "notFound"
@@ -55,6 +67,11 @@ export function AgentRunPage(props: AgentRunPageProps) {
           : session.isError
             ? "error"
             : "pending";
+
+  // Without a proposal to read, the run status already says what happens.
+  const proposalFailed =
+    proposal.isError &&
+    describePlanningProblem(proposal.error).kind !== "agentProposalUnavailable";
 
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
@@ -77,7 +94,32 @@ export function AgentRunPage(props: AgentRunPageProps) {
         }}
       >
         {session.data && (
-          <AgentRunLayout sessionId={sessionId}>
+          <AgentRunLayout
+            sessionId={sessionId}
+            below={
+              run.data &&
+              (proposal.data ? (
+                <ProposalReview
+                  sessionId={sessionId}
+                  proposal={proposal.data}
+                  run={run.data}
+                  participants={session.data.inputs.participants}
+                />
+              ) : proposalFailed ? (
+                <FeedbackBanner
+                  tone="error"
+                  message={copy.proposalReadFailed}
+                  action={
+                    <Button onClick={() => void proposal.refetch()}>
+                      {copy.tryAgain}
+                    </Button>
+                  }
+                />
+              ) : proposal.isLoading ? (
+                <p role="status">{copy.proposalLoading}</p>
+              ) : null)
+            }
+          >
             {session.data.mode !== "agent" ? (
               <p>{copy.agentRunManual}</p>
             ) : runId === null ? (

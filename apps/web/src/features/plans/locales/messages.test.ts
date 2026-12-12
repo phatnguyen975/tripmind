@@ -123,3 +123,48 @@ describe("review and Save messages", () => {
     }
   });
 });
+
+// The proposal of the Agent run route (FEAT-006-T09.2).
+const proposalKeys = [
+  "proposalTitle",
+  "proposalLoading",
+  "proposalReadFailed",
+  "proposalTraveler",
+  "proposalIndoor",
+  "proposalOutdoor",
+  "proposalScore",
+  "proposalNoScore",
+  "proposalDetails",
+  "proposalDetailsFor",
+  "proposalDetailsBody",
+  "proposalSummary",
+  "proposalOutlineTitle",
+  "proposalOutlineHint",
+  "proposal.period.morning",
+  "proposal.period.afternoon",
+  "proposal.period.evening",
+  "proposal.period.night",
+  "proposalShortTitle",
+  "proposalEmptyTitle",
+  "proposalUnconfirmableTitle",
+  "proposalShortBody",
+  "proposalUnconfirmableBody",
+  "proposalOpenPlanner",
+] as const;
+
+describe("proposal messages", () => {
+  it.each(["vi", "en"] as const)(
+    "defines every key in %s with text and matching placeholders",
+    (locale) => {
+      const messages = plansMessages[locale] as Record<string, unknown>;
+      const other = plansMessages.vi as Record<string, unknown>;
+      for (const key of proposalKeys) {
+        expect(typeof messages[key], `${locale}.${key}`).toBe("string");
+        expect(messages[key], `${locale}.${key}`).not.toBe("");
+        expect(String(messages[key]).match(/\{\w+\}/g), key).toEqual(
+          String(other[key]).match(/\{\w+\}/g),
+        );
+      }
+    },
+  );
+});
