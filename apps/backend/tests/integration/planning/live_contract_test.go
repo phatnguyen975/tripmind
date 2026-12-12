@@ -259,7 +259,27 @@ func testLiveAgentWorkspace(t *testing.T) {
 	if got := l.store.count("agent_runs"); got != 0 {
 		t.Fatalf("workspace creation added %d runs", got)
 	}
+	const runID = "125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13"
+	sessionID := start.json(t)["sessionId"].(string)
+	l.store.exec(`INSERT INTO agent_runs (id, session_id, actor_id, start_key, start_digest,
+		input_revision, input_snapshot, checked_release_id, model_profile_version, stage, state,
+		stage_revision, progress_revision, progress_code, queued_at, admitted_at)
+		VALUES ($1, $2, $3, 'snapshot-fixture', sha256('snapshot'::bytea), 1,
+		'{"v":1,"language":"vi","private":"snapshot-fixture"}', $4, 'snapshot-fixture',
+		'proposal', 'queued', 1, 1, 'queued', now(), now())`, runID, sessionID, linhID, l.store.releaseID("hcm-r1"))
+	l.store.exec(`UPDATE planning_sessions SET current_run_id = $1 WHERE id = $2`, runID, sessionID)
+	runPath := path + "/agent-runs/" + runID
+	snapshot := l.call(t, linhID, http.MethodGet, runPath, "")
+	l.conforms(t, snapshot, agentRunItem, "get", http.StatusOK)
+	body := snapshot.json(t)
+	if body["runId"] != runID || body["state"] != "queued" || body["progressRevision"] != float64(1) ||
+		body["proposalAvailable"] != false || body["resultAvailable"] != false || body["outcome"] != nil ||
+		body["selectionRevision"] != nil {
+		t.Fatalf("queued snapshot = %#v", body)
+	}
 }
+
+const agentRunItem = "paths/planning/agent-run.yaml"
 
 func testPlanningConformance(t *testing.T) {
 	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, false)
