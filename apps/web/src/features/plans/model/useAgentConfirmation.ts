@@ -69,6 +69,7 @@ export function useAgentConfirmation({
     const runKey = plansQueryKeys.run(accountId, sessionId, ran, locale);
     // A read sent before the confirmation must not replace its answer.
     await queryClient.cancelQueries({ queryKey: runKey });
+    if (!isCurrent()) return;
     queryClient.setQueryData<AgentRun>(runKey, (shown) =>
       shown &&
       (shown.runId !== next.runId ||
@@ -135,6 +136,8 @@ export function useAgentConfirmation({
         { selectionRevision },
         locale,
       );
+      // Signing out removes the reads; a late answer must not restore them.
+      if (!isCurrent()) return;
       await accept(next, selectionRevision, runId);
       if (isCurrent()) onConfirmed(next);
     } catch (error) {

@@ -232,6 +232,7 @@ describe("Agent proposal API", () => {
 
   it.each([
     ["a complete proposal without a selection", { selection: null }],
+    ["a partial proposal with a selection", { kind: "partial" }],
     ["a score above 10", { candidates: [candidate("p017", 10.5)] }],
     ["a score below 0", { candidates: [candidate("p017", -1)] }],
     [

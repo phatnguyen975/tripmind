@@ -128,6 +128,8 @@ export function useAgentSelection({
         },
         locale,
       );
+      // Signing out removes the reads; a late answer must not restore them.
+      if (!isCurrent()) return;
       queryClient.setQueryData<AgentProposal>(
         plansQueryKeys.proposal(accountId, sessionId, runId),
         (shown) =>
