@@ -27,16 +27,22 @@ func TestAgentAllowanceCountsTheWholeToolBatch(t *testing.T) {
 
 func TestAgentAllowanceAllowsTheLastRequiredChecks(t *testing.T) {
 	usage := AgentUsage{ToolAttempts: 10, RepairRounds: 2, Processing: 89 * time.Second}
+	start := time.Date(2026, 12, 7, 4, 0, 0, 0, time.UTC)
 	cost, err := usage.Allow(AgentCostCheck, 0)
 	if err != nil || cost != (AgentWorkAllowance{ToolAttempts: 1, ProcessingLeft: time.Second}) {
 		t.Fatalf("cost check = %+v, %v", cost, err)
 	}
 	usage.ToolAttempts += cost.ToolAttempts
+	costDone := start.Add(250 * time.Millisecond)
+	usage, err = usage.WithProcessingSince(start, costDone)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := usage.Allow(AgentCostCheck, 0); !errors.Is(err, AgentToolLimitReached) {
 		t.Fatalf("started a new check pair with one slot: %v", err)
 	}
 	validation, err := usage.Allow(AgentValidationCheck, 0)
-	if err != nil || validation.ToolAttempts != 1 {
+	if err != nil || validation != (AgentWorkAllowance{ToolAttempts: 1, ProcessingLeft: 750 * time.Millisecond}) {
 		t.Fatalf("last validation = %+v, %v", validation, err)
 	}
 	usage.ToolAttempts += validation.ToolAttempts
@@ -45,6 +51,16 @@ func TestAgentAllowanceAllowsTheLastRequiredChecks(t *testing.T) {
 	}
 	if decision, err := usage.Allow(AgentValidationCheck, 0); !errors.Is(err, AgentToolLimitReached) || decision != (AgentWorkAllowance{}) {
 		t.Fatalf("additional validation = %+v, %v", decision, err)
+	}
+	// A validation that returned successfully may complete at the deadline.
+	// Only an additional dispatch is blocked once the time is charged.
+	usage, err = usage.WithProcessingSince(costDone, start.Add(time.Second))
+	if err != nil || usage.Processing != AgentProcessingLimit {
+		t.Fatalf("usage after final validation = %+v, %v", usage, err)
+	}
+	completed := AgentProgress{Milestone: "finished", State: "completed"}
+	if err := completed.ValidateFor("generation"); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -135,6 +151,11 @@ func TestAgentAllowanceClassifiesProviderFailures(t *testing.T) {
 				t.Fatalf("provider wait = %v, want %v", got.RetryAfter, tc.wait)
 			}
 		})
+	}
+	usage.ToolAttempts = 11
+	got, err := usage.AfterProviderFailure(AgentProviderThrottled, time.Second)
+	if err != nil || got.RetryTime != 0 || got.Progress != AgentToolLimitReached.Progress() {
+		t.Fatalf("throttle with one tool slot left = %+v, %v", got, err)
 	}
 }
 
