@@ -67,7 +67,9 @@ func LockAgentAdmissionParty(ctx context.Context, tx pgx.Tx, session planning.Se
 	for _, selected := range session.Request.ParticipantIDs {
 		id, err := parseUUID(selected)
 		if err != nil {
-			return planning.AgentAdmissionParty{}, planning.ErrAgentTripInputs
+			// Snapshot validation rejects unresolvable selections after the
+			// creator and group have been authorized.
+			continue
 		}
 		accounts = append(accounts, id)
 		selectedIDs[id.String()] = true

@@ -11,6 +11,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countPendingAgentRuns = `-- name: CountPendingAgentRuns :one
+SELECT count(*)::bigint
+FROM (SELECT 1 FROM agent_runs WHERE state = 'queued' LIMIT $1::bigint) AS pending
+`
+
+func (q *Queries) CountPendingAgentRuns(ctx context.Context, pendingLimit int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingAgentRuns, pendingLimit)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const findPlanningAgentRun = `-- name: FindPlanningAgentRun :one
 SELECT id, state, stage, stage_revision, progress_revision, progress_code,
     outcome_code, input_revision, selection_revision
@@ -55,4 +67,184 @@ func (q *Queries) FindPlanningAgentRun(ctx context.Context, arg FindPlanningAgen
 		&i.SelectionRevision,
 	)
 	return i, err
+}
+
+const hasAgentStartKey = `-- name: HasAgentStartKey :one
+SELECT EXISTS (
+    SELECT 1 FROM agent_runs WHERE actor_id = $1 AND start_key = $2
+)
+`
+
+type HasAgentStartKeyParams struct {
+	ActorID  pgtype.UUID
+	StartKey string
+}
+
+func (q *Queries) HasAgentStartKey(ctx context.Context, arg HasAgentStartKeyParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasAgentStartKey, arg.ActorID, arg.StartKey)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const insertAgentRunCalendarPin = `-- name: InsertAgentRunCalendarPin :exec
+INSERT INTO planning_calendar_uses (id, run_id, calendar_release_id, calendar_year)
+VALUES (gen_random_uuid(), $1, $2, $3)
+`
+
+type InsertAgentRunCalendarPinParams struct {
+	RunID             pgtype.UUID
+	CalendarReleaseID pgtype.UUID
+	CalendarYear      int32
+}
+
+func (q *Queries) InsertAgentRunCalendarPin(ctx context.Context, arg InsertAgentRunCalendarPinParams) error {
+	_, err := q.db.Exec(ctx, insertAgentRunCalendarPin, arg.RunID, arg.CalendarReleaseID, arg.CalendarYear)
+	return err
+}
+
+const insertAgentRunInitialProgress = `-- name: InsertAgentRunInitialProgress :exec
+INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
+VALUES ($1, 1, 1, 'progress', $2, 'succeeded', '{"v":1,"milestone":"queued"}')
+`
+
+type InsertAgentRunInitialProgressParams struct {
+	RunID      pgtype.UUID
+	RecordedAt pgtype.Timestamptz
+}
+
+func (q *Queries) InsertAgentRunInitialProgress(ctx context.Context, arg InsertAgentRunInitialProgressParams) error {
+	_, err := q.db.Exec(ctx, insertAgentRunInitialProgress, arg.RunID, arg.RecordedAt)
+	return err
+}
+
+const insertQueuedAgentRun = `-- name: InsertQueuedAgentRun :one
+INSERT INTO agent_runs (
+    id, session_id, actor_id, start_key, start_digest, input_revision, input_snapshot, checked_release_id,
+    model_profile_version, stage, state, stage_revision, progress_revision, progress_code, queued_at, admitted_at
+)
+VALUES (
+    gen_random_uuid(), $1, $2, $3, $4,
+    $5, $6, $7, $8,
+    'proposal', 'queued', 1, 1, 'queued', $9, $9
+)
+ON CONFLICT (actor_id, start_key) DO NOTHING
+RETURNING id
+`
+
+type InsertQueuedAgentRunParams struct {
+	SessionID           pgtype.UUID
+	ActorID             pgtype.UUID
+	StartKey            string
+	StartDigest         []byte
+	InputRevision       int64
+	InputSnapshot       []byte
+	CheckedReleaseID    pgtype.UUID
+	ModelProfileVersion string
+	AdmittedAt          pgtype.Timestamptz
+}
+
+func (q *Queries) InsertQueuedAgentRun(ctx context.Context, arg InsertQueuedAgentRunParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, insertQueuedAgentRun,
+		arg.SessionID,
+		arg.ActorID,
+		arg.StartKey,
+		arg.StartDigest,
+		arg.InputRevision,
+		arg.InputSnapshot,
+		arg.CheckedReleaseID,
+		arg.ModelProfileVersion,
+		arg.AdmittedAt,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const lockAgentPendingCapacity = `-- name: LockAgentPendingCapacity :exec
+SELECT pg_advisory_xact_lock(hashtextextended('planning-agent-pending', 0))
+`
+
+// Every transition that adds queued work takes this lock before the workspace.
+func (q *Queries) LockAgentPendingCapacity(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockAgentPendingCapacity)
+	return err
+}
+
+const lockSupersededAgentRuns = `-- name: LockSupersededAgentRuns :many
+SELECT id
+FROM agent_runs
+WHERE session_id = $1 AND id <> $2
+    AND state IN ('queued', 'processing', 'awaiting_confirmation')
+ORDER BY id
+FOR UPDATE
+`
+
+type LockSupersededAgentRunsParams struct {
+	SessionID pgtype.UUID
+	NewRunID  pgtype.UUID
+}
+
+func (q *Queries) LockSupersededAgentRuns(ctx context.Context, arg LockSupersededAgentRunsParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockSupersededAgentRuns, arg.SessionID, arg.NewRunID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setCurrentAgentRun = `-- name: SetCurrentAgentRun :execrows
+UPDATE planning_sessions
+SET current_run_id = $1
+WHERE id = $2
+`
+
+type SetCurrentAgentRunParams struct {
+	RunID     pgtype.UUID
+	SessionID pgtype.UUID
+}
+
+func (q *Queries) SetCurrentAgentRun(ctx context.Context, arg SetCurrentAgentRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setCurrentAgentRun, arg.RunID, arg.SessionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const supersedeAgentRuns = `-- name: SupersedeAgentRuns :exec
+WITH cancelled AS (
+    UPDATE agent_runs
+    SET state = 'cancelled', claim_token = NULL, claim_expires_at = NULL,
+        stage_revision = stage_revision + 1, progress_revision = progress_revision + 1,
+        progress_code = 'finished', outcome_code = 'superseded', finished_at = $1
+    WHERE id = ANY($2::uuid[])
+    RETURNING id, stage_revision, finished_at
+)
+INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
+SELECT c.id, COALESCE((SELECT max(event_no) FROM agent_run_events WHERE run_id = c.id), 0) + 1,
+    c.stage_revision, 'progress', c.finished_at, 'succeeded', '{"v":1,"milestone":"finished","reason":"superseded"}'
+FROM cancelled c
+`
+
+type SupersedeAgentRunsParams struct {
+	FinishedAt pgtype.Timestamptz
+	RunIds     []pgtype.UUID
+}
+
+func (q *Queries) SupersedeAgentRuns(ctx context.Context, arg SupersedeAgentRunsParams) error {
+	_, err := q.db.Exec(ctx, supersedeAgentRuns, arg.FinishedAt, arg.RunIds)
+	return err
 }

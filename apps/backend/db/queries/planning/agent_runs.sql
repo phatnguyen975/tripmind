@@ -7,3 +7,64 @@ FROM agent_runs
 WHERE id = sqlc.arg(run_id)
     AND session_id = sqlc.arg(session_id)
     AND actor_id = sqlc.arg(actor_id);
+
+-- name: LockAgentPendingCapacity :exec
+-- Every transition that adds queued work takes this lock before the workspace.
+SELECT pg_advisory_xact_lock(hashtextextended('planning-agent-pending', 0));
+
+-- name: CountPendingAgentRuns :one
+SELECT count(*)::bigint
+FROM (SELECT 1 FROM agent_runs WHERE state = 'queued' LIMIT sqlc.arg(pending_limit)::bigint) AS pending;
+
+-- name: HasAgentStartKey :one
+SELECT EXISTS (
+    SELECT 1 FROM agent_runs WHERE actor_id = sqlc.arg(actor_id) AND start_key = sqlc.arg(start_key)
+);
+
+-- name: InsertQueuedAgentRun :one
+INSERT INTO agent_runs (
+    id, session_id, actor_id, start_key, start_digest, input_revision, input_snapshot, checked_release_id,
+    model_profile_version, stage, state, stage_revision, progress_revision, progress_code, queued_at, admitted_at
+)
+VALUES (
+    gen_random_uuid(), sqlc.arg(session_id), sqlc.arg(actor_id), sqlc.arg(start_key), sqlc.arg(start_digest),
+    sqlc.arg(input_revision), sqlc.arg(input_snapshot), sqlc.arg(checked_release_id), sqlc.arg(model_profile_version),
+    'proposal', 'queued', 1, 1, 'queued', sqlc.arg(admitted_at), sqlc.arg(admitted_at)
+)
+ON CONFLICT (actor_id, start_key) DO NOTHING
+RETURNING id;
+
+-- name: InsertAgentRunCalendarPin :exec
+INSERT INTO planning_calendar_uses (id, run_id, calendar_release_id, calendar_year)
+VALUES (gen_random_uuid(), sqlc.arg(run_id), sqlc.arg(calendar_release_id), sqlc.arg(calendar_year));
+
+-- name: InsertAgentRunInitialProgress :exec
+INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
+VALUES (sqlc.arg(run_id), 1, 1, 'progress', sqlc.arg(recorded_at), 'succeeded', '{"v":1,"milestone":"queued"}');
+
+-- name: LockSupersededAgentRuns :many
+SELECT id
+FROM agent_runs
+WHERE session_id = sqlc.arg(session_id) AND id <> sqlc.arg(new_run_id)
+    AND state IN ('queued', 'processing', 'awaiting_confirmation')
+ORDER BY id
+FOR UPDATE;
+
+-- name: SupersedeAgentRuns :exec
+WITH cancelled AS (
+    UPDATE agent_runs
+    SET state = 'cancelled', claim_token = NULL, claim_expires_at = NULL,
+        stage_revision = stage_revision + 1, progress_revision = progress_revision + 1,
+        progress_code = 'finished', outcome_code = 'superseded', finished_at = sqlc.arg(finished_at)
+    WHERE id = ANY(sqlc.arg(run_ids)::uuid[])
+    RETURNING id, stage_revision, finished_at
+)
+INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
+SELECT c.id, COALESCE((SELECT max(event_no) FROM agent_run_events WHERE run_id = c.id), 0) + 1,
+    c.stage_revision, 'progress', c.finished_at, 'succeeded', '{"v":1,"milestone":"finished","reason":"superseded"}'
+FROM cancelled c;
+
+-- name: SetCurrentAgentRun :execrows
+UPDATE planning_sessions
+SET current_run_id = sqlc.arg(run_id)
+WHERE id = sqlc.arg(session_id);
