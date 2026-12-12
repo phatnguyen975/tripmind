@@ -137,6 +137,8 @@ func newLiveServer(t *testing.T, seed func(*store), agentMode bool) *liveServer 
 	}
 	if agentMode {
 		values["AGENT_MODE_ENABLED"] = "true"
+		values["AGENT_MODEL_PROFILE_VERSION"] = "live-contract-profile-v1"
+		values["AGENT_PENDING_LIMIT"] = "1"
 	}
 	handler, closeHandler, err := bootstrap.NewHandler(s.ctx, func(name string) string { return values[name] }, liveWebOrigin)
 	if err != nil {
@@ -241,7 +243,29 @@ func (l *liveServer) conforms(t *testing.T, r liveResponse, item, method string,
 func TestLiveContracts(t *testing.T) {
 	t.Run("conformance", testPlanningConformance)
 	t.Run("agent workspace", testLiveAgentWorkspace)
+	t.Run("agent start", testLiveAgentStart)
 	t.Run("postman", testPlanningPostman)
+}
+
+const agentStartsItem = "paths/planning/agent-runs.yaml"
+
+func testLiveAgentStart(t *testing.T) {
+	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, true)
+	work := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(week(tripDay(2), 1), budget+`,"mode":"agent"`))
+	l.conforms(t, work, sessionsPathItem, "post", http.StatusCreated)
+	path := work.header.Get("Location") + "/agent-runs"
+	key := "Idempotency-Key: " + strings.Repeat("a", 16)
+	first := l.call(t, linhID, http.MethodPost, path, `{"inputRevision":1}`, key)
+	l.conforms(t, first, agentStartsItem, "post", http.StatusAccepted)
+	location := first.header.Get("Location")
+	if location != path+"/"+first.json(t)["runId"].(string) {
+		t.Fatalf("unexpected Start Location %q", location)
+	}
+	replay := l.call(t, linhID, http.MethodPost, path, `{"inputRevision":1,"language":"vi"}`, key)
+	l.conforms(t, replay, agentStartsItem, "post", http.StatusOK)
+	if replay.header.Get("Location") != location || l.store.count("agent_runs") != 1 {
+		t.Fatal("matching replay did not return the original run")
+	}
 }
 
 func testLiveAgentWorkspace(t *testing.T) {
