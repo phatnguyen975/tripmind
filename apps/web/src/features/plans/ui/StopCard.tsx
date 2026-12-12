@@ -10,6 +10,7 @@ import { startingPlaceName } from "../api/plansApi";
 import { plansMessages } from "../locales/messages";
 import { dayHeading } from "../model/dayHeading";
 import type { StopPosition } from "../model/draftEdits";
+import type { CommitOutcome } from "../model/commitOutcome";
 import { stopFocusKey } from "../model/focusKeys";
 import type { StopNotes } from "../model/evaluationReview";
 import { clockTime, formatMinute, timeToMinute } from "../model/stopTime";
@@ -18,9 +19,8 @@ import {
   StopOptions,
   type OptionChange,
   type OptionsTrip,
+  type QuantityCommit,
 } from "./StopOptions";
-
-export type CommitOutcome = "accepted" | "ignored" | "refused";
 
 export type TimeCommit = (
   position: StopPosition,
@@ -40,6 +40,7 @@ export interface StopActions {
   replace: (position: StopPosition) => void;
   remove: (position: StopPosition) => void;
   setOption: OptionChange;
+  setQuantity: QuantityCommit;
 }
 
 /** A trip date the stop can move to. */
@@ -151,6 +152,7 @@ export function StopCard({
           trip={trip}
           disabled={disabled}
           onChange={actions.setOption}
+          onCommitQuantity={actions.setQuantity}
         />
         <div className="flex flex-wrap gap-2">
           <Button

@@ -33,6 +33,7 @@ import {
   reorderStop,
   replaceStopPlace,
   setOption,
+  setQuantity,
   setStopTimes,
   toDraftRequest,
   toEditableItinerary,
@@ -58,7 +59,7 @@ import { ReviewPanel, type RecheckResult } from "./ReviewPanel";
 import { SaveScheduleDialog } from "./SaveScheduleDialog";
 import { SummaryBar } from "./SummaryBar";
 import type { StopActions, TimeCommit } from "./StopCard";
-import type { OptionChange, OptionsTrip } from "./StopOptions";
+import type { OptionChange, OptionsTrip, QuantityCommit } from "./StopOptions";
 import { TripDetailsDialog } from "./TripDetailsDialog";
 
 const linkClass =
@@ -209,7 +210,11 @@ export function Planner({
         return replacePlanningDraft(
           client,
           current.sessionId,
-          toDraftRequest(current.draft.draftRevision, result.itinerary),
+          toDraftRequest(
+            current.draft.draftRevision,
+            result.itinerary,
+            current.mode,
+          ),
           locale,
         );
       },
@@ -401,6 +406,25 @@ export function Planner({
     );
   };
 
+  const changeQuantity: QuantityCommit = (position, change) => {
+    if (writes.isBusy()) return "ignored";
+    const stored = editDraft(
+      (itinerary) => ({
+        ok: true,
+        itinerary: setQuantity(
+          itinerary,
+          position,
+          change.participantId,
+          change.optionId,
+          change.quantity,
+        ),
+      }),
+      change.focusKey,
+      copy.optionsChanged.replace("{place}", stopName(position)),
+    );
+    return stored ? "accepted" : "refused";
+  };
+
   const stopActions: StopActions = {
     commitTimes,
     move,
@@ -409,6 +433,7 @@ export function Planner({
     replace: (position) => openPicker({ kind: "replace", position }),
     remove: removeAt,
     setOption: changeOption,
+    setQuantity: changeQuantity,
   };
 
   /** Sends changed trip details; the dialog shows field errors itself. */
@@ -532,6 +557,8 @@ export function Planner({
     client,
     participants: session.inputs.participants,
     group: session.inputs.scope === "group",
+    quantities: session.mode === "agent",
+    rejections: writes.rejections,
   };
   const tripDates = session.inputs.days.map(({ date }) => ({
     date,

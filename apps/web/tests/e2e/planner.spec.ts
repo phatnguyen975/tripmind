@@ -611,3 +611,60 @@ test.describe("Agent run route", () => {
     }
   }
 });
+
+test.describe("Agent draft quantities", () => {
+  const stopId = "c0ffee00-0000-4000-8000-000000000001";
+
+  /** A group stop where each traveler holds several of one add-on. */
+  function quantitySession() {
+    const body = plannerSession({
+      mode: "agent",
+      scope: "group",
+      itinerary: {
+        "2026-12-12": [
+          {
+            stopId,
+            placeId: "p015",
+            startMinute: 540,
+            endMinute: 600,
+            selections: { [linh]: ["p015-m2"], [minh]: ["p015-m2"] },
+          },
+        ],
+      },
+    });
+    for (const selection of body.draft.itinerary[0]!.stops[0]!.selections) {
+      Object.assign(selection.options[0]!, { quantity: 1000 });
+    }
+    return body;
+  }
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    test(`fits every width without axe violations with quantity controls in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await mockPlanner(page);
+      await mockPlaceDetails(page);
+      await mockSession(page, quantitySession());
+      await page.goto(plannerPath);
+      await page
+        .getByText(locale === "vi" ? "Lựa chọn (2)" : "Options (2)")
+        .click();
+      const controls = page
+        .locator(`li[data-stop-id="${stopId}"]`)
+        .getByRole("spinbutton", {
+          name: locale === "vi" ? /^Số lượng cho .*: / : /^Quantity for .*: /,
+        });
+      await expect(controls).toHaveCount(2);
+      await expectNoSeriousViolations(page);
+      for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(controls.first()).toBeVisible();
+        await expectNoOverflow(page);
+      }
+    });
+  }
+});

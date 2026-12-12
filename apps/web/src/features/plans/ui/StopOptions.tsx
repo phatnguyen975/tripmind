@@ -6,9 +6,11 @@ import { Button, Spinner } from "@/shared/ui";
 import type { DraftStop, TripInputs } from "../api/planningSchemas";
 import { getPlannedPlace, plansQueryKeys } from "../api/plansApi";
 import { plansMessages } from "../locales/messages";
+import type { CommitOutcome } from "../model/commitOutcome";
 import type { StopPosition } from "../model/draftEdits";
 import { stopFocusKey } from "../model/focusKeys";
 import { describePlanningProblem } from "../model/planningProblem";
+import { QuantityField } from "./QuantityField";
 
 const checkboxClass = "h-5 w-5 accent-[var(--action)]";
 const PLACE_STALE_MS = 5 * 60_000;
@@ -18,7 +20,22 @@ export interface OptionsTrip {
   client: HttpClient;
   participants: TripInputs["participants"];
   group: boolean;
+  /** An Agent draft takes a quantity of each selected add-on. */
+  quantities: boolean;
+  /** Counts rejected writes, so entered quantities return to stored ones. */
+  rejections: number;
 }
+
+export type QuantityCommit = (
+  position: StopPosition,
+  change: {
+    participantId: string;
+    optionId: string;
+    quantity: number;
+    /** Focused after the write: the quantity field. */
+    focusKey: string;
+  },
+) => CommitOutcome;
 
 export type OptionChange = (
   position: StopPosition,
@@ -48,6 +65,21 @@ interface Props {
   trip: OptionsTrip;
   disabled: boolean;
   onChange: OptionChange;
+  onCommitQuantity: QuantityCommit;
+}
+
+function quantityOf(
+  stop: DraftStop,
+  participantId: string,
+  optionId: string,
+): number {
+  const selection = stop.selections.find(
+    (item) => item.participantId === participantId,
+  );
+  return (
+    selection?.options.find((option) => option.optionId === optionId)
+      ?.quantity ?? 1
+  );
 }
 
 /**
@@ -60,6 +92,7 @@ export function StopOptions({
   trip,
   disabled,
   onChange,
+  onCommitQuantity,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -180,6 +213,8 @@ export function StopOptions({
           );
           const everyone = trip.group && trip.participants.length > 1 && usable;
           const allKey = stopFocusKey(position, `opt:${row.id}:all`);
+          const counted =
+            trip.quantities && !row.retired && row.relation === "addOn";
           return (
             <div
               key={row.id}
@@ -262,6 +297,33 @@ export function StopOptions({
                   })}
                 </div>
               </fieldset>
+              {counted &&
+                holders.map((participant) => {
+                  const { participantId } = participant;
+                  const focusKey = stopFocusKey(
+                    position,
+                    `qty:${row.id}:${participantId}`,
+                  );
+                  return (
+                    <QuantityField
+                      key={participantId}
+                      person={participant.displayName}
+                      option={row.name}
+                      stored={quantityOf(stop, participantId, row.id)}
+                      disabled={disabled}
+                      rejections={trip.rejections}
+                      focusKey={focusKey}
+                      onCommit={(quantity) =>
+                        onCommitQuantity(position, {
+                          participantId,
+                          optionId: row.id,
+                          quantity,
+                          focusKey,
+                        })
+                      }
+                    />
+                  );
+                })}
             </div>
           );
         })}
