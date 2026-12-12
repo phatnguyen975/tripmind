@@ -53,7 +53,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agentModeEna
 		Store: postgres.PlanningSchedules{Pool: pool}, Releases: facts, Choices: choices,
 		MemberGroups: PlanningMemberGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: pool}}),
 	}
-	return planningapi.Services{
+	services := planningapi.Services{
 		Authorization: accounts.Authorization{
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
@@ -64,4 +64,10 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agentModeEna
 		ScheduleViews: saves,
 		ScheduleList:  saves,
 	}
+	if agentModeEnabled {
+		services.AgentSnapshots = &planning.AgentSnapshots{
+			Sessions: sessions, Groups: evaluator.Groups, Runs: postgres.PlanningAgentSnapshots{Pool: pool},
+		}
+	}
+	return services
 }

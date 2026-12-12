@@ -1,12 +1,15 @@
 -- name: FindPlanningAgentRun :one
 -- Scope the persisted run to both the workspace and its creator. The
 -- application separately checks the creator's current access.
-SELECT id, state, stage, stage_revision, progress_revision, progress_code,
-    outcome_code, input_revision, selection_revision
-FROM agent_runs
-WHERE id = sqlc.arg(run_id)
-    AND session_id = sqlc.arg(session_id)
-    AND actor_id = sqlc.arg(actor_id);
+SELECT r.id, r.state, r.stage, r.stage_revision, r.progress_revision, r.progress_code,
+    r.outcome_code, r.input_revision, r.selection_revision,
+    COALESCE(s.state = 'open' AND s.current_run_id = r.id AND s.input_revision = r.input_revision, false)::boolean AS current_workspace
+FROM agent_runs r
+JOIN planning_sessions s ON s.id = r.session_id
+WHERE r.id = sqlc.arg(run_id)
+    AND r.session_id = sqlc.arg(session_id)
+    AND r.actor_id = sqlc.arg(actor_id)
+    AND s.mode = 'agent';
 
 -- name: LockAgentPendingCapacity :exec
 -- Every transition that adds queued work takes this lock before the workspace.

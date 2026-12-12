@@ -246,7 +246,8 @@ func TestLiveContracts(t *testing.T) {
 
 func testLiveAgentWorkspace(t *testing.T) {
 	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, true)
-	start := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(week(tripDay(2), 1), budget+`,"mode":"agent"`))
+	start := l.call(t, linhID, http.MethodPost, "/planning-sessions",
+		`{"scope":"group","groupId":"`+groupID+`","days":`+week(tripDay(2), 1)+`,"startingPlaceId":"p017","mode":"agent"}`)
 	l.conforms(t, start, sessionsPathItem, "post", http.StatusCreated)
 	path := start.header.Get("Location")
 	detail := l.call(t, linhID, http.MethodGet, path, "")
@@ -277,6 +278,67 @@ func testLiveAgentWorkspace(t *testing.T) {
 		body["selectionRevision"] != nil {
 		t.Fatalf("queued snapshot = %#v", body)
 	}
+	for _, missing := range []string{path + "/agent-runs/bad-id", path + "/agent-runs/" + unknownID} {
+		response := l.call(t, linhID, http.MethodGet, missing, "")
+		l.conforms(t, response, agentRunItem, "get", http.StatusNotFound)
+		if response.json(t)["type"] != "urn:tripmind:problem:agent-run-not-found" {
+			t.Fatalf("invalid or missing run disclosed a different response: %s", response.body)
+		}
+	}
+	l.conforms(t, l.call(t, "", http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusUnauthorized)
+	l.conforms(t, l.call(t, minhID, http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusNotFound)
+	another := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(week(tripDay(2), 1), budget+`,"mode":"agent"`))
+	l.conforms(t, another, sessionsPathItem, "post", http.StatusCreated)
+	wrongSession := l.call(t, linhID, http.MethodGet, another.header.Get("Location")+"/agent-runs/"+runID, "")
+	l.conforms(t, wrongSession, agentRunItem, "get", http.StatusNotFound)
+	l.store.exec(`INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
+		VALUES ($1, 1, '{}', '{}', '{}')`, runID)
+	l.store.exec(`UPDATE agent_runs SET selection_revision = 1, progress_revision = 2, state = 'awaiting_confirmation' WHERE id = $1`, runID)
+	current := l.call(t, linhID, http.MethodGet, runPath, "")
+	l.conforms(t, current, agentRunItem, "get", http.StatusOK)
+	if current.json(t)["actions"].(map[string]any)["confirmSelection"] != true {
+		t.Fatalf("current selection is unavailable: %s", current.body)
+	}
+	l.store.exec(`UPDATE agent_runs SET state = 'cancelled', progress_revision = 3, outcome_code = 'superseded',
+		progress_code = 'finished', finished_at = now() WHERE id = $1`, runID)
+	const newerRun = "225c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13"
+	l.store.exec(`INSERT INTO agent_runs (id, session_id, actor_id, start_key, start_digest, input_revision,
+		input_snapshot, checked_release_id, model_profile_version, stage, state, stage_revision,
+		progress_revision, progress_code, queued_at, admitted_at)
+		SELECT $2, session_id, actor_id, 'newer-fixture', sha256('newer'::bytea), input_revision, input_snapshot,
+			checked_release_id, model_profile_version, 'proposal', 'queued', 1, 1, 'queued', now(), now()
+		FROM agent_runs WHERE id = $1`, runID, newerRun)
+	l.store.exec(`UPDATE planning_sessions SET current_run_id = $3, draft_run_id = $1 WHERE id = $2`, runID, sessionID, newerRun)
+	workspace := l.call(t, linhID, http.MethodGet, path, "")
+	l.conforms(t, workspace, sessionItem, "get", http.StatusOK)
+	if body := workspace.json(t); body["currentRunId"] != newerRun || body["draftRunId"] != runID {
+		t.Fatalf("current run and draft provenance were conflated: %s", workspace.body)
+	}
+	for _, language := range []string{"en", "vi"} {
+		history := l.call(t, linhID, http.MethodGet, runPath, "", "Accept-Language: "+language)
+		l.conforms(t, history, agentRunItem, "get", http.StatusOK)
+		old := history.json(t)
+		for _, action := range old["actions"].(map[string]any) {
+			if action != false {
+				t.Fatalf("historical action enabled: %s", history.body)
+			}
+		}
+		outcome := old["outcome"].(map[string]any)
+		english := outcome["message"] == "A newer planning run replaced this run."
+		if old["proposalAvailable"] != true || old["progressRevision"] != float64(3) ||
+			outcome["code"] != "superseded" || english != (language == "en") {
+			t.Fatalf("historical snapshot: %s", history.body)
+		}
+	}
+	if l.store.count("agent_runs") != 2 || l.store.count("agent_run_events") != 0 {
+		t.Fatal("reading run snapshots changed persisted work")
+	}
+	l.store.exec(`UPDATE accounts SET status = 'suspended' WHERE id = $1`, linhID)
+	l.conforms(t, l.call(t, linhID, http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusForbidden)
+	l.store.exec(`UPDATE accounts SET status = 'active' WHERE id = $1`, linhID)
+	l.store.exec(`UPDATE travel_groups SET organizer_account_id = $1 WHERE id = $2`, minhID, groupID)
+	l.store.exec(`DELETE FROM group_memberships WHERE account_id = $1 AND group_id = $2`, linhID, groupID)
+	l.conforms(t, l.call(t, linhID, http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusNotFound)
 }
 
 const agentRunItem = "paths/planning/agent-run.yaml"

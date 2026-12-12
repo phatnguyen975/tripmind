@@ -46,12 +46,15 @@ func (q *Queries) FindAgentStartReceipt(ctx context.Context, arg FindAgentStartR
 }
 
 const findPlanningAgentRun = `-- name: FindPlanningAgentRun :one
-SELECT id, state, stage, stage_revision, progress_revision, progress_code,
-    outcome_code, input_revision, selection_revision
-FROM agent_runs
-WHERE id = $1
-    AND session_id = $2
-    AND actor_id = $3
+SELECT r.id, r.state, r.stage, r.stage_revision, r.progress_revision, r.progress_code,
+    r.outcome_code, r.input_revision, r.selection_revision,
+    COALESCE(s.state = 'open' AND s.current_run_id = r.id AND s.input_revision = r.input_revision, false)::boolean AS current_workspace
+FROM agent_runs r
+JOIN planning_sessions s ON s.id = r.session_id
+WHERE r.id = $1
+    AND r.session_id = $2
+    AND r.actor_id = $3
+    AND s.mode = 'agent'
 `
 
 type FindPlanningAgentRunParams struct {
@@ -70,6 +73,7 @@ type FindPlanningAgentRunRow struct {
 	OutcomeCode       *string
 	InputRevision     int64
 	SelectionRevision *int64
+	CurrentWorkspace  bool
 }
 
 // Scope the persisted run to both the workspace and its creator. The
@@ -87,6 +91,7 @@ func (q *Queries) FindPlanningAgentRun(ctx context.Context, arg FindPlanningAgen
 		&i.OutcomeCode,
 		&i.InputRevision,
 		&i.SelectionRevision,
+		&i.CurrentWorkspace,
 	)
 	return i, err
 }

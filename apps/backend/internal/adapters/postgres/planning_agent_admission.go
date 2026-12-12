@@ -161,6 +161,7 @@ func readAgentAdmissionResult(ctx context.Context, q *planningsql.Queries, run, 
 		RunID: row.ID.String(), Replayed: replayed, State: row.State, Stage: row.Stage,
 		InputRevision: row.InputRevision, ProgressRevision: row.ProgressRevision,
 		ProgressCode: row.ProgressCode, OutcomeCode: row.OutcomeCode, SelectionRevision: row.SelectionRevision,
+		CurrentWorkspace: row.CurrentWorkspace,
 	}, nil
 }
 

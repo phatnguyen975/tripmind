@@ -36,9 +36,10 @@ type SessionReader interface {
 // Services supplies the planning operations exposed by this package. An
 // operation that is not supplied has no route.
 type Services struct {
-	Authorization accounts.Authorization
-	Start         SessionStarter
-	Sessions      SessionReader
+	Authorization  accounts.Authorization
+	Start          SessionStarter
+	Sessions       SessionReader
+	AgentSnapshots *planning.AgentSnapshots
 	// Schedules saves reviewed drafts. Without it POST /schedules has no route.
 	Schedules ScheduleSaver
 	// ScheduleViews reads saved schedules. Without it GET /schedules/{scheduleId}
@@ -54,6 +55,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	registerStartSession(router, services.Authorization, services.Start)
 	if services.Sessions != nil {
 		registerSessionReads(router, services.Authorization, services.Sessions)
+	}
+	if services.AgentSnapshots != nil {
+		registerAgentSnapshot(router, services.Authorization, *services.AgentSnapshots)
 	}
 	if services.Schedules != nil {
 		registerSaveSchedule(router, services.Authorization, services.Schedules)

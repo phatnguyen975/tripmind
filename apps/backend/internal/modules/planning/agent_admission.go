@@ -47,6 +47,7 @@ type AgentAdmissionResult struct {
 	ProgressCode      *string
 	OutcomeCode       *string
 	SelectionRevision *int64
+	CurrentWorkspace  bool
 }
 
 type AgentAdmissions struct {
