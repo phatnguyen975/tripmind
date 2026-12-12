@@ -211,11 +211,38 @@ func TestAgentAdmissionSupersedesOnlyNonterminalWorkInItsSession(t *testing.T) {
 	if err != nil || !preserved {
 		t.Fatalf("draft provenance preserved = %t, error %v", preserved, err)
 	}
-	if _, err := service.Start(s.ctx, agentMember(linhID), request); !errors.Is(err, planning.ErrAgentStartKeyBound) {
-		t.Fatalf("bound key error = %v", err)
+	if replay, err := service.Start(s.ctx, agentMember(linhID), request); err != nil || replay != current {
+		t.Fatalf("matching replay = %q, %v; want %q", replay, err, current)
 	}
 	if s.count("agent_runs") != 6 || s.count("agent_run_events") != 5 {
 		t.Fatal("a bound-key request changed runs or progress")
+	}
+}
+
+func TestAgentAdmissionReplayAcrossMidnight(t *testing.T) {
+	s := newStartServer(t)
+	insertAgentWorkspace(s, sessionRow{id: readOne})
+	service := newAgentAdmissions(s, 1)
+	service.Now = at(2026, time.December, 7, 23, 59)
+	wakes := 0
+	service.Wake = func() { wakes++ }
+	request := planning.AgentStartRequest{SessionID: readOne, InputRevision: 1, IdempotencyKey: strings.Repeat("n", 16)}
+	id, err := service.Start(s.ctx, agentMember(linhID), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.exec(`UPDATE checked_releases SET is_active = false WHERE is_active`)
+	s.exec(`UPDATE planning_sessions SET input_revision = 2 WHERE id = $1`, readOne)
+	service.Now = at(2026, time.December, 8, 0, 1)
+	service.ProfileVersion = "another-profile"
+	request.Language = planning.Vietnamese
+	replayed, err := service.Start(s.ctx, agentMember(linhID), request)
+	if err != nil || replayed != id || wakes != 1 || s.count("agent_runs") != 1 || s.count("agent_run_events") != 1 {
+		t.Fatalf("cross-day replay = %q, %v, wakes %d; want original %q", replayed, err, wakes, id)
+	}
+	request.Language = planning.English
+	if _, err := service.Start(s.ctx, agentMember(linhID), request); !errors.Is(err, planning.ErrAgentStartKeyBound) {
+		t.Fatalf("changed request error = %v", err)
 	}
 }
 
