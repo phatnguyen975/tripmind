@@ -37,10 +37,7 @@ func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Dura
 			return err
 		}
 
-		id, err := q.LockExpiredAgentWork(ctx, at)
-		if errors.Is(err, pgx.ErrNoRows) {
-			id, err = q.LockQueuedAgentWork(ctx, at)
-		}
+		id, err := lockEligibleAgentWork(ctx, tx, at)
 		if err != nil {
 			return err
 		}
@@ -70,6 +67,44 @@ func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Dura
 		return planning.AgentClaim{}, false, fmt.Errorf("claim Agent work: %w", err)
 	}
 	return result, result.Token != "", nil
+}
+
+var errAgentCandidateIneligible = errors.New("Agent work creator no longer belongs to the group")
+
+func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz) (pgtype.UUID, error) {
+	skipped := make([]pgtype.UUID, 0)
+	for {
+		var id pgtype.UUID
+		// A denied candidate releases its row lock on savepoint rollback while
+		// the outer transaction continues to hold the processing capacity lock.
+		err := pgx.BeginFunc(ctx, tx, func(candidateTx pgx.Tx) error {
+			q := planningsql.New(candidateTx)
+			row, err := q.LockExpiredAgentWork(ctx, planningsql.LockExpiredAgentWorkParams{ClaimedAt: at, SkippedRunIds: skipped})
+			if errors.Is(err, pgx.ErrNoRows) {
+				queued, queueErr := q.LockQueuedAgentWork(ctx, planningsql.LockQueuedAgentWorkParams{ClaimedAt: at, SkippedRunIds: skipped})
+				row, err = planningsql.LockExpiredAgentWorkRow(queued), queueErr
+			}
+			if err != nil {
+				return err
+			}
+			id = row.ID
+			if !row.GroupID.Valid {
+				return nil
+			}
+			member, err := hasPlanningGroupMembership(ctx, candidateTx, row.GroupID, row.ActorID)
+			if err != nil {
+				return err
+			}
+			if !member {
+				return errAgentCandidateIneligible
+			}
+			return nil
+		})
+		if !errors.Is(err, errAgentCandidateIneligible) {
+			return id, err
+		}
+		skipped = append(skipped, id)
+	}
 }
 
 func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.AgentClaim, progress planning.AgentProgress) error {

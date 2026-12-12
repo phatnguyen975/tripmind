@@ -37,14 +37,20 @@ func (agentClaimTrace) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryE
 func TestAgentWorkClaimIndexPaths(t *testing.T) {
 	s := newStore(t)
 	seedAgentWork(t, s)
+	s.exec(`INSERT INTO planning_sessions (id, creator_id, mode, state, input_revision, draft_revision,
+		request, draft, created_at, updated_at)
+		SELECT gen_random_uuid(), $1, 'agent', 'open', 1, 1, '{"v":1}', '{"v":1,"itinerary":[]}', now(), now()
+		FROM generate_series(1, 2000)`, linhID)
 	s.exec(`INSERT INTO agent_runs (id, session_id, actor_id, start_key, start_digest, input_revision,
 		input_snapshot, checked_release_id, model_profile_version, stage, state, stage_revision,
 		progress_revision, queued_at, admitted_at, finished_at)
-		SELECT gen_random_uuid(), session_id, actor_id, 'history-' || n, start_digest, input_revision,
-		input_snapshot, checked_release_id, model_profile_version, stage, 'limited', stage_revision,
-		progress_revision, queued_at, admitted_at, admitted_at
-		FROM agent_runs CROSS JOIN generate_series(1, 2000) n WHERE id = $1`, workOne)
-	s.exec("ANALYZE agent_runs")
+		SELECT gen_random_uuid(), s.id, s.creator_id, s.id::text, r.start_digest, s.input_revision,
+		r.input_snapshot, r.checked_release_id, r.model_profile_version, r.stage, 'limited', r.stage_revision,
+		r.progress_revision, r.queued_at, r.admitted_at, r.admitted_at
+		FROM planning_sessions s CROSS JOIN agent_runs r WHERE s.current_run_id IS NULL AND r.id = $1`, workOne)
+	s.exec(`UPDATE planning_sessions s SET current_run_id = r.id FROM agent_runs r
+		WHERE r.session_id = s.id AND s.current_run_id IS NULL`)
+	s.exec("ANALYZE planning_sessions, agent_runs")
 
 	config := s.pool.Config()
 	trace := make(agentClaimTrace)

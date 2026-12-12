@@ -176,49 +176,69 @@ func (q *Queries) LockCurrentAgentClaim(ctx context.Context, arg LockCurrentAgen
 }
 
 const lockExpiredAgentWork = `-- name: LockExpiredAgentWork :one
-SELECT r.id
+SELECT r.id, r.actor_id, s.group_id
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id AND s.current_run_id = r.id
 JOIN accounts a ON a.id = r.actor_id
 WHERE r.state = 'processing' AND r.claim_expires_at <= $1
     AND s.mode = 'agent' AND s.state = 'open' AND s.input_revision = r.input_revision
     AND a.role = 'member' AND a.status = 'active'
-    AND (s.group_id IS NULL OR EXISTS (
-        SELECT 1 FROM group_memberships m WHERE m.group_id = s.group_id AND m.account_id = r.actor_id))
+    AND NOT (r.id = ANY($2::uuid[]))
 ORDER BY r.claim_expires_at, r.id
 LIMIT 1
 FOR UPDATE OF r SKIP LOCKED
 `
 
+type LockExpiredAgentWorkParams struct {
+	ClaimedAt     pgtype.Timestamptz
+	SkippedRunIds []pgtype.UUID
+}
+
+type LockExpiredAgentWorkRow struct {
+	ID      pgtype.UUID
+	ActorID pgtype.UUID
+	GroupID pgtype.UUID
+}
+
 // Claim only locks the run row. It never waits for a workspace or authority
 // lock while holding that row. Publication rechecks both under their locks.
-func (q *Queries) LockExpiredAgentWork(ctx context.Context, claimedAt pgtype.Timestamptz) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, lockExpiredAgentWork, claimedAt)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
+func (q *Queries) LockExpiredAgentWork(ctx context.Context, arg LockExpiredAgentWorkParams) (LockExpiredAgentWorkRow, error) {
+	row := q.db.QueryRow(ctx, lockExpiredAgentWork, arg.ClaimedAt, arg.SkippedRunIds)
+	var i LockExpiredAgentWorkRow
+	err := row.Scan(&i.ID, &i.ActorID, &i.GroupID)
+	return i, err
 }
 
 const lockQueuedAgentWork = `-- name: LockQueuedAgentWork :one
-SELECT r.id
+SELECT r.id, r.actor_id, s.group_id
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id AND s.current_run_id = r.id
 JOIN accounts a ON a.id = r.actor_id
 WHERE r.state = 'queued' AND r.queued_at <= $1
     AND s.mode = 'agent' AND s.state = 'open' AND s.input_revision = r.input_revision
     AND a.role = 'member' AND a.status = 'active'
-    AND (s.group_id IS NULL OR EXISTS (
-        SELECT 1 FROM group_memberships m WHERE m.group_id = s.group_id AND m.account_id = r.actor_id))
+    AND NOT (r.id = ANY($2::uuid[]))
 ORDER BY r.queued_at, r.id
 LIMIT 1
 FOR UPDATE OF r SKIP LOCKED
 `
 
-func (q *Queries) LockQueuedAgentWork(ctx context.Context, claimedAt pgtype.Timestamptz) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, lockQueuedAgentWork, claimedAt)
-	var id pgtype.UUID
-	err := row.Scan(&id)
-	return id, err
+type LockQueuedAgentWorkParams struct {
+	ClaimedAt     pgtype.Timestamptz
+	SkippedRunIds []pgtype.UUID
+}
+
+type LockQueuedAgentWorkRow struct {
+	ID      pgtype.UUID
+	ActorID pgtype.UUID
+	GroupID pgtype.UUID
+}
+
+func (q *Queries) LockQueuedAgentWork(ctx context.Context, arg LockQueuedAgentWorkParams) (LockQueuedAgentWorkRow, error) {
+	row := q.db.QueryRow(ctx, lockQueuedAgentWork, arg.ClaimedAt, arg.SkippedRunIds)
+	var i LockQueuedAgentWorkRow
+	err := row.Scan(&i.ID, &i.ActorID, &i.GroupID)
+	return i, err
 }
 
 const updateClaimedAgentProgress = `-- name: UpdateClaimedAgentProgress :one
