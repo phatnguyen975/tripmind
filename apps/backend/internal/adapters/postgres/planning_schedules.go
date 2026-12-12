@@ -155,20 +155,14 @@ func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCo
 	var saved planning.SavedSchedule
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
-		scopes := []int32{publicationScopeChecked}
-		for _, year := range command.CoveredYears {
-			scopes = append(scopes, int32(year))
+		if err := lockPlanningPublications(ctx, queries, command.CoveredYears); err != nil {
+			return err
 		}
-		for _, scope := range scopes {
-			if err := queries.LockPublicationShared(ctx, scope); err != nil {
-				return err
-			}
-		}
-		locked, err := queries.LockSaveAccounts(ctx, accounts)
+		locked, err := queries.LockPlanningAccounts(ctx, accounts)
 		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(locked, func(row planningsql.LockSaveAccountsRow) bool { return row.ID == creator && row.Eligible }) {
+		if !slices.ContainsFunc(locked, func(row planningsql.LockPlanningAccountsRow) bool { return row.ID == creator && row.Eligible }) {
 			return planning.ErrAccessDenied
 		}
 		var group *planning.GroupInputs

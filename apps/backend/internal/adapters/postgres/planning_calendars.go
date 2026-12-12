@@ -12,6 +12,20 @@ import (
 
 var _ planning.HolidayCalendarSource = PlanningCalendars{}
 
+// lockPlanningPublications takes the checked release lock followed by the
+// calendar locks in the order returned by the planning civil-year calculation.
+func lockPlanningPublications(ctx context.Context, q *planningsql.Queries, years []int) error {
+	if err := q.LockPublicationShared(ctx, publicationScopeChecked); err != nil {
+		return err
+	}
+	for _, year := range years {
+		if err := q.LockPublicationShared(ctx, int32(year)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // PlanningCalendars reads the active public holiday calendar releases for
 // Itinerary Planning. Holiday calendars are published data with no reading
 // capability of their own, so planning's adapter reads them.

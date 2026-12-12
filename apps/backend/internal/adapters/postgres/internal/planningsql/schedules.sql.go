@@ -611,6 +611,44 @@ func (q *Queries) ListSchedulesParticipants(ctx context.Context, scheduleIds []p
 	return items, nil
 }
 
+const lockPlanningAccounts = `-- name: LockPlanningAccounts :many
+SELECT id, COALESCE(role = 'member' AND status = 'active', false)::boolean AS eligible
+FROM accounts
+WHERE id = ANY($1::uuid[])
+ORDER BY id
+FOR SHARE
+`
+
+type LockPlanningAccountsRow struct {
+	ID       pgtype.UUID
+	Eligible bool
+}
+
+// Locks the creator and selected accounts against a concurrent suspension
+// until the transaction ends, in ascending ID order. A participant
+// who is not an active member is returned and not filtered out: the rules turn
+// that into a violation, and only the creator's row decides access. A missing
+// account returns no row.
+func (q *Queries) LockPlanningAccounts(ctx context.Context, accountIds []pgtype.UUID) ([]LockPlanningAccountsRow, error) {
+	rows, err := q.db.Query(ctx, lockPlanningAccounts, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockPlanningAccountsRow
+	for rows.Next() {
+		var i LockPlanningAccountsRow
+		if err := rows.Scan(&i.ID, &i.Eligible); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockPlanningSession = `-- name: LockPlanningSession :one
 SELECT state
 FROM planning_sessions
@@ -645,45 +683,6 @@ SELECT pg_advisory_xact_lock_shared(1414547780, $1::integer)
 func (q *Queries) LockPublicationShared(ctx context.Context, scope int32) error {
 	_, err := q.db.Exec(ctx, lockPublicationShared, scope)
 	return err
-}
-
-const lockSaveAccounts = `-- name: LockSaveAccounts :many
-SELECT id, COALESCE(role = 'member' AND status = 'active', false)::boolean AS eligible
-FROM accounts
-WHERE id = ANY($1::uuid[])
-ORDER BY id
-FOR SHARE
-`
-
-type LockSaveAccountsRow struct {
-	ID       pgtype.UUID
-	Eligible bool
-}
-
-// Locks the account rows of a Save's creator and participants against a
-// concurrent suspension until the transaction ends, in ascending ID order so
-// that two Saves with overlapping participants cannot deadlock. A participant
-// who is not an active member is returned and not filtered out: the rules turn
-// that into a violation, and only the creator's row decides access. A missing
-// account returns no row.
-func (q *Queries) LockSaveAccounts(ctx context.Context, accountIds []pgtype.UUID) ([]LockSaveAccountsRow, error) {
-	rows, err := q.db.Query(ctx, lockSaveAccounts, accountIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []LockSaveAccountsRow
-	for rows.Next() {
-		var i LockSaveAccountsRow
-		if err := rows.Scan(&i.ID, &i.Eligible); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const markPlanningSessionSaved = `-- name: MarkPlanningSessionSaved :one

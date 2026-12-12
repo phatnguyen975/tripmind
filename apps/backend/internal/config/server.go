@@ -30,6 +30,15 @@ func (get Settings) AgentModeEnabled() (bool, error) {
 	}
 }
 
+// AgentModelProfileVersion identifies the configured execution bundle.
+func (get Settings) AgentModelProfileVersion() (string, error) {
+	version := strings.TrimSpace(get("AGENT_MODEL_PROFILE_VERSION"))
+	if version == "" {
+		return "", errors.New("AGENT_MODEL_PROFILE_VERSION is required for Agent run admission")
+	}
+	return version, nil
+}
+
 func (get Settings) Server() (ServerConfig, error) {
 	port := defaultPort
 	if value := get("PORT"); value != "" {

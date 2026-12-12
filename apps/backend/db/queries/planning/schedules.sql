@@ -6,10 +6,9 @@
 -- year's holiday calendar.
 SELECT pg_advisory_xact_lock_shared(1414547780, sqlc.arg(scope)::integer);
 
--- name: LockSaveAccounts :many
--- Locks the account rows of a Save's creator and participants against a
--- concurrent suspension until the transaction ends, in ascending ID order so
--- that two Saves with overlapping participants cannot deadlock. A participant
+-- name: LockPlanningAccounts :many
+-- Locks the creator and selected accounts against a concurrent suspension
+-- until the transaction ends, in ascending ID order. A participant
 -- who is not an active member is returned and not filtered out: the rules turn
 -- that into a violation, and only the creator's row decides access. A missing
 -- account returns no row.
