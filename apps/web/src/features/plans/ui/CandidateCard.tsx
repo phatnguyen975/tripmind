@@ -1,10 +1,13 @@
 import { Dialog } from "radix-ui";
+import { useId } from "react";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
-import { Button, Panel } from "@/shared/ui";
+import { Button, FeedbackBanner, Panel } from "@/shared/ui";
 import type { AgentProposal } from "../api/agentRunSchemas";
 import type { TripInputs } from "../api/planningSchemas";
 import { startingPlaceName } from "../api/plansApi";
 import { plansMessages } from "../locales/messages";
+import type { SelectionChoice } from "../model/selectionChoice";
+import type { SelectionNotice } from "../model/useAgentSelection";
 
 type Candidate = AgentProposal["candidates"][number];
 type Traveler = TripInputs["participants"][number];
@@ -16,7 +19,22 @@ interface Props {
   /** Whose fit the card shows. */
   traveler: Traveler;
   participants: Traveler[];
+  /** The saved choice on this place. */
+  pinned: boolean;
+  removed: boolean;
+  /** Present when the creator can change the selection. */
+  controls?: {
+    /** A write is in flight. */
+    held: boolean;
+    /** The only place left, which has to stay. */
+    last: boolean;
+    onChoose: (choice: SelectionChoice) => void;
+  };
+  /** Why the choice made on this card was not saved. */
+  notice: SelectionNotice | null;
 }
+
+const heldClass = "aria-disabled:cursor-not-allowed aria-disabled:opacity-55";
 
 function formatScore(score: number, locale: SupportedLocale): string {
   return plansMessages[locale].proposalScore.replace(
@@ -31,9 +49,14 @@ export function CandidateCard({
   language,
   traveler,
   participants,
+  pinned,
+  removed,
+  controls,
+  notice,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
+  const keepId = useId();
   const { place, scores } = candidate;
   const name = startingPlaceName(place, locale);
   const fit = scores.find(
@@ -46,15 +69,37 @@ export function CandidateCard({
     return score ? [{ ...score, displayName: person.displayName }] : [];
   });
 
+  const noticeText: Record<SelectionNotice, string> = {
+    stale: copy.selectionStale,
+    notEditable: copy.selectionNotEditable,
+    inputsChanged: copy.selectionInputsChanged,
+    runLimit: copy.selectionRunLimit,
+    sessionClosed: copy.selectionSessionClosed,
+    failed: copy.selectionFailed,
+  };
+  const named = (label: string) => label.replace("{place}", name);
+  // The only place left cannot be removed.
+  const kept = !removed && controls?.last === true;
+  const choose = (choice: SelectionChoice, blocked: boolean) => {
+    if (!blocked) controls?.onChoose(choice);
+  };
+
   return (
     <li className="min-w-0">
-      <Panel className="flex h-full flex-col gap-2 break-words">
+      <Panel
+        className={`flex h-full flex-col gap-2 break-words ${removed ? "border-dashed" : ""}`}
+      >
         <h3 className="text-lg font-bold">{name}</h3>
         <p className="text-[var(--muted)]">
           {place.indoorOutdoor === "indoor"
             ? copy.proposalIndoor
             : copy.proposalOutdoor}
         </p>
+        {(pinned || removed) && (
+          <p className="font-bold">
+            {removed ? copy.selectionRemoved : copy.selectionPinned}
+          </p>
+        )}
         <p className="flex flex-wrap items-baseline justify-between gap-2">
           <span>{traveler.displayName}</span>
           <strong>
@@ -62,7 +107,36 @@ export function CandidateCard({
           </strong>
         </p>
         {fit && <p lang={language}>{fit.rationale}</p>}
-        <div className="mt-auto pt-1">
+        {kept && <p id={keepId}>{copy.selectionKeepOne}</p>}
+        {notice && <FeedbackBanner tone="error" message={noticeText[notice]} />}
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
+          {/* `aria-disabled` keeps focus on a held control. */}
+          {controls && !removed && (
+            <Button
+              aria-label={named(copy.selectionPinFor)}
+              aria-pressed={pinned}
+              aria-disabled={controls.held || undefined}
+              className={`aria-pressed:border-[var(--route)] aria-pressed:bg-[var(--soft)] ${heldClass}`}
+              onClick={() => choose(pinned ? "unpin" : "pin", controls.held)}
+            >
+              {copy.selectionPin}
+            </Button>
+          )}
+          {controls && (
+            <Button
+              aria-label={named(
+                removed ? copy.selectionRestoreFor : copy.selectionRemoveFor,
+              )}
+              aria-describedby={kept ? keepId : undefined}
+              aria-disabled={controls.held || kept || undefined}
+              className={heldClass}
+              onClick={() =>
+                choose(removed ? "restore" : "remove", controls.held || kept)
+              }
+            >
+              {removed ? copy.selectionRestore : copy.selectionRemove}
+            </Button>
+          )}
           <Dialog.Root>
             <Dialog.Trigger asChild>
               <Button

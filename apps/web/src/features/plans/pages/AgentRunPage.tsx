@@ -5,11 +5,13 @@ import {
   planAccess,
   sessionIdPattern,
   usePlanRequestOutcome,
+  useSessionProblemHandler,
   type PlanAccessProps,
 } from "../model/planAccess";
 import { describePlanningProblem } from "../model/planningProblem";
 import { useAgentProposal } from "../model/useAgentProposal";
 import { useAgentRun } from "../model/useAgentRun";
+import { useAgentSelection } from "../model/useAgentSelection";
 import { usePlanningSession } from "../model/usePlanningSession";
 import { AgentRunLayout } from "../ui/AgentRunLayout";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
@@ -28,7 +30,7 @@ export type AgentRunPageProps = PlanAccessProps & {
  * so opening or reloading it only reads and never starts work.
  */
 export function AgentRunPage(props: AgentRunPageProps) {
-  const { client, account, sessionId, agentMode } = props;
+  const { client, account, sessionId, agentMode, isCurrent } = props;
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const heading = usePageHeading(copy.agentRunTitle);
@@ -57,6 +59,21 @@ export function AgentRunPage(props: AgentRunPageProps) {
     session.error ?? run.error ?? proposal.error,
     props,
   );
+  const onSessionProblem = useSessionProblemHandler(props);
+  const selections = useAgentSelection({
+    client,
+    accountId,
+    sessionId,
+    runId,
+    isCurrent,
+    onSessionProblem,
+    onReload: async () => !(await proposal.refetch()).isError,
+    // The reads answer with the not-found surface.
+    onGone: () => {
+      void session.refetch();
+      void run.refetch();
+    },
+  });
   const load =
     !known || outcome === "sessionNotFound" || outcome === "runNotFound"
       ? "notFound"
@@ -104,6 +121,7 @@ export function AgentRunPage(props: AgentRunPageProps) {
                   proposal={proposal.data}
                   run={run.data}
                   participants={session.data.inputs.participants}
+                  selections={selections}
                 />
               ) : proposalFailed ? (
                 <FeedbackBanner

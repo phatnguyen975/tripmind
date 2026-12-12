@@ -6,8 +6,10 @@ import type { AgentProposal, AgentRun } from "../api/agentRunSchemas";
 import type { TripInputs } from "../api/planningSchemas";
 import { plansMessages } from "../locales/messages";
 import { isProposalConfirmable } from "../model/proposalConfirmability";
+import type { AgentSelectionControls } from "../model/useAgentSelection";
 import { CandidateCard } from "./CandidateCard";
 import { DayOutline } from "./DayOutline";
+import { SelectionSummary } from "./SelectionSummary";
 
 interface Props {
   sessionId: string;
@@ -15,6 +17,7 @@ interface Props {
   run: AgentRun;
   /** The travelers of the session, whose scores the proposal carries. */
   participants: TripInputs["participants"];
+  selections: AgentSelectionControls;
 }
 
 /**
@@ -26,6 +29,7 @@ export function ProposalReview({
   proposal,
   run,
   participants,
+  selections,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -45,6 +49,14 @@ export function ProposalReview({
     participants.map(({ participantId }) => participantId),
   );
   const partial = proposal.kind === "partial";
+  const { selection } = proposal;
+  const pinnedIds = selection?.pinnedPlaceIds ?? [];
+  const removedIds = selection?.removedPlaceIds ?? [];
+  const remaining = candidates.filter(
+    ({ place }) => !removedIds.includes(place.placeId),
+  );
+  // Only a complete proposal has a selection, and the run says if it is open.
+  const editable = selection !== null && run.actions.editSelection;
   const shortfall = confirmable
     ? null
     : {
@@ -116,16 +128,49 @@ export function ProposalReview({
                   language={proposal.language}
                   traveler={traveler}
                   participants={participants}
+                  pinned={pinnedIds.includes(candidate.place.placeId)}
+                  removed={removedIds.includes(candidate.place.placeId)}
+                  controls={
+                    editable && selection
+                      ? {
+                          held: selections.pending,
+                          last: remaining.length === 1,
+                          onChoose: (choice) =>
+                            void selections.choose(
+                              choice,
+                              candidate.place.placeId,
+                              selection,
+                            ),
+                        }
+                      : undefined
+                  }
+                  notice={
+                    selections.failure?.placeId === candidate.place.placeId
+                      ? selections.failure.notice
+                      : null
+                  }
                 />
               ))}
             </ul>
           </div>
-          {proposal.dayFrame.length > 0 && (
-            <aside aria-label={copy.proposalSummary} className="min-w-0">
-              <DayOutline
-                dayFrame={proposal.dayFrame}
-                candidates={candidates}
-              />
+          {(selection || proposal.dayFrame.length > 0) && (
+            <aside
+              aria-label={copy.proposalSummary}
+              className="min-w-0 space-y-4"
+            >
+              {selection && (
+                <SelectionSummary
+                  selection={selection}
+                  candidates={candidates}
+                />
+              )}
+              {proposal.dayFrame.length > 0 && (
+                <DayOutline
+                  dayFrame={proposal.dayFrame}
+                  candidates={candidates}
+                  removedPlaceIds={removedIds}
+                />
+              )}
             </aside>
           )}
         </div>

@@ -168,3 +168,43 @@ describe("proposal messages", () => {
     },
   );
 });
+
+// Pin, remove and restore on the proposal (FEAT-006-T09.3).
+const selectionKeys = [
+  "selectionPin",
+  "selectionPinFor",
+  "selectionRemove",
+  "selectionRemoveFor",
+  "selectionRestore",
+  "selectionRestoreFor",
+  "selectionPinned",
+  "selectionRemoved",
+  "selectionKeepOne",
+  "selectionTitle",
+  "selectionPinnedList",
+  "selectionRemovedList",
+  "selectionExcluded",
+  "selectionStale",
+  "selectionNotEditable",
+  "selectionInputsChanged",
+  "selectionRunLimit",
+  "selectionSessionClosed",
+  "selectionFailed",
+] as const;
+
+describe("selection messages", () => {
+  it.each(["vi", "en"] as const)(
+    "defines every key in %s with text and matching placeholders",
+    (locale) => {
+      const messages = plansMessages[locale] as Record<string, unknown>;
+      const other = plansMessages.vi as Record<string, unknown>;
+      for (const key of selectionKeys) {
+        expect(typeof messages[key], `${locale}.${key}`).toBe("string");
+        expect(messages[key], `${locale}.${key}`).not.toBe("");
+        expect(String(messages[key]).match(/\{\w+\}/g), key).toEqual(
+          String(other[key]).match(/\{\w+\}/g),
+        );
+      }
+    },
+  );
+});

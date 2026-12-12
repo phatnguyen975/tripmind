@@ -21,18 +21,26 @@ function byDate(dayFrame: Frame) {
 export function DayOutline({
   dayFrame,
   candidates,
+  removedPlaceIds,
 }: {
   dayFrame: Frame;
   candidates: AgentProposal["candidates"];
+  /** Places the creator removed, which stay listed as excluded. */
+  removedPlaceIds: string[];
 }) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const titleId = useId();
   const names = new Map(
-    candidates.map(({ place }) => [
-      place.placeId,
-      startingPlaceName(place, locale),
-    ]),
+    candidates.map(({ place }) => {
+      const name = startingPlaceName(place, locale);
+      return [
+        place.placeId,
+        removedPlaceIds.includes(place.placeId)
+          ? copy.selectionExcluded.replace("{place}", name)
+          : name,
+      ];
+    }),
   );
 
   return (

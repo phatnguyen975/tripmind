@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  placeId,
   proposal,
   proposalRun,
   proposalSession,
@@ -38,9 +39,14 @@ const copy = {
   },
 } as const;
 
+interface Sets {
+  pinnedPlaceIds: string[];
+  removedPlaceIds: string[];
+}
+
 async function openProposal(
   page: Page,
-  { kind }: { kind: "complete" | "partial" },
+  { kind, sets }: { kind: "complete" | "partial"; sets?: Sets },
 ) {
   const complete = kind === "complete";
   const people = travelers(complete ? 20 : 3);
@@ -59,11 +65,28 @@ async function openProposal(
       ),
     }),
   );
-  await page.route(/\/agent-runs\/[0-9a-f-]{36}\/proposal$/, (route) =>
-    route.fulfill({
-      json: proposal(people, { kind, count: complete ? 12 : 3 }),
-    }),
-  );
+  // The saved selection lives here, so a reload reads what was written.
+  let saved = {
+    selectionRevision: 1,
+    pinnedPlaceIds: [] as string[],
+    removedPlaceIds: [] as string[],
+    confirmed: false,
+    ...sets,
+  };
+  await page.route(/\/agent-runs\/[0-9a-f-]{36}\/proposal$/, (route) => {
+    const body = proposal(people, { kind, count: complete ? 12 : 3 });
+    if (body.selection) body.selection = saved;
+    return route.fulfill({ json: body });
+  });
+  await page.route(/\/agent-runs\/[0-9a-f-]{36}\/selection$/, (route) => {
+    const sent = route.request().postDataJSON() as typeof saved;
+    saved = {
+      ...sent,
+      selectionRevision: sent.selectionRevision + 1,
+      confirmed: false,
+    };
+    return route.fulfill({ json: saved });
+  });
   await page.goto(routePath);
 }
 
@@ -129,6 +152,73 @@ test.describe("Agent proposal", () => {
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();
+    });
+  }
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    const names = {
+      vi: {
+        pin: "Ghim Bảo tàng Chứng tích Chiến tranh",
+        remove: "Loại Phố đi bộ Nguyễn Huệ",
+        restore: "Khôi phục Phố đi bộ Nguyễn Huệ",
+        removed: "Đã loại (1)",
+      },
+      en: {
+        pin: "Pin War Remnants Museum",
+        remove: "Remove Nguyen Hue Walking Street",
+        restore: "Restore Nguyen Hue Walking Street",
+        removed: "Removed (1)",
+      },
+    }[locale];
+
+    test(`fits every width without axe violations with pinned and removed cards in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await openProposal(page, {
+        kind: "complete",
+        sets: {
+          pinnedPlaceIds: [placeId(0)],
+          removedPlaceIds: [placeId(1)],
+        },
+      });
+      await expect(
+        page.getByRole("button", { name: names.restore }),
+      ).toBeVisible();
+      await expectNoSeriousViolations(page);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectNoOverflow(page);
+        await expectLayout(page, locale, width);
+      }
+    });
+
+    test(`pins and removes by keyboard and keeps the choice on reload in ${locale}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await openProposal(page, { kind: "complete" });
+
+      const pin = page.getByRole("button", { name: names.pin });
+      await pin.focus();
+      await page.keyboard.press("Enter");
+      await expect(pin).toHaveAttribute("aria-pressed", "true");
+      await expect(pin).toBeFocused();
+
+      await page.getByRole("button", { name: names.remove }).focus();
+      await page.keyboard.press("Enter");
+      const restore = page.getByRole("button", { name: names.restore });
+      await expect(restore).toBeFocused();
+
+      await page.reload();
+      await expect(restore).toBeVisible();
+      await expect(pin).toHaveAttribute("aria-pressed", "true");
+      await expect(
+        page.getByRole("list", { name: names.removed }),
+      ).toBeVisible();
     });
   }
 
