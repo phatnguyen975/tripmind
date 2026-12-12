@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Đề xuất địa điểm · TripMind</title>
+    <link rel="icon" href="../../../blueprint/ui-design/assets/mark.svg" />
+    <link rel="stylesheet" href="styles.css?v=4" />
+    <script>
+      document.documentElement.dataset.theme =
+        localStorage.getItem("tripmind-theme") || "system";
+      document.documentElement.lang =
+        localStorage.getItem("tripmind-locale") || "vi";
+    </script>
+    <script type="module" src="app.js?v=5"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main" id="skip">Đến nội dung chính</a>
+    <header id="header"></header>
+    <main id="main" class="shell agent-shell" tabindex="-1">
+      <p>Đang tải bản mô phỏng…</p>
+      <noscript>Bật JavaScript để mở bản mô phỏng TripMind.</noscript>
+    </main>
+    <footer id="footer" class="shell agent-footer"></footer>
+    <div
+      id="announce"
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  </body>
+</html>
