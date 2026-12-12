@@ -208,3 +208,37 @@ describe("selection messages", () => {
     },
   );
 });
+
+// Confirmation of the saved selection (FEAT-006-T09.4).
+const confirmKeys = [
+  "confirmAction",
+  "confirmSending",
+  "confirmJump",
+  "confirmDone",
+  "confirmStale",
+  "confirmNotConfirmable",
+  "confirmInputsChanged",
+  "confirmStartNew",
+  "confirmSessionClosed",
+  "confirmBusy",
+  "confirmFailed",
+  "selectionConfirmed",
+  "selectionUnconfirmed",
+] as const;
+
+describe("confirmation messages", () => {
+  it.each(["vi", "en"] as const)(
+    "defines every key in %s with text and matching placeholders",
+    (locale) => {
+      const messages = plansMessages[locale] as Record<string, unknown>;
+      const other = plansMessages.vi as Record<string, unknown>;
+      for (const key of confirmKeys) {
+        expect(typeof messages[key], `${locale}.${key}`).toBe("string");
+        expect(messages[key], `${locale}.${key}`).not.toBe("");
+        expect(String(messages[key]).match(/\{\w+\}/g), key).toEqual(
+          String(other[key]).match(/\{\w+\}/g),
+        );
+      }
+    },
+  );
+});

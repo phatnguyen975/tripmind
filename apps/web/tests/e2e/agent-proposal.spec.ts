@@ -46,25 +46,59 @@ interface Sets {
 
 async function openProposal(
   page: Page,
-  { kind, sets }: { kind: "complete" | "partial"; sets?: Sets },
+  {
+    kind,
+    sets,
+    confirmations = [],
+  }: {
+    kind: "complete" | "partial";
+    sets?: Sets;
+    /** The status of each confirmation, in order. */
+    confirmations?: (202 | 503)[];
+  },
 ) {
   const complete = kind === "complete";
   const people = travelers(complete ? 20 : 3);
   await mockPlanner(page);
   await mockSession(page, proposalSession(people));
-  await page.route(/\/agent-runs\/[0-9a-f-]{36}$/, (route) =>
-    route.fulfill({
-      json: proposalRun(
-        complete
-          ? {}
-          : {
-              state: "limited",
-              selectionRevision: null,
-              outcome: shortfallOutcome,
-            },
-      ),
-    }),
+  let run = proposalRun(
+    complete
+      ? {}
+      : {
+          state: "limited",
+          selectionRevision: null,
+          outcome: shortfallOutcome,
+        },
   );
+  await page.route(/\/agent-runs\/[0-9a-f-]{36}$/, (route) =>
+    route.fulfill({ json: run }),
+  );
+  await page.route(/\/agent-runs\/[0-9a-f-]{36}\/confirmation$/, (route) => {
+    if (confirmations.shift() === 503) {
+      return route.fulfill({
+        status: 503,
+        contentType: "application/problem+json",
+        json: {
+          type: "urn:tripmind:problem:agent-queue-unavailable",
+          title: "Agent planning is busy",
+          status: 503,
+          detail: "Retry this confirmation when capacity returns.",
+        },
+      });
+    }
+    run = proposalRun({
+      progressRevision: 4,
+      state: "queued",
+      phase: "generation",
+      milestone: "queued",
+      actions: {
+        editSelection: false,
+        confirmSelection: false,
+        adoptResult: false,
+      },
+    });
+    return route.fulfill({ status: 202, json: run });
+  });
   // The saved selection lives here, so a reload reads what was written.
   let saved = {
     selectionRevision: 1,
@@ -219,6 +253,71 @@ test.describe("Agent proposal", () => {
       await expect(
         page.getByRole("list", { name: names.removed }),
       ).toBeVisible();
+    });
+  }
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    const names = {
+      vi: {
+        confirm: "Xác nhận và tạo lịch",
+        jump: "Đến phần xác nhận",
+        region: "Lựa chọn của bạn",
+        announced: "Đã gửi xác nhận. Đang chờ xử lý",
+      },
+      en: {
+        confirm: "Confirm and build itinerary",
+        jump: "Jump to confirmation",
+        region: "Your selection",
+        announced: "Selection confirmed. Waiting to start",
+      },
+    }[locale];
+
+    test(`fits the decision panel with a busy queue at every width in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await openProposal(page, { kind: "complete", confirmations: [503] });
+      const confirm = page.getByRole("button", { name: names.confirm });
+      await confirm.click();
+      await expect(page.getByRole("alert")).toBeVisible();
+      await expectNoSeriousViolations(page);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(confirm).toBeVisible();
+        await expectNoOverflow(page);
+        await expectLayout(page, locale, width);
+      }
+    });
+
+    test(`jumps to the confirmation and confirms by keyboard in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await setPreferences(page, locale, theme);
+      await page.setViewportSize({ width: 1023, height: 800 });
+      await openProposal(page, { kind: "complete" });
+      const jump = page.getByRole("link", { name: names.jump });
+      await expect(jump).toBeVisible();
+      await page.setViewportSize({ width: 1024, height: 800 });
+      await expect(jump).toBeHidden();
+
+      await page.setViewportSize({ width: 390, height: 800 });
+      await jump.focus();
+      await page.keyboard.press("Enter");
+      const region = page.getByRole("region", { name: names.region });
+      await expect(region).toBeFocused();
+      await expect(region).toBeInViewport();
+
+      const confirm = page.getByRole("button", { name: names.confirm });
+      await confirm.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByTestId("confirm-announcer")).toHaveText(
+        names.announced,
+      );
+      await expect(confirm).toBeFocused();
+      await expectNoSeriousViolations(page);
     });
   }
 

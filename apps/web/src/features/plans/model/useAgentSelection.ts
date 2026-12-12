@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState, type RefObject } from "react";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { replaceAgentSelection } from "../api/agentRunsApi";
@@ -32,17 +32,21 @@ interface Options {
   accountId: string;
   sessionId: string;
   runId: string | null;
+  /** Set while any write of this run is in flight. */
+  writingRef: RefObject<boolean>;
   isCurrent: () => boolean;
   onSessionProblem: (problem: PlanningProblem) => void;
   /** Reads the proposal again; false when that read failed. */
   onReload: () => Promise<boolean>;
+  /** A choice was stored, which can change what the run allows. */
+  onStored: () => void;
   /** The session or the run no longer exists. */
   onGone: () => void;
 }
 
 /**
- * Saves pins and removals, one write at a time across all candidates, so two
- * choices never go out over the same revision. The stored selection replaces
+ * Saves pins and removals. One write runs at a time across all candidates and
+ * the confirmation, so two writes never go out over the same revision. The stored selection replaces
  * the shown one without another read.
  */
 export function useAgentSelection({
@@ -50,14 +54,15 @@ export function useAgentSelection({
   accountId,
   sessionId,
   runId,
+  writingRef,
   isCurrent,
   onSessionProblem,
   onReload,
+  onStored,
   onGone,
 }: Options) {
   const { locale } = useLocale();
   const queryClient = useQueryClient();
-  const sending = useRef(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<SelectionFailure | null>(null);
 
@@ -99,8 +104,8 @@ export function useAgentSelection({
     placeId: string,
     saved: AgentSelection,
   ) => {
-    if (sending.current || runId === null) return;
-    sending.current = true;
+    if (writingRef.current || runId === null) return;
+    writingRef.current = true;
     setPending(true);
     setFailure(null);
     try {
@@ -119,6 +124,7 @@ export function useAgentSelection({
         (shown) =>
           shown?.kind === "complete" ? { ...shown, selection: stored } : shown,
       );
+      onStored();
     } catch (error) {
       if (isCurrent()) {
         await report(describePlanningProblem(error), (notice) =>
@@ -126,13 +132,14 @@ export function useAgentSelection({
         );
       }
     } finally {
-      sending.current = false;
+      writingRef.current = false;
       setPending(false);
     }
   };
 
   return {
     choose,
+    clear: () => setFailure(null),
     pending,
     failure: failure?.runId === runId ? failure : null,
   };

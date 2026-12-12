@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useLocale } from "@/shared/i18n";
 import { Panel, Select } from "@/shared/ui";
@@ -6,8 +6,10 @@ import type { AgentProposal, AgentRun } from "../api/agentRunSchemas";
 import type { TripInputs } from "../api/planningSchemas";
 import { plansMessages } from "../locales/messages";
 import { isProposalConfirmable } from "../model/proposalConfirmability";
+import type { AgentConfirmationControls } from "../model/useAgentConfirmation";
 import type { AgentSelectionControls } from "../model/useAgentSelection";
 import { CandidateCard } from "./CandidateCard";
+import { ConfirmSelection } from "./ConfirmSelection";
 import { DayOutline } from "./DayOutline";
 import { SelectionSummary } from "./SelectionSummary";
 
@@ -18,6 +20,9 @@ interface Props {
   /** The travelers of the session, whose scores the proposal carries. */
   participants: TripInputs["participants"];
   selections: AgentSelectionControls;
+  confirmation: AgentConfirmationControls;
+  /** The run is being read, so what it allows is not settled. */
+  reading: boolean;
 }
 
 /**
@@ -30,6 +35,8 @@ export function ProposalReview({
   run,
   participants,
   selections,
+  confirmation,
+  reading,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -37,6 +44,8 @@ export function ProposalReview({
   const travelerLabel = useId();
   const travelerSelect = useId();
   const shortfallId = useId();
+  const selectionId = useId();
+  const selectionRef = useRef<HTMLElement>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const traveler =
     participants.find(({ participantId }) => participantId === chosen) ??
@@ -57,6 +66,10 @@ export function ProposalReview({
   );
   // Only a complete proposal has a selection, and the run says if it is open.
   const editable = selection !== null && run.actions.editSelection;
+  // Confirmation needs a confirmable proposal, a run that allows it and at
+  // least one place to build from.
+  const offered =
+    confirmable && run.actions.confirmSelection && remaining.length > 0;
   const shortfall = confirmable
     ? null
     : {
@@ -97,6 +110,21 @@ export function ProposalReview({
       {candidates.length > 0 && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] lg:items-start">
           <div className="min-w-0 space-y-3">
+            {selection && confirmable && (
+              <p className="lg:hidden">
+                <a
+                  href={`#${selectionId}`}
+                  className="inline-flex min-h-11 items-center font-semibold text-[var(--route)] underline underline-offset-4"
+                  onClick={(event) => {
+                    // Focus moves without a change of address.
+                    event.preventDefault();
+                    selectionRef.current?.focus();
+                  }}
+                >
+                  {copy.confirmJump}
+                </a>
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id={titleId} className="text-xl font-bold">
                 {copy.proposalTitle}
@@ -133,14 +161,16 @@ export function ProposalReview({
                   controls={
                     editable && selection
                       ? {
-                          held: selections.pending,
+                          held: selections.pending || confirmation.pending,
                           last: remaining.length === 1,
-                          onChoose: (choice) =>
+                          onChoose: (choice) => {
+                            confirmation.clear();
                             void selections.choose(
                               choice,
                               candidate.place.placeId,
                               selection,
-                            ),
+                            );
+                          },
                         }
                       : undefined
                   }
@@ -160,9 +190,29 @@ export function ProposalReview({
             >
               {selection && (
                 <SelectionSummary
+                  ref={selectionRef}
+                  id={selectionId}
                   selection={selection}
                   candidates={candidates}
-                />
+                >
+                  <ConfirmSelection
+                    sessionId={sessionId}
+                    confirmed={selection.confirmed}
+                    shown={offered || (confirmation.pressed && confirmable)}
+                    held={
+                      !offered ||
+                      selections.pending ||
+                      confirmation.pending ||
+                      reading
+                    }
+                    pending={confirmation.pending}
+                    notice={confirmation.notice}
+                    onConfirm={() => {
+                      selections.clear();
+                      void confirmation.confirm(selection.selectionRevision);
+                    }}
+                  />
+                </SelectionSummary>
               )}
               {proposal.dayFrame.length > 0 && (
                 <DayOutline

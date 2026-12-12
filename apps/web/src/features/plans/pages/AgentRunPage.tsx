@@ -1,5 +1,11 @@
+import { useRef, useState } from "react";
 import { useLocale } from "@/shared/i18n";
-import { Button, FeedbackBanner } from "@/shared/ui";
+import {
+  Button,
+  FeedbackBanner,
+  LiveAnnouncer,
+  type Announcement,
+} from "@/shared/ui";
 import { plansMessages } from "../locales/messages";
 import {
   planAccess,
@@ -9,6 +15,7 @@ import {
   type PlanAccessProps,
 } from "../model/planAccess";
 import { describePlanningProblem } from "../model/planningProblem";
+import { useAgentConfirmation } from "../model/useAgentConfirmation";
 import { useAgentProposal } from "../model/useAgentProposal";
 import { useAgentRun } from "../model/useAgentRun";
 import { useAgentSelection } from "../model/useAgentSelection";
@@ -60,11 +67,13 @@ export function AgentRunPage(props: AgentRunPageProps) {
     props,
   );
   const onSessionProblem = useSessionProblemHandler(props);
-  const selections = useAgentSelection({
+  const writingRef = useRef(false);
+  const writes = {
     client,
     accountId,
     sessionId,
     runId,
+    writingRef,
     isCurrent,
     onSessionProblem,
     onReload: async () => !(await proposal.refetch()).isError,
@@ -73,6 +82,23 @@ export function AgentRunPage(props: AgentRunPageProps) {
       void session.refetch();
       void run.refetch();
     },
+  };
+  const selections = useAgentSelection({
+    ...writes,
+    onStored: () => void run.refetch(),
+  });
+  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+  const confirmation = useAgentConfirmation({
+    ...writes,
+    onRefused: () => run.refetch(),
+    onConfirmed: (next) =>
+      setAnnouncement((previous) => ({
+        id: (previous?.id ?? 0) + 1,
+        message: copy.confirmDone.replace(
+          "{state}",
+          copy[`agent.state.${next.state}`],
+        ),
+      })),
   });
   const load =
     !known || outcome === "sessionNotFound" || outcome === "runNotFound"
@@ -122,6 +148,8 @@ export function AgentRunPage(props: AgentRunPageProps) {
                   run={run.data}
                   participants={session.data.inputs.participants}
                   selections={selections}
+                  confirmation={confirmation}
+                  reading={run.isFetching}
                 />
               ) : proposalFailed ? (
                 <FeedbackBanner
@@ -160,6 +188,7 @@ export function AgentRunPage(props: AgentRunPageProps) {
           </AgentRunLayout>
         )}
       </PlanAccessGate>
+      <LiveAnnouncer announcement={announcement} testId="confirm-announcer" />
     </section>
   );
 }

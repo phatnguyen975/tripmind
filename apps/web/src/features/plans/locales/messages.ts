@@ -96,6 +96,22 @@ const vi = {
   selectionRunLimit: "Lượt chạy này đã hết số lần tạo lịch.",
   selectionSessionClosed: "Kế hoạch này đã đóng nên không sửa được lựa chọn.",
   selectionFailed: "Không lưu được lựa chọn. Hãy thử lại.",
+  confirmAction: "Xác nhận và tạo lịch",
+  confirmSending: "Đang xác nhận…",
+  confirmJump: "Đến phần xác nhận",
+  confirmDone: "Đã gửi xác nhận. {state}",
+  confirmStale:
+    "Lựa chọn đã thay đổi. Hãy xem lại lựa chọn mới nhất trước khi xác nhận.",
+  confirmNotConfirmable: "Đề xuất này chưa đủ điều kiện để xác nhận.",
+  confirmInputsChanged:
+    "Thông tin chuyến đi đã thay đổi nên không xác nhận được.",
+  confirmStartNew: "Mở kế hoạch để bắt đầu lượt mới",
+  confirmSessionClosed: "Kế hoạch này đã đóng nên không xác nhận được.",
+  confirmBusy:
+    "Dịch vụ lập lịch đang bận. Lựa chọn vẫn được lưu và chưa xác nhận.",
+  confirmFailed: "Chưa xác nhận được. Hãy thử lại.",
+  selectionConfirmed: "Đã xác nhận",
+  selectionUnconfirmed: "Chưa xác nhận",
   agentRunTitle: "Lượt lập lịch với AI",
   agentViewRun: "Xem lượt chạy",
   agentBackToPlanner: "Về kế hoạch",
@@ -483,6 +499,22 @@ const en: PlansMessages = {
   selectionSessionClosed:
     "This plan is closed, so the selection cannot change.",
   selectionFailed: "The choice could not be saved. Try again.",
+  confirmAction: "Confirm and build itinerary",
+  confirmSending: "Confirming…",
+  confirmJump: "Jump to confirmation",
+  confirmDone: "Selection confirmed. {state}",
+  confirmStale:
+    "The selection changed. Review the latest choices before confirming.",
+  confirmNotConfirmable: "This proposal cannot be confirmed.",
+  confirmInputsChanged:
+    "Trip details changed, so this selection cannot be confirmed.",
+  confirmStartNew: "Open the planner to start a new run",
+  confirmSessionClosed:
+    "This plan is closed, so the selection cannot be confirmed.",
+  confirmBusy: "Planning is busy. Your selection is saved and not confirmed.",
+  confirmFailed: "The confirmation could not be sent. Try again.",
+  selectionConfirmed: "Confirmed",
+  selectionUnconfirmed: "Not confirmed yet",
   agentRunTitle: "Assistant run",
   agentViewRun: "View run",
   agentBackToPlanner: "Back to planner",

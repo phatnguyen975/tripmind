@@ -1,17 +1,26 @@
-import { useId } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import { useLocale } from "@/shared/i18n";
 import { Panel } from "@/shared/ui";
 import type { AgentProposal, AgentSelection } from "../api/agentRunSchemas";
 import { startingPlaceName } from "../api/plansApi";
 import { plansMessages } from "../locales/messages";
 
-/** The places the saved selection pins and removes. */
+/**
+ * The places the saved selection pins and removes, then what can be done with
+ * it. The region takes focus when a link jumps to it.
+ */
 export function SelectionSummary({
+  ref,
+  id,
   selection,
   candidates,
+  children,
 }: {
+  ref: Ref<HTMLElement>;
+  id: string;
   selection: AgentSelection;
   candidates: AgentProposal["candidates"];
+  children: ReactNode;
 }) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -24,7 +33,7 @@ export function SelectionSummary({
   ] as const;
 
   return (
-    <section aria-labelledby={titleId}>
+    <section ref={ref} id={id} tabIndex={-1} aria-labelledby={titleId}>
       <Panel className="space-y-3 break-words">
         <h2 id={titleId} className="text-xl font-bold">
           {copy.selectionTitle}
@@ -50,6 +59,7 @@ export function SelectionSummary({
             </div>
           );
         })}
+        {children}
       </Panel>
     </section>
   );
