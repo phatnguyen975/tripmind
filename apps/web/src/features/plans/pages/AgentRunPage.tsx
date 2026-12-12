@@ -16,6 +16,7 @@ import {
 } from "../model/planAccess";
 import { describePlanningProblem } from "../model/planningProblem";
 import { useAgentConfirmation } from "../model/useAgentConfirmation";
+import { useAgentProgress } from "../model/useAgentProgress";
 import { useAgentProposal } from "../model/useAgentProposal";
 import { useAgentRun } from "../model/useAgentRun";
 import { useAgentSelection } from "../model/useAgentSelection";
@@ -56,6 +57,14 @@ export function AgentRunPage(props: AgentRunPageProps) {
       ? (session.data.currentRunId ?? null)
       : null;
   const run = useAgentRun({ client, accountId, sessionId, runId });
+  const progress = useAgentProgress({
+    client,
+    accountId,
+    sessionId,
+    runId,
+    run,
+    isCurrent,
+  });
   const proposal = useAgentProposal({
     client,
     accountId,
@@ -184,7 +193,7 @@ export function AgentRunPage(props: AgentRunPageProps) {
                     tone="error"
                     message={copy.agentReadFailed}
                     action={
-                      <Button onClick={() => void run.refetch()}>
+                      <Button onClick={progress.checkNow}>
                         {copy.tryAgain}
                       </Button>
                     }

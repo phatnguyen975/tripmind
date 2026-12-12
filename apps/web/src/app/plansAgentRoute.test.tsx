@@ -125,12 +125,16 @@ describe("Agent route: the current run", () => {
         method: "GET",
         path: `/planning-sessions/${plannerSessionId}/agent-runs/${runId}`,
       },
+      {
+        method: "GET",
+        path: `/planning-sessions/${plannerSessionId}/agent-runs/${runId}/events`,
+      },
     ];
 
     const first = renderAt(routePath);
     expect(await screen.findByText("Đang xử lý")).toBeVisible();
     expect(screen.getByText("Đang tìm địa điểm")).toBeVisible();
-    expect(requests).toEqual(reads);
+    await waitFor(() => expect(requests).toEqual(reads));
     first.unmount();
 
     renderAt(routePath);
@@ -349,4 +353,126 @@ describe("Agent route: languages", () => {
     ).toHaveAttribute("href", workspacePath);
     expect(document.title).toBe("Assistant run · TripMind");
   });
+});
+
+describe("Agent route: following the run", () => {
+  const processing = () =>
+    run({ state: "processing", milestone: "findingCandidates" });
+  const eventsPath = `/planning-sessions/${plannerSessionId}/agent-runs/${runId}/events`;
+
+  /** Serves the run's stream; the test writes into it or closes it. */
+  function serveEvents() {
+    const streams: {
+      signal: AbortSignal;
+      send: (snapshot: unknown) => void;
+      close: () => void;
+    }[] = [];
+    server.use(
+      http.get(
+        `${api}/planning-sessions/:id/agent-runs/:runId/events`,
+        ({ request }) => {
+          let controller!: ReadableStreamDefaultController<Uint8Array>;
+          const body = new ReadableStream<Uint8Array>({
+            start(value) {
+              controller = value;
+            },
+          });
+          streams.push({
+            signal: request.signal,
+            send: (snapshot) => {
+              const { progressRevision } = snapshot as {
+                progressRevision: number;
+              };
+              controller.enqueue(
+                new TextEncoder().encode(
+                  `id: ${progressRevision}\nevent: progress\ndata: ${JSON.stringify(snapshot)}\n\n`,
+                ),
+              );
+            },
+            close: () => controller.close(),
+          });
+          return new HttpResponse(body, {
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        },
+      ),
+    );
+    return streams;
+  }
+
+  async function follow() {
+    serveWorkspace();
+    serveRun(() => HttpResponse.json(processing()));
+    const streams = serveEvents();
+    const view = renderAt(routePath);
+    await waitFor(() => expect(streams).toHaveLength(1));
+    return { streams, view };
+  }
+
+  it("shows a streamed state without reading again", async () => {
+    const { streams } = await follow();
+    streams[0]!.send(
+      run({
+        progressRevision: 2,
+        state: "failed",
+        milestone: "finished",
+        outcome: {
+          code: "providerUnavailable",
+          message: "Dịch vụ AI tạm thời gián đoạn.",
+          severity: "error",
+        },
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Dịch vụ AI tạm thời gián đoạn.",
+    );
+    expect(runReads().map((request) => request.path)).toEqual([
+      expect.stringMatching(new RegExp(`${runId}$`)),
+      eventsPath,
+    ]);
+    expect(sent("POST")).toEqual([]);
+  });
+
+  it("closes the stream when the creator leaves the route", async () => {
+    const user = userEvent.setup();
+    const { streams } = await follow();
+
+    await user.click(await workspaceLink());
+
+    await waitFor(() => expect(streams[0]!.signal.aborted).toBe(true));
+  });
+
+  it("closes the stream when the creator signs out elsewhere", async () => {
+    const { streams } = await follow();
+    const otherTab = new BroadcastChannel("tripmind-session-sync");
+
+    otherTab.postMessage({ type: "signedOut" });
+
+    await waitFor(() => expect(streams[0]!.signal.aborted).toBe(true));
+    otherTab.close();
+  });
+
+  it.each([
+    ["denied", 403, "access-denied", "Tài khoản này không lập được kế hoạch"],
+    ["missing", 404, "agent-run-not-found", "Không tìm thấy kế hoạch"],
+    [
+      "signed out",
+      401,
+      "invalid-access-token",
+      "Hãy đăng nhập để lập kế hoạch",
+    ],
+  ])(
+    "shows the %s surface when the read after a closed stream fails",
+    async (_name, status, type, heading) => {
+      const { streams } = await follow();
+      serveSession(null);
+      serveRun(() => problem(type, status));
+
+      streams[0]!.close();
+
+      await stateHeading(heading);
+      expect(streams).toHaveLength(1);
+    },
+  );
 });

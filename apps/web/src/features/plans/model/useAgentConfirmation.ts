@@ -5,6 +5,7 @@ import { useLocale } from "@/shared/i18n";
 import { confirmAgentSelection } from "../api/agentRunsApi";
 import type { AgentProposal, AgentRun } from "../api/agentRunSchemas";
 import { plansQueryKeys } from "../api/plansApi";
+import { applyRunSnapshot } from "./applyRunSnapshot";
 import {
   describePlanningProblem,
   type PlanningProblem,
@@ -67,16 +68,8 @@ export function useAgentConfirmation({
 
   const accept = async (next: AgentRun, sent: number, ran: string) => {
     const runKey = plansQueryKeys.run(accountId, sessionId, ran, locale);
-    // A read sent before the confirmation must not replace its answer.
-    await queryClient.cancelQueries({ queryKey: runKey });
+    await applyRunSnapshot(queryClient, runKey, next, isCurrent);
     if (!isCurrent()) return;
-    queryClient.setQueryData<AgentRun>(runKey, (shown) =>
-      shown &&
-      (shown.runId !== next.runId ||
-        shown.progressRevision > next.progressRevision)
-        ? shown
-        : next,
-    );
     if (next.selectionRevision !== sent) return;
     queryClient.setQueryData<AgentProposal>(
       plansQueryKeys.proposal(accountId, sessionId, ran),
