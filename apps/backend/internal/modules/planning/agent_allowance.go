@@ -178,8 +178,8 @@ func (u AgentUsage) AfterProviderFailure(failure AgentProviderFailure, wait time
 // AgentAvailableResult carries a checked result or safe preview selected by the
 // stage. A nil selection revision denotes a proposal-stage result.
 type AgentAvailableResult[T any] struct {
-	SelectionRevision *int64
-	Value             T
+	SelectionRevision *int64 `json:"selectionRevision"`
+	Value             T      `json:"value"`
 }
 
 func (r *AgentAvailableResult[T]) ForSelection(revision *int64) *AgentAvailableResult[T] {

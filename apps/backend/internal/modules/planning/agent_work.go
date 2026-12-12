@@ -53,7 +53,7 @@ func (p AgentProgress) ValidateFor(stage string) error {
 		}
 	case "failed":
 		switch p.Outcome {
-		case "providerUnavailable", "invalidModelOutput", "profileUnavailable":
+		case "providerUnavailable", "invalidModelOutput", "profileUnavailable", "checkpointUnavailable":
 			if p.Milestone == "finished" {
 				return nil
 			}

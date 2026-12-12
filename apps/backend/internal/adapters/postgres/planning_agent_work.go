@@ -113,6 +113,10 @@ func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz
 }
 
 func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.AgentClaim, progress planning.AgentProgress) error {
+	return w.publishAgentProgress(ctx, claim, nil, progress)
+}
+
+func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim planning.AgentClaim, checkpoint []byte, progress planning.AgentProgress) error {
 	if err := progress.ValidateFor(claim.Stage); err != nil {
 		return err
 	}
@@ -126,7 +130,7 @@ func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.A
 			return err
 		}
 		if accounting.HasPending {
-			if state != "processing" {
+			if state != "processing" || checkpoint != nil {
 				return errAgentDispatchPending
 			}
 		} else {
@@ -139,7 +143,8 @@ func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.A
 			}
 		}
 		revision, err := q.UpdateClaimedAgentProgress(ctx, planningsql.UpdateClaimedAgentProgressParams{
-			RunID: id, NextState: state, Milestone: &progress.Milestone, OutcomeCode: progress.Outcome, RecordedAt: at,
+			RunID: id, NextState: state, Checkpoint: checkpoint,
+			Milestone: &progress.Milestone, OutcomeCode: progress.Outcome, RecordedAt: at,
 		})
 		if err != nil {
 			return err
@@ -193,7 +198,8 @@ func (w PlanningAgentWork) withCurrentClaim(ctx context.Context, claim planning.
 		expiry, err := q.LockCurrentAgentClaim(ctx, planningsql.LockCurrentAgentClaimParams{
 			RunID: id, SessionID: session, ActorID: actor, ClaimToken: token,
 			Stage: claim.Stage, StageRevision: claim.StageRevision, InputRevision: claim.InputRevision,
-			SelectionRevision: claim.SelectionRevision, DraftRevision: claim.DraftRevision,
+			ModelProfileVersion: claim.ProfileVersion,
+			SelectionRevision:   claim.SelectionRevision, DraftRevision: claim.DraftRevision,
 		})
 		if err != nil {
 			return err

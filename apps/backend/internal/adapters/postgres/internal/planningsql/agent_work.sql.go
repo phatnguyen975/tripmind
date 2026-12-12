@@ -138,23 +138,25 @@ WHERE r.id = $1 AND r.session_id = $2
     AND r.actor_id = $3 AND r.claim_token = $4
     AND r.state = 'processing' AND r.stage = $5
     AND r.stage_revision = $6
-    AND r.input_revision = $7
-    AND r.selection_revision IS NOT DISTINCT FROM $8::bigint
+    AND r.model_profile_version = $7
+    AND r.input_revision = $8
+    AND r.selection_revision IS NOT DISTINCT FROM $9::bigint
     AND s.mode = 'agent' AND s.state = 'open' AND s.input_revision = r.input_revision
-    AND s.draft_revision = $9
+    AND s.draft_revision = $10
 FOR UPDATE OF r
 `
 
 type LockCurrentAgentClaimParams struct {
-	RunID             pgtype.UUID
-	SessionID         pgtype.UUID
-	ActorID           pgtype.UUID
-	ClaimToken        pgtype.UUID
-	Stage             string
-	StageRevision     int64
-	InputRevision     int64
-	SelectionRevision *int64
-	DraftRevision     int64
+	RunID               pgtype.UUID
+	SessionID           pgtype.UUID
+	ActorID             pgtype.UUID
+	ClaimToken          pgtype.UUID
+	Stage               string
+	StageRevision       int64
+	ModelProfileVersion string
+	InputRevision       int64
+	SelectionRevision   *int64
+	DraftRevision       int64
 }
 
 // Authority and the workspace are locked first. The caller samples its clock
@@ -167,6 +169,7 @@ func (q *Queries) LockCurrentAgentClaim(ctx context.Context, arg LockCurrentAgen
 		arg.ClaimToken,
 		arg.Stage,
 		arg.StageRevision,
+		arg.ModelProfileVersion,
 		arg.InputRevision,
 		arg.SelectionRevision,
 		arg.DraftRevision,
@@ -245,21 +248,23 @@ func (q *Queries) LockQueuedAgentWork(ctx context.Context, arg LockQueuedAgentWo
 const updateClaimedAgentProgress = `-- name: UpdateClaimedAgentProgress :one
 UPDATE agent_runs
 SET state = $1::text,
-    progress_code = $2,
+    checkpoint = coalesce($2::jsonb, checkpoint),
+    progress_code = $3,
     progress_revision = progress_revision + 1,
     stage_revision = stage_revision + CASE WHEN $1::text = 'processing' THEN 0 ELSE 1 END,
     claim_token = CASE WHEN $1::text = 'processing' THEN claim_token END,
     claim_expires_at = CASE WHEN $1::text = 'processing' THEN claim_expires_at END,
     processing_accounted_at = CASE WHEN $1::text = 'processing' THEN processing_accounted_at END,
-    outcome_code = nullif($3::text, ''),
+    outcome_code = nullif($4::text, ''),
     finished_at = CASE WHEN $1::text IN ('completed', 'limited', 'failed', 'cancelled')
-        THEN $4::timestamptz END
-WHERE id = $5
+        THEN $5::timestamptz END
+WHERE id = $6
 RETURNING stage_revision
 `
 
 type UpdateClaimedAgentProgressParams struct {
 	NextState   string
+	Checkpoint  []byte
 	Milestone   *string
 	OutcomeCode string
 	RecordedAt  pgtype.Timestamptz
@@ -270,6 +275,7 @@ type UpdateClaimedAgentProgressParams struct {
 func (q *Queries) UpdateClaimedAgentProgress(ctx context.Context, arg UpdateClaimedAgentProgressParams) (int64, error) {
 	row := q.db.QueryRow(ctx, updateClaimedAgentProgress,
 		arg.NextState,
+		arg.Checkpoint,
 		arg.Milestone,
 		arg.OutcomeCode,
 		arg.RecordedAt,

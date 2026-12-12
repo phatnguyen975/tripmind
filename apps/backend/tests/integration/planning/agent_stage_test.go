@@ -62,6 +62,10 @@ func TestAgentStageRunnerResumesPinnedProfileAndCompletedCheckpoint(t *testing.T
 			func(context.Context) ([]planning.AgentAttemptOutcome, error) {
 				return nil, errors.New("unobserved provider result with private data")
 			})
+		if saveErr := stage.Save(ctx, planning.AgentStageData{CheckedPlaceIDs: []string{"p002"}},
+			planning.AgentProgress{Milestone: "findingCandidates"}); saveErr == nil {
+			t.Fatal("unsettled dispatch advanced the checkpoint")
+		}
 		return planning.AgentStageOutput{}, err
 	}
 	if found, err := runner.RunOne(s.ctx, 1, time.Minute); !found || !errors.Is(err, planning.ErrAgentStageInterrupted) {
@@ -168,5 +172,86 @@ func TestAgentStageRunnerFailsClosedWithoutPinnedProfile(t *testing.T) {
 		AND p.draft = '{"v":1,"itinerary":[]}'::jsonb`).Scan(&failed)
 	if err != nil || failed != 2 {
 		t.Fatalf("safe profile failures = %d, %v", failed, err)
+	}
+}
+
+func TestAgentStageRunnerStopsAfterCancellationOrSupersession(t *testing.T) {
+	for _, change := range []string{"cancel", "supersede"} {
+		t.Run(change, func(t *testing.T) {
+			s := newStore(t)
+			seedAgentWork(t, s)
+			now := time.Date(2026, 12, 7, 3, 1, 0, 0, time.UTC)
+			clock := func() time.Time { return now }
+			work := postgres.PlanningAgentWork{Pool: s.pool, Now: clock}
+			runner := planning.AgentStageRunner{
+				Store: work, Now: clock,
+				ResolveProfile: func(_ context.Context, version string) (planning.AgentExecutionProfile, error) {
+					return planning.AgentExecutionProfile{Version: version, Provider: "fake", Model: "fake",
+						PromptRevision: "fixture", ToolSchemaRevision: "fixture"}, nil
+				},
+				Execute: func(ctx context.Context, stage planning.AgentStage) (planning.AgentStageOutput, error) {
+					if err := stage.Save(ctx, planning.AgentStageData{CheckedPlaceIDs: []string{"p001"}},
+						planning.AgentProgress{Milestone: "findingCandidates"}); err != nil {
+						return planning.AgentStageOutput{}, err
+					}
+					if change == "cancel" {
+						sessions := postgres.PlanningSessions{Pool: s.pool, AgentModeEnabled: true}
+						if _, err := sessions.CancelSession(ctx, stage.Claim.ActorID, stage.Claim.SessionID, now); err != nil {
+							t.Fatal(err)
+						}
+					} else {
+						// Admission's current-run pointer has moved away from this claim.
+						s.exec("UPDATE planning_sessions SET current_run_id = NULL WHERE id = $1", stage.Claim.SessionID)
+					}
+					err := stage.Dispatch(ctx, planning.AgentDispatchRequest{Operation: planning.AgentModelAttempt, Window: time.Second},
+						func(context.Context) ([]planning.AgentAttemptOutcome, error) {
+							t.Error("stage dispatched after losing its claim")
+							return nil, nil
+						})
+					return planning.AgentStageOutput{}, err
+				},
+			}
+			if found, err := runner.RunOne(s.ctx, 1, time.Minute); !found || !errors.Is(err, planning.ErrAgentClaimStale) {
+				t.Fatalf("obsolete stage = %t, %v", found, err)
+			}
+			var protected bool
+			err := s.conn.QueryRow(s.ctx, `SELECT r.checkpoint->'data'->'checkedPlaceIds' = '["p001"]'::jsonb
+				AND s.draft = '{"v":1,"itinerary":[]}'::jsonb
+				AND NOT EXISTS (SELECT 1 FROM agent_run_events e WHERE e.run_id = r.id AND e.event_type = 'model_dispatch')
+				FROM agent_runs r JOIN planning_sessions s ON s.id = r.session_id WHERE r.id = $1`,
+				workOne).Scan(&protected)
+			if err != nil || !protected {
+				t.Fatalf("durable checkpoint and draft protected = %t, %v", protected, err)
+			}
+		})
+	}
+}
+
+func TestAgentStageRunnerRejectsAnUnsafeCheckpoint(t *testing.T) {
+	s := newStore(t)
+	seedAgentWork(t, s)
+	s.exec(`UPDATE agent_runs SET checkpoint = '{"v":1,"stage":"proposal","stageRevision":1,
+		"data":{"checkedPlaceIds":["p001"],"continuation":"unexpected raw provider state"}}' WHERE id = $1`, workOne)
+	now := time.Date(2026, 12, 7, 3, 1, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+	work := postgres.PlanningAgentWork{Pool: s.pool, Now: clock}
+	runner := planning.AgentStageRunner{
+		Store: work, Now: clock,
+		ResolveProfile: func(context.Context, string) (planning.AgentExecutionProfile, error) {
+			t.Error("resolved a profile before checking the invalid stage context")
+			return planning.AgentExecutionProfile{}, nil
+		},
+		Execute: func(context.Context, planning.AgentStage) (planning.AgentStageOutput, error) {
+			t.Error("ran a stage with unsafe checkpoint data")
+			return planning.AgentStageOutput{}, nil
+		},
+	}
+	if found, err := runner.RunOne(s.ctx, 1, time.Minute); !found || err != nil {
+		t.Fatalf("invalid stage context = %t, %v", found, err)
+	}
+	var state, code string
+	err := s.conn.QueryRow(s.ctx, "SELECT state, outcome_code FROM agent_runs WHERE id = $1", workOne).Scan(&state, &code)
+	if err != nil || state != "failed" || code != "checkpointUnavailable" {
+		t.Fatalf("invalid stage outcome = %s, %s, %v", state, code, err)
 	}
 }

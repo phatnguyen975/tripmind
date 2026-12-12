@@ -97,7 +97,7 @@ func agentSnapshotOutcome(run planning.AgentAdmissionResult, language planning.L
 		vi, en = "Thông tin chuyến đi đã thay đổi.", "The trip inputs have changed."
 	case "toolLimit", "processingLimit", "repairLimit", "providerLimit":
 		vi, en = "Lượt lập kế hoạch đã đạt giới hạn xử lý.", "The planning run reached a processing limit."
-	case "providerUnavailable", "invalidModelOutput":
+	case "providerUnavailable", "invalidModelOutput", "profileUnavailable", "checkpointUnavailable":
 		vi, en = "Lượt lập kế hoạch chưa thể hoàn tất.", "The planning run could not finish."
 	case "candidateShortfall":
 		vi, en = "Chưa tìm đủ địa điểm phù hợp.", "The run found too few eligible places."

@@ -66,6 +66,7 @@ WHERE r.id = sqlc.arg(run_id) AND r.session_id = sqlc.arg(session_id)
     AND r.actor_id = sqlc.arg(actor_id) AND r.claim_token = sqlc.arg(claim_token)
     AND r.state = 'processing' AND r.stage = sqlc.arg(stage)
     AND r.stage_revision = sqlc.arg(stage_revision)
+    AND r.model_profile_version = sqlc.arg(model_profile_version)
     AND r.input_revision = sqlc.arg(input_revision)
     AND r.selection_revision IS NOT DISTINCT FROM sqlc.narg(selection_revision)::bigint
     AND s.mode = 'agent' AND s.state = 'open' AND s.input_revision = r.input_revision
@@ -76,6 +77,7 @@ FOR UPDATE OF r;
 -- The caller holds the current claim lock and has checked its expiry.
 UPDATE agent_runs
 SET state = sqlc.arg(next_state)::text,
+    checkpoint = coalesce(sqlc.narg(checkpoint)::jsonb, checkpoint),
     progress_code = sqlc.arg(milestone),
     progress_revision = progress_revision + 1,
     stage_revision = stage_revision + CASE WHEN sqlc.arg(next_state)::text = 'processing' THEN 0 ELSE 1 END,
