@@ -41,6 +41,11 @@ func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Dura
 		if err != nil {
 			return err
 		}
+		if err := q.InterruptAgentDispatchReservations(ctx, planningsql.InterruptAgentDispatchReservationsParams{
+			RunID: id, InterruptedAt: at,
+		}); err != nil {
+			return err
+		}
 		row, err := q.AssignAgentClaim(ctx, planningsql.AssignAgentClaimParams{
 			RunID: id, ClaimedAt: at, ExpiresAt: pgtype.Timestamptz{Time: now.Add(lease), Valid: true},
 		})
@@ -115,7 +120,24 @@ func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.A
 	if state == "" {
 		state = "processing"
 	}
-	return w.withCurrentClaim(ctx, claim, func(q *planningsql.Queries, id pgtype.UUID, at pgtype.Timestamptz) error {
+	return w.withCurrentClaim(ctx, claim, func(q *planningsql.Queries, id pgtype.UUID, at, _ pgtype.Timestamptz) error {
+		accounting, err := q.ReadAgentDispatchUsage(ctx, id)
+		if err != nil {
+			return err
+		}
+		if accounting.HasPending {
+			if state != "processing" {
+				return errAgentDispatchPending
+			}
+		} else {
+			usage, err := agentUsage(accounting).WithProcessingSince(accounting.ProcessingAccountedAt.Time, at.Time)
+			if err != nil {
+				return err
+			}
+			if err := writeAgentDispatchUsage(ctx, q, id, at, usage); err != nil {
+				return err
+			}
+		}
 		revision, err := q.UpdateClaimedAgentProgress(ctx, planningsql.UpdateClaimedAgentProgressParams{
 			RunID: id, NextState: state, Milestone: &progress.Milestone, OutcomeCode: progress.Outcome, RecordedAt: at,
 		})
@@ -131,7 +153,7 @@ func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.A
 // withCurrentClaim follows the workspace write order and keeps the guarded
 // changes in one transaction. External work must stay outside this boundary.
 func (w PlanningAgentWork) withCurrentClaim(ctx context.Context, claim planning.AgentClaim,
-	write func(*planningsql.Queries, pgtype.UUID, pgtype.Timestamptz) error,
+	write func(*planningsql.Queries, pgtype.UUID, pgtype.Timestamptz, pgtype.Timestamptz) error,
 ) error {
 	if w.Pool == nil || w.Now == nil {
 		return errors.New("invalid Agent work store configuration")
@@ -180,7 +202,7 @@ func (w PlanningAgentWork) withCurrentClaim(ctx context.Context, claim planning.
 		if !expiry.Valid || !now.Before(expiry.Time) {
 			return planning.ErrAgentClaimStale
 		}
-		return write(q, id, pgtype.Timestamptz{Time: now, Valid: true})
+		return write(q, id, pgtype.Timestamptz{Time: now, Valid: true}, expiry)
 	})
 	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, planning.ErrAccessDenied) || errors.Is(err, planning.ErrSessionNotFound) {
 		return planning.ErrAgentClaimStale

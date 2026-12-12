@@ -193,12 +193,22 @@ func TestAgentDispatchConfirmationWaitAndFinalChecks(t *testing.T) {
 	}
 	requireDispatchCounters(t, s, claim.RunID, 4, 1, 12_000)
 	*now = now.Add(5 * time.Minute)
+	busy, ok, err := work.Claim(s.ctx, 1, 2*time.Minute)
+	if err != nil || !ok || busy.RunID != workTwo {
+		t.Fatalf("competing claim = %+v, %t, %v", busy, ok, err)
+	}
 	// Confirmation belongs to the proposal ticket. Simulate its committed
 	// generation handoff, then leave the run queued for one more minute.
 	s.exec(`UPDATE agent_runs SET stage = 'generation', state = 'queued', queued_at = $2,
 		tool_attempt_count = 10 WHERE id = $1`, claim.RunID, *now)
 	*now = now.Add(time.Minute)
-	claim, ok, err := work.Claim(s.ctx, 1, time.Minute)
+	if _, ok, err := work.Claim(s.ctx, 1, time.Minute); err != nil || ok {
+		t.Fatalf("generation claimed with full capacity: %t, %v", ok, err)
+	}
+	if err := work.PublishProgress(s.ctx, busy, planning.AgentProgress{Milestone: "findingCandidates", State: "awaiting_confirmation"}); err != nil {
+		t.Fatal(err)
+	}
+	claim, ok, err = work.Claim(s.ctx, 1, time.Minute)
 	if err != nil || !ok || claim.Stage != "generation" {
 		t.Fatalf("generation claim = %+v, %t, %v", claim, ok, err)
 	}
@@ -218,4 +228,82 @@ func TestAgentDispatchConfirmationWaitAndFinalChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireDispatchCounters(t, s, claim.RunID, 12, 1, 13_000)
+}
+
+func TestAgentDispatchRejectsSuccessfulResultsPastTheDeadline(t *testing.T) {
+	s, work, claim, now := dispatchFixture(t)
+	reserved, err := work.ReserveDispatch(s.ctx, claim,
+		planning.AgentDispatchRequest{Operation: planning.AgentModelAttempt, Window: 500 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(800 * time.Millisecond)
+	settlement := planning.AgentDispatchSettlement{CompletedAt: *now, Outcomes: []planning.AgentAttemptOutcome{planning.AgentAttemptSucceeded}}
+	if err := work.SettleDispatch(s.ctx, claim, reserved, settlement); err == nil {
+		t.Fatal("late success settled")
+	}
+	requireDispatchEvents(t, s, reserved, "reserved")
+	settlement.Outcomes[0] = planning.AgentAttemptFailed
+	if err := work.SettleDispatch(s.ctx, claim, reserved, settlement); err != nil {
+		t.Fatal(err)
+	}
+	requireDispatchEvents(t, s, reserved, "failed")
+	requireDispatchCounters(t, s, claim.RunID, 4, 1, 10_800)
+}
+
+func TestAgentDispatchUsesCurrentLeaseAndProcessingDeadline(t *testing.T) {
+	s, work, claim, now := dispatchFixture(t)
+	*now = claim.ExpiresAt.Add(-500 * time.Millisecond)
+	s.exec(`UPDATE agent_runs SET processing_ms = 89500, processing_accounted_at = $2 WHERE id = $1`, claim.RunID, *now)
+	// The stored expiry is authoritative even if the caller has a different copy.
+	claim.ExpiresAt = now.Add(time.Hour)
+	reserved, err := work.ReserveDispatch(s.ctx, claim,
+		planning.AgentDispatchRequest{Operation: planning.AgentModelAttempt, Window: time.Hour})
+	if err != nil || !reserved.Deadline.Equal(now.Add(500*time.Millisecond)) {
+		t.Fatalf("reservation at remaining lease and budget = %+v, %v", reserved, err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 4, 1, 90_000)
+}
+
+func TestAgentDispatchChargesRepairOnlyOnce(t *testing.T) {
+	s, work, claim, now := dispatchFixture(t)
+	request := planning.AgentDispatchRequest{Operation: planning.AgentRepairRound, Window: time.Second}
+	reserved, err := work.ReserveDispatch(s.ctx, claim, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 4, 2, 11_000)
+	*now = now.Add(100 * time.Millisecond)
+	settlement := planning.AgentDispatchSettlement{CompletedAt: *now, Outcomes: []planning.AgentAttemptOutcome{planning.AgentAttemptSucceeded}}
+	if err := work.SettleDispatch(s.ctx, claim, reserved, settlement); err != nil {
+		t.Fatal(err)
+	}
+	requireDispatchCounters(t, s, claim.RunID, 4, 2, 10_100)
+	if _, err := work.ReserveDispatch(s.ctx, claim, request); !errors.Is(err, planning.AgentRepairLimitReached) {
+		t.Fatalf("third repair reservation = %v", err)
+	}
+}
+
+func TestAgentDispatchUpgradesExistingClaimForRecovery(t *testing.T) {
+	s := newStoreAt(t, 14)
+	seedAgentWork(t, s)
+	startedAt := time.Date(2026, 12, 7, 3, 1, 0, 0, time.UTC)
+	now := startedAt.Add(time.Minute)
+	s.exec(`UPDATE agent_runs SET state = 'processing', claim_token = gen_random_uuid(),
+		first_processing_at = $2, claim_expires_at = $3 WHERE id = $1`, workOne, startedAt, now)
+	if _, err := s.migrations.Up(s.ctx); err != nil {
+		t.Fatal(err)
+	}
+	requireDispatchCounters(t, s, workOne, 4, 1, 10_000)
+	work := postgres.PlanningAgentWork{Pool: s.pool, Now: func() time.Time { return now }}
+	claim, found, err := work.Claim(s.ctx, 1, time.Minute)
+	if err != nil || !found || claim.RunID != workOne {
+		t.Fatalf("claim after upgrade = %+v, %t, %v", claim, found, err)
+	}
+	var first, accounted time.Time
+	if err := s.conn.QueryRow(s.ctx, `SELECT first_processing_at, processing_accounted_at
+		FROM agent_runs WHERE id = $1`, workOne).Scan(&first, &accounted); err != nil ||
+		!first.Equal(startedAt) || !accounted.Equal(now) {
+		t.Fatalf("timing after upgrade and reclaim = %v, %v, %v", first, accounted, err)
+	}
 }

@@ -41,6 +41,7 @@ FOR UPDATE OF r SKIP LOCKED;
 UPDATE agent_runs r
 SET state = 'processing', claim_token = gen_random_uuid(), claim_expires_at = sqlc.arg(expires_at),
     first_processing_at = coalesce(r.first_processing_at, sqlc.arg(claimed_at)),
+    processing_accounted_at = sqlc.arg(claimed_at),
     progress_revision = r.progress_revision + 1,
     progress_code = CASE
         WHEN r.state = 'processing' AND r.progress_code IS NOT NULL THEN r.progress_code
@@ -80,6 +81,7 @@ SET state = sqlc.arg(next_state)::text,
     stage_revision = stage_revision + CASE WHEN sqlc.arg(next_state)::text = 'processing' THEN 0 ELSE 1 END,
     claim_token = CASE WHEN sqlc.arg(next_state)::text = 'processing' THEN claim_token END,
     claim_expires_at = CASE WHEN sqlc.arg(next_state)::text = 'processing' THEN claim_expires_at END,
+    processing_accounted_at = CASE WHEN sqlc.arg(next_state)::text = 'processing' THEN processing_accounted_at END,
     outcome_code = nullif(sqlc.arg(outcome_code)::text, ''),
     finished_at = CASE WHEN sqlc.arg(next_state)::text IN ('completed', 'limited', 'failed', 'cancelled')
         THEN sqlc.arg(recorded_at)::timestamptz END

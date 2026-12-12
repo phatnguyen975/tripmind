@@ -53,7 +53,7 @@ func agentCounterUpgradeSnapshot(t *testing.T, s *store) string {
 	t.Helper()
 	var snapshot string
 	err := s.conn.QueryRow(s.ctx, `SELECT jsonb_build_array(
-		(SELECT to_jsonb(r) FROM agent_runs r WHERE id = $1),
+		(SELECT to_jsonb(r) - 'processing_accounted_at' FROM agent_runs r WHERE id = $1),
 		(SELECT to_jsonb(e) FROM agent_run_events e WHERE run_id = $1 AND event_no = 1),
 		(SELECT to_jsonb(p) FROM planning_sessions p WHERE id = $2),
 		(SELECT to_jsonb(p) FROM planning_sessions p WHERE id = $3),

@@ -43,6 +43,7 @@ const assignAgentClaim = `-- name: AssignAgentClaim :one
 UPDATE agent_runs r
 SET state = 'processing', claim_token = gen_random_uuid(), claim_expires_at = $1,
     first_processing_at = coalesce(r.first_processing_at, $2),
+    processing_accounted_at = $2,
     progress_revision = r.progress_revision + 1,
     progress_code = CASE
         WHEN r.state = 'processing' AND r.progress_code IS NOT NULL THEN r.progress_code
@@ -249,6 +250,7 @@ SET state = $1::text,
     stage_revision = stage_revision + CASE WHEN $1::text = 'processing' THEN 0 ELSE 1 END,
     claim_token = CASE WHEN $1::text = 'processing' THEN claim_token END,
     claim_expires_at = CASE WHEN $1::text = 'processing' THEN claim_expires_at END,
+    processing_accounted_at = CASE WHEN $1::text = 'processing' THEN processing_accounted_at END,
     outcome_code = nullif($3::text, ''),
     finished_at = CASE WHEN $1::text IN ('completed', 'limited', 'failed', 'cancelled')
         THEN $4::timestamptz END
