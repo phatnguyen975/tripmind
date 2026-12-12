@@ -20,6 +20,12 @@ put:
 
     Replaces the whole draft with the submitted one when `draftRevision` is current, stores it before responding and advances `draftRevision`. The draft survives reloads. The response includes a current evaluation when a checked release is active.
 
+    ### Selections
+
+    For a participant at a stop, send either `optionIds` for unit quantities or `options` with explicit quantities. The latter is available for Agent Mode. A visit-covering selection has quantity one. Repeating an option ID, including across entries for the same participant and stop, is invalid. A missing required admission selection or an empty Agent Mode selection is reported by the evaluation and prevents Save.
+
+    The creator may add, remove or move places without changing the run's confirmed selection. The draft keeps its originating run while it has stops. Clearing the itinerary clears that association. The write fences pending results based on an earlier draft revision.
+
     ### Stops and identity
 
     - Array order within a date is the visit order. Times are minutes from local midnight at the start of that date.
@@ -105,7 +111,9 @@ put:
                             additionalProperties: false
                             required:
                               - participantId
-                              - optionIds
+                            oneOf:
+                              - required: [optionIds]
+                              - required: [options]
                             properties:
                               participantId:
                                 $ref: ../../components/schemas/groups/member-id.yaml
@@ -118,6 +126,22 @@ put:
                                   type: string
                                   minLength: 1
                                   maxLength: 64
+                              options:
+                                type: array
+                                minItems: 1
+                                maxItems: 20
+                                description: Checked selections with quantities, for Agent Mode. Each option ID may appear once.
+                                items:
+                                  type: object
+                                  additionalProperties: false
+                                  required: [optionId, quantity]
+                                  properties:
+                                    optionId:
+                                      type: string
+                                      minLength: 1
+                                      maxLength: 64
+                                    quantity:
+                                      $ref: ../../components/schemas/planning/quantity.yaml
         example:
           draftRevision: 4
           itinerary:

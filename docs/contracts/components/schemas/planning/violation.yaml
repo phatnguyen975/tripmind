@@ -15,6 +15,8 @@ description: |-
   - `travelGap`: the gap from the starting point or the previous stop is shorter than the motorbike travel time.
   - `rain`: an outdoor stop overlaps an hour with rain probability above 60%.
   - `visitChargeUnresolved`, `optionUnresolved`, `multipleVisitOptions`: a participant's cost at a stop cannot be established.
+  - `agentSelectionRequired`: an Agent Mode stop has no checked selection for a participant.
+  - `agentAdmissionRequired`: a required admission charge is not represented by a checked visit-covering selection.
   - `individualBudgetExceeded`, `groupBudgetExceeded`: the estimate or total exceeds the budget.
   - `participantCapExceeded`: a participant's estimate exceeds the applicable cap. The cap's value and holder are never given.
   - `participantIneligible`: a selected participant is no longer an eligible member.

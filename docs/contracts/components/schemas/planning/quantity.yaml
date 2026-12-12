@@ -1,0 +1,6 @@
+type: integer
+minimum: 1
+maximum: 9007199254740991
+description: Positive whole-unit quantity represented exactly by JavaScript. The backend rejects any selection whose checked arithmetic cannot be represented safely.
+examples:
+  - 2

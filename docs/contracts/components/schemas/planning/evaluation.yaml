@@ -3,7 +3,12 @@ additionalProperties: false
 description: |-
   The backend's calculation of spending, violations and warnings for the session's current inputs and draft, using the active release, the holiday calendars, the current forecast, current eligibility and current limits. Client-supplied amounts never affect it.
 
-  Amounts are whole VND. A participant's cost at a stop is the selected option that covers the visit or, without one, the place's default visit charge, plus every selected add-on. A cost that cannot be established is null and is reported as a violation; known costs are still totalled.
+  ### Spending by mode
+
+  - **Manual Mode:** A participant's cost at a stop is the selected option that covers the visit or, without one, the place's default visit charge, plus selected add-ons.
+  - **Agent Mode:** Sum the checked unit prices multiplied by their selected quantities. Include a checked admission option when required and an explicit checked zero-priced option for free entry alone. The listed place price is reference information.
+
+  Amounts are whole VND. Unresolved costs are null and are reported as violations. Known costs are still totalled.
 required:
   - evaluatedAt
   - release

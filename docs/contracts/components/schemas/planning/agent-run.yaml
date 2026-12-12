@@ -1,0 +1,129 @@
+type: object
+additionalProperties: false
+required:
+  - runId
+  - inputRevision
+  - progressRevision
+  - state
+  - phase
+  - milestone
+  - proposalAvailable
+  - resultAvailable
+  - actions
+  - selectionRevision
+  - outcome
+properties:
+  runId:
+    $ref: ./agent-run-id.yaml
+  inputRevision:
+    $ref: ./revision.yaml
+    description: Session input revision captured at admission.
+  progressRevision:
+    $ref: ./revision.yaml
+    description: Monotonically increases when a saved change affects this run's snapshot, including selection edits, supersession, result adoption and same-run regeneration. Translation of the same message does not advance it.
+  state:
+    type: string
+    enum:
+      - queued
+      - processing
+      - awaitingConfirmation
+      - completed
+      - limited
+      - failed
+      - cancelled
+  phase:
+    type: string
+    enum:
+      - proposal
+      - generation
+      - repair
+  milestone:
+    type: string
+    description: Stable progress code. Known values are queued, findingCandidates, buildingSchedule, checkingSchedule, repairingDraft and finished. Treat other codes as generic progress.
+    minLength: 1
+  proposalAvailable:
+    type: boolean
+    description: The proposal read can return a complete proposal or a candidate preview.
+  resultAvailable:
+    type: boolean
+    description: The result read can return a checked draft or safe preview for this generation.
+  actions:
+    type: object
+    additionalProperties: false
+    description: Actions currently available for this run in the workspace. Recheck the input, selection and draft revisions on every write.
+    required: [editSelection, confirmSelection, adoptResult]
+    properties:
+      editSelection:
+        type: boolean
+        description: A complete selection can be edited in the current open session, including when a prior generation ended and the run can enter confirmation again.
+      confirmSelection:
+        type: boolean
+        description: The current saved selection can be submitted for confirmation. Queue availability is checked on submission.
+      adoptResult:
+        type: boolean
+        description: A checked result with violations can be submitted for adoption. Compare workspace revisions before sending the adoption request.
+  selectionRevision:
+    description: Current complete selection revision, or null without a complete proposal.
+    oneOf:
+      - $ref: ./revision.yaml
+      - type: "null"
+  outcome:
+    description: |-
+      Safe reason when further action is needed. A limit that stops work has error severity and requires a red warning with a text explanation.
+
+      Known codes include `candidateShortfall`, `toolLimit`, `processingLimit`, `repairLimit`, `providerLimit`, `providerUnavailable`, `invalidModelOutput`, `inputsChanged` and `superseded`. Use `state`, availability flags and the safe `message` when a code is unfamiliar.
+    oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+          - code
+          - message
+          - severity
+        properties:
+          code:
+            type: string
+            description: Stable outcome code. This is an open set.
+            minLength: 1
+          message:
+            type: string
+            description: Safe display text selected by Accept-Language.
+            minLength: 1
+          severity:
+            type: string
+            enum:
+              - info
+              - error
+      - type: "null"
+description: Latest saved run status. Match the run ID and compare progress revisions before updating the view. Run state and session state are separate.
+examples:
+  - runId: 125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+    inputRevision: 1
+    progressRevision: 1
+    state: queued
+    phase: proposal
+    milestone: queued
+    proposalAvailable: false
+    resultAvailable: false
+    actions:
+      editSelection: false
+      confirmSelection: false
+      adoptResult: false
+    selectionRevision: null
+    outcome: null
+  - runId: 125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+    inputRevision: 1
+    progressRevision: 9
+    state: limited
+    phase: repair
+    milestone: finished
+    proposalAvailable: true
+    resultAvailable: true
+    actions:
+      editSelection: false
+      confirmSelection: false
+      adoptResult: true
+    selectionRevision: 2
+    outcome:
+      code: toolLimit
+      message: The run reached its tool limit. You can review and edit the checked itinerary.
+      severity: error

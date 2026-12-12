@@ -1,0 +1,172 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session that owns the run.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+  - name: runId
+    in: path
+    required: true
+    description: Run in the specified session.
+    schema:
+      $ref: ../../components/schemas/planning/agent-run-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
+post:
+  operationId: confirmAgentSelection
+  tags:
+    - Itinerary Planning
+  summary: Confirm a saved selection for generation
+  description: |-
+    ### Access
+
+    Creator only. Use the current run of the open Agent Mode session.
+
+    ### Confirmation and Retry
+
+    Send the exact saved `selectionRevision` the creator reviewed. Only a complete proposal and an eligible, current selection can enter generation. Successful confirmation seals the selection and queues one generation for that revision in the same run, returning `202`. The creator does not send pins, removals, trip inputs or estimates here.
+
+    An authorized repeat of the same confirmation returns `200` with the current run snapshot, including when generation has completed, and does not queue work again. A stale revision that was never confirmed is a conflict. If the generation queue is full, confirmation does not take effect and the saved selection remains available for retry. Continued generation consumes the same run allowances.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Exact saved selection revision reviewed by the creator.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - selectionRevision
+          properties:
+            selectionRevision:
+              $ref: ../../components/schemas/planning/revision.yaml
+        example:
+          selectionRevision: 2
+  responses:
+    "200":
+      description: A replay of a previously accepted confirmation.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-run.yaml
+          example:
+            runId: 125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+            inputRevision: 1
+            progressRevision: 5
+            state: queued
+            phase: generation
+            milestone: queued
+            proposalAvailable: true
+            resultAvailable: false
+            actions:
+              editSelection: false
+              confirmSelection: false
+              adoptResult: false
+            selectionRevision: 2
+            outcome: null
+    "202":
+      description: Selection confirmed and generation queued.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+        Location:
+          description: Relative URI of the run snapshot.
+          schema:
+            type: string
+            format: uri-reference
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-run.yaml
+          example:
+            runId: 125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+            inputRevision: 1
+            progressRevision: 5
+            state: queued
+            phase: generation
+            milestone: queued
+            proposalAvailable: true
+            resultAvailable: false
+            actions:
+              editSelection: false
+              confirmSelection: false
+              adoptResult: false
+            selectionRevision: 2
+            outcome: null
+    "400":
+      $ref: ../../components/responses/planning/agent-unreadable-request.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/agent-resource-not-found.yaml
+    "409":
+      description: The supplied selection cannot be confirmed.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-write-conflict.yaml
+          examples:
+            agent-selection-stale:
+              value:
+                type: urn:tripmind:problem:agent-selection-stale
+                title: Selection revision changed
+                status: 409
+                detail: Read and review the current selection.
+            agent-selection-not-confirmable:
+              value:
+                type: urn:tripmind:problem:agent-selection-not-confirmable
+                title: A complete selection is required
+                status: 409
+                detail: Read the proposal and run status.
+            agent-input-revision-stale:
+              value:
+                type: urn:tripmind:problem:agent-input-revision-stale
+                title: Trip inputs have changed
+                status: 409
+                detail: Start a new run for the changed inputs.
+            agent-run-limit-reached:
+              value:
+                type: urn:tripmind:problem:agent-run-limit-reached
+                title: Run allowance exhausted
+                status: 409
+                detail: Review the available result or edit the existing draft.
+            planning-session-closed:
+              value:
+                type: urn:tripmind:problem:planning-session-closed
+                title: Planning session closed
+                status: 409
+                detail: This session cannot be changed.
+                state: cancelled
+                scheduleId: null
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/planning/agent-invalid-input.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      description: The generation queue cannot accept work yet. The selection remains unconfirmed and can be retried.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            agent-queue-unavailable:
+              value:
+                type: urn:tripmind:problem:agent-queue-unavailable
+                title: Agent planning is busy
+                status: 503
+                detail: Retry this confirmation when capacity returns.

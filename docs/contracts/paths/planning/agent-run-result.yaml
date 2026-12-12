@@ -1,0 +1,83 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session that owns the run.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+  - name: runId
+    in: path
+    required: true
+    description: Run in the specified session.
+    schema:
+      $ref: ../../components/schemas/planning/agent-run-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
+get:
+  operationId: getAgentRunResult
+  tags:
+    - Itinerary Planning
+  summary: Read the latest agent itinerary result
+  description: |-
+    ### Access
+
+    Creator only.
+
+    ### Reading the Result
+
+    Use this read when the snapshot has `resultAvailable: true`. The payload identifies the run, the selection and the result revision. A preview with incomplete checks is for display only. If the run has no generation result, use its snapshot for the safe outcome.
+
+    ### Editor and Save
+
+    A valid result can replace the draft only while the input and draft revisions used for generation still match the workspace. A checked result with violations remains in the run until the creator explicitly adopts it. A result with incomplete checks can be displayed as a preview.
+
+    Use the session read to open the current editable draft when a result has been applied. Its current evaluation supplies the `estimateDigest` for Save. The run check uses pinned execution evidence and may differ from the session evaluation.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: A checked agent result or safe itinerary preview.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-result.yaml
+          example:
+            runId: 125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13
+            resultRevision: 7
+            inputRevision: 1
+            selectionRevision: 2
+            appliedDraftRevision: null
+            release:
+              version: hcm-r1
+            itinerary: []
+            validation:
+              state: unchecked
+              spending: null
+              violations: []
+              warnings: []
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/agent-resource-not-found.yaml
+    "409":
+      description: The run exists but has no itinerary result to read.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/planning/../accounts/problem.yaml
+          examples:
+            agent-result-unavailable:
+              value:
+                type: urn:tripmind:problem:agent-result-unavailable
+                title: Agent result unavailable
+                status: 409
+                detail: Read the current run status for the available action.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

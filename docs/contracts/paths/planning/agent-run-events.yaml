@@ -1,0 +1,83 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session that owns the run.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+  - name: runId
+    in: path
+    required: true
+    description: Run in the specified session.
+    schema:
+      $ref: ../../components/schemas/planning/agent-run-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
+get:
+  operationId: streamAgentRunProgress
+  tags:
+    - Itinerary Planning
+  summary: Stream saved Agent Mode progress
+  description: |-
+    ### Access
+
+    Requires an active member and the creator of the session. A run from another session is treated as missing.
+
+    ### Stream
+
+    Send bearer authorization and request `text/event-stream`. Browser clients use a fetch-based reader so the access token remains in the authorization header. The UTF-8 stream starts with the latest saved snapshot and then sends saved status changes. Each blank-line-delimited `progress` event has `id` equal to the decimal `progressRevision` and `data` containing JSON in the same shape as the run snapshot. Ignore duplicate or older revisions for that run. The server can coalesce intermediate milestones. Reconnect receives the latest snapshot; this endpoint has no historical event replay.
+
+    ### Lifecycle
+
+    Expect a progress event or heartbeat comment at least every 15 seconds while the stream stays open. The server rechecks current access before status and heartbeat messages and closes the stream when access expires or is revoked. It closes after sending a snapshot for a run awaiting confirmation or an ended run. Stream capacity is bounded; stalled connections may close.
+
+    ### Recovery
+
+    Stop the stream when leaving the run view. After an interruption, read the snapshot and reconnect only if work is active. If repeated connections fail, poll the same snapshot with bounded backoff. Renew expired access through the normal session flow. Before streaming starts errors are problem responses; after it starts, closure triggers recovery.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Saved status events and heartbeat comments.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        text/event-stream:
+          schema:
+            type: string
+          example: |+
+            id: 1
+            event: progress
+            data: {"runId":"125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13","inputRevision":1,"progressRevision":1,"state":"queued","phase":"proposal","milestone":"queued","proposalAvailable":false,"resultAvailable":false,"actions":{"editSelection":false,"confirmSelection":false,"adoptResult":false},"selectionRevision":null,"outcome":null}
+
+            : heartbeat
+
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/agent-resource-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      description: Stream capacity is temporarily unavailable. The snapshot remains available.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+        Retry-After:
+          description: Suggested minimum wait in seconds before reconnecting, when supplied.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            agent-stream-unavailable:
+              value:
+                type: urn:tripmind:problem:agent-stream-unavailable
+                title: Progress stream unavailable
+                status: 503
+                detail: Read the latest run status and try streaming again later.

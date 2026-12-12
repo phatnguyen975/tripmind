@@ -1,0 +1,21 @@
+description: An unknown or unreadable session, or a run that does not belong to the named session. The response reveals no inaccessible resource.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      planning-session-not-found:
+        value:
+          type: urn:tripmind:problem:planning-session-not-found
+          title: Planning session not found
+          status: 404
+          detail: This planning session does not exist or is not yours.
+      agent-run-not-found:
+        value:
+          type: urn:tripmind:problem:agent-run-not-found
+          title: Agent run not found
+          status: 404
+          detail: The run does not belong to this session.

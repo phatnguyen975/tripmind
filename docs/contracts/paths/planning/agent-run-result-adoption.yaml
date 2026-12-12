@@ -1,0 +1,122 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session that owns the run.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+  - name: runId
+    in: path
+    required: true
+    description: Run in the specified session.
+    schema:
+      $ref: ../../components/schemas/planning/agent-run-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
+post:
+  operationId: adoptAgentRunResult
+  tags:
+    - Itinerary Planning
+  summary: Open a checked agent result as an editable draft
+  description: |-
+    ### Access
+
+    Creator only. Requires the current run of an open Agent Mode session.
+
+    ### Effect
+
+    Use this operation when the creator chooses to edit an itinerary that passed the output and selection checks and ran both mandatory backend checks, but still has violations. Confirm the replacement in the UI before submitting. On success TripMind replaces the editable draft, records the originating run, advances the draft revision and returns the session with a current evaluation. The usual draft guards apply if the result introduces a date, place or option. Valid current results are applied by generation itself.
+
+    ### Revisions and Recovery
+
+    Send the input and draft revisions of the workspace the creator intends to replace and the result revision they reviewed. A stale revision, superseded result or a run without a checked invalid draft leaves existing work intact. When the response is lost, read the session and the result's `appliedDraftRevision` to see whether adoption applied. Recording adoption does not change the revision of the checked result. Reusing an older draft revision cannot replace the new draft a second time. The current session evaluation controls later Save.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Reviewed result revision and expected workspace revisions.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - inputRevision
+            - draftRevision
+            - resultRevision
+          properties:
+            inputRevision:
+              $ref: ../../components/schemas/planning/revision.yaml
+            draftRevision:
+              $ref: ../../components/schemas/planning/revision.yaml
+            resultRevision:
+              $ref: ../../components/schemas/planning/revision.yaml
+        example:
+          inputRevision: 1
+          draftRevision: 4
+          resultRevision: 7
+  responses:
+    "200":
+      description: The updated editable session and its current evaluation.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/planning-session.yaml
+    "400":
+      $ref: ../../components/responses/planning/agent-unreadable-request.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/agent-resource-not-found.yaml
+    "409":
+      description: The workspace or run result cannot be used for this adoption.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-write-conflict.yaml
+          examples:
+            planning-session-closed:
+              value:
+                type: urn:tripmind:problem:planning-session-closed
+                title: Planning session closed
+                status: 409
+                detail: The session can no longer be edited.
+                state: cancelled
+                scheduleId: null
+            planning-revision-stale:
+              value:
+                type: urn:tripmind:problem:planning-revision-stale
+                title: Workspace revision changed
+                status: 409
+                detail: Review the current session before replacing the draft.
+                currentInputRevision: 2
+                currentDraft:
+                  draftRevision: 5
+                  itinerary: []
+            agent-result-stale:
+              value:
+                type: urn:tripmind:problem:agent-result-stale
+                title: Itinerary result changed
+                status: 409
+                detail: Review the latest available run result.
+            agent-result-not-editable:
+              value:
+                type: urn:tripmind:problem:agent-result-not-editable
+                title: This result cannot become a draft
+                status: 409
+                detail: Use an available checked result or edit the existing draft.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/planning/agent-invalid-input.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/planning/planning-unavailable.yaml

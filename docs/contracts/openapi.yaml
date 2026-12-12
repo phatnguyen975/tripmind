@@ -22,7 +22,7 @@ tags:
   - name: Groups
     description: Travel groups, invitation links, group budgets and personal caps.
   - name: Itinerary Planning
-    description: Private Manual Mode planning sessions and drafts, checked spending and validation, idempotent Save and saved schedules with over-budget status.
+    description: Private planning sessions and drafts, Agent Mode runs and progress, checked spending and validation, idempotent Save and saved schedules with over-budget status.
   - name: Publishing
     description: Public feed of visible posts, member moments, likes and comments.
 paths:
@@ -112,6 +112,22 @@ paths:
     $ref: ./paths/planning/evaluation.yaml
   /planning-sessions/{sessionId}/cancellation:
     $ref: ./paths/planning/cancellation.yaml
+  /planning-sessions/{sessionId}/agent-runs:
+    $ref: ./paths/planning/agent-runs.yaml
+  /planning-sessions/{sessionId}/agent-runs/{runId}:
+    $ref: ./paths/planning/agent-run.yaml
+  /planning-sessions/{sessionId}/agent-runs/{runId}/events:
+    $ref: ./paths/planning/agent-run-events.yaml
+  /planning-sessions/{sessionId}/agent-runs/{runId}/proposal:
+    $ref: ./paths/planning/agent-run-proposal.yaml
+  /planning-sessions/{sessionId}/agent-runs/{runId}/selection:
+    $ref: ./paths/planning/agent-run-selection.yaml
+  /planning-sessions/{sessionId}/agent-runs/{runId}/confirmation:
+    $ref: ./paths/planning/agent-run-confirmation.yaml
+  /planning-sessions/{sessionId}/agent-runs/{runId}/result:
+    $ref: ./paths/planning/agent-run-result.yaml
+  /planning-sessions/{sessionId}/agent-runs/{runId}/result/adoption:
+    $ref: ./paths/planning/agent-run-result-adoption.yaml
   /schedules:
     $ref: ./paths/planning/schedules.yaml
   /schedules/{scheduleId}:

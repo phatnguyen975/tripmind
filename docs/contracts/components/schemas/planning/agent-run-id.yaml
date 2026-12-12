@@ -1,0 +1,5 @@
+type: string
+format: uuid
+description: Opaque identifier of a private Agent Mode run.
+examples:
+  - 125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13

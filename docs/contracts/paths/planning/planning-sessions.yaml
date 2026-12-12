@@ -86,7 +86,7 @@ post:
   operationId: startPlanningSession
   tags:
     - Itinerary Planning
-  summary: Start a Manual Mode planning session
+  summary: Start a planning session
   description: |-
     ### Access
 
@@ -94,7 +94,7 @@ post:
 
     ### Effect
 
-    Creates an open Manual Mode session with an empty draft. An individual session has the creator as its only participant and the creator's budget. A group session selects every eligible member and uses the group's current budget; the creator may later deselect anyone, including themselves.
+    Creates an open session with an empty draft. Omit `mode` for `manual`, or send `agent` for Agent Mode. Creating a session does not admit an agent run. An individual session has the creator as its only participant and the creator's budget. A group session selects every eligible member and uses the group's current budget; the creator may later deselect anyone, including themselves.
 
     ### Inputs
 
@@ -132,6 +132,11 @@ post:
             - days
             - startingPlaceId
           properties:
+            mode:
+              $ref: ../../components/schemas/planning/planning-mode.yaml
+              type: string
+              default: manual
+              description: Planning mode for this session. Omit to create a Manual Mode session.
             scope:
               $ref: ../../components/schemas/planning/trip-scope.yaml
             groupId:

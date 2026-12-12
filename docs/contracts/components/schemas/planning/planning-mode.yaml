@@ -2,6 +2,6 @@ type: string
 enum:
   - manual
   - agent
-description: How the schedule is built. FEAT-004 creates only `manual` sessions. `agent` is reserved for Agent Mode.
+description: How the session builds its itinerary. `manual` uses direct editing. `agent` also supports candidate review and agent generation.
 examples:
   - manual

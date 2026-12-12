@@ -18,6 +18,8 @@ get:
 
     ### Content
 
+    Use `currentRunId`, when present and non-null, to retrieve the Agent Mode run after reload. A session read never starts or resumes execution on its own. The current run and the run that supplied the draft may differ.
+
     Returns the inputs, participant choices for a group trip, the draft with its revision and, for an open session, a current evaluation. While no checked release is active the read still succeeds with `evaluationStatus: unavailable`. Saved and cancelled sessions are returned read-only with `evaluationStatus: closed`; a saved session names its `scheduleId`.
   security:
     - accessToken: []
@@ -62,7 +64,7 @@ patch:
 
     ### Effect on the draft
 
-    Stops are kept, including stops on dates no longer in the trip. Removing a participant discards their selections and advances `draftRevision`. An added participant starts with no selections. Every accepted change advances `inputRevision`.
+    Stops are kept, including stops on dates no longer in the trip. Removing a participant discards their selections and advances `draftRevision`. An added participant starts with no selections. Every accepted change advances `inputRevision`. For Agent Mode, pending work based on an earlier input revision can no longer publish a result. The existing draft and its provenance stay available, subject to the participant-selection update above. Start a new run to request agent generation for the changed inputs.
 
     ### Order of checks
 
