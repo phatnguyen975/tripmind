@@ -62,3 +62,9 @@ b4d37373d0709fa6dc3fe213c13b18c0a51fbeac:apps/backend/tests/integration/publishi
 0c8ef1c886d43a121617a652a236f5ce7d1ed74b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:633
 3c34668201277b6f07381e9677d492457bd6fb2b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:223
 3c34668201277b6f07381e9677d492457bd6fb2b:apps/backend/tests/integration/publishing/live_contract_test.go:generic-api-key:224
+
+# Verified false positive: the example Idempotency-Key of the startAgentRun
+# contract (docs/contracts/paths/planning/agent-runs.yaml) in the FEAT-006-T08.1
+# client test. No system issued this value; it is a fixed string that the test
+# sends to a controlled mock. Format: commit:file:rule:line.
+95814e6d5544e3b5baa8a06496e6617cd1c4809b:apps/web/src/features/plans/api/agentRunsApi.test.ts:generic-api-key:10
