@@ -106,6 +106,7 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 	router := httpapi.NewRouter("")
 	evaluator := s.evaluator(cfg.now, source)
 	choices := bootstrap.PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: s.pool}})
+	sessions := postgres.PlanningSessions{Pool: s.pool, AgentModeEnabled: cfg.agentMode}
 	saves := planning.Saves{
 		Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: s.pool},
 		Store:    postgres.PlanningSchedules{Pool: s.pool, Hook: cfg.hook},
@@ -114,8 +115,8 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 	}
 	planningapi.RegisterRoutes(router, planningapi.Services{
 		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: s.pool}},
-		Start:         planning.SessionStart{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: s.pool}, Choices: choices},
-		Sessions:      planning.Sessions{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: s.pool}, Choices: choices},
+		Start:         planning.SessionStart{Evaluator: evaluator, Store: sessions, Choices: choices, AgentModeEnabled: cfg.agentMode},
+		Sessions:      planning.Sessions{Evaluator: evaluator, Store: sessions, Choices: choices},
 		Schedules:     saves,
 		ScheduleViews: saves,
 		ScheduleList:  saves,

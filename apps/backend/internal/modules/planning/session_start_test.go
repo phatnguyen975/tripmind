@@ -84,6 +84,7 @@ func TestStartStoresAnIndividualSessionAndEvaluatesIt(t *testing.T) {
 		t.Fatalf("sessions stored = %d, want 1", len(store.started))
 	}
 	want := planning.NewSession{
+		Mode:      planning.ManualMode,
 		CreatorID: linh,
 		Request: planning.RequestDocument{
 			V: 1,

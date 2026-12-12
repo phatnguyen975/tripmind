@@ -46,8 +46,11 @@ func (e *SessionClosedError) Error() string { return "the planning session is " 
 
 // SessionRecord is a stored session as its creator reads it.
 type SessionRecord struct {
-	ID        string
-	CreatorID string
+	Mode         string
+	CurrentRunID *string
+	DraftRunID   *string
+	ID           string
+	CreatorID    string
 	// CreatorDisplayName is the creator's current display name.
 	CreatorDisplayName string
 	// GroupID is the group of a group session, or nil.
@@ -72,7 +75,8 @@ type ListPosition struct {
 
 // SessionListItem is one open session of a creator's list as stored.
 type SessionListItem struct {
-	ID string
+	Mode string
+	ID   string
 	// Group is the group of a group session, or nil.
 	Group     *StartedGroup
 	StartDate string
@@ -206,7 +210,7 @@ func (s Sessions) List(ctx context.Context, actor Actor, query ListQuery) (Sessi
 			scope = GroupTrip
 		}
 		page.Items[i] = SessionSummary{
-			ID: item.ID, Mode: ManualMode, Scope: scope, Group: item.Group, StartDate: first, EndDate: last, UpdatedAt: item.UpdatedAt,
+			ID: item.ID, Mode: sessionMode(item.Mode), Scope: scope, Group: item.Group, StartDate: first, EndDate: last, UpdatedAt: item.UpdatedAt,
 		}
 	}
 	if more {
@@ -335,7 +339,8 @@ func (s Sessions) view(ctx context.Context, actor Actor, record SessionRecord, l
 // compose builds the response of a session from its evaluation outcome.
 func (s Sessions) compose(ctx context.Context, actor Actor, record SessionRecord, request EvaluationRequest, outcome assessment) (Session, error) {
 	session := Session{
-		ID: record.ID, Mode: ManualMode, State: record.State, ScheduleID: record.ScheduleID,
+		ID: record.ID, Mode: sessionMode(record.Mode), State: record.State, ScheduleID: record.ScheduleID,
+		CurrentRunID: record.CurrentRunID, DraftRunID: record.DraftRunID,
 		CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt,
 		InputRevision: record.InputRevision, DraftRevision: record.DraftRevision,
 		Scope: request.Mode, Days: request.Days,

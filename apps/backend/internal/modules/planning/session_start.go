@@ -20,8 +20,17 @@ const (
 	MaxDaysAhead = 365
 )
 
-// ManualMode is the planning mode of every session this capability starts.
-const ManualMode = "manual"
+const (
+	ManualMode = "manual"
+	AgentMode  = "agent"
+)
+
+func sessionMode(mode string) string {
+	if mode == "" {
+		return ManualMode
+	}
+	return mode
+}
 
 var (
 	// ErrAccessDenied reports an account that is not an active member.
@@ -64,8 +73,9 @@ type DayInput struct {
 	ClosesAtMinute *int
 }
 
-// StartRequest is a request to start a Manual Mode session.
+// StartRequest opens a planning workspace. An omitted mode defaults to manual.
 type StartRequest struct {
+	Mode string
 	// Scope is the scope as sent: "individual" or "group".
 	Scope string
 	// GroupID is the group as sent, or nil when none was sent.
@@ -157,6 +167,7 @@ type GroupChoicesSource interface {
 
 // NewSession is a session to store, with its start event.
 type NewSession struct {
+	Mode      string
 	CreatorID string
 	// GroupID is the group of a group session, or nil.
 	GroupID *string
@@ -254,6 +265,8 @@ type Session struct {
 	State string
 	// ScheduleID is the saved schedule of a saved session, or nil.
 	ScheduleID    *string
+	CurrentRunID  *string
+	DraftRunID    *string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	InputRevision int64
@@ -278,10 +291,11 @@ type Session struct {
 	Evaluation *EvaluationResult
 }
 
-// SessionStart starts Manual Mode planning sessions.
+// SessionStart opens a private planning workspace without admitting a run.
 type SessionStart struct {
-	Evaluator Evaluator
-	Store     SessionStartStore
+	AgentModeEnabled bool
+	Evaluator        Evaluator
+	Store            SessionStartStore
 	// Choices reads the members of the group of a group session.
 	Choices GroupChoicesSource
 }
@@ -329,6 +343,10 @@ func (s SessionStart) Start(ctx context.Context, actor Actor, request StartReque
 	if err != nil {
 		return StartedSession{}, err
 	}
+	mode := sessionMode(request.Mode)
+	if mode != ManualMode && (mode != AgentMode || !s.AgentModeEnabled) {
+		request.Issues = append(request.Issues, FieldIssue{Pointer: "/mode", Code: IssueInvalid})
+	}
 	if issues := startIssues(request, localInstant(now).Date, read); len(issues) > 0 {
 		return StartedSession{}, &InvalidInputError{Issues: issues}
 	}
@@ -345,7 +363,7 @@ func (s SessionStart) Start(ctx context.Context, actor Actor, request StartReque
 	days := tripDays(request.Days)
 	started := StartedSession{
 		EvaluationStatus: EvaluationUnavailable,
-		Mode:             ManualMode, State: "open", CreatedAt: now, UpdatedAt: now, InputRevision: 1, DraftRevision: 1,
+		Mode:             mode, State: "open", CreatedAt: now, UpdatedAt: now, InputRevision: 1, DraftRevision: 1,
 		Scope: IndividualTrip, Days: days,
 		StartingPlace: StartingPlace{
 			ID: request.StartPlaceID, NameVI: read.PlaceNames[request.StartPlaceID].VI, NameEN: read.PlaceNames[request.StartPlaceID].EN,
@@ -353,6 +371,7 @@ func (s SessionStart) Start(ctx context.Context, actor Actor, request StartReque
 		},
 	}
 	session := NewSession{
+		Mode:      mode,
 		CreatorID: actor.AccountID,
 		Request:   RequestDocument{V: 1, Days: dayDocuments(days), StartingPlaceID: string(request.StartPlaceID)},
 		Draft:     DraftDocument{V: 1, Itinerary: []DraftDate{}},

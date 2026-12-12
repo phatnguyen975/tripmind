@@ -45,7 +45,13 @@ func registerStartSession(router *gin.Engine, auth accounts.Authorization, start
 // belongs to the operation, which also decides the order of the checks.
 func decodeStart(body *httpapi.RequestObject) planning.StartRequest {
 	var request planning.StartRequest
-	body.RejectUnknown("scope", "groupId", "days", "startingPlaceId", "individualBudgetVnd")
+	body.RejectUnknown("mode", "scope", "groupId", "days", "startingPlaceId", "individualBudgetVnd")
+
+	if raw, found := body.Raw("mode"); found {
+		if !decodeString(raw, &request.Mode) || request.Mode == "" {
+			body.AddIssue("/mode", httpapi.FieldInvalid, messageFor("/mode"))
+		}
+	}
 
 	if raw, found := body.Raw("scope"); !found {
 		body.AddIssue("/scope", httpapi.FieldRequired, messageFor("/scope"))

@@ -18,12 +18,12 @@ FROM planning_sessions
 WHERE creator_id = $1 AND state = 'open';
 
 -- name: InsertPlanningSession :one
--- A new Manual Mode session is open at revision 1 of its inputs and draft, and
+-- A new session is open at revision 1 of its inputs and draft, and
 -- its creation and update times are the start time.
 INSERT INTO planning_sessions
     (id, creator_id, group_id, mode, state, input_revision, draft_revision, request, draft, created_at, updated_at)
 VALUES
-    (gen_random_uuid(), sqlc.arg(creator_id), sqlc.narg(group_id), 'manual', 'open', 1, 1,
+    (gen_random_uuid(), sqlc.arg(creator_id), sqlc.narg(group_id), sqlc.arg(mode), 'open', 1, 1,
      sqlc.arg(request)::jsonb, sqlc.arg(draft)::jsonb, sqlc.arg(at), sqlc.arg(at))
 RETURNING id;
 
@@ -36,12 +36,14 @@ VALUES (sqlc.arg(session_id), sqlc.arg(sequence_no), sqlc.arg(kind), sqlc.arg(oc
 -- The creator's session with the creator's current display name and, for a
 -- saved session, its schedule. Both keys come from the caller, so a session
 -- of another creator and a missing session are the same absence.
-SELECT s.id, s.creator_id, s.group_id, s.state, s.input_revision, s.draft_revision, s.request, s.draft,
+SELECT s.id, s.creator_id, s.group_id, s.mode, s.state, s.current_run_id, s.draft_run_id,
+    s.input_revision, s.draft_revision, s.request, s.draft,
     s.created_at, s.updated_at, a.display_name AS creator_display_name, sch.id AS schedule_id
 FROM planning_sessions s
 JOIN accounts a ON a.id = s.creator_id
 LEFT JOIN schedules sch ON sch.session_id = s.id
-WHERE s.id = sqlc.arg(session_id) AND s.creator_id = sqlc.arg(creator_id);
+WHERE s.id = sqlc.arg(session_id) AND s.creator_id = sqlc.arg(creator_id)
+    AND (sqlc.arg(include_agent)::boolean OR s.mode = 'manual');
 
 -- name: ListOpenPlanningSessions :many
 -- A keyset page of the creator's open sessions, most recently updated first and
@@ -49,13 +51,14 @@ WHERE s.id = sqlc.arg(session_id) AND s.creator_id = sqlc.arg(creator_id);
 -- the last session of the previous page: a row comparison would be wrong for
 -- the mixed directions, so the two keys are compared separately. A group
 -- session carries its group's name.
-SELECT s.id, s.group_id, g.name AS group_name,
+SELECT s.id, s.mode, s.group_id, g.name AS group_name,
     COALESCE(s.request -> 'days' -> 0 ->> 'date', '')::text AS start_date,
     COALESCE(s.request -> 'days' -> -1 ->> 'date', '')::text AS end_date,
     s.updated_at
 FROM planning_sessions s
 LEFT JOIN travel_groups g ON g.id = s.group_id
 WHERE s.creator_id = sqlc.arg(creator_id) AND s.state = 'open'
+    AND (sqlc.arg(include_agent)::boolean OR s.mode = 'manual')
     AND (sqlc.narg(after_updated_at)::timestamptz IS NULL
         OR s.updated_at < sqlc.narg(after_updated_at)::timestamptz
         OR (s.updated_at = sqlc.narg(after_updated_at)::timestamptz AND s.id > sqlc.narg(after_id)::uuid))

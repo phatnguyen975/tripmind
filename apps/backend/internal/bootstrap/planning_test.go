@@ -16,7 +16,7 @@ import (
 // routes, whose access tokens and account records they depend on.
 func TestRegisterPlanningExposesTheStartRoute(t *testing.T) {
 	router := httpapi.NewRouter("")
-	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, false)
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/planning-sessions", strings.NewReader(`{}`))
 	request.Header.Set("Content-Type", "application/json")
@@ -61,7 +61,7 @@ func TestForecastConfigCallsOpenMeteoWithABoundedRequest(t *testing.T) {
 // FEAT-004-T04.6-AC-01: a group start needs the group reader, and every group
 // source is bound to the group operations, so group data has no other path.
 func TestPlanningServicesBindTheGroupOperations(t *testing.T) {
-	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, false)
 	start, ok := services.Start.(planning.SessionStart)
 	if !ok {
 		t.Fatalf("start = %#v, want a planning.SessionStart", services.Start)
@@ -79,7 +79,7 @@ func TestPlanningServicesBindTheGroupOperations(t *testing.T) {
 // bound to the planning store, the display read of the places operation and
 // the group operations, and their routes are registered with the others.
 func TestPlanningServicesBindTheSessionOperations(t *testing.T) {
-	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, false)
 	sessions, ok := services.Sessions.(planning.Sessions)
 	if !ok {
 		t.Fatalf("sessions = %#v, want a planning.Sessions", services.Sessions)
@@ -95,7 +95,7 @@ func TestPlanningServicesBindTheSessionOperations(t *testing.T) {
 
 func TestRegisterPlanningExposesTheSessionRoutes(t *testing.T) {
 	router := httpapi.NewRouter("")
-	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, false)
 	for _, route := range [][2]string{
 		{http.MethodGet, "/planning-sessions"},
 		{http.MethodGet, "/planning-sessions/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13"},
@@ -115,7 +115,7 @@ func TestRegisterPlanningExposesTheSessionRoutes(t *testing.T) {
 // forecast source and the places operation that reads the accepted release,
 // and the Save hook that tests use is not set.
 func TestPlanningServicesBindTheSaveOperation(t *testing.T) {
-	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, false)
 	saves, ok := services.Schedules.(planning.Saves)
 	if !ok {
 		t.Fatalf("schedules = %#v, want a planning.Saves", services.Schedules)
@@ -132,7 +132,7 @@ func TestPlanningServicesBindTheSaveOperation(t *testing.T) {
 
 func TestRegisterPlanningExposesTheSaveRoute(t *testing.T) {
 	router := httpapi.NewRouter("")
-	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, false)
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/schedules", strings.NewReader(`{}`))
 	request.Header.Set("Content-Type", "application/json")
@@ -145,7 +145,7 @@ func TestRegisterPlanningExposesTheSaveRoute(t *testing.T) {
 // FEAT-004-T06.2: the saved schedule read is bound to the same operation as the
 // Save, so it reads the stores and the accepted release the Save wrote.
 func TestPlanningServicesBindTheScheduleView(t *testing.T) {
-	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, false)
 	views, ok := services.ScheduleViews.(planning.Saves)
 	if !ok {
 		t.Fatalf("schedule views = %#v, want a planning.Saves", services.ScheduleViews)
@@ -157,7 +157,7 @@ func TestPlanningServicesBindTheScheduleView(t *testing.T) {
 
 func TestRegisterPlanningExposesTheScheduleViewRoute(t *testing.T) {
 	router := httpapi.NewRouter("")
-	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, false)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/schedules/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13", nil))
 	if response.Code != http.StatusUnauthorized || response.Header().Get("Cache-Control") != "no-store" {
@@ -168,7 +168,7 @@ func TestRegisterPlanningExposesTheScheduleViewRoute(t *testing.T) {
 // FEAT-004-T06.4: the saved schedule list is bound to the same operation as the
 // Save, and its groups come only from the group operation.
 func TestPlanningServicesBindTheScheduleList(t *testing.T) {
-	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, false)
 	list, ok := services.ScheduleList.(planning.Saves)
 	if !ok {
 		t.Fatalf("schedule list = %#v, want a planning.Saves", services.ScheduleList)
@@ -183,7 +183,7 @@ func TestPlanningServicesBindTheScheduleList(t *testing.T) {
 
 func TestRegisterPlanningExposesTheScheduleListRoute(t *testing.T) {
 	router := httpapi.NewRouter("")
-	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))})
+	registerPlanning(router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, false)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/schedules", nil))
 	if response.Code != http.StatusUnauthorized || response.Header().Get("Cache-Control") != "no-store" {

@@ -18,6 +18,18 @@ type ServerConfig struct {
 	WebOrigin string
 }
 
+// AgentModeEnabled controls the deployment opt-in for isolated Agent Mode.
+func (get Settings) AgentModeEnabled() (bool, error) {
+	switch get("AGENT_MODE_ENABLED") {
+	case "", "false":
+		return false, nil
+	case "true":
+		return true, nil
+	default:
+		return false, errors.New("AGENT_MODE_ENABLED must be true or false")
+	}
+}
+
 func (get Settings) Server() (ServerConfig, error) {
 	port := defaultPort
 	if value := get("PORT"); value != "" {

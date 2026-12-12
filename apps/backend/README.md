@@ -58,6 +58,8 @@ Configuration is loaded and validated by [`internal/config`](internal/config/). 
 | Group invitations   | `GROUP_INVITATION_ATTEMPT_WINDOW_MINUTES`, `GROUP_INVITATION_PREVIEW_MAX_ATTEMPTS`, `GROUP_INVITATION_JOIN_MAX_ATTEMPTS` | Optional per-account limits on invitation previews and joins, counted in one fixed window. Defaults: 15 minutes, 30 previews and 10 joins. Whole numbers: 1 to 1440 minutes, 1 to 10,000 attempts. A set value that is empty or out of range stops startup; confirm the values on the target environment before release. |
 | Storage             | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BASE_URL` | Shared Cloudflare R2 bucket for TripMind media assets. Planning-data publication and business avatar uploads use all five; place discovery and want-to-go image URLs read `R2_PUBLIC_BASE_URL`. |
 
+Set `AGENT_MODE_ENABLED=true` only for isolated development, CI, or authorized release verification. It defaults to `false`.
+
 For local activation email, set `EMAIL_PROVIDER=mailpit`, `EMAIL_FROM`, and `MAILPIT_SMTP_ADDR` (default `127.0.0.1:1025`; Mailpit UI at `http://localhost:8025`). Resend requires a verified `EMAIL_FROM` and `RESEND_API_KEY`.
 
 New passwords follow the policy in OpenAPI. Password hashes use Argon2id; established passwords remain verifiable even if they do not meet the current new-password policy.

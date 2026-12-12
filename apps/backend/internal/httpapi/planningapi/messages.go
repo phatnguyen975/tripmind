@@ -15,6 +15,8 @@ var (
 // is not translated: only violations and warnings follow Accept-Language.
 func messageFor(pointer string) string {
 	switch pointer {
+	case "/mode":
+		return "Choose an available planning mode."
 	case "/scope":
 		return "Choose individual or group."
 	case "/groupId":

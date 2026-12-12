@@ -113,7 +113,7 @@ type liveServer struct {
 	contracts *contractschema.Contracts
 }
 
-func newLiveServer(t *testing.T, seed func(*store)) *liveServer {
+func newLiveServer(t *testing.T, seed func(*store), agentMode bool) *liveServer {
 	t.Helper()
 	s := newStore(t)
 	s.publishRelease(release1())
@@ -134,6 +134,9 @@ func newLiveServer(t *testing.T, seed func(*store)) *liveServer {
 		"EMAIL_PROVIDER":               "mailpit",
 		"EMAIL_FROM":                   "TripMind <noreply@example.test>",
 		"MAILPIT_SMTP_ADDR":            "127.0.0.1:1",
+	}
+	if agentMode {
+		values["AGENT_MODE_ENABLED"] = "true"
 	}
 	handler, closeHandler, err := bootstrap.NewHandler(s.ctx, func(name string) string { return values[name] }, liveWebOrigin)
 	if err != nil {
@@ -237,11 +240,29 @@ func (l *liveServer) conforms(t *testing.T, r liveResponse, item, method string,
 // isolated backend.
 func TestLiveContracts(t *testing.T) {
 	t.Run("conformance", testPlanningConformance)
+	t.Run("agent workspace", testLiveAgentWorkspace)
 	t.Run("postman", testPlanningPostman)
 }
 
+func testLiveAgentWorkspace(t *testing.T) {
+	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, true)
+	start := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(week(tripDay(2), 1), budget+`,"mode":"agent"`))
+	l.conforms(t, start, sessionsPathItem, "post", http.StatusCreated)
+	path := start.header.Get("Location")
+	detail := l.call(t, linhID, http.MethodGet, path, "")
+	l.conforms(t, detail, sessionItem, "get", http.StatusOK)
+	if got := detail.json(t)["mode"]; got != "agent" {
+		t.Fatalf("stored mode = %v, want agent", got)
+	}
+	missing := l.call(t, minhID, http.MethodGet, path, "")
+	l.conforms(t, missing, sessionItem, "get", http.StatusNotFound)
+	if got := l.store.count("agent_runs"); got != 0 {
+		t.Fatalf("workspace creation added %d runs", got)
+	}
+}
+
 func testPlanningConformance(t *testing.T) {
-	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) })
+	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, false)
 	first := tripDay(2)
 	days := week(first, 2)
 
@@ -361,7 +382,7 @@ func testPlanningPostman(t *testing.T) {
 	if !*runPostman {
 		t.Skip("pass -args -postman to run the Itinerary Planning Postman scenario")
 	}
-	l := newLiveServer(t, seedPostmanAccounts)
+	l := newLiveServer(t, seedPostmanAccounts, false)
 	npm := "npm"
 	if runtime.GOOS == "windows" {
 		npm = "npm.cmd"

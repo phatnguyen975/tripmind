@@ -34,6 +34,10 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 		return nil, err
 	}
 	if accountsEnabled {
+		agentModeEnabled, err := get.AgentModeEnabled()
+		if err != nil {
+			return nil, err
+		}
 		groupAttempts, err := loadGroupSettings(get)
 		if err != nil {
 			return nil, err
@@ -52,7 +56,7 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 		})
 		// Itinerary Planning needs the same session and account records.
 		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
-			registerPlanning(router, pool, accounts)
+			registerPlanning(router, pool, accounts, agentModeEnabled)
 			return nil // planning owns no background work to stop
 		})
 		// Moments and Reactions need the same session and account records.

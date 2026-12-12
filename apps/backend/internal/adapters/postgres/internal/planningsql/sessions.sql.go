@@ -164,24 +164,30 @@ func (q *Queries) EditPlanningSession(ctx context.Context, arg EditPlanningSessi
 }
 
 const findPlanningSession = `-- name: FindPlanningSession :one
-SELECT s.id, s.creator_id, s.group_id, s.state, s.input_revision, s.draft_revision, s.request, s.draft,
+SELECT s.id, s.creator_id, s.group_id, s.mode, s.state, s.current_run_id, s.draft_run_id,
+    s.input_revision, s.draft_revision, s.request, s.draft,
     s.created_at, s.updated_at, a.display_name AS creator_display_name, sch.id AS schedule_id
 FROM planning_sessions s
 JOIN accounts a ON a.id = s.creator_id
 LEFT JOIN schedules sch ON sch.session_id = s.id
 WHERE s.id = $1 AND s.creator_id = $2
+    AND ($3::boolean OR s.mode = 'manual')
 `
 
 type FindPlanningSessionParams struct {
-	SessionID pgtype.UUID
-	CreatorID pgtype.UUID
+	SessionID    pgtype.UUID
+	CreatorID    pgtype.UUID
+	IncludeAgent bool
 }
 
 type FindPlanningSessionRow struct {
 	ID                 pgtype.UUID
 	CreatorID          pgtype.UUID
 	GroupID            pgtype.UUID
+	Mode               string
 	State              string
+	CurrentRunID       pgtype.UUID
+	DraftRunID         pgtype.UUID
 	InputRevision      int64
 	DraftRevision      int64
 	Request            []byte
@@ -196,13 +202,16 @@ type FindPlanningSessionRow struct {
 // saved session, its schedule. Both keys come from the caller, so a session
 // of another creator and a missing session are the same absence.
 func (q *Queries) FindPlanningSession(ctx context.Context, arg FindPlanningSessionParams) (FindPlanningSessionRow, error) {
-	row := q.db.QueryRow(ctx, findPlanningSession, arg.SessionID, arg.CreatorID)
+	row := q.db.QueryRow(ctx, findPlanningSession, arg.SessionID, arg.CreatorID, arg.IncludeAgent)
 	var i FindPlanningSessionRow
 	err := row.Scan(
 		&i.ID,
 		&i.CreatorID,
 		&i.GroupID,
+		&i.Mode,
 		&i.State,
+		&i.CurrentRunID,
+		&i.DraftRunID,
 		&i.InputRevision,
 		&i.DraftRevision,
 		&i.Request,
@@ -248,25 +257,27 @@ const insertPlanningSession = `-- name: InsertPlanningSession :one
 INSERT INTO planning_sessions
     (id, creator_id, group_id, mode, state, input_revision, draft_revision, request, draft, created_at, updated_at)
 VALUES
-    (gen_random_uuid(), $1, $2, 'manual', 'open', 1, 1,
-     $3::jsonb, $4::jsonb, $5, $5)
+    (gen_random_uuid(), $1, $2, $3, 'open', 1, 1,
+     $4::jsonb, $5::jsonb, $6, $6)
 RETURNING id
 `
 
 type InsertPlanningSessionParams struct {
 	CreatorID pgtype.UUID
 	GroupID   pgtype.UUID
+	Mode      string
 	Request   []byte
 	Draft     []byte
 	At        pgtype.Timestamptz
 }
 
-// A new Manual Mode session is open at revision 1 of its inputs and draft, and
+// A new session is open at revision 1 of its inputs and draft, and
 // its creation and update times are the start time.
 func (q *Queries) InsertPlanningSession(ctx context.Context, arg InsertPlanningSessionParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, insertPlanningSession,
 		arg.CreatorID,
 		arg.GroupID,
+		arg.Mode,
 		arg.Request,
 		arg.Draft,
 		arg.At,
@@ -277,22 +288,24 @@ func (q *Queries) InsertPlanningSession(ctx context.Context, arg InsertPlanningS
 }
 
 const listOpenPlanningSessions = `-- name: ListOpenPlanningSessions :many
-SELECT s.id, s.group_id, g.name AS group_name,
+SELECT s.id, s.mode, s.group_id, g.name AS group_name,
     COALESCE(s.request -> 'days' -> 0 ->> 'date', '')::text AS start_date,
     COALESCE(s.request -> 'days' -> -1 ->> 'date', '')::text AS end_date,
     s.updated_at
 FROM planning_sessions s
 LEFT JOIN travel_groups g ON g.id = s.group_id
 WHERE s.creator_id = $1 AND s.state = 'open'
-    AND ($2::timestamptz IS NULL
-        OR s.updated_at < $2::timestamptz
-        OR (s.updated_at = $2::timestamptz AND s.id > $3::uuid))
+    AND ($2::boolean OR s.mode = 'manual')
+    AND ($3::timestamptz IS NULL
+        OR s.updated_at < $3::timestamptz
+        OR (s.updated_at = $3::timestamptz AND s.id > $4::uuid))
 ORDER BY s.updated_at DESC, s.id ASC
-LIMIT $4
+LIMIT $5
 `
 
 type ListOpenPlanningSessionsParams struct {
 	CreatorID      pgtype.UUID
+	IncludeAgent   bool
 	AfterUpdatedAt pgtype.Timestamptz
 	AfterID        pgtype.UUID
 	PageSize       int32
@@ -300,6 +313,7 @@ type ListOpenPlanningSessionsParams struct {
 
 type ListOpenPlanningSessionsRow struct {
 	ID        pgtype.UUID
+	Mode      string
 	GroupID   pgtype.UUID
 	GroupName *string
 	StartDate string
@@ -315,6 +329,7 @@ type ListOpenPlanningSessionsRow struct {
 func (q *Queries) ListOpenPlanningSessions(ctx context.Context, arg ListOpenPlanningSessionsParams) ([]ListOpenPlanningSessionsRow, error) {
 	rows, err := q.db.Query(ctx, listOpenPlanningSessions,
 		arg.CreatorID,
+		arg.IncludeAgent,
 		arg.AfterUpdatedAt,
 		arg.AfterID,
 		arg.PageSize,
@@ -328,6 +343,7 @@ func (q *Queries) ListOpenPlanningSessions(ctx context.Context, arg ListOpenPlan
 		var i ListOpenPlanningSessionsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Mode,
 			&i.GroupID,
 			&i.GroupName,
 			&i.StartDate,

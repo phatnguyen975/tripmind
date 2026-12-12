@@ -20,7 +20,8 @@ var (
 
 // PlanningSessions persists planning sessions and their events.
 type PlanningSessions struct {
-	Pool *pgxpool.Pool
+	Pool             *pgxpool.Pool
+	AgentModeEnabled bool
 }
 
 // eventPlanningStarted is the kind of the event a start records.
@@ -74,7 +75,7 @@ func (s PlanningSessions) StartSession(ctx context.Context, session planning.New
 			return planning.ErrOpenSessionLimit
 		}
 		id, err := queries.InsertPlanningSession(ctx, planningsql.InsertPlanningSessionParams{
-			CreatorID: creator, GroupID: group, Request: request, Draft: draft, At: at,
+			CreatorID: creator, GroupID: group, Mode: session.Mode, Request: request, Draft: draft, At: at,
 		})
 		if err != nil {
 			return err
@@ -112,7 +113,9 @@ func (s PlanningSessions) find(ctx context.Context, queries *planningsql.Queries
 	if err != nil {
 		return planning.SessionRecord{}, planning.ErrSessionNotFound
 	}
-	row, err := queries.FindPlanningSession(ctx, planningsql.FindPlanningSessionParams{SessionID: id, CreatorID: creator})
+	row, err := queries.FindPlanningSession(ctx, planningsql.FindPlanningSessionParams{
+		SessionID: id, CreatorID: creator, IncludeAgent: s.AgentModeEnabled,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return planning.SessionRecord{}, planning.ErrSessionNotFound
 	}
@@ -121,7 +124,7 @@ func (s PlanningSessions) find(ctx context.Context, queries *planningsql.Queries
 	}
 	record := planning.SessionRecord{
 		ID: row.ID.String(), CreatorID: row.CreatorID.String(), CreatorDisplayName: row.CreatorDisplayName,
-		State: row.State, InputRevision: row.InputRevision, DraftRevision: row.DraftRevision,
+		Mode: row.Mode, State: row.State, InputRevision: row.InputRevision, DraftRevision: row.DraftRevision,
 		CreatedAt: row.CreatedAt.Time, UpdatedAt: row.UpdatedAt.Time,
 	}
 	if row.GroupID.Valid {
@@ -131,6 +134,14 @@ func (s PlanningSessions) find(ctx context.Context, queries *planningsql.Queries
 	if row.ScheduleID.Valid {
 		schedule := row.ScheduleID.String()
 		record.ScheduleID = &schedule
+	}
+	if row.CurrentRunID.Valid {
+		run := row.CurrentRunID.String()
+		record.CurrentRunID = &run
+	}
+	if row.DraftRunID.Valid {
+		run := row.DraftRunID.String()
+		record.DraftRunID = &run
 	}
 	if err := json.Unmarshal(row.Request, &record.Request); err != nil {
 		return planning.SessionRecord{}, fmt.Errorf("decode the request of session %s: %w", record.ID, err)
@@ -151,7 +162,9 @@ func (s PlanningSessions) ListOpenSessions(ctx context.Context, creatorID string
 	if err != nil {
 		return nil, fmt.Errorf("creator of the list: %w", err)
 	}
-	params := planningsql.ListOpenPlanningSessionsParams{CreatorID: creator, PageSize: int32(limit)}
+	params := planningsql.ListOpenPlanningSessionsParams{
+		CreatorID: creator, PageSize: int32(limit), IncludeAgent: s.AgentModeEnabled,
+	}
 	if after != nil {
 		if params.AfterID, err = parseUUID(after.ID); err != nil {
 			return nil, fmt.Errorf("position of the list: %w", err)
@@ -164,7 +177,7 @@ func (s PlanningSessions) ListOpenSessions(ctx context.Context, creatorID string
 	}
 	items := make([]planning.SessionListItem, len(rows))
 	for i, row := range rows {
-		items[i] = planning.SessionListItem{ID: row.ID.String(), StartDate: row.StartDate, EndDate: row.EndDate, UpdatedAt: row.UpdatedAt.Time}
+		items[i] = planning.SessionListItem{ID: row.ID.String(), Mode: row.Mode, StartDate: row.StartDate, EndDate: row.EndDate, UpdatedAt: row.UpdatedAt.Time}
 		if row.GroupID.Valid && row.GroupName != nil {
 			items[i].Group = &planning.StartedGroup{ID: row.GroupID.String(), Name: *row.GroupName}
 		}

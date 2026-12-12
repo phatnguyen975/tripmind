@@ -24,17 +24,16 @@ const openMeteoBaseURL = "https://api.open-meteo.com"
 func forecastConfig() weather.Config { return weather.Config{BaseURL: openMeteoBaseURL} }
 
 // registerPlanning binds the planning adapters and operations to the Itinerary
-// Planning routes. Like groups and Place Activity, they have no setting of
-// their own: they are registered together with accounts, whose access tokens
+// Planning routes. They are registered together with accounts, whose access tokens
 // and account records they depend on, so the health-only configuration and a
 // server without account settings expose no planning route. The server calls
 // Open-Meteo for rain forecasts when it evaluates an outdoor stop.
-func registerPlanning(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings) {
-	planningapi.RegisterRoutes(router, planningServices(pool, settings))
+func registerPlanning(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings, agentModeEnabled bool) {
+	planningapi.RegisterRoutes(router, planningServices(pool, settings, agentModeEnabled))
 }
 
 // planningServices composes the planning operations.
-func planningServices(pool *pgxpool.Pool, settings accountSettings) planningapi.Services {
+func planningServices(pool *pgxpool.Pool, settings accountSettings, agentModeEnabled bool) planningapi.Services {
 	facts := places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: pool}}
 	evaluator := planning.Evaluator{
 		Evidence: planning.Evidence{
@@ -47,6 +46,8 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings) planningapi.
 		Now:       time.Now,
 	}
 	choices := PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: pool}})
+	sessions := postgres.PlanningSessions{Pool: pool, AgentModeEnabled: agentModeEnabled}
+	// Protect the Manual Save path until Agent Mode validation is available.
 	saves := planning.Saves{
 		Evaluator: evaluator, Sessions: postgres.PlanningSessions{Pool: pool},
 		Store: postgres.PlanningSchedules{Pool: pool}, Releases: facts, Choices: choices,
@@ -57,8 +58,8 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings) planningapi.
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Start:         planning.SessionStart{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
-		Sessions:      planning.Sessions{Evaluator: evaluator, Store: postgres.PlanningSessions{Pool: pool}, Choices: choices},
+		Start:         planning.SessionStart{Evaluator: evaluator, Store: sessions, Choices: choices, AgentModeEnabled: agentModeEnabled},
+		Sessions:      planning.Sessions{Evaluator: evaluator, Store: sessions, Choices: choices},
 		Schedules:     saves,
 		ScheduleViews: saves,
 		ScheduleList:  saves,
