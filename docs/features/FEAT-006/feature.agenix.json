@@ -9,7 +9,7 @@
   "requirements": [
     {
       "target": "docs/PRD.md#planning-and-spending",
-      "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
+      "revision": "9fa83e0b14384cec21afd227ecaba51460dfeab3"
     },
     {
       "target": "docs/PRD.md#save-sharing-and-feedback",
@@ -69,6 +69,30 @@
       "revision": "e33be82a35f6476ae7340c292d26478c2d68c8dc"
     },
     {
+      "target": "docs/blueprint/database-design.md#agent-admission-and-progress",
+      "revision": "3da3b02ac91d5ad05dabd2efef474922f2116945"
+    },
+    {
+      "target": "docs/blueprint/database-design.md#schedule_stop_options",
+      "revision": "3da3b02ac91d5ad05dabd2efef474922f2116945"
+    },
+    {
+      "target": "docs/blueprint/domain-model.md#7-itinerary-planning",
+      "revision": "3da3b02ac91d5ad05dabd2efef474922f2116945"
+    },
+    {
+      "target": "docs/blueprint/system-design.md#4-agent-execution",
+      "revision": "3da3b02ac91d5ad05dabd2efef474922f2116945"
+    },
+    {
+      "target": "docs/blueprint/system-design.md#5-schedule-evidence-and-acceptance",
+      "revision": "3da3b02ac91d5ad05dabd2efef474922f2116945"
+    },
+    {
+      "target": "docs/blueprint/decisions/0006-agent-admission.md#decision-outcome",
+      "revision": "3da3b02ac91d5ad05dabd2efef474922f2116945"
+    },
+    {
       "target": "docs/features/FEAT-006/ui-prototype/README.md",
       "revision": "2f9b0c88b6fc7911e3e82f5ab7b6403d57b4907b"
     }
@@ -105,7 +129,7 @@
   ],
   "delivery-strategy": {
     "approach": "contract-first",
-    "summary": "Deliver two independently verifiable tracks coordinated by the pinned Planning OpenAPI contract. The Go Planning track owns additive persistence and Manual Mode compatibility, authorized idempotent admission, durable claims and recovery, the Gemini adapter and scoped tool gateway, proposal and selection, bounded generation and repair, result application, and the shared spending, validation and Save path. Reconcile the shared design for phased quota attachment and explicit quantities before implementing the affected schema and rules. Verify the backend with a fake model, controlled clock and forecast, HTTP contract checks and disposable PostgreSQL 18 concurrency, recovery and upgrade checks. Preserve the reusable workflow and run evidence for FEAT-007, the admission boundary for FEAT-008 and accepted run provenance for FEAT-011. The React Planning track owns mode selection, proposal review and confirmation, authenticated SSE with snapshot recovery, result handling and quantity editing in the existing workspace and Save flow. Verify the web independently with contract-aligned responses, component tests, Chromium and accessibility checks. The maintainer can sequence or interleave the tracks. Integrate them through individual and group journeys in the browser, real Go API and isolated PostgreSQL using synthetic accounts and checked evidence. Verify reload and reconnect, edit and Save, second-member access before and after Save, and keyboard and screen-reader use. Exercise proposal and generation through the real Gemini adapter with synthetic trip data and a spending cap, and retain checked results and sanitized run evidence. Data Operations prepares and verifies the checked options needed for representative release cases through the existing publication process.",
+    "summary": "Deliver two independently verifiable tracks coordinated by the pinned Planning OpenAPI contract. The Go Planning track owns additive persistence and Manual Mode compatibility, authorized idempotent admission, durable claims and recovery, the Gemini adapter and scoped tool gateway, proposal and selection, bounded generation and repair, result application, and the shared spending, validation and Save path. The pinned shared design amendment describes phased quota attachment and explicit quantities. References to the earlier shared design in the approved spec, API notes and data impact describe the baseline assessed during planning. The amendment requires approval and integration before implementing the affected schema and rules. Verify the backend with a fake model, controlled clock and forecast, HTTP contract checks and disposable PostgreSQL 18 concurrency, recovery and upgrade checks. Preserve the reusable workflow and run evidence for FEAT-007, the admission boundary for FEAT-008 and accepted run provenance for FEAT-011. The React Planning track owns mode selection, proposal review and confirmation, authenticated SSE with snapshot recovery, result handling and quantity editing in the existing workspace and Save flow. Verify the web independently with contract-aligned responses, component tests, Chromium and accessibility checks. The maintainer can sequence or interleave the tracks. Integrate them through individual and group journeys in the browser, real Go API and isolated PostgreSQL using synthetic accounts and checked evidence. Verify reload and reconnect, edit and Save, second-member access before and after Save, and keyboard and screen-reader use. Exercise proposal and generation through the real Gemini adapter with synthetic trip data and a spending cap, and retain checked results and sanitized run evidence. Data Operations prepares and verifies the checked options needed for representative release cases through the existing publication process.",
     "integration-coverage": [
       {
         "target": "docs/features/FEAT-006/spec.md#nfr-004-whole-feature-acceptance",
