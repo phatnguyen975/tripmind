@@ -426,11 +426,11 @@ Stores versioned menu items, tickets, drinks, and services.
 
 The importer classifies each option from checked evidence about what its price covers. Item type and a matching price alone do not establish the classification. Set `has_default_visit_price` only when the evidence establishes the listed amount as the default.
 
-| `visit_price_effect` | Meaning                                                                                                                                 | Spending Rule                                                                                                                 |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `covers_visit`       | The option includes the mandatory charge for the visit, such as an admission ticket or an activity package that includes participation. | Use the selected option's price in place of the default visit charge. Allow at most one such option per participant and stop. |
-| `add_on`             | The option is a separate charge, such as a drink sold separately from admission.                                                        | Add its price to the established visit charge. The add-on does not establish the visit charge on its own.                     |
-| `unresolved`         | The evidence does not establish whether the option covers the visit or is charged separately.                                           | Discovery may show the listed price. Reject schedule acceptance if this option is selected.                                   |
+| `visit_price_effect` | Meaning                                                                                                                                 | Spending Rule                                                                                                                                                     |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `covers_visit`       | The option includes the mandatory charge for the visit, such as an admission ticket or an activity package that includes participation. | Allow at most one per participant and stop. In Manual Mode it replaces the default charge. In Agent Mode it satisfies the mandatory visit charge at quantity one. |
+| `add_on`             | The option is a separate charge, such as a drink sold separately from admission.                                                        | Add the checked price in Manual Mode, or the checked unit price times quantity in Agent Mode. A separate mandatory visit charge still needs to be resolved.       |
+| `unresolved`         | The evidence does not establish whether the option covers the visit or is charged separately.                                           | Discovery may show the listed price. Reject schedule acceptance if this option is selected.                                                                       |
 
 #### `travel_legs`
 
@@ -592,7 +592,11 @@ A creator has at most 20 open sessions. A start takes the creator's account row 
 
 Advance `input_revision` when the effective inputs change, including applicable group limits when preparing a new agent execution. The current request governs the editable draft.
 
+Manual Mode writes version `1` drafts. Read their option IDs as unit selections without rewriting existing rows. Agent Mode uses a versioned draft with ordered, unique `{optionId, quantity}` selections per participant and stop. Normalize the Agent Mode API's legacy `optionIds` shape to quantity one before persisting it.
+
 ### Agent Admission and Progress
+
+Run, candidate selection, event and queue persistence can be deployed independently of daily allowance accounting. The migration that introduces daily accounting creates the quota tables and adds the nullable counter reference to existing runs.
 
 #### `agent_quota_settings`
 
@@ -631,7 +635,7 @@ Holds each execution and its current durable work state.
 | `actor_id`              | `uuid`        | No       | —                    | Scoped FK to `planning_sessions`                                                                  | Session creator and replay scope.                                                                            |
 | `start_key`             | `text`        | No       | —                    | Unique with `actor_id`                                                                            | Idempotency key supplied for the start request.                                                              |
 | `start_digest`          | `bytea`       | No       | —                    | —                                                                                                 | Canonical fingerprint of the start inputs.                                                                   |
-| `usage_counter_id`      | `uuid`        | No       | —                    | FK to `agent_daily_usage_counters`                                                                | Daily counter charged on admission.                                                                          |
+| `usage_counter_id`      | `uuid`        | Yes      | —                    | FK to `agent_daily_usage_counters`, added with the quota tables                                   | Daily counter charged on admission. Null for pre-quota runs.                                                 |
 | `input_revision`        | `bigint`      | No       | —                    | —                                                                                                 | Workspace input revision used to admit the run.                                                              |
 | `input_snapshot`        | `jsonb`       | No       | —                    | —                                                                                                 | Exact request, applied limits, and mapping of run-local participants to account IDs.                         |
 | `checked_release_id`    | `uuid`        | No       | —                    | FK to `checked_releases`                                                                          | Checked release pinned for execution.                                                                        |
@@ -649,20 +653,20 @@ Holds each execution and its current durable work state.
 | `tool_attempt_count`    | `integer`     | No       | 0                    | 0–12                                                                                              | Cumulative counted tool attempts.                                                                            |
 | `repair_rounds_used`    | `integer`     | No       | 0                    | 0–2                                                                                               | Cumulative repair rounds started.                                                                            |
 | `processing_ms`         | `integer`     | No       | 0                    | 0–90,000                                                                                          | Charged active time, including unreconciled reservations.                                                    |
-| `admitted_at`           | `timestamptz` | No       | —                    | —                                                                                                 | Time the run and charge committed.                                                                           |
+| `admitted_at`           | `timestamptz` | No       | —                    | —                                                                                                 | Original admission time, also used for quota accounting once enabled.                                        |
 | `first_processing_at`   | `timestamptz` | Yes      | —                    | —                                                                                                 | First execution start. Null identifies a run that never began processing.                                    |
 | `finished_at`           | `timestamptz` | Yes      | —                    | Required exactly in terminal states                                                               | End of the run for recovery and retention.                                                                   |
 | `checkpoint`            | `jsonb`       | Yes      | —                    | Versioned application schema                                                                      | Stage outputs, scoped recovery context, and best draft or partial result with warnings and validation state. |
 | `selection_revision`    | `bigint`      | Yes      | —                    | Scoped FK to `agent_candidate_selections`                                                         | Current selection revision within the run.                                                                   |
 
-| Table-Level Constraint  | Definition                                                                                                                                                                                                                  |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Start idempotency       | Unique `(actor_id, start_key)`. The digest covers the submitted inputs and excludes later changes to budgets, caps, or published releases. Authorize the request before replay.                                             |
-| Session and quota scope | `(session_id, actor_id)` references `planning_sessions(id, creator_id)`. Declare `UNIQUE (id, session_id)` for session pointers and validate that the charged counter belongs to the actor or group at admission.           |
-| State and lease         | Both lease fields are present exactly when `state` is `processing`. `finished_at` is present exactly when the state is `completed`, `limited`, `failed`, or `cancelled`. A transition out of `processing` clears the lease. |
-| Pinned configuration    | Retain the non-secret model profile while the run can resume. Resolve credentials from deployment configuration. If the profile is unavailable, end the run with a safe reason and preserve the draft.                      |
-| Selection scope         | `(id, selection_revision)` references `agent_candidate_selections(run_id, selection_revision)`.                                                                                                                             |
-| Private context         | Only run-local references, authorized non-identifying inputs, and scoped structured tool results are available to the model. Keep raw transcripts and private reasoning out of checkpoints.                                 |
+| Table-Level Constraint  | Definition                                                                                                                                                                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start idempotency       | Unique `(actor_id, start_key)`. The digest covers the submitted inputs and excludes later changes to budgets, caps, or published releases. Authorize the request before replay.                                                                       |
+| Session and quota scope | `(session_id, actor_id)` references `planning_sessions(id, creator_id)`. Declare `UNIQUE (id, session_id)` for session pointers. After quota activation, require a counter for each new admission and validate that it belongs to the actor or group. |
+| State and lease         | Both lease fields are present exactly when `state` is `processing`. `finished_at` is present exactly when the state is `completed`, `limited`, `failed`, or `cancelled`. A transition out of `processing` clears the lease.                           |
+| Pinned configuration    | Retain the non-secret model profile while the run can resume. Resolve credentials from deployment configuration. If the profile is unavailable, end the run with a safe reason and preserve the draft.                                                |
+| Selection scope         | `(id, selection_revision)` references `agent_candidate_selections(run_id, selection_revision)`.                                                                                                                                                       |
+| Private context         | Only run-local references, authorized non-identifying inputs, and scoped structured tool results are available to the model. Keep raw transcripts and private reasoning out of checkpoints.                                                           |
 
 #### `agent_candidate_selections`
 
@@ -801,6 +805,7 @@ Records priced options selected by a participant for an accepted stop.
 | `stop_id`            | `uuid`   | No       | —                    | PK part; scoped FK to `schedule_stops`        | Stop to which the option applies.       |
 | `account_id`         | `uuid`   | No       | —                    | PK part; scoped FK to `schedule_participants` | Traveler who selected the option.       |
 | `option_id`          | `text`   | No       | —                    | PK part; scoped FK to `priced_options`        | Checked option selected.                |
+| `quantity`           | `bigint` | No       | 1                    | From 1 through 9007199254740991               | Whole units of the selected option.     |
 | `checked_release_id` | `uuid`   | No       | —                    | Matches stop; scoped FK to `priced_options`   | Checked release for the option.         |
 | `place_id`           | `text`   | No       | —                    | Matches stop; scoped FK to `priced_options`   | Place that offers the option.           |
 
@@ -808,6 +813,8 @@ Records priced options selected by a participant for an accepted stop.
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Stop and participant scope | The stop FK uses `schedule_stops(schedule_id, revision_no, stop_id, checked_release_id, place_id)`. The participant FK uses `schedule_participants(schedule_id, revision_no, account_id)`. |
 | Checked option FK          | `(checked_release_id, place_id, option_id)` references `priced_options`.                                                                                                                   |
+
+Add `quantity` with a constant default of one so existing accepted selections remain valid without a data rewrite. Keep legacy and Manual Mode selections at one. Check the migration lock and constraint-validation cost on a populated PostgreSQL 18 baseline.
 
 #### `planning_calendar_uses`
 
@@ -888,9 +895,9 @@ Stores feedback about an accepted stop.
 #### Run Admission
 
 - Authorize Start against the session and group before resolving the idempotency key. A matching retry returns the original run. A reused key with different submitted inputs conflicts.
-- Lock the applicable quota setting and daily counter. Serialize transitions into queued work against the pending-work bound and reject new work that would exceed the queue or daily allowance.
-- Under the publication locks, pin the checked release and calendar releases for all civil dates covered by the planning windows, including overnight spillover. Commit the run, the session's current run pointer, one quota charge, and queued proposal work together.
-- Use the current Ho Chi Minh City date for new admissions and return the next local midnight when the allowance is exhausted. Resume and retry keep the original charge, including after cancellation or failure. Manual Mode uses no run quota.
+- When applicable, take publication locks first, then lock ordered account rows, the group, queue capacity, the session and run rows in sequence. Use the transaction-scoped queue-capacity lock for transitions that add pending work and check the pending-work bound under that lock. Recheck authorization, input revision and admission facts under their owning locks. A rejected start leaves its key unbound.
+- Under the publication locks, pin the checked release and available calendar releases for all civil years covered by the planning windows, including overnight spillover. Commit the run, the session's current run pointer, queued proposal work and cancellation of any superseded nonterminal run together.
+- With daily accounting active, lock the applicable quota setting and daily counter and commit one charge in the same transaction as the new run. Derive the owner from the actor or the session's immutable group scope and the accounting date from the new admission time in Ho Chi Minh City. Report the next local midnight when the allowance is exhausted. Pre-quota runs stay uncharged. Retries, recovery and same-run regeneration preserve the original mapping, including after cancellation or failure.
 
 #### Selection and Execution
 

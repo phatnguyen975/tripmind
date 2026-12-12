@@ -211,15 +211,15 @@ Keep provider-specific continuation data inside the current stage. Each run uses
 
 ### Admission and Recovery
 
-The backend checks the authenticated actor and planning session before starting a run. The request includes dates, available hours, a starting point and an applicable budget. For a group trip, the creator selects at least one eligible group member, with all members selected by default.
+The creator opens a workspace with dates, available hours, a starting point and an applicable budget. A group workspace selects all eligible members by default and requires at least one. A separate Start request supplies the session's input revision, an optional language and a retry key. The backend checks the authenticated actor and workspace and uses the workspace's trip inputs and participants for admission.
 
-A start retry is scoped to the actor and the original request. An authorized retry with the same request returns the existing run, while reuse of the same start identity for different inputs is refused. New admission commits the run, one quota slot and pending proposal work together.
+A start retry is scoped to the actor and the original request. An authorized retry with the same request returns the existing run, while reuse of the same start identity for different inputs is refused. Admission commits the run, the current-run pointer and pending proposal work atomically. When daily allowance accounting is active, the same transaction records one charge for the new run.
 
-Administrators configure independent daily allowances, defaulting to 5 individual runs per account and 10 shared runs per group. They reset at midnight in Ho Chi Minh City, and exhausted starts return the reset time. Retry and resume use the existing slot, failures and cancellations after processing begins keep the charge, and Manual Mode remains independent.
+Administrators configure independent daily allowances, defaulting to 5 individual runs per account and 10 shared runs per group. They reset at midnight in Ho Chi Minh City, and a start rejected for an exhausted allowance returns the reset time. Retries and resumption retain any original charge, including after failure or cancellation. Pre-quota runs remain uncharged. Manual Mode remains independent.
 
 A successful start or confirmation commits pending work before the API signals the in-process Planning Executor. The API returns a run reference and current progress. The executor also checks the durable work list on startup and periodically to recover missed signals or expired claims.
 
-Admitted work stays pending in the Application Store until a processing slot is available. If the work list is full, reject a new start before charging its daily allowance. A rejected confirmation leaves the proposal available for retry.
+Admitted work stays pending in the Application Store until a processing slot is available. A full work list rejects new starts without binding their replay keys or consuming any daily allowance. A rejected confirmation leaves the proposal available for retry.
 
 The executor claims a stage for a limited time. A result can be saved only while that claim is current and the stage version still matches. Confirming a proposal binds the selection to its current revision, and repeating that confirmation cannot enqueue the same generation twice.
 
@@ -287,13 +287,13 @@ sequenceDiagram
     participant E as Planning Executor
     participant M as Model Adapter
 
-    W->>A: Start with planning request and retry identity
-    A->>A: Check creator access and planning request
+    W->>A: Start with input revision, optional language and retry key
+    A->>A: Check creator access and workspace
     alt New start admitted
-        A->>D: Commit run, one quota charge and pending proposal
+        A->>D: Commit run, current pointer and pending proposal with quota charge when enabled
         A-->>E: Signal pending work
     else Authorized retry of the same request
-        A->>D: Read existing run without another charge
+        A->>D: Read existing run with its original admission
     else Start rejected
         A-->>W: Return reason and reset time if allowance exhausted
     end
@@ -414,7 +414,7 @@ Search uses the active checked dataset. Agent runs use a consistent checked rele
 
 Planning Evidence reads the published holiday calendar and obtains hourly forecasts on demand. It can reuse a forecast while its freshness and coverage match the trip.
 
-- **Spending.** Use the established default charge, including free entry, or one checked option that covers the visit. Add only checked selections known to be separate charges. Reject acceptance when a mandatory or selected charge remains unresolved.
+- **Spending.** Use the shared backend calculator. In Manual Mode, use the established default charge, including free entry, or one checked option that covers the visit. Add checked separate charges. In Agent Mode, require explicit checked priced selections for each participant at every stop and total checked unit prices times quantities, including add-ons. Require a single checked covering selection at quantity one for a mandatory visit charge and an explicit checked zero-priced selection for free-entry-only visits. Apply the same Agent Mode rules to generated drafts, direct edits and Save. Reject unresolved or ambiguous charges, invalid quantities and results outside the public numeric contract.
 - **Budgets.** Apply the individual budget or the group total and the lowest personal cap set by a trip participant. Apply that cap to every trip participant when one exists, and exclude people outside the trip from the calculation.
 - **Feasibility.** Each priced option must belong to its checked place, each stop must fit within an applicable opening period, and each gap must cover the checked motorbike travel time.
 - **Public holidays.** Apply verified hours or closure information for the place. Use weekly hours with a warning when a known holiday lacks verified hours or when the calendar lacks coverage for the date.
