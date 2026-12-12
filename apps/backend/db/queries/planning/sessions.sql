@@ -58,7 +58,8 @@ SELECT s.id, s.mode, s.group_id, g.name AS group_name,
 FROM planning_sessions s
 LEFT JOIN travel_groups g ON g.id = s.group_id
 WHERE s.creator_id = sqlc.arg(creator_id) AND s.state = 'open'
-    AND (sqlc.arg(include_agent)::boolean OR s.mode = 'manual')
+    AND (s.mode = 'manual' OR (sqlc.arg(include_agent)::boolean
+        AND (s.group_id IS NULL OR s.group_id = ANY(sqlc.arg(agent_group_ids)::uuid[]))))
     AND (sqlc.narg(after_updated_at)::timestamptz IS NULL
         OR s.updated_at < sqlc.narg(after_updated_at)::timestamptz
         OR (s.updated_at = sqlc.narg(after_updated_at)::timestamptz AND s.id > sqlc.narg(after_id)::uuid))
@@ -90,6 +91,7 @@ SET request = COALESCE(sqlc.narg(request)::jsonb, request),
     updated_at = GREATEST(updated_at, sqlc.arg(at)::timestamptz)
 WHERE id = sqlc.arg(session_id) AND creator_id = sqlc.arg(creator_id) AND state = 'open'
     AND CASE sqlc.arg(basis)::text WHEN 'input' THEN input_revision ELSE draft_revision END = sqlc.arg(expected)::bigint
+    AND (sqlc.narg(expected_input)::bigint IS NULL OR input_revision = sqlc.narg(expected_input)::bigint)
     AND (sqlc.narg(expected_draft)::bigint IS NULL OR draft_revision = sqlc.narg(expected_draft)::bigint)
 RETURNING input_revision, draft_revision;
 

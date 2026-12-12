@@ -167,6 +167,19 @@ func (s PlanningSessions) ListOpenSessions(ctx context.Context, creatorID string
 	params := planningsql.ListOpenPlanningSessionsParams{
 		CreatorID: creator, PageSize: int32(limit), IncludeAgent: s.AgentModeEnabled,
 	}
+	if s.AgentModeEnabled {
+		groupIDs, err := (TravelGroups{Pool: s.Pool}).MemberGroupIDs(ctx, creatorID)
+		if err != nil {
+			return nil, err
+		}
+		for _, groupID := range groupIDs {
+			id, err := parseUUID(groupID)
+			if err != nil {
+				return nil, err
+			}
+			params.AgentGroupIds = append(params.AgentGroupIds, id)
+		}
+	}
 	if after != nil {
 		if params.AfterID, err = parseUUID(after.ID); err != nil {
 			return nil, fmt.Errorf("position of the list: %w", err)
@@ -275,6 +288,9 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 	if edit.ExpectedDraftRevision != 0 {
 		params.ExpectedDraft = &edit.ExpectedDraftRevision
 	}
+	if edit.ExpectedInputRevision != 0 {
+		params.ExpectedInput = &edit.ExpectedInputRevision
+	}
 	if edit.Request != nil {
 		if params.Request, err = json.Marshal(edit.Request); err != nil {
 			return planning.SessionRecord{}, fmt.Errorf("encode session request: %w", err)
@@ -303,7 +319,7 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
 		agentEdit := false
-		if s.AgentModeEnabled && edit.AdvanceInput {
+		if s.AgentModeEnabled {
 			before, err := s.find(ctx, queries, edit.CreatorID, edit.SessionID)
 			if err != nil {
 				return err
@@ -330,7 +346,7 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 		if err != nil {
 			return err
 		}
-		if agentEdit {
+		if agentEdit && edit.AdvanceInput {
 			if err := cancelPendingAgentRuns(ctx, queries, id, pgtype.UUID{}, params.At, "inputsChanged"); err != nil {
 				return err
 			}

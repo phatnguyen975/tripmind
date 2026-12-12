@@ -62,6 +62,8 @@ type SessionEdit struct {
 	// also find. A change of the inputs that rewrites the draft sets it, so an
 	// edit of the draft that lands between the read and the write is not lost.
 	ExpectedDraftRevision int64
+	// ExpectedInputRevision protects an edit evaluated before inputs changed.
+	ExpectedInputRevision int64
 	// Request and Draft replace the stored documents when not nil.
 	Request *RequestDocument
 	Draft   *DraftDocument
@@ -154,10 +156,14 @@ func (s Sessions) ReplaceDraft(ctx context.Context, actor Actor, sessionID strin
 		return Session{}, err
 	}
 
-	saved, err := s.Store.EditSession(ctx, SessionEdit{
+	edit := SessionEdit{
 		SessionID: record.ID, CreatorID: record.CreatorID, Basis: DraftBasis, ExpectedRevision: record.DraftRevision,
 		Draft: &draft, AdvanceDraft: true, Event: EventDraftEdited, At: now, ViolationCodes: violationCodes(outcome.evaluation),
-	})
+	}
+	if record.Mode == AgentMode {
+		edit.ExpectedInputRevision = record.InputRevision
+	}
+	saved, err := s.Store.EditSession(ctx, edit)
 	if errors.Is(err, ErrRevisionStale) {
 		return Session{}, s.stale(ctx, actor, saved)
 	}

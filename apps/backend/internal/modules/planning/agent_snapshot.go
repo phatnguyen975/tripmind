@@ -32,17 +32,26 @@ func (s AgentSnapshots) Get(ctx context.Context, actor Actor, sessionID, runID s
 	if session.Mode != AgentMode {
 		return AgentAdmissionResult{}, ErrSessionNotFound
 	}
-	if session.GroupID != nil {
-		if _, err := s.Groups.Read(ctx, actor, *session.GroupID); err != nil {
-			if errors.Is(err, ErrGroupNotFound) {
-				return AgentAdmissionResult{}, ErrSessionNotFound
-			}
-			return AgentAdmissionResult{}, err
-		}
+	if err := authorizeAgentWorkspaceGroup(ctx, s.Groups, actor, session); err != nil {
+		return AgentAdmissionResult{}, err
 	}
 	runID, ok = canonicalSessionID(runID)
 	if !ok {
 		return AgentAdmissionResult{}, ErrAgentRunNotFound
 	}
 	return s.Runs.FindAgentRun(ctx, actor.AccountID, sessionID, runID)
+}
+
+func authorizeAgentWorkspaceGroup(ctx context.Context, source GroupInputsSource, actor Actor, session SessionRecord) error {
+	if session.Mode != AgentMode || session.GroupID == nil {
+		return nil
+	}
+	if source == nil {
+		return errors.New("planning group source is not configured")
+	}
+	_, err := source.Read(ctx, actor, *session.GroupID)
+	if errors.Is(err, ErrGroupNotFound) {
+		return ErrSessionNotFound
+	}
+	return err
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
@@ -170,5 +171,31 @@ func TestAgentInputChangeOnlyRemovesDeselectedParticipantOptions(t *testing.T) {
 	s.documentedAs(t, sessionItem, "patch", "404", s.patch(t, linhID, id, change(3, `"days":`+week("2026-12-14", 1))))
 	if input, draft := s.revisions(id); input != 3 || draft != 3 {
 		t.Fatalf("lost group access changed revisions to %d/%d", input, draft)
+	}
+	s.documentedAs(t, sessionItem, "get", "404", s.send(t, http.MethodGet, "/planning-sessions/"+id, linhID))
+	lists := s.send(t, http.MethodGet, "/planning-sessions?limit=1", linhID)
+	s.documentedAs(t, listItem, "get", "200", lists)
+	if body := decode(t, lists); len(body["items"].([]any)) != 0 || body["nextCursor"] != nil {
+		t.Fatalf("lost group access still reveals the workspace: %s", lists.Body.String())
+	}
+}
+
+func TestAgentDraftWriteChecksInputsUsedForEvaluation(t *testing.T) {
+	s := newConfiguredServer(t, serverConfig{published: true, now: at(2026, time.December, 7, 10, 0), agentMode: true})
+	insertAgentWorkspace(s, sessionRow{id: readOne, draft: stoppedDraft})
+	store := postgres.PlanningSessions{Pool: s.pool, AgentModeEnabled: true}
+	prior, err := store.FindSession(s.ctx, linhID, readOne)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.documentedAs(t, sessionItem, "patch", "200", s.patch(t, linhID, readOne, change(1, `"startingPlaceId":"p001"`)))
+	current, err := store.EditSession(s.ctx, planning.SessionEdit{
+		SessionID: readOne, CreatorID: linhID, Basis: planning.DraftBasis, ExpectedRevision: prior.DraftRevision,
+		ExpectedInputRevision: prior.InputRevision, Draft: &planning.DraftDocument{V: 1, Itinerary: []planning.DraftDate{}},
+		AdvanceDraft: true, Event: planning.EventDraftEdited, At: prior.UpdatedAt,
+	})
+	if !errors.Is(err, planning.ErrRevisionStale) || current.InputRevision != 2 ||
+		current.DraftRevision != prior.DraftRevision || len(current.Draft.Itinerary) != 1 {
+		t.Fatalf("late draft edit returned %+v, %v", current, err)
 	}
 }

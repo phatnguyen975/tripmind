@@ -116,7 +116,8 @@ SET request = COALESCE($1::jsonb, request),
     updated_at = GREATEST(updated_at, $5::timestamptz)
 WHERE id = $6 AND creator_id = $7 AND state = 'open'
     AND CASE $8::text WHEN 'input' THEN input_revision ELSE draft_revision END = $9::bigint
-    AND ($10::bigint IS NULL OR draft_revision = $10::bigint)
+    AND ($10::bigint IS NULL OR input_revision = $10::bigint)
+    AND ($11::bigint IS NULL OR draft_revision = $11::bigint)
 RETURNING input_revision, draft_revision
 `
 
@@ -130,6 +131,7 @@ type EditPlanningSessionParams struct {
 	CreatorID     pgtype.UUID
 	Basis         string
 	Expected      int64
+	ExpectedInput *int64
 	ExpectedDraft *int64
 }
 
@@ -156,6 +158,7 @@ func (q *Queries) EditPlanningSession(ctx context.Context, arg EditPlanningSessi
 		arg.CreatorID,
 		arg.Basis,
 		arg.Expected,
+		arg.ExpectedInput,
 		arg.ExpectedDraft,
 	)
 	var i EditPlanningSessionRow
@@ -295,17 +298,19 @@ SELECT s.id, s.mode, s.group_id, g.name AS group_name,
 FROM planning_sessions s
 LEFT JOIN travel_groups g ON g.id = s.group_id
 WHERE s.creator_id = $1 AND s.state = 'open'
-    AND ($2::boolean OR s.mode = 'manual')
-    AND ($3::timestamptz IS NULL
-        OR s.updated_at < $3::timestamptz
-        OR (s.updated_at = $3::timestamptz AND s.id > $4::uuid))
+    AND (s.mode = 'manual' OR ($2::boolean
+        AND (s.group_id IS NULL OR s.group_id = ANY($3::uuid[]))))
+    AND ($4::timestamptz IS NULL
+        OR s.updated_at < $4::timestamptz
+        OR (s.updated_at = $4::timestamptz AND s.id > $5::uuid))
 ORDER BY s.updated_at DESC, s.id ASC
-LIMIT $5
+LIMIT $6
 `
 
 type ListOpenPlanningSessionsParams struct {
 	CreatorID      pgtype.UUID
 	IncludeAgent   bool
+	AgentGroupIds  []pgtype.UUID
 	AfterUpdatedAt pgtype.Timestamptz
 	AfterID        pgtype.UUID
 	PageSize       int32
@@ -330,6 +335,7 @@ func (q *Queries) ListOpenPlanningSessions(ctx context.Context, arg ListOpenPlan
 	rows, err := q.db.Query(ctx, listOpenPlanningSessions,
 		arg.CreatorID,
 		arg.IncludeAgent,
+		arg.AgentGroupIds,
 		arg.AfterUpdatedAt,
 		arg.AfterID,
 		arg.PageSize,

@@ -233,7 +233,14 @@ func (s Sessions) find(ctx context.Context, actor Actor, sessionID string) (Sess
 	if !ok {
 		return SessionRecord{}, ErrSessionNotFound
 	}
-	return s.Store.FindSession(ctx, actor.AccountID, id)
+	record, err := s.Store.FindSession(ctx, actor.AccountID, id)
+	if err != nil {
+		return SessionRecord{}, err
+	}
+	if err := authorizeAgentWorkspaceGroup(ctx, s.Evaluator.Groups, actor, record); err != nil {
+		return SessionRecord{}, err
+	}
+	return record, nil
 }
 
 // Get returns the actor's session with a current evaluation when it is open
