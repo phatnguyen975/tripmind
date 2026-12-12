@@ -113,5 +113,98 @@
       }
     ],
     "exposure-boundary": "Keep Agent Mode entry, run operations, dispatch and progress available only in isolated development, CI and authorized release verification while the feature is unfinished. Preserve the existing Manual Mode flow. Before public enablement, verify the integrated release candidate with a qualified checked release and model profile, the applied additive schema, private no-store responses, access loss during progress delivery and sanitized telemetry. Obtain separate authorization for public exposure."
-  }
+  },
+  "tickets": [
+    {
+      "id": "FEAT-006-T01",
+      "native-ref": {
+        "number": 555,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/555"
+      }
+    },
+    {
+      "id": "FEAT-006-T02",
+      "native-ref": {
+        "number": 556,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/556"
+      }
+    },
+    {
+      "id": "FEAT-006-T03",
+      "native-ref": {
+        "number": 557,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/557"
+      }
+    },
+    {
+      "id": "FEAT-006-T04",
+      "native-ref": {
+        "number": 558,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/558"
+      }
+    },
+    {
+      "id": "FEAT-006-T05",
+      "native-ref": {
+        "number": 559,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/559"
+      }
+    },
+    {
+      "id": "FEAT-006-T06",
+      "native-ref": {
+        "number": 560,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/560"
+      }
+    },
+    {
+      "id": "FEAT-006-T07",
+      "native-ref": {
+        "number": 561,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/561"
+      }
+    },
+    {
+      "id": "FEAT-006-T08",
+      "native-ref": {
+        "number": 562,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/562"
+      }
+    },
+    {
+      "id": "FEAT-006-T09",
+      "native-ref": {
+        "number": 563,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/563"
+      }
+    },
+    {
+      "id": "FEAT-006-T10",
+      "native-ref": {
+        "number": 564,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/564"
+      }
+    },
+    {
+      "id": "FEAT-006-T11",
+      "native-ref": {
+        "number": 565,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/565"
+      }
+    },
+    {
+      "id": "FEAT-006-T12",
+      "native-ref": {
+        "number": 566,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/566"
+      }
+    },
+    {
+      "id": "FEAT-006-T13",
+      "native-ref": {
+        "number": 567,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/567"
+      }
+    }
+  ]
 }
