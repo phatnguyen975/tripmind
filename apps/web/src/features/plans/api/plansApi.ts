@@ -5,6 +5,7 @@ import type { ReplaceDraftRequest } from "../model/draftEdits";
 import {
   plannedPlaceSchema,
   planningSessionSchema,
+  planningMode,
   type PlannedPlace,
   type PlanningSession,
 } from "./planningSchemas";
@@ -22,6 +23,7 @@ const session = z.object({
 
 const sessionSummary = z.object({
   sessionId: z.uuid(),
+  mode: planningMode,
   scope: z.enum(["individual", "group"]),
   group: z.object({ groupId: z.uuid(), name: z.string().min(1) }).nullable(),
   startDate: localDate,
