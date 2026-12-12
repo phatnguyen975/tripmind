@@ -173,12 +173,12 @@ var violationMessages = map[ViolationCode]func(Messages, Violation) string{
 			"More than one option covers the visit at %s. Choose only one.", m.stop(v.StopID))
 	},
 	"agentSelectionRequired": func(m Messages, v Violation) string {
-		return m.say("Một người tham gia chưa có lựa chọn đã được kiểm chứng tại %s.",
-			"A participant needs a checked option at %s.", m.stop(v.StopID))
+		return m.say("Có người tham gia chưa chọn mục chi phí nào tại %s. Hãy chọn ít nhất một mục cho mỗi người.",
+			"A participant has no priced choice at %s. Choose at least one for each participant.", m.stop(v.StopID))
 	},
 	"agentAdmissionRequired": func(m Messages, v Violation) string {
-		return m.say("Hãy chọn một phương án đã được kiểm chứng có bao gồm phí tham quan bắt buộc tại %s.",
-			"Choose a checked option that covers the required admission charge at %s.", m.stop(v.StopID))
+		return m.say("Phí vào cửa tại %s chưa được chọn. Hãy chọn một mục đã bao gồm phí vào cửa cho mỗi người.",
+			"The admission charge at %s is not selected. Choose an option that covers the visit for each participant.", m.stop(v.StopID))
 	},
 	"individualBudgetExceeded": func(m Messages, _ Violation) string {
 		return m.say("Chi phí ước tính vượt quá ngân sách của bạn.", "The estimated spending is over your budget.")
