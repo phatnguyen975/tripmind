@@ -40,6 +40,12 @@ export type PlanningProblem =
   | { kind: "agentTripInputsInvalid" }
   | { kind: "planningModeConflict" }
   | { kind: "agentQueueUnavailable" }
+  | { kind: "agentProposalUnavailable" }
+  | { kind: "agentSelectionStale" }
+  | { kind: "agentSelectionNotEditable" }
+  | { kind: "agentSelectionNotConfirmable" }
+  | { kind: "agentInputRevisionStale" }
+  | { kind: "agentRunLimitReached" }
   | { kind: "invalidInput"; errors: FieldError[] }
   | { kind: "unavailable" }
   | { kind: "error" };
@@ -119,6 +125,17 @@ export function describePlanningProblem(error: unknown): PlanningProblem {
     return { kind: "agentTripInputsInvalid" };
   if (is("planning-mode-conflict", 409))
     return { kind: "planningModeConflict" };
+  if (is("agent-proposal-unavailable", 409))
+    return { kind: "agentProposalUnavailable" };
+  if (is("agent-selection-stale", 409)) return { kind: "agentSelectionStale" };
+  if (is("agent-selection-not-editable", 409))
+    return { kind: "agentSelectionNotEditable" };
+  if (is("agent-selection-not-confirmable", 409))
+    return { kind: "agentSelectionNotConfirmable" };
+  if (is("agent-input-revision-stale", 409))
+    return { kind: "agentInputRevisionStale" };
+  if (is("agent-run-limit-reached", 409))
+    return { kind: "agentRunLimitReached" };
   if (is("agent-queue-unavailable", 503))
     return { kind: "agentQueueUnavailable" };
   if (is("schedule-invalid", 422)) {

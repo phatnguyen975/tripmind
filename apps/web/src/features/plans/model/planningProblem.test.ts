@@ -244,3 +244,31 @@ describe("describePlanningProblem", () => {
     expect(describePlanningProblem(error)).toEqual({ kind: "error" });
   });
 });
+
+describe("describePlanningProblem for Agent selections", () => {
+  const conflicts = [
+    ["agent-proposal-unavailable", "agentProposalUnavailable"],
+    ["agent-selection-stale", "agentSelectionStale"],
+    ["agent-selection-not-editable", "agentSelectionNotEditable"],
+    ["agent-selection-not-confirmable", "agentSelectionNotConfirmable"],
+    ["agent-input-revision-stale", "agentInputRevisionStale"],
+    ["agent-run-limit-reached", "agentRunLimitReached"],
+  ] as const;
+
+  it.each(conflicts)("maps %s", (type, kind) => {
+    expect(describePlanningProblem(problem(type, 409))).toEqual({ kind });
+  });
+
+  it("keeps all selection and confirmation outcomes distinct", () => {
+    const outcomes = [
+      ...conflicts.map(([type]) => problem(type, 409)),
+      problem("planning-session-closed", 409, {
+        state: "cancelled",
+        scheduleId: null,
+      }),
+      problem("agent-queue-unavailable", 503),
+    ].map((error) => describePlanningProblem(error).kind);
+
+    expect(new Set(outcomes).size).toBe(8);
+  });
+});

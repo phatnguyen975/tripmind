@@ -3,13 +3,13 @@ import { z } from "zod";
 // Wire shapes of a planning session, owned by the planner. Objects are not
 // strict, so fields a later contract revision adds never cause a rejection.
 // Violation and warning codes are an open set and stay plain strings.
-const localDate = z.iso.date();
+export const localDate = z.iso.date();
 const instant = z.iso.datetime({ offset: true });
 export const revision = z.number().int().min(1);
 const memberId = z.uuid();
 const minute = z.number().int().min(0);
 
-const placeRef = z.object({
+export const placeRef = z.object({
   placeId: z.string().min(1),
   nameVi: z.string().min(1),
   nameEn: z.string().min(1).nullable(),
