@@ -35,7 +35,7 @@ function usePlanPageProps() {
 
 export function PlansRoute() {
   const { key, props } = usePlanPageProps();
-  return <PlansPage key={key} {...props} />;
+  return <PlansPage key={key} {...props} agentMode={getAppEnv().agentMode} />;
 }
 
 export function NewPlanRoute() {
@@ -47,7 +47,12 @@ export function PlannerRoute() {
   const { key, props } = usePlanPageProps();
   const { sessionId = "" } = useParams();
   return (
-    <PlannerPage key={`${key}:${sessionId}`} {...props} sessionId={sessionId} />
+    <PlannerPage
+      key={`${key}:${sessionId}`}
+      {...props}
+      sessionId={sessionId}
+      agentMode={getAppEnv().agentMode}
+    />
   );
 }
 

@@ -50,6 +50,7 @@ import {
 import type { TripChanges } from "../model/tripForm";
 import { useDraftWrites, type WriteOutcome } from "../model/useDraftWrites";
 import { useScheduleSave } from "../model/useScheduleSave";
+import { AgentPanel } from "./AgentPanel";
 import { DayCard } from "./DayCard";
 import { ParticipantsCard } from "./ParticipantsCard";
 import { PlacePicker, type PickNotice } from "./PlacePicker";
@@ -101,6 +102,8 @@ type PickerTarget =
 interface Props {
   session: PlanningSession;
   client: HttpClient;
+  /** Whether Agent Mode sessions get their Agent panel. */
+  agentMode: boolean;
   onStored: (session: PlanningSession) => void;
   onClosed: (state: "saved" | "cancelled", scheduleId: string | null) => void;
   onSessionProblem: (problem: PlanningProblem) => void;
@@ -108,8 +111,12 @@ interface Props {
   onReload: () => Promise<boolean>;
   /** Reads the session again; the session shown, or null when it failed. */
   onRecheck: () => Promise<PlanningSession | null>;
-  /** Makes the `Idempotency-Key` of one review dialog. */
+  /** Makes the `Idempotency-Key` of one review dialog or Start. */
   createKey: () => string;
+  /** Keys this account's run reads. */
+  accountId: string;
+  /** A Start admitted a run; the session now resumes it. */
+  onRunStarted: (runId: string) => void;
   /** A Save was accepted; the page opens the schedule. */
   onSaved: (schedule: Schedule, groupName: string | null) => void;
   /** The evaluation of a rejected Save replaces the shown one. */
@@ -121,12 +128,15 @@ interface Props {
 export function Planner({
   session,
   client,
+  agentMode,
   onStored,
   onClosed,
   onSessionProblem,
   onReload,
   onRecheck,
   createKey,
+  accountId,
+  onRunStarted,
   onSaved,
   onEvaluation,
   beforeSend,
@@ -667,6 +677,20 @@ export function Planner({
           className="min-w-0 space-y-4 lg:col-span-3"
           inert={stale}
         >
+          {agentMode && open && session.mode === "agent" && (
+            <AgentPanel
+              client={client}
+              accountId={accountId}
+              session={session}
+              blocked={writes.busy || stale}
+              createKey={createKey}
+              isCurrent={isCurrent}
+              onRunStarted={onRunStarted}
+              onRefresh={onRecheck}
+              onClosed={onClosed}
+              onSessionProblem={onSessionProblem}
+            />
+          )}
           {days.map((day) => (
             <DayCard
               key={day.date}

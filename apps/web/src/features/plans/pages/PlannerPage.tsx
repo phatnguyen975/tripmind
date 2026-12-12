@@ -28,7 +28,9 @@ import { usePageHeading } from "../ui/usePageHeading";
 
 export type PlannerPageProps = PlanAccessProps & {
   sessionId: string;
-  /** Makes the `Idempotency-Key` of a Save; a test supplies its own. */
+  /** Whether Agent Mode sessions get their Agent panel. */
+  agentMode: boolean;
+  /** Makes the `Idempotency-Key` of a Save or Start; a test supplies its own. */
   createIdempotencyKey?: () => string;
 };
 
@@ -100,6 +102,15 @@ export function PlannerPage(props: PlannerPageProps) {
       queryClient.setQueryData(queryKey, next);
     },
     [queryClient, queryKey],
+  );
+  // Every language's read of the session resumes the new run.
+  const onRunStarted = useCallback(
+    (currentRunId: string) =>
+      queryClient.setQueriesData<PlanningSession>(
+        { queryKey: plansQueryKeys.sessionReads(accountId, sessionId) },
+        (current) => current && { ...current, currentRunId },
+      ),
+    [queryClient, accountId, sessionId],
   );
   const onClosed = useCallback(
     (state: "saved" | "cancelled", scheduleId: string | null) =>
@@ -181,12 +192,15 @@ export function PlannerPage(props: PlannerPageProps) {
           <Planner
             session={session.data}
             client={client}
+            agentMode={props.agentMode}
             onStored={onStored}
             onClosed={onClosed}
             onSessionProblem={onSessionProblem}
             onReload={onReload}
             onRecheck={onRecheck}
             createKey={createIdempotencyKey}
+            accountId={accountId}
+            onRunStarted={onRunStarted}
             onSaved={onSaved}
             onEvaluation={onEvaluation}
             beforeSend={beforeSend}

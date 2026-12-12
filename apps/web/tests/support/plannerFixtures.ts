@@ -207,6 +207,9 @@ function stopBody({
 }
 
 export interface PlannerSessionFixture {
+  mode?: "manual" | "agent";
+  /** The run an Agent session resumes. */
+  currentRunId?: string;
   scope?: "individual" | "group";
   state?: "open" | "saved" | "cancelled";
   inputRevision?: number;
@@ -228,6 +231,8 @@ export const twoTripDays = [
 
 /** A planning session body for Linh, individual unless `scope` says group. */
 export function plannerSession({
+  mode = "manual",
+  currentRunId,
   scope = "individual",
   state = "open",
   inputRevision = 1,
@@ -276,7 +281,8 @@ export function plannerSession({
       : null;
   return {
     sessionId: plannerSessionId,
-    mode: "manual",
+    mode,
+    ...(currentRunId === undefined ? {} : { currentRunId }),
     state,
     scheduleId:
       state === "saved" ? "9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e" : null,

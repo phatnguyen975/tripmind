@@ -25,7 +25,10 @@ import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { SavedTab } from "../ui/SavedTab";
 import { usePageHeading } from "../ui/usePageHeading";
 
-export type PlansPageProps = PlanAccessProps;
+export type PlansPageProps = PlanAccessProps & {
+  /** Whether drafts name their planning mode. */
+  agentMode: boolean;
+};
 
 type Tab = "drafts" | "saved";
 
@@ -141,6 +144,7 @@ export function PlansPage(props: PlansPageProps) {
         {tab === "drafts" ? (
           <DraftsTab
             drafts={items}
+            showMode={props.agentMode}
             hasMore={drafts.hasNextPage}
             loadingMore={drafts.isFetchingNextPage}
             onShowMore={showMore}

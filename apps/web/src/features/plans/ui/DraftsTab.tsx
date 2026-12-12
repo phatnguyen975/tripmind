@@ -6,6 +6,7 @@ import {
   FeedbackBanner,
   LiveAnnouncer,
   Panel,
+  StatusChip,
   type Announcement,
 } from "@/shared/ui";
 import type { PlanningSessionSummary } from "../api/plansApi";
@@ -21,6 +22,8 @@ const linkButton =
 
 interface Props {
   drafts: PlanningSessionSummary[];
+  /** Whether each draft names its planning mode. */
+  showMode: boolean;
   hasMore: boolean;
   loadingMore: boolean;
   onShowMore: () => Promise<number | null>;
@@ -33,6 +36,7 @@ interface Props {
 
 export function DraftsTab({
   drafts,
+  showMode,
   hasMore,
   loadingMore,
   onShowMore,
@@ -104,6 +108,17 @@ export function DraftsTab({
                 className="min-w-0 space-y-3 rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-5"
               >
                 <h2 className="text-lg font-bold break-words">{scope}</h2>
+                {showMode && (
+                  <p>
+                    <StatusChip
+                      label={
+                        item.mode === "agent"
+                          ? copy.modeAgent
+                          : copy.draftModeManual
+                      }
+                    />
+                  </p>
+                )}
                 <p>{dates}</p>
                 <p className="text-sm text-[var(--muted)]">
                   {copy.updatedAt.replace(

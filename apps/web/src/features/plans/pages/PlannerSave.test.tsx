@@ -117,6 +117,7 @@ function renderPlanner({
                 <PlannerPage
                   {...access}
                   sessionId={plannerSessionId}
+                  agentMode={false}
                   createIdempotencyKey={createKey}
                 />
               }

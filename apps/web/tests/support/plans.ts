@@ -55,7 +55,7 @@ export function serveSession(
 
 export interface SessionSummary {
   sessionId: string;
-  mode: "manual";
+  mode: "manual" | "agent";
   scope: "individual" | "group";
   group: { groupId: string; name: string } | null;
   startDate: string;

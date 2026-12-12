@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   expectNoOverflow,
   expectNoSeriousViolations,
@@ -465,5 +465,110 @@ test.describe("Planner", () => {
       await expect(page.getByRole("dialog")).toBeVisible();
       await expectNoSeriousViolations(page);
     });
+  }
+});
+
+const agentRunId = "125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13";
+
+/** An Agent session with the stops of `session`, and its run operations. */
+async function mockAgentWorkspace(page: Page, currentRunId?: string) {
+  await mockPlanner(page);
+  await mockSession(page, {
+    ...session,
+    mode: "agent",
+    ...(currentRunId === undefined ? {} : { currentRunId }),
+  });
+  const run = (locale: string) => ({
+    runId: agentRunId,
+    inputRevision: 1,
+    progressRevision: 4,
+    state: currentRunId === undefined ? "queued" : "limited",
+    phase: "repair",
+    milestone: currentRunId === undefined ? "queued" : "finished",
+    proposalAvailable: false,
+    resultAvailable: false,
+    actions: {
+      editSelection: false,
+      confirmSelection: false,
+      adoptResult: false,
+    },
+    selectionRevision: null,
+    outcome:
+      currentRunId === undefined
+        ? null
+        : {
+            code: "toolLimit",
+            message:
+              locale === "en"
+                ? "The run reached its tool limit."
+                : "Lượt chạy đã chạm giới hạn công cụ.",
+            severity: "error",
+          },
+  });
+  await page.route(/\/agent-runs(\/[0-9a-f-]{36})?$/, (route) =>
+    route.fulfill({
+      status: route.request().method() === "POST" ? 202 : 200,
+      json: run(route.request().headers()["accept-language"] ?? "vi"),
+    }),
+  );
+}
+
+test.describe("Agent panel", () => {
+  test("starts from the keyboard and keeps focus on Start", async ({
+    page,
+  }) => {
+    await mockAgentWorkspace(page);
+    await page.goto(plannerPath);
+    const panel = page.getByRole("region", { name: "Trợ lý lập lịch" });
+    const start = panel.getByRole("button", { name: "Tìm địa điểm" });
+    await expect(start).toBeVisible();
+    for (let step = 0; step < 40; step++) {
+      if (await start.evaluate((node) => node === document.activeElement)) {
+        break;
+      }
+      await page.keyboard.press("Tab");
+    }
+    await expect(start).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    await expect(page.getByTestId("agent-announcer")).toHaveText(
+      "Đã bắt đầu lượt mới. Đang chờ xử lý",
+    );
+    await expect(
+      panel.getByRole("button", { name: "Tìm đề xuất mới" }),
+    ).toBeFocused();
+  });
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    for (const [state, currentRunId] of [
+      ["without a run", undefined],
+      ["with a stopped run", agentRunId],
+    ] as const) {
+      test(`fits every width without axe violations ${state} in ${locale} ${theme}`, async ({
+        page,
+      }) => {
+        await setPreferences(page, locale, theme);
+        await mockAgentWorkspace(page, currentRunId);
+        await page.goto(plannerPath);
+        const panel = page.getByRole("region", {
+          name: locale === "vi" ? "Trợ lý lập lịch" : "Itinerary assistant",
+        });
+        await expect(panel.getByRole("button")).toBeVisible();
+        if (currentRunId) {
+          await expect(panel.getByRole("alert")).toBeVisible();
+        }
+        // A stopped run, like no run, leaves Start available.
+        await expect(panel.getByRole("button")).toBeEnabled();
+        await expectNoSeriousViolations(page);
+        for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(panel).toBeVisible();
+          await expectNoOverflow(page);
+        }
+      });
+    }
   }
 });

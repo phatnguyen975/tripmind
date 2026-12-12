@@ -122,6 +122,15 @@ export const plansQueryKeys = {
   // Rule messages follow the language, so each language is its own read.
   session: (accountId: string, sessionId: string, locale: SupportedLocale) =>
     ["plans", accountId, "session", sessionId, locale] as const,
+  /** Every language's read of one session. */
+  sessionReads: (accountId: string, sessionId: string) =>
+    ["plans", accountId, "session", sessionId] as const,
+  run: (
+    accountId: string,
+    sessionId: string,
+    runId: string,
+    locale: SupportedLocale,
+  ) => ["plans", accountId, "run", sessionId, runId, locale] as const,
   place: (placeId: string) => ["plans", "place", placeId] as const,
   placeSearch: (query: string, locale: SupportedLocale) =>
     ["plans", "placeSearch", locale, query] as const,
