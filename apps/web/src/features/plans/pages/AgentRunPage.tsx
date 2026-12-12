@@ -196,7 +196,16 @@ export function AgentRunPage(props: AgentRunPageProps) {
                   selections={selections}
                   confirmation={
                     superseded
-                      ? { ...confirmation, notice: null }
+                      ? {
+                          ...confirmation,
+                          pressed: false,
+                          // Retrying is an action; a reason to read is not.
+                          notice:
+                            confirmation.notice === "busy" ||
+                            confirmation.notice === "failed"
+                              ? null
+                              : confirmation.notice,
+                        }
                       : confirmation
                   }
                   reading={run.isFetching}

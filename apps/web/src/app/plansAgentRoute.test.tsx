@@ -805,5 +805,44 @@ describe("Agent route: following the run", () => {
         ).not.toBeInTheDocument();
       },
     );
+
+    it("drops a pressed Confirm once its run is replaced", async () => {
+      const user = userEvent.setup();
+      let replaced = false;
+      server.use(
+        http.post(
+          `${api}/planning-sessions/:id/agent-runs/:runId/confirmation`,
+          () => {
+            replaced = true;
+            return problem("agent-input-revision-stale", 409);
+          },
+        ),
+      );
+      await followProposal(() =>
+        replaced
+          ? proposalRun({
+              progressRevision: 4,
+              outcome: {
+                code: "inputsChanged",
+                message: "Lượt chạy đã cũ.",
+                severity: "info",
+              },
+            })
+          : proposalRun(),
+      );
+
+      await user.click(
+        await screen.findByRole("button", { name: "Xác nhận và tạo lịch" }),
+      );
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Thông tin chuyến đi đã thay đổi nên không xác nhận được.",
+      );
+      expect(
+        screen.queryByRole("button", { name: "Xác nhận và tạo lịch" }),
+      ).not.toBeInTheDocument();
+      // Focus does not fall to the page with the control.
+      expect(screen.getByText("Chưa xác nhận")).toHaveFocus();
+    });
   });
 });

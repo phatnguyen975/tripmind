@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useCallback, useId, useRef } from "react";
 import { Link } from "react-router";
 import { useLocale } from "@/shared/i18n";
 import { Button, FeedbackBanner } from "@/shared/ui";
@@ -32,6 +32,15 @@ export function ConfirmSelection({
   const copy = plansMessages[locale];
   const stateId = useId();
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const stateRef = useRef<HTMLParagraphElement>(null);
+  // A replaced run takes the control away, which must not drop its focus.
+  const attachConfirm = useCallback((button: HTMLButtonElement | null) => {
+    confirmRef.current = button;
+    return () => {
+      if (button === document.activeElement) stateRef.current?.focus();
+      confirmRef.current = null;
+    };
+  }, []);
 
   const noticeText: Record<ConfirmNotice, string> = {
     stale: copy.confirmStale,
@@ -61,7 +70,7 @@ export function ConfirmSelection({
 
   return (
     <div className="space-y-3">
-      <p id={stateId} className="font-bold">
+      <p id={stateId} ref={stateRef} tabIndex={-1} className="font-bold">
         {confirmed ? copy.selectionConfirmed : copy.selectionUnconfirmed}
       </p>
       {notice && (
@@ -73,7 +82,7 @@ export function ConfirmSelection({
       )}
       {shown && (
         <Button
-          ref={confirmRef}
+          ref={attachConfirm}
           variant="primary"
           aria-describedby={stateId}
           aria-disabled={held || undefined}
