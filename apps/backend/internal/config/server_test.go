@@ -8,12 +8,15 @@ import (
 
 func TestAgentPlanningConfiguration(t *testing.T) {
 	for _, tt := range []struct {
-		name, enabled, profile, limit, errorKey string
-		want                                    AgentPlanningConfig
+		name, enabled, profile, limit, processing, errorKey string
+		want                                                AgentPlanningConfig
 	}{
 		{name: "disabled ignores admission values", limit: "bad"},
 		{name: "enabled", enabled: "true", profile: " profile-v1 ", limit: "20",
-			want: AgentPlanningConfig{Enabled: true, ProfileVersion: "profile-v1", PendingLimit: 20}},
+			want: AgentPlanningConfig{Enabled: true, ProfileVersion: "profile-v1", PendingLimit: 20, ProcessingLimit: 2}},
+		{name: "processing override", enabled: "true", profile: "profile-v1", limit: "20", processing: "1",
+			want: AgentPlanningConfig{Enabled: true, ProfileVersion: "profile-v1", PendingLimit: 20, ProcessingLimit: 1}},
+		{name: "invalid processing bound", enabled: "true", profile: "profile-v1", limit: "20", processing: "0", errorKey: "AGENT_PROCESSING_LIMIT"},
 		{name: "invalid gate", enabled: "yes", errorKey: "AGENT_MODE_ENABLED"},
 		{name: "missing profile", enabled: "true", limit: "20", errorKey: "AGENT_MODEL_PROFILE_VERSION"},
 		{name: "missing bound", enabled: "true", profile: "profile-v1", errorKey: "AGENT_PENDING_LIMIT"},
@@ -22,6 +25,7 @@ func TestAgentPlanningConfiguration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			values := map[string]string{
 				"AGENT_MODE_ENABLED": tt.enabled, "AGENT_MODEL_PROFILE_VERSION": tt.profile, "AGENT_PENDING_LIMIT": tt.limit,
+				"AGENT_PROCESSING_LIMIT": tt.processing,
 			}
 			got, err := Settings(func(key string) string { return values[key] }).AgentPlanning()
 			if tt.errorKey != "" {

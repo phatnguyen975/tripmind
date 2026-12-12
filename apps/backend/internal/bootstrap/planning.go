@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+	"log/slog"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -13,6 +15,7 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
+	"go.opentelemetry.io/otel"
 )
 
 // openMeteoBaseURL is the Open-Meteo forecast service.
@@ -31,6 +34,34 @@ func forecastConfig() weather.Config { return weather.Config{BaseURL: openMeteoB
 // Open-Meteo for rain forecasts when it evaluates an outdoor stop.
 func registerPlanning(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings, agent config.AgentPlanningConfig) {
 	planningapi.RegisterRoutes(router, planningServices(pool, settings, agent))
+}
+
+// AgentStages supplies the provider profile lookup and stage implementation.
+type AgentStages struct {
+	ResolveProfile func(context.Context, string) (planning.AgentExecutionProfile, error)
+	Execute        func(context.Context, planning.AgentStage) (planning.AgentStageOutput, error)
+}
+
+func registerPlanningWithStages(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool,
+	settings accountSettings, agent config.AgentPlanningConfig, stages AgentStages,
+) func() {
+	services := planningServices(pool, settings, agent)
+	var stop func()
+	if agent.Enabled && stages.ResolveProfile != nil && stages.Execute != nil {
+		runner := planning.AgentStageRunner{
+			Store: postgres.PlanningAgentWork{Pool: pool, Now: time.Now}, Now: time.Now,
+			ResolveProfile: stages.ResolveProfile, Execute: stages.Execute,
+			Evidence: planningRunEvidence(slog.Default(), otel.Tracer("tripmind/planning")),
+		}
+		const lease = planning.AgentProcessingLimit + 15*time.Second
+		var wake func()
+		wake, stop = startPlanningExecutor(ctx, agent.ProcessingLimit, lease, time.Second, runner.RunOne)
+		admissions := services.AgentStart.(planning.AgentAdmissions)
+		admissions.Wake = wake
+		services.AgentStart = admissions
+	}
+	planningapi.RegisterRoutes(router, services)
+	return stop
 }
 
 // planningServices composes the planning operations.

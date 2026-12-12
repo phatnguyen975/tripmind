@@ -78,6 +78,11 @@ func Run() error {
 // resources. Capability-specific configuration and wiring live beside this
 // file; this function only orders shared startup.
 func NewHandler(ctx context.Context, get config.Settings, webOrigin string) (http.Handler, func(), error) {
+	return NewHandlerWithAgentStages(ctx, get, webOrigin, AgentStages{})
+}
+
+// NewHandlerWithAgentStages composes a server with explicitly supplied stage implementations.
+func NewHandlerWithAgentStages(ctx context.Context, get config.Settings, webOrigin string, stages AgentStages) (http.Handler, func(), error) {
 	router := httpapi.NewRouter(webOrigin)
 	if get("DATABASE_URL") == "" {
 		if err := validateWithoutDatabase(get); err != nil {
@@ -85,7 +90,7 @@ func NewHandler(ctx context.Context, get config.Settings, webOrigin string) (htt
 		}
 		return router, func() {}, nil
 	}
-	groups, err := prepareRouteGroups(get, webOrigin)
+	groups, err := prepareRouteGroupsWithAgentStages(get, webOrigin, stages)
 	if err != nil {
 		return nil, nil, err
 	}
