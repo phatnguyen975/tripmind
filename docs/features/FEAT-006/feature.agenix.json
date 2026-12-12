@@ -102,5 +102,16 @@
       },
       "responsibility": "NFR-08. Identify the model and verify that prompts and logs exclude member names and email addresses."
     }
-  ]
+  ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver two independently verifiable tracks coordinated by the pinned Planning OpenAPI contract. The Go Planning track owns additive persistence and Manual Mode compatibility, authorized idempotent admission, durable claims and recovery, the Gemini adapter and scoped tool gateway, proposal and selection, bounded generation and repair, result application, and the shared spending, validation and Save path. Reconcile the shared design for phased quota attachment and explicit quantities before implementing the affected schema and rules. Verify the backend with a fake model, controlled clock and forecast, HTTP contract checks and disposable PostgreSQL 18 concurrency, recovery and upgrade checks. Preserve the reusable workflow and run evidence for FEAT-007, the admission boundary for FEAT-008 and accepted run provenance for FEAT-011. The React Planning track owns mode selection, proposal review and confirmation, authenticated SSE with snapshot recovery, result handling and quantity editing in the existing workspace and Save flow. Verify the web independently with contract-aligned responses, component tests, Chromium and accessibility checks. The maintainer can sequence or interleave the tracks. Integrate them through individual and group journeys in the browser, real Go API and isolated PostgreSQL using synthetic accounts and checked evidence. Verify reload and reconnect, edit and Save, second-member access before and after Save, and keyboard and screen-reader use. Exercise proposal and generation through the real Gemini adapter with synthetic trip data and a spending cap, and retain checked results and sanitized run evidence. Data Operations prepares and verifies the checked options needed for representative release cases through the existing publication process.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-006/spec.md#nfr-004-whole-feature-acceptance",
+        "revision": "96908853958ed0f00dccfe695526a93c888ce566"
+      }
+    ],
+    "exposure-boundary": "Keep Agent Mode entry, run operations, dispatch and progress available only in isolated development, CI and authorized release verification while the feature is unfinished. Preserve the existing Manual Mode flow. Before public enablement, verify the integrated release candidate with a qualified checked release and model profile, the applied additive schema, private no-store responses, access loss during progress delivery and sanitized telemetry. Obtain separate authorization for public exposure."
+  }
 }
