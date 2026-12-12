@@ -67,6 +67,10 @@
     {
       "target": "docs/features/FEAT-006/data-impact.md",
       "revision": "e33be82a35f6476ae7340c292d26478c2d68c8dc"
+    },
+    {
+      "target": "docs/features/FEAT-006/ui-prototype/README.md",
+      "revision": "2f9b0c88b6fc7911e3e82f5ab7b6403d57b4907b"
     }
   ],
   "quality-allocations": [
