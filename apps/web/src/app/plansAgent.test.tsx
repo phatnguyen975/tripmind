@@ -168,6 +168,9 @@ const noPanel = () =>
 const startButton = () => screen.getByRole("button", { name: "Tìm địa điểm" });
 const newStartButton = () =>
   screen.getByRole("button", { name: "Tìm đề xuất mới" });
+/** A held button keeps focus, so it is marked only with `aria-disabled`. */
+const expectAvailable = (button: HTMLElement) =>
+  expect(button).not.toHaveAttribute("aria-disabled", "true");
 const stopShown = () =>
   expect(screen.getByText("Nhà thờ Đức Bà Sài Gòn")).toBeVisible();
 
@@ -206,12 +209,12 @@ describe("Agent panel: showing the current run", () => {
     const starts = serveStarts();
     const first = renderWorkspace();
     await panel();
-    expect(startButton()).toBeEnabled();
+    expectAvailable(startButton());
     first.unmount();
 
     renderWorkspace();
     await panel();
-    expect(startButton()).toBeEnabled();
+    expectAvailable(startButton());
     await delay(50);
     expect(starts).toEqual([]);
     expect(reads).toEqual([]);
@@ -252,7 +255,7 @@ describe("Agent panel: showing the current run", () => {
     expect(await within(region).findByRole("alert")).toHaveTextContent(
       "Dịch vụ AI tạm thời gián đoạn.",
     );
-    expect(newStartButton()).toBeEnabled();
+    expectAvailable(newStartButton());
   });
 
   it("holds a new Start while the current run is working", async () => {
@@ -283,7 +286,7 @@ describe("Agent panel: showing the current run", () => {
       await within(region).findByText("Không tìm thấy lượt chạy gần nhất."),
     ).toBeVisible();
     expect(reads).toHaveLength(2);
-    expect(newStartButton()).not.toHaveAttribute("aria-disabled", "true");
+    expectAvailable(newStartButton());
   });
 
   it("speaks the interface language", async () => {
@@ -428,7 +431,7 @@ describe("Agent panel: starting a run", () => {
     await user.click(startButton());
     expect(await within(region).findByRole("alert")).toHaveTextContent(message);
     stopShown();
-    expect(startButton()).not.toHaveAttribute("aria-disabled", "true");
+    expectAvailable(startButton());
   });
 
   it("links to the group when it needs a budget", async () => {
