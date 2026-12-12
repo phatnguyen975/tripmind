@@ -321,6 +321,20 @@ test.describe("Agent proposal", () => {
     });
   }
 
+  test("shows that the traveler list scrolls until its end", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openProposal(page, { kind: "complete" });
+    await page.getByRole("combobox", { name: copy.vi.traveler }).focus();
+    await page.keyboard.press("Enter");
+    const more = page.getByTestId("select-scroll-down");
+    await expect(more).toBeVisible();
+    await page.keyboard.press("End");
+    await expect(more).toHaveCount(0);
+    await expect(page.getByTestId("select-scroll-up")).toBeVisible();
+  });
+
   test("reaches the twentieth traveler by keyboard inside the viewport", async ({
     page,
   }) => {
