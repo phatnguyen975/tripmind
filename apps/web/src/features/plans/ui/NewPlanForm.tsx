@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { formatVnd, useLocale } from "@/shared/i18n";
 import { Button, FeedbackBanner, FormSummary } from "@/shared/ui";
+import type { PlanningMode } from "../api/planningSchemas";
 import { startPlanningSession, type PlanningGroup } from "../api/plansApi";
 import { plansMessages } from "../locales/messages";
 import {
@@ -19,6 +20,7 @@ import {
   type TripFormValues,
 } from "../model/tripForm";
 import { Fieldset } from "./Fieldset";
+import { PlanningModeChoice } from "./PlanningModeChoice";
 import { TripFields } from "./TripFields";
 
 type Notice =
@@ -34,6 +36,8 @@ interface Props {
   /** A group from the address; it is preselected when it is one of `groups`. */
   preselectGroupId: string | null;
   onSessionProblem: (problem: PlanningProblem) => void;
+  /** Whether the creator can choose Agent Mode. */
+  agentMode: boolean;
 }
 
 const checkboxClass = "h-5 w-5 accent-[var(--action)]";
@@ -43,6 +47,7 @@ export function NewPlanForm({
   groups,
   preselectGroupId,
   onSessionProblem,
+  agentMode,
 }: Props) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -58,6 +63,7 @@ export function NewPlanForm({
       ...(preselected ? { scope: "group", groupId: preselectGroupId } : {}),
     };
   });
+  const [mode, setMode] = useState<PlanningMode>("manual");
   const [errors, setErrors] = useState<TripError[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -89,9 +95,10 @@ export function NewPlanForm({
     }
     setSubmitting(true);
     try {
+      // Creating an Agent session starts no run.
       const session = await startPlanningSession(
         client,
-        result.request,
+        mode === "agent" ? { ...result.request, mode } : result.request,
         locale,
       );
       navigate(`/plans/${encodeURIComponent(session.sessionId)}`);
@@ -176,6 +183,8 @@ export function NewPlanForm({
           }
         />
       )}
+
+      {agentMode && <PlanningModeChoice value={mode} onChange={setMode} />}
 
       <Fieldset legend={copy.scopeLegend}>
         <div className="flex flex-wrap gap-x-6 gap-y-2">

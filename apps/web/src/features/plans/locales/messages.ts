@@ -49,6 +49,13 @@ const vi = {
   newTitle: "Lập kế hoạch mới",
   newIntro:
     "Chọn ngày, khung giờ và điểm xuất phát. Bạn sẽ thêm điểm dừng ở bước sau.",
+  modeIntro: "Chọn cách lập lịch và nhập thông tin chuyến đi.",
+  modeLegend: "Cách lập lịch",
+  modeManual: "Tự lập lịch",
+  modeManualHint: "Bạn tự thêm điểm dừng, sắp xếp giờ và xem chi phí.",
+  modeAgent: "Lập lịch với AI",
+  modeAgentHint:
+    "Duyệt địa điểm AI gợi ý, rồi xác nhận để tạo lịch có thể chỉnh sửa.",
   scopeLegend: "Kế hoạch cho",
   scopeIndividual: "Một mình tôi",
   scopeGroup: "Một nhóm",
@@ -330,6 +337,13 @@ const en: PlansMessages = {
   newTitle: "Plan a new trip",
   newIntro:
     "Choose the dates, daily hours and starting point. You add stops next.",
+  modeIntro: "Choose how to plan and enter your trip details.",
+  modeLegend: "Planning mode",
+  modeManual: "Plan manually",
+  modeManualHint: "Add stops yourself, set their times and review spending.",
+  modeAgent: "Plan with AI",
+  modeAgentHint:
+    "Review AI suggestions, then confirm to build an editable itinerary.",
   scopeLegend: "Plan for",
   scopeIndividual: "Just me",
   scopeGroup: "A group",

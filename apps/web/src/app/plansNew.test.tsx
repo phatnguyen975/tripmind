@@ -15,12 +15,23 @@ import { AppProviders } from "@/app/providers/AppProviders";
 import {
   api,
   noBudgetGroup,
+  plannerSession,
   problem,
   saigonWeekend,
   serveGroups,
   serveSession,
 } from "../../tests/support/plans";
 import { server } from "../../tests/support/server";
+
+// The Agent Mode switch is read once per build, so a test turns it off here.
+const agentSwitch = vi.hoisted(() => ({ on: true }));
+vi.mock("@/app/config/env", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/app/config/env")>();
+  return {
+    ...actual,
+    getAppEnv: () => ({ ...actual.getAppEnv(), agentMode: agentSwitch.on }),
+  };
+});
 
 const sessionId = "3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13";
 const visited: string[] = [];
@@ -124,6 +135,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  agentSwitch.on = true;
 });
 
 describe("New plan: individual trip", () => {
@@ -459,5 +471,194 @@ describe("New plan: group trip", () => {
     const target = document.getElementById("group");
     expect(target).toHaveFocus();
     expect(target).toHaveTextContent("Chọn một nhóm.");
+  });
+});
+
+describe("New plan: planning mode", () => {
+  const manualMode = () => screen.findByRole("radio", { name: "Tự lập lịch" });
+
+  /** Serves the new Agent workspace and counts the run starts it receives. */
+  function serveAgentWorkspace(scope: "individual" | "group") {
+    const runStarts: string[] = [];
+    server.use(
+      http.get(`${api}/planning-sessions/:id`, () =>
+        HttpResponse.json({ ...plannerSession({ scope }), mode: "agent" }),
+      ),
+      http.post(`${api}/planning-sessions/:id/agent-runs`, ({ request }) => {
+        runStarts.push(request.url);
+        return problem("internal-error", 500);
+      }),
+    );
+    return runStarts;
+  }
+
+  it("asks for the mode before the trip scope and starts Manual without one", async () => {
+    const user = userEvent.setup();
+    const bodies = serveStart();
+    renderNewPlan();
+    const manual = await manualMode();
+    expect(manual).toBeChecked();
+    expect(
+      screen.getByText("Chọn cách lập lịch và nhập thông tin chuyến đi."),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("radio", { name: "Lập lịch với AI" }),
+    ).not.toBeChecked();
+    expect(
+      manual.compareDocumentPosition(
+        screen.getByRole("radio", { name: "Một mình tôi" }),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await fillIndividual(user);
+    await user.click(startButton());
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty("mode");
+  });
+
+  it("creates an Agent session and opens its workspace without starting a run", async () => {
+    const user = userEvent.setup();
+    const bodies = serveStart();
+    const runStarts = serveAgentWorkspace("individual");
+    renderNewPlan();
+    await user.click(
+      await screen.findByRole("radio", { name: "Lập lịch với AI" }),
+    );
+    await fillIndividual(user);
+    await user.click(startButton());
+    expect(
+      await screen.findByRole("heading", { name: "Lập lịch trình", level: 1 }),
+    ).toBeVisible();
+    expect(visited).toContain(`/plans/${sessionId}`);
+    expect(bodies).toEqual([
+      {
+        mode: "agent",
+        scope: "individual",
+        days: [
+          { date: "2026-12-12", opensAtMinute: 480, closesAtMinute: 1260 },
+          { date: "2026-12-13", opensAtMinute: 480, closesAtMinute: 1260 },
+        ],
+        startingPlaceId: "p017",
+        individualBudgetVnd: 1000000,
+      },
+    ]);
+    expect(runStarts).toEqual([]);
+  });
+
+  it("starts an Agent session for the group in the address", async () => {
+    const user = userEvent.setup();
+    const bodies = serveStart();
+    serveAgentWorkspace("group");
+    renderNewPlan(`/plans/new?group=${saigonWeekend}`);
+    await user.click(
+      await screen.findByRole("radio", { name: "Lập lịch với AI" }),
+    );
+    const group = screen.getByRole("radio", { name: /Saigon Weekend/ });
+    expect(group).toBeChecked();
+    expect(group).toHaveAccessibleDescription(
+      expect.stringContaining("3.000.000"),
+    );
+    fireEvent.change(screen.getByLabelText(/Ngày bắt đầu/), {
+      target: { value: "2026-12-12" },
+    });
+    await choosePlace(user);
+    await user.click(startButton());
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({
+      mode: "agent",
+      scope: "group",
+      groupId: saigonWeekend,
+      days: [{ date: "2026-12-12", opensAtMinute: 480, closesAtMinute: 1260 }],
+      startingPlaceId: "p017",
+    });
+  });
+
+  it.each([
+    [
+      undefined,
+      "Cách lập lịch",
+      [
+        ["Tự lập lịch", "Bạn tự thêm điểm dừng, sắp xếp giờ và xem chi phí."],
+        [
+          "Lập lịch với AI",
+          "Duyệt địa điểm AI gợi ý, rồi xác nhận để tạo lịch có thể chỉnh sửa.",
+        ],
+      ],
+    ],
+    [
+      "en" as const,
+      "Planning mode",
+      [
+        [
+          "Plan manually",
+          "Add stops yourself, set their times and review spending.",
+        ],
+        [
+          "Plan with AI",
+          "Review AI suggestions, then confirm to build an editable itinerary.",
+        ],
+      ],
+    ],
+  ])(
+    "names and explains each mode in the %s interface",
+    async (locale, legend, modes) => {
+      renderNewPlan("/plans/new", locale);
+      const choice = await screen.findByRole("group", { name: legend });
+      for (const [name, hint] of modes) {
+        expect(
+          within(choice).getByRole("radio", { name }),
+        ).toHaveAccessibleDescription(hint);
+      }
+    },
+  );
+});
+
+describe("New plan: Agent Mode switched off", () => {
+  it("offers no mode choice and sends the Manual requests", async () => {
+    agentSwitch.on = false;
+    const user = userEvent.setup();
+    const bodies = serveStart();
+    const individual = renderNewPlan();
+    await fillIndividual(user);
+    expect(
+      screen.queryByRole("group", { name: "Cách lập lịch" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Chọn ngày, khung giờ và điểm xuất phát. Bạn sẽ thêm điểm dừng ở bước sau.",
+      ),
+    ).toBeVisible();
+    await user.click(startButton());
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    individual.unmount();
+
+    renderNewPlan(`/plans/new?group=${saigonWeekend}`);
+    expect(
+      await screen.findByRole("radio", { name: /Saigon Weekend/ }),
+    ).toBeChecked();
+    fireEvent.change(screen.getByLabelText(/Ngày bắt đầu/), {
+      target: { value: "2026-12-12" },
+    });
+    await choosePlace(user);
+    await user.click(startButton());
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies).toEqual([
+      {
+        scope: "individual",
+        days: [
+          { date: "2026-12-12", opensAtMinute: 480, closesAtMinute: 1260 },
+          { date: "2026-12-13", opensAtMinute: 480, closesAtMinute: 1260 },
+        ],
+        startingPlaceId: "p017",
+        individualBudgetVnd: 1000000,
+      },
+      {
+        scope: "group",
+        groupId: saigonWeekend,
+        days: [
+          { date: "2026-12-12", opensAtMinute: 480, closesAtMinute: 1260 },
+        ],
+        startingPlaceId: "p017",
+      },
+    ]);
   });
 });

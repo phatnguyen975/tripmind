@@ -74,7 +74,10 @@ export interface TripDay {
   closesAtMinute: number;
 }
 
-export type StartPlanningRequest =
+export type StartPlanningRequest = {
+  /** Omitted for Manual Mode, the server's default. */
+  mode?: "agent";
+} & (
   | {
       scope: "individual";
       days: TripDay[];
@@ -86,7 +89,8 @@ export type StartPlanningRequest =
       groupId: string;
       days: TripDay[];
       startingPlaceId: string;
-    };
+    }
+);
 
 /** Input changes of an open session: the revision and at least one field. */
 export interface ChangeInputsRequest {

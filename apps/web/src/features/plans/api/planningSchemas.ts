@@ -174,6 +174,7 @@ export const plannedPlaceSchema = z.object({
   ),
 });
 
+export type PlanningMode = z.infer<typeof planningMode>;
 export type PlanningSession = z.infer<typeof planningSessionSchema>;
 export type PlanningDraft = z.infer<typeof draftSchema>;
 export type DraftStop = PlanningDraft["itinerary"][number]["stops"][number];

@@ -13,7 +13,10 @@ import { NewPlanForm } from "../ui/NewPlanForm";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { usePageHeading } from "../ui/usePageHeading";
 
-export type NewPlanPageProps = PlanAccessProps;
+export type NewPlanPageProps = PlanAccessProps & {
+  /** Whether the creator can choose Agent Mode. */
+  agentMode: boolean;
+};
 
 export function NewPlanPage(props: NewPlanPageProps) {
   const { client, account } = props;
@@ -51,13 +54,14 @@ export function NewPlanPage(props: NewPlanPageProps) {
         load={load}
         onRetry={() => void groups.refetch()}
       >
-        <p>{copy.newIntro}</p>
+        <p>{props.agentMode ? copy.modeIntro : copy.newIntro}</p>
         {groups.data && (
           <NewPlanForm
             client={client}
             groups={groups.data}
             preselectGroupId={params.get("group")}
             onSessionProblem={onSessionProblem}
+            agentMode={props.agentMode}
           />
         )}
       </PlanAccessGate>
