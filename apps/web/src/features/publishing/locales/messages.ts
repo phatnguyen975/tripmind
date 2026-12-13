@@ -200,13 +200,13 @@ const vi = {
     rejectTitle: "Từ chối bài quảng bá?",
     rejectDescription:
       "Bài quảng bá sẽ chuyển sang trạng thái bị từ chối và giữ ẩn khỏi bảng tin công khai.",
-    rejectReasonLabel: "Lý do từ chối (bắt buộc)",
+    rejectReasonLabel: "Lý do từ chối",
     rejectConfirm: "Xác nhận từ chối",
     rejecting: "Đang từ chối…",
     removeTitle: "Gỡ bỏ bài quảng bá?",
     removeDescription:
       "Thao tác này sẽ ẩn bài quảng bá khỏi bảng tin công khai vĩnh viễn nhưng vẫn giữ lại lịch sử kiểm duyệt.",
-    removeReasonLabel: "Lý do gỡ bỏ (bắt buộc)",
+    removeReasonLabel: "Lý do gỡ bỏ",
     removeConfirm: "Xác nhận gỡ bỏ",
     removing: "Đang gỡ bỏ…",
     cancel: "Hủy",
@@ -419,13 +419,13 @@ const en: PublishingMessages = {
     rejectTitle: "Reject this promotion?",
     rejectDescription:
       "The promotion will move to rejected and remain hidden from the public feed.",
-    rejectReasonLabel: "Rejection reason (required)",
+    rejectReasonLabel: "Rejection reason",
     rejectConfirm: "Confirm rejection",
     rejecting: "Rejecting…",
     removeTitle: "Remove this promotion?",
     removeDescription:
       "Removing hides this promotion from the public feed permanently while retaining moderation history.",
-    removeReasonLabel: "Removal reason (required)",
+    removeReasonLabel: "Removal reason",
     removeConfirm: "Confirm removal",
     removing: "Removing…",
     cancel: "Cancel",

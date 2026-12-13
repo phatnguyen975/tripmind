@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { X } from "lucide-react";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import {
@@ -161,17 +162,36 @@ export function AdminModerationDialog({
         e.preventDefault();
         if (!submitting) onClose();
       }}
+      onClick={(e) => {
+        if (e.target === dialogRef.current && !submitting) onClose();
+      }}
       className="m-auto w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--surface)] p-6 text-[var(--text)] shadow-xl backdrop:bg-black/50"
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <h2 id={titleId} className="text-lg font-bold">
-          {copy.title}
-        </h2>
+        <div className="flex items-start justify-between gap-2">
+          <h2 id={titleId} className="text-lg font-bold">
+            {copy.title}
+          </h2>
+          <button
+            type="button"
+            disabled={submitting}
+            aria-label={adminM.cancel}
+            onClick={onClose}
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent text-[var(--muted)] transition-colors hover:bg-[var(--soft)] hover:text-[var(--text)] disabled:opacity-50"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
         <p className="text-sm text-[var(--muted)]">{copy.description}</p>
 
         <div className="space-y-1.5">
           <label htmlFor={reasonId} className="block text-sm font-semibold">
             {copy.reasonLabel}
+            {isReasonRequired && (
+              <span className="text-[var(--error)]" aria-hidden="true">
+                *
+              </span>
+            )}
           </label>
           <textarea
             id={reasonId}
@@ -184,7 +204,7 @@ export function AdminModerationDialog({
         </div>
 
         {error && (
-          <p role="alert" className="text-sm font-medium text-[var(--danger)]">
+          <p role="alert" className="text-sm font-medium text-[var(--error)]">
             {error}
           </p>
         )}
@@ -194,15 +214,15 @@ export function AdminModerationDialog({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="min-h-[44px] rounded-[var(--radius-control)] border border-[var(--line)] px-4 text-sm font-semibold text-[var(--text)] hover:bg-[var(--soft)] disabled:opacity-50"
+            className="min-h-[44px] cursor-pointer rounded-[var(--radius-control)] border border-[var(--line)] px-4 text-sm font-semibold text-[var(--text)] hover:bg-[var(--soft)] disabled:opacity-50"
           >
             {adminM.cancel}
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className={`min-h-[44px] rounded-[var(--radius-control)] px-4 text-sm font-semibold text-white disabled:opacity-50 ${
-              action === "approve" ? "bg-[var(--route)]" : "bg-[var(--danger)]"
+            className={`min-h-[44px] cursor-pointer rounded-[var(--radius-control)] px-4 text-sm font-semibold text-white disabled:opacity-50 ${
+              action === "approve" ? "bg-[var(--route)]" : "bg-[var(--error)]"
             }`}
           >
             {submitting ? copy.submitting : copy.confirm}

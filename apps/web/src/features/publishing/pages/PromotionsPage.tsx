@@ -86,7 +86,7 @@ export function PromotionsPage({
     return (
       <main
         id="main"
-        className="mx-auto w-full max-w-[42rem] px-[var(--gutter)] py-6"
+        className="mx-auto w-full max-w-[48rem] px-[var(--gutter)] py-6"
       >
         <NoticePanel
           title={m.accessDeniedTitle}
@@ -108,7 +108,7 @@ export function PromotionsPage({
     return (
       <main
         id="main"
-        className="mx-auto w-full max-w-[42rem] px-[var(--gutter)] py-6"
+        className="mx-auto w-full max-w-[48rem] px-[var(--gutter)] py-6"
       >
         <NoticePanel title={m.accessDeniedTitle} body={m.accessDeniedBody} />
       </main>
@@ -120,11 +120,11 @@ export function PromotionsPage({
   return (
     <main
       id="main"
-      className="mx-auto flex w-full max-w-[42rem] flex-col gap-5 px-[var(--gutter)] py-6"
+      className="mx-auto flex w-full max-w-[48rem] flex-col gap-5 px-[var(--gutter)] py-6"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
+          <h1 className="text-[length:var(--font-title)] leading-tight font-bold text-[var(--text)]">
             {m.pageTitle}
           </h1>
           <p className="text-sm text-[var(--muted)]">{m.pageSubtitle}</p>

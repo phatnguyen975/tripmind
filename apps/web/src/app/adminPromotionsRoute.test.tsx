@@ -135,7 +135,7 @@ describe("Admin moderation navigation and queue (/admin/promotions)", () => {
       "/admin/promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c",
     );
     await waitFor(() => {
-      expect(requestedStates[0]).toBe("pending_review");
+      expect(requestedStates[0]).toBe("all");
     });
 
     await user.click(screen.getByRole("button", { name: /^removed$/i }));

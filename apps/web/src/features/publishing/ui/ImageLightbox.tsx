@@ -89,7 +89,7 @@ export function ImageLightbox({
       onClick={(event) => {
         if (event.target === dialogRef.current) handleClose();
       }}
-      className="m-auto w-[min(92vw,48rem)] rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-4 text-[var(--text)] shadow-xl backdrop:bg-black/75"
+      className="m-auto w-[min(92vw,48rem)] rounded-md border border-[var(--line)] bg-[var(--surface)] p-4 text-[var(--text)] shadow-xl backdrop:bg-black/75"
     >
       <div className="flex items-center justify-between gap-3 pb-3">
         <h2 id={titleId} className="text-base font-bold">
@@ -104,9 +104,9 @@ export function ImageLightbox({
             type="button"
             aria-label={copy.close}
             onClick={handleClose}
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-transparent text-[var(--muted)] transition-colors hover:bg-[var(--soft)] hover:text-[var(--text)]"
           >
-            <X size={20} aria-hidden="true" />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -118,30 +118,27 @@ export function ImageLightbox({
           referrerPolicy="no-referrer"
           className="max-h-[70vh] w-full object-contain"
         />
+        {total > 1 && (
+          <>
+            <button
+              type="button"
+              aria-label={copy.lightboxPrevious}
+              onClick={() => step(-1)}
+              className="absolute top-1/2 left-2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/40 text-white transition-colors hover:bg-black/70"
+            >
+              <ChevronLeft size={22} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label={copy.lightboxNext}
+              onClick={() => step(1)}
+              className="absolute top-1/2 right-2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/40 text-white transition-colors hover:bg-black/70"
+            >
+              <ChevronRight size={22} aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
-
-      {total > 1 && (
-        <div className="flex items-center justify-between pt-3">
-          <button
-            type="button"
-            aria-label={copy.lightboxPrevious}
-            onClick={() => step(-1)}
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 font-semibold text-[var(--text)] hover:bg-[var(--soft)]"
-          >
-            <ChevronLeft size={20} aria-hidden="true" />
-            <span>{copy.lightboxPrevious}</span>
-          </button>
-          <button
-            type="button"
-            aria-label={copy.lightboxNext}
-            onClick={() => step(1)}
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3 font-semibold text-[var(--text)] hover:bg-[var(--soft)]"
-          >
-            <span>{copy.lightboxNext}</span>
-            <ChevronRight size={20} aria-hidden="true" />
-          </button>
-        </div>
-      )}
     </dialog>
   );
 }

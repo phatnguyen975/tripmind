@@ -247,38 +247,41 @@ export function AdminPromotionDetailPage({
           </div>
         </div>
 
-        <div className="mt-4">
-          <div
-            role="tablist"
-            aria-label={adminM.revisionsHeading}
-            className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-3"
-          >
-            {detail.revisions.map((rev) => {
-              const isSelected = rev.revision === activeRevision.revision;
-              return (
-                <button
-                  key={rev.revision}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => setSelectedRevision(rev.revision)}
-                  className={`min-h-[44px] rounded-[var(--radius-control)] px-3 text-sm font-semibold transition-colors ${
-                    isSelected
-                      ? "bg-[var(--route)] text-white"
-                      : "bg-[var(--soft)] text-[var(--text)] hover:opacity-80"
-                  }`}
-                >
-                  {adminM.revisionLabel(rev.revision)}
-                </button>
-              );
-            })}
-          </div>
+        <p className="mt-1 text-xs text-[var(--muted)]">
+          {adminM.submittedAtLabel}:{" "}
+          {formatHcmTimestamp(activeRevision.submittedAt, locale)}
+        </p>
 
-          <div className="mt-4 space-y-3">
-            <p className="text-xs text-[var(--muted)]">
-              {adminM.submittedAtLabel}:{" "}
-              {formatHcmTimestamp(activeRevision.submittedAt, locale)}
-            </p>
+        <div className="mt-4">
+          {detail.revisions.length > 1 && (
+            <div
+              role="tablist"
+              aria-label={adminM.revisionsHeading}
+              className="flex flex-wrap gap-2 border-b border-[var(--line)] pb-3"
+            >
+              {detail.revisions.map((rev) => {
+                const isSelected = rev.revision === activeRevision.revision;
+                return (
+                  <button
+                    key={rev.revision}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setSelectedRevision(rev.revision)}
+                    className={`min-h-[44px] cursor-pointer rounded-[var(--radius-control)] px-3 text-sm font-semibold transition-colors ${
+                      isSelected
+                        ? "bg-[var(--route)] text-white"
+                        : "bg-[var(--soft)] text-[var(--text)] hover:opacity-80"
+                    }`}
+                  >
+                    {adminM.revisionLabel(rev.revision)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="mt-4 space-y-3 border-t border-[var(--line)] pt-4">
             <RichText content={activeRevision.content} cardHeadingLevel={2} />
             {activeRevision.images.length > 0 && (
               <PromotionImageGallery
@@ -295,24 +298,24 @@ export function AdminPromotionDetailPage({
                   {adminM.switchToLatestHint}
                 </p>
               )}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 {canModeratePending && (
                   <>
                     <button
                       type="button"
-                      disabled={!isLatestRevision || isSuspended}
-                      onClick={() => setDialogAction("approve")}
-                      className="min-h-[44px] rounded-[var(--radius-control)] bg-[var(--route)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      disabled={!isLatestRevision}
+                      onClick={() => setDialogAction("reject")}
+                      className="min-h-[44px] cursor-pointer rounded-[var(--radius-control)] bg-[var(--error)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {adminM.approve}
+                      {adminM.reject}
                     </button>
                     <button
                       type="button"
-                      disabled={!isLatestRevision}
-                      onClick={() => setDialogAction("reject")}
-                      className="min-h-[44px] rounded-[var(--radius-control)] bg-[var(--danger)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      disabled={!isLatestRevision || isSuspended}
+                      onClick={() => setDialogAction("approve")}
+                      className="min-h-[44px] cursor-pointer rounded-[var(--radius-control)] bg-[var(--route)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {adminM.reject}
+                      {adminM.approve}
                     </button>
                   </>
                 )}
@@ -321,7 +324,7 @@ export function AdminPromotionDetailPage({
                     type="button"
                     disabled={!isLatestRevision}
                     onClick={() => setDialogAction("remove")}
-                    className="min-h-[44px] rounded-[var(--radius-control)] bg-[var(--danger)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-[44px] cursor-pointer rounded-[var(--radius-control)] bg-[var(--error)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {adminM.remove}
                   </button>

@@ -17,12 +17,12 @@ import { RichText } from "../ui/RichText";
 type FilterState = PromotionState | "all";
 
 const FILTER_STATES: readonly FilterState[] = [
+  "all",
   "pending_review",
   "published",
   "rejected",
   "withdrawn",
   "removed",
-  "all",
 ];
 
 function formatHcmTimestamp(iso: string, locale: "vi" | "en"): string {
@@ -53,7 +53,7 @@ export function AdminPromotionsPage({
   const { locale } = useLocale();
   const m = publishingMessages[locale];
   const adminM = m.adminModeration;
-  const [stateFilter, setStateFilter] = useState<FilterState>("pending_review");
+  const [stateFilter, setStateFilter] = useState<FilterState>("all");
 
   const viewer = viewerKey(viewerId);
 
@@ -72,7 +72,7 @@ export function AdminPromotionsPage({
 
   if (!isSignedIn) {
     return (
-      <section className="mx-auto max-w-[42rem] px-4 py-8">
+      <section className="mx-auto max-w-[48rem] px-4 py-8">
         <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6">
           <h1 className="text-xl font-bold text-[var(--text)]">
             {adminM.unauthenticated}
@@ -84,7 +84,7 @@ export function AdminPromotionsPage({
 
   if (!isAdmin) {
     return (
-      <section className="mx-auto max-w-[42rem] px-4 py-8">
+      <section className="mx-auto max-w-[48rem] px-4 py-8">
         <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6">
           <h1 className="text-xl font-bold text-[var(--text)]">
             {adminM.accessDenied}
@@ -97,9 +97,9 @@ export function AdminPromotionsPage({
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <section className="mx-auto max-w-[42rem] space-y-6 px-4 py-8">
+    <section className="mx-auto max-w-[48rem] space-y-6 px-4 py-8">
       <header className="space-y-1">
-        <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
+        <h1 className="text-[length:var(--font-title)] leading-tight font-bold text-[var(--text)]">
           {adminM.queueTitle}
         </h1>
         <p className="text-sm text-[var(--muted)]">{adminM.queueIntro}</p>
@@ -161,7 +161,7 @@ export function AdminPromotionsPage({
                 stateFilter === "pending_review" ? "all" : "pending_review",
               )
             }
-            className="mt-4 min-h-[44px] rounded-[var(--radius-control)] border border-[var(--line)] px-4 text-sm font-semibold text-[var(--text)] hover:bg-[var(--soft)]"
+            className="mt-4 min-h-[44px] cursor-pointer rounded-[var(--radius-control)] border border-[var(--line)] px-4 text-sm font-semibold text-[var(--text)] hover:bg-[var(--soft)]"
           >
             {adminM.clearFilter}
           </button>
@@ -239,7 +239,7 @@ export function AdminPromotionsPage({
             type="button"
             disabled={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}
-            className="min-h-[44px] rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-5 text-sm font-semibold text-[var(--text)] hover:bg-[var(--soft)] disabled:opacity-50"
+            className="min-h-[44px] cursor-pointer rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-5 text-sm font-semibold text-[var(--text)] hover:bg-[var(--soft)] disabled:opacity-50"
           >
             {query.isFetchingNextPage ? adminM.loadingMore : adminM.loadMore}
           </button>
