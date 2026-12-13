@@ -555,6 +555,20 @@ describe("losing access while following", () => {
     await quiet();
   });
 
+  it("does not reconnect when signing out cancels the read", async () => {
+    let current = true;
+    await follow({ isCurrent: () => current });
+    // The cancelled read answers with the snapshot shown before.
+    server.state.run = () => {
+      current = false;
+      return json(snapshot(1));
+    };
+    await closeStreams(1);
+
+    expect(opened()).toBe(1);
+    await quiet();
+  });
+
   it("lets the read decide after the stream itself is refused", async () => {
     server.state.refuse = [() => refusal(403, "access-denied")];
     const { result } = await follow();

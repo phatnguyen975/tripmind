@@ -142,9 +142,20 @@ describe("Agent result: days and checks", () => {
     expect(
       within(result).getByRole("list", { name: "Ngày 2 · 13 thg 12, 2026" }),
     ).toHaveTextContent("10:00–11:00");
+    // The folded proposal is mounted too, so look for copies among hidden
+    // content as well, and for the shown ones outside it.
+    await screen.findByRole("list", {
+      name: "Địa điểm đề xuất",
+      hidden: true,
+    });
+    const steps = { name: "Các bước lập lịch" };
+    expect(screen.getByRole("list", steps)).toBeVisible();
     expect(
-      screen.getAllByRole("list", { name: "Các bước lập lịch" }),
+      screen.getAllByRole("list", { ...steps, hidden: true }),
     ).toHaveLength(1);
+    expect(
+      screen.getByRole("list", { name: "Thông tin chuyến đi" }),
+    ).toBeVisible();
   });
 
   it("uses the English dates and check wording", async () => {

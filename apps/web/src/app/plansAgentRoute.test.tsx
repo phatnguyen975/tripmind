@@ -750,6 +750,23 @@ describe("Agent route: following the run", () => {
       expect(await screen.findByText("Đã hoàn tất")).toBeVisible();
     });
 
+    it("shows the latest saved state after leaving and reopening", async () => {
+      const user = userEvent.setup();
+      await follow();
+
+      await user.click(await workspaceLink());
+      const reopen = await screen.findByRole("link", { name: "Xem lượt chạy" });
+      // The run ends while the creator is away.
+      serveRun(() =>
+        HttpResponse.json(next({ state: "completed", milestone: "finished" })),
+      );
+      await user.click(reopen);
+
+      await pageHeading();
+      expect(await screen.findByText("Đã hoàn tất")).toBeVisible();
+      expect(sent("POST")).toEqual([]);
+    });
+
     it("offers one check when the read also fails during recovery", async () => {
       const { streams } = await follow();
       serveRun(() => problem("internal-error", 500));
