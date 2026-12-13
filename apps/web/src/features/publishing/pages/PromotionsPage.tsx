@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { HttpClient } from "@/shared/api";
@@ -11,6 +11,7 @@ import {
 } from "../api/publishingApi";
 import type { PromotionState } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
+import { PromotionCreateComposer } from "../ui/PromotionCreateComposer";
 import { PromotionImageGallery } from "../ui/PromotionImageGallery";
 import { PromotionStatusChip } from "../ui/PromotionStatusChip";
 import { RichText } from "../ui/RichText";
@@ -58,6 +59,8 @@ export function PromotionsPage({
   const { locale } = useLocale();
   const m = publishingMessages[locale].promotions;
   const [filter, setFilter] = useState<FilterState>("all");
+  const [composerOpen, setComposerOpen] = useState(false);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     document.title = `${m.pageTitle} · TripMind`;
@@ -119,12 +122,32 @@ export function PromotionsPage({
       id="main"
       className="mx-auto flex w-full max-w-[42rem] flex-col gap-5 px-[var(--gutter)] py-6"
     >
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
-          {m.pageTitle}
-        </h1>
-        <p className="text-sm text-[var(--muted)]">{m.pageSubtitle}</p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
+            {m.pageTitle}
+          </h1>
+          <p className="text-sm text-[var(--muted)]">{m.pageSubtitle}</p>
+        </div>
+        {!composerOpen && (
+          <Button type="button" onClick={() => setComposerOpen(true)}>
+            {m.createPromotion}
+          </Button>
+        )}
       </header>
+
+      {composerOpen && (
+        <PromotionCreateComposer
+          client={client}
+          onCancel={() => setComposerOpen(false)}
+          onCreated={() => {
+            setComposerOpen(false);
+            void queryClient.invalidateQueries({
+              queryKey: ["publishing", viewer, "promotions"],
+            });
+          }}
+        />
+      )}
 
       <div
         role="group"

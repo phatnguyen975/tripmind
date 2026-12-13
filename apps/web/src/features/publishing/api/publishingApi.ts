@@ -5,6 +5,7 @@ import {
   commentWriteSchema,
   postPageSchema,
   postSchema,
+  businessPromotionDetailSchema,
   businessPromotionPageSchema,
   type LikeState,
   type CommentPage,
@@ -13,6 +14,7 @@ import {
   type PostPage,
   type RichTextDocument,
   type PromotionState,
+  type BusinessPromotionDetail,
   type BusinessPromotionPage,
 } from "./publishingSchemas";
 
@@ -202,6 +204,36 @@ export async function listMyPromotions(
   return businessPromotionPageSchema.parse(
     await client.request<unknown>(`/promotions?${params}`, {
       auth: true,
+      signal,
+    }),
+  );
+}
+
+export async function createPromotion(
+  client: HttpClient,
+  {
+    content,
+    images,
+    key,
+    signal,
+  }: {
+    content: RichTextDocument;
+    images: readonly File[];
+    key: string;
+    signal?: AbortSignal;
+  },
+): Promise<BusinessPromotionDetail> {
+  const formData = new FormData();
+  formData.append("content", JSON.stringify(content));
+  for (const file of images) {
+    formData.append("images", file);
+  }
+  return businessPromotionDetailSchema.parse(
+    await client.request<unknown>("/promotions", {
+      method: "POST",
+      auth: true,
+      headers: { "Idempotency-Key": key },
+      body: formData,
       signal,
     }),
   );

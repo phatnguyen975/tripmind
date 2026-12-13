@@ -125,6 +125,19 @@ const vi = {
     loadingMore: "Đang tải thêm…",
     loadError: "Không thể tải danh sách bài quảng bá.",
     retry: "Thử lại",
+    createPromotion: "Tạo bài quảng bá",
+    composerTitle: "Bài quảng bá mới",
+    submitForReview: "Gửi duyệt",
+    submitting: "Đang gửi…",
+    cancelComposer: "Hủy",
+    attachImages:
+      "Đính kèm ảnh (tối đa 4 ảnh JPEG, PNG, WebP, mỗi ảnh <= 2 MiB)",
+    removeImage: "Gỡ ảnh {name}",
+    imageLimitError: "Chỉ được đính kèm tối đa 4 ảnh.",
+    imageTypeError: "Chỉ hỗ trợ định dạng JPEG, PNG hoặc WebP.",
+    imageSizeError: "Mỗi ảnh không được vượt quá 2 MiB.",
+    textLengthError: "Nội dung cần từ 1 đến 5.000 ký tự.",
+    tryAgain: "Thử lại",
   },
 };
 
@@ -249,6 +262,18 @@ const en: PublishingMessages = {
     loadingMore: "Loading more…",
     loadError: "Could not load promotions.",
     retry: "Try again",
+    createPromotion: "Create promotion",
+    composerTitle: "New promotional post",
+    submitForReview: "Submit for review",
+    submitting: "Submitting…",
+    cancelComposer: "Cancel",
+    attachImages: "Attach images (up to 4 JPEG, PNG, or WebP, max 2 MiB each)",
+    removeImage: "Remove image {name}",
+    imageLimitError: "You can attach at most 4 images.",
+    imageTypeError: "Only JPEG, PNG, or WebP images are supported.",
+    imageSizeError: "Each image must be 2 MiB or smaller.",
+    textLengthError: "Enter between 1 and 5,000 characters.",
+    tryAgain: "Try again",
   },
 };
 
