@@ -25,6 +25,9 @@ const vi = {
   edited: "Đã sửa {time}",
   promoted: "Quảng bá",
   galleryImageLabel: "Ảnh {index} / {total} của {name}",
+  lightboxTitle: "Xem ảnh của {name}",
+  lightboxPrevious: "Ảnh trước",
+  lightboxNext: "Ảnh tiếp theo",
 
   like: "Thích",
   comment: "Bình luận",
@@ -100,6 +103,9 @@ const en: PublishingMessages = {
   edited: "Edited {time}",
   promoted: "Promoted",
   galleryImageLabel: "Photo {index} of {total} by {name}",
+  lightboxTitle: "Photos by {name}",
+  lightboxPrevious: "Previous",
+  lightboxNext: "Next",
 
   like: "Like",
   comment: "Comment",

@@ -13,6 +13,7 @@ import { useLike } from "../model/useLike";
 import { RichText } from "./RichText";
 import { MomentEdit } from "./MomentEdit";
 import { MomentWithdrawDialog } from "./MomentWithdrawDialog";
+import { ImageLightbox } from "./ImageLightbox";
 import { PromotionImageGallery } from "./PromotionImageGallery";
 
 const actionClass =
@@ -82,6 +83,8 @@ export function PostCard({
   const openingAction = useRef(false);
   const [withdrawViewer, setWithdrawViewer] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ post: Post; viewer: string } | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const lightboxTrigger = useRef<HTMLButtonElement | null>(null);
   const canEdit =
     actions.signedIn && post.kind === "moment" && post.viewer?.canEdit;
   const canWithdraw =
@@ -213,7 +216,26 @@ export function PostCard({
       )}
 
       {post.images && post.images.length > 0 && (
-        <PromotionImageGallery images={post.images} authorName={name} />
+        <>
+          <PromotionImageGallery
+            images={post.images}
+            authorName={name}
+            onSelectImage={(index, trigger) => {
+              lightboxTrigger.current = trigger;
+              setLightboxIndex(index);
+            }}
+          />
+          <ImageLightbox
+            key={lightboxIndex ?? "closed"}
+            images={post.images}
+            authorName={name}
+            initialIndex={lightboxIndex}
+            onClose={() => {
+              setLightboxIndex(null);
+              lightboxTrigger.current?.focus();
+            }}
+          />
+        </>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
