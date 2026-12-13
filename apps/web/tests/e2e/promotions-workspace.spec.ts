@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { mockSignedIn } from "./support/publishingMocks.ts";
 
 const API = "http://127.0.0.1:8080";
 const POST_ID = "3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c";
@@ -43,23 +44,14 @@ test.describe("Business promotional workspace", () => {
   test("passes WCAG 2.2 AA and has zero horizontal overflow on /promotions and /promotions/:postId", async ({
     page,
   }) => {
-    await page.route(`${API}/auth/refresh`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          accessToken: "mock-business-token",
-          account: {
-            id: "11111111-1111-4111-8111-111111111111",
-            role: "business",
-            displayName: "Saigon Bites",
-            avatarUrl: null,
-          },
-        }),
-      }),
-    );
+    await mockSignedIn(page, {
+      id: "11111111-1111-4111-8111-111111111111",
+      role: "business",
+      displayName: "Saigon Bites",
+      avatarUrl: null,
+    });
 
-    await page.route(`${API}/promotions?*`, (route) =>
+    await page.route(`${API}/promotions*`, (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",
