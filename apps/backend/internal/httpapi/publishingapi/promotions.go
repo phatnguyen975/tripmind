@@ -369,15 +369,17 @@ func writePromotionError(c *gin.Context, err error) {
 		httpapi.WriteProblem(c, http.StatusUnprocessableEntity, gin.H{
 			"type":   "urn:tripmind:problem:invalid-input",
 			"title":  "Invalid promotional post",
+			"detail": "At most 4 images may be attached.",
 			"status": http.StatusUnprocessableEntity,
-			"errors": []gin.H{{"pointer": "/images", "code": "invalid", "detail": "At most 4 images may be attached."}},
+			"errors": []gin.H{{"pointer": "/images", "code": "invalid", "message": "At most 4 images may be attached."}},
 		})
 	case errors.Is(err, publishing.ErrInvalidPromotionImage):
 		httpapi.WriteProblem(c, http.StatusUnprocessableEntity, gin.H{
 			"type":   "urn:tripmind:problem:invalid-input",
 			"title":  "Invalid promotional image",
+			"detail": "Each image must be a valid JPEG, PNG, or WebP file.",
 			"status": http.StatusUnprocessableEntity,
-			"errors": []gin.H{{"pointer": "/images", "code": "invalid", "detail": "Each image must be a valid JPEG, PNG, or WebP file."}},
+			"errors": []gin.H{{"pointer": "/images", "code": "invalid", "message": "Each image must be a valid JPEG, PNG, or WebP file."}},
 		})
 	case errors.As(err, &invalidContent):
 		fields := make([]gin.H, len(invalidContent.Fields))
