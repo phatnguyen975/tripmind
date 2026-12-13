@@ -1,6 +1,7 @@
 package planning
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -91,4 +92,79 @@ func AgentResultDraft(stops []AgentCheckedStop, accounts map[string]string, prov
 		date.Stops = append(date.Stops, stop)
 	}
 	return document, nil
+}
+
+// AgentDraftWrite is a result to write as the draft, which holds only while the
+// draft is still at ExpectedRevision.
+type AgentDraftWrite struct {
+	ExpectedRevision int64
+	Draft            DraftDocument
+}
+
+// ReplacesDraft reports whether the claim works towards a result that may
+// replace the draft, which only work on a confirmed selection does.
+func (c AgentClaim) ReplacesDraft() bool {
+	return c.Stage != "proposal" && c.SelectionRevision != nil
+}
+
+// PublishAgentStage decides what a commit keeps. data is what the stage
+// returned, or nil, stored is the saved checkpoint, and resultRevision is the
+// progress revision the commit takes. A commit that ends the stage publishes
+// the offered result, and a completed one also asks for it as the draft. The
+// store owns the draft target and the publication, so those of data are
+// ignored. A nil checkpoint keeps the stored one. A claim that cannot replace
+// the draft keeps data as it is.
+func PublishAgentStage(claim AgentClaim, stored AgentStageData, data *AgentStageData, state string,
+	resultRevision int64, inputSnapshot []byte,
+) (*AgentStageData, *AgentDraftWrite, error) {
+	if !claim.ReplacesDraft() {
+		return data, nil, nil
+	}
+	ended := state == "completed" || state == "limited" || state == "failed"
+	next := stored
+	if data != nil {
+		next = *data
+	} else if !ended || next.Result == nil {
+		return nil, nil, nil
+	}
+	next.DraftTarget, next.Published = stored.DraftTarget, nil
+	if !ended || next.Result == nil {
+		return &next, nil, nil
+	}
+	next.Published = &AgentResultPublication{SelectionRevision: *claim.SelectionRevision, ResultRevision: resultRevision}
+	if state != "completed" {
+		return &next, nil, nil
+	}
+	write, err := agentDraftWrite(claim.RunID, next, inputSnapshot)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &next, write, nil
+}
+
+// agentDraftWrite is the published result as a draft, or nil for a result that
+// is not valid or has no draft to replace.
+func agentDraftWrite(runID string, data AgentStageData, inputSnapshot []byte) (*AgentDraftWrite, error) {
+	value, target := data.Result.Value, data.DraftTarget
+	// A result kept before results held their stops cannot be written.
+	if target == nil || value.Validation != "valid" || value.Projection == nil || len(value.Projection.Stops) == 0 {
+		return nil, nil
+	}
+	var admitted struct {
+		Participants []AgentAdmissionParticipant `json:"participants"`
+	}
+	if err := json.Unmarshal(inputSnapshot, &admitted); err != nil {
+		return nil, ErrAgentCheckpointInvalid
+	}
+	accounts := make(map[string]string, len(admitted.Participants))
+	for _, participant := range admitted.Participants {
+		accounts[participant.Ref] = participant.AccountID
+	}
+	draft, err := AgentResultDraft(value.Projection.Stops, accounts, DraftProvenance{
+		RunID: runID, SelectionRevision: data.Published.SelectionRevision, ResultRevision: data.Published.ResultRevision,
+	}, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &AgentDraftWrite{ExpectedRevision: target.DraftRevision, Draft: draft}, nil
 }

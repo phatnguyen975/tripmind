@@ -96,3 +96,86 @@ func TestAgentCheckpointScopesDraftTargetAndPublication(t *testing.T) {
 		}
 	}
 }
+
+// FEAT-006-T06.5-AC-01 and AC-02, T06.6-AC-03: what a stage outcome keeps,
+// publishes and writes as the draft is decided without a database.
+func TestPublishAgentStage(t *testing.T) {
+	selection := int64(1)
+	claim := planning.AgentClaim{RunID: proposalRunID, Stage: "generation", SelectionRevision: &selection}
+	target := &planning.AgentDraftTarget{SelectionRevision: 1, DraftRevision: 3}
+	checked := func(validation string) planning.AgentStageData {
+		data := offeredData()
+		data.Result.Value.Validation, data.Published = validation, nil
+		return data
+	}
+	publish := func(t *testing.T, stored planning.AgentStageData, data *planning.AgentStageData, state string) (*planning.AgentStageData, *planning.AgentDraftWrite) {
+		t.Helper()
+		next, write, err := planning.PublishAgentStage(claim, stored, data, state, 9, proposalSnapshot(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return next, write
+	}
+	published := &planning.AgentResultPublication{SelectionRevision: 1, ResultRevision: 9}
+
+	for name, tc := range map[string]struct {
+		validation, state string
+		target            *planning.AgentDraftTarget
+		writes            bool
+	}{
+		"a valid completed result":        {"valid", "completed", target, true},
+		"a result with violations":        {"invalid", "completed", target, false},
+		"a valid result of a limited run": {"valid", "limited", target, false},
+		"a valid result of a failed run":  {"valid", "failed", target, false},
+		"a valid result without a target": {"valid", "completed", nil, false},
+	} {
+		data := checked(tc.validation)
+		next, write := publish(t, planning.AgentStageData{DraftTarget: tc.target}, &data, tc.state)
+		if next == nil || !reflect.DeepEqual(next.Published, published) || !reflect.DeepEqual(next.DraftTarget, tc.target) {
+			t.Errorf("%s: kept %+v", name, next)
+			continue
+		}
+		if (write != nil) != tc.writes {
+			t.Errorf("%s: write = %+v", name, write)
+			continue
+		}
+		if write == nil {
+			continue
+		}
+		provenance := planning.DraftProvenance{RunID: proposalRunID, SelectionRevision: 1, ResultRevision: 9}
+		if write.ExpectedRevision != 3 || !reflect.DeepEqual(write.Draft.Provenance, &provenance) || len(write.Draft.Itinerary) != 2 {
+			t.Errorf("%s: write = %+v", name, write)
+		}
+	}
+
+	// Work in progress keeps its data and the stored target, and offers nothing.
+	saving := offeredData()
+	next, write := publish(t, planning.AgentStageData{DraftTarget: target}, &saving, "running")
+	if next == nil || next.Published != nil || !reflect.DeepEqual(next.DraftTarget, target) || write != nil {
+		t.Errorf("a save while working kept %+v, write %+v", next, write)
+	}
+
+	// An end without new data publishes what was saved.
+	saved := checked("invalid")
+	if next, _ := publish(t, saved, nil, "limited"); next == nil || !reflect.DeepEqual(next.Published, published) {
+		t.Errorf("an end without data kept %+v", next)
+	}
+	for name, tc := range map[string]struct {
+		stored planning.AgentStageData
+		state  string
+	}{
+		"nothing new while working": {saved, "running"},
+		"an end without any result": {planning.AgentStageData{DraftTarget: target}, "failed"},
+	} {
+		if next, write := publish(t, tc.stored, nil, tc.state); next != nil || write != nil {
+			t.Errorf("%s: kept %+v, write %+v, want the stored checkpoint", name, next, write)
+		}
+	}
+
+	stranger := checked("valid")
+	stranger.Result.Value.Projection.Stops[0].Selections[0].Ref = "traveler-9"
+	if _, _, err := planning.PublishAgentStage(claim, planning.AgentStageData{DraftTarget: target}, &stranger,
+		"completed", 9, proposalSnapshot(t)); err == nil {
+		t.Error("a traveler outside the run was written")
+	}
+}

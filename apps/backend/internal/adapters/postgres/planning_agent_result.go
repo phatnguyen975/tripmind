@@ -11,17 +11,11 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
-// replacesAgentDraft reports whether a claim works towards a result that may
-// replace the draft, which only work on a confirmed selection does.
-func replacesAgentDraft(claim planning.AgentClaim) bool {
-	return claim.Stage != "proposal" && claim.SelectionRevision != nil
-}
-
 // BeginAgentStage keeps the draft revision current when the work for a
 // selection revision started. A later claim of the same work leaves it, so an
 // edit made in between stays newer than the target.
 func (w PlanningAgentWork) BeginAgentStage(ctx context.Context, claim planning.AgentClaim) error {
-	if !replacesAgentDraft(claim) {
+	if !claim.ReplacesDraft() {
 		return nil
 	}
 	return w.withCurrentClaim(ctx, claim, func(q *planningsql.Queries, id pgtype.UUID, _, _ pgtype.Timestamptz) error {
@@ -51,14 +45,13 @@ func encodeAgentCheckpoint(claim planning.AgentClaim, data planning.AgentStageDa
 }
 
 // agentStageCheckpoint encodes what a commit keeps, or nil to keep the stored
-// checkpoint. The store owns the draft target and the publication: a stage
-// outcome publishes the offered result under the progress revision it commits,
-// and a completed one applies it to the draft. The caller holds the session and
-// the run.
+// checkpoint, and writes the draft that planning.PublishAgentStage asks for.
+// The result is published under the progress revision the commit takes. The
+// caller holds the session and the run.
 func agentStageCheckpoint(ctx context.Context, q *planningsql.Queries, id pgtype.UUID, at pgtype.Timestamptz,
 	claim planning.AgentClaim, data *planning.AgentStageData, state string,
 ) ([]byte, error) {
-	if !replacesAgentDraft(claim) {
+	if !claim.ReplacesDraft() {
 		if data == nil {
 			return nil, nil
 		}
@@ -76,58 +69,28 @@ func agentStageCheckpoint(ctx context.Context, q *planningsql.Queries, id pgtype
 	if err != nil {
 		return nil, err
 	}
-	ended := state == "completed" || state == "limited" || state == "failed"
-	next := stored.Checkpoint
-	if data != nil {
-		next = *data
-	} else if !ended || next.Result == nil {
-		return nil, nil
+	next, write, err := planning.PublishAgentStage(claim, stored.Checkpoint, data, state, row.ProgressRevision+1, row.InputSnapshot)
+	if err != nil || next == nil {
+		return nil, err
 	}
-	next.DraftTarget, next.Published = stored.Checkpoint.DraftTarget, nil
-	if ended && next.Result != nil {
-		next.Published = &planning.AgentResultPublication{
-			SelectionRevision: *claim.SelectionRevision, ResultRevision: row.ProgressRevision + 1,
-		}
-		if state == "completed" {
-			if next.Published.AppliedDraftRevision, err = applyAgentResult(ctx, q, at, claim, row.InputSnapshot, next); err != nil {
-				return nil, err
-			}
+	if write != nil {
+		if next.Published.AppliedDraftRevision, err = writeAgentDraft(ctx, q, at, claim, *write); err != nil {
+			return nil, err
 		}
 	}
 	if err := next.Validate(); err != nil {
 		return nil, err
 	}
-	return encodeAgentCheckpoint(claim, next)
+	return encodeAgentCheckpoint(claim, *next)
 }
 
-// applyAgentResult writes the offered result as the draft and returns its new
-// revision. It returns nil, leaving the draft as it is, for a result that is
-// not valid and when the draft moved on after the work started.
-func applyAgentResult(ctx context.Context, q *planningsql.Queries, at pgtype.Timestamptz,
-	claim planning.AgentClaim, snapshot []byte, data planning.AgentStageData,
+// writeAgentDraft writes the draft and returns its new revision. It returns
+// nil, leaving the draft as it is, when the draft or the inputs moved on after
+// the work started.
+func writeAgentDraft(ctx context.Context, q *planningsql.Queries, at pgtype.Timestamptz,
+	claim planning.AgentClaim, write planning.AgentDraftWrite,
 ) (*int64, error) {
-	value, target := data.Result.Value, data.DraftTarget
-	// A result kept before results held their stops cannot be written.
-	if target == nil || value.Validation != "valid" || value.Projection == nil || len(value.Projection.Stops) == 0 {
-		return nil, nil
-	}
-	var admitted struct {
-		Participants []planning.AgentAdmissionParticipant `json:"participants"`
-	}
-	if err := json.Unmarshal(snapshot, &admitted); err != nil {
-		return nil, planning.ErrAgentCheckpointInvalid
-	}
-	accounts := make(map[string]string, len(admitted.Participants))
-	for _, participant := range admitted.Participants {
-		accounts[participant.Ref] = participant.AccountID
-	}
-	document, err := planning.AgentResultDraft(value.Projection.Stops, accounts, planning.DraftProvenance{
-		RunID: claim.RunID, SelectionRevision: data.Published.SelectionRevision, ResultRevision: data.Published.ResultRevision,
-	}, nil)
-	if err != nil {
-		return nil, err
-	}
-	draft, err := json.Marshal(document)
+	draft, err := json.Marshal(write.Draft)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +103,7 @@ func applyAgentResult(ctx context.Context, q *planningsql.Queries, at pgtype.Tim
 		return nil, err
 	}
 	revisions, err := q.EditPlanningSession(ctx, planningsql.EditPlanningSessionParams{
-		SessionID: session, CreatorID: creator, Basis: string(planning.DraftBasis), Expected: target.DraftRevision,
+		SessionID: session, CreatorID: creator, Basis: string(planning.DraftBasis), Expected: write.ExpectedRevision,
 		ExpectedInput: &claim.InputRevision, Draft: draft, DraftStep: 1, At: at,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
