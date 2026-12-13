@@ -62,7 +62,8 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 		return accountSettings{}, false, fmt.Errorf("configure account status email delivery: %w", err)
 	}
 	var businessAvatars accounts.BusinessAvatarStorage
-	if r2Cfg, r2Enabled, err := get.OptionalR2Upload(); err != nil {
+	r2Cfg, r2Enabled, err := get.OptionalR2Upload()
+	if err != nil {
 		return accountSettings{}, false, fmt.Errorf("configure business avatar storage: %w", err)
 	} else if r2Enabled {
 		store, err := media.NewAvatarStore(r2Cfg)
@@ -77,6 +78,8 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 		delivery: delivery, recoveryDelivery: recoveryDelivery, businessDelivery: businessDelivery,
 		statusDelivery:  statusDelivery,
 		businessAvatars: businessAvatars,
+		r2:              r2Cfg,
+		r2Enabled:       r2Enabled,
 	}, true, nil
 }
 
@@ -162,6 +165,8 @@ type accountSettings struct {
 	businessDelivery accounts.BusinessInvitationDelivery
 	statusDelivery   accounts.AccountStatusDelivery
 	businessAvatars  accounts.BusinessAvatarStorage
+	r2               config.R2Config
+	r2Enabled        bool
 }
 
 type businessAvatarAdapter struct {

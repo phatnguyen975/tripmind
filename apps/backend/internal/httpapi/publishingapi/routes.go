@@ -68,16 +68,19 @@ type CommentDeleter interface {
 // Services supplies the publishing operations exposed by this package. An
 // operation that is not supplied has no route.
 type Services struct {
-	Authorization accounts.Authorization
-	Publish       MomentPublisher
-	Edit          MomentEditor
-	Withdraw      MomentWithdrawer
-	Read          PostReader
-	Feed          FeedLister
-	Like          PostLiker
-	AddComment    CommentAdder
-	ListComments  CommentLister
-	DeleteComment CommentDeleter
+	Authorization   accounts.Authorization
+	Publish         MomentPublisher
+	Edit            MomentEditor
+	Withdraw        MomentWithdrawer
+	Read            PostReader
+	Feed            FeedLister
+	Like            PostLiker
+	AddComment      CommentAdder
+	ListComments    CommentLister
+	DeleteComment   CommentDeleter
+	CreatePromotion PromotionCreator
+	ListPromotions  PromotionLister
+	GetPromotion    PromotionReader
 }
 
 // RegisterRoutes composes the publishing endpoints on the shared router.
@@ -108,6 +111,15 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.DeleteComment != nil {
 		registerDeleteComment(router, services.Authorization, services.DeleteComment)
+	}
+	if services.CreatePromotion != nil {
+		registerCreatePromotion(router, services.Authorization, services.CreatePromotion)
+	}
+	if services.ListPromotions != nil {
+		registerListPromotions(router, services.Authorization, services.ListPromotions)
+	}
+	if services.GetPromotion != nil {
+		registerGetPromotion(router, services.Authorization, services.GetPromotion)
 	}
 }
 
