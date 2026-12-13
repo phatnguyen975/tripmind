@@ -22,7 +22,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "READY",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -30,6 +30,12 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify moderation permissions, approval, rejection, editing, reapproval, withdrawal, removal and exclusion from agent planning."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-016/spec.md",
+      "revision": "f11a3ab1816236ea6b99b08fee60abe2f9787e14"
     }
   ]
 }
