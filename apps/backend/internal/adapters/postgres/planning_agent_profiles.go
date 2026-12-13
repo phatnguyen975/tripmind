@@ -42,3 +42,22 @@ func (w PlanningAgentWork) FindAgentRunParty(ctx context.Context, runID string) 
 	}
 	return party, nil
 }
+
+// FindAgentRunLimits reads the budget and caps pinned when the run of a tool
+// call was admitted.
+func (w PlanningAgentWork) FindAgentRunLimits(ctx context.Context, scope planning.AgentToolScope) (planning.AgentSpendingLimits, error) {
+	var none planning.AgentSpendingLimits
+	id, err := parseUUID(scope.RunID)
+	if err != nil {
+		return none, err
+	}
+	row, err := planningsql.New(w.Pool).ReadAgentRunParty(ctx, id)
+	if err != nil {
+		return none, err
+	}
+	var snapshot planning.AgentAdmissionSnapshot
+	if err := json.Unmarshal(row.InputSnapshot, &snapshot); err != nil {
+		return none, planning.ErrAgentCheckpointInvalid
+	}
+	return snapshot.SpendingLimits(), nil
+}

@@ -15,6 +15,10 @@ import (
 // execution profile records it, so a run cannot resume on other instructions.
 const AgentGenerationPromptRevision = "generation-2"
 
+// AgentPromptRevision is what a server that runs both stages records in its
+// execution profile.
+const AgentPromptRevision = AgentProposalPromptRevision + "+" + AgentGenerationPromptRevision
+
 const agentGenerationInstructions = `You schedule a short trip from a confirmed choice of places. The user message
 is JSON with the trip dates and daily time windows, the starting place, the run
 language, the travelers' references, the trip budget in VND when one is set, the

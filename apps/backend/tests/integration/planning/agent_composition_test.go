@@ -101,7 +101,7 @@ func pinnedVersion(t *testing.T, values map[string]string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, stages, err := bootstrap.PlanningAgentModel(settings, planning.AgentProposalPromptRevision)
+	_, stages, err := bootstrap.PlanningAgentModel(settings, planning.AgentPromptRevision)
 	if err != nil {
 		t.Fatal(err)
 	}

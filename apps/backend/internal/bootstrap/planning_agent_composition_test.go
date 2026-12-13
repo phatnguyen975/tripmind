@@ -22,22 +22,22 @@ func settingsOf(values map[string]string) config.Settings {
 	return func(name string) string { return values[name] }
 }
 
-// FEAT-006-T04.4-AC-01: a configured model is composed with the proposal stage,
-// whose prompt revision the profile records.
-func TestPlanningStagesRunTheProposalStageOnTheConfiguredModel(t *testing.T) {
+// FEAT-006-T06.8-AC-01: a configured model is composed with the proposal and
+// generation stages, whose prompt revisions the profile records.
+func TestPlanningStagesRunBothStagesOnTheConfiguredModel(t *testing.T) {
 	compose, err := planningStages(settingsOf(modelValues), enabledAgent, AgentStages{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	stages := compose(nil)
-	if !slices.Equal(stages.Stages, []string{"proposal"}) {
-		t.Errorf("claimed stages = %q, want only the composed proposal stage", stages.Stages)
+	if !slices.Equal(stages.Stages, []string{"proposal", "generation"}) {
+		t.Errorf("claimed stages = %q, want the proposal and generation stages", stages.Stages)
 	}
 	if stages.Execute == nil || stages.ResolveProfile == nil {
 		t.Fatalf("stages run: %t, resolve: %t", stages.Execute != nil, stages.ResolveProfile != nil)
 	}
 	profile, err := stages.ResolveProfile(context.Background(), stages.ProfileVersion)
-	if err != nil || profile.Model != "fake-model" || profile.PromptRevision != planning.AgentProposalPromptRevision {
+	if err != nil || profile.Model != "fake-model" || profile.PromptRevision != planning.AgentPromptRevision {
 		t.Errorf("profile of %q = %+v, %v", stages.ProfileVersion, profile, err)
 	}
 }
