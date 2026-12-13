@@ -1,6 +1,9 @@
 import { useCallback } from "react";
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router";
-import { AdminPromotionsPage } from "@/features/publishing";
+import {
+  AdminPromotionDetailPage,
+  AdminPromotionsPage,
+} from "@/features/publishing";
 import { AppShell } from "@/app/layouts/AppShell";
 import { AppProviders } from "@/app/providers/AppProviders";
 import { useSession } from "@/app/providers/SessionContext";
@@ -59,6 +62,18 @@ function AdminPromotionsRoute() {
   );
 }
 
+function AdminPromotionDetailRoute() {
+  const { status, account, httpClient } = useSession();
+  return (
+    <AdminPromotionDetailPage
+      client={httpClient}
+      viewerId={account?.id ?? null}
+      isSignedIn={status === "authenticated"}
+      isAdmin={status === "authenticated" && account?.role === "admin"}
+    />
+  );
+}
+
 export function AppRoutes() {
   const { httpClient, signOutLocal } = useSession();
   const navigate = useNavigate();
@@ -103,6 +118,10 @@ export function AppRoutes() {
           element={<AdminBusinessInvitationsRoute />}
         />
         <Route path="/admin/promotions" element={<AdminPromotionsRoute />} />
+        <Route
+          path="/admin/promotions/:postId"
+          element={<AdminPromotionDetailRoute />}
+        />
         <Route
           path="/business-invitations/activate"
           element={<BusinessInvitationActivateRoute />}

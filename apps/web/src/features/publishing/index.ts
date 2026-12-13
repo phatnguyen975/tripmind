@@ -4,5 +4,6 @@ export { PostPage } from "./pages/PostPage";
 export { PromotionsPage } from "./pages/PromotionsPage";
 export { PromotionDetailPage } from "./pages/PromotionDetailPage";
 export { AdminPromotionsPage } from "./pages/AdminPromotionsPage";
+export { AdminPromotionDetailPage } from "./pages/AdminPromotionDetailPage";
 export { PromotionStatusChip } from "./ui/PromotionStatusChip";
 export { consumePendingMomentsReturn } from "./model/pendingMomentsReturn";
