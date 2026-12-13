@@ -193,6 +193,10 @@ WHERE r.state = 'processing' AND r.claim_expires_at <= $1
     AND s.mode = 'agent' AND s.state = 'open' AND s.input_revision = r.input_revision
     AND a.role = 'member' AND a.status = 'active'
     AND NOT (r.id = ANY($2::uuid[]))
+    -- A server takes only the stages it runs; NULL takes every stage. A run of
+    -- another bundle is taken at any stage, to end as profileUnavailable.
+    AND ($3::text[] IS NULL OR r.stage = ANY($3::text[])
+        OR r.model_profile_version <> $4)
     -- Generation and repair work from a confirmed selection only.
     AND (r.stage = 'proposal' OR EXISTS (SELECT 1 FROM agent_candidate_selections c
         WHERE c.run_id = r.id AND c.selection_revision = r.selection_revision AND c.confirmed_at IS NOT NULL))
@@ -202,8 +206,10 @@ FOR UPDATE OF r SKIP LOCKED
 `
 
 type LockExpiredAgentWorkParams struct {
-	ClaimedAt     pgtype.Timestamptz
-	SkippedRunIds []pgtype.UUID
+	ClaimedAt      pgtype.Timestamptz
+	SkippedRunIds  []pgtype.UUID
+	Stages         []string
+	ProfileVersion string
 }
 
 type LockExpiredAgentWorkRow struct {
@@ -216,7 +222,12 @@ type LockExpiredAgentWorkRow struct {
 // Claim only locks the run row. It never waits for a workspace or authority
 // lock while holding that row. Publication rechecks both under their locks.
 func (q *Queries) LockExpiredAgentWork(ctx context.Context, arg LockExpiredAgentWorkParams) (LockExpiredAgentWorkRow, error) {
-	row := q.db.QueryRow(ctx, lockExpiredAgentWork, arg.ClaimedAt, arg.SkippedRunIds)
+	row := q.db.QueryRow(ctx, lockExpiredAgentWork,
+		arg.ClaimedAt,
+		arg.SkippedRunIds,
+		arg.Stages,
+		arg.ProfileVersion,
+	)
 	var i LockExpiredAgentWorkRow
 	err := row.Scan(
 		&i.ID,
@@ -236,6 +247,10 @@ WHERE r.state = 'queued' AND r.queued_at <= $1
     AND s.mode = 'agent' AND s.state = 'open' AND s.input_revision = r.input_revision
     AND a.role = 'member' AND a.status = 'active'
     AND NOT (r.id = ANY($2::uuid[]))
+    -- A server takes only the stages it runs; NULL takes every stage. A run of
+    -- another bundle is taken at any stage, to end as profileUnavailable.
+    AND ($3::text[] IS NULL OR r.stage = ANY($3::text[])
+        OR r.model_profile_version <> $4)
     -- Generation and repair work from a confirmed selection only.
     AND (r.stage = 'proposal' OR EXISTS (SELECT 1 FROM agent_candidate_selections c
         WHERE c.run_id = r.id AND c.selection_revision = r.selection_revision AND c.confirmed_at IS NOT NULL))
@@ -245,8 +260,10 @@ FOR UPDATE OF r SKIP LOCKED
 `
 
 type LockQueuedAgentWorkParams struct {
-	ClaimedAt     pgtype.Timestamptz
-	SkippedRunIds []pgtype.UUID
+	ClaimedAt      pgtype.Timestamptz
+	SkippedRunIds  []pgtype.UUID
+	Stages         []string
+	ProfileVersion string
 }
 
 type LockQueuedAgentWorkRow struct {
@@ -257,7 +274,12 @@ type LockQueuedAgentWorkRow struct {
 }
 
 func (q *Queries) LockQueuedAgentWork(ctx context.Context, arg LockQueuedAgentWorkParams) (LockQueuedAgentWorkRow, error) {
-	row := q.db.QueryRow(ctx, lockQueuedAgentWork, arg.ClaimedAt, arg.SkippedRunIds)
+	row := q.db.QueryRow(ctx, lockQueuedAgentWork,
+		arg.ClaimedAt,
+		arg.SkippedRunIds,
+		arg.Stages,
+		arg.ProfileVersion,
+	)
 	var i LockQueuedAgentWorkRow
 	err := row.Scan(
 		&i.ID,

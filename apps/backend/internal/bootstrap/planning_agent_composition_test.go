@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,6 +30,9 @@ func TestPlanningStagesRunTheProposalStageOnTheConfiguredModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	stages := compose(nil)
+	if !slices.Equal(stages.Stages, []string{"proposal"}) {
+		t.Errorf("claimed stages = %q, want only the composed proposal stage", stages.Stages)
+	}
 	if stages.Execute == nil || stages.ResolveProfile == nil {
 		t.Fatalf("stages run: %t, resolve: %t", stages.Execute != nil, stages.ResolveProfile != nil)
 	}

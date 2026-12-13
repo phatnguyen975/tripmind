@@ -38,6 +38,8 @@ func planningStages(get config.Settings, agent config.AgentPlanningConfig, suppl
 	return func(pool *pgxpool.Pool) AgentStages {
 		composed := stages
 		composed.Execute = planningAgentProposalStage(pool, client).Execute
+		// A confirmed run stays queued until a server composes generation.
+		composed.Stages = []string{"proposal"}
 		return composed
 	}, nil
 }

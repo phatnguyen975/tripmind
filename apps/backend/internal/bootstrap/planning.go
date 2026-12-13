@@ -36,6 +36,8 @@ type AgentStages struct {
 	ProfileVersion string
 	ResolveProfile func(context.Context, string) (planning.AgentExecutionProfile, error)
 	Execute        func(context.Context, planning.AgentStage) (planning.AgentStageOutput, error)
+	// Stages are the run stages that Execute runs; nil means all of them.
+	Stages []string
 }
 
 func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool,
@@ -43,8 +45,12 @@ func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Poo
 ) func() {
 	var wake, stop func()
 	if agent.Enabled && stages.ResolveProfile != nil && stages.Execute != nil {
+		store := postgres.PlanningAgentWork{
+			Pool: pool, Now: time.Now, Stages: stages.Stages,
+			ProfileVersion: cmp.Or(stages.ProfileVersion, agent.ProfileVersion),
+		}
 		runner := planning.AgentStageRunner{
-			Store: postgres.PlanningAgentWork{Pool: pool, Now: time.Now}, Now: time.Now,
+			Store: store, Now: time.Now,
 			ResolveProfile: stages.ResolveProfile, Execute: stages.Execute,
 			Evidence: planningRunEvidence(slog.Default(), otel.Tracer("tripmind/planning")),
 		}
