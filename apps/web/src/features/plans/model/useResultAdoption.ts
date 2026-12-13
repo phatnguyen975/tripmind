@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type RefObject } from "react";
+import { useCallback, useState, type RefObject } from "react";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { adoptAgentRunResult } from "../api/agentRunsApi";
@@ -181,6 +181,7 @@ export function useResultAdoption({
   };
 
   const shown = outcome?.runId === runId ? outcome : null;
+  const clear = useCallback(() => setOutcome(null), []);
 
   /** Reads again what an earlier check could not. */
   const check = async () => {
@@ -201,7 +202,8 @@ export function useResultAdoption({
   return {
     adopt,
     check,
-    clear: () => setOutcome(null),
+    /** Drops what was said about an earlier request. */
+    clear,
     pending,
     notice: shown?.notice ?? null,
     /** The result revision that is now in the draft, when known. */

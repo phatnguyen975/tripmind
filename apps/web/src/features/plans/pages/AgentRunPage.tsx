@@ -88,15 +88,6 @@ export function AgentRunPage(props: AgentRunPageProps) {
     run,
     isCurrent,
   });
-  // A finished generation may have applied its result to the draft, and the
-  // workspace revisions are what a later write is checked against.
-  const wasWorking = useRef(false);
-  const working = isActiveRun(run.data);
-  const rereadSession = session.refetch;
-  useEffect(() => {
-    if (wasWorking.current && !working) void rereadSession();
-    wasWorking.current = working;
-  }, [working, rereadSession]);
   const proposal = useAgentProposal({
     client,
     accountId,
@@ -174,6 +165,18 @@ export function AgentRunPage(props: AgentRunPageProps) {
         message: copy.adoptApplied,
       })),
   });
+  // A finished generation may have applied its result to the draft, and the
+  // workspace revisions are what a later write is checked against. A new
+  // generation also ends what was said about adopting the earlier result.
+  const wasWorking = useRef(false);
+  const working = isActiveRun(run.data);
+  const rereadSession = session.refetch;
+  const clearAdoption = adoption.clear;
+  useEffect(() => {
+    if (wasWorking.current && !working) void rereadSession();
+    if (!wasWorking.current && working) clearAdoption();
+    wasWorking.current = working;
+  }, [working, rereadSession, clearAdoption]);
   const load =
     !known || outcome === "sessionNotFound" || outcome === "runNotFound"
       ? "notFound"
@@ -286,7 +289,9 @@ export function AgentRunPage(props: AgentRunPageProps) {
                     editable={
                       !superseded &&
                       !isActiveRun(run.data) &&
-                      (adoption.adopted !== null ||
+                      ((adoption.adopted !== null &&
+                        (result.data === undefined ||
+                          result.data.resultRevision === adoption.adopted)) ||
                         (result.data?.validation.state === "invalid" &&
                           result.data.appliedDraftRevision !== null))
                     }

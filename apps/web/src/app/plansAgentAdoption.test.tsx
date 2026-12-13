@@ -42,6 +42,8 @@ let store: {
   resultRevision: number;
   validation: "valid" | "invalid" | "unchecked";
   adoptable: boolean;
+  /** The creator may change the selection and confirm it again. */
+  reselectable: boolean;
   applied: number | null;
   first: number;
 };
@@ -75,8 +77,8 @@ const run = () =>
     phase: "repair",
     resultAvailable: true,
     actions: {
-      editSelection: false,
-      confirmSelection: false,
+      editSelection: store.reselectable,
+      confirmSelection: store.reselectable,
       adoptResult: store.adoptable,
     },
   });
@@ -136,6 +138,7 @@ beforeEach(() => {
     resultRevision: 6,
     validation: "invalid",
     adoptable: true,
+    reselectable: false,
     applied: null,
     first: 540,
   };
@@ -369,6 +372,63 @@ describe("Result adoption: a confirmed replacement", () => {
     await adopt(user);
 
     await waitFor(() => expect(posts).toEqual([sent(4, 7)]));
+  });
+});
+
+describe("Result adoption: a later generation", () => {
+  it("leaves nothing of an earlier adoption behind", async () => {
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    store.reselectable = true;
+    serve();
+    server.use(
+      http.post(
+        `${api}/planning-sessions/:id/agent-runs/:runId/confirmation`,
+        () => {
+          store.runState = "queued";
+          store.progressRevision = 8;
+          return HttpResponse.json(run(), { status: 202 });
+        },
+      ),
+      http.get(`${api}/planning-sessions/:id/agent-runs/:runId/events`, () => {
+        const body = new ReadableStream<Uint8Array>({
+          start(value) {
+            controller = value;
+          },
+        });
+        return new HttpResponse(body, {
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      }),
+    );
+    const user = await adoptFromRoute();
+    await appliedNotice();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Xem lại địa điểm đã chọn" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Xác nhận và tạo lịch" }),
+    );
+    await waitFor(() => expect(controller).toBeDefined());
+    // The new generation is valid and applied to the draft by itself.
+    store.runState = "completed";
+    store.progressRevision = 9;
+    store.resultRevision = 9;
+    store.validation = "valid";
+    store.draftRevision += 1;
+    store.applied = store.draftRevision;
+    controller.enqueue(
+      new TextEncoder().encode(
+        `id: 9\nevent: progress\ndata: ${JSON.stringify(run())}\n\n`,
+      ),
+    );
+
+    expect(await screen.findByText("Đã kiểm tra: hợp lệ")).toBeVisible();
+    await waitFor(() => expect(reviewLink()).toBeVisible());
+    expect(
+      screen.getAllByRole("link", { name: "Chỉnh lịch trình" }),
+    ).toHaveLength(1);
+    expect(screen.queryByText(appliedText)).not.toBeInTheDocument();
   });
 });
 
