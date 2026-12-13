@@ -66,6 +66,8 @@ Agent tool arguments and stage outputs are validated against a runtime copy of t
 
 `search_places`, `get_menu`, `get_travel_time` and `get_weather` read the checked release and holiday calendars that the run pinned, even after newer ones are active. `bootstrap.PlanningAgentEvidence` binds them. The stage that wires them also names the places whose rain it needs.
 
+`compute_cost` and `validate_plan` give a draft and the same pinned evidence to the Schedule Rules. `bootstrap.PlanningAgentChecks` binds them, and the stage supplies the run's budget and caps. The rules do not count quantities yet, so a selection of more than one unit is reported as `quantityUnsupported` and its cost as incomplete.
+
 For local activation email, set `EMAIL_PROVIDER=mailpit`, `EMAIL_FROM`, and `MAILPIT_SMTP_ADDR` (default `127.0.0.1:1025`; Mailpit UI at `http://localhost:8025`). Resend requires a verified `EMAIL_FROM` and `RESEND_API_KEY`.
 
 New passwords follow the policy in OpenAPI. Password hashes use Argon2id; established passwords remain verifiable even if they do not meet the current new-password policy.
