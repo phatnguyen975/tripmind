@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const approvePromotionPost = `-- name: ApprovePromotionPost :exec
+UPDATE posts
+SET state = 'published',
+    visible_since = $2
+WHERE id = $1
+  AND kind = 'promotion'
+`
+
+type ApprovePromotionPostParams struct {
+	ID           pgtype.UUID
+	VisibleSince pgtype.Timestamptz
+}
+
+func (q *Queries) ApprovePromotionPost(ctx context.Context, arg ApprovePromotionPostParams) error {
+	_, err := q.db.Exec(ctx, approvePromotionPost, arg.ID, arg.VisibleSince)
+	return err
+}
+
 const findPromotionByCreateKey = `-- name: FindPromotionByCreateKey :one
 SELECT
     p.id,
@@ -61,6 +79,58 @@ func (q *Queries) FindPromotionByCreateKey(ctx context.Context, arg FindPromotio
 	return i, err
 }
 
+const getAdminPromotion = `-- name: GetAdminPromotion :one
+SELECT
+    p.id,
+    p.current_revision_no,
+    p.state,
+    p.created_at,
+    p.visible_since,
+    r.submitted_at,
+    a.id AS author_id,
+    a.display_name AS author_display_name,
+    a.avatar_url AS author_avatar_url,
+    a.status AS author_status
+FROM posts p
+JOIN post_revisions r
+    ON r.post_id = p.id AND r.revision_no = p.current_revision_no
+JOIN accounts a
+    ON a.id = p.author_id
+WHERE p.id = $1
+  AND p.kind = 'promotion'
+`
+
+type GetAdminPromotionRow struct {
+	ID                pgtype.UUID
+	CurrentRevisionNo int64
+	State             string
+	CreatedAt         pgtype.Timestamptz
+	VisibleSince      pgtype.Timestamptz
+	SubmittedAt       pgtype.Timestamptz
+	AuthorID          pgtype.UUID
+	AuthorDisplayName string
+	AuthorAvatarUrl   *string
+	AuthorStatus      string
+}
+
+func (q *Queries) GetAdminPromotion(ctx context.Context, id pgtype.UUID) (GetAdminPromotionRow, error) {
+	row := q.db.QueryRow(ctx, getAdminPromotion, id)
+	var i GetAdminPromotionRow
+	err := row.Scan(
+		&i.ID,
+		&i.CurrentRevisionNo,
+		&i.State,
+		&i.CreatedAt,
+		&i.VisibleSince,
+		&i.SubmittedAt,
+		&i.AuthorID,
+		&i.AuthorDisplayName,
+		&i.AuthorAvatarUrl,
+		&i.AuthorStatus,
+	)
+	return i, err
+}
+
 const getMyPromotion = `-- name: GetMyPromotion :one
 SELECT
     p.id,
@@ -106,6 +176,41 @@ func (q *Queries) GetMyPromotion(ctx context.Context, arg GetMyPromotionParams) 
 		&i.SubmittedAt,
 	)
 	return i, err
+}
+
+const insertModerationEvent = `-- name: InsertModerationEvent :exec
+INSERT INTO post_moderation_events (
+    id,
+    post_id,
+    revision_no,
+    admin_id,
+    decision,
+    recorded_at,
+    reason
+) VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type InsertModerationEventParams struct {
+	ID         pgtype.UUID
+	PostID     pgtype.UUID
+	RevisionNo int64
+	AdminID    pgtype.UUID
+	Decision   string
+	RecordedAt pgtype.Timestamptz
+	Reason     *string
+}
+
+func (q *Queries) InsertModerationEvent(ctx context.Context, arg InsertModerationEventParams) error {
+	_, err := q.db.Exec(ctx, insertModerationEvent,
+		arg.ID,
+		arg.PostID,
+		arg.RevisionNo,
+		arg.AdminID,
+		arg.Decision,
+		arg.RecordedAt,
+		arg.Reason,
+	)
+	return err
 }
 
 const insertPromotionPost = `-- name: InsertPromotionPost :execrows
@@ -208,6 +313,308 @@ func (q *Queries) InsertPromotionRevisionImage(ctx context.Context, arg InsertPr
 		arg.Url,
 	)
 	return err
+}
+
+const listAdminPromotionModerationHistory = `-- name: ListAdminPromotionModerationHistory :many
+SELECT
+    e.id,
+    e.revision_no,
+    e.decision,
+    e.recorded_at,
+    e.reason,
+    adm.id AS admin_id,
+    adm.display_name AS admin_display_name,
+    adm.email AS admin_email
+FROM post_moderation_events e
+JOIN accounts adm ON adm.id = e.admin_id
+WHERE e.post_id = $1
+ORDER BY e.recorded_at DESC, e.id DESC
+`
+
+type ListAdminPromotionModerationHistoryRow struct {
+	ID               pgtype.UUID
+	RevisionNo       int64
+	Decision         string
+	RecordedAt       pgtype.Timestamptz
+	Reason           *string
+	AdminID          pgtype.UUID
+	AdminDisplayName string
+	AdminEmail       string
+}
+
+func (q *Queries) ListAdminPromotionModerationHistory(ctx context.Context, postID pgtype.UUID) ([]ListAdminPromotionModerationHistoryRow, error) {
+	rows, err := q.db.Query(ctx, listAdminPromotionModerationHistory, postID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminPromotionModerationHistoryRow
+	for rows.Next() {
+		var i ListAdminPromotionModerationHistoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RevisionNo,
+			&i.Decision,
+			&i.RecordedAt,
+			&i.Reason,
+			&i.AdminID,
+			&i.AdminDisplayName,
+			&i.AdminEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminPromotionsAsc = `-- name: ListAdminPromotionsAsc :many
+SELECT
+    p.id,
+    p.current_revision_no,
+    p.state,
+    p.created_at,
+    p.visible_since,
+    r.content,
+    r.submitted_at,
+    a.id AS author_id,
+    a.display_name AS author_display_name,
+    a.avatar_url AS author_avatar_url,
+    a.status AS author_status,
+    e.id AS latest_decision_id,
+    COALESCE(e.revision_no, 0)::bigint AS latest_decision_revision,
+    COALESCE(e.decision, '')::text AS latest_decision,
+    e.recorded_at AS latest_decision_recorded_at,
+    e.reason AS latest_decision_reason,
+    e.admin_id AS latest_decision_admin_id,
+    COALESCE(e.admin_display_name, '')::text AS latest_decision_admin_display_name,
+    COALESCE(e.admin_email, '')::text AS latest_decision_admin_email
+FROM posts p
+JOIN post_revisions r
+    ON r.post_id = p.id AND r.revision_no = p.current_revision_no
+JOIN accounts a
+    ON a.id = p.author_id
+LEFT JOIN LATERAL (
+    SELECT
+        ev.id,
+        ev.revision_no,
+        ev.decision,
+        ev.recorded_at,
+        ev.reason,
+        adm.id AS admin_id,
+        adm.display_name AS admin_display_name,
+        adm.email AS admin_email
+    FROM post_moderation_events ev
+    JOIN accounts adm ON adm.id = ev.admin_id
+    WHERE ev.post_id = p.id
+    ORDER BY ev.recorded_at DESC, ev.id DESC
+    LIMIT 1
+) e ON true
+WHERE p.kind = 'promotion'
+  AND p.state = 'pending_review'
+  AND (
+      $2::timestamptz IS NULL
+      OR (p.created_at, p.id) > ($2::timestamptz, $3::uuid)
+  )
+ORDER BY p.created_at ASC, p.id ASC
+LIMIT $1
+`
+
+type ListAdminPromotionsAscParams struct {
+	Limit     int32
+	AfterTime pgtype.Timestamptz
+	AfterID   pgtype.UUID
+}
+
+type ListAdminPromotionsAscRow struct {
+	ID                             pgtype.UUID
+	CurrentRevisionNo              int64
+	State                          string
+	CreatedAt                      pgtype.Timestamptz
+	VisibleSince                   pgtype.Timestamptz
+	Content                        []byte
+	SubmittedAt                    pgtype.Timestamptz
+	AuthorID                       pgtype.UUID
+	AuthorDisplayName              string
+	AuthorAvatarUrl                *string
+	AuthorStatus                   string
+	LatestDecisionID               pgtype.UUID
+	LatestDecisionRevision         int64
+	LatestDecision                 string
+	LatestDecisionRecordedAt       pgtype.Timestamptz
+	LatestDecisionReason           *string
+	LatestDecisionAdminID          pgtype.UUID
+	LatestDecisionAdminDisplayName string
+	LatestDecisionAdminEmail       string
+}
+
+func (q *Queries) ListAdminPromotionsAsc(ctx context.Context, arg ListAdminPromotionsAscParams) ([]ListAdminPromotionsAscRow, error) {
+	rows, err := q.db.Query(ctx, listAdminPromotionsAsc, arg.Limit, arg.AfterTime, arg.AfterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminPromotionsAscRow
+	for rows.Next() {
+		var i ListAdminPromotionsAscRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CurrentRevisionNo,
+			&i.State,
+			&i.CreatedAt,
+			&i.VisibleSince,
+			&i.Content,
+			&i.SubmittedAt,
+			&i.AuthorID,
+			&i.AuthorDisplayName,
+			&i.AuthorAvatarUrl,
+			&i.AuthorStatus,
+			&i.LatestDecisionID,
+			&i.LatestDecisionRevision,
+			&i.LatestDecision,
+			&i.LatestDecisionRecordedAt,
+			&i.LatestDecisionReason,
+			&i.LatestDecisionAdminID,
+			&i.LatestDecisionAdminDisplayName,
+			&i.LatestDecisionAdminEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAdminPromotionsDesc = `-- name: ListAdminPromotionsDesc :many
+SELECT
+    p.id,
+    p.current_revision_no,
+    p.state,
+    p.created_at,
+    p.visible_since,
+    r.content,
+    r.submitted_at,
+    a.id AS author_id,
+    a.display_name AS author_display_name,
+    a.avatar_url AS author_avatar_url,
+    a.status AS author_status,
+    e.id AS latest_decision_id,
+    COALESCE(e.revision_no, 0)::bigint AS latest_decision_revision,
+    COALESCE(e.decision, '')::text AS latest_decision,
+    e.recorded_at AS latest_decision_recorded_at,
+    e.reason AS latest_decision_reason,
+    e.admin_id AS latest_decision_admin_id,
+    COALESCE(e.admin_display_name, '')::text AS latest_decision_admin_display_name,
+    COALESCE(e.admin_email, '')::text AS latest_decision_admin_email
+FROM posts p
+JOIN post_revisions r
+    ON r.post_id = p.id AND r.revision_no = p.current_revision_no
+JOIN accounts a
+    ON a.id = p.author_id
+LEFT JOIN LATERAL (
+    SELECT
+        ev.id,
+        ev.revision_no,
+        ev.decision,
+        ev.recorded_at,
+        ev.reason,
+        adm.id AS admin_id,
+        adm.display_name AS admin_display_name,
+        adm.email AS admin_email
+    FROM post_moderation_events ev
+    JOIN accounts adm ON adm.id = ev.admin_id
+    WHERE ev.post_id = p.id
+    ORDER BY ev.recorded_at DESC, ev.id DESC
+    LIMIT 1
+) e ON true
+WHERE p.kind = 'promotion'
+  AND ($2::text IS NULL OR p.state = $2)
+  AND (
+      $3::timestamptz IS NULL
+      OR (p.created_at, p.id) < ($3::timestamptz, $4::uuid)
+  )
+ORDER BY p.created_at DESC, p.id DESC
+LIMIT $1
+`
+
+type ListAdminPromotionsDescParams struct {
+	Limit      int32
+	State      *string
+	BeforeTime pgtype.Timestamptz
+	BeforeID   pgtype.UUID
+}
+
+type ListAdminPromotionsDescRow struct {
+	ID                             pgtype.UUID
+	CurrentRevisionNo              int64
+	State                          string
+	CreatedAt                      pgtype.Timestamptz
+	VisibleSince                   pgtype.Timestamptz
+	Content                        []byte
+	SubmittedAt                    pgtype.Timestamptz
+	AuthorID                       pgtype.UUID
+	AuthorDisplayName              string
+	AuthorAvatarUrl                *string
+	AuthorStatus                   string
+	LatestDecisionID               pgtype.UUID
+	LatestDecisionRevision         int64
+	LatestDecision                 string
+	LatestDecisionRecordedAt       pgtype.Timestamptz
+	LatestDecisionReason           *string
+	LatestDecisionAdminID          pgtype.UUID
+	LatestDecisionAdminDisplayName string
+	LatestDecisionAdminEmail       string
+}
+
+func (q *Queries) ListAdminPromotionsDesc(ctx context.Context, arg ListAdminPromotionsDescParams) ([]ListAdminPromotionsDescRow, error) {
+	rows, err := q.db.Query(ctx, listAdminPromotionsDesc,
+		arg.Limit,
+		arg.State,
+		arg.BeforeTime,
+		arg.BeforeID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminPromotionsDescRow
+	for rows.Next() {
+		var i ListAdminPromotionsDescRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CurrentRevisionNo,
+			&i.State,
+			&i.CreatedAt,
+			&i.VisibleSince,
+			&i.Content,
+			&i.SubmittedAt,
+			&i.AuthorID,
+			&i.AuthorDisplayName,
+			&i.AuthorAvatarUrl,
+			&i.AuthorStatus,
+			&i.LatestDecisionID,
+			&i.LatestDecisionRevision,
+			&i.LatestDecision,
+			&i.LatestDecisionRecordedAt,
+			&i.LatestDecisionReason,
+			&i.LatestDecisionAdminID,
+			&i.LatestDecisionAdminDisplayName,
+			&i.LatestDecisionAdminEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listMyPromotions = `-- name: ListMyPromotions :many
@@ -385,6 +792,53 @@ func (q *Queries) ListPromotionRevisionImages(ctx context.Context, arg ListPromo
 	return items, nil
 }
 
+const listPromotionRevisions = `-- name: ListPromotionRevisions :many
+SELECT revision_no, content, submitted_at
+FROM post_revisions
+WHERE post_id = $1
+ORDER BY revision_no DESC
+`
+
+type ListPromotionRevisionsRow struct {
+	RevisionNo  int64
+	Content     []byte
+	SubmittedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListPromotionRevisions(ctx context.Context, postID pgtype.UUID) ([]ListPromotionRevisionsRow, error) {
+	rows, err := q.db.Query(ctx, listPromotionRevisions, postID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPromotionRevisionsRow
+	for rows.Next() {
+		var i ListPromotionRevisionsRow
+		if err := rows.Scan(&i.RevisionNo, &i.Content, &i.SubmittedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAccountStatusForShare = `-- name: LockAccountStatusForShare :one
+SELECT status
+FROM accounts
+WHERE id = $1
+FOR SHARE
+`
+
+func (q *Queries) LockAccountStatusForShare(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockAccountStatusForShare, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const lockMyPromotionForUpdate = `-- name: LockMyPromotionForUpdate :one
 SELECT
     p.id,
@@ -423,6 +877,58 @@ func (q *Queries) LockMyPromotionForUpdate(ctx context.Context, arg LockMyPromot
 		&i.VisibleSince,
 	)
 	return i, err
+}
+
+const lockPromotionForModeration = `-- name: LockPromotionForModeration :one
+SELECT id, author_id, current_revision_no, state
+FROM posts
+WHERE id = $1
+  AND kind = 'promotion'
+FOR UPDATE
+`
+
+type LockPromotionForModerationRow struct {
+	ID                pgtype.UUID
+	AuthorID          pgtype.UUID
+	CurrentRevisionNo int64
+	State             string
+}
+
+func (q *Queries) LockPromotionForModeration(ctx context.Context, id pgtype.UUID) (LockPromotionForModerationRow, error) {
+	row := q.db.QueryRow(ctx, lockPromotionForModeration, id)
+	var i LockPromotionForModerationRow
+	err := row.Scan(
+		&i.ID,
+		&i.AuthorID,
+		&i.CurrentRevisionNo,
+		&i.State,
+	)
+	return i, err
+}
+
+const rejectPromotionPost = `-- name: RejectPromotionPost :exec
+UPDATE posts
+SET state = 'rejected'
+WHERE id = $1
+  AND kind = 'promotion'
+`
+
+func (q *Queries) RejectPromotionPost(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, rejectPromotionPost, id)
+	return err
+}
+
+const removePromotionPost = `-- name: RemovePromotionPost :exec
+UPDATE posts
+SET state = 'removed',
+    visible_since = NULL
+WHERE id = $1
+  AND kind = 'promotion'
+`
+
+func (q *Queries) RemovePromotionPost(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, removePromotionPost, id)
+	return err
 }
 
 const updatePromotionRevision = `-- name: UpdatePromotionRevision :exec
