@@ -138,6 +138,18 @@ const vi = {
     imageSizeError: "Mỗi ảnh không được vượt quá 2 MiB.",
     textLengthError: "Nội dung cần từ 1 đến 5.000 ký tự.",
     tryAgain: "Thử lại",
+    backToPromotions: "Quay lại danh sách quảng bá",
+    edit: "Chỉnh sửa",
+    saveAndResubmit: "Lưu & gửi duyệt lại",
+    saving: "Đang lưu…",
+    moderationHistory: "Lịch sử kiểm duyệt",
+    noModerationHistory: "Chưa có quyết định kiểm duyệt nào.",
+    loadLatestRevision: "Tải phiên bản mới nhất",
+    staleRevisionTitle: "Bài quảng bá đã có phiên bản mới hơn",
+    notFoundPromotionTitle: "Không tìm thấy bài quảng bá",
+    notFoundPromotionBody:
+      "Bài quảng bá này không tồn tại hoặc bạn không có quyền xem.",
+    createdAtLabel: "Tạo lúc {time}",
   },
 };
 
@@ -274,6 +286,18 @@ const en: PublishingMessages = {
     imageSizeError: "Each image must be 2 MiB or smaller.",
     textLengthError: "Enter between 1 and 5,000 characters.",
     tryAgain: "Try again",
+    backToPromotions: "Back to promotions",
+    edit: "Edit",
+    saveAndResubmit: "Save & resubmit",
+    saving: "Saving…",
+    moderationHistory: "Moderation history",
+    noModerationHistory: "No moderation decisions recorded yet.",
+    loadLatestRevision: "Load latest revision",
+    staleRevisionTitle: "A newer revision exists",
+    notFoundPromotionTitle: "Promotion not found",
+    notFoundPromotionBody:
+      "This promotion does not exist or you do not have access to it.",
+    createdAtLabel: "Created {time}",
   },
 };
 

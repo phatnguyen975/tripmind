@@ -238,3 +238,51 @@ export async function createPromotion(
     }),
   );
 }
+
+export async function getMyPromotion(
+  client: HttpClient,
+  postId: string,
+  signal?: AbortSignal,
+): Promise<BusinessPromotionDetail> {
+  return businessPromotionDetailSchema.parse(
+    await client.request<unknown>(`/promotions/${encodeURIComponent(postId)}`, {
+      auth: true,
+      signal,
+    }),
+  );
+}
+
+export async function editPromotion(
+  client: HttpClient,
+  {
+    postId,
+    revision,
+    content,
+    retainedImageIds,
+    images,
+    signal,
+  }: {
+    postId: string;
+    revision: number;
+    content: RichTextDocument;
+    retainedImageIds: readonly string[];
+    images: readonly File[];
+    signal?: AbortSignal;
+  },
+): Promise<BusinessPromotionDetail> {
+  const formData = new FormData();
+  formData.append("revision", String(revision));
+  formData.append("content", JSON.stringify(content));
+  formData.append("retainedImageIds", JSON.stringify(retainedImageIds));
+  for (const file of images) {
+    formData.append("images", file);
+  }
+  return businessPromotionDetailSchema.parse(
+    await client.request<unknown>(`/promotions/${encodeURIComponent(postId)}`, {
+      method: "PUT",
+      auth: true,
+      body: formData,
+      signal,
+    }),
+  );
+}
