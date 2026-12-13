@@ -334,6 +334,12 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 			return fmt.Errorf("group identifier: %w", err)
 		}
 	}
+	var run pgtype.UUID
+	if accepted.OriginatingRunID != nil {
+		if run, err = parseUUID(*accepted.OriginatingRunID); err != nil {
+			return fmt.Errorf("originating run identifier: %w", err)
+		}
+	}
 	at := pgtype.Timestamptz{Time: accepted.AcceptedAt, Valid: true}
 	windows, err := json.Marshal(accepted.Days)
 	if err != nil {
@@ -354,7 +360,7 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 	if err := queries.InsertScheduleRevision(ctx, planningsql.InsertScheduleRevisionParams{
 		ScheduleID: schedule, AcceptedBy: creator, At: at, CheckedReleaseID: release, OriginPlaceID: accepted.StartingPlaceID,
 		StartDate: pgDate(accepted.StartDate.String()), EndDate: pgDate(accepted.EndDate.String()), DayWindows: windows,
-		BudgetVnd: accepted.BudgetVnd, Warnings: warnings, WeatherEvidence: weather,
+		BudgetVnd: accepted.BudgetVnd, Warnings: warnings, WeatherEvidence: weather, OriginatingRunID: run,
 	}); err != nil {
 		return err
 	}
@@ -388,7 +394,7 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 			}
 			if err := queries.InsertScheduleStopOption(ctx, planningsql.InsertScheduleStopOptionParams{
 				ScheduleID: schedule, StopID: stopID, AccountID: account, OptionID: option.OptionID,
-				CheckedReleaseID: release, PlaceID: stop.PlaceID,
+				CheckedReleaseID: release, PlaceID: stop.PlaceID, Quantity: option.Quantity,
 			}); err != nil {
 				return err
 			}
@@ -454,6 +460,10 @@ func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) 
 		group := row.GroupID.String()
 		stored.GroupID = &group
 	}
+	if row.OriginatingRunID.Valid {
+		run := row.OriginatingRunID.String()
+		stored.OriginatingRunID = &run
+	}
 	if err := json.Unmarshal(row.DayWindows, &stored.Days); err != nil {
 		return planning.StoredSchedule{}, fmt.Errorf("decode the day windows of schedule %s: %w", scheduleID, err)
 	}
@@ -484,7 +494,9 @@ func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) 
 		}
 		for _, option := range options {
 			if option.StopID == stop.StopID {
-				accepted.Options = append(accepted.Options, planning.AcceptedOption{AccountID: option.AccountID.String(), OptionID: option.OptionID})
+				accepted.Options = append(accepted.Options, planning.AcceptedOption{
+					AccountID: option.AccountID.String(), OptionID: option.OptionID, Quantity: option.Quantity,
+				})
 			}
 		}
 		stored.Stops = append(stored.Stops, accepted)

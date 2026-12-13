@@ -106,6 +106,8 @@ type WeatherEvidence struct {
 type AcceptedOption struct {
 	AccountID string
 	OptionID  string
+	// Quantity is the number of whole units of the option, at least one.
+	Quantity int64
 }
 
 // AcceptedStop is one stop of an accepted revision. Its times are instants:
@@ -149,6 +151,9 @@ type AcceptedSchedule struct {
 	Stops           []AcceptedStop
 	// CalendarVersions are the holiday calendar releases the revision relied on.
 	CalendarVersions []string
+	// OriginatingRunID is the agent run that supplied the accepted material, or
+	// nil. It is private: no response carries it.
+	OriginatingRunID *string
 }
 
 // SaveCommand names one Save transaction.
@@ -210,6 +215,8 @@ type StoredSchedule struct {
 	Warnings           []StoredWarning
 	Participants       []StoredParticipant
 	Stops              []AcceptedStop
+	// OriginatingRunID is the run of AcceptedSchedule.OriginatingRunID.
+	OriginatingRunID *string
 }
 
 // ScheduleStore saves and reads schedules. It is bound to the PostgreSQL
@@ -698,12 +705,13 @@ func (g *GroupInputs) capOf(id ParticipantID) *int64 {
 }
 
 // acceptedOptions lists the options a stop's participants selected, by
-// participant and then by option.
+// participant and then by option. Save accepts Manual Mode drafts, which select
+// one unit of each.
 func acceptedOptions(stop Stop) []AcceptedOption {
 	var options []AcceptedOption
 	for _, participant := range slices.Sorted(maps.Keys(stop.Selections)) {
 		for _, option := range slices.Sorted(slices.Values(stop.Selections[participant])) {
-			options = append(options, AcceptedOption{AccountID: string(participant), OptionID: string(option)})
+			options = append(options, AcceptedOption{AccountID: string(participant), OptionID: string(option), Quantity: 1})
 		}
 	}
 	return options

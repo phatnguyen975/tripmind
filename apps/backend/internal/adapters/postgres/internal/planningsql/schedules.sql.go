@@ -13,7 +13,8 @@ import (
 
 const getSchedule = `-- name: GetSchedule :one
 SELECT s.id, s.creator_id, a.display_name AS creator_display_name, s.group_id, s.mode, s.created_at,
-       r.checked_release_id, c.version AS release_version, r.origin_place_id, r.day_windows, r.budget_vnd, r.warnings
+       r.checked_release_id, c.version AS release_version, r.origin_place_id, r.day_windows, r.budget_vnd, r.warnings,
+       r.originating_run_id
 FROM schedules s
 JOIN schedule_revisions r ON r.schedule_id = s.id AND r.revision_no = s.current_revision_no
 JOIN checked_releases c ON c.id = r.checked_release_id
@@ -34,10 +35,12 @@ type GetScheduleRow struct {
 	DayWindows         []byte
 	BudgetVnd          int64
 	Warnings           []byte
+	OriginatingRunID   pgtype.UUID
 }
 
 // A schedule with its current revision, its creator's display name and the
-// version of the release it was accepted with.
+// version of the release it was accepted with. The originating run is private
+// to the server: no response carries it.
 func (q *Queries) GetSchedule(ctx context.Context, scheduleID pgtype.UUID) (GetScheduleRow, error) {
 	row := q.db.QueryRow(ctx, getSchedule, scheduleID)
 	var i GetScheduleRow
@@ -54,6 +57,7 @@ func (q *Queries) GetSchedule(ctx context.Context, scheduleID pgtype.UUID) (GetS
 		&i.DayWindows,
 		&i.BudgetVnd,
 		&i.Warnings,
+		&i.OriginatingRunID,
 	)
 	return i, err
 }
@@ -156,10 +160,10 @@ func (q *Queries) InsertScheduleParticipant(ctx context.Context, arg InsertSched
 const insertScheduleRevision = `-- name: InsertScheduleRevision :exec
 INSERT INTO schedule_revisions
     (schedule_id, revision_no, accepted_by, accepted_at, checked_release_id, origin_place_id,
-     start_date, end_date, day_windows, budget_vnd, warnings, weather_evidence)
+     start_date, end_date, day_windows, budget_vnd, warnings, weather_evidence, originating_run_id)
 VALUES ($1, 1, $2, $3, $4, $5,
         $6, $7, $8::jsonb, $9,
-        $10::jsonb, $11::jsonb)
+        $10::jsonb, $11::jsonb, $12)
 `
 
 type InsertScheduleRevisionParams struct {
@@ -174,6 +178,7 @@ type InsertScheduleRevisionParams struct {
 	BudgetVnd        int64
 	Warnings         []byte
 	WeatherEvidence  []byte
+	OriginatingRunID pgtype.UUID
 }
 
 func (q *Queries) InsertScheduleRevision(ctx context.Context, arg InsertScheduleRevisionParams) error {
@@ -189,6 +194,7 @@ func (q *Queries) InsertScheduleRevision(ctx context.Context, arg InsertSchedule
 		arg.BudgetVnd,
 		arg.Warnings,
 		arg.WeatherEvidence,
+		arg.OriginatingRunID,
 	)
 	return err
 }
@@ -254,9 +260,10 @@ func (q *Queries) InsertScheduleStop(ctx context.Context, arg InsertScheduleStop
 }
 
 const insertScheduleStopOption = `-- name: InsertScheduleStopOption :exec
-INSERT INTO schedule_stop_options (schedule_id, revision_no, stop_id, account_id, option_id, checked_release_id, place_id)
+INSERT INTO schedule_stop_options
+    (schedule_id, revision_no, stop_id, account_id, option_id, checked_release_id, place_id, quantity)
 VALUES ($1, 1, $2, $3, $4,
-        $5, $6)
+        $5, $6, $7)
 `
 
 type InsertScheduleStopOptionParams struct {
@@ -266,6 +273,7 @@ type InsertScheduleStopOptionParams struct {
 	OptionID         string
 	CheckedReleaseID pgtype.UUID
 	PlaceID          string
+	Quantity         int64
 }
 
 func (q *Queries) InsertScheduleStopOption(ctx context.Context, arg InsertScheduleStopOptionParams) error {
@@ -276,6 +284,7 @@ func (q *Queries) InsertScheduleStopOption(ctx context.Context, arg InsertSchedu
 		arg.OptionID,
 		arg.CheckedReleaseID,
 		arg.PlaceID,
+		arg.Quantity,
 	)
 	return err
 }
@@ -490,7 +499,7 @@ func (q *Queries) ListScheduleParticipants(ctx context.Context, scheduleID pgtyp
 }
 
 const listScheduleStopOptions = `-- name: ListScheduleStopOptions :many
-SELECT o.stop_id, o.account_id, o.option_id
+SELECT o.stop_id, o.account_id, o.option_id, o.quantity
 FROM schedules s
 JOIN schedule_stop_options o ON o.schedule_id = s.id AND o.revision_no = s.current_revision_no
 WHERE s.id = $1
@@ -501,6 +510,7 @@ type ListScheduleStopOptionsRow struct {
 	StopID    pgtype.UUID
 	AccountID pgtype.UUID
 	OptionID  string
+	Quantity  int64
 }
 
 func (q *Queries) ListScheduleStopOptions(ctx context.Context, scheduleID pgtype.UUID) ([]ListScheduleStopOptionsRow, error) {
@@ -512,7 +522,12 @@ func (q *Queries) ListScheduleStopOptions(ctx context.Context, scheduleID pgtype
 	var items []ListScheduleStopOptionsRow
 	for rows.Next() {
 		var i ListScheduleStopOptionsRow
-		if err := rows.Scan(&i.StopID, &i.AccountID, &i.OptionID); err != nil {
+		if err := rows.Scan(
+			&i.StopID,
+			&i.AccountID,
+			&i.OptionID,
+			&i.Quantity,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

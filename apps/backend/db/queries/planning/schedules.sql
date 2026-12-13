@@ -37,10 +37,10 @@ VALUES (sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(creator_id), sqlc.narg(grou
 -- name: InsertScheduleRevision :exec
 INSERT INTO schedule_revisions
     (schedule_id, revision_no, accepted_by, accepted_at, checked_release_id, origin_place_id,
-     start_date, end_date, day_windows, budget_vnd, warnings, weather_evidence)
+     start_date, end_date, day_windows, budget_vnd, warnings, weather_evidence, originating_run_id)
 VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(accepted_by), sqlc.arg(at), sqlc.arg(checked_release_id), sqlc.arg(origin_place_id),
         sqlc.arg(start_date), sqlc.arg(end_date), sqlc.arg(day_windows)::jsonb, sqlc.arg(budget_vnd),
-        sqlc.arg(warnings)::jsonb, sqlc.arg(weather_evidence)::jsonb);
+        sqlc.arg(warnings)::jsonb, sqlc.arg(weather_evidence)::jsonb, sqlc.narg(originating_run_id));
 
 -- name: InsertScheduleParticipant :exec
 -- One traveler of revision 1 with the accepted estimate and the traveler's own
@@ -56,9 +56,10 @@ VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(stop_id), sqlc.arg(day_date), sqlc.ar
         sqlc.arg(ends_at), sqlc.arg(checked_release_id), sqlc.arg(place_id));
 
 -- name: InsertScheduleStopOption :exec
-INSERT INTO schedule_stop_options (schedule_id, revision_no, stop_id, account_id, option_id, checked_release_id, place_id)
+INSERT INTO schedule_stop_options
+    (schedule_id, revision_no, stop_id, account_id, option_id, checked_release_id, place_id, quantity)
 VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(stop_id), sqlc.arg(account_id), sqlc.arg(option_id),
-        sqlc.arg(checked_release_id), sqlc.arg(place_id));
+        sqlc.arg(checked_release_id), sqlc.arg(place_id), sqlc.arg(quantity));
 
 -- name: InsertPlanningCalendarUses :exec
 -- Records the holiday calendar releases the revision relied on, one per covered
@@ -91,9 +92,11 @@ RETURNING input_revision, draft_revision;
 
 -- name: GetSchedule :one
 -- A schedule with its current revision, its creator's display name and the
--- version of the release it was accepted with.
+-- version of the release it was accepted with. The originating run is private
+-- to the server: no response carries it.
 SELECT s.id, s.creator_id, a.display_name AS creator_display_name, s.group_id, s.mode, s.created_at,
-       r.checked_release_id, c.version AS release_version, r.origin_place_id, r.day_windows, r.budget_vnd, r.warnings
+       r.checked_release_id, c.version AS release_version, r.origin_place_id, r.day_windows, r.budget_vnd, r.warnings,
+       r.originating_run_id
 FROM schedules s
 JOIN schedule_revisions r ON r.schedule_id = s.id AND r.revision_no = s.current_revision_no
 JOIN checked_releases c ON c.id = r.checked_release_id
@@ -118,7 +121,7 @@ WHERE s.id = sqlc.arg(schedule_id)
 ORDER BY st.day_date, st.position;
 
 -- name: ListScheduleStopOptions :many
-SELECT o.stop_id, o.account_id, o.option_id
+SELECT o.stop_id, o.account_id, o.option_id, o.quantity
 FROM schedules s
 JOIN schedule_stop_options o ON o.schedule_id = s.id AND o.revision_no = s.current_revision_no
 WHERE s.id = sqlc.arg(schedule_id)
