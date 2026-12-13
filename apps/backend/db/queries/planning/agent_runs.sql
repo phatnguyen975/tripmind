@@ -141,3 +141,16 @@ SET selection_revision = sqlc.arg(selection_revision)::bigint,
     checkpoint = CASE WHEN sqlc.arg(reopen)::boolean THEN checkpoint #- '{data,result}' ELSE checkpoint END
 WHERE id = sqlc.arg(run_id)
 RETURNING stage_revision, coalesce(progress_code, '')::text AS milestone;
+
+-- name: SealAgentSelection :exec
+-- A sealed revision is never written again.
+UPDATE agent_candidate_selections
+SET confirmed_at = sqlc.arg(confirmed_at), confirmation_digest = sqlc.arg(confirmation_digest)
+WHERE run_id = sqlc.arg(run_id) AND selection_revision = sqlc.arg(selection_revision) AND confirmed_at IS NULL;
+
+-- name: QueueAgentGeneration :one
+UPDATE agent_runs
+SET state = 'queued', stage = 'generation', stage_revision = stage_revision + 1,
+    progress_revision = progress_revision + 1, progress_code = 'queued', queued_at = sqlc.arg(queued_at)
+WHERE id = sqlc.arg(run_id)
+RETURNING stage_revision;

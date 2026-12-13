@@ -69,12 +69,11 @@ func agentSnapshotBody(run planning.AgentAdmissionResult, language planning.Lang
 			milestone = *run.ProgressCode
 		}
 	}
-	selectionReady := run.CurrentWorkspace && run.SelectionRevision != nil && state == "awaitingConfirmation"
 	return agentRunSnapshot{
 		RunID: run.RunID, InputRevision: run.InputRevision, ProgressRevision: run.ProgressRevision,
 		State: state, Phase: run.Stage, Milestone: milestone, ProposalAvailable: run.SelectionRevision != nil || run.CheckpointProposal,
 		SelectionRevision: run.SelectionRevision,
-		Actions:           agentRunActions{EditSelection: run.SelectionEditable(), ConfirmSelection: selectionReady},
+		Actions:           agentRunActions{EditSelection: run.SelectionEditable(), ConfirmSelection: run.SelectionConfirmable()},
 		Outcome:           agentSnapshotOutcome(run, language),
 	}
 }

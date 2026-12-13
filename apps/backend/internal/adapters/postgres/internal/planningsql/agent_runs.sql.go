@@ -368,6 +368,26 @@ func (q *Queries) LockPendingSessionAgentRuns(ctx context.Context, arg LockPendi
 	return items, nil
 }
 
+const queueAgentGeneration = `-- name: QueueAgentGeneration :one
+UPDATE agent_runs
+SET state = 'queued', stage = 'generation', stage_revision = stage_revision + 1,
+    progress_revision = progress_revision + 1, progress_code = 'queued', queued_at = $1
+WHERE id = $2
+RETURNING stage_revision
+`
+
+type QueueAgentGenerationParams struct {
+	QueuedAt pgtype.Timestamptz
+	RunID    pgtype.UUID
+}
+
+func (q *Queries) QueueAgentGeneration(ctx context.Context, arg QueueAgentGenerationParams) (int64, error) {
+	row := q.db.QueryRow(ctx, queueAgentGeneration, arg.QueuedAt, arg.RunID)
+	var stage_revision int64
+	err := row.Scan(&stage_revision)
+	return stage_revision, err
+}
+
 const readAgentCandidateSelection = `-- name: ReadAgentCandidateSelection :one
 SELECT proposal, pinned_place_ids, removed_place_ids, (confirmed_at IS NOT NULL)::boolean AS confirmed
 FROM agent_candidate_selections
@@ -449,6 +469,30 @@ func (q *Queries) ReadAgentRunProposal(ctx context.Context, arg ReadAgentRunProp
 		&i.Confirmed,
 	)
 	return i, err
+}
+
+const sealAgentSelection = `-- name: SealAgentSelection :exec
+UPDATE agent_candidate_selections
+SET confirmed_at = $1, confirmation_digest = $2
+WHERE run_id = $3 AND selection_revision = $4 AND confirmed_at IS NULL
+`
+
+type SealAgentSelectionParams struct {
+	ConfirmedAt        pgtype.Timestamptz
+	ConfirmationDigest []byte
+	RunID              pgtype.UUID
+	SelectionRevision  int64
+}
+
+// A sealed revision is never written again.
+func (q *Queries) SealAgentSelection(ctx context.Context, arg SealAgentSelectionParams) error {
+	_, err := q.db.Exec(ctx, sealAgentSelection,
+		arg.ConfirmedAt,
+		arg.ConfirmationDigest,
+		arg.RunID,
+		arg.SelectionRevision,
+	)
+	return err
 }
 
 const setCurrentAgentRun = `-- name: SetCurrentAgentRun :execrows

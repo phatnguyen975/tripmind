@@ -138,6 +138,10 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 		services.AgentSelections = &planning.AgentSelections{
 			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentSelections{Pool: s.pool}, Now: cfg.now,
 		}
+		services.AgentConfirmations = &planning.AgentConfirmations{
+			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentConfirmations{Pool: s.pool}, Now: cfg.now,
+			PendingLimit: 1, Wake: cfg.agentWake,
+		}
 	}
 	planningapi.RegisterRoutes(router, services)
 	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast}

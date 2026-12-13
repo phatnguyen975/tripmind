@@ -443,9 +443,22 @@ func testLiveAgentWorkspace(t *testing.T) {
 		t.Fatalf("saved selection = %#v", body)
 	}
 	replaced(linhID, pin, http.StatusConflict)
+	confirmed := func(account string, revision, status int) liveResponse {
+		t.Helper()
+		response := l.call(t, account, http.MethodPost, runPath+"/confirmation", revisionJSON(revision))
+		l.conforms(t, response, confirmationItem, "post", status)
+		return response
+	}
+	confirmed(minhID, 2, http.StatusNotFound)
+	confirmed(linhID, 1, http.StatusConflict)
+	accepted := confirmed(linhID, 2, http.StatusAccepted)
+	if body := accepted.json(t); accepted.header.Get("Location") != runPath || body["phase"] != "generation" {
+		t.Fatalf("confirmation = %#v at %q", body, accepted.header.Get("Location"))
+	}
+	confirmed(linhID, 2, http.StatusOK)
 	written := l.store.count("agent_run_events")
-	if written != 1 {
-		t.Fatalf("selection writes recorded %d events, want 1", written)
+	if written != 2 {
+		t.Fatalf("selection writes recorded %d events, want 2", written)
 	}
 	l.store.exec(`UPDATE agent_runs SET state = 'cancelled', progress_revision = 3, outcome_code = 'superseded',
 		progress_code = 'finished', finished_at = now() WHERE id = $1`, runID)
@@ -526,6 +539,11 @@ func testPlanningConformance(t *testing.T) {
 		"/planning-sessions/"+linhSession+"/agent-runs/"+unknownID+"/selection", selectionJSON(1, nil, nil))
 	if disabledSelection.status != http.StatusNotFound || strings.Contains(string(disabledSelection.body), "agent-") {
 		t.Fatalf("Agent selections are exposed with the capability disabled: %s", disabledSelection.body)
+	}
+	disabledConfirmation := l.call(t, linhID, http.MethodPost,
+		"/planning-sessions/"+linhSession+"/agent-runs/"+unknownID+"/confirmation", revisionJSON(1))
+	if disabledConfirmation.status != http.StatusNotFound || strings.Contains(string(disabledConfirmation.body), "agent-") {
+		t.Fatalf("Agent confirmation is exposed with the capability disabled: %s", disabledConfirmation.body)
 	}
 	if got := start.header.Get("Location"); got != "/planning-sessions/"+linhSession {
 		t.Errorf("start Location = %q, want /planning-sessions/%s", got, linhSession)

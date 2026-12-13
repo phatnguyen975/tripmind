@@ -47,6 +47,9 @@ type Services struct {
 	// AgentSelections saves pins and removals. Without it a selection cannot
 	// be edited.
 	AgentSelections *planning.AgentSelections
+	// AgentConfirmations seals a selection and queues generation. Without it
+	// no generation can be queued.
+	AgentConfirmations *planning.AgentConfirmations
 	// Schedules saves reviewed drafts. Without it POST /schedules has no route.
 	Schedules ScheduleSaver
 	// ScheduleViews reads saved schedules. Without it GET /schedules/{scheduleId}
@@ -71,6 +74,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.AgentSelections != nil {
 		registerAgentSelection(router, services.Authorization, *services.AgentSelections)
+	}
+	if services.AgentConfirmations != nil {
+		registerAgentConfirmation(router, services.Authorization, *services.AgentConfirmations)
 	}
 	if services.AgentStart != nil && services.Sessions != nil {
 		registerAgentStart(router, services.Authorization, services.AgentStart, services.Sessions)

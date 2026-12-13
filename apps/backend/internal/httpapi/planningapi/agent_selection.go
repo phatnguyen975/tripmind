@@ -43,18 +43,24 @@ func registerAgentSelection(router *gin.Engine, auth accounts.Authorization, sel
 func decodeAgentSelection(body *httpapi.RequestObject) planning.AgentSelectionRequest {
 	var request planning.AgentSelectionRequest
 	body.RejectUnknown("selectionRevision", "pinnedPlaceIds", "removedPlaceIds")
-	const revision = "/selectionRevision"
-	raw, found := body.Raw("selectionRevision")
-	if !found {
-		body.AddIssue(revision, httpapi.FieldRequired, messageFor(revision))
-	} else if value, ok := decodeInteger(raw); ok && value > 0 {
-		request.Revision = value
-	} else {
-		body.AddIssue(revision, httpapi.FieldInvalid, messageFor(revision))
-	}
+	request.Revision = decodeSelectionRevision(body)
 	request.Pinned = decodePlaceSet(body, "pinnedPlaceIds")
 	request.Removed = decodePlaceSet(body, "removedPlaceIds")
 	return request
+}
+
+// decodeSelectionRevision reads the revision the creator reviewed.
+func decodeSelectionRevision(body *httpapi.RequestObject) int64 {
+	const pointer = "/selectionRevision"
+	raw, found := body.Raw("selectionRevision")
+	if !found {
+		body.AddIssue(pointer, httpapi.FieldRequired, messageFor(pointer))
+	} else if revision, ok := decodeInteger(raw); ok && revision > 0 {
+		return revision
+	} else {
+		body.AddIssue(pointer, httpapi.FieldInvalid, messageFor(pointer))
+	}
+	return 0
 }
 
 // decodePlaceSet reads the shape of a set. Whether its places belong to the
