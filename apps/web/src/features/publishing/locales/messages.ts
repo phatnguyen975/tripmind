@@ -23,6 +23,7 @@ const vi = {
   errorTitle: "Không tải được khoảnh khắc",
   errorBody: "Đã có lỗi khi kết nối. Hãy thử lại.",
   edited: "Đã sửa {time}",
+  promoted: "Quảng bá",
 
   like: "Thích",
   comment: "Bình luận",
@@ -30,9 +31,17 @@ const vi = {
     one: "Thích khoảnh khắc của {name}, {count} lượt thích",
     other: "Thích khoảnh khắc của {name}, {count} lượt thích",
   } satisfies CountForms,
+  promotionLikeLabel: {
+    one: "Thích bài quảng bá của {name}, {count} lượt thích",
+    other: "Thích bài quảng bá của {name}, {count} lượt thích",
+  } satisfies CountForms,
   commentLabel: {
     one: "Bình luận về khoảnh khắc của {name}, {count} bình luận",
     other: "Bình luận về khoảnh khắc của {name}, {count} bình luận",
+  } satisfies CountForms,
+  promotionCommentLabel: {
+    one: "Bình luận về bài quảng bá của {name}, {count} bình luận",
+    other: "Bình luận về bài quảng bá của {name}, {count} bình luận",
   } satisfies CountForms,
   toComments: {
     one: "Đến phần bình luận, {count} bình luận",
@@ -88,6 +97,7 @@ const en: PublishingMessages = {
   errorTitle: "Moments could not be loaded",
   errorBody: "Something went wrong with the connection. Try again.",
   edited: "Edited {time}",
+  promoted: "Promoted",
 
   like: "Like",
   comment: "Comment",
@@ -95,9 +105,17 @@ const en: PublishingMessages = {
     one: "Like {name}'s moment, {count} like",
     other: "Like {name}'s moment, {count} likes",
   },
+  promotionLikeLabel: {
+    one: "Like {name}'s promotion, {count} like",
+    other: "Like {name}'s promotion, {count} likes",
+  },
   commentLabel: {
     one: "Comment on {name}'s moment, {count} comment",
     other: "Comment on {name}'s moment, {count} comments",
+  },
+  promotionCommentLabel: {
+    one: "Comment on {name}'s promotion, {count} comment",
+    other: "Comment on {name}'s promotion, {count} comments",
   },
   toComments: {
     one: "Go to comments, {count} comment",

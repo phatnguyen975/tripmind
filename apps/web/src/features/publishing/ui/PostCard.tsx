@@ -3,7 +3,7 @@ import { DropdownMenu } from "radix-ui";
 import { useId, useRef, useState, type Ref } from "react";
 import { Link } from "react-router";
 import { formatDateTime, useLocale } from "@/shared/i18n";
-import { Button, Tooltip } from "@/shared/ui";
+import { Button, StatusChip, Tooltip } from "@/shared/ui";
 import type { Post } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
 import { cardActionAttribute } from "../model/cardAction";
@@ -108,14 +108,19 @@ export function PostCard({
       <div className="flex items-start gap-3">
         <Avatar name={name} url={post.author.avatarUrl} />
         <div className="min-w-0">
-          <Heading
-            id={headingId}
-            ref={headingRef}
-            tabIndex={headingRef ? -1 : undefined}
-            className="text-base font-bold break-words"
-          >
-            {name}
-          </Heading>
+          <div className="flex flex-wrap items-center gap-2">
+            <Heading
+              id={headingId}
+              ref={headingRef}
+              tabIndex={headingRef ? -1 : undefined}
+              className="text-base font-bold break-words"
+            >
+              {name}
+            </Heading>
+            {post.kind === "promotion" && (
+              <StatusChip label={copy.promoted} tone="neutral" />
+            )}
+          </div>
           <p className="text-sm text-[var(--muted)]">
             <time dateTime={post.publishedAt}>
               {formatDateTime(post.publishedAt, locale)}
@@ -212,9 +217,14 @@ export function PostCard({
             ref={likeButton}
             type="button"
             aria-pressed={pressed}
-            aria-label={countText(copy.likeLabel, post.likeCount, locale, {
-              name,
-            })}
+            aria-label={countText(
+              post.kind === "promotion"
+                ? copy.promotionLikeLabel
+                : copy.likeLabel,
+              post.likeCount,
+              locale,
+              { name },
+            )}
             // Inert while a change is sent, without losing focus.
             aria-disabled={busy || undefined}
             onClick={toggle}
@@ -244,7 +254,9 @@ export function PostCard({
             <Link
               to={`/moments/${encodeURIComponent(post.postId)}`}
               aria-label={countText(
-                copy.commentLabel,
+                post.kind === "promotion"
+                  ? copy.promotionCommentLabel
+                  : copy.commentLabel,
                 post.commentCount,
                 locale,
                 { name },

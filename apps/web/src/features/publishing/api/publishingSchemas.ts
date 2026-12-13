@@ -27,12 +27,18 @@ const postViewerSchema = z.object({
   canWithdraw: z.boolean(),
 });
 
+export const promotionImageSchema = z.object({
+  imageId: z.uuid(),
+  url: z.url({ protocol: /^https?$/ }),
+});
+
 export const postSchema = z.object({
   postId: z.uuid(),
   kind: z.enum(["moment", "promotion"]),
   revision: z.number().int().min(1),
   author: authorSchema,
   content: richTextDocumentSchema,
+  images: z.array(promotionImageSchema).max(4).optional(),
   publishedAt: z.iso.datetime({ offset: true }),
   editedAt: z.iso.datetime({ offset: true }).nullable(),
   likeCount: z.number().int().min(0),
@@ -67,6 +73,7 @@ export const commentPageSchema = z.object({
 export const commentWriteSchema = commentSchema;
 
 export type RichTextDocument = z.infer<typeof richTextDocumentSchema>;
+export type PromotionImage = z.infer<typeof promotionImageSchema>;
 export type Post = z.infer<typeof postSchema>;
 export type PostPage = z.infer<typeof postPageSchema>;
 export type LikeState = z.infer<typeof likeStateSchema>;
