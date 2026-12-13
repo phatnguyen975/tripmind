@@ -368,6 +368,8 @@ func (s *tripStore) Claim(context.Context, int, time.Duration) (planning.AgentCl
 	return s.claim, true, nil
 }
 
+func (s *tripStore) BeginAgentStage(context.Context, planning.AgentClaim) error { return nil }
+
 func (s *tripStore) LoadAgentStage(context.Context, planning.AgentClaim) (planning.AgentStageInput, error) {
 	return s.input, nil
 }

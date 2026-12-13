@@ -32,6 +32,8 @@ func (s *generationStore) Claim(context.Context, int, time.Duration) (AgentClaim
 		ExpiresAt: proposalStageNow.Add(time.Hour)}, true, nil
 }
 
+func (s *generationStore) BeginAgentStage(context.Context, AgentClaim) error { return nil }
+
 func (s *generationStore) LoadAgentStage(context.Context, AgentClaim) (AgentStageInput, error) {
 	return s.input, nil
 }

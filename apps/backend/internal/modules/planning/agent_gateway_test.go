@@ -53,6 +53,8 @@ func (s *gatewayStore) Claim(context.Context, int, time.Duration) (AgentClaim, b
 	return s.claim, true, nil
 }
 
+func (s *gatewayStore) BeginAgentStage(context.Context, AgentClaim) error { return nil }
+
 func (s *gatewayStore) LoadAgentStage(context.Context, AgentClaim) (AgentStageInput, error) {
 	input := s.input
 	input.CalendarPins = slices.Clone(input.CalendarPins)

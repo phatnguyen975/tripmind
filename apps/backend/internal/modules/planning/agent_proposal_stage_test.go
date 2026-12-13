@@ -55,6 +55,8 @@ func (s *recordingStageStore) Claim(context.Context, int, time.Duration) (AgentC
 		StageRevision: 1, ProfileVersion: "fixture", ExpiresAt: proposalStageNow.Add(time.Hour)}, true, nil
 }
 
+func (s *recordingStageStore) BeginAgentStage(context.Context, AgentClaim) error { return nil }
+
 func (s *recordingStageStore) LoadAgentStage(context.Context, AgentClaim) (AgentStageInput, error) {
 	return s.input, nil
 }

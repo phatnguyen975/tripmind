@@ -66,6 +66,9 @@ type AgentStageData struct {
 	Rejected *AgentRejectedOutput `json:"rejected,omitempty"`
 	// Proposal is kept here until a complete one moves to its selection row.
 	Proposal *AgentStoredProposal `json:"proposal,omitempty"`
+	// DraftTarget and Published are written by the store that commits the stage.
+	DraftTarget *AgentDraftTarget       `json:"draftTarget,omitempty"`
+	Published   *AgentResultPublication `json:"published,omitempty"`
 }
 
 type AgentStageCheckpoint struct {
@@ -101,6 +104,9 @@ type AgentStageOutput struct {
 type AgentStageStore interface {
 	Claim(context.Context, int, time.Duration) (AgentClaim, bool, error)
 	LoadAgentStage(context.Context, AgentClaim) (AgentStageInput, error)
+	// BeginAgentStage records what a stage starts from. It is called before
+	// the stage's work, and repeats on a later claim without changing that.
+	BeginAgentStage(context.Context, AgentClaim) error
 	CommitAgentStage(context.Context, AgentClaim, *AgentStageData, AgentProgress) error
 	ReserveDispatch(context.Context, AgentClaim, AgentDispatchRequest) (AgentDispatchReservation, error)
 	SettleDispatch(context.Context, AgentClaim, AgentDispatchReservation, AgentDispatchSettlement) error
@@ -165,6 +171,10 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 	}
 	if err != nil || !profile.matches(claim.ProfileVersion) {
 		return true, r.fail(ctx, claim, "profileUnavailable")
+	}
+
+	if err := r.Store.BeginAgentStage(stageCtx, claim); err != nil {
+		return true, err
 	}
 
 	latest := input.Checkpoint.ForSelection(claim.SelectionRevision)
@@ -347,6 +357,7 @@ func (d AgentStageData) ForSelection(revision *int64) AgentStageData {
 	}
 	d.Results = agentResultsOf(d.Results, revision)
 	d.Rejected = d.Rejected.forSelection(revision)
+	d.DraftTarget, d.Published = d.DraftTarget.forSelection(revision), d.Published.forSelection(revision)
 	// The proposal of a selection revision is read from its own row.
 	if revision != nil {
 		d.Proposal = nil
@@ -374,6 +385,9 @@ func (d AgentStageData) Validate() error {
 	}
 	if r := d.Rejected; r != nil && (r.SelectionRevision <= 0 || len(r.OutputErrors)+len(r.DraftErrors) == 0) {
 		return ErrAgentCheckpointInvalid
+	}
+	if err := d.validateApplication(); err != nil {
+		return err
 	}
 	order := 0
 	for _, result := range d.Results {

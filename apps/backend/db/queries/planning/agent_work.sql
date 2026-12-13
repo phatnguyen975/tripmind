@@ -84,7 +84,9 @@ WHERE r.id = sqlc.arg(run_id) AND r.session_id = sqlc.arg(session_id)
     AND r.input_revision = sqlc.arg(input_revision)
     AND r.selection_revision IS NOT DISTINCT FROM sqlc.narg(selection_revision)::bigint
     AND s.mode = 'agent' AND s.state = 'open' AND s.input_revision = r.input_revision
-    AND s.draft_revision = sqlc.arg(draft_revision)
+    -- A draft edit fences the proposal stage only. Later stages go on and
+    -- replace the draft only while it is the one they started from.
+    AND (r.stage <> 'proposal' OR s.draft_revision = sqlc.arg(draft_revision))
 FOR UPDATE OF r;
 
 -- name: UpdateClaimedAgentProgress :one

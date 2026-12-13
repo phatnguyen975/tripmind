@@ -21,7 +21,8 @@ SET selection_revision = $1::bigint,
     progress_code = CASE WHEN $2::boolean THEN 'findingCandidates' ELSE progress_code END,
     outcome_code = CASE WHEN NOT $2::boolean THEN outcome_code END,
     finished_at = CASE WHEN NOT $2::boolean THEN finished_at END,
-    checkpoint = CASE WHEN $2::boolean THEN checkpoint #- '{data,result}' ELSE checkpoint END
+    checkpoint = CASE WHEN $2::boolean
+        THEN checkpoint #- '{data,result}' #- '{data,published}' ELSE checkpoint END
 WHERE id = $3
 RETURNING stage_revision, coalesce(progress_code, '')::text AS milestone
 `

@@ -138,7 +138,8 @@ SET selection_revision = sqlc.arg(selection_revision)::bigint,
     progress_code = CASE WHEN sqlc.arg(reopen)::boolean THEN 'findingCandidates' ELSE progress_code END,
     outcome_code = CASE WHEN NOT sqlc.arg(reopen)::boolean THEN outcome_code END,
     finished_at = CASE WHEN NOT sqlc.arg(reopen)::boolean THEN finished_at END,
-    checkpoint = CASE WHEN sqlc.arg(reopen)::boolean THEN checkpoint #- '{data,result}' ELSE checkpoint END
+    checkpoint = CASE WHEN sqlc.arg(reopen)::boolean
+        THEN checkpoint #- '{data,result}' #- '{data,published}' ELSE checkpoint END
 WHERE id = sqlc.arg(run_id)
 RETURNING stage_revision, coalesce(progress_code, '')::text AS milestone;
 
