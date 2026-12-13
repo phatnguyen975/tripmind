@@ -1,0 +1,36 @@
+parameters:
+  - $ref: ../../components/parameters/publishing/post-id.yaml
+
+get:
+  operationId: getAdminPromotion
+  tags:
+    - Promotional Moderation
+  summary: Inspect a promotional post, all revisions, and full moderation history
+  description: |-
+    ### Access
+
+    Requires an active `admin` account (`BR-002`). Non-administrators or suspended administrators receive `403 access-denied`.
+
+    ### Content
+
+    Returns any promotional post in any lifecycle state, including its owning business account status, all immutable `revisions` (ordered newest first, each with its rich-text content and attached image gallery), and the complete `moderationHistory` (ordered newest decision first, with `actedBy` reviewer identity). Returns `404 post-not-found` for nonexistent or non-promotion posts.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Full administrator view of the promotional post, revisions, and moderation history.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/admin-promotion-detail.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/admin-promotion-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

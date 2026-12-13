@@ -1,0 +1,148 @@
+parameters:
+  - $ref: ../../components/parameters/publishing/post-id.yaml
+
+post:
+  operationId: approvePromotion
+  tags:
+    - Promotional Moderation
+  summary: Approve a pending promotional post revision
+  description: |-
+    ### Access
+
+    Requires an active `admin` account (`BR-002`). Non-administrators or suspended administrators receive `403 access-denied`.
+
+    ### Effect
+
+    Locks the promotion row and atomically (`FR-008`):
+
+    - Verifies `state` is `pending_review`, the owning `business` account is `active` (`BR-008`), and `revision` matches the current revision (`BR-006`).
+    - Sets `state` to `published` and sets `publishedAt` (`visible_since`) to the approval timestamp (`BR-005`).
+    - Appends an `approve` record to `moderationHistory` (with optional trimmed `reason` when provided).
+    - Makes the promotion visible in the shared public feed (`/posts`) and restores any preserved likes and comments from an earlier approved revision.
+
+    ### Concurrency and Conflicts
+
+    - Stale `revision`: returns `409 post-revision-stale` with `currentPromotion` so the reviewer can inspect the latest revision.
+    - Non-pending state: returns `409 promotion-state-conflict`.
+    - Suspended business owner: returns `409 promotion-owner-suspended` (`BR-008`).
+
+    ### Order of Checks
+
+    1. Access: `401`, then `403 access-denied`.
+    2. Request: `415`, then `400 invalid-json`.
+    3. Target: `404 post-not-found` for nonexistent or non-promotion posts.
+    4. Validation: `422 invalid-input` for `/revision` or `/reason`.
+    5. State, owner, and revision: `409 promotion-state-conflict`, `409 promotion-owner-suspended`, then `409 post-revision-stale`.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Exact revision being approved and optional moderation note.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - revision
+          properties:
+            revision:
+              $ref: ../../components/schemas/publishing/post-revision.yaml
+            reason:
+              description: Optional reviewer note (`1`–`500` trimmed characters when provided; omit or pass `null` if none).
+              oneOf:
+                - type: string
+                  minLength: 1
+                  maxLength: 500
+                - type: "null"
+              examples:
+                - Verified opening hours and terms
+        example:
+          revision: 1
+          reason: null
+  responses:
+    "200":
+      description: Promotion approved and published. Returns the updated administrator detail view.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/admin-promotion-detail.yaml
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/admin-promotion-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "409":
+      description: |-
+        Approval conflicted with current state, owner status, or revision. Nothing changes.
+
+        - `post-revision-stale`: the promotion was edited or moderated; review `currentPromotion`.
+        - `promotion-state-conflict`: the promotion is no longer `pending_review`.
+        - `promotion-owner-suspended`: the owning business account is `suspended` and cannot have promotions approved.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            anyOf:
+              - $ref: ../../components/schemas/publishing/admin-promotion-revision-stale-problem.yaml
+              - $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            staleRevision:
+              summary: Revision changed before approval
+              value:
+                type: urn:tripmind:problem:post-revision-stale
+                title: This promotion changed elsewhere
+                status: 409
+                detail: The promotion was edited or moderated while you were reviewing it. Inspect the latest revision before deciding.
+                currentPromotion:
+                  postId: 3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c
+                  revision: 2
+                  state: pending_review
+                  author:
+                    accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                    displayName: Saigon Bites
+                    avatarUrl: null
+                    status: active
+                  createdAt: "2026-12-13T07:00:00Z"
+                  submittedAt: "2026-12-13T09:00:00Z"
+                  publishedAt: null
+                  revisions:
+                    - revision: 2
+                      content:
+                        type: doc
+                        content:
+                          - type: paragraph
+                            content:
+                              - type: text
+                                text: Weekend 25% off in District 1
+                      images: []
+                      submittedAt: "2026-12-13T09:00:00Z"
+                  moderationHistory: []
+            ownerSuspended:
+              summary: Owning business account is suspended
+              value:
+                type: urn:tripmind:problem:promotion-owner-suspended
+                title: Business account is suspended
+                status: 409
+                detail: Promotions owned by a suspended business account cannot be approved.
+            stateConflict:
+              summary: Promotion is not pending review
+              value:
+                type: urn:tripmind:problem:promotion-state-conflict
+                title: Promotion cannot be approved in its current state
+                status: 409
+                detail: Only promotions in pending_review can be approved.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/publishing/moderation-invalid-input.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -1,0 +1,38 @@
+type: object
+description: One immutable submitted revision of a promotional post, including its rich-text body and attached image set.
+additionalProperties: false
+required:
+  - revision
+  - content
+  - images
+  - submittedAt
+properties:
+  revision:
+    $ref: ./post-revision.yaml
+  content:
+    $ref: ./rich-text/document.yaml
+  images:
+    type: array
+    description: Ordered gallery of attached images for this revision (`0` to `4` images).
+    maxItems: 4
+    items:
+      $ref: ./promotion-image.yaml
+  submittedAt:
+    type: string
+    format: date-time
+    description: UTC timestamp when this revision was submitted.
+    examples:
+      - "2026-12-13T07:00:00Z"
+examples:
+  - revision: 1
+    content:
+      type: doc
+      content:
+        - type: paragraph
+          content:
+            - type: text
+              text: Weekend 20% off in District 1
+    images:
+      - imageId: 2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01
+        url: https://media.example.test/promotions/2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01.jpg
+    submittedAt: "2026-12-13T07:00:00Z"

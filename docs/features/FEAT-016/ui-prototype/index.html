@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="vi" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TripMind — Quảng bá &amp; Kiểm duyệt</title>
+    <link rel="stylesheet" href="../../../blueprint/ui-design/styles.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main" id="skip-link">Bỏ qua đến nội dung chính</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="header-left">
+          <a href="#/moments" class="brand-link" id="brand-link" aria-label="TripMind">
+            <svg viewBox="0 0 155 32" role="img" aria-hidden="true" class="brand-wordmark">
+              <rect width="32" height="32" rx="8" fill="#075c53"></rect>
+              <path d="M7 9h18M16 9v17" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"></path>
+              <circle cx="7" cy="9" r="3" fill="#fff"></circle>
+              <circle cx="16" cy="26" r="3" fill="#fff"></circle>
+              <text x="40" y="24" fill="currentColor" font-family="system-ui, sans-serif" font-size="23" font-weight="750">TripMind</text>
+            </svg>
+          </a>
+          <nav id="main-nav" aria-label="Điều hướng chính"></nav>
+        </div>
+
+        <div class="header-right">
+          <div class="pref-group">
+            <label for="lang-select" class="sr-only" id="lang-label">Ngôn ngữ</label>
+            <select id="lang-select" class="pref-select" aria-label="Ngôn ngữ">
+              <option value="vi">Tiếng Việt</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div class="pref-group">
+            <label for="theme-select" class="sr-only" id="theme-label">Giao diện</label>
+            <select id="theme-select" class="pref-select" aria-label="Giao diện">
+              <option value="system">Hệ thống</option>
+              <option value="light">Sáng</option>
+              <option value="dark">Tối</option>
+            </select>
+          </div>
+          <div id="account-chip" class="account-badge" aria-live="polite"></div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div id="app-root" class="page-column"></div>
+    </main>
+
+    <div id="live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Lightbox Modal -->
+    <dialog id="lightbox-dialog" class="modal-dialog lightbox-dialog" aria-labelledby="lightbox-title">
+      <div class="modal-header">
+        <h2 id="lightbox-title">Xem ảnh phóng to</h2>
+        <button type="button" id="lightbox-close" class="icon-btn" aria-label="Đóng">✕</button>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightbox-img" src="" alt="" />
+      </div>
+      <div class="lightbox-footer">
+        <button type="button" id="lightbox-prev">Ảnh trước</button>
+        <span id="lightbox-counter" class="muted-text"></span>
+        <button type="button" id="lightbox-next">Ảnh sau</button>
+      </div>
+    </dialog>
+
+    <!-- Action / Confirmation Modal -->
+    <dialog id="action-dialog" class="modal-dialog" aria-labelledby="action-dialog-title">
+      <div class="modal-header">
+        <h2 id="action-dialog-title"></h2>
+        <button type="button" id="action-dialog-close" class="icon-btn" aria-label="Đóng">✕</button>
+      </div>
+      <div id="action-dialog-body" class="modal-body"></div>
+    </dialog>
+
+    <!-- Prototype Controls Drawer -->
+    <aside class="proto-panel" aria-label="Prototype Controls">
+      <details open>
+        <summary id="proto-summary">Bảng điều khiển Prototype</summary>
+        <div class="proto-body">
+          <div class="proto-field">
+            <label for="proto-account" id="proto-account-label">Tài khoản mô phỏng</label>
+            <select id="proto-account">
+              <option value="">Khách (Chưa đăng nhập)</option>
+              <option value="saigon-bites">Saigon Bites (Doanh nghiệp)</option>
+              <option value="pho-corner">Pho Corner (Doanh nghiệp)</option>
+              <option value="an">Admin An (Quản trị viên)</option>
+              <option value="binh">Admin Binh (Quản trị viên)</option>
+              <option value="lan">Lan (Thành viên)</option>
+              <option value="minh">Minh (Thành viên)</option>
+            </select>
+          </div>
+          <div class="proto-field">
+            <label for="proto-mode" id="proto-mode-label">Chế độ máy chủ</label>
+            <select id="proto-mode">
+              <option value="normal">Bình thường</option>
+              <option value="upload_fail">Lỗi tải ảnh (503)</option>
+              <option value="stale_revision">Xung đột phiên bản (409)</option>
+              <option value="lost_response">Mất phản hồi mạng (Idempotency)</option>
+            </select>
+          </div>
+          <div class="proto-actions">
+            <button type="button" id="proto-toggle-suspend">Tạm khóa Saigon Bites</button>
+            <button type="button" id="proto-reset">Đặt lại dữ liệu mẫu</button>
+          </div>
+        </div>
+      </details>
+    </aside>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

@@ -24,7 +24,9 @@ tags:
   - name: Itinerary Planning
     description: Private planning sessions and drafts, Agent Mode runs and progress, checked spending and validation, idempotent Save and saved schedules with over-budget status.
   - name: Publishing
-    description: Public feed of visible posts, member moments, likes and comments.
+    description: Public feed of visible posts, member moments, business promotional posts, likes and comments.
+  - name: Promotional Moderation
+    description: Administrator moderation queue, inspection, approval, rejection and removal of business promotional posts.
 paths:
   /health:
     $ref: ./paths/system/health.yaml
@@ -146,6 +148,20 @@ paths:
     $ref: ./paths/publishing/moments.yaml
   /moments/{postId}:
     $ref: ./paths/publishing/moment.yaml
+  /promotions:
+    $ref: ./paths/publishing/promotions.yaml
+  /promotions/{postId}:
+    $ref: ./paths/publishing/promotion.yaml
+  /admin/promotions:
+    $ref: ./paths/publishing/admin-promotions.yaml
+  /admin/promotions/{postId}:
+    $ref: ./paths/publishing/admin-promotion.yaml
+  /admin/promotions/{postId}/approval:
+    $ref: ./paths/publishing/admin-promotion-approval.yaml
+  /admin/promotions/{postId}/rejection:
+    $ref: ./paths/publishing/admin-promotion-rejection.yaml
+  /admin/promotions/{postId}/removal:
+    $ref: ./paths/publishing/admin-promotion-removal.yaml
 components:
   securitySchemes:
     accessToken:

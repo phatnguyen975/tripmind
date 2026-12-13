@@ -1,0 +1,220 @@
+get:
+  operationId: listMyPromotions
+  tags:
+    - Publishing
+  summary: List the requester's promotional posts
+  description: |-
+    ### Access
+
+    Requires an active `business` account (`BR-001`). Signed-out callers receive `401 invalid-access-token`; `member`, `admin`, and pending or suspended accounts receive `403 access-denied`.
+
+    ### Filtering and Order
+
+    Returns only promotional posts owned by the authenticated `business` account across all lifecycle states (`pending_review`, `published`, `rejected`, `withdrawn`, `removed`), or filtered to a single `state` when supplied. Ordered newest `createdAt` first, then by `postId`.
+
+    Follow `nextCursor` unchanged; `limit` may change. `nextCursor` is `null` on the last page. An empty `items` array is a valid result.
+
+    ### Moderation Summary Privacy
+
+    Each item includes `latestDecision` (revision, decision, timestamp, and reason) when present, and omits the reviewing administrator's identity and email (`BR-007`).
+  security:
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/publishing/business-promotion-state.yaml
+    - $ref: ../../components/parameters/publishing/limit.yaml
+    - $ref: ../../components/parameters/publishing/cursor.yaml
+  responses:
+    "200":
+      description: One page of the business account's promotional posts.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Promotional posts on this page.
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/publishing/business-promotion-summary.yaml
+              nextCursor:
+                description: Cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - null
+          example:
+            items:
+              - postId: 3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c
+                revision: 1
+                state: rejected
+                content:
+                  type: doc
+                  content:
+                    - type: paragraph
+                      content:
+                        - type: text
+                          text: Weekend 20% off in District 1
+                images:
+                  - imageId: 2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01
+                    url: https://media.example.test/promotions/2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01.jpg
+                createdAt: "2026-12-13T07:00:00Z"
+                submittedAt: "2026-12-13T07:00:00Z"
+                publishedAt: null
+                latestDecision:
+                  id: 8b1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f
+                  revision: 1
+                  decision: reject
+                  recordedAt: "2026-12-13T08:00:00Z"
+                  reason: Missing opening hours detail
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/publishing/invalid-list-query.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/promotion-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+
+post:
+  operationId: createPromotion
+  tags:
+    - Publishing
+  summary: Submit a new promotional post for review
+  description: |-
+    ### Access
+
+    Requires an active `business` account (`BR-001`). Members, administrators, and pending or suspended accounts receive `403 access-denied`.
+
+    ### Payload (`multipart/form-data`)
+
+    Submit `content` as a required JSON-encoded string matching the supported Tiptap rich-text schema (`1`–`5,000` Unicode code points, `http`/`https` links only), and optionally attach `0` to `4` binary image files under repeated `images` parts (`image/jpeg`, `image/png`, or `image/webp`, maximum `2 MiB` each). Do not manually set the `Content-Type` header when sending `FormData` in the browser.
+
+    ### Effect
+
+    Validates text and actual image bytes, uploads valid images to controlled media storage outside the database transaction, and persists revision `1` in `pending_review` (`publishedAt: null`). The promotion stays hidden from the public feed until an administrator approves it (`BR-003`).
+
+    ### Idempotency
+
+    `Idempotency-Key` is scoped to the requesting business account's promotional creations and is bound only on acceptance (`BR-009`):
+
+    - Same key and matching `content` and image payload: returns `200` with the original promotion in its current state.
+    - Concurrent identical requests create at most one promotion (`201` for one, `200` for the rest).
+    - Same key reused with different `content` or images: `409 idempotency-key-reused`.
+
+    ### Order of Checks
+
+    1. Access: `401`, then `403 access-denied`.
+    2. Request: `415`, `413`, then `400` (`invalid-multipart`, `invalid-json`, or `invalid-idempotency-key`).
+    3. Idempotency key: `200` replay or `409 idempotency-key-reused`.
+    4. Validation: `422 invalid-input` for `/content` or `/images`.
+    5. Media storage: `503 media-upload-unavailable` if image upload fails.
+  security:
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/publishing/idempotency-key.yaml
+  requestBody:
+    required: true
+    description: Promotional post rich-text content (JSON string) and 0 to 4 optional binary image files.
+    content:
+      multipart/form-data:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - content
+          properties:
+            content:
+              type: string
+              description: JSON-encoded Tiptap rich-text document conforming to `components/schemas/publishing/rich-text/document.yaml` (`1`–`5,000` Unicode code points).
+              examples:
+                - '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Weekend 20% off in District 1"}]}]}'
+            images:
+              type: array
+              maxItems: 4
+              description: Optional attached images (`0` to `4` files; `image/jpeg`, `image/png`, or `image/webp`; max `2 MiB` each). Repeat the `images` form field for multiple files.
+              items:
+                type: string
+                format: binary
+              examples:
+                - - binary-jpeg-image-bytes
+        encoding:
+          images:
+            contentType: image/jpeg, image/png, image/webp
+        example:
+          content: '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Weekend 20% off in District 1"}]}]}'
+          images:
+            - binary-jpeg-image-bytes
+  responses:
+    "200":
+      description: Matching replay of a previously accepted promotional post creation, returned in its current state.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/business-promotion-detail.yaml
+    "201":
+      description: Promotional post created at revision `1` in `pending_review`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+        Location:
+          required: true
+          description: URL of the created business promotion detail resource.
+          schema:
+            type: string
+            format: uri-reference
+          example: /promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/business-promotion-detail.yaml
+          example:
+            postId: 3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c
+            revision: 1
+            state: pending_review
+            content:
+              type: doc
+              content:
+                - type: paragraph
+                  content:
+                    - type: text
+                      text: Weekend 20% off in District 1
+            images:
+              - imageId: 2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01
+                url: https://media.example.test/promotions/2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01.jpg
+            createdAt: "2026-12-13T07:00:00Z"
+            submittedAt: "2026-12-13T07:00:00Z"
+            publishedAt: null
+            moderationHistory: []
+    "400":
+      $ref: ../../components/responses/publishing/promotion-multipart-unreadable.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/promotion-forbidden.yaml
+    "409":
+      $ref: ../../components/responses/publishing/idempotency-key-reused.yaml
+    "413":
+      $ref: ../../components/responses/publishing/promotion-payload-too-large.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/publishing/promotion-invalid-input.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/publishing/media-upload-unavailable.yaml

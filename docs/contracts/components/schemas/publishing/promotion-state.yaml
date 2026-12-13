@@ -1,0 +1,10 @@
+type: string
+description: Current lifecycle and moderation state of a promotional post.
+enum:
+  - pending_review
+  - published
+  - rejected
+  - withdrawn
+  - removed
+examples:
+  - pending_review

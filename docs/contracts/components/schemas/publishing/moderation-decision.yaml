@@ -1,0 +1,8 @@
+type: string
+description: Administrator moderation decision recorded on a specific promotional post revision.
+enum:
+  - approve
+  - reject
+  - remove
+examples:
+  - approve

@@ -1,0 +1,22 @@
+type: object
+description: A validated image attached to a promotional post revision and hosted in controlled media storage.
+additionalProperties: false
+required:
+  - imageId
+  - url
+properties:
+  imageId:
+    type: string
+    format: uuid
+    description: Stable identifier of the attached image within the promotion. Pass this identifier in `retainedImageIds` when editing to keep the image in the next revision.
+    examples:
+      - 2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01
+  url:
+    type: string
+    format: uri
+    description: Public HTTPS URL of the validated image on the controlled media origin.
+    examples:
+      - https://media.example.test/promotions/2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01.jpg
+examples:
+  - imageId: 2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01
+    url: https://media.example.test/promotions/2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01.jpg

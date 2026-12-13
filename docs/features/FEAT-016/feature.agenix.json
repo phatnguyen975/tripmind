@@ -22,7 +22,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -30,6 +30,36 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify moderation permissions, approval, rejection, editing, reapproval, withdrawal, removal and exclusion from agent planning."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-016/spec.md",
+      "revision": "f11a3ab1816236ea6b99b08fee60abe2f9787e14"
+    },
+    {
+      "target": "docs/features/FEAT-016/api-contract.md",
+      "revision": "a908f2312c0e2537c98a726d82ea2bfa124402a6"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "6aa6f9fa8dc0050e4f302eb3d579e6709dbda3b7"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "a908f2312c0e2537c98a726d82ea2bfa124402a6"
+    },
+    {
+      "target": "docs/features/FEAT-016/data-impact.md",
+      "revision": "77384cd9fdd2abb8118fbf3208ec6577a224245f"
+    },
+    {
+      "target": "docs/blueprint/database-design.md",
+      "revision": "77384cd9fdd2abb8118fbf3208ec6577a224245f"
+    },
+    {
+      "target": "docs/features/FEAT-016/ui-prototype/README.md",
+      "revision": "bcafa606cb535ca7b3ba01fdd0d7cc6b3bea7951"
     }
   ]
 }

@@ -1,0 +1,48 @@
+description: |-
+  The promotional post content, images, or revision field could not be accepted (`invalid-input`). Nothing changes; keep entered form content so the author can correct and retry.
+
+  - `/content`: empty/whitespace-only text (`required`), over `5,000` Unicode code points (`tooLong`), or unsupported Tiptap node/mark/link scheme (`invalid`).
+  - `/images`: more than `4` total images (`tooMany`) or unsupported/spoofed image content (`invalid`).
+  - `/retainedImageIds`: unknown, duplicate, or non-current-revision image ID (`invalid`).
+  - `/revision`: missing or non-positive integer on edit (`invalid`).
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      tooManyImages:
+        summary: More than 4 images attached
+        value:
+          type: urn:tripmind:problem:invalid-input
+          title: Request fields could not be accepted
+          status: 422
+          detail: Check the highlighted fields.
+          errors:
+            - pointer: /images
+              code: tooMany
+              message: Attach at most 4 images per promotional post.
+      unsupportedImage:
+        summary: Unsupported or spoofed image file
+        value:
+          type: urn:tripmind:problem:invalid-input
+          title: Request fields could not be accepted
+          status: 422
+          detail: Check the highlighted fields.
+          errors:
+            - pointer: /images
+              code: invalid
+              message: Upload valid JPEG, PNG, or WebP images only.
+      emptyContent:
+        summary: Empty or whitespace-only rich-text content
+        value:
+          type: urn:tripmind:problem:invalid-input
+          title: Request fields could not be accepted
+          status: 422
+          detail: Check the highlighted fields.
+          errors:
+            - pointer: /content
+              code: required
+              message: Write promotional text before submitting.

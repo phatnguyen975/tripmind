@@ -1,0 +1,41 @@
+type: object
+description: A moderation decision visible to the owning business account. Omits reviewing administrator identity and email (`BR-007`).
+additionalProperties: false
+required:
+  - id
+  - revision
+  - decision
+  - recordedAt
+  - reason
+properties:
+  id:
+    type: string
+    format: uuid
+    description: Unique identifier of the moderation decision record.
+    examples:
+      - 8b1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f
+  revision:
+    $ref: ./post-revision.yaml
+  decision:
+    $ref: ./moderation-decision.yaml
+  recordedAt:
+    type: string
+    format: date-time
+    description: UTC timestamp when the decision was recorded.
+    examples:
+      - "2026-12-13T08:00:00Z"
+  reason:
+    description: Explanation recorded by the reviewer. Always present (`1`–`500` characters) for `reject` and `remove`; optional (`null` when omitted) for `approve`.
+    oneOf:
+      - type: string
+        minLength: 1
+        maxLength: 500
+      - type: "null"
+    examples:
+      - Missing opening hours detail
+examples:
+  - id: 8b1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f
+    revision: 1
+    decision: reject
+    recordedAt: "2026-12-13T08:00:00Z"
+    reason: Missing opening hours detail

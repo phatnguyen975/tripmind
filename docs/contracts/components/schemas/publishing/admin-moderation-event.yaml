@@ -1,0 +1,69 @@
+type: object
+description: Full moderation decision record visible to administrators, including the reviewing administrator's identity.
+additionalProperties: false
+required:
+  - id
+  - revision
+  - decision
+  - recordedAt
+  - reason
+  - actedBy
+properties:
+  id:
+    type: string
+    format: uuid
+    description: Unique identifier of the moderation decision record.
+    examples:
+      - 8b1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f
+  revision:
+    $ref: ./post-revision.yaml
+  decision:
+    $ref: ./moderation-decision.yaml
+  recordedAt:
+    type: string
+    format: date-time
+    description: UTC timestamp when the decision was recorded.
+    examples:
+      - "2026-12-13T08:00:00Z"
+  reason:
+    description: Explanation recorded by the reviewer. Always present (`1`–`500` characters) for `reject` and `remove`; optional (`null` when omitted) for `approve`.
+    oneOf:
+      - type: string
+        minLength: 1
+        maxLength: 500
+      - type: "null"
+    examples:
+      - Missing opening hours detail
+  actedBy:
+    type: object
+    description: Administrator who recorded this moderation decision.
+    additionalProperties: false
+    required:
+      - accountId
+      - displayName
+      - email
+    properties:
+      accountId:
+        type: string
+        format: uuid
+        examples:
+          - 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+      displayName:
+        type: string
+        examples:
+          - Admin An
+      email:
+        type: string
+        format: email
+        examples:
+          - an@tripmind.example
+examples:
+  - id: 8b1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f
+    revision: 1
+    decision: reject
+    recordedAt: "2026-12-13T08:00:00Z"
+    reason: Missing opening hours detail
+    actedBy:
+      accountId: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f
+      displayName: Admin An
+      email: an@tripmind.example

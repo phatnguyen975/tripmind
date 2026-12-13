@@ -946,24 +946,24 @@ FR-18–FR-20, CON-03, FEAT-012, FEAT-015, FEAT-016.
 
 Gives moment and promotional posts a shared interaction target.
 
-| Column                | Type          | Nullable | Default / Generation | Constraint / Rule                                                    | Meaning                                                                                               |
-| --------------------- | ------------- | -------- | -------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `id`                  | `uuid`        | No       | —                    | PK                                                                   | Common interaction target for moments and promotions.                                                 |
-| `author_id`           | `uuid`        | No       | —                    | FK to `accounts`                                                     | Member or business account that owns the post.                                                        |
-| `kind`                | `text`        | No       | —                    | `moment` or `promotion`                                              | Publication workflow.                                                                                 |
-| `current_revision_no` | `bigint`      | No       | —                    | Scoped FK to `post_revisions`                                        | Current submitted content.                                                                            |
-| `state`               | `text`        | No       | —                    | `pending_review`, `published`, `rejected`, `withdrawn`, or `removed` | Current moderation and display state.                                                                 |
-| `created_at`          | `timestamptz` | No       | —                    | —                                                                    | Creation time used for the owner's list.                                                              |
-| `visible_since`       | `timestamptz` | Yes      | —                    | —                                                                    | Publication time used for the public list. A moment keeps its original publication time across edits. |
-| `create_key`          | `text`        | Yes      | —                    | 16–128 chars                                                         | Author's idempotency key for the creating request. Required for moments.                              |
-| `create_digest`       | `bytea`       | Yes      | —                    | 32 bytes                                                             | SHA-256 of the canonical creating request, compared on replay.                                        |
+| Column                | Type          | Nullable | Default / Generation | Constraint / Rule                                                    | Meaning                                                                                                                                     |
+| --------------------- | ------------- | -------- | -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`        | No       | —                    | PK                                                                   | Common interaction target for moments and promotions.                                                                                       |
+| `author_id`           | `uuid`        | No       | —                    | FK to `accounts`                                                     | Member or business account that owns the post.                                                                                              |
+| `kind`                | `text`        | No       | —                    | `moment` or `promotion`                                              | Publication workflow.                                                                                                                       |
+| `current_revision_no` | `bigint`      | No       | —                    | Scoped FK to `post_revisions`                                        | Current submitted content.                                                                                                                  |
+| `state`               | `text`        | No       | —                    | `pending_review`, `published`, `rejected`, `withdrawn`, or `removed` | Current moderation and display state.                                                                                                       |
+| `created_at`          | `timestamptz` | No       | —                    | —                                                                    | Creation time used for the owner's list.                                                                                                    |
+| `visible_since`       | `timestamptz` | Yes      | —                    | —                                                                    | Publication time used for the public list. A moment keeps its original publication time across edits; a promotion sets it on each approval. |
+| `create_key`          | `text`        | Yes      | —                    | 16–128 chars                                                         | Author's idempotency key for the creating request. Required for moments and promotions.                                                     |
+| `create_digest`       | `bytea`       | Yes      | —                    | 32 bytes                                                             | SHA-256 of the canonical creating request, compared on replay.                                                                              |
 
-| Table-Level Constraint | Definition                                                                                                                                                                        |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Current revision FK    | `(id, current_revision_no)` references `post_revisions(post_id, revision_no)`, deferred for the initial insert.                                                                   |
-| Public visibility      | `visible_since` is present exactly when `state` is `published`. Likes and comments follow the current post visibility.                                                            |
-| Moment states          | A `moment` is `published` or `withdrawn`. Promotion states and transitions belong to FEAT-016.                                                                                    |
-| Creation key           | `create_key` and `create_digest` are both present or both null, and present for every `moment`. Partial unique key `(author_id, kind, create_key)` where `create_key` is present. |
+| Table-Level Constraint | Definition                                                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current revision FK    | `(id, current_revision_no)` references `post_revisions(post_id, revision_no)`, deferred for the initial insert.                                                                                   |
+| Public visibility      | `visible_since` is present exactly when `state` is `published`. Likes and comments follow the current post visibility.                                                                            |
+| Moment states          | A `moment` is `published` or `withdrawn`. A `promotion` moves across `pending_review`, `published`, `rejected`, `withdrawn`, and `removed` (FEAT-016).                                            |
+| Creation key           | `create_key` and `create_digest` are both present or both null, and present for every `moment` and `promotion`. Partial unique key `(author_id, kind, create_key)` where `create_key` is present. |
 
 #### `post_revisions`
 
@@ -976,19 +976,35 @@ Stores the immutable content of each submission.
 | `content`      | `jsonb`       | No       | —                    | Validated rich-text structure | Submitted post body.          |
 | `submitted_at` | `timestamptz` | No       | —                    | —                             | Submission time.              |
 
+#### `post_revision_images`
+
+Stores the immutable ordered gallery of optional images attached to a promotional post revision.
+
+| Column        | Type       | Nullable | Default / Generation | Constraint / Rule                             | Meaning                                                                            |
+| ------------- | ---------- | -------- | -------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `post_id`     | `uuid`     | No       | —                    | PK part; scoped FK to `post_revisions`        | Promotional post owning the revision.                                              |
+| `revision_no` | `bigint`   | No       | —                    | PK part; scoped FK to `post_revisions`        | Immutable revision owning this image gallery.                                      |
+| `position`    | `smallint` | No       | —                    | PK part; `0` to `3`                           | Zero-based display order (at most 4 images per revision).                          |
+| `image_id`    | `uuid`     | No       | —                    | Unique per `(post_id, revision_no, image_id)` | Stable image identity reused across revisions when retained during edits.          |
+| `url`         | `text`     | No       | —                    | Nonblank validated HTTPS URL                  | Controlled media storage URL for the validated JPEG, PNG, or WebP image (≤ 2 MiB). |
+
+| Table-Level Constraint | Definition                                                                                                                                                                             |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Revision FK            | `(post_id, revision_no)` references `post_revisions(post_id, revision_no)`. R2 objects referenced by any committed revision are retained for moderation history inspection (FEAT-016). |
+
 #### `post_moderation_events`
 
 Records administrator decisions on exact promotional revisions.
 
-| Column        | Type          | Nullable | Default / Generation | Constraint / Rule                | Meaning                                   |
-| ------------- | ------------- | -------- | -------------------- | -------------------------------- | ----------------------------------------- |
-| `id`          | `uuid`        | No       | —                    | PK                               | Moderation decision identity.             |
-| `post_id`     | `uuid`        | No       | —                    | Scoped FK to `post_revisions`    | Post being moderated.                     |
-| `revision_no` | `bigint`      | No       | —                    | Scoped FK to `post_revisions`    | Exact content version that was reviewed.  |
-| `admin_id`    | `uuid`        | No       | —                    | FK to `accounts`                 | Reviewer making the decision.             |
-| `decision`    | `text`        | No       | —                    | `approve`, `reject`, or `remove` | Administrator action.                     |
-| `recorded_at` | `timestamptz` | No       | —                    | —                                | Decision time for the moderation history. |
-| `reason`      | `text`        | Yes      | —                    | —                                | Explanation recorded by the reviewer.     |
+| Column        | Type          | Nullable | Default / Generation | Constraint / Rule                                                                                   | Meaning                                   |
+| ------------- | ------------- | -------- | -------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `id`          | `uuid`        | No       | —                    | PK                                                                                                  | Moderation decision identity.             |
+| `post_id`     | `uuid`        | No       | —                    | Scoped FK to `post_revisions`                                                                       | Post being moderated.                     |
+| `revision_no` | `bigint`      | No       | —                    | Scoped FK to `post_revisions`                                                                       | Exact content version that was reviewed.  |
+| `admin_id`    | `uuid`        | No       | —                    | FK to `accounts`                                                                                    | Reviewer making the decision.             |
+| `decision`    | `text`        | No       | —                    | `approve`, `reject`, or `remove`                                                                    | Administrator action.                     |
+| `recorded_at` | `timestamptz` | No       | —                    | —                                                                                                   | Decision time for the moderation history. |
+| `reason`      | `text`        | Yes      | —                    | Required nonblank `1`–`500` chars for `reject` and `remove`; optional `1`–`500` chars for `approve` | Explanation recorded by the reviewer.     |
 
 | Table-Level Constraint | Definition                                                                            |
 | ---------------------- | ------------------------------------------------------------------------------------- |
@@ -1031,7 +1047,7 @@ A moment edit locks the post, checks the author, `published` state and expected 
 
 Public reads, lists and counts show a post, like or comment only when its writer's account is `active`, by joining `accounts.status` at read time. Count likes and visible comments on read rather than storing counters, so suspension and reactivation change them without rewriting rows.
 
-Moderation locks the post, checks the expected revision and permitted transition, then commits the decision history and visibility together. Withdrawal and removal preserve submitted text and earlier decisions. Require current post visibility and actor eligibility before adding a like or comment.
+Moderation locks the post (`FOR UPDATE`) and, on approval, locks the owning business account (`FOR SHARE`) to confirm `status = 'active'`, checks the expected revision and permitted transition, then commits the decision history and visibility together. Withdrawal and removal preserve submitted text, attached revision images, interactions, and earlier decisions. Promotional image uploads happen outside the database transaction with best-effort cleanup of orphaned uploads only when the write fails. Require current post visibility and actor eligibility before adding a like or comment.
 
 Lock the post for that check, using a shared row lock for likes and comments, so moderation, withdrawal or edits cannot change visibility during the write. Hide interactions with the post when it is withdrawn, removed or pending.
 
@@ -1109,9 +1125,9 @@ Primary and unique keys already support exact identity, replay, versioned detail
 | List saved places and view visits                      | B-tree on `saved_places(account_id, saved_at DESC, place_id)`. Use the daily check-in key to group a member's visits by place, then order by latest check-in and place ID after grouping. Planning reads distinct place IDs through the same key. |
 | Find reports for an authorized reporter or exact stop  | B-tree on `stop_reports(reporter_id, reported_at DESC, id)` and `stop_reports(schedule_id, revision_no, stop_id, reported_at DESC, id)`.                                                                                                          |
 | Browse visible posts                                   | Partial B-tree on `posts(visible_since DESC, id)` for published rows.                                                                                                                                                                             |
-| Open the moderation queue                              | Partial B-tree on `posts(created_at, id)` for pending promotions.                                                                                                                                                                                 |
-| List a business's submissions                          | B-tree on `posts(author_id, created_at DESC, id)`.                                                                                                                                                                                                |
-| View post comments and moderation history              | B-tree on `post_comments(post_id, created_at, id)` and `post_moderation_events(post_id, recorded_at, id)`.                                                                                                                                        |
+| Open the moderation queue and list admin promotions    | Partial B-tree on `posts(created_at ASC, id ASC)` where `kind = 'promotion' AND state = 'pending_review'` for the queue, and partial B-tree on `posts(created_at DESC, id DESC)` where `kind = 'promotion'` for filtered/all admin lists.         |
+| List a business's submissions                          | Partial B-tree on `posts(author_id, created_at DESC, id DESC)` where `kind = 'promotion'`.                                                                                                                                                        |
+| View post comments and moderation history              | B-tree on `post_comments(post_id, created_at, id)` and `post_moderation_events(post_id, recorded_at DESC, id DESC)`.                                                                                                                              |
 
 Read lists with stable ordering and an ID tie-breaker. Apply authorization and structured filters before pagination. At launch, scan the 150 checked rows in the selected release for district, category, price, and opening-time filters, using scoped opening-period keys.
 

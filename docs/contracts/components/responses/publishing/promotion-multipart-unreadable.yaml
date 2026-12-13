@@ -1,0 +1,35 @@
+description: |-
+  The request could not be read. Nothing changes.
+
+  - `invalid-multipart`: malformed `multipart/form-data` payload.
+  - `invalid-json`: the `content` or `retainedImageIds` form field is not valid JSON.
+  - `invalid-idempotency-key`: `Idempotency-Key` is missing or invalid (on create).
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      invalidMultipart:
+        summary: Malformed multipart form payload
+        value:
+          type: urn:tripmind:problem:invalid-multipart
+          title: Request body could not be read
+          status: 400
+          detail: Submit the promotion form as valid multipart/form-data.
+      invalidJson:
+        summary: Invalid JSON inside content or retainedImageIds field
+        value:
+          type: urn:tripmind:problem:invalid-json
+          title: Request field could not be read
+          status: 400
+          detail: Provide valid JSON for the content and retainedImageIds fields.
+      invalidIdempotencyKey:
+        summary: Missing or malformed Idempotency-Key header
+        value:
+          type: urn:tripmind:problem:invalid-idempotency-key
+          title: Request key is missing or invalid
+          status: 400
+          detail: Send an Idempotency-Key header of 16 to 128 letters, digits, hyphens or underscores.

@@ -1,0 +1,79 @@
+type: object
+description: Full administrator view of a promotional post, including all immutable revisions and full moderation history.
+additionalProperties: false
+required:
+  - postId
+  - revision
+  - state
+  - author
+  - createdAt
+  - submittedAt
+  - publishedAt
+  - revisions
+  - moderationHistory
+properties:
+  postId:
+    $ref: ./post-id.yaml
+  revision:
+    $ref: ./post-revision.yaml
+  state:
+    $ref: ./promotion-state.yaml
+  author:
+    $ref: ./promotion-author.yaml
+  createdAt:
+    type: string
+    format: date-time
+    description: UTC timestamp when the promotion was originally created.
+    examples:
+      - "2026-12-13T07:00:00Z"
+  submittedAt:
+    type: string
+    format: date-time
+    description: UTC timestamp when the current revision was submitted.
+    examples:
+      - "2026-12-13T07:00:00Z"
+  publishedAt:
+    description: UTC timestamp of the latest approval (`visible_since`), or `null` when not `published`.
+    oneOf:
+      - type: string
+        format: date-time
+      - type: "null"
+    examples:
+      - null
+  revisions:
+    type: array
+    minItems: 1
+    description: All immutable revisions of this promotion, ordered newest revision first (`revisions[0].revision === revision`).
+    items:
+      $ref: ./promotion-revision-item.yaml
+  moderationHistory:
+    type: array
+    description: Complete moderation history for this promotion, ordered newest decision first.
+    items:
+      $ref: ./admin-moderation-event.yaml
+examples:
+  - postId: 3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c
+    revision: 1
+    state: pending_review
+    author:
+      accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+      displayName: Saigon Bites
+      avatarUrl: null
+      status: active
+    createdAt: "2026-12-13T07:00:00Z"
+    submittedAt: "2026-12-13T07:00:00Z"
+    publishedAt: null
+    revisions:
+      - revision: 1
+        content:
+          type: doc
+          content:
+            - type: paragraph
+              content:
+                - type: text
+                  text: Weekend 20% off in District 1
+        images:
+          - imageId: 2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01
+            url: https://media.example.test/promotions/2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01.jpg
+        submittedAt: "2026-12-13T07:00:00Z"
+    moderationHistory: []

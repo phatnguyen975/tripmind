@@ -1,0 +1,15 @@
+name: state
+in: query
+required: false
+description: Filter promotions by lifecycle state, or pass `all` to include every state. Defaults to `pending_review` (the moderation queue).
+schema:
+  type: string
+  enum:
+    - pending_review
+    - published
+    - rejected
+    - withdrawn
+    - removed
+    - all
+  default: pending_review
+example: pending_review

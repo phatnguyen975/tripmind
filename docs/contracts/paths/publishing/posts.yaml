@@ -10,7 +10,7 @@ get:
 
     ### Content
 
-    The feed contains every visible post: a published post whose author's account is active. Withdrawn moments and posts of suspended authors are absent. Counts include only likes and comments of active accounts.
+    The feed contains every visible post: a published member moment or administrator-approved business promotion whose author's account is active. Pending, rejected, withdrawn, or removed promotions, withdrawn moments, and posts of suspended authors are absent. Counts include only likes and comments of active accounts.
 
     ### Order and pages
 
