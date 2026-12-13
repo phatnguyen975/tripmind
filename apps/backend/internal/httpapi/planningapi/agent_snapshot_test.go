@@ -48,3 +48,23 @@ func TestAgentSnapshotProjectionReportsSafeStageFailures(t *testing.T) {
 		}
 	}
 }
+
+// FEAT-006-T06.6-AC-01 and AC-02: the snapshot offers the run's result and the
+// adoption of a checked invalid one.
+func TestAgentSnapshotProjectionOffersTheResult(t *testing.T) {
+	for name, tc := range map[string]struct {
+		run              planning.AgentAdmissionResult
+		available, adopt bool
+	}{
+		"nothing offered": {planning.AgentAdmissionResult{State: "processing", CurrentWorkspace: true}, false, false},
+		"invalid":         {planning.AgentAdmissionResult{State: "limited", CurrentWorkspace: true, ResultValidation: "invalid"}, true, true},
+		"unchecked":       {planning.AgentAdmissionResult{State: "limited", CurrentWorkspace: true, ResultValidation: "unchecked"}, true, false},
+		"applied":         {planning.AgentAdmissionResult{State: "completed", CurrentWorkspace: true, ResultValidation: "valid", ResultApplied: true}, true, false},
+		"cancelled":       {planning.AgentAdmissionResult{State: "limited", ResultValidation: "invalid"}, true, false},
+	} {
+		body := agentSnapshotBody(tc.run, planning.English)
+		if body.ResultAvailable != tc.available || body.Actions.AdoptResult != tc.adopt {
+			t.Errorf("%s: available %t, adopt %t", name, body.ResultAvailable, body.Actions.AdoptResult)
+		}
+	}
+}

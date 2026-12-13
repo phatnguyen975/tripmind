@@ -44,6 +44,9 @@ type Services struct {
 	// AgentProposals reads checked proposals. Without it the proposal of a run
 	// has no route.
 	AgentProposals *planning.AgentProposals
+	// AgentResults reads generated results. Without it the result of a run has
+	// no route.
+	AgentResults *planning.AgentResults
 	// AgentSelections saves pins and removals. Without it a selection cannot
 	// be edited.
 	AgentSelections *planning.AgentSelections
@@ -71,6 +74,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.AgentProposals != nil {
 		registerAgentProposal(router, services.Authorization, *services.AgentProposals)
+	}
+	if services.AgentResults != nil {
+		registerAgentResult(router, services.Authorization, *services.AgentResults)
 	}
 	if services.AgentSelections != nil {
 		registerAgentSelection(router, services.Authorization, *services.AgentSelections)

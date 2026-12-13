@@ -158,7 +158,7 @@ func readAgentAdmissionResult(ctx context.Context, q *planningsql.Queries, run, 
 	if err != nil {
 		return planning.AgentAdmissionResult{}, err
 	}
-	return planning.AgentAdmissionResult{
+	result := planning.AgentAdmissionResult{
 		RunID: row.ID.String(), Replayed: replayed, State: row.State, Stage: row.Stage,
 		InputRevision: row.InputRevision, ProgressRevision: row.ProgressRevision,
 		ProgressCode: row.ProgressCode, OutcomeCode: row.OutcomeCode, SelectionRevision: row.SelectionRevision,
@@ -167,7 +167,20 @@ func readAgentAdmissionResult(ctx context.Context, q *planningsql.Queries, run, 
 			ToolAttempts: int(row.ToolAttemptCount), RepairRounds: int(row.RepairRoundsUsed),
 			Processing: time.Duration(row.ProcessingMs) * time.Millisecond,
 		},
-	}, nil
+	}
+	result.Offer(offeredCheckpoint(row.CheckpointResult, row.CheckpointPublished))
+	return result, nil
+}
+
+// offeredCheckpoint decodes the result parts of a checkpoint. Parts this
+// backend cannot read offer nothing, and the run itself stays readable.
+func offeredCheckpoint(result, published []byte) planning.AgentStageData {
+	var data planning.AgentStageData
+	if len(result) == 0 || len(published) == 0 ||
+		json.Unmarshal(result, &data.Result) != nil || json.Unmarshal(published, &data.Published) != nil {
+		return planning.AgentStageData{}
+	}
+	return data
 }
 
 func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning.AgentAdmissionCommand, snapshot planning.AgentAdmissionSnapshot, pins planning.AgentPublicationPins, actor, session pgtype.UUID) (pgtype.UUID, error) {

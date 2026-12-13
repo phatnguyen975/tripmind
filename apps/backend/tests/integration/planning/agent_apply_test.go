@@ -287,6 +287,12 @@ func claimedRun(t *testing.T, p proposalRead) (planning.AgentClaim, planning.Age
 // saveChecked passes both mandatory checks and checkpoints a result.
 func saveChecked(t *testing.T, p proposalRead, claim planning.AgentClaim, data *planning.AgentStageData, validation string) {
 	t.Helper()
+	saveResult(t, p, claim, data, validation, checkedProjection(p, validation))
+}
+
+// saveResult passes both mandatory checks and checkpoints the projection.
+func saveResult(t *testing.T, p proposalRead, claim planning.AgentClaim, data *planning.AgentStageData, validation string, projection planning.AgentResultProjection) {
+	t.Helper()
 	for _, operation := range passedChecks() {
 		reservation, err := p.work.ReserveDispatch(p.ctx, claim, planning.AgentDispatchRequest{Operation: operation, Window: time.Second})
 		if err != nil {
@@ -298,7 +304,7 @@ func saveChecked(t *testing.T, p proposalRead, claim planning.AgentClaim, data *
 			t.Fatal(err)
 		}
 	}
-	data.Keep(*claim.SelectionRevision, validation, checkedProjection(p, validation))
+	data.Keep(*claim.SelectionRevision, validation, projection)
 	if err := p.work.CommitAgentStage(p.ctx, claim, data, planning.AgentProgress{Milestone: "checkingSchedule"}); err != nil {
 		t.Fatal(err)
 	}

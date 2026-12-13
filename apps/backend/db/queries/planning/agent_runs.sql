@@ -6,6 +6,9 @@ SELECT r.id, r.state, r.stage, r.stage_revision, r.progress_revision, r.progress
     r.tool_attempt_count, r.repair_rounds_used, r.processing_ms,
     -- A complete proposal has a selection; any other is kept in the checkpoint.
     COALESCE(r.checkpoint->'data' ? 'proposal', false)::boolean AS checkpoint_proposal,
+    -- The result the checkpoint holds and what published it.
+    (r.checkpoint->'data'->'result')::jsonb AS checkpoint_result,
+    (r.checkpoint->'data'->'published')::jsonb AS checkpoint_published,
     COALESCE(s.state = 'open' AND s.current_run_id = r.id AND s.input_revision = r.input_revision, false)::boolean AS current_workspace
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id

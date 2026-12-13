@@ -135,6 +135,10 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 			Runs: *services.AgentSnapshots, Proposals: postgres.PlanningAgentSnapshots{Pool: s.pool},
 			Releases: facts, Display: facts,
 		}
+		services.AgentResults = &planning.AgentResults{
+			Runs: *services.AgentSnapshots, Results: postgres.PlanningAgentSnapshots{Pool: s.pool},
+			Releases: facts, Display: facts,
+		}
 		services.AgentSelections = &planning.AgentSelections{
 			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentSelections{Pool: s.pool}, Now: cfg.now,
 		}
