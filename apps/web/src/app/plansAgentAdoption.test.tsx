@@ -428,7 +428,9 @@ describe("Result adoption: a later generation", () => {
     expect(
       screen.getAllByRole("link", { name: "Chỉnh lịch trình" }),
     ).toHaveLength(1);
-    expect(screen.queryByText(appliedText)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText(appliedText)).not.toBeInTheDocument(),
+    );
   });
 });
 
@@ -628,7 +630,9 @@ describe("Result adoption: refusals and lost answers", () => {
       await adoptFromRoute();
 
       expect(await screen.findByText(notApplied)).toBeVisible();
-      expect(screen.queryByText(appliedText)).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByText(appliedText)).not.toBeInTheDocument(),
+      );
       expect(useButton()).toBeVisible();
       expect(posts).toEqual([sent(3)]);
     },
@@ -654,7 +658,9 @@ describe("Result adoption: refusals and lost answers", () => {
     await user.click(check);
 
     expect(await screen.findByText(notApplied)).toBeVisible();
-    expect(screen.queryByText(appliedText)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText(appliedText)).not.toBeInTheDocument(),
+    );
     expect(useButton()).toBeVisible();
     expect(posts).toEqual([sent(3)]);
   });
