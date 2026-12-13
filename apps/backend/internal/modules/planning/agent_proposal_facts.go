@@ -59,7 +59,8 @@ func (f *agentProposalFacts) addSearch(content json.RawMessage) error {
 				}
 			}
 		}
-		f.place(candidate.Place, clocks, []int64{int64(candidate.PriceLevel)})
+		// The price level is a tier, not an amount a rationale may state.
+		f.place(candidate.Place, clocks, nil)
 	}
 	return nil
 }

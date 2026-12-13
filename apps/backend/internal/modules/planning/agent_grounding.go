@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // The terms that state a place's setting, in both run languages.
@@ -24,7 +26,9 @@ type agentGrounds struct {
 // numbers the run retrieved for the place, which names no other place of the
 // release and does not contradict the place's setting.
 func (g agentGrounds) grounded(placeID, rationale string) bool {
-	text := strings.TrimSpace(rationale)
+	// Vietnamese letters may arrive decomposed, so the rationale and the names
+	// are composed before they are compared.
+	text := strings.TrimSpace(norm.NFC.String(rationale))
 	if text == "" || !plainText(text) || !oneSentence(text) {
 		return false
 	}
@@ -72,11 +76,14 @@ func (g agentGrounds) grounded(placeID, rationale string) bool {
 	return true
 }
 
-// loweredNames are a place's names in lower case.
+// loweredNames are a place's names composed and in lower case.
 func loweredNames(place AgentPlace) []string {
 	names := []string{strings.ToLower(strings.TrimSpace(place.Facts.NameVI))}
 	if place.Facts.NameEN != nil {
 		names = append(names, strings.ToLower(strings.TrimSpace(*place.Facts.NameEN)))
+	}
+	for i, name := range names {
+		names[i] = norm.NFC.String(name)
 	}
 	return slices.DeleteFunc(names, func(name string) bool { return name == "" })
 }
@@ -91,7 +98,8 @@ func plainText(text string) bool {
 // agentAbbreviations end with a full stop that does not end a sentence.
 var agentAbbreviations = []string{"tp", "q", "p", "st", "dr", "mr", "mrs", "ms"}
 
-// oneSentence rejects text where a sentence end is followed by more text.
+// oneSentence rejects text where a sentence end is followed by more text,
+// with a space or directly by an uppercase letter.
 func oneSentence(text string) bool {
 	runes := []rune(text)
 	for i, r := range runes {
@@ -104,7 +112,13 @@ func oneSentence(text string) bool {
 			continue
 		}
 		rest := strings.TrimLeft(string(runes[i+1:]), "\"'”’)")
-		if rest != "" && unicode.IsSpace([]rune(rest)[0]) && strings.TrimSpace(rest) != "" {
+		next := firstRune(rest)
+		if unicode.IsSpace(next) && strings.TrimSpace(rest) != "" {
+			return false
+		}
+		// A full stop after one letter is part of an initialism, such as A.M.
+		initial := r == '.' && len([]rune(wordBefore([]rune(before)))) == 1
+		if unicode.IsUpper(next) && !initial {
 			return false
 		}
 	}
@@ -207,17 +221,25 @@ func numberTokens(text string) []agentNumber {
 		}
 		number := parseNumber(string(runes[i : end+1]))
 		short := end-i+1 <= 2
-		number, end = suffixed(number, runes, i, end)
-		number, end = meridiem(number, runes, short, end)
+		number, after := suffixed(number, runes, i, end)
+		// A number with a suffix is not a bare hour: 70 nghìn tối đa is a price.
+		number, end = meridiem(number, runes, short && after == end, after)
 		numbers = append(numbers, number)
 		i = end
 	}
 	return numbers
 }
 
-// suffixed reads the Vietnamese ways of writing a number with a letter after
-// its digits: 8h and 8h30 are clock times, and 50k is thousands. It returns the
-// number and where it ends.
+// The words that scale the amount before them.
+var agentMagnitudes = []struct {
+	word  string
+	scale int64
+}{{"nghìn", 1_000}, {"ngàn", 1_000}, {"triệu", 1_000_000}, {"tr", 1_000_000}}
+
+// suffixed reads the Vietnamese ways of writing what follows a number's
+// digits: 8h and 8h30 are clock times, 50k is thousands, and an amount may be
+// followed by a magnitude word such as nghìn or triệu. It returns the number
+// and where it ends.
 func suffixed(number agentNumber, runes []rune, start, end int) (agentNumber, int) {
 	at := func(i int) rune {
 		if i < len(runes) {
@@ -239,17 +261,26 @@ func suffixed(number agentNumber, runes []rune, start, end int) (agentNumber, in
 	case at(end+1) == 'k' && !wordRune(at(end+2)) && number.parsed && !number.clock:
 		return agentNumber{value: number.value * 1000, parsed: true}, end + 1
 	}
+	if number.parsed && !number.clock {
+		for _, magnitude := range agentMagnitudes {
+			if next, found := wordAt(runes, end+1, magnitude.word); found {
+				return agentNumber{value: number.value * magnitude.scale, parsed: true}, next - 1
+			}
+		}
+	}
 	return number, end
 }
 
-// The words after an hour that place it before or after noon.
+// The words after an hour that place it before, around or after noon.
 var (
 	agentMorningWords   = []string{"am", "a.m.", "sáng"}
-	agentAfternoonWords = []string{"pm", "p.m.", "chiều", "tối", "trưa"}
+	agentAfternoonWords = []string{"pm", "p.m.", "chiều", "tối"}
+	agentNoonWords      = []string{"trưa"}
 )
 
 // meridiem reads an hour written with words: 8 giờ, 8 giờ 30, and an hour
-// before or after noon such as 5 PM or 5 giờ chiều. A short number has at
+// before or after noon such as 5 PM or 5 giờ chiều. Around noon, 11 giờ trưa is
+// 11:00 and 1 giờ trưa is 13:00. A short number has at
 // most two digits. It returns the number and where it ends.
 func meridiem(number agentNumber, runes []rune, short bool, end int) (agentNumber, int) {
 	if !number.parsed {
@@ -261,7 +292,7 @@ func meridiem(number agentNumber, runes []rune, short bool, end int) (agentNumbe
 			if minutes, last, found := minutesAt(runes, end+1); found {
 				number.value, end = number.value+int64(minutes), last
 			}
-		} else if slices.ContainsFunc(slices.Concat(agentMorningWords, agentAfternoonWords), func(word string) bool {
+		} else if slices.ContainsFunc(slices.Concat(agentMorningWords, agentAfternoonWords, agentNoonWords), func(word string) bool {
 			_, found := wordAt(runes, end+1, word)
 			return found
 		}) {
@@ -283,6 +314,14 @@ func meridiem(number agentNumber, runes []rune, short bool, end int) (agentNumbe
 	for _, word := range agentAfternoonWords {
 		if next, found := wordAt(runes, end+1, word); found {
 			if hour < 12 {
+				number.value += 12 * 60
+			}
+			return number, next - 1
+		}
+	}
+	for _, word := range agentNoonWords {
+		if next, found := wordAt(runes, end+1, word); found {
+			if hour <= 2 {
 				number.value += 12 * 60
 			}
 			return number, next - 1
