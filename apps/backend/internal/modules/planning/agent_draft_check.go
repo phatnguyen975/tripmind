@@ -59,17 +59,19 @@ type AgentCheckedDraft struct{ Stops []AgentCheckedStop }
 // AgentCheckedStop is one stop in draft order. Minutes count from the midnight
 // of its trip date.
 type AgentCheckedStop struct {
-	Date, Place            string
-	StartMinute, EndMinute int
+	Date        string `json:"date"`
+	Place       string `json:"place"`
+	StartMinute int    `json:"startMinute"`
+	EndMinute   int    `json:"endMinute"`
 	// Selections are in the run's participant order and omit a participant
 	// without an option at the stop.
-	Selections []AgentDraftSelection
+	Selections []AgentDraftSelection `json:"selections"`
 }
 
 // AgentDraftSelection is the options of one participant at a stop.
 type AgentDraftSelection struct {
-	Ref     string
-	Options []DraftOption
+	Ref     string        `json:"ref"`
+	Options []DraftOption `json:"options"`
 }
 
 // CheckAgentDraft checks generation or repair output, the schema first. Output
