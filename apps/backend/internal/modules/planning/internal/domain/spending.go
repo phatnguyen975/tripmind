@@ -5,10 +5,32 @@
 // the agent tools and the Evaluation Runner can all reuse it.
 package domain
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Vnd is an amount of Vietnamese dong. Amounts are whole dong.
 type Vnd int64
+
+// MaxAmountVnd is the largest amount the public interfaces represent exactly,
+// which is the largest integer JavaScript holds without loss.
+const MaxAmountVnd Vnd = 1<<53 - 1
+
+// Quantity is a positive number of whole units of a priced option.
+type Quantity int64
+
+// PlanningMode selects how a stop's visit charge is established.
+type PlanningMode int
+
+const (
+	// ManualMode charges the place's default visit charge unless one selected
+	// option covers the visit.
+	ManualMode PlanningMode = iota
+	// AgentMode charges only the checked options each participant selected,
+	// never the place's listed price.
+	AgentMode
+)
 
 // StopID identifies a draft stop.
 type StopID string
@@ -97,12 +119,17 @@ type Stop struct {
 	EndMinute   int
 	// Selections lists the option IDs selected by each participant ID.
 	Selections map[ParticipantID][]OptionID
+	// Quantities holds the units a participant selected of an option. A
+	// selected option without an entry counts as one unit.
+	Quantities map[ParticipantID]map[OptionID]Quantity
 }
 
 // SpendingInput is everything the spending calculation reads.
 type SpendingInput struct {
 	// Stops are the draft stops in draft order.
 	Stops []Stop
+	// Mode is the planning mode of the draft. The zero value is ManualMode.
+	Mode PlanningMode
 	// Participants are the trip participant IDs.
 	Participants []ParticipantID
 	Facts        ReleaseFacts
@@ -118,12 +145,19 @@ const (
 	// default visit charge and the participant selected no visit-covering
 	// option.
 	ViolationVisitChargeUnresolved ViolationCode = "visitChargeUnresolved"
-	// ViolationOptionUnresolved means the participant selected an option whose
-	// visit price effect is unresolved.
+	// ViolationOptionUnresolved means the cost of a selected option cannot be
+	// established: its visit price effect is unresolved, its quantity is below
+	// one, or its amount would take a sum above MaxAmountVnd.
 	ViolationOptionUnresolved ViolationCode = "optionUnresolved"
 	// ViolationMultipleVisitOptions means the participant selected more than
-	// one visit-covering option.
+	// one visit-covering option, or more than one unit of one.
 	ViolationMultipleVisitOptions ViolationCode = "multipleVisitOptions"
+	// ViolationAgentSelectionRequired means an Agent Mode stop has no checked
+	// selection for a participant.
+	ViolationAgentSelectionRequired ViolationCode = "agentSelectionRequired"
+	// ViolationAgentAdmissionRequired means a place with a listed admission
+	// charge has no checked visit-covering selection for a participant.
+	ViolationAgentAdmissionRequired ViolationCode = "agentAdmissionRequired"
 	// ViolationIndividualBudgetExceeded means an individual trip's estimate
 	// exceeds the individual budget.
 	ViolationIndividualBudgetExceeded ViolationCode = "individualBudgetExceeded"
@@ -211,6 +245,14 @@ type ParticipantSpending struct {
 	ExceedsCap bool
 }
 
+// Overflow names a selected option whose price times units, or whose addition
+// to a participant, stop or trip sum, is above MaxAmountVnd.
+type Overflow struct {
+	StopID        StopID
+	ParticipantID ParticipantID
+	OptionID      OptionID
+}
+
 // SpendingResult is the calculated spending of a draft.
 type SpendingResult struct {
 	Stops        []StopSpending
@@ -223,13 +265,17 @@ type SpendingResult struct {
 	// violations name no stop, and a group-budget violation names no
 	// participant.
 	Violations []Violation
+	// Overflows holds each option whose amount cannot be represented, in
+	// draft order. They add no violation of their own.
+	Overflows []Overflow
 }
 
 // CalculateSpending calculates each participant's spending at each stop and
 // checks it against the limits. A participant's estimate and the trip total
 // sum only the known stop totals, and every cost that cannot be established
 // is reported as a violation. Limits are checked against those known
-// estimates even when they are incomplete.
+// estimates even when they are incomplete. No returned amount exceeds
+// MaxAmountVnd.
 func CalculateSpending(in SpendingInput) SpendingResult {
 	var res SpendingResult
 	estimates := make(map[ParticipantID]Vnd, len(in.Participants))
@@ -237,7 +283,12 @@ func CalculateSpending(in SpendingInput) SpendingResult {
 	for _, stop := range in.Stops {
 		spend := StopSpending{StopID: stop.ID}
 		for _, participant := range in.Participants {
-			cost, violations := participantCost(in.Facts, stop, participant)
+			// The trip total bounds every other sum, so the room left in it
+			// is the most this cost may add.
+			cost, violations, overflowing := participantCost(in.Facts, in.Mode, stop, participant, MaxAmountVnd-res.TotalVnd)
+			for _, option := range overflowing {
+				res.Overflows = append(res.Overflows, Overflow{StopID: stop.ID, ParticipantID: participant, OptionID: option})
+			}
 			spend.Costs = append(spend.Costs, cost)
 			res.Violations = append(res.Violations, violations...)
 			if cost.TotalVnd == nil {
@@ -246,8 +297,8 @@ func CalculateSpending(in SpendingInput) SpendingResult {
 			}
 			spend.TotalVnd += *cost.TotalVnd
 			estimates[participant] += *cost.TotalVnd
+			res.TotalVnd += *cost.TotalVnd
 		}
-		res.TotalVnd += spend.TotalVnd
 		res.Stops = append(res.Stops, spend)
 	}
 	for _, participant := range in.Participants {
@@ -332,54 +383,116 @@ func applicableCap(members []MemberLimit, participants []ParticipantID) (Vnd, bo
 	return lowest, found
 }
 
+// selectedOption is a checked option a participant selected, with its units.
+type selectedOption struct {
+	id    OptionID
+	price Vnd
+	units Quantity
+}
+
 // participantCost is one participant's cost at one stop and the violations
 // that keep it from being established. The visit charge and total are nil
-// when any violation applies. Add-ons that are known are still summed.
-func participantCost(facts ReleaseFacts, stop Stop, participant ParticipantID) (ParticipantCost, []Violation) {
+// when any violation applies. Add-ons that are known are still summed. The
+// cost adds no more than room, and what does not fit is reported as
+// unresolved. It also lists the options whose amounts cannot be represented.
+func participantCost(facts ReleaseFacts, mode PlanningMode, stop Stop, participant ParticipantID, room Vnd) (ParticipantCost, []Violation, []OptionID) {
 	cost := ParticipantCost{ParticipantID: participant}
-	violation := func(code ViolationCode, optionID OptionID) Violation {
-		return Violation{Code: code, StopID: stop.ID, ParticipantID: participant, OptionID: optionID}
-	}
 	var violations []Violation
-	var covering []Vnd
+	var overflowing []OptionID
+	overflow := func(option OptionID) {
+		if !slices.Contains(overflowing, option) {
+			overflowing = append(overflowing, option)
+		}
+	}
+	report := func(code ViolationCode, optionID OptionID) {
+		violations = append(violations, Violation{Code: code, StopID: stop.ID, ParticipantID: participant, OptionID: optionID})
+	}
+	var covering, addOns []selectedOption
+	selected := false
 	for _, id := range stop.Selections[participant] {
 		opt, known := facts.Options[id]
-		if !known || opt.PlaceID != stop.PlaceID {
+		if !known {
+			continue
+		}
+		units, stated := stop.Quantities[participant][id]
+		if !stated {
+			units = 1
+		}
+		// Divide, so that the product cannot wrap.
+		if units > 0 && opt.PriceVnd > 0 && Vnd(units) > MaxAmountVnd/opt.PriceVnd {
+			overflow(id)
+		}
+		if opt.PlaceID != stop.PlaceID {
 			// Option reference violations belong to the reference checks, so
 			// the calculator neither prices nor reports such a selection.
 			continue
 		}
-		switch opt.Effect {
-		case VisitEffectAddOn:
-			cost.AddOnsVnd += opt.PriceVnd
-		case VisitEffectCoversVisit:
-			covering = append(covering, opt.PriceVnd)
-		case VisitEffectUnresolved:
-			violations = append(violations, violation(ViolationOptionUnresolved, id))
+		selected = true
+		switch {
+		case units < 1 || opt.Effect == VisitEffectUnresolved:
+			report(ViolationOptionUnresolved, id)
+		case opt.Effect == VisitEffectAddOn:
+			addOns = append(addOns, selectedOption{id, opt.PriceVnd, units})
+		case opt.Effect == VisitEffectCoversVisit:
+			covering = append(covering, selectedOption{id, opt.PriceVnd, units})
 		}
 	}
+
 	def := facts.Places[stop.PlaceID].DefaultVisitChargeVnd
+	var charge Vnd
 	switch {
-	case len(covering) > 1:
-		violations = append(violations, violation(ViolationMultipleVisitOptions, ""))
-	case len(covering) == 0 && def == nil:
-		violations = append(violations, violation(ViolationVisitChargeUnresolved, ""))
+	case len(covering) > 1 || (len(covering) == 1 && covering[0].units > 1):
+		report(ViolationMultipleVisitOptions, "")
+	case len(covering) == 1:
+		charge = covering[0].price
+	case mode == AgentMode:
+		// Only a verified free place is complete without a covering option,
+		// and only when the participant selected something there.
+		if !selected {
+			report(ViolationAgentSelectionRequired, "")
+		}
+		switch {
+		case def == nil:
+			report(ViolationVisitChargeUnresolved, "")
+		case *def > 0:
+			report(ViolationAgentAdmissionRequired, "")
+		}
+	case def == nil:
+		report(ViolationVisitChargeUnresolved, "")
+	default:
+		charge = *def
 	}
+
+	// An established charge takes its room first, so a sum that crosses the
+	// limit names the add-on that crosses it.
+	if len(violations) == 0 {
+		switch {
+		case charge <= room:
+			room -= charge
+		case len(covering) == 1:
+			report(ViolationOptionUnresolved, covering[0].id)
+			overflow(covering[0].id)
+		default:
+			report(ViolationVisitChargeUnresolved, "")
+		}
+	}
+	for _, addOn := range addOns {
+		// Divide before multiplying, so that the product cannot wrap.
+		if addOn.price > 0 && Vnd(addOn.units) > room/addOn.price {
+			report(ViolationOptionUnresolved, addOn.id)
+			overflow(addOn.id)
+			continue
+		}
+		amount := addOn.price * Vnd(addOn.units)
+		room -= amount
+		cost.AddOnsVnd += amount
+	}
+
 	if len(violations) > 0 {
-		return cost, violations
+		return cost, violations, overflowing
 	}
-	charge := knownVisitCharge(covering, def)
 	total := charge + cost.AddOnsVnd
 	cost.VisitChargeVnd = &charge
 	cost.TotalVnd = &total
-	return cost, nil
-}
-
-// knownVisitCharge returns the single covering option's price, or the default when
-// no option covers the visit. The caller has ruled out the other cases.
-func knownVisitCharge(covering []Vnd, def *Vnd) Vnd {
-	if len(covering) == 1 {
-		return covering[0]
-	}
-	return *def
+	return cost, nil, overflowing
 }

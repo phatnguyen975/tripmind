@@ -108,6 +108,7 @@ type selectionResponse struct {
 type selectedOptionResponse struct {
 	OptionID            string  `json:"optionId"`
 	Name                string  `json:"name"`
+	Quantity            int64   `json:"quantity,omitempty"`
 	PriceVnd            *int64  `json:"priceVnd"`
 	VisitChargeRelation *string `json:"visitChargeRelation"`
 	Available           bool    `json:"available"`
@@ -138,7 +139,7 @@ func itineraryBody(itinerary []planning.ItineraryDayView) []itineraryDayResponse
 				response.Selections[k] = selectionResponse{ParticipantID: string(selection.ParticipantID), Options: make([]selectedOptionResponse, len(selection.Options))}
 				for l, option := range selection.Options {
 					response.Selections[k].Options[l] = selectedOptionResponse{
-						OptionID: string(option.ID), Name: option.Name, PriceVnd: vndPointer(option.PriceVnd),
+						OptionID: string(option.ID), Name: option.Name, Quantity: option.Quantity, PriceVnd: vndPointer(option.PriceVnd),
 						VisitChargeRelation: option.VisitChargeRelation, Available: option.Available,
 					}
 				}

@@ -133,6 +133,10 @@ func TestCheckAgentToolCallRejectsInvalidArguments(t *testing.T) {
 		"time without its date":   {"proposal", "search_places", `{"time":"09:00"}`},
 		"malformed stop time":     {"generation", "compute_cost", `{"stops":[{"date":"2026-12-12","place":"p1","start":"9:00","end":"10:00","items":[]}]}`},
 		"model-supplied total":    {"generation", "validate_plan", `{"stops":[],"totalVnd":0}`},
+		// FEAT-006-T05.2-AC-03: a quantity is a positive whole number.
+		"zero units":         {"generation", "compute_cost", strings.Replace(validDraft, `"qty":2`, `"qty":0`, 1)},
+		"negative units":     {"generation", "validate_plan", strings.Replace(validDraft, `"qty":2`, `"qty":-1`, 1)},
+		"fraction of a unit": {"repair", "compute_cost", strings.Replace(validDraft, `"qty":2`, `"qty":1.5`, 1)},
 	}
 	for label, tc := range cases {
 		if got := CheckAgentToolCall(tc.stage, true, tc.name, json.RawMessage(tc.args)); got != "invalidArguments" {

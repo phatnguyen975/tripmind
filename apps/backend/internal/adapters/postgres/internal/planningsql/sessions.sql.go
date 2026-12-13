@@ -111,6 +111,8 @@ const editPlanningSession = `-- name: EditPlanningSession :one
 UPDATE planning_sessions
 SET request = COALESCE($1::jsonb, request),
     draft = COALESCE($2::jsonb, draft),
+    draft_run_id = CASE WHEN $2::jsonb IS NULL THEN draft_run_id
+        ELSE ($2::jsonb #>> '{provenance,runId}')::uuid END,
     input_revision = input_revision + $3::bigint,
     draft_revision = draft_revision + $4::bigint,
     updated_at = GREATEST(updated_at, $5::timestamptz)
@@ -146,7 +148,8 @@ type EditPlanningSessionRow struct {
 // current too, so an edit of the draft that committed in between is not lost.
 // The revisions advance by the steps given, and the update time never moves
 // backwards. The row stays locked until the transaction ends, which orders the
-// events of one session.
+// events of one session. A change that writes a draft also points the session
+// at the run its provenance names, or at none, so the two never disagree.
 func (q *Queries) EditPlanningSession(ctx context.Context, arg EditPlanningSessionParams) (EditPlanningSessionRow, error) {
 	row := q.db.QueryRow(ctx, editPlanningSession,
 		arg.Request,

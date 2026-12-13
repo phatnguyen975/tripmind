@@ -384,7 +384,7 @@ func (s Sessions) compose(ctx context.Context, actor Actor, record SessionRecord
 		session.Participants = append(session.Participants, SessionParticipant{ID: ParticipantID(id), DisplayName: name, IsCreator: id == record.CreatorID})
 	}
 	session.StartingPlace = placeView(outcome.evidence, request.StartPlaceID)
-	session.Itinerary = itineraryView(record.Draft, request.Itinerary, outcome.evidence)
+	session.Itinerary = itineraryView(record.Draft, request.Itinerary, outcome.evidence, record.Mode == AgentMode)
 	return session, nil
 }
 
@@ -392,7 +392,7 @@ func (s Sessions) compose(ctx context.Context, actor Actor, record SessionRecord
 // actor is the creator: a session is only ever reached by its creator.
 func (r SessionRecord) evaluationRequest(actor Actor, language Language) (EvaluationRequest, error) {
 	request := EvaluationRequest{
-		Mode: IndividualTrip, StartPlaceID: PlaceID(r.Request.StartingPlaceID),
+		Mode: IndividualTrip, PlanningMode: sessionMode(r.Mode), StartPlaceID: PlaceID(r.Request.StartingPlaceID),
 		CreatorDisplayName: r.CreatorDisplayName, Language: language,
 	}
 	for _, day := range r.Request.Days {
@@ -423,8 +423,13 @@ func (r SessionRecord) evaluationRequest(actor Actor, language Language) (Evalua
 				if domainStop.Selections == nil {
 					domainStop.Selections = map[ParticipantID][]OptionID{}
 				}
-				for _, option := range selection.OptionIDs {
-					domainStop.Selections[ParticipantID(selection.ParticipantID)] = append(domainStop.Selections[ParticipantID(selection.ParticipantID)], OptionID(option))
+				participant := ParticipantID(selection.ParticipantID)
+				for _, option := range selection.Selected() {
+					domainStop.Selections[participant] = append(domainStop.Selections[participant], OptionID(option.OptionID))
+					// Manual Mode selects single units, which is the default.
+					if r.Mode == AgentMode {
+						setQuantity(&domainStop, participant, OptionID(option.OptionID), option.Quantity)
+					}
 				}
 			}
 			itinerary.Stops = append(itinerary.Stops, domainStop)
@@ -432,6 +437,17 @@ func (r SessionRecord) evaluationRequest(actor Actor, language Language) (Evalua
 		request.Itinerary = append(request.Itinerary, itinerary)
 	}
 	return request, nil
+}
+
+// setQuantity records the units a participant selected of an option.
+func setQuantity(stop *Stop, participant ParticipantID, option OptionID, units int64) {
+	if stop.Quantities == nil {
+		stop.Quantities = map[ParticipantID]map[OptionID]domain.Quantity{}
+	}
+	if stop.Quantities[participant] == nil {
+		stop.Quantities[participant] = map[OptionID]domain.Quantity{}
+	}
+	stop.Quantities[participant][option] = domain.Quantity(units)
 }
 
 func parseLocalDate(text string) (LocalDate, error) {
@@ -481,7 +497,7 @@ func visitChargeRelation(effect domain.VisitEffect) string {
 
 // itineraryView describes the stored draft's stops with the facts of their
 // places and options.
-func itineraryView(draft DraftDocument, itinerary []ItineraryDate, evidence EvidenceResult) []ItineraryDayView {
+func itineraryView(draft DraftDocument, itinerary []ItineraryDate, evidence EvidenceResult, quantities bool) []ItineraryDayView {
 	days := make([]ItineraryDayView, len(draft.Itinerary))
 	for i, date := range draft.Itinerary {
 		days[i] = ItineraryDayView{Date: itinerary[i].Date, Stops: make([]StopView, len(date.Stops))}
@@ -491,9 +507,14 @@ func itineraryView(draft DraftDocument, itinerary []ItineraryDate, evidence Evid
 				StartMinute: stop.StartMinute, EndMinute: stop.EndMinute, Selections: make([]SelectionView, len(stop.Selections)),
 			}
 			for k, selection := range stop.Selections {
-				view.Selections[k] = SelectionView{ParticipantID: ParticipantID(selection.ParticipantID), Options: make([]SelectedOptionView, len(selection.OptionIDs))}
-				for l, option := range selection.OptionIDs {
-					view.Selections[k].Options[l] = optionView(evidence, OptionID(option))
+				selected := selection.Selected()
+				view.Selections[k] = SelectionView{ParticipantID: ParticipantID(selection.ParticipantID), Options: make([]SelectedOptionView, len(selected))}
+				for l, option := range selected {
+					shown := optionView(evidence, OptionID(option.OptionID))
+					if quantities {
+						shown.Quantity = option.Quantity
+					}
+					view.Selections[k].Options[l] = shown
 				}
 			}
 			days[i].Stops[j] = view

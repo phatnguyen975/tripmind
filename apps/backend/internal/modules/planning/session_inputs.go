@@ -241,16 +241,17 @@ func orderedParticipants(selected, earlier []string, choices *GroupChoices) []st
 }
 
 // withoutSelections is the draft with the selections of the participants
-// removed. Every stop is kept.
+// removed. Every stop, the version and the provenance are kept.
 func withoutSelections(draft DraftDocument, removed []string) DraftDocument {
-	out := DraftDocument{V: draft.V, Itinerary: make([]DraftDate, len(draft.Itinerary))}
+	out := DraftDocument{V: draft.V, Provenance: draft.Provenance, Itinerary: make([]DraftDate, len(draft.Itinerary))}
 	for i, date := range draft.Itinerary {
 		out.Itinerary[i] = DraftDate{Date: date.Date, Stops: make([]DraftStop, len(date.Stops))}
 		for j, stop := range date.Stops {
 			kept := DraftStop{StopID: stop.StopID, PlaceID: stop.PlaceID, StartMinute: stop.StartMinute, EndMinute: stop.EndMinute, Selections: []DraftSelection{}}
 			for _, selection := range stop.Selections {
 				if !slices.Contains(removed, selection.ParticipantID) {
-					kept.Selections = append(kept.Selections, DraftSelection{ParticipantID: selection.ParticipantID, OptionIDs: slices.Clone(selection.OptionIDs)})
+					selection.OptionIDs, selection.Options = slices.Clone(selection.OptionIDs), slices.Clone(selection.Options)
+					kept.Selections = append(kept.Selections, selection)
 				}
 			}
 			out.Itinerary[i].Stops[j] = kept

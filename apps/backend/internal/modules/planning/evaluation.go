@@ -95,6 +95,9 @@ type Evaluator struct {
 // EvaluationRequest holds the trip inputs, the draft and the message language.
 type EvaluationRequest struct {
 	Mode TripMode
+	// PlanningMode is ManualMode or AgentMode, which selects the spending
+	// rules. Empty means ManualMode.
+	PlanningMode string
 	// Days are the trip dates with their daily windows.
 	Days         []TripDay
 	StartPlaceID PlaceID
@@ -199,6 +202,9 @@ type EvaluationResult struct {
 	HolidayCalendars []CalendarUse
 	// Forecasts is the forecast evidence read, one entry per place.
 	Forecasts []ForecastEvidence
+	// overflows are the selected options whose amounts cannot be represented.
+	// A draft write refuses them.
+	overflows []domain.Overflow
 }
 
 // localZone is Ho Chi Minh City time, UTC+7 all year. It is built from its
@@ -247,8 +253,12 @@ func (e Evaluator) evaluate(ctx context.Context, request EvaluationRequest) (Eva
 	for _, date := range request.Itinerary {
 		stops = append(stops, date.Stops...)
 	}
+	rules := domain.ManualMode
+	if request.PlanningMode == AgentMode {
+		rules = domain.AgentMode
+	}
 	spending := domain.CalculateSpending(domain.SpendingInput{
-		Stops: stops, Participants: request.Participants, Facts: evidence.Facts, Limits: trip.limits,
+		Mode: rules, Stops: stops, Participants: request.Participants, Facts: evidence.Facts, Limits: trip.limits,
 	})
 
 	messages := Messages{Language: request.Language, Names: messageNames(request.Itinerary, evidence)}
@@ -261,6 +271,7 @@ func (e Evaluator) evaluate(ctx context.Context, request EvaluationRequest) (Eva
 		EstimateDigest:   domain.EstimateDigest(spending),
 		HolidayCalendars: feasibility.HolidayCalendars,
 		Forecasts:        forecasts,
+		overflows:        spending.Overflows,
 	}
 	for _, p := range spending.Participants {
 		name, known := trip.names[p.ParticipantID]
