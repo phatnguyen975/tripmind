@@ -134,7 +134,7 @@ func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.A
 // publishAgentProgress commits one progress step under the current claim. A
 // selection proposal becomes the run's first selection revision in the same
 // transaction.
-func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim planning.AgentClaim, checkpoint, selection []byte, progress planning.AgentProgress) error {
+func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim planning.AgentClaim, data *planning.AgentStageData, selection []byte, progress planning.AgentProgress) error {
 	if err := progress.ValidateFor(claim.Stage); err != nil {
 		return err
 	}
@@ -160,7 +160,7 @@ func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim plann
 			}
 		}
 		if accounting.HasPending {
-			if state != "processing" || checkpoint != nil {
+			if state != "processing" || data != nil {
 				return errAgentDispatchPending
 			}
 		} else {
@@ -181,6 +181,10 @@ func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim plann
 				return err
 			}
 			selectionRevision = &first
+		}
+		checkpoint, err := agentStageCheckpoint(ctx, q, id, at, claim, data, state)
+		if err != nil {
+			return err
 		}
 		revision, err := q.UpdateClaimedAgentProgress(ctx, planningsql.UpdateClaimedAgentProgressParams{
 			RunID: id, NextState: state, Checkpoint: checkpoint, NewSelectionRevision: selectionRevision,

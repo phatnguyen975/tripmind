@@ -21,7 +21,8 @@ SET selection_revision = $1::bigint,
     progress_code = CASE WHEN $2::boolean THEN 'findingCandidates' ELSE progress_code END,
     outcome_code = CASE WHEN NOT $2::boolean THEN outcome_code END,
     finished_at = CASE WHEN NOT $2::boolean THEN finished_at END,
-    checkpoint = CASE WHEN $2::boolean THEN checkpoint #- '{data,result}' ELSE checkpoint END
+    checkpoint = CASE WHEN $2::boolean
+        THEN checkpoint #- '{data,result}' #- '{data,published}' ELSE checkpoint END
 WHERE id = $3
 RETURNING stage_revision, coalesce(progress_code, '')::text AS milestone
 `
@@ -118,6 +119,9 @@ SELECT r.id, r.state, r.stage, r.stage_revision, r.progress_revision, r.progress
     r.tool_attempt_count, r.repair_rounds_used, r.processing_ms,
     -- A complete proposal has a selection; any other is kept in the checkpoint.
     COALESCE(r.checkpoint->'data' ? 'proposal', false)::boolean AS checkpoint_proposal,
+    -- The result the checkpoint holds and what published it.
+    (r.checkpoint->'data'->'result')::jsonb AS checkpoint_result,
+    (r.checkpoint->'data'->'published')::jsonb AS checkpoint_published,
     COALESCE(s.state = 'open' AND s.current_run_id = r.id AND s.input_revision = r.input_revision, false)::boolean AS current_workspace
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id
@@ -134,20 +138,22 @@ type FindPlanningAgentRunParams struct {
 }
 
 type FindPlanningAgentRunRow struct {
-	ID                 pgtype.UUID
-	State              string
-	Stage              string
-	StageRevision      int64
-	ProgressRevision   int64
-	ProgressCode       *string
-	OutcomeCode        *string
-	InputRevision      int64
-	SelectionRevision  *int64
-	ToolAttemptCount   int32
-	RepairRoundsUsed   int32
-	ProcessingMs       int32
-	CheckpointProposal bool
-	CurrentWorkspace   bool
+	ID                  pgtype.UUID
+	State               string
+	Stage               string
+	StageRevision       int64
+	ProgressRevision    int64
+	ProgressCode        *string
+	OutcomeCode         *string
+	InputRevision       int64
+	SelectionRevision   *int64
+	ToolAttemptCount    int32
+	RepairRoundsUsed    int32
+	ProcessingMs        int32
+	CheckpointProposal  bool
+	CheckpointResult    []byte
+	CheckpointPublished []byte
+	CurrentWorkspace    bool
 }
 
 // Scope the persisted run to both the workspace and its creator. The
@@ -169,6 +175,8 @@ func (q *Queries) FindPlanningAgentRun(ctx context.Context, arg FindPlanningAgen
 		&i.RepairRoundsUsed,
 		&i.ProcessingMs,
 		&i.CheckpointProposal,
+		&i.CheckpointResult,
+		&i.CheckpointPublished,
 		&i.CurrentWorkspace,
 	)
 	return i, err
@@ -468,6 +476,32 @@ func (q *Queries) ReadAgentRunProposal(ctx context.Context, arg ReadAgentRunProp
 		&i.RemovedPlaceIds,
 		&i.Confirmed,
 	)
+	return i, err
+}
+
+const recordAgentResultAdoption = `-- name: RecordAgentResultAdoption :one
+UPDATE agent_runs
+SET checkpoint = $1::jsonb, progress_revision = progress_revision + 1
+WHERE id = $2
+RETURNING stage_revision, coalesce(progress_code, '')::text AS milestone
+`
+
+type RecordAgentResultAdoptionParams struct {
+	Checkpoint []byte
+	RunID      pgtype.UUID
+}
+
+type RecordAgentResultAdoptionRow struct {
+	StageRevision int64
+	Milestone     string
+}
+
+// The caller holds the workspace and run locks. An adoption changes the run's
+// snapshot, so it advances the progress revision.
+func (q *Queries) RecordAgentResultAdoption(ctx context.Context, arg RecordAgentResultAdoptionParams) (RecordAgentResultAdoptionRow, error) {
+	row := q.db.QueryRow(ctx, recordAgentResultAdoption, arg.Checkpoint, arg.RunID)
+	var i RecordAgentResultAdoptionRow
+	err := row.Scan(&i.StageRevision, &i.Milestone)
 	return i, err
 }
 

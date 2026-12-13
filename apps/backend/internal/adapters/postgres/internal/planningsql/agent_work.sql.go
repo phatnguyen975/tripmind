@@ -147,7 +147,9 @@ WHERE r.id = $1 AND r.session_id = $2
     AND r.input_revision = $8
     AND r.selection_revision IS NOT DISTINCT FROM $9::bigint
     AND s.mode = 'agent' AND s.state = 'open' AND s.input_revision = r.input_revision
-    AND s.draft_revision = $10
+    -- A draft edit fences the proposal stage only. Later stages go on and
+    -- replace the draft only while it is the one they started from.
+    AND (r.stage <> 'proposal' OR s.draft_revision = $10)
 FOR UPDATE OF r
 `
 

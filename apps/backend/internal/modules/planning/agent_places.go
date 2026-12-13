@@ -80,6 +80,23 @@ type agentCandidate struct {
 	Opening     []agentOpening `json:"opening"`
 }
 
+// agentCandidateOf is what a model is told about a place.
+func agentCandidateOf(place AgentPlace, opening []agentOpening) agentCandidate {
+	return agentCandidate{
+		Place: place.Facts.ID, Name: place.Facts.NameVI, Type: place.Type, District: place.District,
+		Setting: agentSetting(place), Description: place.Description, PriceLevel: place.PriceLevel, Opening: opening,
+	}
+}
+
+func agentOpeningOf(date LocalDate, periods []domain.OpeningPeriod) agentOpening {
+	opening := agentOpening{Date: date.String(), Periods: []agentOpeningPeriod{}}
+	for _, period := range periods {
+		opening.Periods = append(opening.Periods,
+			agentOpeningPeriod{OpensAt: agentClock(period.OpensAtMinute), ClosesAt: agentClock(period.ClosesAtMinute)})
+	}
+	return opening
+}
+
 // agentSearch holds the optional filters. PriceLevel is a float because the
 // schema also accepts an integer written with a fraction.
 type agentSearch struct {
@@ -154,20 +171,16 @@ func (p AgentPlaces) SearchPlaces(ctx context.Context, scope AgentToolScope, arg
 		opening := make([]agentOpening, len(dates))
 		open := filter.Date == nil
 		for i, date := range dates {
-			opening[i] = agentOpening{Date: date.String(), Periods: []agentOpeningPeriod{}}
-			for _, period := range domain.OpeningOn(PlaceID(place.Facts.ID), facts, calendars, date) {
-				opening[i].Periods = append(opening[i].Periods,
-					agentOpeningPeriod{OpensAt: agentClock(period.OpensAtMinute), ClosesAt: agentClock(period.ClosesAtMinute)})
+			periods := domain.OpeningOn(PlaceID(place.Facts.ID), facts, calendars, date)
+			opening[i] = agentOpeningOf(date, periods)
+			for _, period := range periods {
 				open = open || at < 0 || (period.OpensAtMinute <= at && at < period.ClosesAtMinute)
 			}
 		}
 		if !open {
 			continue
 		}
-		result.Candidates = append(result.Candidates, agentCandidate{
-			Place: place.Facts.ID, Name: place.Facts.NameVI, Type: place.Type, District: place.District,
-			Setting: agentSetting(place), Description: place.Description, PriceLevel: place.PriceLevel, Opening: opening,
-		})
+		result.Candidates = append(result.Candidates, agentCandidateOf(place, opening))
 	}
 	return agentResult(result)
 }

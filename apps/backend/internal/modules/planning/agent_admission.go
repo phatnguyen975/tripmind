@@ -53,6 +53,11 @@ type AgentAdmissionResult struct {
 	CheckpointProposal bool
 	// Usage is the run's cumulative charges.
 	Usage AgentUsage
+	// ResultValidation is the state of the result the run offers, or empty
+	// while it offers none, and ResultApplied tells whether that result was
+	// written as the draft.
+	ResultValidation string
+	ResultApplied    bool
 }
 
 type AgentAdmissions struct {

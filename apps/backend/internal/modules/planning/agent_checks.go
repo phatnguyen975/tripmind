@@ -124,28 +124,65 @@ type agentWarning struct {
 // structure of the draft first, then the feasibility rules' violations and the
 // spending ones.
 func (c AgentChecks) ValidatePlan(ctx context.Context, scope AgentToolScope, arguments json.RawMessage) (json.RawMessage, AgentToolRejection, error) {
-	if c.Limits == nil || c.Forecasts == nil || c.Now == nil {
-		return nil, "", fmt.Errorf("agent check sources: %w", errAgentToolNotConfigured)
-	}
-	plan, rejection, err := c.plan(ctx, scope, arguments)
+	found, rejection, err := c.assess(ctx, scope, arguments)
 	if err != nil || rejection != "" {
 		return nil, rejection, err
 	}
+	return found.reply()
+}
+
+// agentAssessment is what the structure and both rule sets find for one draft.
+type agentAssessment struct {
+	structure  []agentViolation
+	violations []Violation
+	warnings   []Warning
+	spending   domain.SpendingResult
+}
+
+func (a agentAssessment) valid() bool { return len(a.structure) == 0 && len(a.violations) == 0 }
+
+// reply is the validate_plan result of an assessment.
+func (a agentAssessment) reply() (json.RawMessage, AgentToolRejection, error) {
+	result := struct {
+		Valid      bool             `json:"valid"`
+		Violations []agentViolation `json:"violations"`
+		Warnings   []agentWarning   `json:"warnings"`
+	}{Valid: a.valid(), Violations: a.structure, Warnings: []agentWarning{}}
+	for _, v := range a.violations {
+		result.Violations = append(result.Violations, agentViolationOf(v))
+	}
+	for _, w := range a.warnings {
+		result.Warnings = append(result.Warnings, agentWarning{Code: w.Code, Date: agentDate(w.Date), StopIndex: agentStopIndex(w.StopID)})
+	}
+	return agentResult(result)
+}
+
+// assess checks a draft against the run's pinned evidence and limits. It
+// rejects what validate_plan rejects.
+func (c AgentChecks) assess(ctx context.Context, scope AgentToolScope, arguments json.RawMessage) (agentAssessment, AgentToolRejection, error) {
+	var none agentAssessment
+	if c.Limits == nil || c.Forecasts == nil || c.Now == nil {
+		return none, "", fmt.Errorf("agent check sources: %w", errAgentToolNotConfigured)
+	}
+	plan, rejection, err := c.plan(ctx, scope, arguments)
+	if err != nil || rejection != "" {
+		return none, rejection, err
+	}
 	calendars, pinned, err := pinnedHolidays(ctx, c.Calendars, scope)
 	if err != nil || !pinned {
-		return nil, unavailable(err), err
+		return none, unavailable(err), err
 	}
 	days := make([]TripDay, len(scope.Days))
 	for i, day := range scope.Days {
 		date, err := parseLocalDate(day.Date)
 		if err != nil {
-			return nil, "", fmt.Errorf("trip date: %w", err)
+			return none, "", fmt.Errorf("trip date: %w", err)
 		}
 		days[i] = TripDay{Date: date, OpensAtMinute: day.OpensAtMinute, ClosesAtMinute: day.ClosesAtMinute}
 	}
 	limits, err := c.spendingLimits(ctx, scope)
 	if err != nil {
-		return nil, "", err
+		return none, "", err
 	}
 	nodes := []string{scope.StartingPlaceID}
 	for _, stop := range plan.stops {
@@ -154,13 +191,13 @@ func (c AgentChecks) ValidatePlan(ctx context.Context, scope AgentToolScope, arg
 		}
 	}
 	if plan.facts.TravelMinutes, err = c.Catalog.TravelMinutes(ctx, scope.CheckedReleaseID, nodes); err != nil {
-		return nil, "", fmt.Errorf("read travel legs: %w", err)
+		return none, "", fmt.Errorf("read travel legs: %w", err)
 	}
 	now := localInstant(c.Now())
 	rain, _, err := Evaluator{Forecasts: c.Forecasts}.forecasts(ctx, plan.itinerary,
 		EvidenceResult{Facts: plan.facts, Coordinates: plan.coordinates}, now)
 	if err != nil {
-		return nil, "", err
+		return none, "", err
 	}
 	feasibility := domain.CheckFeasibility(domain.FeasibilityInput{
 		Days: days, Itinerary: plan.itinerary, StartPlaceID: PlaceID(scope.StartingPlaceID), Participants: plan.participants,
@@ -170,19 +207,10 @@ func (c AgentChecks) ValidatePlan(ctx context.Context, scope AgentToolScope, arg
 		Mode: domain.AgentMode, Stops: plan.stops, Participants: plan.participants, Facts: plan.facts, Limits: limits,
 	})
 
-	result := struct {
-		Valid      bool             `json:"valid"`
-		Violations []agentViolation `json:"violations"`
-		Warnings   []agentWarning   `json:"warnings"`
-	}{Violations: plan.structure(), Warnings: []agentWarning{}}
-	for _, v := range slices.Concat(feasibility.Violations, spending.Violations) {
-		result.Violations = append(result.Violations, agentViolationOf(v))
-	}
-	result.Valid = len(result.Violations) == 0
-	for _, w := range feasibility.Warnings {
-		result.Warnings = append(result.Warnings, agentWarning{Code: w.Code, Date: agentDate(w.Date), StopIndex: agentStopIndex(w.StopID)})
-	}
-	return agentResult(result)
+	return agentAssessment{
+		structure: plan.structure(), violations: slices.Concat(feasibility.Violations, spending.Violations),
+		warnings: feasibility.Warnings, spending: spending,
+	}, "", nil
 }
 
 // plan reads a draft against the pinned release. A selection for someone

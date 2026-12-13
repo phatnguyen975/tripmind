@@ -84,17 +84,10 @@ func (w PlanningAgentWork) CommitAgentStage(ctx context.Context, claim planning.
 		}
 		scope.Proposal = nil
 	}
-	var checkpoint []byte
 	if data != nil {
-		var err error
-		checkpoint, err = json.Marshal(planning.AgentStageCheckpoint{
-			Version: 1, Stage: claim.Stage, StageRevision: claim.StageRevision, Data: scope,
-		})
-		if err != nil {
-			return err
-		}
+		data = &scope
 	}
-	return w.publishAgentProgress(ctx, claim, checkpoint, selection, progress)
+	return w.publishAgentProgress(ctx, claim, data, selection, progress)
 }
 
 func readAgentStageSnapshot(row planningsql.ReadAgentStageInputsRow, claim planning.AgentClaim) (planning.AgentStageInput, error) {

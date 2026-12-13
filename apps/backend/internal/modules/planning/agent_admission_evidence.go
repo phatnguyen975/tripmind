@@ -59,6 +59,26 @@ type AgentAdmissionSnapshot struct {
 	Participants    []AgentAdmissionParticipant `json:"participants"`
 }
 
+// SpendingLimits are the budget and caps pinned at admission, with travelers
+// named by reference. A claim has already rechecked who may take part, and Save
+// applies the limits current then.
+func (s AgentAdmissionSnapshot) SpendingLimits() AgentSpendingLimits {
+	budget := Vnd(s.BudgetVnd)
+	limits := AgentSpendingLimits{Mode: s.Scope, BudgetVnd: &budget}
+	if s.Scope != GroupTrip {
+		return limits
+	}
+	for _, participant := range s.Participants {
+		member := AgentMemberLimit{Ref: participant.Ref, Eligible: true}
+		if participant.PersonalCapVnd != nil {
+			capVnd := Vnd(*participant.PersonalCapVnd)
+			member.CapVnd = &capVnd
+		}
+		limits.Members = append(limits.Members, member)
+	}
+	return limits
+}
+
 type AgentAdmissionParticipant struct {
 	Ref            string `json:"ref"`
 	AccountID      string `json:"accountId"`

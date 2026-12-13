@@ -75,23 +75,33 @@ func evaluationBody(result planning.EvaluationResult, inputRevision, draftRevisi
 	response := evaluationResponse{
 		EvaluatedAt: result.EvaluatedAt.UTC(), Release: releaseResponse{Version: result.ReleaseVersion},
 		InputRevision: inputRevision, DraftRevision: draftRevision,
-		Participants: make([]participantEstimateBody, len(result.Participants)),
-		Stops:        make([]stopCostsResponse, len(result.Stops)),
+		Participants: participantEstimateBodies(result.Participants),
+		Stops:        stopCostBodies(result.Stops),
 		TotalVnd:     int64(result.TotalVnd),
-		Violations:   make([]violationResponse, len(result.Violations)),
-		Warnings:     make([]warningResponse, len(result.Warnings)),
+		Violations:   violationBodies(result.Violations),
+		Warnings:     warningBodies(result.Warnings),
 		Saveable:     result.Saveable, EstimateDigest: result.EstimateDigest,
 	}
 	if result.Budget != nil {
 		response.Budget = &budgetResponse{Kind: string(result.Budget.Kind), AmountVnd: int64(result.Budget.AmountVnd)}
 	}
-	for i, p := range result.Participants {
-		response.Participants[i] = participantEstimateBody{
+	return response
+}
+
+func participantEstimateBodies(participants []planning.ParticipantEstimate) []participantEstimateBody {
+	out := make([]participantEstimateBody, len(participants))
+	for i, p := range participants {
+		out[i] = participantEstimateBody{
 			ParticipantID: string(p.ParticipantID), DisplayName: p.DisplayName, EstimateVnd: int64(p.EstimateVnd),
 			Complete: p.Complete, ExceedsApplicableCap: p.ExceedsApplicableCap,
 		}
 	}
-	for i, stop := range result.Stops {
+	return out
+}
+
+func stopCostBodies(stops []planning.StopSpending) []stopCostsResponse {
+	out := make([]stopCostsResponse, len(stops))
+	for i, stop := range stops {
 		costs := make([]costResponse, len(stop.Costs))
 		for j, cost := range stop.Costs {
 			costs[j] = costResponse{
@@ -99,21 +109,31 @@ func evaluationBody(result planning.EvaluationResult, inputRevision, draftRevisi
 				AddOnsVnd: int64(cost.AddOnsVnd), TotalVnd: vndPointer(cost.TotalVnd),
 			}
 		}
-		response.Stops[i] = stopCostsResponse{StopID: string(stop.StopID), Costs: costs}
+		out[i] = stopCostsResponse{StopID: string(stop.StopID), Costs: costs}
 	}
-	for i, v := range result.Violations {
-		response.Violations[i] = violationResponse{
+	return out
+}
+
+func violationBodies(violations []planning.ExplainedViolation) []violationResponse {
+	out := make([]violationResponse, len(violations))
+	for i, v := range violations {
+		out[i] = violationResponse{
 			Code: string(v.Code), Message: v.Message, Date: datePointer(v.Date), CivilDate: datePointer(v.CivilDate),
 			StopID: textPointer(string(v.StopID)), ParticipantID: textPointer(string(v.ParticipantID)), OptionID: textPointer(string(v.OptionID)),
 		}
 	}
-	for i, w := range result.Warnings {
-		response.Warnings[i] = warningResponse{
+	return out
+}
+
+func warningBodies(warnings []planning.ExplainedWarning) []warningResponse {
+	out := make([]warningResponse, len(warnings))
+	for i, w := range warnings {
+		out[i] = warningResponse{
 			Code: string(w.Code), Message: w.Message, Date: w.Date.String(),
 			CivilDate: datePointer(w.CivilDate), StopID: textPointer(string(w.StopID)),
 		}
 	}
-	return response
+	return out
 }
 
 func vndPointer(amount *planning.Vnd) *int64 {

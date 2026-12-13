@@ -100,6 +100,15 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 			Runs: *services.AgentSnapshots, Proposals: postgres.PlanningAgentSnapshots{Pool: pool},
 			Releases: facts, Display: facts,
 		}
+		services.AgentResults = &planning.AgentResults{
+			Runs: *services.AgentSnapshots, Results: postgres.PlanningAgentSnapshots{Pool: pool},
+			Releases: facts, Display: facts,
+		}
+		services.AgentAdoptions = &planning.AgentResultAdoptions{
+			Sessions: planning.Sessions{Evaluator: evaluator, Store: sessions, Choices: choices}, Runs: *services.AgentSnapshots,
+			Results: postgres.PlanningAgentSnapshots{Pool: pool},
+			Store:   postgres.PlanningAgentAdoptions{Pool: pool},
+		}
 		services.AgentSelections = &planning.AgentSelections{
 			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentSelections{Pool: pool}, Now: time.Now,
 		}

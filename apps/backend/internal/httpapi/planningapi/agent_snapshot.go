@@ -72,9 +72,11 @@ func agentSnapshotBody(run planning.AgentAdmissionResult, language planning.Lang
 	return agentRunSnapshot{
 		RunID: run.RunID, InputRevision: run.InputRevision, ProgressRevision: run.ProgressRevision,
 		State: state, Phase: run.Stage, Milestone: milestone, ProposalAvailable: run.SelectionRevision != nil || run.CheckpointProposal,
+		ResultAvailable:   run.ResultAvailable(),
 		SelectionRevision: run.SelectionRevision,
-		Actions:           agentRunActions{EditSelection: run.SelectionEditable(), ConfirmSelection: run.SelectionConfirmable()},
-		Outcome:           agentSnapshotOutcome(run, language),
+		Actions: agentRunActions{EditSelection: run.SelectionEditable(), ConfirmSelection: run.SelectionConfirmable(),
+			AdoptResult: run.ResultAdoptable()},
+		Outcome: agentSnapshotOutcome(run, language),
 	}
 }
 

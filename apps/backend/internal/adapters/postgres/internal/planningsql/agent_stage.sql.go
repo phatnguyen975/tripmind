@@ -102,7 +102,7 @@ func (q *Queries) ReadAgentMandatoryCheckOutcomes(ctx context.Context, arg ReadA
 }
 
 const readAgentStageInputs = `-- name: ReadAgentStageInputs :one
-SELECT r.input_snapshot, r.checked_release_id, r.checkpoint,
+SELECT r.input_snapshot, r.checked_release_id, r.checkpoint, r.progress_revision,
     COALESCE((SELECT greatest(0, extract(epoch FROM (r.queued_at - e.recorded_at)) * 1000)::bigint
         FROM agent_run_events e WHERE e.run_id = r.id AND e.event_type = 'progress'
             AND e.details->>'state' = 'awaiting_confirmation' AND e.recorded_at <= r.queued_at
@@ -114,6 +114,7 @@ type ReadAgentStageInputsRow struct {
 	InputSnapshot      []byte
 	CheckedReleaseID   pgtype.UUID
 	Checkpoint         []byte
+	ProgressRevision   int64
 	ConfirmationWaitMs int64
 }
 
@@ -125,7 +126,23 @@ func (q *Queries) ReadAgentStageInputs(ctx context.Context, runID pgtype.UUID) (
 		&i.InputSnapshot,
 		&i.CheckedReleaseID,
 		&i.Checkpoint,
+		&i.ProgressRevision,
 		&i.ConfirmationWaitMs,
 	)
 	return i, err
+}
+
+const saveAgentClaimedCheckpoint = `-- name: SaveAgentClaimedCheckpoint :exec
+UPDATE agent_runs SET checkpoint = $1::jsonb WHERE id = $2
+`
+
+type SaveAgentClaimedCheckpointParams struct {
+	Checkpoint []byte
+	RunID      pgtype.UUID
+}
+
+// The caller holds the current claim lock. This publishes no progress.
+func (q *Queries) SaveAgentClaimedCheckpoint(ctx context.Context, arg SaveAgentClaimedCheckpointParams) error {
+	_, err := q.db.Exec(ctx, saveAgentClaimedCheckpoint, arg.Checkpoint, arg.RunID)
+	return err
 }

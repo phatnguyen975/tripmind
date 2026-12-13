@@ -22,6 +22,7 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
@@ -245,6 +246,7 @@ func TestLiveContracts(t *testing.T) {
 	t.Run("conformance", testPlanningConformance)
 	t.Run("agent workspace", testLiveAgentWorkspace)
 	t.Run("agent start", testLiveAgentStart)
+	t.Run("agent result", testLiveAgentResult)
 	t.Run("postman", testPlanningPostman)
 }
 
@@ -344,6 +346,66 @@ func testLiveAgentStart(t *testing.T) {
 	}
 	repeated := l.call(t, linhID, http.MethodPost, workspacePath+"/cancellation", "")
 	l.conforms(t, repeated, cancelItem, "post", http.StatusConflict)
+}
+
+// testLiveAgentResult reads a run's result over HTTP. No server composes
+// generation yet, so the store stands in for the proposal and generation work.
+func testLiveAgentResult(t *testing.T) {
+	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, true)
+	work := l.call(t, linhID, http.MethodPost, "/planning-sessions",
+		`{"scope":"group","groupId":"`+groupID+`","days":`+week(tripDay(2), 1)+`,"startingPlaceId":"p017","mode":"agent"}`)
+	l.conforms(t, work, sessionsPathItem, "post", http.StatusCreated)
+	started := l.call(t, linhID, http.MethodPost, work.header.Get("Location")+"/agent-runs", `{"inputRevision":1}`,
+		"Idempotency-Key: "+strings.Repeat("c", 16))
+	l.conforms(t, started, agentStartsItem, "post", http.StatusAccepted)
+	runPath := started.header.Get("Location")
+	resultPath := runPath + "/result"
+	read := func(account, target string, status int) liveResponse {
+		t.Helper()
+		response := l.call(t, account, http.MethodGet, target, "")
+		l.conforms(t, response, resultItem, "get", status)
+		return response
+	}
+	if got := read(linhID, resultPath, http.StatusConflict).json(t)["type"]; got != "urn:tripmind:problem:agent-result-unavailable" {
+		t.Fatalf("queued run result = %v", got)
+	}
+	read("", resultPath, http.StatusUnauthorized)
+	read(minhID, resultPath, http.StatusNotFound)
+	read(linhID, work.header.Get("Location")+"/agent-runs/"+unknownID+"/result", http.StatusNotFound)
+
+	run := proposalRead{startServer: &startServer{store: l.store}, runID: started.json(t)["runId"].(string),
+		work: postgres.PlanningAgentWork{Pool: l.store.pool, Now: time.Now}}
+	commitProposal(t, l.store, run.work, groupProposal(planning.AgentProposalComplete, 10))
+	confirmed := l.call(t, linhID, http.MethodPost, runPath+"/confirmation", revisionJSON(1))
+	l.conforms(t, confirmed, confirmationItem, "post", http.StatusAccepted)
+	// The result lies on the trip's date, which the adoption checks.
+	claim, data := claimedRun(t, run)
+	projection, day := readProjection(run, "invalid"), tripDay(2)
+	for i := range projection.Stops {
+		projection.Stops[i].Date = day
+	}
+	projection.Warnings[0].Date, projection.Violations[0].Date = day, day
+	saveResult(t, run, claim, &data, "invalid", projection)
+	if err := run.work.CommitAgentStage(run.ctx, claim, &data, planning.AgentRepairLimitReached.Progress()); err != nil {
+		t.Fatal(err)
+	}
+
+	result := read(linhID, resultPath, http.StatusOK).json(t)
+	if validationOf(result)["state"] != "invalid" || len(resultStops(result)) != 2 {
+		t.Fatalf("live result = %v", result)
+	}
+	snapshot := l.call(t, linhID, http.MethodGet, runPath, "")
+	l.conforms(t, snapshot, agentRunItem, "get", http.StatusOK)
+	if body := snapshot.json(t); body["resultAvailable"] != true || body["actions"].(map[string]any)["adoptResult"] != true {
+		t.Fatalf("live snapshot = %v", body)
+	}
+
+	// The creator opens the result as the draft, once.
+	adoption := adoptionJSON(1, 1, int64(result["resultRevision"].(float64)))
+	for _, status := range []int{http.StatusOK, http.StatusConflict} {
+		response := l.call(t, linhID, http.MethodPost, resultPath+"/adoption", adoption)
+		l.conforms(t, response, adoptionItem, "post", status)
+	}
 }
 
 func testLiveAgentWorkspace(t *testing.T) {

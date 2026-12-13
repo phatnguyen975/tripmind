@@ -16,6 +16,12 @@ type isolatedAgentStageStore struct {
 	result      *AgentStageData
 	reserved    int
 	resolutions int
+	began       int
+}
+
+func (s *isolatedAgentStageStore) BeginAgentStage(context.Context, AgentClaim) error {
+	s.began++
+	return nil
 }
 
 func (s *isolatedAgentStageStore) Claim(context.Context, int, time.Duration) (AgentClaim, bool, error) {
@@ -198,5 +204,44 @@ func TestPinnedProfileVersionNamesItsBundle(t *testing.T) {
 	}
 	if got := (AgentExecutionProfile{Model: "m"}).Pinned().Version; got != "" {
 		t.Errorf("a bundle without a label is pinned as %q", got)
+	}
+}
+
+// FEAT-006-T06.5-AC-02: what a stage starts from is recorded before its work,
+// and only for a run whose profile is available.
+func TestAgentStageRunnerBeginsOnlyAResolvedStage(t *testing.T) {
+	now := time.Date(2026, 12, 7, 4, 0, 0, 0, time.UTC)
+	selection := int64(1)
+	profile := AgentExecutionProfile{Version: "pinned", Provider: "fake", Model: "fixture", PromptRevision: "prompt-1", ToolSchemaRevision: "tools-1"}
+	for name, resolved := range map[string]bool{"available profile": true, "unavailable profile": false} {
+		t.Run(name, func(t *testing.T) {
+			store := &isolatedAgentStageStore{claim: AgentClaim{RunID: "run", Stage: "generation", StageRevision: 2,
+				ProfileVersion: profile.Version, SelectionRevision: &selection, ExpiresAt: now.Add(time.Minute)}}
+			began := -1
+			run := AgentStageRunner{Store: store, Now: func() time.Time { return now },
+				ResolveProfile: func(context.Context, string) (AgentExecutionProfile, error) {
+					if store.began != 0 {
+						t.Error("the stage began before its profile resolved")
+					}
+					if !resolved {
+						return AgentExecutionProfile{}, errors.New("no such profile")
+					}
+					return profile, nil
+				},
+				Execute: func(context.Context, AgentStage) (AgentStageOutput, error) {
+					began = store.began
+					return AgentStageOutput{Progress: AgentToolLimitReached.Progress()}, nil
+				},
+			}
+			if _, err := run.RunOne(context.Background(), 1, time.Minute); err != nil {
+				t.Fatal(err)
+			}
+			if resolved && (began != 1 || store.began != 1) {
+				t.Errorf("began %d times before the work, %d in all", began, store.began)
+			}
+			if !resolved && store.began != 0 {
+				t.Errorf("a stage without a profile began %d times", store.began)
+			}
+		})
 	}
 }

@@ -49,15 +49,26 @@ func (p AgentExecutionProfile) Pinned() AgentExecutionProfile {
 type AgentStageResult struct {
 	Validation string   `json:"validation"`
 	PlaceIDs   []string `json:"placeIds"`
+	// Projection is nil in a checkpoint written before results kept one.
+	Projection *AgentResultProjection `json:"projection,omitempty"`
 }
 
 // AgentStageData contains only structured resume facts. Provider turns,
 // continuation tokens and prompt text have no representation here.
 type AgentStageData struct {
-	CheckedPlaceIDs []string                                `json:"checkedPlaceIds,omitempty"`
-	Result          *AgentAvailableResult[AgentStageResult] `json:"result,omitempty"`
+	CheckedPlaceIDs []string `json:"checkedPlaceIds,omitempty"`
+	// Result is the one the run can offer among Results.
+	Result *AgentAvailableResult[AgentStageResult] `json:"result,omitempty"`
+	// Results are the checked drafts and previews of the current selection
+	// revision in check order.
+	Results []AgentAvailableResult[AgentStageResult] `json:"results,omitempty"`
+	// Rejected is set while the latest output was refused as a draft.
+	Rejected *AgentRejectedOutput `json:"rejected,omitempty"`
 	// Proposal is kept here until a complete one moves to its selection row.
 	Proposal *AgentStoredProposal `json:"proposal,omitempty"`
+	// DraftTarget and Published are written by the store that commits the stage.
+	DraftTarget *AgentDraftTarget       `json:"draftTarget,omitempty"`
+	Published   *AgentResultPublication `json:"published,omitempty"`
 }
 
 type AgentStageCheckpoint struct {
@@ -93,6 +104,9 @@ type AgentStageOutput struct {
 type AgentStageStore interface {
 	Claim(context.Context, int, time.Duration) (AgentClaim, bool, error)
 	LoadAgentStage(context.Context, AgentClaim) (AgentStageInput, error)
+	// BeginAgentStage records what a stage starts from. It is called before
+	// the stage's work, and repeats on a later claim without changing that.
+	BeginAgentStage(context.Context, AgentClaim) error
 	CommitAgentStage(context.Context, AgentClaim, *AgentStageData, AgentProgress) error
 	ReserveDispatch(context.Context, AgentClaim, AgentDispatchRequest) (AgentDispatchReservation, error)
 	SettleDispatch(context.Context, AgentClaim, AgentDispatchReservation, AgentDispatchSettlement) error
@@ -159,6 +173,10 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 		return true, r.fail(ctx, claim, "profileUnavailable")
 	}
 
+	if err := r.Store.BeginAgentStage(stageCtx, claim); err != nil {
+		return true, err
+	}
+
 	latest := input.Checkpoint.ForSelection(claim.SelectionRevision)
 	input.Checkpoint = latest.ForSelection(claim.SelectionRevision)
 	stage := AgentStage{
@@ -168,6 +186,7 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 				return errors.New("an Agent checkpoint must keep its stage processing")
 			}
 			data = data.ForSelection(claim.SelectionRevision)
+			data.retain(latest)
 			if err := r.commit(ctx, claim, &data, progress); err != nil {
 				return err
 			}
@@ -204,10 +223,7 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 	}
 	if output.Data != nil {
 		candidate := output.Data.ForSelection(claim.SelectionRevision)
-		if output.Progress.State == "limited" && (candidate.Result == nil ||
-			(latest.Result != nil && latest.Result.Value.Validation == "valid" && candidate.Result.Value.Validation != "valid")) {
-			candidate.Result = latest.Result
-		}
+		candidate.retain(latest)
 		latest = candidate
 	}
 	if output.Progress.State == "awaiting_confirmation" && !latest.Proposal.Confirmable() {
@@ -336,14 +352,12 @@ func (d AgentStageData) ForSelection(revision *int64) AgentStageData {
 	matching := d.Result.ForSelection(revision)
 	d.Result = nil
 	if matching != nil {
-		result := *matching
-		result.Value.PlaceIDs = slices.Clone(result.Value.PlaceIDs)
-		if result.SelectionRevision != nil {
-			value := *result.SelectionRevision
-			result.SelectionRevision = &value
-		}
+		result := cloneAgentResult(*matching)
 		d.Result = &result
 	}
+	d.Results = agentResultsOf(d.Results, revision)
+	d.Rejected = d.Rejected.forSelection(revision)
+	d.DraftTarget, d.Published = d.DraftTarget.forSelection(revision), d.Published.forSelection(revision)
 	// The proposal of a selection revision is read from its own row.
 	if revision != nil {
 		d.Proposal = nil
@@ -364,21 +378,27 @@ func (d AgentStageData) Validate() error {
 			return err
 		}
 	}
-	if d.Result == nil {
-		return nil
+	if d.Result != nil {
+		if err := validateAgentResult(*d.Result); err != nil {
+			return err
+		}
 	}
-	if d.Result.SelectionRevision != nil && *d.Result.SelectionRevision <= 0 {
+	if r := d.Rejected; r != nil && (r.SelectionRevision <= 0 || len(r.OutputErrors)+len(r.DraftErrors) == 0) {
 		return ErrAgentCheckpointInvalid
 	}
-	switch d.Result.Value.Validation {
-	case "valid", "invalid", "unchecked":
-	default:
-		return ErrAgentCheckpointInvalid
+	if err := d.validateApplication(); err != nil {
+		return err
 	}
-	for _, id := range d.Result.Value.PlaceIDs {
-		if !placeIDPattern.MatchString(id) {
+	order := 0
+	for _, result := range d.Results {
+		if err := validateAgentResult(result); err != nil {
+			return err
+		}
+		// Every kept result was checked for a selection, in this order.
+		if result.SelectionRevision == nil || agentCheckOrder(result.Value) <= order {
 			return ErrAgentCheckpointInvalid
 		}
+		order = agentCheckOrder(result.Value)
 	}
 	return nil
 }
