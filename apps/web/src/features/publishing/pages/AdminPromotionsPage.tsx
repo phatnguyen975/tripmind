@@ -99,7 +99,7 @@ export function AdminPromotionsPage({
   return (
     <section className="mx-auto max-w-[42rem] space-y-6 px-4 py-8">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-[var(--text)]">
+        <h1 className="text-2xl font-bold text-[var(--text)] sm:text-3xl">
           {adminM.queueTitle}
         </h1>
         <p className="text-sm text-[var(--muted)]">{adminM.queueIntro}</p>

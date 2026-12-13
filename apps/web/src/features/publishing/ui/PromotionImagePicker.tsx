@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Upload } from "lucide-react";
 import { useLocale } from "@/shared/i18n";
 import type { PromotionImage } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
@@ -27,6 +28,19 @@ export function PromotionImagePicker({
   const inputId = useId();
   const [error, setError] = useState<string | null>(null);
 
+  const previewUrls = useMemo(
+    () => newFiles.map((file) => URL.createObjectURL(file)),
+    [newFiles],
+  );
+
+  useEffect(() => {
+    return () => {
+      for (const url of previewUrls) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, [previewUrls]);
+
   const handleSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(event.target.files ?? []);
     event.target.value = "";
@@ -53,24 +67,90 @@ export function PromotionImagePicker({
   };
 
   const total = retainedImages.length + newFiles.length;
+  const isFull = disabled || total >= MAX_IMAGES;
 
   return (
-    <div className="flex flex-col gap-2">
-      <label
-        htmlFor={inputId}
-        className="text-sm font-medium text-[var(--text)]"
-      >
-        {m.attachImages}
-      </label>
-      <input
-        id={inputId}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        multiple
-        disabled={disabled || total >= MAX_IMAGES}
-        onChange={handleSelect}
-        className="block w-full text-sm text-[var(--muted)] file:mr-3 file:min-h-[44px] file:rounded-[var(--radius-control)] file:border file:border-[var(--line)] file:bg-[var(--soft)] file:px-3 file:text-sm file:font-semibold file:text-[var(--text)]"
-      />
+    <div className="flex flex-col gap-3">
+      <div className="rounded-[var(--radius-card)] border-2 border-dashed border-[var(--line)] bg-[var(--soft)]/30 p-4 transition-colors">
+        <label
+          htmlFor={inputId}
+          className={`flex flex-col items-center justify-center gap-2 text-center ${
+            isFull
+              ? "cursor-not-allowed opacity-60"
+              : "cursor-pointer hover:text-[var(--route)]"
+          }`}
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--soft)] text-[var(--route)]">
+            <Upload size={20} aria-hidden="true" />
+          </span>
+          <span className="text-sm font-medium text-[var(--text)]">
+            {m.attachImages}
+          </span>
+        </label>
+        <input
+          id={inputId}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          disabled={isFull}
+          onChange={handleSelect}
+          className="sr-only"
+        />
+
+        {total > 0 && (
+          <ul className="mt-4 flex flex-wrap gap-3">
+            {retainedImages.map((img, index) => (
+              <li
+                key={img.imageId}
+                className="relative h-24 w-24 overflow-hidden rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--soft)]"
+              >
+                <img
+                  src={img.url}
+                  alt={`#${index + 1}`}
+                  className="h-full w-full object-cover"
+                />
+                {onRemoveRetained && (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label={m.removeImage.replace(
+                      "{name}",
+                      `#${index + 1}`,
+                    )}
+                    onClick={() => onRemoveRetained(img.imageId)}
+                    className="absolute top-1 right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/40 text-xs font-bold text-white transition-colors hover:bg-black/75"
+                  >
+                    ×
+                  </button>
+                )}
+              </li>
+            ))}
+            {newFiles.map((file, index) => (
+              <li
+                key={`${file.name}-${index}`}
+                className="relative h-24 w-24 overflow-hidden rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--soft)]"
+              >
+                <img
+                  src={previewUrls[index]}
+                  alt={file.name}
+                  className="h-full w-full object-cover"
+                />
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-label={m.removeImage.replace("{name}", file.name)}
+                  onClick={() =>
+                    onChangeNewFiles(newFiles.filter((_, i) => i !== index))
+                  }
+                  className="absolute top-1 right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/40 text-xs font-bold text-white transition-colors hover:bg-black/75"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {error && (
         <p
@@ -79,53 +159,6 @@ export function PromotionImagePicker({
         >
           {error}
         </p>
-      )}
-
-      {total > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {retainedImages.map((img, index) => (
-            <li
-              key={img.imageId}
-              className="flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--soft)] px-2.5 py-1.5 text-xs"
-            >
-              <img
-                src={img.url}
-                alt={`#${index + 1}`}
-                className="h-8 w-8 rounded object-cover"
-              />
-              {onRemoveRetained && (
-                <button
-                  type="button"
-                  disabled={disabled}
-                  aria-label={m.removeImage.replace("{name}", `#${index + 1}`)}
-                  onClick={() => onRemoveRetained(img.imageId)}
-                  className="min-h-[32px] px-1.5 font-semibold text-rose-600 hover:underline dark:text-rose-400"
-                >
-                  ×
-                </button>
-              )}
-            </li>
-          ))}
-          {newFiles.map((file, index) => (
-            <li
-              key={`${file.name}-${index}`}
-              className="flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--soft)] px-2.5 py-1.5 text-xs text-[var(--text)]"
-            >
-              <span className="max-w-[12rem] truncate">{file.name}</span>
-              <button
-                type="button"
-                disabled={disabled}
-                aria-label={m.removeImage.replace("{name}", file.name)}
-                onClick={() =>
-                  onChangeNewFiles(newFiles.filter((_, i) => i !== index))
-                }
-                className="min-h-[32px] px-1.5 font-semibold text-rose-600 hover:underline dark:text-rose-400"
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
       )}
     </div>
   );
