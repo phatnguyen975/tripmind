@@ -2,6 +2,7 @@ package planning
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 )
 
@@ -21,9 +22,7 @@ type AgentAttemptEvidence struct {
 }
 
 func (e AgentAttemptEvidence) Sanitized() AgentAttemptEvidence {
-	switch e.Tool {
-	case "get_profile", "search_places", "get_menu", "get_travel_time", "get_weather", "compute_cost", "validate_plan":
-	default:
+	if !slices.Contains(agentTools, e.Tool) {
 		e.Tool = ""
 	}
 	switch e.Origin {

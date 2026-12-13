@@ -1,0 +1,133 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+description: Internal model output contracts. These are not browser request bodies.
+$defs:
+  proposal:
+    type: object
+    additionalProperties: false
+    required:
+      - candidates
+      - dayFrame
+    properties:
+      candidates:
+        type: array
+        minItems: 0
+        maxItems: 12
+        uniqueItems: true
+        items:
+          type: object
+          additionalProperties: false
+          required:
+            - place
+            - scores
+          properties:
+            place:
+              $ref: ../places/place-id.yaml
+            scores:
+              type: array
+              minItems: 1
+              maxItems: 20
+              uniqueItems: true
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - member
+                  - score
+                  - rationale
+                properties:
+                  member:
+                    type: string
+                    description: Run-local participant reference.
+                    minLength: 1
+                  score:
+                    type: number
+                    minimum: 0
+                    maximum: 10
+                  rationale:
+                    type: string
+                    description: One plain-text sentence in the run language based on checked place facts.
+                    minLength: 1
+      dayFrame:
+        type: array
+        maxItems: 28
+        items:
+          $ref: ./agent-day-frame-entry.yaml
+    description:
+      Proposal stage output. The backend validates distinct places, exact participant coverage, grounded rationales and the day frame. Only a checked complete proposal can
+      be confirmed.
+  draft:
+    type: object
+    additionalProperties: false
+    required:
+      - stops
+    properties:
+      stops:
+        type: array
+        maxItems: 84
+        items:
+          type: object
+          additionalProperties: false
+          required:
+            - date
+            - place
+            - start
+            - end
+            - items
+          properties:
+            date:
+              $ref: ./local-date.yaml
+            place:
+              $ref: ../places/place-id.yaml
+            start:
+              type: string
+              description: Local clock time.
+              pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+            end:
+              type: string
+              description: Local clock time.
+              pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+            items:
+              type: array
+              minItems: 0
+              maxItems: 400
+              uniqueItems: true
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - item
+                properties:
+                  item:
+                    type: string
+                    description: Checked option ID.
+                    minLength: 1
+                    maxLength: 64
+                  qty:
+                    $ref: ./quantity.yaml
+                    default: 1
+                  for:
+                    type: array
+                    minItems: 1
+                    maxItems: 20
+                    uniqueItems: true
+                    items:
+                      type: string
+                      description: Run-local participant reference.
+                      minLength: 1
+                description:
+                  Omitted qty means one. Omitted for applies to every run participant. Each participant must receive a checked selection, and only one unit may cover their
+                  admission at the stop.
+            startDayOffset:
+              type: integer
+              minimum: 0
+              maximum: 1
+              default: 0
+              description: Civil-day offset from the trip date. Omit for a same-date start.
+            endDayOffset:
+              type: integer
+              minimum: 0
+              maximum: 1
+              default: 0
+              description: Civil-day offset from the trip date. Omit for a same-date end.
+          description: Times must form an increasing interval within this trip date's window after applying civil-day offsets. The backend validates references and charge semantics.
+    description: Model schedule output and the arguments of cost and validation tools. Stops are ordered by trip date and visit order. Product overnight offsets are used only when needed.

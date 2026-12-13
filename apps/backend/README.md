@@ -62,6 +62,8 @@ Set `AGENT_MODE_ENABLED=true` only for isolated development, CI, or authorized r
 
 With a stage implementation supplied, `AGENT_PROCESSING_LIMIT` sets the maximum number of concurrent Agent runs and defaults to two. `AGENT_PENDING_LIMIT` independently bounds queued runs. With admission-only wiring, admitted runs remain queued until a stage implementation is available.
 
+Agent tool arguments and stage outputs are validated against a runtime copy of the [planning schemas](../../docs/contracts/components/schemas/planning/) under `internal/modules/planning/internal/toolschema/schemas/`, in the same directory layout. Edit the contract first, then copy the changed files; a drift test fails while the two differ. A changed file also changes the tool schema revision that execution profiles record.
+
 For local activation email, set `EMAIL_PROVIDER=mailpit`, `EMAIL_FROM`, and `MAILPIT_SMTP_ADDR` (default `127.0.0.1:1025`; Mailpit UI at `http://localhost:8025`). Resend requires a verified `EMAIL_FROM` and `RESEND_API_KEY`.
 
 New passwords follow the policy in OpenAPI. Password hashes use Argon2id; established passwords remain verifiable even if they do not meet the current new-password policy.
