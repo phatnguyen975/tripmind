@@ -30,9 +30,13 @@ type proposalRead struct {
 	work  postgres.PlanningAgentWork
 }
 
-func newProposalRead(t *testing.T) proposalRead {
+func newProposalRead(t *testing.T, configure ...func(*serverConfig)) proposalRead {
 	t.Helper()
-	s := newConfiguredServer(t, serverConfig{published: true, now: at(2026, time.December, 7, 10, 0), agentMode: true})
+	config := serverConfig{published: true, now: at(2026, time.December, 7, 10, 0), agentMode: true}
+	for _, change := range configure {
+		change(&config)
+	}
+	s := newConfiguredServer(t, config)
 	insertAgentWorkspace(s, sessionRow{id: readOne, group: groupID, request: groupRequest})
 	runID, err := newAgentAdmissions(s, 5).Start(s.ctx, agentMember(linhID), planning.AgentStartRequest{
 		SessionID: readOne, InputRevision: 1, IdempotencyKey: "proposal-read-0001",

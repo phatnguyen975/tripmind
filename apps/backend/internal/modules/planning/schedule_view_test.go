@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
 )
@@ -224,5 +225,29 @@ func TestViewPassesStorageErrorsThroughAndNeedsItsSources(t *testing.T) {
 	}
 	if _, err := (Saves{}).View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English); err == nil {
 		t.Fatal("missing sources must fail")
+	}
+}
+
+// FEAT-006-T05.7-AC-03 and AC-04: only an Agent Mode schedule shows the units
+// of its options.
+func TestViewShowsQuantitiesOnlyForAnAgentSchedule(t *testing.T) {
+	for mode, want := range map[string]int64{AgentMode: 3, ManualMode: 0} {
+		stored := StoredSchedule{
+			ID: viewedScheduleID, CreatorID: viewCreatorID, Mode: mode, StartingPlaceID: "p017",
+			Participants: []StoredParticipant{{AccountID: viewCreatorID, DisplayName: "Linh", EstimateVnd: 45_000}},
+			Stops: []AcceptedStop{{
+				StopID: "s1", Date: NewLocalDate(2026, time.December, 12), Position: 1, PlaceID: "p001",
+				Options: []AcceptedOption{{AccountID: viewCreatorID, OptionID: "p001-d1", Quantity: 3}},
+			}},
+		}
+		saves := Saves{Store: &viewStoreStub{stored: stored}, Releases: orderedReleaseStub{calls: &[]string{}}}
+
+		got, err := saves.View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if quantity := got.Itinerary[0].Stops[0].Selections[0].Options[0].Quantity; quantity != want {
+			t.Errorf("%s quantity = %d, want %d", mode, quantity, want)
+		}
 	}
 }

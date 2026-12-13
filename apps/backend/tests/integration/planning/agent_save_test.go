@@ -274,18 +274,29 @@ func TestAgentSaveAppliesTheSelectedTravelersCap(t *testing.T) {
 	s.assertUntouched(t, review, before)
 }
 
+// twoStopDraft is the draft of the run at p001, where each traveler takes the
+// admission and their own number of the add-on, and then at p015 with its free
+// entry.
+func twoStopDraft(runID string, linhUnits, minhUnits int) string {
+	museum := func(participant string, units int) string {
+		return `{"participantId":"` + participant + `","options":[{"optionId":"p001-m1","quantity":1},{"optionId":"p001-m2","quantity":` + itoa(units) + `}]}`
+	}
+	free := func(participant string) string {
+		return `{"participantId":"` + participant + `","options":[{"optionId":"p015-m1","quantity":1}]}`
+	}
+	return `{` + agentHead(runID) + `,"itinerary":[{"date":"2026-12-12","stops":[` +
+		`{"stopId":"` + stopP001 + `","placeId":"p001","startMinute":540,"endMinute":630,"selections":[` +
+		museum(linhID, linhUnits) + `,` + museum(minhID, minhUnits) + `]},` +
+		`{"stopId":"` + stopP002 + `","placeId":"p015","startMinute":840,"endMinute":900,"selections":[` +
+		free(linhID) + `,` + free(minhID) + `]}]}]}`
+}
+
 // FEAT-006-T05.6-AC-03: one transaction stores the quantities, estimates,
 // warnings and origin of a confirmed run, though the run has a newer selection.
 func TestAgentSaveStoresTheAcceptedRevisionWithItsRun(t *testing.T) {
 	p, _ := newConfirmedRun(t)
 	p.publishRelease(sellingRelease("hcm-r2", nil))
-	chosen := `"options":[{"optionId":"p001-m1","quantity":1},{"optionId":"p001-m2","quantity":2}]`
-	persistAgentDraft(p, `{`+agentHead(p.runID)+`,"itinerary":[{"date":"2026-12-12","stops":[`+
-		`{"stopId":"`+stopP001+`","placeId":"p001","startMinute":540,"endMinute":630,"selections":[{"participantId":"`+linhID+`",`+chosen+`},`+
-		`{"participantId":"`+minhID+`",`+chosen+`}]},`+
-		`{"stopId":"`+stopP002+`","placeId":"p015","startMinute":840,"endMinute":900,"selections":[`+
-		`{"participantId":"`+linhID+`","options":[{"optionId":"p015-m1","quantity":1}]},`+
-		`{"participantId":"`+minhID+`","options":[{"optionId":"p015-m1","quantity":1}]}]}]}]}`)
+	persistAgentDraft(p, twoStopDraft(p.runID, 2, 2))
 	p.exec(`INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
 		SELECT run_id, 2, proposal, pinned_place_ids, removed_place_ids FROM agent_candidate_selections WHERE run_id = $1`, p.runID)
 	p.exec(`UPDATE agent_runs SET selection_revision = 2 WHERE id = $1`, p.runID)

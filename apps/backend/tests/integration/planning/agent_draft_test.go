@@ -25,9 +25,9 @@ func agentHead(runID string) string {
 
 // newConfirmedRun is a group Agent Mode workspace at draft revision 3 whose
 // run has a sealed selection revision 1 and has supplied no draft yet.
-func newConfirmedRun(t *testing.T) (proposalRead, postgres.PlanningSessions) {
+func newConfirmedRun(t *testing.T, configure ...func(*serverConfig)) (proposalRead, postgres.PlanningSessions) {
 	t.Helper()
-	p := newSelection(t)
+	p := newSelection(t, configure...)
 	p.confirm(t, "202", 1)
 	p.exec(`UPDATE planning_sessions SET draft_run_id = NULL WHERE id = $1`, readOne)
 	return p, postgres.PlanningSessions{Pool: p.pool, AgentModeEnabled: true}

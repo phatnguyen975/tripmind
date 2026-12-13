@@ -884,7 +884,13 @@ func (s Saves) projectBody(ctx context.Context, stored StoredSchedule, language 
 				view.Selections = append(view.Selections, SelectionView{ParticipantID: chooser})
 			}
 			last := &view.Selections[len(view.Selections)-1]
-			last.Options = append(last.Options, optionView(evidence, OptionID(option.OptionID)))
+			shown := optionView(evidence, OptionID(option.OptionID))
+			// Only an Agent Mode schedule shows units. A Manual Mode selection is
+			// stored as one unit and keeps its earlier response.
+			if stored.Mode == AgentMode {
+				shown.Quantity = option.Quantity
+			}
+			last.Options = append(last.Options, shown)
 		}
 		slices.SortStableFunc(view.Selections, func(a, b SelectionView) int {
 			return cmp.Compare(participantOrder[string(a.ParticipantID)], participantOrder[string(b.ParticipantID)])
