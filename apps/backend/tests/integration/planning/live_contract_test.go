@@ -410,8 +410,17 @@ func testLiveAgentWorkspace(t *testing.T) {
 	if current.json(t)["actions"].(map[string]any)["confirmSelection"] != true {
 		t.Fatalf("current selection is unavailable: %s", current.body)
 	}
-	// An unreadable selection is never presented; a stored proposal is.
+	// An unreadable selection is never presented or edited; a stored one is.
+	selectionPath := runPath + "/selection"
+	replaced := func(account, body string, status int) liveResponse {
+		t.Helper()
+		response := l.call(t, account, http.MethodPut, selectionPath, body)
+		l.conforms(t, response, selectionItem, "put", status)
+		return response
+	}
+	pin := selectionJSON(1, []string{"p001"}, nil)
 	refused(linhID, proposalPath, http.StatusConflict)
+	replaced(linhID, pin, http.StatusConflict)
 	checked := groupProposal(planning.AgentProposalComplete, 8).StageOutput()
 	stored, err := json.Marshal(checked.Data.Proposal)
 	if err != nil {
@@ -425,6 +434,18 @@ func testLiveAgentWorkspace(t *testing.T) {
 	if body := proposal.json(t); body["kind"] != "complete" || len(body["candidates"].([]any)) != 8 ||
 		strings.Contains(string(proposal.body), "snapshot-fixture") {
 		t.Fatalf("proposal = %s", proposal.body)
+	}
+	replaced("", pin, http.StatusUnauthorized)
+	replaced(minhID, pin, http.StatusNotFound)
+	replaced(linhID, `{`, http.StatusBadRequest)
+	replaced(linhID, selectionJSON(1, []string{"p999"}, nil), http.StatusUnprocessableEntity)
+	if body := replaced(linhID, pin, http.StatusOK).json(t); body["selectionRevision"] != float64(2) {
+		t.Fatalf("saved selection = %#v", body)
+	}
+	replaced(linhID, pin, http.StatusConflict)
+	written := l.store.count("agent_run_events")
+	if written != 1 {
+		t.Fatalf("selection writes recorded %d events, want 1", written)
 	}
 	l.store.exec(`UPDATE agent_runs SET state = 'cancelled', progress_revision = 3, outcome_code = 'superseded',
 		progress_code = 'finished', finished_at = now() WHERE id = $1`, runID)
@@ -457,7 +478,7 @@ func testLiveAgentWorkspace(t *testing.T) {
 			t.Fatalf("historical snapshot: %s", history.body)
 		}
 	}
-	if l.store.count("agent_runs") != 2 || l.store.count("agent_run_events") != 0 {
+	if l.store.count("agent_runs") != 2 || l.store.count("agent_run_events") != written {
 		t.Fatal("reading run snapshots changed persisted work")
 	}
 	patched := l.call(t, linhID, http.MethodPatch, path, change(1, `"days":`+week(tripDay(3), 1)))
@@ -473,6 +494,7 @@ func testLiveAgentWorkspace(t *testing.T) {
 	l.store.exec(`UPDATE accounts SET status = 'suspended' WHERE id = $1`, linhID)
 	l.conforms(t, l.call(t, linhID, http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusForbidden)
 	refused(linhID, proposalPath, http.StatusForbidden)
+	replaced(linhID, pin, http.StatusForbidden)
 	l.store.exec(`UPDATE accounts SET status = 'active' WHERE id = $1`, linhID)
 	l.store.exec(`UPDATE travel_groups SET organizer_account_id = $1 WHERE id = $2`, minhID, groupID)
 	l.store.exec(`DELETE FROM group_memberships WHERE account_id = $1 AND group_id = $2`, linhID, groupID)
@@ -499,6 +521,11 @@ func testPlanningConformance(t *testing.T) {
 		"/planning-sessions/"+linhSession+"/agent-runs/"+unknownID+"/proposal", "")
 	if disabledProposal.status != http.StatusNotFound || strings.Contains(string(disabledProposal.body), "agent-") {
 		t.Fatalf("Agent proposals are exposed with the capability disabled: %s", disabledProposal.body)
+	}
+	disabledSelection := l.call(t, linhID, http.MethodPut,
+		"/planning-sessions/"+linhSession+"/agent-runs/"+unknownID+"/selection", selectionJSON(1, nil, nil))
+	if disabledSelection.status != http.StatusNotFound || strings.Contains(string(disabledSelection.body), "agent-") {
+		t.Fatalf("Agent selections are exposed with the capability disabled: %s", disabledSelection.body)
 	}
 	if got := start.header.Get("Location"); got != "/planning-sessions/"+linhSession {
 		t.Errorf("start Location = %q, want /planning-sessions/%s", got, linhSession)

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -162,6 +163,10 @@ func readAgentAdmissionResult(ctx context.Context, q *planningsql.Queries, run, 
 		InputRevision: row.InputRevision, ProgressRevision: row.ProgressRevision,
 		ProgressCode: row.ProgressCode, OutcomeCode: row.OutcomeCode, SelectionRevision: row.SelectionRevision,
 		CurrentWorkspace: row.CurrentWorkspace, CheckpointProposal: row.CheckpointProposal,
+		Usage: planning.AgentUsage{
+			ToolAttempts: int(row.ToolAttemptCount), RepairRounds: int(row.RepairRoundsUsed),
+			Processing: time.Duration(row.ProcessingMs) * time.Millisecond,
+		},
 	}, nil
 }
 

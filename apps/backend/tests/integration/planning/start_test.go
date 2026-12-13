@@ -135,6 +135,9 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 			Runs: *services.AgentSnapshots, Proposals: postgres.PlanningAgentSnapshots{Pool: s.pool},
 			Releases: facts, Display: facts,
 		}
+		services.AgentSelections = &planning.AgentSelections{
+			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentSelections{Pool: s.pool}, Now: cfg.now,
+		}
 	}
 	planningapi.RegisterRoutes(router, services)
 	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast}

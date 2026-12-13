@@ -74,7 +74,7 @@ func agentSnapshotBody(run planning.AgentAdmissionResult, language planning.Lang
 		RunID: run.RunID, InputRevision: run.InputRevision, ProgressRevision: run.ProgressRevision,
 		State: state, Phase: run.Stage, Milestone: milestone, ProposalAvailable: run.SelectionRevision != nil || run.CheckpointProposal,
 		SelectionRevision: run.SelectionRevision,
-		Actions:           agentRunActions{EditSelection: selectionReady, ConfirmSelection: selectionReady},
+		Actions:           agentRunActions{EditSelection: run.SelectionEditable(), ConfirmSelection: selectionReady},
 		Outcome:           agentSnapshotOutcome(run, language),
 	}
 }

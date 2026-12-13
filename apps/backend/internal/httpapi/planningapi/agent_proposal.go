@@ -81,11 +81,8 @@ func agentProposalBody(view planning.AgentProposalView) agentProposal {
 		body.Candidates = append(body.Candidates, agentCandidate{Place: placeRef(candidate.Place), Scores: scores})
 	}
 	if selection := view.Selection; selection != nil {
-		body.Selection = &agentSelection{
-			SelectionRevision: selection.Revision, Confirmed: selection.Confirmed,
-			PinnedPlaceIDs:  append([]string{}, selection.Pinned...),
-			RemovedPlaceIDs: append([]string{}, selection.Removed...),
-		}
+		saved := agentSelectionBody(*selection)
+		body.Selection = &saved
 	}
 	return body
 }
