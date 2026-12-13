@@ -483,6 +483,11 @@ func TestAgentToolRoundIsNeverReturnedIncomplete(t *testing.T) {
 			if strings.Contains(err.Error(), secret) {
 				t.Errorf("error carries handler detail: %v", err)
 			}
+			// FEAT-006-T03 review CMP-04: a failed tool names its run.
+			var failed *AgentToolError
+			if errors.As(err, &failed) && failed.RunID != "run-1" {
+				t.Errorf("the failed tool names run %q, want run-1", failed.RunID)
+			}
 			// FEAT-006-T03 review CMP-02: the causes read apart.
 			if want := "an agent tool failed: " + tc.failed; tc.failed != "" && err.Error() != want {
 				t.Errorf("error = %q, want %q", err, want)

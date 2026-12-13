@@ -63,5 +63,5 @@ func logScanFailure(ctx context.Context, err error) {
 		return
 	}
 	slog.WarnContext(ctx, "Agent executor scan failed",
-		"tool", failed.Tool, "cause", failed.Cause, "error", failed.Error())
+		"run_id", failed.RunID, "tool", failed.Tool, "cause", failed.Cause, "error", failed.Error())
 }

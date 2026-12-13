@@ -85,9 +85,9 @@ func TestPlanningExecutorLogsOnlyTheSafeCauseOfAFailedScan(t *testing.T) {
 		want []string
 	}{
 		"a failed tool": {fmt.Errorf("run the stage for PRIVATE-TEXT: %w", &planning.AgentToolError{
-			Tool: "get_menu", Cause: planning.AgentToolInvalidResult,
+			RunID: "run-7", Tool: "get_menu", Cause: planning.AgentToolInvalidResult,
 			Violations: []planning.AgentSchemaViolation{{Path: "/menus/0", Rule: "required"}},
-		}), []string{`"tool":"get_menu"`, `"cause":"invalidResult"`, `/menus/0 required`}},
+		}), []string{`"run_id":"run-7"`, `"tool":"get_menu"`, `"cause":"invalidResult"`, `/menus/0 required`}},
 		"another failure": {errors.New("PRIVATE-TEXT"), nil},
 	} {
 		t.Run(name, func(t *testing.T) {

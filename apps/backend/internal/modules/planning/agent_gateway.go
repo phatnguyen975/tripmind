@@ -60,6 +60,7 @@ const (
 // Violations locate where a result breaks its schema; result objects are
 // closed, so a location names only declared fields and array indexes.
 type AgentToolError struct {
+	RunID      string
 	Tool       string
 	Cause      AgentToolFailureCause
 	Violations []AgentSchemaViolation
@@ -185,7 +186,7 @@ func (g AgentToolGateway) handle(ctx context.Context, scope AgentToolScope, call
 	case err == nil && judged:
 		return nil, rejection, nil
 	}
-	failed := &AgentToolError{Tool: call.Name, Cause: AgentToolNoAnswer}
+	failed := &AgentToolError{RunID: scope.RunID, Tool: call.Name, Cause: AgentToolNoAnswer}
 	switch {
 	case errors.Is(err, errAgentToolNotConfigured):
 		failed.Cause = AgentToolNotConfigured
