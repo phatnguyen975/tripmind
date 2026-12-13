@@ -102,6 +102,14 @@ func (f *fakePromotionStore) GetMyPromotion(_ context.Context, _, _ string) (Bus
 	return f.detail, nil
 }
 
+func (f *fakePromotionStore) EditPromotion(_ context.Context, in EditPromotionInput) (BusinessPromotionDetail, error) {
+	return BusinessPromotionDetail{PostID: in.PostID, Revision: in.ExpectedRevision + 1, State: StatePendingReview}, nil
+}
+
+func (f *fakePromotionStore) WithdrawPromotion(_ context.Context, _, _ string) error {
+	return nil
+}
+
 func TestPromotionCreator(t *testing.T) {
 	business := Actor{AccountID: "biz-1", Role: "business", Status: "active"}
 	member := Actor{AccountID: "mem-1", Role: "member", Status: "active"}

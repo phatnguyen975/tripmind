@@ -117,3 +117,29 @@ WHERE p.author_id = $1
   )
 ORDER BY p.created_at DESC, p.id DESC
 LIMIT $2;
+
+-- name: LockMyPromotionForUpdate :one
+SELECT
+    p.id,
+    p.current_revision_no,
+    p.state,
+    p.created_at,
+    p.visible_since
+FROM posts p
+WHERE p.id = $1
+  AND p.author_id = $2
+  AND p.kind = 'promotion'
+FOR UPDATE;
+
+-- name: UpdatePromotionRevision :exec
+UPDATE posts
+SET current_revision_no = $2,
+    state = 'pending_review',
+    visible_since = NULL
+WHERE id = $1;
+
+-- name: WithdrawPromotion :exec
+UPDATE posts
+SET state = 'withdrawn',
+    visible_since = NULL
+WHERE id = $1;

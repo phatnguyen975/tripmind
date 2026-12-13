@@ -33,6 +33,14 @@ type PromotionReader interface {
 	Get(ctx context.Context, actor publishing.Actor, postID string) (publishing.BusinessPromotionDetail, error)
 }
 
+type PromotionEditor interface {
+	Edit(ctx context.Context, actor publishing.Actor, req publishing.EditPromotionRequest) (publishing.BusinessPromotionDetail, error)
+}
+
+type PromotionWithdrawer interface {
+	Withdraw(ctx context.Context, actor publishing.Actor, postID string) error
+}
+
 type promotionImageWire struct {
 	ImageID string `json:"imageId"`
 	URL     string `json:"url"`
@@ -178,6 +186,82 @@ func registerGetPromotion(router *gin.Engine, auth accounts.Authorization, reade
 	})
 }
 
+func registerEditPromotion(router *gin.Engine, auth accounts.Authorization, editor PromotionEditor) {
+	router.PUT(promotionsPath+"/:postId", requireBusiness(auth), func(c *gin.Context) {
+		actor := c.MustGet(publishingActorKey).(publishing.Actor)
+		ct := strings.ToLower(strings.TrimSpace(c.GetHeader("Content-Type")))
+		if !strings.HasPrefix(ct, "multipart/form-data") {
+			writePromoProblem(c, http.StatusUnsupportedMediaType, "unsupported-media-type", "Unsupported media type", "Content-Type must be multipart/form-data.")
+			return
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxPromotionMultipartBytes)
+		if err := c.Request.ParseMultipartForm(maxPromotionMultipartBytes); err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				writePromoProblem(c, http.StatusRequestEntityTooLarge, "payload-too-large", "Payload too large", "Request body exceeds the maximum allowed size.")
+				return
+			}
+			writePromoProblem(c, http.StatusBadRequest, "invalid-multipart", "Invalid multipart request", "Could not parse multipart/form-data body.")
+			return
+		}
+		defer func() {
+			if c.Request.MultipartForm != nil {
+				_ = c.Request.MultipartForm.RemoveAll()
+			}
+		}()
+
+		revStr := strings.TrimSpace(c.Request.FormValue("revision"))
+		rev, err := strconv.ParseInt(revStr, 10, 64)
+		if err != nil {
+			writePromoProblem(c, http.StatusBadRequest, "invalid-json", "Invalid revision", "revision must be a positive integer.")
+			return
+		}
+		contentStr := c.Request.FormValue("content")
+		if contentStr == "" || !json.Valid([]byte(contentStr)) {
+			writePromoProblem(c, http.StatusBadRequest, "invalid-json", "Invalid JSON content", "content must be a valid JSON-encoded Tiptap document.")
+			return
+		}
+		var retainedIDs []string
+		if rawRetained := strings.TrimSpace(c.Request.FormValue("retainedImageIds")); rawRetained != "" {
+			if err := json.Unmarshal([]byte(rawRetained), &retainedIDs); err != nil {
+				writePromoProblem(c, http.StatusBadRequest, "invalid-json", "Invalid retainedImageIds", "retainedImageIds must be a JSON array of image UUIDs.")
+				return
+			}
+		}
+		images, err := readMultipartImages(c)
+		if err != nil {
+			writePromoProblem(c, http.StatusBadRequest, "invalid-multipart", "Invalid multipart image", "Could not read uploaded image part.")
+			return
+		}
+
+		detail, err := editor.Edit(c.Request.Context(), actor, publishing.EditPromotionRequest{
+			PostID:           c.Param("postId"),
+			Revision:         rev,
+			Content:          []byte(contentStr),
+			RetainedImageIDs: retainedIDs,
+			Images:           images,
+		})
+		if err != nil {
+			writePromotionError(c, err)
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, toBusinessPromotionDetailWire(detail))
+	})
+}
+
+func registerWithdrawPromotion(router *gin.Engine, auth accounts.Authorization, withdrawer PromotionWithdrawer) {
+	router.DELETE(promotionsPath+"/:postId", requireBusiness(auth), func(c *gin.Context) {
+		actor := c.MustGet(publishingActorKey).(publishing.Actor)
+		if err := withdrawer.Withdraw(c.Request.Context(), actor, c.Param("postId")); err != nil {
+			writePromotionError(c, err)
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.Status(http.StatusNoContent)
+	})
+}
+
 func requireBusiness(auth accounts.Authorization) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, ok := strings.CutPrefix(strings.TrimSpace(c.GetHeader("Authorization")), "Bearer ")
@@ -243,7 +327,32 @@ func writePromoProblem(c *gin.Context, status int, problemType, title, detail st
 
 func writePromotionError(c *gin.Context, err error) {
 	var invalidContent *publishing.InvalidContentError
+	var staleErr *publishing.PromotionStaleError
 	switch {
+	case errors.As(err, &staleErr):
+		httpapi.WriteProblem(c, http.StatusConflict, gin.H{
+			"type":             "urn:tripmind:problem:post-revision-stale",
+			"title":            "This promotion changed elsewhere",
+			"status":           http.StatusConflict,
+			"detail":           "Your promotion was updated in another tab or moderated. Review the latest version and try again.",
+			"currentPromotion": toBusinessPromotionDetailWire(staleErr.Current),
+		})
+	case errors.Is(err, publishing.ErrPromotionStateConflict):
+		writePromoProblem(c, http.StatusConflict, "promotion-state-conflict", "Promotion state conflict", "This promotion cannot be modified in its current state.")
+	case errors.Is(err, publishing.ErrInvalidRevision):
+		httpapi.WriteProblem(c, http.StatusUnprocessableEntity, gin.H{
+			"type":   "urn:tripmind:problem:invalid-input",
+			"title":  "Invalid revision",
+			"status": http.StatusUnprocessableEntity,
+			"errors": []gin.H{{"pointer": "/revision", "code": "invalid", "detail": "revision must be a positive integer."}},
+		})
+	case errors.Is(err, publishing.ErrInvalidRetainedImages):
+		httpapi.WriteProblem(c, http.StatusUnprocessableEntity, gin.H{
+			"type":   "urn:tripmind:problem:invalid-input",
+			"title":  "Invalid retainedImageIds",
+			"status": http.StatusUnprocessableEntity,
+			"errors": []gin.H{{"pointer": "/retainedImageIds", "code": "invalid", "detail": "retainedImageIds must reference unique images from the current revision."}},
+		})
 	case errors.Is(err, publishing.ErrAccessDenied):
 		writePromoProblem(c, http.StatusForbidden, "access-denied", "Access denied", "An active business account is required.")
 	case errors.Is(err, publishing.ErrPostNotFound):

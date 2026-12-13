@@ -282,3 +282,159 @@ func timestamptzPtr(ts pgtype.Timestamptz) *time.Time {
 	t := ts.Time.UTC()
 	return &t
 }
+
+func (p Publishing) EditPromotion(ctx context.Context, in publishing.EditPromotionInput) (publishing.BusinessPromotionDetail, error) {
+	pid, err := uuid.Parse(in.PostID)
+	if err != nil {
+		return publishing.BusinessPromotionDetail{}, publishing.ErrPostNotFound
+	}
+	aid, err := uuid.Parse(in.AuthorID)
+	if err != nil {
+		return publishing.BusinessPromotionDetail{}, publishing.ErrPostNotFound
+	}
+	tx, err := p.Pool.Begin(ctx)
+	if err != nil {
+		return publishing.BusinessPromotionDetail{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := publishingsql.New(tx)
+	pgPID := pgtype.UUID{Bytes: pid, Valid: true}
+	pgAID := pgtype.UUID{Bytes: aid, Valid: true}
+
+	locked, err := q.LockMyPromotionForUpdate(ctx, publishingsql.LockMyPromotionForUpdateParams{
+		ID:       pgPID,
+		AuthorID: pgAID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return publishing.BusinessPromotionDetail{}, publishing.ErrPostNotFound
+	}
+	if err != nil {
+		return publishing.BusinessPromotionDetail{}, err
+	}
+	if locked.State == publishing.StateWithdrawn || locked.State == publishing.StateRemoved {
+		return publishing.BusinessPromotionDetail{}, publishing.ErrPromotionStateConflict
+	}
+	if locked.CurrentRevisionNo != in.ExpectedRevision {
+		cur, getErr := p.GetMyPromotion(ctx, in.AuthorID, in.PostID)
+		if getErr != nil {
+			return publishing.BusinessPromotionDetail{}, getErr
+		}
+		return publishing.BusinessPromotionDetail{}, &publishing.PromotionStaleError{Current: cur}
+	}
+
+	currentImages, err := listRevisionImages(ctx, q, pgPID, locked.CurrentRevisionNo)
+	if err != nil {
+		return publishing.BusinessPromotionDetail{}, err
+	}
+	byID := make(map[string]string, len(currentImages))
+	for _, img := range currentImages {
+		byID[img.ImageID] = img.URL
+	}
+	finalImages := make([]publishing.PromotionImage, 0, len(in.RetainedImageIDs)+len(in.NewImages))
+	seen := make(map[string]bool, len(in.RetainedImageIDs))
+	for _, id := range in.RetainedImageIDs {
+		if seen[id] {
+			return publishing.BusinessPromotionDetail{}, publishing.ErrInvalidRetainedImages
+		}
+		url, ok := byID[id]
+		if !ok {
+			return publishing.BusinessPromotionDetail{}, publishing.ErrInvalidRetainedImages
+		}
+		seen[id] = true
+		finalImages = append(finalImages, publishing.PromotionImage{ImageID: id, URL: url})
+	}
+	for _, img := range in.NewImages {
+		finalImages = append(finalImages, publishing.PromotionImage{ImageID: img.ImageID, URL: img.URL})
+	}
+
+	nextRev := locked.CurrentRevisionNo + 1
+	pgNow := pgtype.Timestamptz{Time: in.Now.UTC(), Valid: true}
+	if err := q.InsertPromotionRevision(ctx, publishingsql.InsertPromotionRevisionParams{
+		PostID:      pgPID,
+		RevisionNo:  nextRev,
+		Content:     in.Content,
+		SubmittedAt: pgNow,
+	}); err != nil {
+		return publishing.BusinessPromotionDetail{}, err
+	}
+	for i, img := range finalImages {
+		imgUUID, err := uuid.Parse(img.ImageID)
+		if err != nil {
+			return publishing.BusinessPromotionDetail{}, err
+		}
+		if err := q.InsertPromotionRevisionImage(ctx, publishingsql.InsertPromotionRevisionImageParams{
+			PostID:     pgPID,
+			RevisionNo: nextRev,
+			Position:   int16(i),
+			ImageID:    pgtype.UUID{Bytes: imgUUID, Valid: true},
+			Url:        img.URL,
+		}); err != nil {
+			return publishing.BusinessPromotionDetail{}, err
+		}
+	}
+	if err := q.UpdatePromotionRevision(ctx, publishingsql.UpdatePromotionRevisionParams{
+		ID:                pgPID,
+		CurrentRevisionNo: nextRev,
+	}); err != nil {
+		return publishing.BusinessPromotionDetail{}, err
+	}
+	history, err := listModerationHistory(ctx, q, pgPID)
+	if err != nil {
+		return publishing.BusinessPromotionDetail{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return publishing.BusinessPromotionDetail{}, err
+	}
+
+	return publishing.BusinessPromotionDetail{
+		PostID:            in.PostID,
+		Revision:          nextRev,
+		State:             publishing.StatePendingReview,
+		Content:           in.Content,
+		Images:            finalImages,
+		CreatedAt:         locked.CreatedAt.Time.UTC(),
+		SubmittedAt:       in.Now.UTC(),
+		PublishedAt:       nil,
+		ModerationHistory: history,
+	}, nil
+}
+
+func (p Publishing) WithdrawPromotion(ctx context.Context, authorID, postID string) error {
+	pid, err := uuid.Parse(postID)
+	if err != nil {
+		return publishing.ErrPostNotFound
+	}
+	aid, err := uuid.Parse(authorID)
+	if err != nil {
+		return publishing.ErrPostNotFound
+	}
+	tx, err := p.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := publishingsql.New(tx)
+	pgPID := pgtype.UUID{Bytes: pid, Valid: true}
+	locked, err := q.LockMyPromotionForUpdate(ctx, publishingsql.LockMyPromotionForUpdateParams{
+		ID:       pgPID,
+		AuthorID: pgtype.UUID{Bytes: aid, Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return publishing.ErrPostNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if locked.State == publishing.StateWithdrawn {
+		return nil
+	}
+	if locked.State == publishing.StateRemoved {
+		return publishing.ErrPromotionStateConflict
+	}
+	if err := q.WithdrawPromotion(ctx, pgPID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

@@ -35,7 +35,16 @@ var (
 	ErrPromotionImageTooLarge = errors.New("promotion image too large")
 	ErrTooManyPromotionImages = errors.New("too many promotion images")
 	ErrInvalidPromotionImage  = errors.New("invalid promotion image")
+	ErrPromotionStateConflict = errors.New("promotion state conflict")
+	ErrInvalidRetainedImages  = errors.New("invalid retained image ids")
+	ErrInvalidRevision        = errors.New("invalid revision")
 )
+
+type PromotionStaleError struct {
+	Current BusinessPromotionDetail
+}
+
+func (e *PromotionStaleError) Error() string { return "promotion revision is stale" }
 
 // EligibleBusiness reports whether the actor is an active business account.
 func EligibleBusiness(actor Actor) bool {
@@ -139,6 +148,100 @@ type PromotionStore interface {
 	CreatePromotion(ctx context.Context, in CreatePromotionInput) (CreatePromotionOutcome, error)
 	ListMyPromotions(ctx context.Context, authorID string, filter PromotionListFilter) (PromotionListPage, error)
 	GetMyPromotion(ctx context.Context, authorID, postID string) (BusinessPromotionDetail, error)
+	EditPromotion(ctx context.Context, in EditPromotionInput) (BusinessPromotionDetail, error)
+	WithdrawPromotion(ctx context.Context, authorID, postID string) error
+}
+
+type EditPromotionRequest struct {
+	PostID           string
+	Revision         int64
+	Content          []byte
+	RetainedImageIDs []string
+	Images           []PromotionImageUpload
+}
+
+type EditPromotionInput struct {
+	PostID           string
+	AuthorID         string
+	ExpectedRevision int64
+	Content          []byte
+	RetainedImageIDs []string
+	NewImages        []UploadedPromotionImage
+	Now              time.Time
+}
+
+type PromotionEditor struct {
+	Store PromotionStore
+	Media PromotionMediaStore
+}
+
+func (e PromotionEditor) Edit(ctx context.Context, actor Actor, req EditPromotionRequest) (BusinessPromotionDetail, error) {
+	if !EligibleBusiness(actor) {
+		return BusinessPromotionDetail{}, ErrAccessDenied
+	}
+	if _, err := uuid.Parse(req.PostID); err != nil {
+		return BusinessPromotionDetail{}, ErrPostNotFound
+	}
+	if req.Revision < 1 {
+		return BusinessPromotionDetail{}, ErrInvalidRevision
+	}
+	if len(req.RetainedImageIDs)+len(req.Images) > MaxPromotionImages {
+		return BusinessPromotionDetail{}, ErrTooManyPromotionImages
+	}
+	if err := validatePromotionImageInputs(req.Images); err != nil {
+		return BusinessPromotionDetail{}, err
+	}
+	mc, fields := ValidateMomentContent(req.Content)
+	if len(fields) > 0 {
+		return BusinessPromotionDetail{}, &InvalidContentError{Fields: fields}
+	}
+
+	var uploaded []UploadedPromotionImage
+	var uploadErr error
+	if len(req.Images) > 0 {
+		if e.Media == nil {
+			return BusinessPromotionDetail{}, ErrMediaUploadUnavailable
+		}
+		uploaded, uploadErr = e.Media.Upload(ctx, req.PostID, req.Images)
+		if uploadErr != nil {
+			return BusinessPromotionDetail{}, ErrMediaUploadUnavailable
+		}
+	}
+
+	out, err := e.Store.EditPromotion(ctx, EditPromotionInput{
+		PostID:           req.PostID,
+		AuthorID:         actor.AccountID,
+		ExpectedRevision: req.Revision,
+		Content:          mc.Document,
+		RetainedImageIDs: req.RetainedImageIDs,
+		NewImages:        uploaded,
+		Now:              time.Now().UTC(),
+	})
+	if err != nil {
+		if e.Media != nil && len(uploaded) > 0 {
+			keys := make([]string, len(uploaded))
+			for i, u := range uploaded {
+				keys[i] = u.ObjectKey
+			}
+			e.Media.Delete(ctx, keys)
+		}
+		return BusinessPromotionDetail{}, err
+	}
+	return out, nil
+}
+
+type PromotionWithdrawer struct {
+	Store PromotionStore
+}
+
+func (w PromotionWithdrawer) Withdraw(ctx context.Context, actor Actor, postID string) error {
+	if !EligibleBusiness(actor) {
+		return ErrAccessDenied
+	}
+	if _, err := uuid.Parse(postID); err != nil {
+		return ErrPostNotFound
+	}
+	return w.Store.WithdrawPromotion(ctx, actor.AccountID, postID)
 }
 
 type PromotionCreator struct {

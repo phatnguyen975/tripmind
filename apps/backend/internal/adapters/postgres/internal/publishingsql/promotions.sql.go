@@ -384,3 +384,73 @@ func (q *Queries) ListPromotionRevisionImages(ctx context.Context, arg ListPromo
 	}
 	return items, nil
 }
+
+const lockMyPromotionForUpdate = `-- name: LockMyPromotionForUpdate :one
+SELECT
+    p.id,
+    p.current_revision_no,
+    p.state,
+    p.created_at,
+    p.visible_since
+FROM posts p
+WHERE p.id = $1
+  AND p.author_id = $2
+  AND p.kind = 'promotion'
+FOR UPDATE
+`
+
+type LockMyPromotionForUpdateParams struct {
+	ID       pgtype.UUID
+	AuthorID pgtype.UUID
+}
+
+type LockMyPromotionForUpdateRow struct {
+	ID                pgtype.UUID
+	CurrentRevisionNo int64
+	State             string
+	CreatedAt         pgtype.Timestamptz
+	VisibleSince      pgtype.Timestamptz
+}
+
+func (q *Queries) LockMyPromotionForUpdate(ctx context.Context, arg LockMyPromotionForUpdateParams) (LockMyPromotionForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, lockMyPromotionForUpdate, arg.ID, arg.AuthorID)
+	var i LockMyPromotionForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.CurrentRevisionNo,
+		&i.State,
+		&i.CreatedAt,
+		&i.VisibleSince,
+	)
+	return i, err
+}
+
+const updatePromotionRevision = `-- name: UpdatePromotionRevision :exec
+UPDATE posts
+SET current_revision_no = $2,
+    state = 'pending_review',
+    visible_since = NULL
+WHERE id = $1
+`
+
+type UpdatePromotionRevisionParams struct {
+	ID                pgtype.UUID
+	CurrentRevisionNo int64
+}
+
+func (q *Queries) UpdatePromotionRevision(ctx context.Context, arg UpdatePromotionRevisionParams) error {
+	_, err := q.db.Exec(ctx, updatePromotionRevision, arg.ID, arg.CurrentRevisionNo)
+	return err
+}
+
+const withdrawPromotion = `-- name: WithdrawPromotion :exec
+UPDATE posts
+SET state = 'withdrawn',
+    visible_since = NULL
+WHERE id = $1
+`
+
+func (q *Queries) WithdrawPromotion(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, withdrawPromotion, id)
+	return err
+}

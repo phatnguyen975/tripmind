@@ -113,5 +113,42 @@ func TestPromotionsIntegration(t *testing.T) {
 		if err != nil || len(detail.ModerationHistory) != 1 || *detail.ModerationHistory[0].Reason != "Missing hours" {
 			t.Fatalf("detail = (%+v, %v)", detail, err)
 		}
+
+		// Edit from rejected -> pending_review rev 2, then stale rev 1 -> PromotionStaleError.
+		editor := publishing.PromotionEditor{Store: store, Media: fakeIntegrationMedia{}}
+		edited, err := editor.Edit(ctx, bizActor, publishing.EditPromotionRequest{
+			PostID:           postID,
+			Revision:         1,
+			Content:          json.RawMessage(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Updated promo"}]}]}`),
+			RetainedImageIDs: []string{detail.Images[0].ImageID},
+		})
+		if err != nil || edited.Revision != 2 || edited.State != publishing.StatePendingReview || len(edited.Images) != 1 {
+			t.Fatalf("edited = (%+v, %v)", edited, err)
+		}
+		_, staleErr := editor.Edit(ctx, bizActor, publishing.EditPromotionRequest{
+			PostID:   postID,
+			Revision: 1,
+			Content:  doc,
+		})
+		var se *publishing.PromotionStaleError
+		if !errors.As(staleErr, &se) || se.Current.Revision != 2 {
+			t.Fatalf("staleErr = %v; want PromotionStaleError with rev 2", staleErr)
+		}
+
+		// Withdraw idempotently, then edit -> ErrPromotionStateConflict.
+		withdrawer := publishing.PromotionWithdrawer{Store: store}
+		if err := withdrawer.Withdraw(ctx, bizActor, postID); err != nil {
+			t.Fatalf("withdraw 1: %v", err)
+		}
+		if err := withdrawer.Withdraw(ctx, bizActor, postID); err != nil {
+			t.Fatalf("withdraw 2 (idempotent): %v", err)
+		}
+		if _, err := editor.Edit(ctx, bizActor, publishing.EditPromotionRequest{
+			PostID:   postID,
+			Revision: 2,
+			Content:  doc,
+		}); !errors.Is(err, publishing.ErrPromotionStateConflict) {
+			t.Fatalf("edit after withdraw = %v; want ErrPromotionStateConflict", err)
+		}
 	})
 }
