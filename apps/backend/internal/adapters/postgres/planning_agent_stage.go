@@ -23,17 +23,21 @@ func (w PlanningAgentWork) LoadAgentStage(ctx context.Context, claim planning.Ag
 			return err
 		}
 		if claim.SelectionRevision != nil {
-			raw, err := q.ReadAgentSelectionProposal(ctx, planningsql.ReadAgentSelectionProposalParams{
+			kept, err := q.ReadAgentCandidateSelection(ctx, planningsql.ReadAgentCandidateSelectionParams{
 				RunID: id, SelectionRevision: *claim.SelectionRevision,
 			})
 			if err != nil {
 				return err
 			}
-			proposal, err := planning.DecodeAgentSelectionProposal(raw)
+			proposal, err := planning.DecodeAgentSelectionProposal(kept.Proposal)
 			if err != nil {
 				return err
 			}
 			input.Proposal = &proposal
+			if kept.Confirmed {
+				selection := proposal.Confirmed(*claim.SelectionRevision, kept.PinnedPlaceIds, kept.RemovedPlaceIds)
+				input.Selection = &selection
+			}
 		}
 		calendars, err := q.ListAgentStageCalendarPins(ctx, id)
 		if err != nil {

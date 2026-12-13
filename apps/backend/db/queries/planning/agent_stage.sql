@@ -26,7 +26,3 @@ ORDER BY e.event_no DESC LIMIT 2;
 -- with nothing pinned or removed.
 INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
 VALUES (sqlc.arg(run_id), sqlc.arg(selection_revision), sqlc.arg(proposal), '{}', '{}');
-
--- name: ReadAgentSelectionProposal :one
-SELECT proposal FROM agent_candidate_selections
-WHERE run_id = sqlc.arg(run_id) AND selection_revision = sqlc.arg(selection_revision);

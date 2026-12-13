@@ -101,23 +101,6 @@ func (q *Queries) ReadAgentMandatoryCheckOutcomes(ctx context.Context, arg ReadA
 	return items, nil
 }
 
-const readAgentSelectionProposal = `-- name: ReadAgentSelectionProposal :one
-SELECT proposal FROM agent_candidate_selections
-WHERE run_id = $1 AND selection_revision = $2
-`
-
-type ReadAgentSelectionProposalParams struct {
-	RunID             pgtype.UUID
-	SelectionRevision int64
-}
-
-func (q *Queries) ReadAgentSelectionProposal(ctx context.Context, arg ReadAgentSelectionProposalParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, readAgentSelectionProposal, arg.RunID, arg.SelectionRevision)
-	var proposal []byte
-	err := row.Scan(&proposal)
-	return proposal, err
-}
-
 const readAgentStageInputs = `-- name: ReadAgentStageInputs :one
 SELECT r.input_snapshot, r.checked_release_id, r.checkpoint,
     COALESCE((SELECT greatest(0, extract(epoch FROM (r.queued_at - e.recorded_at)) * 1000)::bigint

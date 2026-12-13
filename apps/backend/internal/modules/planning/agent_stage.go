@@ -79,6 +79,8 @@ type AgentStageInput struct {
 	ParticipantRefs  []string
 	// Proposal is the stored proposal of the claim's selection revision.
 	Proposal *AgentStoredProposal
+	// Selection is set once that revision is confirmed.
+	Selection *AgentConfirmedSelection
 }
 
 type AgentStageOutput struct {
