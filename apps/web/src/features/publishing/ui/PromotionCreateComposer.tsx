@@ -69,7 +69,7 @@ export function PromotionCreateComposer({
   };
 
   return (
-    <section className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-4">
+    <section className="flex flex-col gap-4 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-[var(--text)]">
           {m.composerTitle}
@@ -88,6 +88,7 @@ export function PromotionCreateComposer({
           locale={locale}
           initialContent={content}
           readOnly={submitting}
+          showCounter={false}
           onChange={(doc) => {
             setContent(doc);
             invalidateKey();

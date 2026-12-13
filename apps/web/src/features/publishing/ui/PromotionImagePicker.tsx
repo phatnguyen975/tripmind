@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Upload } from "lucide-react";
+import { Upload, X } from "lucide-react";
 import { useLocale } from "@/shared/i18n";
 import type { PromotionImage } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
@@ -71,7 +71,7 @@ export function PromotionImagePicker({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-[var(--radius-card)] border-2 border-dashed border-[var(--line)] bg-[var(--soft)]/30 p-4 transition-colors">
+      <div className="rounded-md border-2 border-dashed border-[var(--line)] bg-[var(--soft)]/30 p-4 transition-colors">
         <label
           htmlFor={inputId}
           className={`flex flex-col items-center justify-center gap-2 text-center ${
@@ -118,9 +118,9 @@ export function PromotionImagePicker({
                       `#${index + 1}`,
                     )}
                     onClick={() => onRemoveRetained(img.imageId)}
-                    className="absolute top-1 right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-transparent text-sm leading-none font-bold text-white drop-shadow transition-colors hover:bg-black/75"
+                    className="absolute top-1 right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-transparent text-white drop-shadow transition-colors hover:bg-sky-100 hover:text-sky-700"
                   >
-                    ×
+                    <X size={14} aria-hidden="true" />
                   </button>
                 )}
               </li>
@@ -142,9 +142,9 @@ export function PromotionImagePicker({
                   onClick={() =>
                     onChangeNewFiles(newFiles.filter((_, i) => i !== index))
                   }
-                  className="absolute top-1 right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-transparent text-sm leading-none font-bold text-white drop-shadow transition-colors hover:bg-black/75"
+                  className="absolute top-1 right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-transparent text-white drop-shadow transition-colors hover:bg-sky-100 hover:text-sky-700"
                 >
-                  ×
+                  <X size={14} aria-hidden="true" />
                 </button>
               </li>
             ))}

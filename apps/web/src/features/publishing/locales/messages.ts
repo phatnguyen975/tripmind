@@ -132,7 +132,7 @@ const vi = {
     submitting: "Đang gửi…",
     cancelComposer: "Hủy",
     attachImages:
-      "Đính kèm ảnh (tối đa 4 ảnh JPEG, PNG, WebP, mỗi ảnh <= 2 MiB)",
+      "Đính kèm ảnh (tối đa 4 ảnh JPEG, PNG, WebP, mỗi ảnh ≤ 2 MiB)",
     removeImage: "Gỡ ảnh {name}",
     imageLimitError: "Chỉ được đính kèm tối đa 4 ảnh.",
     imageTypeError: "Chỉ hỗ trợ định dạng JPEG, PNG hoặc WebP.",
@@ -351,7 +351,7 @@ const en: PublishingMessages = {
     submitForReview: "Submit for review",
     submitting: "Submitting…",
     cancelComposer: "Cancel",
-    attachImages: "Attach images (up to 4 JPEG, PNG, or WebP, max 2 MiB each)",
+    attachImages: "Attach images (up to 4 JPEG, PNG, or WebP, ≤ 2 MiB each)",
     removeImage: "Remove image {name}",
     imageLimitError: "You can attach at most 4 images.",
     imageTypeError: "Only JPEG, PNG, or WebP images are supported.",

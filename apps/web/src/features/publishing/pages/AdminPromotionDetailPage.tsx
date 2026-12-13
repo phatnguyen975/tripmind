@@ -68,7 +68,7 @@ export function AdminPromotionDetailPage({
   if (!isSignedIn) {
     return (
       <section className="mx-auto max-w-[42rem] px-4 py-8">
-        <div className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6">
+        <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6">
           <h1 className="text-xl font-bold text-[var(--text)]">
             {adminM.unauthenticated}
           </h1>
@@ -80,7 +80,7 @@ export function AdminPromotionDetailPage({
   if (!isAdmin) {
     return (
       <section className="mx-auto max-w-[42rem] px-4 py-8">
-        <div className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6">
+        <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6">
           <h1 className="text-xl font-bold text-[var(--text)]">
             {adminM.accessDenied}
           </h1>
@@ -114,7 +114,7 @@ export function AdminPromotionDetailPage({
         {backLink}
         <div
           role="alert"
-          className="rounded-[var(--radius-card)] border border-[var(--danger)] bg-[var(--surface)] p-6"
+          className="rounded-md border border-[var(--danger)] bg-[var(--surface)] p-6"
         >
           <p className="text-sm text-[var(--danger)]">
             {problem.kind === "postNotFound"
@@ -167,7 +167,7 @@ export function AdminPromotionDetailPage({
       {stalePromotion && (
         <div
           role="alert"
-          className="rounded-[var(--radius-card)] border border-[var(--danger)] bg-[var(--surface)] p-4 text-sm"
+          className="rounded-md border border-[var(--danger)] bg-[var(--surface)] p-4 text-sm"
         >
           <p className="font-medium text-[var(--danger)]">
             {adminM.staleConflict}
@@ -192,7 +192,7 @@ export function AdminPromotionDetailPage({
       {conflictMessage && (
         <div
           role="alert"
-          className="rounded-[var(--radius-card)] border border-[var(--danger)] bg-[var(--surface)] p-4 text-sm"
+          className="rounded-md border border-[var(--danger)] bg-[var(--surface)] p-4 text-sm"
         >
           <p className="font-medium text-[var(--danger)]">{conflictMessage}</p>
           <button
@@ -211,13 +211,13 @@ export function AdminPromotionDetailPage({
       {detail.author.status === "suspended" && (
         <div
           role="status"
-          className="rounded-[var(--radius-card)] border border-[var(--danger)] bg-[var(--danger-soft,rgba(220,38,38,0.12))] p-4 text-sm font-medium text-[var(--danger)]"
+          className="rounded-md border border-[var(--danger)] bg-[var(--danger-soft,rgba(220,38,38,0.12))] p-4 text-sm font-medium text-[var(--danger)]"
         >
           {adminM.suspendedBanner}
         </div>
       )}
 
-      <div className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm">
+      <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-[var(--text)]">
@@ -355,7 +355,7 @@ export function AdminPromotionDetailPage({
         }}
       />
 
-      <div className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm">
+      <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm">
         <h2 className="text-lg font-bold text-[var(--text)]">
           {adminM.historyHeading}
         </h2>

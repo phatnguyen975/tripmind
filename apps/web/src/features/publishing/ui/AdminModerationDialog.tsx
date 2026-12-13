@@ -161,7 +161,7 @@ export function AdminModerationDialog({
         e.preventDefault();
         if (!submitting) onClose();
       }}
-      className="m-auto w-full max-w-md rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 text-[var(--text)] shadow-xl backdrop:bg-black/50"
+      className="m-auto w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--surface)] p-6 text-[var(--text)] shadow-xl backdrop:bg-black/50"
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <h2 id={titleId} className="text-lg font-bold">

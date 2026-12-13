@@ -73,7 +73,7 @@ export function AdminPromotionsPage({
   if (!isSignedIn) {
     return (
       <section className="mx-auto max-w-[42rem] px-4 py-8">
-        <div className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6">
+        <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6">
           <h1 className="text-xl font-bold text-[var(--text)]">
             {adminM.unauthenticated}
           </h1>
@@ -85,7 +85,7 @@ export function AdminPromotionsPage({
   if (!isAdmin) {
     return (
       <section className="mx-auto max-w-[42rem] px-4 py-8">
-        <div className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6">
+        <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6">
           <h1 className="text-xl font-bold text-[var(--text)]">
             {adminM.accessDenied}
           </h1>
@@ -99,7 +99,7 @@ export function AdminPromotionsPage({
   return (
     <section className="mx-auto max-w-[42rem] space-y-6 px-4 py-8">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-[var(--text)] sm:text-3xl">
+        <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
           {adminM.queueTitle}
         </h1>
         <p className="text-sm text-[var(--muted)]">{adminM.queueIntro}</p>
@@ -119,7 +119,7 @@ export function AdminPromotionsPage({
               type="button"
               aria-pressed={active}
               onClick={() => setStateFilter(state)}
-              className={`min-h-[44px] rounded-full border px-4 text-sm font-semibold transition-colors ${
+              className={`min-h-[44px] cursor-pointer rounded-full border px-4 text-sm font-semibold transition-colors ${
                 active
                   ? "border-[var(--route)] bg-[var(--route)] text-white"
                   : "border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]"
@@ -138,7 +138,7 @@ export function AdminPromotionsPage({
       {query.isError && (
         <div
           role="alert"
-          className="rounded-[var(--radius-card)] border border-[var(--danger)] bg-[var(--surface)] p-4"
+          className="rounded-md border border-[var(--danger)] bg-[var(--surface)] p-4"
         >
           <p className="text-sm text-[var(--danger)]">{adminM.genericError}</p>
           <button
@@ -152,7 +152,7 @@ export function AdminPromotionsPage({
       )}
 
       {!query.isLoading && !query.isError && items.length === 0 && (
-        <div className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 text-center">
+        <div className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6 text-center">
           <p className="text-sm text-[var(--muted)]">{adminM.emptyQueue}</p>
           <button
             type="button"
@@ -172,7 +172,7 @@ export function AdminPromotionsPage({
         {items.map((item) => (
           <li
             key={item.postId}
-            className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm"
+            className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-5 shadow-sm"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
