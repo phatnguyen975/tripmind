@@ -33,9 +33,13 @@ func (g agentGrounds) grounded(placeID, rationale string) bool {
 		return false
 	}
 	place := g.release[index]
-	// The place's own name may hold digits or another place's name.
-	lowered := strings.ToLower(text)
-	for _, name := range loweredNames(place) {
+	// The place's own name may hold digits or another place's name, so the
+	// rest is read without it. A longer name that holds the own name is still
+	// found in the whole text.
+	whole := strings.ToLower(text)
+	own := loweredNames(place)
+	lowered := whole
+	for _, name := range own {
 		lowered = replacePhrase(lowered, name, " ")
 	}
 	for _, other := range g.release {
@@ -43,7 +47,11 @@ func (g agentGrounds) grounded(placeID, rationale string) bool {
 			continue
 		}
 		for _, name := range loweredNames(other) {
-			if containsPhrase(lowered, name) {
+			within := whole
+			if slices.ContainsFunc(own, func(ownName string) bool { return containsPhrase(ownName, name) }) {
+				within = lowered
+			}
+			if containsPhrase(within, name) {
 				return false
 			}
 		}
@@ -90,7 +98,9 @@ func oneSentence(text string) bool {
 		if !strings.ContainsRune(".!?…", r) {
 			continue
 		}
-		if r == '.' && slices.Contains(agentAbbreviations, strings.ToLower(wordBefore(runes[:i]))) {
+		before := strings.ToLower(string(runes[:i]))
+		if r == '.' && (slices.Contains(agentAbbreviations, wordBefore([]rune(before))) ||
+			strings.HasSuffix(before, "a.m") || strings.HasSuffix(before, "p.m")) {
 			continue
 		}
 		rest := strings.TrimLeft(string(runes[i+1:]), "\"'”’)")
@@ -175,7 +185,9 @@ func (n agentNumber) within(retrieved AgentRetrievedFacts) bool {
 		return false
 	}
 	if n.clock {
-		return slices.Contains(retrieved.Clocks, int(n.value))
+		// A time past midnight, such as an overnight closing, reads as the
+		// clock time of the next day.
+		return slices.ContainsFunc(retrieved.Clocks, func(clock int) bool { return clock%(24*60) == int(n.value)%(24*60) })
 	}
 	return slices.Contains(retrieved.Amounts, n.value)
 }
@@ -194,7 +206,9 @@ func numberTokens(text string) []agentNumber {
 			end++
 		}
 		number := parseNumber(string(runes[i : end+1]))
+		short := end-i+1 <= 2
 		number, end = suffixed(number, runes, i, end)
+		number, end = meridiem(number, runes, short, end)
 		numbers = append(numbers, number)
 		i = end
 	}
@@ -226,6 +240,93 @@ func suffixed(number agentNumber, runes []rune, start, end int) (agentNumber, in
 		return agentNumber{value: number.value * 1000, parsed: true}, end + 1
 	}
 	return number, end
+}
+
+// The words after an hour that place it before or after noon.
+var (
+	agentMorningWords   = []string{"am", "a.m.", "sáng"}
+	agentAfternoonWords = []string{"pm", "p.m.", "chiều", "tối", "trưa"}
+)
+
+// meridiem reads an hour written with words: 8 giờ, 8 giờ 30, and an hour
+// before or after noon such as 5 PM or 5 giờ chiều. A short number has at
+// most two digits. It returns the number and where it ends.
+func meridiem(number agentNumber, runes []rune, short bool, end int) (agentNumber, int) {
+	if !number.parsed {
+		return number, end
+	}
+	if !number.clock && short {
+		if next, found := wordAt(runes, end+1, "giờ"); found && number.value <= 24 {
+			number, end = agentNumber{clock: true, value: number.value * 60, parsed: true}, next-1
+			if minutes, last, found := minutesAt(runes, end+1); found {
+				number.value, end = number.value+int64(minutes), last
+			}
+		} else if slices.ContainsFunc(slices.Concat(agentMorningWords, agentAfternoonWords), func(word string) bool {
+			_, found := wordAt(runes, end+1, word)
+			return found
+		}) {
+			number = agentNumber{clock: true, value: number.value * 60, parsed: true}
+		}
+	}
+	if !number.clock {
+		return number, end
+	}
+	hour := number.value / 60
+	if hour > 12 {
+		return number, end
+	}
+	for _, word := range agentMorningWords {
+		if next, found := wordAt(runes, end+1, word); found {
+			return agentNumber{clock: true, value: number.value % (12 * 60), parsed: true}, next - 1
+		}
+	}
+	for _, word := range agentAfternoonWords {
+		if next, found := wordAt(runes, end+1, word); found {
+			if hour < 12 {
+				number.value += 12 * 60
+			}
+			return number, next - 1
+		}
+	}
+	return number, end
+}
+
+// wordAt finds a whole word after spaces from a position. It returns where
+// the word ends.
+func wordAt(runes []rune, from int, word string) (int, bool) {
+	for from < len(runes) && unicode.IsSpace(runes[from]) {
+		from++
+	}
+	want := []rune(word)
+	if from+len(want) > len(runes) || string(runes[from:from+len(want)]) != word {
+		return 0, false
+	}
+	next := from + len(want)
+	if next < len(runes) && wordRune(runes[next]) {
+		return 0, false
+	}
+	return next, true
+}
+
+// minutesAt reads the two-digit minutes after an hour in words: 30 or
+// 30 phút. It returns them and where they end.
+func minutesAt(runes []rune, from int) (int, int, bool) {
+	for from < len(runes) && unicode.IsSpace(runes[from]) {
+		from++
+	}
+	if from+1 >= len(runes) || !unicode.IsDigit(runes[from]) || !unicode.IsDigit(runes[from+1]) ||
+		(from+2 < len(runes) && unicode.IsDigit(runes[from+2])) {
+		return 0, 0, false
+	}
+	minutes := int(runes[from]-'0')*10 + int(runes[from+1]-'0')
+	if minutes >= 60 {
+		return 0, 0, false
+	}
+	last := from + 1
+	if next, found := wordAt(runes, last+1, "phút"); found {
+		last = next - 1
+	}
+	return minutes, last, true
 }
 
 // parseNumber reads H:MM as a clock time and digits grouped in threes as an

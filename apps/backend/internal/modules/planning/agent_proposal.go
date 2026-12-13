@@ -38,9 +38,12 @@ const (
 // AgentRetrievedFacts are the checked values the run's tool results gave for
 // one place.
 type AgentRetrievedFacts struct {
-	// Clocks are opening times in minutes from midnight.
+	// Clocks are the opening and closing times of the place's search_places
+	// periods, in minutes from the trip date's midnight. A time past midnight
+	// matches the same clock time of the next day.
 	Clocks []int
-	// Amounts are prices in VND, price levels and counts.
+	// Amounts are the place's get_menu option prices in VND and its
+	// search_places price level.
 	Amounts []int64
 }
 

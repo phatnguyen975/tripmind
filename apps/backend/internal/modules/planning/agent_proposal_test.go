@@ -69,12 +69,24 @@ func tenPlaces() proposalOutput {
 	return out
 }
 
+// checkProposal checks fake model output that first passes the proposal
+// stage's schema, as the stage passes it on.
 func checkProposal(t *testing.T, out proposalOutput, evidence AgentProposalEvidence) AgentCheckedProposal {
 	t.Helper()
 	raw, err := json.Marshal(out)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := CheckAgentStageOutput("proposal", raw); err != nil {
+		t.Fatalf("fake model output: %v", err)
+	}
+	return checkRawProposal(t, raw, evidence)
+}
+
+// checkRawProposal checks output whatever its schema says, for the rules the
+// checker enforces on its own.
+func checkRawProposal(t *testing.T, raw json.RawMessage, evidence AgentProposalEvidence) AgentCheckedProposal {
+	t.Helper()
 	checked, err := CheckAgentProposal(raw, evidence)
 	if err != nil {
 		t.Fatalf("CheckAgentProposal: %v", err)
@@ -217,7 +229,7 @@ func TestCheckAgentProposalInvalidOutranksAShortfall(t *testing.T) {
 	for i := 1; i <= 7; i++ {
 		out.Candidates = append(out.Candidates, scored(fmt.Sprintf("p%02d", i), 5))
 	}
-	out.Candidates = append(out.Candidates, scored("p01", 5))
+	out.Candidates = append(out.Candidates, scored("p01", 6))
 	out.DayFrame = []AgentDayFrameEntry{{Date: "2026-12-20", Period: "morning", PlaceIDs: []string{"p01"}}}
 	checked := checkProposal(t, out, proposalEvidence())
 
@@ -232,28 +244,39 @@ func TestCheckAgentProposalRequiresOneScoreForEachSelectedParticipant(t *testing
 		name   string
 		scores func([]AgentProposalScore) []AgentProposalScore
 		reason AgentProposalReason
+		// outsideSchema marks output the stage schema already refuses.
+		outsideSchema bool
 	}{
-		{"missing score", func(s []AgentProposalScore) []AgentProposalScore { return s[:1] }, AgentProposalMissingScore},
+		{"missing score", func(s []AgentProposalScore) []AgentProposalScore { return s[:1] }, AgentProposalMissingScore, false},
 		{"reference outside the selection", func(s []AgentProposalScore) []AgentProposalScore {
 			return append(s, AgentProposalScore{Member: "m3", Score: 4, Rationale: s[0].Rationale})
-		}, AgentProposalUnknownParticipant},
+		}, AgentProposalUnknownParticipant, false},
 		{"second score for one participant", func(s []AgentProposalScore) []AgentProposalScore {
 			return append(s, AgentProposalScore{Member: "m1", Score: 2, Rationale: s[0].Rationale})
-		}, AgentProposalDuplicateScore},
+		}, AgentProposalDuplicateScore, false},
 		{"score of 11", func(s []AgentProposalScore) []AgentProposalScore {
 			s[0].Score = 11
 			return s
-		}, AgentProposalScoreRange},
+		}, AgentProposalScoreRange, true},
 		{"negative score", func(s []AgentProposalScore) []AgentProposalScore {
 			s[1].Score = -1
 			return s
-		}, AgentProposalScoreRange},
+		}, AgentProposalScoreRange, true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			out := tenPlaces()
 			out.Candidates[3].Scores = test.scores(out.Candidates[3].Scores)
-			checked := checkProposal(t, out, proposalEvidence())
+			var checked AgentCheckedProposal
+			if test.outsideSchema {
+				raw, err := json.Marshal(out)
+				if err != nil {
+					t.Fatal(err)
+				}
+				checked = checkRawProposal(t, raw, proposalEvidence())
+			} else {
+				checked = checkProposal(t, out, proposalEvidence())
+			}
 
 			if checked.Kind != AgentProposalInvalid || !slices.Equal(checked.Reasons, []AgentProposalReason{test.reason}) {
 				t.Errorf("kind %q with reasons %v, want invalid with only %q", checked.Kind, checked.Reasons, test.reason)
@@ -285,6 +308,8 @@ func TestCheckAgentProposalRejectsUngroundedRationales(t *testing.T) {
 		{"markdown", "p04", "**Vé** chỉ 50.000 đồng."},
 		{"invented price", "p04", "Vé chỉ 30.000 đồng."},
 		{"invented opening time", "p04", "Mở cửa từ 07:00 mỗi ngày."},
+		{"morning time for an afternoon closing", "p04", "Đóng cửa lúc 5:00."},
+		{"invented time in hours", "p04", "Đóng cửa lúc 5 giờ sáng."},
 		{"invented count", "p04", "It has 3 exhibition halls."},
 		{"another place by Vietnamese name", "p04", "Gần Điểm p05 nên dễ kết hợp."},
 		{"another place by English name", "p04", "It is close to Place p05."},
@@ -329,6 +354,10 @@ func TestCheckAgentProposalAcceptsCommonWaysOfWritingCheckedFacts(t *testing.T) 
 		"Điểm p04 mở cửa lúc 08:00.",
 		"Place p04 opens at 8:00 and closes at 17:00.",
 		"Nằm ở TP. HCM, mở cửa lúc 08:00.",
+		"It opens at 8 AM and closes at 5 PM.",
+		"It opens at 8 a.m. and its ticket costs 50,000 VND.",
+		"Mở cửa từ 8 giờ sáng đến 5 giờ chiều.",
+		"Mở cửa từ 8h sáng đến 17 giờ.",
 	} {
 		t.Run(rationale, func(t *testing.T) {
 			out := tenPlaces()
@@ -350,5 +379,33 @@ func TestCheckAgentProposalRequiresADayFrame(t *testing.T) {
 
 	if checked.Kind != AgentProposalInvalid || !slices.Equal(checked.Reasons, []AgentProposalReason{AgentProposalMissingDayFrame}) {
 		t.Errorf("kind %q with reasons %v, want invalid with only missingDayFrame", checked.Kind, checked.Reasons)
+	}
+}
+
+func TestCheckAgentProposalReadsOvernightClosingAsAClockTime(t *testing.T) {
+	for _, rationale := range []string{"Mở cửa đến 2h sáng.", "It stays open until 2:00."} {
+		t.Run(rationale, func(t *testing.T) {
+			evidence := proposalEvidence()
+			evidence.Retrieved["p04"] = AgentRetrievedFacts{Clocks: []int{480, 1560}, Amounts: []int64{50000}}
+			out := tenPlaces()
+			out.Candidates[3].Scores[0].Rationale = rationale
+			checked := checkProposal(t, out, evidence)
+
+			if checked.Kind != AgentProposalComplete || len(checked.Reasons) != 0 {
+				t.Errorf("kind %q with reasons %v, want complete: closing at minute 1560 is 2:00", checked.Kind, checked.Reasons)
+			}
+		})
+	}
+}
+
+func TestCheckAgentProposalRejectsAnotherPlaceWhoseNameHoldsTheCandidates(t *testing.T) {
+	evidence := proposalEvidence()
+	evidence.Release = append(evidence.Release, AgentPlace{Facts: places.PlanningPlace{ID: "p41", NameVI: "Điểm p04 Mới"}})
+	out := tenPlaces()
+	out.Candidates[3].Scores[0].Rationale = "Gần Điểm p04 Mới nên dễ kết hợp."
+	checked := checkProposal(t, out, evidence)
+
+	if checked.Kind != AgentProposalInvalid || !slices.Equal(checked.Reasons, []AgentProposalReason{AgentProposalUngroundedRationale}) {
+		t.Errorf("kind %q with reasons %v, want invalid: the rationale names p41", checked.Kind, checked.Reasons)
 	}
 }
