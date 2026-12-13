@@ -78,6 +78,7 @@ FOR UPDATE OF r;
 UPDATE agent_runs
 SET state = sqlc.arg(next_state)::text,
     checkpoint = coalesce(sqlc.narg(checkpoint)::jsonb, checkpoint),
+    selection_revision = coalesce(sqlc.narg(new_selection_revision)::bigint, selection_revision),
     progress_code = sqlc.arg(milestone),
     progress_revision = progress_revision + 1,
     stage_revision = stage_revision + CASE WHEN sqlc.arg(next_state)::text = 'processing' THEN 0 ELSE 1 END,

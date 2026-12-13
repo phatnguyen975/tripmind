@@ -55,6 +55,10 @@ func (p AgentProgress) ValidateFor(stage string) error {
 			}
 		}
 	case "failed":
+		// Only the proposal stage decides that too few places qualify.
+		if p.Outcome == "candidateShortfall" && stage == "proposal" && p.Milestone == "finished" {
+			return nil
+		}
 		switch p.Outcome {
 		case "providerUnavailable", "invalidModelOutput", "profileUnavailable", "checkpointUnavailable":
 			if p.Milestone == "finished" {

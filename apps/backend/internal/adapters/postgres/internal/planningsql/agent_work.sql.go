@@ -266,26 +266,28 @@ const updateClaimedAgentProgress = `-- name: UpdateClaimedAgentProgress :one
 UPDATE agent_runs
 SET state = $1::text,
     checkpoint = coalesce($2::jsonb, checkpoint),
-    progress_code = $3,
+    selection_revision = coalesce($3::bigint, selection_revision),
+    progress_code = $4,
     progress_revision = progress_revision + 1,
     stage_revision = stage_revision + CASE WHEN $1::text = 'processing' THEN 0 ELSE 1 END,
     claim_token = CASE WHEN $1::text = 'processing' THEN claim_token END,
     claim_expires_at = CASE WHEN $1::text = 'processing' THEN claim_expires_at END,
     processing_accounted_at = CASE WHEN $1::text = 'processing' THEN processing_accounted_at END,
-    outcome_code = nullif($4::text, ''),
+    outcome_code = nullif($5::text, ''),
     finished_at = CASE WHEN $1::text IN ('completed', 'limited', 'failed', 'cancelled')
-        THEN $5::timestamptz END
-WHERE id = $6
+        THEN $6::timestamptz END
+WHERE id = $7
 RETURNING stage_revision
 `
 
 type UpdateClaimedAgentProgressParams struct {
-	NextState   string
-	Checkpoint  []byte
-	Milestone   *string
-	OutcomeCode string
-	RecordedAt  pgtype.Timestamptz
-	RunID       pgtype.UUID
+	NextState            string
+	Checkpoint           []byte
+	NewSelectionRevision *int64
+	Milestone            *string
+	OutcomeCode          string
+	RecordedAt           pgtype.Timestamptz
+	RunID                pgtype.UUID
 }
 
 // The caller holds the current claim lock and has checked its expiry.
@@ -293,6 +295,7 @@ func (q *Queries) UpdateClaimedAgentProgress(ctx context.Context, arg UpdateClai
 	row := q.db.QueryRow(ctx, updateClaimedAgentProgress,
 		arg.NextState,
 		arg.Checkpoint,
+		arg.NewSelectionRevision,
 		arg.Milestone,
 		arg.OutcomeCode,
 		arg.RecordedAt,

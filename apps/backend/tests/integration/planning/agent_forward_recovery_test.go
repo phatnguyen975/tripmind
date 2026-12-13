@@ -4,6 +4,7 @@ package planningintegration
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -66,9 +67,13 @@ func TestAgentForwardRecoveryFromAdmissionSchema(t *testing.T) {
 	before := history()
 
 	now := time.Date(2026, 12, 7, 3, 1, 0, 0, time.UTC)
+	proposal, err := json.Marshal(proposalOf(planning.AgentProposalComplete, 8).StageOutput().Data.Proposal)
+	if err != nil {
+		t.Fatal(err)
+	}
 	s.exec(`INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids,
 		removed_place_ids, confirmed_at, confirmation_digest)
-		VALUES ($1, 1, '{}', '{}', '{}', $2, sha256('fixture'::bytea))`, workTwo, now)
+		VALUES ($1, 1, $3, '{}', '{}', $2, sha256('fixture'::bytea))`, workTwo, now, string(proposal))
 	s.exec(`UPDATE agent_runs SET state = 'processing', stage = 'generation', selection_revision = 1,
 		tool_attempt_count = 10, first_processing_at = queued_at, claim_token = gen_random_uuid(), claim_expires_at = $2
 		WHERE id = $1`, workTwo, now)

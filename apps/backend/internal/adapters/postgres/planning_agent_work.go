@@ -117,10 +117,13 @@ func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz
 }
 
 func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.AgentClaim, progress planning.AgentProgress) error {
-	return w.publishAgentProgress(ctx, claim, nil, progress)
+	return w.publishAgentProgress(ctx, claim, nil, nil, progress)
 }
 
-func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim planning.AgentClaim, checkpoint []byte, progress planning.AgentProgress) error {
+// publishAgentProgress commits one progress step under the current claim. A
+// selection proposal becomes the run's first selection revision in the same
+// transaction.
+func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim planning.AgentClaim, checkpoint, selection []byte, progress planning.AgentProgress) error {
 	if err := progress.ValidateFor(claim.Stage); err != nil {
 		return err
 	}
@@ -158,8 +161,18 @@ func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim plann
 				return err
 			}
 		}
+		var selectionRevision *int64
+		if selection != nil {
+			first := int64(1)
+			if err := q.InsertAgentProposalSelection(ctx, planningsql.InsertAgentProposalSelectionParams{
+				RunID: id, SelectionRevision: first, Proposal: selection,
+			}); err != nil {
+				return err
+			}
+			selectionRevision = &first
+		}
 		revision, err := q.UpdateClaimedAgentProgress(ctx, planningsql.UpdateClaimedAgentProgressParams{
-			RunID: id, NextState: state, Checkpoint: checkpoint,
+			RunID: id, NextState: state, Checkpoint: checkpoint, NewSelectionRevision: selectionRevision,
 			Milestone: &progress.Milestone, OutcomeCode: progress.Outcome, RecordedAt: at,
 		})
 		if err != nil {

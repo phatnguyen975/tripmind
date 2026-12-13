@@ -56,6 +56,8 @@ type AgentStageResult struct {
 type AgentStageData struct {
 	CheckedPlaceIDs []string                                `json:"checkedPlaceIds,omitempty"`
 	Result          *AgentAvailableResult[AgentStageResult] `json:"result,omitempty"`
+	// Proposal is kept here until a complete one moves to its selection row.
+	Proposal *AgentStoredProposal `json:"proposal,omitempty"`
 }
 
 type AgentStageCheckpoint struct {
@@ -75,6 +77,8 @@ type AgentStageInput struct {
 	Days             []DayDocument
 	StartingPlaceID  string
 	ParticipantRefs  []string
+	// Proposal is the stored proposal of the claim's selection revision.
+	Proposal *AgentStoredProposal
 }
 
 type AgentStageOutput struct {
@@ -203,6 +207,9 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 			candidate.Result = latest.Result
 		}
 		latest = candidate
+	}
+	if output.Progress.State == "awaiting_confirmation" && !latest.Proposal.Confirmable() {
+		return true, ErrAgentProposalNotConfirmable
 	}
 	if output.Progress.State == "completed" && (latest.Result == nil || latest.Result.Value.Validation != "valid") {
 		return true, errors.New("agent stage completion requires a valid checked result")
@@ -335,6 +342,12 @@ func (d AgentStageData) ForSelection(revision *int64) AgentStageData {
 		}
 		d.Result = &result
 	}
+	// The proposal of a selection revision is read from its own row.
+	if revision != nil {
+		d.Proposal = nil
+	} else if d.Proposal != nil {
+		d.Proposal = d.Proposal.clone()
+	}
 	return d
 }
 
@@ -342,6 +355,11 @@ func (d AgentStageData) Validate() error {
 	for _, id := range d.CheckedPlaceIDs {
 		if !placeIDPattern.MatchString(id) {
 			return ErrAgentCheckpointInvalid
+		}
+	}
+	if d.Proposal != nil {
+		if err := d.Proposal.validate(); err != nil {
+			return err
 		}
 	}
 	if d.Result == nil {
@@ -372,7 +390,7 @@ func (c AgentStageCheckpoint) Resume(claim AgentClaim) (AgentStageData, error) {
 		return AgentStageData{}, ErrAgentCheckpointInvalid
 	}
 	if c.StageRevision == 0 {
-		if c.Stage == "" && len(c.Data.CheckedPlaceIDs) == 0 && c.Data.Result == nil {
+		if c.Stage == "" && len(c.Data.CheckedPlaceIDs) == 0 && c.Data.Result == nil && c.Data.Proposal == nil {
 			return AgentStageData{}, nil
 		}
 		return AgentStageData{}, ErrAgentCheckpointInvalid

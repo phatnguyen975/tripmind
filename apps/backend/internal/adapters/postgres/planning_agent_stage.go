@@ -22,6 +22,19 @@ func (w PlanningAgentWork) LoadAgentStage(ctx context.Context, claim planning.Ag
 		if err != nil {
 			return err
 		}
+		if claim.SelectionRevision != nil {
+			raw, err := q.ReadAgentSelectionProposal(ctx, planningsql.ReadAgentSelectionProposalParams{
+				RunID: id, SelectionRevision: *claim.SelectionRevision,
+			})
+			if err != nil {
+				return err
+			}
+			proposal, err := planning.DecodeAgentSelectionProposal(raw)
+			if err != nil {
+				return err
+			}
+			input.Proposal = &proposal
+		}
 		calendars, err := q.ListAgentStageCalendarPins(ctx, id)
 		if err != nil {
 			return err
@@ -48,12 +61,27 @@ func (w PlanningAgentWork) LoadAgentStage(ctx context.Context, claim planning.Ag
 }
 
 func (w PlanningAgentWork) CommitAgentStage(ctx context.Context, claim planning.AgentClaim, data *planning.AgentStageData, progress planning.AgentProgress) error {
-	var checkpoint []byte
+	var scope planning.AgentStageData
 	if data != nil {
-		scope := data.ForSelection(claim.SelectionRevision)
+		scope = data.ForSelection(claim.SelectionRevision)
 		if err := scope.Validate(); err != nil {
 			return err
 		}
+	}
+	// A complete proposal leaves the checkpoint for its selection row.
+	var selection []byte
+	if progress.State == "awaiting_confirmation" {
+		if !scope.Proposal.Confirmable() {
+			return planning.ErrAgentProposalNotConfirmable
+		}
+		var err error
+		if selection, err = json.Marshal(scope.Proposal); err != nil {
+			return err
+		}
+		scope.Proposal = nil
+	}
+	var checkpoint []byte
+	if data != nil {
 		var err error
 		checkpoint, err = json.Marshal(planning.AgentStageCheckpoint{
 			Version: 1, Stage: claim.Stage, StageRevision: claim.StageRevision, Data: scope,
@@ -62,7 +90,7 @@ func (w PlanningAgentWork) CommitAgentStage(ctx context.Context, claim planning.
 			return err
 		}
 	}
-	return w.publishAgentProgress(ctx, claim, checkpoint, progress)
+	return w.publishAgentProgress(ctx, claim, checkpoint, selection, progress)
 }
 
 func readAgentStageSnapshot(row planningsql.ReadAgentStageInputsRow, claim planning.AgentClaim) (planning.AgentStageInput, error) {
