@@ -56,6 +56,14 @@ export function ImageLightbox({
     setIndex((prev) => (prev + delta + total) % total);
   };
 
+  const handleClose = () => {
+    const dialog = dialogRef.current;
+    if (dialog?.open && typeof dialog.close === "function") {
+      dialog.close();
+    }
+    onClose();
+  };
+
   return (
     <dialog
       ref={dialogRef}
@@ -64,12 +72,12 @@ export function ImageLightbox({
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        handleClose();
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
-          onClose();
+          handleClose();
         } else if (event.key === "ArrowLeft" && total > 1) {
           event.preventDefault();
           step(-1);
@@ -79,7 +87,7 @@ export function ImageLightbox({
         }
       }}
       onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
+        if (event.target === dialogRef.current) handleClose();
       }}
       className="m-auto w-[min(92vw,48rem)] rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-4 text-[var(--text)] shadow-xl backdrop:bg-black/75"
     >
@@ -95,7 +103,7 @@ export function ImageLightbox({
             ref={closeButtonRef}
             type="button"
             aria-label={copy.close}
-            onClick={onClose}
+            onClick={handleClose}
             className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]"
           >
             <X size={20} aria-hidden="true" />
