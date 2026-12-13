@@ -31,7 +31,11 @@ import {
   PlansRoute,
   ScheduleRoute,
 } from "@/app/routes/plansRoutes";
-import { MomentsRoute, PostRoute } from "@/app/routes/publishingRoutes";
+import {
+  MomentsRoute,
+  PostRoute,
+  PromotionsRoute,
+} from "@/app/routes/publishingRoutes";
 import { RedirectIfAuthenticated, RequireAuth } from "@/app/routes/RouteGuards";
 import { signOutSession } from "@/features/accounts";
 import { CreditsPage } from "@/features/places";
@@ -64,6 +68,7 @@ export function AppRoutes() {
         <Route path="/my-places" element={<MyPlacesRoute />} />
         <Route path="/moments" element={<MomentsRoute />} />
         <Route path="/moments/:postId" element={<PostRoute />} />
+        <Route path="/promotions" element={<PromotionsRoute />} />
         <Route path="/credits" element={<CreditsPage />} />
         <Route path="/groups" element={<GroupsRoute />} />
         <Route path="/groups/:groupId" element={<GroupDetailsRoute />} />

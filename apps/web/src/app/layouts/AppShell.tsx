@@ -126,6 +126,16 @@ export function AppShell({ onSignOut }: AppShellProps) {
               >
                 {publishingMessages[locale].nav}
               </NavLink>
+              {status === "authenticated" && account?.role === "business" && (
+                <NavLink
+                  to="/promotions"
+                  className={({ isActive }) =>
+                    `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                  }
+                >
+                  {publishingMessages[locale].promotionsNav}
+                </NavLink>
+              )}
               {status === "authenticated" &&
                 account?.role === "member" &&
                 !groupsDenied && (

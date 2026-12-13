@@ -80,6 +80,52 @@ const vi = {
     "Bạn cần đăng nhập để thích, bình luận hoặc chia sẻ khoảnh khắc. Bạn vẫn có thể xem khoảnh khắc mà không cần đăng nhập.",
   signIn: "Đăng nhập",
   notNow: "Để sau",
+  promotionsNav: "Quảng bá",
+  promotions: {
+    pageTitle: "Quản lý bài quảng bá",
+    pageSubtitle:
+      "Tạo, chỉnh sửa và theo dõi trạng thái duyệt các bài quảng bá của doanh nghiệp.",
+    accessDeniedTitle: "Không có quyền truy cập",
+    accessDeniedBody:
+      "Trang quản lý bài quảng bá chỉ khả dụng cho tài khoản doanh nghiệp đang hoạt động.",
+    signInPromptBody:
+      "Đăng nhập bằng tài khoản doanh nghiệp đang hoạt động để quản lý bài quảng bá.",
+    filterLabel: "Lọc theo trạng thái",
+    filters: {
+      all: "Tất cả",
+      pending_review: "Chờ duyệt",
+      published: "Đã đăng",
+      rejected: "Bị từ chối",
+      withdrawn: "Đã rút lại",
+      removed: "Đã gỡ",
+    },
+    states: {
+      pending_review: "Chờ duyệt",
+      published: "Đã đăng",
+      rejected: "Bị từ chối",
+      withdrawn: "Đã rút lại",
+      removed: "Đã gỡ",
+    },
+    decisions: {
+      approve: "Đã duyệt",
+      reject: "Từ chối",
+      remove: "Đã gỡ",
+    },
+    revisionLabel: "Phiên bản {revision}",
+    submittedAt: "Gửi lúc {time}",
+    publishedAt: "Đăng lúc {time}",
+    latestDecisionLabel: "Quyết định gần nhất: {decision}",
+    viewDetails: "Xem chi tiết",
+    emptyTitle: "Chưa có bài quảng bá nào",
+    emptyBody: "Hãy tạo bài quảng bá đầu tiên để gửi kiểm duyệt.",
+    emptyFilteredTitle: "Không có bài quảng bá phù hợp",
+    emptyFilteredBody: "Không tìm thấy bài quảng bá nào ở trạng thái đã chọn.",
+    clearFilter: "Xóa bộ lọc",
+    loadMore: "Tải thêm",
+    loadingMore: "Đang tải thêm…",
+    loadError: "Không thể tải danh sách bài quảng bá.",
+    retry: "Thử lại",
+  },
 };
 
 type PublishingMessages = typeof vi;
@@ -158,6 +204,52 @@ const en: PublishingMessages = {
     "Sign in to like, comment on or share moments. You can keep reading moments without signing in.",
   signIn: "Sign in",
   notNow: "Not now",
+  promotionsNav: "Promotions",
+  promotions: {
+    pageTitle: "Business promotions",
+    pageSubtitle:
+      "Create, edit, and track moderation status for your business promotional posts.",
+    accessDeniedTitle: "Access denied",
+    accessDeniedBody:
+      "The promotional workspace is only available to active business accounts.",
+    signInPromptBody:
+      "Sign in with an active business account to manage promotional posts.",
+    filterLabel: "Filter by status",
+    filters: {
+      all: "All",
+      pending_review: "Pending review",
+      published: "Published",
+      rejected: "Rejected",
+      withdrawn: "Withdrawn",
+      removed: "Removed",
+    },
+    states: {
+      pending_review: "Pending review",
+      published: "Published",
+      rejected: "Rejected",
+      withdrawn: "Withdrawn",
+      removed: "Removed",
+    },
+    decisions: {
+      approve: "Approved",
+      reject: "Rejected",
+      remove: "Removed",
+    },
+    revisionLabel: "Revision {revision}",
+    submittedAt: "Submitted {time}",
+    publishedAt: "Published {time}",
+    latestDecisionLabel: "Latest decision: {decision}",
+    viewDetails: "View details",
+    emptyTitle: "No promotions yet",
+    emptyBody: "Create your first promotional post to submit for review.",
+    emptyFilteredTitle: "No matching promotions",
+    emptyFilteredBody: "No promotions match the selected status filter.",
+    clearFilter: "Clear filter",
+    loadMore: "Load more",
+    loadingMore: "Loading more…",
+    loadError: "Could not load promotions.",
+    retry: "Try again",
+  },
 };
 
 export const publishingMessages: Record<SupportedLocale, PublishingMessages> = {

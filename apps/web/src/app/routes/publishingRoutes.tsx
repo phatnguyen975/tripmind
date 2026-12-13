@@ -1,6 +1,6 @@
 import { useParams } from "react-router";
 import { useSession } from "@/app/providers/SessionContext";
-import { MomentsPage, PostPage } from "@/features/publishing";
+import { MomentsPage, PostPage, PromotionsPage } from "@/features/publishing";
 
 export function MomentsRoute() {
   const { httpClient, status, account } = useSession();
@@ -18,5 +18,12 @@ export function PostRoute() {
       account={account}
       postId={postId}
     />
+  );
+}
+
+export function PromotionsRoute() {
+  const { httpClient, status, account } = useSession();
+  return (
+    <PromotionsPage client={httpClient} status={status} account={account} />
   );
 }

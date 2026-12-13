@@ -72,8 +72,67 @@ export const commentPageSchema = z.object({
 
 export const commentWriteSchema = commentSchema;
 
+export const promotionStateSchema = z.enum([
+  "pending_review",
+  "published",
+  "rejected",
+  "withdrawn",
+  "removed",
+]);
+
+export const moderationDecisionSchema = z.enum(["approve", "reject", "remove"]);
+
+export const businessModerationEventSchema = z.object({
+  id: z.uuid(),
+  revision: z.number().int().min(1),
+  decision: moderationDecisionSchema,
+  recordedAt: z.iso.datetime({ offset: true }),
+  reason: z.string().nullable().optional(),
+});
+
+export const businessPromotionSummarySchema = z.object({
+  postId: z.uuid(),
+  revision: z.number().int().min(1),
+  state: promotionStateSchema,
+  content: richTextDocumentSchema,
+  images: z.array(promotionImageSchema).max(4),
+  createdAt: z.iso.datetime({ offset: true }),
+  submittedAt: z.iso.datetime({ offset: true }),
+  publishedAt: z.iso.datetime({ offset: true }).nullable(),
+  latestDecision: businessModerationEventSchema.nullable(),
+});
+
+export const businessPromotionPageSchema = z.object({
+  items: z.array(businessPromotionSummarySchema).max(50),
+  nextCursor: z.string().min(1).max(512).nullable(),
+});
+
+export const businessPromotionDetailSchema = z.object({
+  postId: z.uuid(),
+  revision: z.number().int().min(1),
+  state: promotionStateSchema,
+  content: richTextDocumentSchema,
+  images: z.array(promotionImageSchema).max(4),
+  createdAt: z.iso.datetime({ offset: true }),
+  submittedAt: z.iso.datetime({ offset: true }),
+  publishedAt: z.iso.datetime({ offset: true }).nullable(),
+  moderationHistory: z.array(businessModerationEventSchema),
+});
+
 export type RichTextDocument = z.infer<typeof richTextDocumentSchema>;
 export type PromotionImage = z.infer<typeof promotionImageSchema>;
+export type PromotionState = z.infer<typeof promotionStateSchema>;
+export type ModerationDecision = z.infer<typeof moderationDecisionSchema>;
+export type BusinessModerationEvent = z.infer<
+  typeof businessModerationEventSchema
+>;
+export type BusinessPromotionSummary = z.infer<
+  typeof businessPromotionSummarySchema
+>;
+export type BusinessPromotionPage = z.infer<typeof businessPromotionPageSchema>;
+export type BusinessPromotionDetail = z.infer<
+  typeof businessPromotionDetailSchema
+>;
 export type Post = z.infer<typeof postSchema>;
 export type PostPage = z.infer<typeof postPageSchema>;
 export type LikeState = z.infer<typeof likeStateSchema>;

@@ -5,12 +5,15 @@ import {
   commentWriteSchema,
   postPageSchema,
   postSchema,
+  businessPromotionPageSchema,
   type LikeState,
   type CommentPage,
   type Comment,
   type Post,
   type PostPage,
   type RichTextDocument,
+  type PromotionState,
+  type BusinessPromotionPage,
 } from "./publishingSchemas";
 
 /** Posts per feed page, as the approved feed shows them. */
@@ -27,6 +30,10 @@ export const publishingQueryKeys = {
     ["publishing", viewerKey, "post", postId] as const,
   comments: (viewerKey: string, postId: string) =>
     ["publishing", viewerKey, "post", postId, "comments"] as const,
+  promotions: (viewerKey: string, state: PromotionState | "all") =>
+    ["publishing", viewerKey, "promotions", state] as const,
+  promotion: (viewerKey: string, postId: string) =>
+    ["publishing", viewerKey, "promotion", postId] as const,
 };
 
 /** The cache identity of a reader: the account, or signed out. */
@@ -173,6 +180,29 @@ export async function unlikePost(
     await client.request<unknown>(`${postPath(postId)}/my-like`, {
       method: "DELETE",
       auth: true,
+    }),
+  );
+}
+
+export async function listMyPromotions(
+  client: HttpClient,
+  {
+    state,
+    cursor = null,
+    signal,
+  }: {
+    state?: PromotionState | "all";
+    cursor?: string | null;
+    signal?: AbortSignal;
+  } = {},
+): Promise<BusinessPromotionPage> {
+  const params = new URLSearchParams({ limit: String(FEED_PAGE_SIZE) });
+  if (state && state !== "all") params.set("state", state);
+  if (cursor !== null) params.set("cursor", cursor);
+  return businessPromotionPageSchema.parse(
+    await client.request<unknown>(`/promotions?${params}`, {
+      auth: true,
+      signal,
     }),
   );
 }
