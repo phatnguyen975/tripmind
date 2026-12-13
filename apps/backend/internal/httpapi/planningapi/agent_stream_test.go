@@ -58,6 +58,9 @@ func (r *streamRecorder) Flush() {
 	r.pending.Reset()
 }
 
+// SetWriteDeadline is accepted and has no effect: this client never stalls.
+func (r *streamRecorder) SetWriteDeadline(time.Time) error { return nil }
+
 // received is what the client has of a response that is still open.
 func (r *streamRecorder) received() string {
 	r.mu.Lock()
@@ -84,6 +87,8 @@ type streamState struct {
 	// the middleware has read it.
 	afterAdmission *accounts.Authority
 	confirmations  int
+	// duringRead, when set, holds the next run read until its context ends.
+	duringRead func()
 }
 
 func (s *streamState) change(change func(*streamState)) {
@@ -99,7 +104,17 @@ func (s *streamState) FindSession(_ context.Context, creatorID, id string) (plan
 	return planning.SessionRecord{ID: id, CreatorID: creatorID, Mode: planning.AgentMode}, nil
 }
 
-func (s *streamState) FindAgentRun(_ context.Context, _, _, runID string) (planning.AgentAdmissionResult, error) {
+func (s *streamState) FindAgentRun(ctx context.Context, _, _, runID string) (planning.AgentAdmissionResult, error) {
+	s.mu.Lock()
+	during := s.duringRead
+	s.duringRead = nil
+	s.mu.Unlock()
+	if during != nil {
+		during()
+		<-ctx.Done()
+		return planning.AgentAdmissionResult{}, ctx.Err()
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if runID != streamRunID {
@@ -131,10 +146,12 @@ type streamRig struct {
 	router  *gin.Engine
 	tokens  accounts.AccessTokens
 	state   *streamState
-	signals *planning.AgentProgressSignals
+	signals *countingSignals
 }
 
-func newStreamRig() *streamRig {
+func newStreamRig() *streamRig { return newBoundedStreamRig(AgentStreamBounds{}) }
+
+func newBoundedStreamRig(bounds AgentStreamBounds) *streamRig {
 	gin.SetMode(gin.TestMode)
 	state := &streamState{
 		run: planning.AgentAdmissionResult{
@@ -146,7 +163,7 @@ func newStreamRig() *streamRig {
 		},
 	}
 	r := &streamRig{
-		router: httpapi.NewRouter(""), state: state, signals: &planning.AgentProgressSignals{},
+		router: httpapi.NewRouter(""), state: state, signals: &countingSignals{AgentProgressSignals: &planning.AgentProgressSignals{}},
 		tokens: accounts.NewAccessTokens(bytes.Repeat([]byte{0x47}, 32)),
 	}
 	snapshots := planning.AgentSnapshots{Sessions: state, Runs: state}
@@ -155,6 +172,7 @@ func newStreamRig() *streamRig {
 		AgentSnapshots:     &snapshots,
 		AgentConfirmations: &planning.AgentConfirmations{Runs: snapshots, Store: state, Now: time.Now},
 		AgentProgress:      &planning.AgentProgressFollower{Snapshots: snapshots, Signals: r.signals, Now: time.Now},
+		AgentStreams:       bounds,
 	})
 	return r
 }
@@ -172,6 +190,7 @@ func (r *streamRig) token(t *testing.T, account string, issued time.Time) string
 type openRequest struct {
 	response *streamRecorder
 	done     chan struct{}
+	cancel   context.CancelFunc
 }
 
 func (o openRequest) finished() bool {
@@ -196,7 +215,7 @@ func (r *streamRig) open(t *testing.T, method, path, token, body string) openReq
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
-	opened := openRequest{response: &streamRecorder{header: http.Header{}}, done: make(chan struct{})}
+	opened := openRequest{response: &streamRecorder{header: http.Header{}}, done: make(chan struct{}), cancel: cancel}
 	go func() {
 		defer close(opened.done)
 		r.router.ServeHTTP(opened.response, request)

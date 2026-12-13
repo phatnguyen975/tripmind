@@ -44,6 +44,8 @@ type Services struct {
 	// AgentProgress follows the saved progress of a run for its stream; the
 	// route supplies Access from the request. Without it a run has no stream.
 	AgentProgress *planning.AgentProgressFollower
+	// AgentStreams bounds those streams; the zero value uses the defaults.
+	AgentStreams AgentStreamBounds
 	// AgentProposals reads checked proposals. Without it the proposal of a run
 	// has no route.
 	AgentProposals *planning.AgentProposals
@@ -79,7 +81,7 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 		registerAgentSnapshot(router, services.Authorization, *services.AgentSnapshots)
 	}
 	if services.AgentProgress != nil {
-		registerAgentStream(router, services.Authorization, *services.AgentProgress)
+		registerAgentStream(router, services.Authorization, *services.AgentProgress, services.AgentStreams)
 	}
 	if services.AgentProposals != nil {
 		registerAgentProposal(router, services.Authorization, *services.AgentProposals)
