@@ -74,13 +74,21 @@ func TestAgentSaveCancelsThePendingRunsOfTheSession(t *testing.T) {
 		t.Errorf("events appended by the Save = %d, want 3", appended)
 	}
 
-	events = p.count("agent_run_events")
+	if err := startElsewhere(); err != nil {
+		t.Errorf("Start after the Save = %v, want a free place in the queue", err)
+	}
+
+	// No request leaves a pending run in a saved session. One is stored here so
+	// that a replay has something it could wrongly cancel.
+	p.exec(`INSERT INTO agent_runs (id, session_id, actor_id, start_key, start_digest, input_revision, input_snapshot,
+		checked_release_id, model_profile_version, stage, state, stage_revision, progress_revision, queued_at, admitted_at)
+		SELECT gen_random_uuid(), session_id, actor_id, 'fixture-late', start_digest, input_revision, input_snapshot,
+			checked_release_id, model_profile_version, 'proposal', 'queued', 1, 1, queued_at, admitted_at
+		FROM agent_runs WHERE id = $1`, p.runID)
+	got, events = p.scalar(savedRuns, readOne), p.count("agent_run_events")
 	p.documentedAs(t, schedulesItem, "post", "200", p.save(t, linhID, saveKey, review.body()))
 	if replayed := p.scalar(savedRuns, readOne); replayed != got || p.count("agent_run_events") != events {
 		t.Errorf("a replay changed the runs:\n%s\nwas\n%s", replayed, got)
-	}
-	if err := startElsewhere(); err != nil {
-		t.Errorf("Start after the Save = %v, want a free place in the queue", err)
 	}
 }
 
