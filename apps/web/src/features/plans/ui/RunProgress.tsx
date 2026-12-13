@@ -59,21 +59,28 @@ export function RunPausedNotice({
   );
 }
 
+/** The way to the draft, where it can be edited or a proposal requested. */
+export function RunAlternatives({ sessionId }: { sessionId: string }) {
+  const { locale } = useLocale();
+  return (
+    <p>
+      <Link
+        to={`/plans/${encodeURIComponent(sessionId)}`}
+        className="inline-flex min-h-11 items-center font-semibold text-[var(--route)] underline underline-offset-4"
+      >
+        {plansMessages[locale].agentSupersededLink}
+      </Link>
+    </p>
+  );
+}
+
 /** The run was replaced, so it offers only the way back to the draft. */
 export function RunSupersededNotice({ sessionId }: { sessionId: string }) {
   const { locale } = useLocale();
-  const copy = plansMessages[locale];
   return (
     <div className="space-y-1">
-      <p>{copy.agentSuperseded}</p>
-      <p>
-        <Link
-          to={`/plans/${encodeURIComponent(sessionId)}`}
-          className="inline-flex min-h-11 items-center font-semibold text-[var(--route)] underline underline-offset-4"
-        >
-          {copy.agentSupersededLink}
-        </Link>
-      </p>
+      <p>{plansMessages[locale].agentSuperseded}</p>
+      <RunAlternatives sessionId={sessionId} />
     </div>
   );
 }

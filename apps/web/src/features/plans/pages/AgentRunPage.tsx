@@ -16,6 +16,7 @@ import {
 } from "../model/planAccess";
 import { isActiveRun } from "../model/followAgentRun";
 import { isRunSuperseded } from "../model/isRunSuperseded";
+import { journeyStep } from "../model/journeyStep";
 import { describePlanningProblem } from "../model/planningProblem";
 import { useAgentConfirmation } from "../model/useAgentConfirmation";
 import { useAgentProgress } from "../model/useAgentProgress";
@@ -24,15 +25,20 @@ import { useAgentResult } from "../model/useAgentResult";
 import { useAgentRun } from "../model/useAgentRun";
 import { useAgentSelection } from "../model/useAgentSelection";
 import { usePlanningSession } from "../model/usePlanningSession";
+import { AgentResultView } from "../ui/AgentResultView";
 import { AgentRunLayout } from "../ui/AgentRunLayout";
+import { JourneySteps } from "../ui/JourneySteps";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { ProposalReview } from "../ui/ProposalReview";
+import { ResultFold } from "../ui/ResultFold";
 import {
+  RunAlternatives,
   RunPausedNotice,
   RunProgressBar,
   RunSupersededNotice,
 } from "../ui/RunProgress";
 import { RunStatus } from "../ui/RunStatus";
+import { TripBrief } from "../ui/TripBrief";
 import { usePageHeading } from "../ui/usePageHeading";
 import { useRunAnnouncement } from "../ui/useRunAnnouncement";
 
@@ -90,7 +96,7 @@ export function AgentRunPage(props: AgentRunPageProps) {
     client,
     accountId,
     sessionId,
-    runId: run.data?.resultAvailable ? runId : null,
+    run: runId === null ? undefined : run.data,
   });
   const outcome = usePlanRequestOutcome(
     session.error ?? run.error ?? proposal.error ?? result.error,
@@ -153,6 +159,23 @@ export function AgentRunPage(props: AgentRunPageProps) {
   const proposalFailed =
     proposal.isError &&
     describePlanningProblem(proposal.error).kind !== "agentProposalUnavailable";
+  const resultUnavailable =
+    result.error !== null &&
+    describePlanningProblem(result.error).kind === "agentResultUnavailable";
+  const state = run.data?.state;
+  // Without a result to show, the way forward is in the workspace. A
+  // replaced run already says so.
+  const noResult =
+    !superseded &&
+    (resultUnavailable ||
+      ((state === "failed" || state === "limited") &&
+        !run.data?.resultAvailable));
+  const folded =
+    run.data !== undefined &&
+    run.data.resultAvailable &&
+    !isActiveRun(run.data) &&
+    state !== "awaitingConfirmation" &&
+    result.error === null;
 
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
@@ -178,51 +201,99 @@ export function AgentRunPage(props: AgentRunPageProps) {
           <AgentRunLayout
             sessionId={sessionId}
             below={
-              run.data &&
-              (proposal.data ? (
-                <ProposalReview
-                  sessionId={sessionId}
-                  proposal={proposal.data}
-                  // A replaced run keeps its content and offers no action.
-                  run={
-                    superseded ? { ...run.data, actions: noActions } : run.data
-                  }
-                  inputs={session.data.inputs}
-                  budgetVnd={
-                    // A group budget is read only through the evaluation.
-                    session.data.evaluation?.budget.amountVnd ??
-                    session.data.inputs.individualBudgetVnd
-                  }
-                  selections={selections}
-                  confirmation={
-                    superseded
-                      ? {
-                          ...confirmation,
-                          pressed: false,
-                          // Retrying is an action; a reason to read is not.
-                          notice:
-                            confirmation.notice === "busy" ||
-                            confirmation.notice === "failed"
-                              ? null
-                              : confirmation.notice,
+              run.data && (
+                <div className="space-y-4">
+                  {(proposal.data || result.data) && (
+                    <>
+                      <TripBrief
+                        inputs={session.data.inputs}
+                        budgetVnd={
+                          // A group budget is read only through the evaluation.
+                          session.data.evaluation?.budget.amountVnd ??
+                          session.data.inputs.individualBudgetVnd
                         }
-                      : confirmation
-                  }
-                  reading={run.isFetching}
-                />
-              ) : proposalFailed ? (
-                <FeedbackBanner
-                  tone="error"
-                  message={copy.proposalReadFailed}
-                  action={
-                    <Button onClick={() => void proposal.refetch()}>
-                      {copy.tryAgain}
-                    </Button>
-                  }
-                />
-              ) : proposal.isLoading ? (
-                <p role="status">{copy.proposalLoading}</p>
-              ) : null)
+                      />
+                      <JourneySteps current={journeyStep(run.data)} />
+                    </>
+                  )}
+                  {result.data ? (
+                    <AgentResultView
+                      sessionId={sessionId}
+                      result={result.data}
+                      inputs={session.data.inputs}
+                      earlier={isActiveRun(run.data)}
+                      offerDraft={
+                        !superseded &&
+                        !result.outdated &&
+                        run.data.state === "completed" &&
+                        result.data.validation.state === "valid" &&
+                        result.data.appliedDraftRevision !== null
+                      }
+                    />
+                  ) : result.error && !resultUnavailable ? (
+                    <FeedbackBanner
+                      tone="error"
+                      message={copy.resultReadFailed}
+                      action={
+                        <Button onClick={() => void result.refetch()}>
+                          {copy.tryAgain}
+                        </Button>
+                      }
+                    />
+                  ) : result.loading ? (
+                    <p role="status">{copy.resultLoading}</p>
+                  ) : null}
+                  {proposal.data ? (
+                    <ResultFold
+                      folded={folded}
+                      reselectable={
+                        !superseded && run.data.actions.editSelection
+                      }
+                      fallbackFocus={heading}
+                    >
+                      <ProposalReview
+                        sessionId={sessionId}
+                        proposal={proposal.data}
+                        // A replaced run keeps its content and offers no action.
+                        run={
+                          superseded
+                            ? { ...run.data, actions: noActions }
+                            : run.data
+                        }
+                        inputs={session.data.inputs}
+                        selections={selections}
+                        confirmation={
+                          superseded
+                            ? {
+                                ...confirmation,
+                                pressed: false,
+                                // Retrying is an action; a reason to read is not.
+                                notice:
+                                  confirmation.notice === "busy" ||
+                                  confirmation.notice === "failed"
+                                    ? null
+                                    : confirmation.notice,
+                              }
+                            : confirmation
+                        }
+                        reading={run.isFetching}
+                      />
+                    </ResultFold>
+                  ) : proposalFailed ? (
+                    <FeedbackBanner
+                      tone="error"
+                      message={copy.proposalReadFailed}
+                      action={
+                        <Button onClick={() => void proposal.refetch()}>
+                          {copy.tryAgain}
+                        </Button>
+                      }
+                    />
+                  ) : proposal.isLoading ? (
+                    <p role="status">{copy.proposalLoading}</p>
+                  ) : null}
+                </div>
+              )
             }
           >
             {session.data.mode !== "agent" ? (
@@ -234,6 +305,7 @@ export function AgentRunPage(props: AgentRunPageProps) {
                 {run.data && <RunStatus run={run.data} />}
                 {isActiveRun(run.data) && <RunProgressBar />}
                 {superseded && <RunSupersededNotice sessionId={sessionId} />}
+                {noResult && <RunAlternatives sessionId={sessionId} />}
                 {progress.paused && (
                   <RunPausedNotice
                     readFailed={run.isError}

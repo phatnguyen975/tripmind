@@ -294,3 +294,47 @@ describe("run progress messages", () => {
     },
   );
 });
+
+// The result of a run and its limit notices (FEAT-006-T10.5).
+const resultKeys = [
+  "resultTitle",
+  "resultLoading",
+  "resultReadFailed",
+  "resultValid",
+  "resultInvalid",
+  "resultUnchecked",
+  "resultPreviewNote",
+  "resultEarlier",
+  "resultViolations",
+  "resultWarnings",
+  "resultSpendingTitle",
+  "resultSpendingNote",
+  "resultTotal",
+  "resultNoStops",
+  "resultStopPlace",
+  "resultReviewSave",
+  "resultEdit",
+  "proposalReopen",
+  "agent.limit.toolLimit",
+  "agent.limit.processingLimit",
+  "agent.limit.repairLimit",
+  "agent.limit.providerLimit",
+  "agent.limit.other",
+] as const;
+
+describe("result messages", () => {
+  it.each(["vi", "en"] as const)(
+    "defines every key in %s with text and matching placeholders",
+    (locale) => {
+      const messages = plansMessages[locale] as Record<string, unknown>;
+      const other = plansMessages.vi as Record<string, unknown>;
+      for (const key of resultKeys) {
+        expect(typeof messages[key], `${locale}.${key}`).toBe("string");
+        expect(messages[key], `${locale}.${key}`).not.toBe("");
+        expect(String(messages[key]).match(/\{\w+\}/g), key).toEqual(
+          String(other[key]).match(/\{\w+\}/g),
+        );
+      }
+    },
+  );
+});

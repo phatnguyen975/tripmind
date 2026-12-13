@@ -6,8 +6,13 @@ import {
   plannerSession,
   stopUuid,
 } from "../../../../tests/support/plannerFixtures";
+import {
+  agentResult as sharedResult,
+  travelers,
+} from "../../../../tests/support/proposalFixtures";
 import { server } from "../../../../tests/support/server";
 import { describePlanningProblem } from "../model/planningProblem";
+import { agentResultSchema } from "./agentRunSchemas";
 import {
   adoptAgentRunResult,
   confirmAgentSelection,
@@ -640,6 +645,19 @@ describe("Agent run plan access handling", () => {
       const failure = await call().catch((error: unknown) => error);
 
       expect(describePlanningProblem(failure).kind).toBe(kind);
+    },
+  );
+});
+
+describe("shared result fixtures", () => {
+  // The route tests serve these; one the client rejects would hide as an
+  // unreadable result.
+  it.each(["valid", "invalid", "unchecked"] as const)(
+    "accepts the %s result",
+    (state) => {
+      expect(() =>
+        agentResultSchema.parse(sharedResult(travelers(2), { state })),
+      ).not.toThrow();
     },
   );
 });

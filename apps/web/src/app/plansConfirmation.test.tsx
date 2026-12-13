@@ -12,6 +12,7 @@ import {
   serveSession,
 } from "../../tests/support/plans";
 import {
+  agentResult,
   placeId,
   proposal,
   proposalRun,
@@ -108,6 +109,7 @@ function serve({
       if (read.selection) read.selection = selection;
       return HttpResponse.json(read);
     }),
+    http.get(`${runUrl}/result`, () => HttpResponse.json(agentResult(group))),
     http.put(`${runUrl}/selection`, async ({ request }) => {
       const sent = (await request.json()) as Selection;
       selection = {
@@ -144,6 +146,9 @@ const confirmName = "Xác nhận và tạo lịch";
 const confirmButton = () => screen.findByRole("button", { name: confirmName });
 const queryConfirm = () => screen.queryByRole("button", { name: /xác nhận/i });
 const button = (name: string) => screen.findByRole("button", { name });
+/** A finished generation keeps the proposal behind this control. */
+const reopenProposal = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(await button("Xem lại địa điểm đã chọn"));
 const panel = () => screen.findByRole("region", { name: "Lựa chọn của bạn" });
 const announced = (text: string) =>
   waitFor(() =>
@@ -441,6 +446,7 @@ describe("Agent confirmation: after a generation", () => {
     const user = userEvent.setup();
     serve({ saved: { confirmed: true }, snapshot: generated });
     renderRoute();
+    await reopenProposal(user);
 
     const region = within(await panel());
     expect(region.getByText("Đã xác nhận")).toBeVisible();
@@ -478,6 +484,7 @@ describe("Agent confirmation: a run that cannot be read again", () => {
     );
     renderRoute();
 
+    await reopenProposal(user);
     await user.click(await button(`Ghim ${museum}`));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(

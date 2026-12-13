@@ -14,6 +14,17 @@ const stateTone: Record<AgentRun["state"], StatusTone> = {
   cancelled: "neutral",
 };
 
+/** Names a limit that stopped work; any other error has a general name. */
+function errorTitle(copy: (typeof plansMessages)["vi"], code: string) {
+  const limits: Record<string, string> = {
+    toolLimit: copy["agent.limit.toolLimit"],
+    processingLimit: copy["agent.limit.processingLimit"],
+    repairLimit: copy["agent.limit.repairLimit"],
+    providerLimit: copy["agent.limit.providerLimit"],
+  };
+  return limits[code] ?? copy["agent.limit.other"];
+}
+
 /** The saved state and progress of a run, and why it stopped. */
 export function RunStatus({ run }: { run: AgentRun }) {
   const { locale } = useLocale();
@@ -29,7 +40,11 @@ export function RunStatus({ run }: { run: AgentRun }) {
       </p>
       {run.outcome &&
         (run.outcome.severity === "error" ? (
-          <FeedbackBanner tone="error" message={run.outcome.message} />
+          <FeedbackBanner
+            tone="error"
+            title={errorTitle(copy, run.outcome.code)}
+            message={run.outcome.message}
+          />
         ) : (
           <p>{run.outcome.message}</p>
         ))}
