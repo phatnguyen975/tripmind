@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+	"log/slog"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -8,11 +10,13 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/weather"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
+	"github.com/phatnguyen975/tripmind/backend/internal/executor"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi/planningapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
+	"go.opentelemetry.io/otel"
 )
 
 // openMeteoBaseURL is the Open-Meteo forecast service.
@@ -24,17 +28,31 @@ const openMeteoBaseURL = "https://api.open-meteo.com"
 // the evaluation that started it, so only that timeout ends a hanging one.
 func forecastConfig() weather.Config { return weather.Config{BaseURL: openMeteoBaseURL} }
 
-// registerPlanning binds the planning adapters and operations to the Itinerary
-// Planning routes. They are registered together with accounts, whose access tokens
-// and account records they depend on, so the health-only configuration and a
-// server without account settings expose no planning route. The server calls
-// Open-Meteo for rain forecasts when it evaluates an outdoor stop.
-func registerPlanning(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings, agent config.AgentPlanningConfig) {
-	planningapi.RegisterRoutes(router, planningServices(pool, settings, agent))
+// AgentStages supplies the provider profile lookup and stage implementation.
+type AgentStages struct {
+	ResolveProfile func(context.Context, string) (planning.AgentExecutionProfile, error)
+	Execute        func(context.Context, planning.AgentStage) (planning.AgentStageOutput, error)
+}
+
+func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool,
+	settings accountSettings, agent config.AgentPlanningConfig, stages AgentStages,
+) func() {
+	var wake, stop func()
+	if agent.Enabled && stages.ResolveProfile != nil && stages.Execute != nil {
+		runner := planning.AgentStageRunner{
+			Store: postgres.PlanningAgentWork{Pool: pool, Now: time.Now}, Now: time.Now,
+			ResolveProfile: stages.ResolveProfile, Execute: stages.Execute,
+			Evidence: planningRunEvidence(slog.Default(), otel.Tracer("tripmind/planning")),
+		}
+		const lease = planning.AgentProcessingLimit + 15*time.Second
+		wake, stop = executor.StartPlanning(ctx, agent.ProcessingLimit, lease, time.Second, runner.RunOne)
+	}
+	planningapi.RegisterRoutes(router, planningServices(pool, settings, agent, wake))
+	return stop
 }
 
 // planningServices composes the planning operations.
-func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config.AgentPlanningConfig) planningapi.Services {
+func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config.AgentPlanningConfig, wake func()) planningapi.Services {
 	facts := places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: pool}}
 	evaluator := planning.Evaluator{
 		Evidence: planning.Evidence{
@@ -71,6 +89,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		services.AgentStart = planning.AgentAdmissions{
 			Store: postgres.PlanningAgentAdmissions{Pool: pool}, Now: time.Now,
 			ProfileVersion: agent.ProfileVersion, PendingLimit: agent.PendingLimit,
+			Wake: wake,
 		}
 	}
 	return services

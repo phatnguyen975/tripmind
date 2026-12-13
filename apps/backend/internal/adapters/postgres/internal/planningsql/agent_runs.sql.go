@@ -14,11 +14,16 @@ import (
 const cancelPendingAgentRuns = `-- name: CancelPendingAgentRuns :exec
 WITH cancelled AS (
     UPDATE agent_runs
-    SET state = 'cancelled', claim_token = NULL, claim_expires_at = NULL,
+    SET state = 'cancelled', claim_token = NULL, claim_expires_at = NULL, processing_accounted_at = NULL,
         stage_revision = stage_revision + 1, progress_revision = progress_revision + 1,
         progress_code = 'finished', outcome_code = $1::text, finished_at = $2
     WHERE id = ANY($3::uuid[])
     RETURNING id, stage_revision, finished_at, outcome_code
+), interrupted AS (
+    UPDATE agent_run_events e
+    SET outcome = 'interrupted', details = e.details || jsonb_build_object('interruptedAt', c.finished_at)
+    FROM cancelled c
+    WHERE e.run_id = c.id AND e.outcome = 'reserved'
 )
 INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
 SELECT c.id, COALESCE((SELECT max(event_no) FROM agent_run_events WHERE run_id = c.id), 0) + 1,

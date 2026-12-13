@@ -49,3 +49,11 @@ SELECT m.group_id
 FROM group_memberships AS m
 WHERE m.account_id = $1
 ORDER BY m.group_id;
+
+-- name: HasPlanningGroupMembership :one
+-- Claiming needs only a current membership read. The guarded result write
+-- takes the owning group lock separately and rechecks authority.
+SELECT EXISTS (
+    SELECT 1 FROM group_memberships
+    WHERE group_id = sqlc.arg(group_id) AND account_id = sqlc.arg(account_id)
+)::boolean AS is_member;

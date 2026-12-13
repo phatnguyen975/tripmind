@@ -37,3 +37,14 @@ func TestAgentSnapshotProjectionUsesSafeOutcome(t *testing.T) {
 		t.Fatalf("unsafe or inconsistent projection: %+v and %+v", english, vietnamese)
 	}
 }
+
+func TestAgentSnapshotProjectionReportsSafeStageFailures(t *testing.T) {
+	for _, code := range []string{"profileUnavailable", "checkpointUnavailable"} {
+		run := planning.AgentAdmissionResult{State: "failed", OutcomeCode: &code}
+		en := agentSnapshotBody(run, planning.English)
+		vi := agentSnapshotBody(run, planning.Vietnamese)
+		if en.Outcome.Code != code || en.Outcome.Severity != "error" || en.Outcome.Message == vi.Outcome.Message {
+			t.Errorf("stage failure projection: %+v and %+v", en.Outcome, vi.Outcome)
+		}
+	}
+}

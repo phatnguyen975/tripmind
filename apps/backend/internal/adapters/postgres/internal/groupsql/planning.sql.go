@@ -11,6 +11,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const hasPlanningGroupMembership = `-- name: HasPlanningGroupMembership :one
+SELECT EXISTS (
+    SELECT 1 FROM group_memberships
+    WHERE group_id = $1 AND account_id = $2
+)::boolean AS is_member
+`
+
+type HasPlanningGroupMembershipParams struct {
+	GroupID   pgtype.UUID
+	AccountID pgtype.UUID
+}
+
+// Claiming needs only a current membership read. The guarded result write
+// takes the owning group lock separately and rechecks authority.
+func (q *Queries) HasPlanningGroupMembership(ctx context.Context, arg HasPlanningGroupMembershipParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasPlanningGroupMembership, arg.GroupID, arg.AccountID)
+	var is_member bool
+	err := row.Scan(&is_member)
+	return is_member, err
+}
+
 const listGroupPlanningMembers = `-- name: ListGroupPlanningMembers :many
 SELECT g.budget_vnd,
        m.account_id,

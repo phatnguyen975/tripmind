@@ -1,0 +1,163 @@
+package planning
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+)
+
+type isolatedAgentStageStore struct {
+	claim       AgentClaim
+	input       AgentStageInput
+	progress    AgentProgress
+	result      *AgentStageData
+	reserved    int
+	resolutions int
+}
+
+func (s *isolatedAgentStageStore) Claim(context.Context, int, time.Duration) (AgentClaim, bool, error) {
+	return s.claim, true, nil
+}
+
+func (s *isolatedAgentStageStore) LoadAgentStage(context.Context, AgentClaim) (AgentStageInput, error) {
+	return s.input, nil
+}
+
+func (s *isolatedAgentStageStore) CommitAgentStage(_ context.Context, _ AgentClaim, data *AgentStageData, progress AgentProgress) error {
+	s.progress, s.result = progress, data
+	return nil
+}
+
+func (s *isolatedAgentStageStore) ReserveDispatch(_ context.Context, _ AgentClaim, request AgentDispatchRequest) (AgentDispatchReservation, error) {
+	allowance, err := s.input.Usage.Allow(request.Operation, request.BatchSize)
+	if err != nil {
+		return AgentDispatchReservation{}, err
+	}
+	s.input.Usage.ToolAttempts += allowance.ToolAttempts
+	s.reserved++
+	return AgentDispatchReservation{RunID: s.claim.RunID, FirstEventNo: int64(s.reserved),
+		AttemptCount: max(1, allowance.ToolAttempts), Deadline: s.claim.ExpiresAt}, nil
+}
+
+func (s *isolatedAgentStageStore) SettleDispatch(_ context.Context, _ AgentClaim, _ AgentDispatchReservation, report AgentDispatchSettlement) error {
+	if len(report.Outcomes) != 1 || report.Outcomes[0] != AgentAttemptSucceeded {
+		return errors.New("unexpected isolated settlement")
+	}
+	s.resolutions++
+	return nil
+}
+
+func TestAgentStageRunnerUsesIsolatedAllowance(t *testing.T) {
+	now := time.Date(2026, 12, 7, 4, 0, 0, 0, time.UTC)
+	selection, oldSelection := int64(3), int64(2)
+	profile := AgentExecutionProfile{Version: "pinned", Provider: "fake", Model: "fixture", PromptRevision: "prompt-1", ToolSchemaRevision: "tools-1"}
+	for _, tc := range []struct {
+		name           string
+		started        int
+		wantCalls      int
+		wantState      string
+		wantOutcome    string
+		resultRevision *int64
+	}{
+		{"optional tool round exceeds allowance", 9, 0, "limited", "toolLimit", &selection},
+		{"prior selection result stays outside the new result", 9, 0, "limited", "toolLimit", &oldSelection},
+		{"last mandatory checks complete", 10, 2, "completed", "", &selection},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &isolatedAgentStageStore{
+				claim: AgentClaim{RunID: "run", Stage: "generation", StageRevision: 2, ProfileVersion: profile.Version,
+					SelectionRevision: &selection, ExpiresAt: now.Add(time.Minute)},
+				input: AgentStageInput{Usage: AgentUsage{ToolAttempts: tc.started}},
+			}
+			dispatched := 0
+			var isolated int
+			run := AgentStageRunner{
+				Store: store, Now: func() time.Time { return now },
+				IsolatedAttempts: func(event AgentRunEvidence, args json.RawMessage) {
+					isolated++
+					if event.EventNo != int64(isolated) || string(args) != `{"private":"fixture"}` {
+						t.Errorf("isolated attempt = %+v, %s", event, args)
+					}
+				},
+				ResolveProfile: func(_ context.Context, version string) (AgentExecutionProfile, error) {
+					if version != profile.Version {
+						t.Fatalf("requested profile %q, want %q", version, profile.Version)
+					}
+					return profile, nil
+				},
+				Execute: func(ctx context.Context, stage AgentStage) (AgentStageOutput, error) {
+					if stage.Profile != profile {
+						t.Fatalf("stage profile = %+v", stage.Profile)
+					}
+					call := func(ctx context.Context) ([]AgentAttemptReport, error) {
+						if _, ok := ctx.Deadline(); !ok {
+							t.Error("dispatch has no deadline")
+						}
+						dispatched++
+						return []AgentAttemptReport{{Outcome: AgentAttemptSucceeded, OriginalArguments: json.RawMessage(`{"private":"fixture"}`)}}, nil
+					}
+					result := &AgentAvailableResult[AgentStageResult]{SelectionRevision: tc.resultRevision,
+						Value: AgentStageResult{Validation: "unchecked", PlaceIDs: []string{"p001"}}}
+					data := &AgentStageData{Result: result}
+					if tc.started == 9 {
+						err := stage.DispatchObserved(ctx, AgentDispatchRequest{Operation: AgentOptionalToolBatch, BatchSize: 2, Window: time.Second}, call)
+						return AgentStageOutput{Data: data}, err
+					}
+					for _, operation := range []AgentOperation{AgentCostCheck, AgentValidationCheck} {
+						if err := stage.DispatchObserved(ctx, AgentDispatchRequest{Operation: operation, Window: time.Second}, call); err != nil {
+							return AgentStageOutput{}, err
+						}
+					}
+					result.Value.Validation = "valid"
+					return AgentStageOutput{Data: data, Progress: AgentProgress{State: "completed", Milestone: "finished"}}, nil
+				},
+			}
+			found, err := run.RunOne(t.Context(), 1, time.Minute)
+			if err != nil || !found || dispatched != tc.wantCalls || isolated != tc.wantCalls ||
+				store.reserved != tc.wantCalls || store.resolutions != tc.wantCalls ||
+				store.progress.State != tc.wantState || store.progress.Outcome != tc.wantOutcome {
+				t.Fatalf("run = %t, %v, dispatched %d, store %+v", found, err, dispatched, store)
+			}
+			if (tc.resultRevision == &selection) != (store.result != nil && store.result.Result != nil) {
+				t.Fatalf("selection-scoped result = %+v", store.result)
+			}
+			if tc.wantState == "completed" && (store.input.Usage.ToolAttempts != 12 || store.result.Result.Value.Validation != "valid") {
+				t.Fatalf("last-check completion = %+v", store)
+			}
+		})
+	}
+}
+
+func TestAgentStageRunnerKeepsCheckedResultOnLimit(t *testing.T) {
+	now := time.Now()
+	current, stale := int64(2), int64(1)
+	checked := &AgentAvailableResult[AgentStageResult]{SelectionRevision: &current,
+		Value: AgentStageResult{Validation: "valid", PlaceIDs: []string{"p001"}}}
+	store := &isolatedAgentStageStore{
+		claim: AgentClaim{Stage: "generation", StageRevision: 2, SelectionRevision: &current,
+			ProfileVersion: "fixture", ExpiresAt: now.Add(time.Minute)},
+		input: AgentStageInput{Checkpoint: AgentStageData{Result: checked}},
+	}
+	for _, revision := range []*int64{&current, &stale} {
+		runner := AgentStageRunner{Store: store, Now: func() time.Time { return now },
+			ResolveProfile: func(_ context.Context, version string) (AgentExecutionProfile, error) {
+				return AgentExecutionProfile{Version: version, Provider: "fake", Model: "fake",
+					PromptRevision: "p1", ToolSchemaRevision: "t1"}, nil
+			},
+			Execute: func(context.Context, AgentStage) (AgentStageOutput, error) {
+				return AgentStageOutput{Data: &AgentStageData{Result: &AgentAvailableResult[AgentStageResult]{
+					SelectionRevision: revision, Value: AgentStageResult{Validation: "unchecked", PlaceIDs: []string{"p002"}},
+				}}}, AgentToolLimitReached
+			},
+		}
+		if _, err := runner.RunOne(t.Context(), 1, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		if store.result == nil || store.result.Result == nil || store.result.Result.Value.Validation != "valid" ||
+			len(store.result.Result.Value.PlaceIDs) != 1 || store.result.Result.Value.PlaceIDs[0] != "p001" {
+			t.Fatalf("limit replaced the checked result: %+v", store.result)
+		}
+	}
+}

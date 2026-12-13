@@ -23,6 +23,10 @@ func validateWithoutDatabase(get config.Settings) error {
 // PostgreSQL, then returns the registrations to run once the pool is ready.
 // Add a capability by preparing it here and keeping its wiring in its own file.
 func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistration, error) {
+	return prepareRouteGroupsWithAgentStages(get, webOrigin, AgentStages{})
+}
+
+func prepareRouteGroupsWithAgentStages(get config.Settings, webOrigin string, stages AgentStages) ([]routeRegistration, error) {
 	var groups []routeRegistration
 
 	places, placesEnabled, err := loadPlaceSettings(get)
@@ -55,9 +59,8 @@ func prepareRouteGroups(get config.Settings, webOrigin string) ([]routeRegistrat
 			return nil // place activity owns no background work to stop
 		})
 		// Itinerary Planning needs the same session and account records.
-		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
-			registerPlanning(router, pool, accounts, agentPlanning)
-			return nil // planning owns no background work to stop
+		groups = append(groups, func(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
+			return registerPlanning(ctx, router, pool, accounts, agentPlanning, stages)
 		})
 		// Moments and Reactions need the same session and account records.
 		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {

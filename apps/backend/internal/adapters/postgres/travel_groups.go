@@ -453,6 +453,12 @@ func (s TravelGroups) MemberGroupIDs(ctx context.Context, accountID string) ([]s
 	return ids, nil
 }
 
+func hasPlanningGroupMembership(ctx context.Context, tx pgx.Tx, group, actor pgtype.UUID) (bool, error) {
+	return groupsql.New(tx).HasPlanningGroupMembership(ctx, groupsql.HasPlanningGroupMembershipParams{
+		GroupID: group, AccountID: actor,
+	})
+}
+
 // LockedGroupPlanningInputs is the transaction-bound form of
 // PlanningInputsForMember for Itinerary Planning's Save. It runs on the
 // caller's transaction: it takes the group row FOR UPDATE, so group budget,
