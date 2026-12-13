@@ -530,19 +530,21 @@ func testPlanningConformance(t *testing.T) {
 	if disabledStart.status != http.StatusNotFound {
 		t.Fatalf("Agent Start is exposed with the capability disabled: %s", disabledStart.body)
 	}
+	// A registered route would answer with a problem of its own; an absent one
+	// does not.
 	disabledProposal := l.call(t, linhID, http.MethodGet,
 		"/planning-sessions/"+linhSession+"/agent-runs/"+unknownID+"/proposal", "")
-	if disabledProposal.status != http.StatusNotFound || strings.Contains(string(disabledProposal.body), "agent-") {
+	if disabledProposal.status != http.StatusNotFound || strings.Contains(string(disabledProposal.body), "urn:tripmind:problem:") {
 		t.Fatalf("Agent proposals are exposed with the capability disabled: %s", disabledProposal.body)
 	}
 	disabledSelection := l.call(t, linhID, http.MethodPut,
 		"/planning-sessions/"+linhSession+"/agent-runs/"+unknownID+"/selection", selectionJSON(1, nil, nil))
-	if disabledSelection.status != http.StatusNotFound || strings.Contains(string(disabledSelection.body), "agent-") {
+	if disabledSelection.status != http.StatusNotFound || strings.Contains(string(disabledSelection.body), "urn:tripmind:problem:") {
 		t.Fatalf("Agent selections are exposed with the capability disabled: %s", disabledSelection.body)
 	}
 	disabledConfirmation := l.call(t, linhID, http.MethodPost,
 		"/planning-sessions/"+linhSession+"/agent-runs/"+unknownID+"/confirmation", revisionJSON(1))
-	if disabledConfirmation.status != http.StatusNotFound || strings.Contains(string(disabledConfirmation.body), "agent-") {
+	if disabledConfirmation.status != http.StatusNotFound || strings.Contains(string(disabledConfirmation.body), "urn:tripmind:problem:") {
 		t.Fatalf("Agent confirmation is exposed with the capability disabled: %s", disabledConfirmation.body)
 	}
 	if got := start.header.Get("Location"); got != "/planning-sessions/"+linhSession {
