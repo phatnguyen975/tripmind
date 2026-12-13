@@ -61,5 +61,60 @@
       "target": "docs/features/FEAT-016/ui-prototype/README.md",
       "revision": "bcafa606cb535ca7b3ba01fdd0d7cc6b3bea7951"
     }
+  ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver the Go backend and React web application as independently verifiable tracks coordinated by the pinned FEAT-016 Publishing and Promotional Moderation OpenAPI contract (ten /promotions and /admin/promotions operations plus additive Post.images on /posts). One maintainer owns both tracks, so they may run in sequence or interleave without blocking each other before integration. The backend track owns the additive Goose migration creating post_moderation_events, post_revision_images, posts_promotion_creation_key, and the three promotion queue/owner indexes; sqlc bindings; server-side image magic-bytes/size/count validation and out-of-transaction Cloudflare R2 image upload with best-effort orphan cleanup; business authoring (create with Idempotency-Key replay, list/filter, detail with privacy-filtered history, revision-checked edit, idempotent withdrawal) and administrator moderation (oldest-first queue, full revision/history detail, revision-checked approve/reject/remove, suspended-owner approval block), plus Post.images on /posts; verified with Go unit tests, in-process HTTP contract tests using a fake media adapter, and disposable PostgreSQL 18 concurrency/suspension integration tests. The web track owns the role-gated Promotions and Moderation navigation links in AppShell, the shared feed Promoted badge and adaptive 1-4 image gallery with modal lightbox, the /promotions and /promotions/:postId business workspace (status filters, Tiptap + 0-4 image composer, retained/added image editing, stale-revision rebase, withdrawal confirmation), and the /admin/promotions and /admin/promotions/:postId moderation queue and revision/history review dialogs, localization (vi/en), both themes, and accessibility; verified with Vitest/React Testing Library component tests and MSW using contract-aligned responses. A final integration ticket proves the joined boundary through Chromium, the running Go API, isolated PostgreSQL 18, real FEAT-001/FEAT-009 sessions, and controlled R2 media storage with synthetic accounts, exercises direct 401/403/404/409/413/422/503 API denials and live OpenAPI conformance with Postman CLI (TS-15), verifies planning exclusion (CON-03), and runs TS-08 WCAG 2.2 AA and responsive layout checks.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-016/spec.md#nfr-004-real-boundary-acceptance-and-exposure-isolation",
+        "revision": "f11a3ab1816236ea6b99b08fee60abe2f9787e14"
+      }
+    ],
+    "exposure-boundary": "Confine unfinished promotional post and moderation behavior—including /promotions, /promotions/:postId, /admin/promotions, /admin/promotions/:postId, role-gated navigation links, promotional image uploads, and all ten Publishing/Promotional Moderation API operations—to isolated development, CI, or authorized release verification environments. Before public exposure, demonstrate the full UJ-07 promotional lifecycle end to end through Chromium, the Go API, PostgreSQL 18, real FEAT-001/FEAT-009 sessions, and controlled R2 media storage in an authorized isolated environment, confirm Cache-Control: no-store on all responses, verify promotional content never enters Itinerary Planning inputs, and obtain separate release authorization."
+  },
+  "tickets": [
+    {
+      "id": "FEAT-016-T01",
+      "native-ref": {
+        "number": 632,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/632"
+      }
+    },
+    {
+      "id": "FEAT-016-T02",
+      "native-ref": {
+        "number": 633,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/633"
+      }
+    },
+    {
+      "id": "FEAT-016-T03",
+      "native-ref": {
+        "number": 634,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/634"
+      }
+    },
+    {
+      "id": "FEAT-016-T04",
+      "native-ref": {
+        "number": 635,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/635"
+      }
+    },
+    {
+      "id": "FEAT-016-T05",
+      "native-ref": {
+        "number": 636,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/636"
+      }
+    },
+    {
+      "id": "FEAT-016-T06",
+      "native-ref": {
+        "number": 637,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/637"
+      }
+    }
   ]
 }
