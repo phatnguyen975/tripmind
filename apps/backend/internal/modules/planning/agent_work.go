@@ -7,6 +7,8 @@ import (
 
 var ErrAgentClaimStale = errors.New("agent work claim is stale")
 
+var ErrAgentChecksIncomplete = errors.New("agent completion requires both mandatory checks for the current selection")
+
 // AgentClaim binds a worker to the workspace revisions it observed at claim time.
 type AgentClaim struct {
 	RunID, SessionID, ActorID, Token string

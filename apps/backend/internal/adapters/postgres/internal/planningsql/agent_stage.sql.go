@@ -42,6 +42,47 @@ func (q *Queries) ListAgentStageCalendarPins(ctx context.Context, runID pgtype.U
 	return items, nil
 }
 
+const readAgentMandatoryCheckOutcomes = `-- name: ReadAgentMandatoryCheckOutcomes :many
+SELECT coalesce(e.details->>'operation', '')::text AS operation, e.outcome
+FROM agent_run_events e
+WHERE e.run_id = $1 AND e.stage_revision = $2
+    AND e.details->'selectionRevision' = to_jsonb($3::bigint)
+    AND e.details->>'operation' IN ('costCheck', 'validationCheck', 'repair')
+ORDER BY e.event_no DESC LIMIT 2
+`
+
+type ReadAgentMandatoryCheckOutcomesParams struct {
+	RunID             pgtype.UUID
+	StageRevision     int64
+	SelectionRevision *int64
+}
+
+type ReadAgentMandatoryCheckOutcomesRow struct {
+	Operation string
+	Outcome   string
+}
+
+// A later cost check or repair invalidates an older successful pair.
+func (q *Queries) ReadAgentMandatoryCheckOutcomes(ctx context.Context, arg ReadAgentMandatoryCheckOutcomesParams) ([]ReadAgentMandatoryCheckOutcomesRow, error) {
+	rows, err := q.db.Query(ctx, readAgentMandatoryCheckOutcomes, arg.RunID, arg.StageRevision, arg.SelectionRevision)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReadAgentMandatoryCheckOutcomesRow
+	for rows.Next() {
+		var i ReadAgentMandatoryCheckOutcomesRow
+		if err := rows.Scan(&i.Operation, &i.Outcome); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const readAgentStageInputs = `-- name: ReadAgentStageInputs :one
 SELECT r.input_snapshot, r.checked_release_id, r.checkpoint,
     COALESCE((SELECT greatest(0, extract(epoch FROM (r.queued_at - e.recorded_at)) * 1000)::bigint

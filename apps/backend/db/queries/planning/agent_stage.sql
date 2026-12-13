@@ -11,3 +11,12 @@ FROM agent_runs r WHERE r.id = sqlc.arg(run_id);
 SELECT calendar_release_id, calendar_year FROM planning_calendar_uses
 WHERE run_id = sqlc.arg(run_id)
 ORDER BY calendar_year;
+
+-- name: ReadAgentMandatoryCheckOutcomes :many
+-- A later cost check or repair invalidates an older successful pair.
+SELECT coalesce(e.details->>'operation', '')::text AS operation, e.outcome
+FROM agent_run_events e
+WHERE e.run_id = sqlc.arg(run_id) AND e.stage_revision = sqlc.arg(stage_revision)
+    AND e.details->'selectionRevision' = to_jsonb(sqlc.narg(selection_revision)::bigint)
+    AND e.details->>'operation' IN ('costCheck', 'validationCheck', 'repair')
+ORDER BY e.event_no DESC LIMIT 2;

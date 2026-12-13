@@ -12,7 +12,7 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
-var errAgentDispatchPending = errors.New("Agent run has unresolved dispatch work")
+var errAgentDispatchPending = errors.New("run has unresolved Agent dispatch work")
 
 func (w PlanningAgentWork) ReserveDispatch(ctx context.Context, claim planning.AgentClaim, request planning.AgentDispatchRequest) (planning.AgentDispatchReservation, error) {
 	if request.Window < time.Microsecond {
@@ -89,7 +89,7 @@ func (w PlanningAgentWork) SettleDispatch(ctx context.Context, claim planning.Ag
 
 	completedAt := settlement.CompletedAt.Truncate(time.Microsecond)
 	if len(settlement.Evidence) != 0 && len(settlement.Evidence) != len(outcomes) {
-		return errors.New("Agent evidence must match the attempt count")
+		return errors.New("evidence must match the Agent attempt count")
 	}
 	safe := make([]planning.AgentAttemptEvidence, len(outcomes))
 	for i, evidence := range settlement.Evidence {
@@ -118,13 +118,13 @@ func (w PlanningAgentWork) SettleDispatch(ctx context.Context, claim planning.Ag
 			details.AttemptCount != reservation.AttemptCount || !details.Deadline.Equal(reservation.Deadline) ||
 			details.ReservedMs <= 0 || !event.RecordedAt.Valid ||
 			completedAt.Before(event.RecordedAt.Time) || completedAt.After(at.Time) {
-			return errors.New("Agent settlement does not match a dispatch reservation")
+			return errors.New("agent settlement does not match a dispatch reservation")
 		}
 		if event.Outcome != "reserved" {
 			return replayAgentSettlement(ctx, q, key, details, completedAt, outcomes)
 		}
 		if completedAt.After(details.Deadline) && slices.Contains(outcomes, string(planning.AgentAttemptSucceeded)) {
-			return errors.New("Agent dispatch result arrived after its deadline")
+			return errors.New("agent dispatch result arrived after its deadline")
 		}
 		return settleAgentReservation(ctx, q, key, details, event.RecordedAt.Time, completedAt, outcomes, evidence)
 	})
@@ -143,14 +143,14 @@ func replayAgentSettlement(ctx context.Context, q *planningsql.Queries, key plan
 	details agentDispatchDetails, completedAt time.Time, outcomes []string,
 ) error {
 	if !details.CompletedAt.Equal(completedAt) {
-		return errors.New("Agent dispatch is interrupted or already settled differently")
+		return errors.New("agent dispatch is interrupted or already settled differently")
 	}
 	recorded, err := q.ListAgentDispatchOutcomes(ctx, key)
 	if err != nil {
 		return err
 	}
 	if !slices.Equal(recorded, outcomes) {
-		return errors.New("Agent dispatch outcomes conflict with the committed settlement")
+		return errors.New("agent dispatch outcomes conflict with the committed settlement")
 	}
 	return nil
 }
@@ -163,7 +163,7 @@ func settleAgentReservation(ctx context.Context, q *planningsql.Queries, key pla
 		return err
 	}
 	if row.ProcessingMs < details.ReservedMs || !row.ProcessingAccountedAt.Time.Equal(startedAt) {
-		return errors.New("Agent dispatch usage does not match its reservation")
+		return errors.New("agent dispatch usage does not match its reservation")
 	}
 
 	completion := pgtype.Timestamptz{Time: completedAt, Valid: true}
@@ -176,7 +176,7 @@ func settleAgentReservation(ctx context.Context, q *planningsql.Queries, key pla
 		return err
 	}
 	if updated != int64(key.AttemptCount) {
-		return errors.New("Agent dispatch reservation is incomplete")
+		return errors.New("agent dispatch reservation is incomplete")
 	}
 
 	usage := agentUsage(row)

@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	ErrAgentCheckpointInvalid = errors.New("Agent checkpoint is invalid or incompatible")
-	ErrAgentStageInterrupted  = errors.New("Agent stage dispatch outcome is unknown")
+	ErrAgentCheckpointInvalid = errors.New("agent checkpoint is invalid or incompatible")
+	ErrAgentStageInterrupted  = errors.New("agent stage dispatch outcome is unknown")
 )
 
 // AgentExecutionProfile identifies immutable deployment artifacts. Credentials
@@ -98,7 +98,7 @@ type AgentStageRunner struct {
 
 func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Duration) (bool, error) {
 	if r.Store == nil || r.Now == nil || r.ResolveProfile == nil || r.Execute == nil {
-		return false, errors.New("Agent stage runner is not configured")
+		return false, errors.New("agent stage runner is not configured")
 	}
 	claim, found, err := r.Store.Claim(ctx, limit, lease)
 	if err != nil || !found {
@@ -150,7 +150,7 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 		},
 		Dispatch: func(ctx context.Context, request AgentDispatchRequest, call AgentDispatchCall) error {
 			if call == nil {
-				return errors.New("Agent dispatch is missing its work")
+				return errors.New("agent dispatch is missing its work")
 			}
 			return r.dispatch(ctx, claim, request, func(ctx context.Context) ([]AgentAttemptReport, error) {
 				outcomes, err := call(ctx)
@@ -174,13 +174,18 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 		output.Progress = limit.Progress()
 	}
 	if output.Progress.State == "" || output.Progress.State == "processing" {
-		return true, errors.New("Agent stage did not return a stage outcome")
+		return true, errors.New("agent stage did not return a stage outcome")
 	}
 	if output.Data != nil {
-		latest = output.Data.ForSelection(claim.SelectionRevision)
+		candidate := output.Data.ForSelection(claim.SelectionRevision)
+		if output.Progress.State == "limited" && (candidate.Result == nil ||
+			(latest.Result != nil && latest.Result.Value.Validation == "valid" && candidate.Result.Value.Validation != "valid")) {
+			candidate.Result = latest.Result
+		}
+		latest = candidate
 	}
 	if output.Progress.State == "completed" && (latest.Result == nil || latest.Result.Value.Validation != "valid") {
-		return true, errors.New("Agent stage completion requires a valid checked result")
+		return true, errors.New("agent stage completion requires a valid checked result")
 	}
 	return true, r.commit(ctx, claim, &latest, output.Progress)
 }
@@ -193,7 +198,7 @@ func (p AgentExecutionProfile) matches(version string) bool {
 
 func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, request AgentDispatchRequest, call func(context.Context) ([]AgentAttemptReport, error)) error {
 	if call == nil {
-		return errors.New("Agent dispatch is missing its work")
+		return errors.New("agent dispatch is missing its work")
 	}
 	if err := ctx.Err(); err != nil {
 		return err

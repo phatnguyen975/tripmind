@@ -78,7 +78,7 @@ func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Dura
 	return result, result.Token != "", nil
 }
 
-var errAgentCandidateIneligible = errors.New("Agent work creator no longer belongs to the group")
+var errAgentCandidateIneligible = errors.New("creator no longer belongs to the group")
 
 func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz) (planningsql.LockExpiredAgentWorkRow, error) {
 	skipped := make([]pgtype.UUID, 0)
@@ -132,6 +132,18 @@ func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim plann
 		accounting, err := q.ReadAgentDispatchUsage(ctx, id)
 		if err != nil {
 			return err
+		}
+		if state == "completed" {
+			checks, err := q.ReadAgentMandatoryCheckOutcomes(ctx, planningsql.ReadAgentMandatoryCheckOutcomesParams{
+				RunID: id, StageRevision: claim.StageRevision, SelectionRevision: claim.SelectionRevision,
+			})
+			if err != nil {
+				return err
+			}
+			if len(checks) != 2 || checks[0].Operation != "validationCheck" || checks[1].Operation != "costCheck" ||
+				checks[0].Outcome != "succeeded" || checks[1].Outcome != "succeeded" || claim.SelectionRevision == nil {
+				return planning.ErrAgentChecksIncomplete
+			}
 		}
 		if accounting.HasPending {
 			if state != "processing" || checkpoint != nil {

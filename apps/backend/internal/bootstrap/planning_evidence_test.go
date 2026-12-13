@@ -36,7 +36,7 @@ func TestPlanningEvidenceCorrelatesSanitizedLogAndTrace(t *testing.T) {
 	found := false
 	for _, field := range spans[0].Attributes {
 		found = found || (field.Key == "run_id" && field.Value.AsString() == "fixture-run")
-		if strings.Contains(field.Value.Emit(), "private@example.test") {
+		if strings.Contains(field.Value.String(), "private@example.test") {
 			t.Fatal("trace leaked an unrecognized tool name")
 		}
 	}

@@ -209,8 +209,10 @@ func TestAgentDispatchConfirmationWaitAndFinalChecks(t *testing.T) {
 	}
 	// Confirmation belongs to the proposal ticket. Simulate its committed
 	// generation handoff, then leave the run queued for one more minute.
+	s.exec(`INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
+		VALUES ($1, 1, '{}', '{}', '{}')`, claim.RunID)
 	s.exec(`UPDATE agent_runs SET stage = 'generation', state = 'queued', queued_at = $2,
-		tool_attempt_count = 10 WHERE id = $1`, claim.RunID, *now)
+		selection_revision = 1, tool_attempt_count = 10 WHERE id = $1`, claim.RunID, *now)
 	*now = now.Add(time.Minute)
 	if _, ok, err := work.Claim(s.ctx, 1, time.Minute); err != nil || ok {
 		t.Fatalf("generation claimed with full capacity: %t, %v", ok, err)
@@ -223,6 +225,10 @@ func TestAgentDispatchConfirmationWaitAndFinalChecks(t *testing.T) {
 		t.Fatalf("generation claim = %+v, %t, %v", claim, ok, err)
 	}
 	for _, operation := range []planning.AgentOperation{planning.AgentCostCheck, planning.AgentValidationCheck} {
+		err := work.PublishProgress(s.ctx, claim, planning.AgentProgress{Milestone: "finished", State: "completed"})
+		if !errors.Is(err, planning.ErrAgentChecksIncomplete) {
+			t.Fatalf("completion before operation %d = %v", operation, err)
+		}
 		reserved, err := work.ReserveDispatch(s.ctx, claim, planning.AgentDispatchRequest{Operation: operation, Window: time.Second})
 		if err != nil {
 			t.Fatal(err)

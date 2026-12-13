@@ -129,3 +129,35 @@ func TestAgentStageRunnerUsesIsolatedAllowance(t *testing.T) {
 		})
 	}
 }
+
+func TestAgentStageRunnerKeepsCheckedResultOnLimit(t *testing.T) {
+	now := time.Now()
+	current, stale := int64(2), int64(1)
+	checked := &AgentAvailableResult[AgentStageResult]{SelectionRevision: &current,
+		Value: AgentStageResult{Validation: "valid", PlaceIDs: []string{"p001"}}}
+	store := &isolatedAgentStageStore{
+		claim: AgentClaim{Stage: "generation", StageRevision: 2, SelectionRevision: &current,
+			ProfileVersion: "fixture", ExpiresAt: now.Add(time.Minute)},
+		input: AgentStageInput{Checkpoint: AgentStageData{Result: checked}},
+	}
+	for _, revision := range []*int64{&current, &stale} {
+		runner := AgentStageRunner{Store: store, Now: func() time.Time { return now },
+			ResolveProfile: func(_ context.Context, version string) (AgentExecutionProfile, error) {
+				return AgentExecutionProfile{Version: version, Provider: "fake", Model: "fake",
+					PromptRevision: "p1", ToolSchemaRevision: "t1"}, nil
+			},
+			Execute: func(context.Context, AgentStage) (AgentStageOutput, error) {
+				return AgentStageOutput{Data: &AgentStageData{Result: &AgentAvailableResult[AgentStageResult]{
+					SelectionRevision: revision, Value: AgentStageResult{Validation: "unchecked", PlaceIDs: []string{"p002"}},
+				}}}, AgentToolLimitReached
+			},
+		}
+		if _, err := runner.RunOne(t.Context(), 1, time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		if store.result == nil || store.result.Result == nil || store.result.Result.Value.Validation != "valid" ||
+			len(store.result.Result.Value.PlaceIDs) != 1 || store.result.Result.Value.PlaceIDs[0] != "p001" {
+			t.Fatalf("limit replaced the checked result: %+v", store.result)
+		}
+	}
+}

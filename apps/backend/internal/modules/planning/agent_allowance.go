@@ -65,7 +65,7 @@ func (u AgentUsage) WithProcessingSince(activeSince, now time.Time) (AgentUsage,
 		return u, nil
 	}
 	if now.Before(activeSince) {
-		return AgentUsage{}, errors.New("Agent processing clock precedes the active interval")
+		return AgentUsage{}, errors.New("processing clock precedes the active Agent interval")
 	}
 	u.Processing += min(now.Sub(activeSince), AgentProcessingLimit-u.Processing)
 	return u, nil
