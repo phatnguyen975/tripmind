@@ -72,5 +72,49 @@
       }
     ],
     "exposure-boundary": "Confine unfinished promotional post and moderation behavior—including /promotions, /promotions/:postId, /admin/promotions, /admin/promotions/:postId, role-gated navigation links, promotional image uploads, and all ten Publishing/Promotional Moderation API operations—to isolated development, CI, or authorized release verification environments. Before public exposure, demonstrate the full UJ-07 promotional lifecycle end to end through Chromium, the Go API, PostgreSQL 18, real FEAT-001/FEAT-009 sessions, and controlled R2 media storage in an authorized isolated environment, confirm Cache-Control: no-store on all responses, verify promotional content never enters Itinerary Planning inputs, and obtain separate release authorization."
-  }
+  },
+  "tickets": [
+    {
+      "id": "FEAT-016-T01",
+      "native-ref": {
+        "number": 632,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/632"
+      }
+    },
+    {
+      "id": "FEAT-016-T02",
+      "native-ref": {
+        "number": 633,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/633"
+      }
+    },
+    {
+      "id": "FEAT-016-T03",
+      "native-ref": {
+        "number": 634,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/634"
+      }
+    },
+    {
+      "id": "FEAT-016-T04",
+      "native-ref": {
+        "number": 635,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/635"
+      }
+    },
+    {
+      "id": "FEAT-016-T05",
+      "native-ref": {
+        "number": 636,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/636"
+      }
+    },
+    {
+      "id": "FEAT-016-T06",
+      "native-ref": {
+        "number": 637,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/637"
+      }
+    }
+  ]
 }
