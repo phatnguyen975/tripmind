@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/publishing"
 )
@@ -22,6 +23,10 @@ type AdminPromotionLister interface {
 
 type AdminPromotionReader interface {
 	Get(ctx context.Context, actor publishing.Actor, postID string) (publishing.AdminPromotionDetail, error)
+}
+
+type AdminPromotionApprover interface {
+	Approve(ctx context.Context, actor publishing.Actor, req publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error)
 }
 
 type adminActorWire struct {
@@ -266,5 +271,87 @@ func toAdminModerationDecisionWire(d publishing.AdminModerationDecision) adminMo
 			DisplayName: d.ActedBy.DisplayName,
 			Email:       d.ActedBy.Email,
 		},
+	}
+}
+
+type adminApprovalRequestWire struct {
+	Revision *int64  `json:"revision"`
+	Reason   *string `json:"reason"`
+}
+
+func registerApproveAdminPromotion(router *gin.Engine, auth accounts.Authorization, approver AdminPromotionApprover) {
+	router.POST(adminPromotionsPath+"/:postId/approval", requireAdmin(auth), func(c *gin.Context) {
+		actor := c.MustGet(publishingActorKey).(publishing.Actor)
+		req, ok := httpapi.ReadRequestObject(c)
+		if !ok {
+			return
+		}
+		rev := decodeRevision(req)
+		if req.HasIssues() {
+			req.WriteInvalidIfAny(c)
+			return
+		}
+		var reason *string
+		if rawReason, found := req.Raw("reason"); found && string(rawReason) != "null" {
+			var s string
+			if err := json.Unmarshal(rawReason, &s); err != nil {
+				writeAdminInvalidInput(c, "/reason", "invalid", "reason must be a string or null.")
+				return
+			}
+			reason = &s
+		}
+		detail, err := approver.Approve(c.Request.Context(), actor, publishing.AdminDecisionRequest{
+			PostID:   c.Param("postId"),
+			Revision: rev,
+			Reason:   reason,
+		})
+		if err != nil {
+			writeAdminModerationError(c, err)
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, toAdminPromotionDetailWire(detail))
+	})
+}
+
+func writeAdminInvalidInput(c *gin.Context, pointer, code, message string) {
+	c.Header("Cache-Control", "no-store")
+	c.Header("Content-Type", "application/problem+json")
+	c.JSON(http.StatusUnprocessableEntity, gin.H{
+		"type":   "urn:tripmind:problem:invalid-input",
+		"title":  "Invalid input",
+		"status": http.StatusUnprocessableEntity,
+		"detail": "One or more fields failed validation.",
+		"errors": []gin.H{
+			{"pointer": pointer, "code": code, "message": message},
+		},
+	})
+}
+
+func writeAdminModerationError(c *gin.Context, err error) {
+	var stale *publishing.AdminPromotionStaleError
+	if errors.As(err, &stale) {
+		c.Header("Cache-Control", "no-store")
+		c.Header("Content-Type", "application/problem+json")
+		c.JSON(http.StatusConflict, gin.H{
+			"type":             "urn:tripmind:problem:post-revision-stale",
+			"title":            "Promotion revision is stale",
+			"status":           http.StatusConflict,
+			"detail":           "The promotion was edited or moderated; review currentPromotion.",
+			"currentPromotion": toAdminPromotionDetailWire(stale.Current),
+		})
+		return
+	}
+	switch {
+	case errors.Is(err, publishing.ErrInvalidModerationReason):
+		writeAdminInvalidInput(c, "/reason", "invalid", "reason must be 1 to 500 trimmed characters.")
+	case errors.Is(err, publishing.ErrInvalidRevision):
+		writeAdminInvalidInput(c, "/revision", "invalid", "revision must be a positive integer.")
+	case errors.Is(err, publishing.ErrPromotionOwnerSuspended):
+		writePromoProblem(c, http.StatusConflict, "promotion-owner-suspended", "Promotion owner is suspended", "Cannot approve a promotion while its owning business account is suspended.")
+	case errors.Is(err, publishing.ErrPromotionStateConflict):
+		writePromoProblem(c, http.StatusConflict, "promotion-state-conflict", "Promotion state conflict", "The promotion is not in a valid state for this action.")
+	default:
+		writePromotionError(c, err)
 	}
 }

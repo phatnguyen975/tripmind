@@ -286,3 +286,34 @@ FROM post_moderation_events e
 JOIN accounts adm ON adm.id = e.admin_id
 WHERE e.post_id = $1
 ORDER BY e.recorded_at DESC, e.id DESC;
+
+-- name: LockPromotionForModeration :one
+SELECT id, author_id, current_revision_no, state
+FROM posts
+WHERE id = $1
+  AND kind = 'promotion'
+FOR UPDATE;
+
+-- name: LockAccountStatusForShare :one
+SELECT status
+FROM accounts
+WHERE id = $1
+FOR SHARE;
+
+-- name: ApprovePromotionPost :exec
+UPDATE posts
+SET state = 'published',
+    visible_since = $2
+WHERE id = $1
+  AND kind = 'promotion';
+
+-- name: InsertModerationEvent :exec
+INSERT INTO post_moderation_events (
+    id,
+    post_id,
+    revision_no,
+    admin_id,
+    decision,
+    recorded_at,
+    reason
+) VALUES ($1, $2, $3, $4, $5, $6, $7);

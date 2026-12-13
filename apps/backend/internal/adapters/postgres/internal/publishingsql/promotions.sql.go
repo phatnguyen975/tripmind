@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const approvePromotionPost = `-- name: ApprovePromotionPost :exec
+UPDATE posts
+SET state = 'published',
+    visible_since = $2
+WHERE id = $1
+  AND kind = 'promotion'
+`
+
+type ApprovePromotionPostParams struct {
+	ID           pgtype.UUID
+	VisibleSince pgtype.Timestamptz
+}
+
+func (q *Queries) ApprovePromotionPost(ctx context.Context, arg ApprovePromotionPostParams) error {
+	_, err := q.db.Exec(ctx, approvePromotionPost, arg.ID, arg.VisibleSince)
+	return err
+}
+
 const findPromotionByCreateKey = `-- name: FindPromotionByCreateKey :one
 SELECT
     p.id,
@@ -158,6 +176,41 @@ func (q *Queries) GetMyPromotion(ctx context.Context, arg GetMyPromotionParams) 
 		&i.SubmittedAt,
 	)
 	return i, err
+}
+
+const insertModerationEvent = `-- name: InsertModerationEvent :exec
+INSERT INTO post_moderation_events (
+    id,
+    post_id,
+    revision_no,
+    admin_id,
+    decision,
+    recorded_at,
+    reason
+) VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type InsertModerationEventParams struct {
+	ID         pgtype.UUID
+	PostID     pgtype.UUID
+	RevisionNo int64
+	AdminID    pgtype.UUID
+	Decision   string
+	RecordedAt pgtype.Timestamptz
+	Reason     *string
+}
+
+func (q *Queries) InsertModerationEvent(ctx context.Context, arg InsertModerationEventParams) error {
+	_, err := q.db.Exec(ctx, insertModerationEvent,
+		arg.ID,
+		arg.PostID,
+		arg.RevisionNo,
+		arg.AdminID,
+		arg.Decision,
+		arg.RecordedAt,
+		arg.Reason,
+	)
+	return err
 }
 
 const insertPromotionPost = `-- name: InsertPromotionPost :execrows
@@ -772,6 +825,20 @@ func (q *Queries) ListPromotionRevisions(ctx context.Context, postID pgtype.UUID
 	return items, nil
 }
 
+const lockAccountStatusForShare = `-- name: LockAccountStatusForShare :one
+SELECT status
+FROM accounts
+WHERE id = $1
+FOR SHARE
+`
+
+func (q *Queries) LockAccountStatusForShare(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockAccountStatusForShare, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const lockMyPromotionForUpdate = `-- name: LockMyPromotionForUpdate :one
 SELECT
     p.id,
@@ -808,6 +875,33 @@ func (q *Queries) LockMyPromotionForUpdate(ctx context.Context, arg LockMyPromot
 		&i.State,
 		&i.CreatedAt,
 		&i.VisibleSince,
+	)
+	return i, err
+}
+
+const lockPromotionForModeration = `-- name: LockPromotionForModeration :one
+SELECT id, author_id, current_revision_no, state
+FROM posts
+WHERE id = $1
+  AND kind = 'promotion'
+FOR UPDATE
+`
+
+type LockPromotionForModerationRow struct {
+	ID                pgtype.UUID
+	AuthorID          pgtype.UUID
+	CurrentRevisionNo int64
+	State             string
+}
+
+func (q *Queries) LockPromotionForModeration(ctx context.Context, id pgtype.UUID) (LockPromotionForModerationRow, error) {
+	row := q.db.QueryRow(ctx, lockPromotionForModeration, id)
+	var i LockPromotionForModerationRow
+	err := row.Scan(
+		&i.ID,
+		&i.AuthorID,
+		&i.CurrentRevisionNo,
+		&i.State,
 	)
 	return i, err
 }

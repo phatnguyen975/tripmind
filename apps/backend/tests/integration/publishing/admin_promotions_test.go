@@ -84,3 +84,90 @@ func TestAdminPromotionsIntegration(t *testing.T) {
 		t.Fatalf("expected 1 revision, got %+v", detail.Revisions)
 	}
 }
+
+func TestAdminPromotionApproveIntegration(t *testing.T) {
+	ctx, db, migrations, connStr := integrationtest.Postgres(t)
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, connStr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	seedAccounts(t, ctx, db)
+
+	adminID := "99999999-9999-4999-8999-999999999999"
+	if _, err := pool.Exec(ctx, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at) VALUES ($1, 'admin@tripmind.test', 'Admin An', 'admin', 'active', 'hash', NOW())`, adminID); err != nil {
+		t.Fatalf("insert admin: %v", err)
+	}
+	bizID := "88888888-8888-4888-8888-888888888888"
+	if _, err := pool.Exec(ctx, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at) VALUES ($1, 'biz@tripmind.test', 'Saigon Bites', 'business', 'active', 'hash', NOW())`, bizID); err != nil {
+		t.Fatalf("insert biz: %v", err)
+	}
+
+	store := postgres.Publishing{Pool: pool}
+	svc := publishing.NewAdminPromotionService(store)
+	admin := publishing.Actor{AccountID: adminID, Role: "admin", Status: "active"}
+	biz := publishing.Actor{AccountID: bizID, Role: "business", Status: "active"}
+
+	creator := publishing.PromotionCreator{Store: store}
+	created, err := creator.Create(ctx, biz, publishing.CreatePromotionRequest{
+		IdempotencyKey: "promo-approve-00000001",
+		Content:        []byte(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Approved promo"}]}]}`),
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	// Approve revision 1.
+	note := "Looks good"
+	approved, err := svc.Approve(ctx, admin, publishing.AdminDecisionRequest{
+		PostID:   created.Promotion.PostID,
+		Revision: 1,
+		Reason:   &note,
+	})
+	if err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	if approved.State != publishing.StatePublished || approved.PublishedAt == nil || len(approved.ModerationHistory) != 1 {
+		t.Fatalf("unexpected approved state: %+v", approved)
+	}
+
+	// Visible in public feed.
+	feed, err := (publishing.FeedReader{Store: store}).List(ctx, nil, publishing.FeedQuery{Limit: 10})
+	if err != nil {
+		t.Fatalf("feed list: %v", err)
+	}
+	if len(feed.Items) != 1 || feed.Items[0].ID != created.Promotion.PostID || feed.Items[0].Kind != publishing.KindPromotion {
+		t.Fatalf("expected promotion in feed, got %+v", feed.Items)
+	}
+
+	// Member likes the promotion.
+	liker := publishing.PostLiker{Store: store}
+	if _, err := liker.Like(ctx, publishing.Actor{AccountID: lanID, Role: "member", Status: "active"}, created.Promotion.PostID); err != nil {
+		t.Fatalf("like: %v", err)
+	}
+
+	// Business edits to revision 2 -> hidden from feed, then reapproved -> like restored.
+	editor := publishing.PromotionEditor{Store: store}
+	edited, err := editor.Edit(ctx, biz, publishing.EditPromotionRequest{
+		PostID:   created.Promotion.PostID,
+		Revision: 1,
+		Content:  []byte(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Updated promo"}]}]}`),
+	})
+	if err != nil || edited.Revision != 2 {
+		t.Fatalf("edit: %+v, err=%v", edited, err)
+	}
+	reapproved, err := svc.Approve(ctx, admin, publishing.AdminDecisionRequest{
+		PostID:   created.Promotion.PostID,
+		Revision: 2,
+	})
+	if err != nil || reapproved.State != publishing.StatePublished {
+		t.Fatalf("reapprove: %+v, err=%v", reapproved, err)
+	}
+	postRead, err := (publishing.PostReader{Store: store}).Read(ctx, created.Promotion.PostID, nil)
+	if err != nil || postRead.LikeCount != 1 {
+		t.Fatalf("expected likeCount=1 after reapproval, got %+v, err=%v", postRead, err)
+	}
+}

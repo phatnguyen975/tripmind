@@ -8,8 +8,9 @@ import (
 )
 
 type fakeAdminPromotionStore struct {
-	listFn func(ctx context.Context, filter AdminPromotionFilter) ([]AdminPromotionSummary, error)
-	getFn  func(ctx context.Context, postID string) (AdminPromotionDetail, error)
+	listFn    func(ctx context.Context, filter AdminPromotionFilter) ([]AdminPromotionSummary, error)
+	getFn     func(ctx context.Context, postID string) (AdminPromotionDetail, error)
+	approveFn func(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error)
 }
 
 func (f *fakeAdminPromotionStore) ListAdminPromotions(ctx context.Context, filter AdminPromotionFilter) ([]AdminPromotionSummary, error) {
@@ -22,6 +23,13 @@ func (f *fakeAdminPromotionStore) ListAdminPromotions(ctx context.Context, filte
 func (f *fakeAdminPromotionStore) GetAdminPromotion(ctx context.Context, postID string) (AdminPromotionDetail, error) {
 	if f.getFn != nil {
 		return f.getFn(ctx, postID)
+	}
+	return AdminPromotionDetail{}, ErrPostNotFound
+}
+
+func (f *fakeAdminPromotionStore) ApprovePromotion(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error) {
+	if f.approveFn != nil {
+		return f.approveFn(ctx, in)
 	}
 	return AdminPromotionDetail{}, ErrPostNotFound
 }
@@ -92,6 +100,21 @@ func TestAdminPromotionServiceGet(t *testing.T) {
 		svc := NewAdminPromotionService(&fakeAdminPromotionStore{})
 		if _, err := svc.Get(context.Background(), admin, "bad-id"); !errors.Is(err, ErrPostNotFound) {
 			t.Fatalf("expected ErrPostNotFound, got %v", err)
+		}
+	})
+}
+
+func TestAdminPromotionServiceApprove(t *testing.T) {
+	admin := Actor{AccountID: "00000000-0000-0000-0000-000000000001", Role: "admin", Status: statusActive}
+	svc := NewAdminPromotionService(&fakeAdminPromotionStore{})
+
+	t.Run("rejects invalid revision or overlong reason", func(t *testing.T) {
+		if _, err := svc.Approve(context.Background(), admin, AdminDecisionRequest{PostID: "00000000-0000-0000-0000-000000000010", Revision: 0}); !errors.Is(err, ErrInvalidRevision) {
+			t.Fatalf("expected ErrInvalidRevision, got %v", err)
+		}
+		blank := "   "
+		if _, err := svc.Approve(context.Background(), admin, AdminDecisionRequest{PostID: "00000000-0000-0000-0000-000000000010", Revision: 1, Reason: &blank}); !errors.Is(err, ErrInvalidModerationReason) {
+			t.Fatalf("expected ErrInvalidModerationReason for blank reason, got %v", err)
 		}
 	})
 }

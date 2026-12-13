@@ -1,6 +1,7 @@
 package publishingapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -34,7 +35,7 @@ func newAdminTestRouter(t *testing.T, session accounts.Authority, services Servi
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	services.Authorization = accounts.Authorization{
-		Tokens: accounts.NewAccessTokens([]byte("0123456789abcdef0123456789abcdef")),
+		Tokens: accounts.NewAccessTokens([]byte("test-signing-key-for-unit-tests!")),
 		Store:  stubSessionStore{session: session},
 	}
 	RegisterRoutes(r, services)
@@ -51,7 +52,7 @@ func (s stubSessionStore) FindCurrentAuthority(_ context.Context, _ string) (acc
 
 func TestAdminPromotionsHTTP(t *testing.T) {
 	now := time.Now().UTC()
-	tokens := accounts.NewAccessTokens([]byte("0123456789abcdef0123456789abcdef"))
+	tokens := accounts.NewAccessTokens([]byte("test-signing-key-for-unit-tests!"))
 	adminToken, err := tokens.Issue("00000000-0000-0000-0000-000000000001", 1, now)
 	if err != nil {
 		t.Fatalf("issue token: %v", err)
@@ -121,6 +122,83 @@ func TestAdminPromotionsHTTP(t *testing.T) {
 		router.ServeHTTP(rec, req)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("expected 404, got %d", rec.Code)
+		}
+	})
+}
+
+type fakeAdminPromotionApprover struct {
+	fn func(ctx context.Context, actor publishing.Actor, req publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error)
+}
+
+func (f fakeAdminPromotionApprover) Approve(ctx context.Context, actor publishing.Actor, req publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error) {
+	return f.fn(ctx, actor, req)
+}
+
+func jsonBody(t *testing.T, v any) *bytes.Reader {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	return bytes.NewReader(b)
+}
+
+func TestAdminPromotionApproveHTTP(t *testing.T) {
+	now := time.Now().UTC()
+	tokens := accounts.NewAccessTokens([]byte("test-signing-key-for-unit-tests!"))
+	adminToken, err := tokens.Issue("00000000-0000-0000-0000-000000000001", 1, now)
+	if err != nil {
+		t.Fatalf("issue token: %v", err)
+	}
+	adminSession := accounts.Authority{AccountID: "00000000-0000-0000-0000-000000000001", Role: "admin", Status: "active", AuthVersion: 1}
+
+	t.Run("returns 409 promotion-owner-suspended", func(t *testing.T) {
+		router := newAdminTestRouter(t, adminSession, Services{
+			ApproveAdminPromotion: fakeAdminPromotionApprover{fn: func(context.Context, publishing.Actor, publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error) {
+				return publishing.AdminPromotionDetail{}, publishing.ErrPromotionOwnerSuspended
+			}},
+		})
+		req := httptest.NewRequest(http.MethodPost, "/admin/promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c/approval", nil)
+		req = httptest.NewRequest(http.MethodPost, "/admin/promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c/approval",
+			jsonBody(t, map[string]any{"revision": 1}))
+		req.Header.Set("Authorization", "Bearer "+adminToken)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("returns 409 post-revision-stale with currentPromotion", func(t *testing.T) {
+		router := newAdminTestRouter(t, adminSession, Services{
+			ApproveAdminPromotion: fakeAdminPromotionApprover{fn: func(context.Context, publishing.Actor, publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error) {
+				return publishing.AdminPromotionDetail{}, &publishing.AdminPromotionStaleError{
+					Current: publishing.AdminPromotionDetail{
+						PostID:      "3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c",
+						Revision:    2,
+						State:       publishing.StatePendingReview,
+						CreatedAt:   now,
+						SubmittedAt: now,
+					},
+				}
+			}},
+		})
+		req := httptest.NewRequest(http.MethodPost, "/admin/promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c/approval",
+			jsonBody(t, map[string]any{"revision": 1}))
+		req.Header.Set("Authorization", "Bearer "+adminToken)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("expected 409, got %d", rec.Code)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if body["currentPromotion"] == nil {
+			t.Fatalf("expected currentPromotion in 409 body")
 		}
 	})
 }
