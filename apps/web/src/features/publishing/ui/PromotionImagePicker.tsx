@@ -118,7 +118,7 @@ export function PromotionImagePicker({
                       `#${index + 1}`,
                     )}
                     onClick={() => onRemoveRetained(img.imageId)}
-                    className="absolute top-1 right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/40 text-xs font-bold text-white transition-colors hover:bg-black/75"
+                    className="absolute top-1 right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-transparent text-sm leading-none font-bold text-white drop-shadow transition-colors hover:bg-black/75"
                   >
                     ×
                   </button>
@@ -142,7 +142,7 @@ export function PromotionImagePicker({
                   onClick={() =>
                     onChangeNewFiles(newFiles.filter((_, i) => i !== index))
                   }
-                  className="absolute top-1 right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/40 text-xs font-bold text-white transition-colors hover:bg-black/75"
+                  className="absolute top-1 right-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-transparent text-sm leading-none font-bold text-white drop-shadow transition-colors hover:bg-black/75"
                 >
                   ×
                 </button>
