@@ -350,14 +350,16 @@ func TestAgentToolRoundReportsEveryAttempt(t *testing.T) {
 	const secret = "PRIVATE-ARGUMENT"
 	store, spy := newGatewayStore("proposal", 0), &toolSpy{}
 	var events []AgentRunEvidence
-	var originals []string
+	var originals, isolatedTools []string
 	observe := &AgentStageRunner{
 		Evidence: func(_ context.Context, event AgentRunEvidence) {
 			if event.Kind == "dispatch" {
 				events = append(events, event)
 			}
 		},
-		IsolatedAttempts: func(_ AgentRunEvidence, args json.RawMessage) { originals = append(originals, string(args)) },
+		IsolatedAttempts: func(event AgentRunEvidence, args json.RawMessage) {
+			originals, isolatedTools = append(originals, string(args)), append(isolatedTools, event.Attempt.Tool)
+		},
 	}
 	calls := []AgentToolCall{
 		toolCall("c1", "get_profile", `{"members":`+references("m", 20)+`}`),
@@ -402,6 +404,11 @@ func TestAgentToolRoundReportsEveryAttempt(t *testing.T) {
 	}
 	if !slices.Equal(originals, arguments) {
 		t.Errorf("isolated sink received %q", originals)
+	}
+	// FEAT-006-T03 review COR-01: the evaluation record names every call as the
+	// model made it, including a tool that does not exist.
+	if made := []string{"get_profile", "search_places", "get_weather", "get_menu", secret, "get_menu"}; !slices.Equal(isolatedTools, made) {
+		t.Errorf("isolated sink names %q, want %q", isolatedTools, made)
 	}
 	product, err := json.Marshal(struct {
 		Events      []AgentRunEvidence

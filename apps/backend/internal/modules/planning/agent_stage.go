@@ -265,7 +265,11 @@ func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, reques
 			At: completedAt, Duration: completedAt.Sub(startedAt), Attempt: evidence[i],
 		})
 		if r.IsolatedAttempts != nil {
-			r.IsolatedAttempts(event, slices.Clone(reports[i].OriginalArguments))
+			// The evaluation record holds the call as it was made, including a
+			// tool name that product evidence drops.
+			made := event
+			made.Attempt.Tool = reports[i].Evidence.Tool
+			r.IsolatedAttempts(made, slices.Clone(reports[i].OriginalArguments))
 		}
 	}
 	return callErr
