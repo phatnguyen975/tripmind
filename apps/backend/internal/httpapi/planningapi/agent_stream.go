@@ -82,6 +82,8 @@ func registerAgentStream(router *gin.Engine, auth accounts.Authorization, follow
 
 		language := languageOf(c.GetHeader("Accept-Language"))
 		started := false
+		// runID is the stored identifier of the run, known once it is streaming.
+		var runID string
 		err := follow.Follow(ctx, c.Param("sessionId"), c.Param("runId"), func(event planning.AgentFollowEvent) error {
 			message, err := agentStreamMessage(event, language)
 			if err != nil {
@@ -90,7 +92,8 @@ func registerAgentStream(router *gin.Engine, auth accounts.Authorization, follow
 			if !started {
 				c.Header("Content-Type", "text/event-stream")
 				c.Status(http.StatusOK)
-				started = true
+				// The first event of a follower is always a snapshot.
+				started, runID = true, event.Snapshot.RunID
 			}
 			return sendAgentStreamMessage(c.Writer, message, writeTimeout)
 		})
@@ -109,7 +112,7 @@ func registerAgentStream(router *gin.Engine, auth accounts.Authorization, follow
 			writeAgentStreamError(c, err)
 		case !agentStreamAccessLost(err):
 			// Events are already sent, so closing is the only answer.
-			slog.Warn("agent progress stream failed", "error", err)
+			slog.Warn("agent progress stream failed", "run_id", runID, "error", err)
 		}
 	})
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -446,6 +447,36 @@ func TestAgentProgressStreamClosesWhenTheTokenExpires(t *testing.T) {
 			t.Errorf("body = %q, want nothing after %q", got, sent)
 		}
 		r.requireDenied(t, token, http.StatusUnauthorized, 1)
+	})
+}
+
+// A failure after the first event reaches only the log, which names the stored
+// run whatever the case of the identifier in the path.
+func TestAgentProgressStreamLogsTheRunThatFailed(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	defer slog.SetDefault(previous)
+
+	synctest.Test(t, func(t *testing.T) {
+		r := newStreamRig()
+		path := sessionsPath + "/" + sessionID + "/agent-runs/" + strings.ToUpper(streamRunID) + "/events"
+		stream := r.open(t, http.MethodGet, path, r.token(t, linhID, time.Now()), "")
+		requireStream(t, stream)
+
+		r.state.change(func(s *streamState) { s.runErr = errors.New("the database is down") })
+		r.save(2, "processing")
+
+		if !stream.finished() {
+			t.Fatal("the stream stayed open")
+		}
+		for _, want := range []string{
+			`"msg":"agent progress stream failed"`, `"run_id":"` + streamRunID + `"`, `"error":"the database is down"`,
+		} {
+			if !strings.Contains(logs.String(), want) {
+				t.Errorf("logs = %s, want %s", logs.String(), want)
+			}
+		}
 	})
 }
 
