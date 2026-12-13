@@ -145,17 +145,20 @@ type stopRow struct {
 }
 
 type revisionRow struct {
-	RevisionNo     int64            `json:"revisionNo"`
-	AcceptedBy     string           `json:"acceptedBy"`
-	AcceptedAt     time.Time        `json:"acceptedAt"`
-	ReleaseVersion string           `json:"releaseVersion"`
-	OriginPlaceID  string           `json:"originPlaceId"`
-	StartDate      string           `json:"startDate"`
-	EndDate        string           `json:"endDate"`
-	BudgetVND      int64            `json:"budgetVnd"`
-	Warnings       json.RawMessage  `json:"warnings"`
-	Participants   []participantRow `json:"participants"`
-	Stops          []stopRow        `json:"stops"`
+	RevisionNo     int64           `json:"revisionNo"`
+	AcceptedBy     string          `json:"acceptedBy"`
+	AcceptedAt     time.Time       `json:"acceptedAt"`
+	ReleaseVersion string          `json:"releaseVersion"`
+	OriginPlaceID  string          `json:"originPlaceId"`
+	StartDate      string          `json:"startDate"`
+	EndDate        string          `json:"endDate"`
+	BudgetVND      int64           `json:"budgetVnd"`
+	Warnings       json.RawMessage `json:"warnings"`
+	// The Agent run that supplied the schedule's material, which no API
+	// response carries.
+	OriginatingRunID *string          `json:"originatingRunId"`
+	Participants     []participantRow `json:"participants"`
+	Stops            []stopRow        `json:"stops"`
 }
 
 type scheduleRow struct {
@@ -320,7 +323,7 @@ func loadPlanningState(ctx context.Context, pool *pgxpool.Pool, sessionID pgtype
 func loadRevisions(ctx context.Context, pool *pgxpool.Pool, scheduleID string) ([]revisionRow, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT r.revision_no, r.accepted_by::text, r.accepted_at, c.version, r.origin_place_id,
-		       r.start_date::text, r.end_date::text, r.budget_vnd, r.warnings
+		       r.start_date::text, r.end_date::text, r.budget_vnd, r.warnings, r.originating_run_id::text
 		FROM schedule_revisions r JOIN checked_releases c ON c.id = r.checked_release_id
 		WHERE r.schedule_id = $1 ORDER BY r.revision_no
 	`, scheduleID)
@@ -330,7 +333,7 @@ func loadRevisions(ctx context.Context, pool *pgxpool.Pool, scheduleID string) (
 	revisions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (revisionRow, error) {
 		var r revisionRow
 		err := row.Scan(&r.RevisionNo, &r.AcceptedBy, &r.AcceptedAt, &r.ReleaseVersion, &r.OriginPlaceID,
-			&r.StartDate, &r.EndDate, &r.BudgetVND, &r.Warnings)
+			&r.StartDate, &r.EndDate, &r.BudgetVND, &r.Warnings, &r.OriginatingRunID)
 		return r, err
 	})
 	if err != nil {

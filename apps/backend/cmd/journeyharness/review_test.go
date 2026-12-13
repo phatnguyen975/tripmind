@@ -43,8 +43,14 @@ func TestSyntheticReviewChecksFreeEntryOptionsOfFreePlaces(t *testing.T) {
 	if effects["p014-m1"] != "covers_visit" {
 		t.Errorf("p014-m1 = %q, want covers_visit", effects["p014-m1"])
 	}
-	// A zero-priced option at a ticketed place, and a priced one, prove nothing.
-	for _, item := range []string{"p001-m3", "p001-m1", "p014-m2"} {
+	// Motorbike parking at p014 is the one checked add-on, which a journey
+	// takes a quantity of.
+	if effects["p014-m2"] != "add_on" {
+		t.Errorf("p014-m2 = %q, want add_on", effects["p014-m2"])
+	}
+	// A zero-priced option at a ticketed place, and other priced ones, prove
+	// nothing.
+	for _, item := range []string{"p001-m3", "p001-m1", "p015-m2"} {
 		if effects[item] != "unresolved" {
 			t.Errorf("%s = %q, want unresolved", item, effects[item])
 		}

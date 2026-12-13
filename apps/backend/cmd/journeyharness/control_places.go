@@ -137,6 +137,11 @@ const (
 	shortfallFreePlaces = 7
 )
 
+// checkedAddOnItem is motorbike parking at p014, which the synthetic review
+// checks as an add-on so that journeys have a priced option to take a quantity
+// of.
+const checkedAddOnItem = "p014-m2"
+
 func writeSyntheticReviewFiles(checkedRoot, version, dir string, freePlaces int) error {
 	raw, err := os.ReadFile(filepath.Join(checkedRoot, "hcm-r1", "menu_items.json"))
 	if err != nil {
@@ -165,8 +170,11 @@ func writeSyntheticReviewFiles(checkedRoot, version, dir string, freePlaces int)
 	options := make([]optionReview, 0, len(items))
 	for _, item := range items {
 		effect := "unresolved"
-		if free[item.ID] {
+		switch {
+		case free[item.ID]:
 			effect = "covers_visit"
+		case item.ID == checkedAddOnItem:
+			effect = "add_on"
 		}
 		options = append(options, optionReview{
 			ItemID: item.ID,
