@@ -59,3 +59,19 @@ func TestAgentModelRefusesAnUnsafeOrIncompleteBundle(t *testing.T) {
 		}
 	}
 }
+
+// FEAT-006-T04.4-AC-01: any model setting means a model is meant, so that an
+// incomplete one is reported. The profile version alone only labels admission.
+func TestAgentModelConfiguredByAnyOfItsOwnSettings(t *testing.T) {
+	only := func(name string) Settings {
+		return func(asked string) string { return map[string]string{name: "value"}[asked] }
+	}
+	if only("AGENT_MODEL_PROFILE_VERSION").AgentModelConfigured() {
+		t.Error("the profile version alone configures a model")
+	}
+	for _, name := range []string{"AGENT_MODEL_ENDPOINT", "AGENT_MODEL_ID", "AGENT_MODEL_API_KEY"} {
+		if !only(name).AgentModelConfigured() {
+			t.Errorf("%s does not configure a model", name)
+		}
+	}
+}
