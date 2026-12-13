@@ -3,7 +3,6 @@ package httpapi
 import (
 	"errors"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -19,11 +18,7 @@ import (
 func PublicAuthority(auth accounts.Authorization, onSession func(*gin.Context, accounts.Authority)) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
-		scheme, raw, found := strings.Cut(c.GetHeader("Authorization"), " ")
-		if !found || !strings.EqualFold(scheme, "Bearer") {
-			raw = ""
-		}
-		authority, err := auth.Authenticate(c.Request.Context(), raw, time.Now())
+		authority, err := auth.Authenticate(c.Request.Context(), BearerToken(c), time.Now())
 		switch {
 		case err == nil:
 			onSession(c, authority)

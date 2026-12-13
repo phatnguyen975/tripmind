@@ -117,13 +117,18 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 // actor is kept for the handler; nothing in the request body can change it.
 func requireActiveMember(auth accounts.Authorization) gin.HandlerFunc {
 	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
-		actor := planning.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}
+		actor := actorOf(authority)
 		if !planning.Eligible(actor) {
 			return false
 		}
 		c.Set(planningActorKey, actor)
 		return true
 	})
+}
+
+// actorOf is the planning actor of an authenticated account.
+func actorOf(authority accounts.Authority) planning.Actor {
+	return planning.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}
 }
 
 func actorFromContext(c *gin.Context) (planning.Actor, bool) {

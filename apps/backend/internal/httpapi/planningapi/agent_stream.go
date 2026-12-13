@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -70,14 +69,15 @@ func registerAgentStream(router *gin.Engine, auth accounts.Authorization, follow
 		stopWatching := context.AfterFunc(shutdown, cancel)
 		defer stopWatching()
 
-		token := bearerToken(c)
+		// The token the middleware authenticated, kept to authenticate it again.
+		token := httpapi.BearerToken(c)
 		follow := follower
 		follow.Access = func(ctx context.Context, now time.Time) (planning.Actor, error) {
 			authority, err := auth.Authenticate(ctx, token, now)
 			if err != nil {
 				return planning.Actor{}, err
 			}
-			return planning.Actor{AccountID: authority.AccountID, Role: authority.Role, Status: authority.Status}, nil
+			return actorOf(authority), nil
 		}
 
 		language := languageOf(c.GetHeader("Accept-Language"))
@@ -138,16 +138,6 @@ func writeAgentStreamUnavailable(c *gin.Context) {
 	c.Header("Retry-After", agentStreamRetryAfter)
 	httpapi.WriteProblemKind(c, http.StatusServiceUnavailable, "agent-stream-unavailable",
 		"Progress stream unavailable", "Read the latest run status and try streaming again later.")
-}
-
-// bearerToken reads the token the middleware authenticated, which the stream
-// keeps so that it can authenticate it again.
-func bearerToken(c *gin.Context) string {
-	scheme, raw, found := strings.Cut(c.GetHeader("Authorization"), " ")
-	if !found || !strings.EqualFold(scheme, "Bearer") {
-		return ""
-	}
-	return raw
 }
 
 // agentStreamMessage is one blank-line-terminated event or heartbeat comment.
