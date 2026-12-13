@@ -3,7 +3,7 @@ import { DropdownMenu } from "radix-ui";
 import { useId, useRef, useState, type Ref } from "react";
 import { Link } from "react-router";
 import { formatDateTime, useLocale } from "@/shared/i18n";
-import { Button, Tooltip } from "@/shared/ui";
+import { Button, StatusChip, Tooltip } from "@/shared/ui";
 import type { Post } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
 import { cardActionAttribute } from "../model/cardAction";
@@ -13,6 +13,8 @@ import { useLike } from "../model/useLike";
 import { RichText } from "./RichText";
 import { MomentEdit } from "./MomentEdit";
 import { MomentWithdrawDialog } from "./MomentWithdrawDialog";
+import { ImageLightbox } from "./ImageLightbox";
+import { PromotionImageGallery } from "./PromotionImageGallery";
 
 const actionClass =
   "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border px-3 font-semibold no-underline";
@@ -81,6 +83,8 @@ export function PostCard({
   const openingAction = useRef(false);
   const [withdrawViewer, setWithdrawViewer] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ post: Post; viewer: string } | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const lightboxTrigger = useRef<HTMLButtonElement | null>(null);
   const canEdit =
     actions.signedIn && post.kind === "moment" && post.viewer?.canEdit;
   const canWithdraw =
@@ -108,14 +112,19 @@ export function PostCard({
       <div className="flex items-start gap-3">
         <Avatar name={name} url={post.author.avatarUrl} />
         <div className="min-w-0">
-          <Heading
-            id={headingId}
-            ref={headingRef}
-            tabIndex={headingRef ? -1 : undefined}
-            className="text-base font-bold break-words"
-          >
-            {name}
-          </Heading>
+          <div className="flex flex-wrap items-center gap-2">
+            <Heading
+              id={headingId}
+              ref={headingRef}
+              tabIndex={headingRef ? -1 : undefined}
+              className="text-base font-bold break-words"
+            >
+              {name}
+            </Heading>
+            {post.kind === "promotion" && (
+              <StatusChip label={copy.promoted} tone="neutral" />
+            )}
+          </div>
           <p className="text-sm text-[var(--muted)]">
             <time dateTime={post.publishedAt}>
               {formatDateTime(post.publishedAt, locale)}
@@ -206,15 +215,43 @@ export function PostCard({
         <RichText content={post.content} cardHeadingLevel={headingLevel} />
       )}
 
+      {post.images && post.images.length > 0 && (
+        <>
+          <PromotionImageGallery
+            images={post.images}
+            authorName={name}
+            onSelectImage={(index, trigger) => {
+              lightboxTrigger.current = trigger;
+              setLightboxIndex(index);
+            }}
+          />
+          <ImageLightbox
+            key={lightboxIndex ?? "closed"}
+            images={post.images}
+            authorName={name}
+            initialIndex={lightboxIndex}
+            onClose={() => {
+              setLightboxIndex(null);
+              lightboxTrigger.current?.focus();
+            }}
+          />
+        </>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <Tooltip label={copy.like}>
           <button
             ref={likeButton}
             type="button"
             aria-pressed={pressed}
-            aria-label={countText(copy.likeLabel, post.likeCount, locale, {
-              name,
-            })}
+            aria-label={countText(
+              post.kind === "promotion"
+                ? copy.promotionLikeLabel
+                : copy.likeLabel,
+              post.likeCount,
+              locale,
+              { name },
+            )}
             // Inert while a change is sent, without losing focus.
             aria-disabled={busy || undefined}
             onClick={toggle}
@@ -244,7 +281,9 @@ export function PostCard({
             <Link
               to={`/moments/${encodeURIComponent(post.postId)}`}
               aria-label={countText(
-                copy.commentLabel,
+                post.kind === "promotion"
+                  ? copy.promotionCommentLabel
+                  : copy.commentLabel,
                 post.commentCount,
                 locale,
                 { name },
