@@ -150,6 +150,13 @@ const vi = {
     notFoundPromotionBody:
       "Bài quảng bá này không tồn tại hoặc bạn không có quyền xem.",
     createdAtLabel: "Tạo lúc {time}",
+    withdraw: "Rút lại bài",
+    withdrawTitle: "Rút lại bài quảng bá này?",
+    withdrawDescription:
+      "Thao tác này sẽ ẩn bài quảng bá và mọi tương tác khỏi bảng tin công khai vĩnh viễn.",
+    confirmWithdraw: "Xác nhận rút lại",
+    withdrawing: "Đang rút lại…",
+    cancelWithdraw: "Hủy",
   },
 };
 
@@ -298,6 +305,13 @@ const en: PublishingMessages = {
     notFoundPromotionBody:
       "This promotion does not exist or you do not have access to it.",
     createdAtLabel: "Created {time}",
+    withdraw: "Withdraw",
+    withdrawTitle: "Withdraw this promotion?",
+    withdrawDescription:
+      "Withdrawing hides this promotion and its interactions from the public feed permanently.",
+    confirmWithdraw: "Confirm withdrawal",
+    withdrawing: "Withdrawing…",
+    cancelWithdraw: "Cancel",
   },
 };
 

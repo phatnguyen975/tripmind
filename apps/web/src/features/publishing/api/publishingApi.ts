@@ -286,3 +286,13 @@ export async function editPromotion(
     }),
   );
 }
+
+export async function withdrawPromotion(
+  client: HttpClient,
+  postId: string,
+): Promise<void> {
+  await client.request<void>(`/promotions/${encodeURIComponent(postId)}`, {
+    method: "DELETE",
+    auth: true,
+  });
+}

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ApiError, type HttpClient } from "@/shared/api";
 import { formatDateTime, useLocale } from "@/shared/i18n";
@@ -9,6 +9,7 @@ import {
   getMyPromotion,
   publishingQueryKeys,
   viewerKey,
+  withdrawPromotion,
 } from "../api/publishingApi";
 import {
   businessPromotionDetailSchema,
@@ -64,6 +65,44 @@ export function PromotionDetailPage({
   const [editError, setEditError] = useState<string | null>(null);
   const [stalePromotion, setStalePromotion] =
     useState<BusinessPromotionDetail | null>(null);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawError, setWithdrawError] = useState<string | null>(null);
+  const withdrawDialogRef = useRef<HTMLDialogElement>(null);
+  const withdrawTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const dialog = withdrawDialogRef.current;
+    if (!dialog) return;
+    if (withdrawOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!withdrawOpen && dialog.open) {
+      dialog.close();
+      withdrawTriggerRef.current?.focus();
+    }
+  }, [withdrawOpen]);
+
+  const handleConfirmWithdraw = async () => {
+    setWithdrawing(true);
+    setWithdrawError(null);
+    try {
+      await withdrawPromotion(client, postId);
+      setWithdrawOpen(false);
+      if (promo) {
+        queryClient.setQueryData(
+          publishingQueryKeys.promotion(viewer, postId),
+          { ...promo, state: "withdrawn", publishedAt: null },
+        );
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ["publishing", viewer, "promotions"],
+      });
+    } catch (err) {
+      setWithdrawError(err instanceof Error ? err.message : m.tryAgain);
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   useEffect(() => {
     document.title = `${m.pageTitle} · TripMind`;
@@ -319,11 +358,67 @@ export function PromotionDetailPage({
                 )}
                 {EDITABLE_STATES.has(promo.state) && (
                   <div className="flex flex-wrap justify-end gap-2 pt-2">
+                    <Button
+                      ref={withdrawTriggerRef}
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setWithdrawError(null);
+                        setWithdrawOpen(true);
+                      }}
+                    >
+                      {m.withdraw}
+                    </Button>
                     <Button type="button" onClick={() => startEdit(promo)}>
                       {m.edit}
                     </Button>
                   </div>
                 )}
+
+                <dialog
+                  ref={withdrawDialogRef}
+                  aria-labelledby="withdraw-dialog-title"
+                  onCancel={(e) => {
+                    e.preventDefault();
+                    if (!withdrawing) setWithdrawOpen(false);
+                  }}
+                  className="m-auto w-full max-w-md rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-5 text-[var(--text)] backdrop:bg-black/60"
+                >
+                  <h2
+                    id="withdraw-dialog-title"
+                    className="text-lg font-semibold"
+                  >
+                    {m.withdrawTitle}
+                  </h2>
+                  <p className="mt-2 text-sm text-[var(--muted)]">
+                    {m.withdrawDescription}
+                  </p>
+                  {withdrawError && (
+                    <p
+                      role="alert"
+                      className="mt-3 text-sm font-medium text-rose-600 dark:text-rose-400"
+                    >
+                      {withdrawError}
+                    </p>
+                  )}
+                  <div className="mt-4 flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={withdrawing}
+                      onClick={() => setWithdrawOpen(false)}
+                    >
+                      {m.cancelWithdraw}
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={withdrawing}
+                      onClick={() => void handleConfirmWithdraw()}
+                    >
+                      {withdrawing ? m.withdrawing : m.confirmWithdraw}
+                    </Button>
+                  </div>
+                </dialog>
               </>
             )}
           </article>

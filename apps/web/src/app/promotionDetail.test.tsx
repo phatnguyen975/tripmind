@@ -12,6 +12,16 @@ beforeAll(async () => {
   if (!document.elementFromPoint) {
     document.elementFromPoint = () => null;
   }
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute("open", "");
+    };
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute("open");
+    };
+  }
   Object.defineProperties(Range.prototype, {
     getClientRects: { configurable: true, value: () => [] },
     getBoundingClientRect: { configurable: true, value: () => new DOMRect() },
@@ -216,6 +226,43 @@ describe("Promotion detail and edit (/promotions/:postId)", () => {
 
     renderDetail();
     expect(await screen.findByText("Withdrawn")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("withdraws a promotion only after confirmation and removes edit/withdraw actions", async () => {
+    const user = userEvent.setup();
+    serveSession("business");
+
+    let deleted = false;
+    server.use(
+      http.get(`${api}/promotions/${POST_ID}`, () =>
+        HttpResponse.json(detailFixture()),
+      ),
+      http.delete(`${api}/promotions/${POST_ID}`, () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderDetail();
+    const withdrawBtn = await screen.findByRole("button", { name: "Withdraw" });
+    await user.click(withdrawBtn);
+
+    expect(
+      screen.getByRole("heading", { name: /withdraw this promotion/i }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: /confirm withdrawal/i }),
+    );
+
+    await waitFor(() => expect(deleted).toBe(true));
+    expect(await screen.findByText("Withdrawn")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Withdraw" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Edit" }),
     ).not.toBeInTheDocument();
