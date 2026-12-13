@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning/internal/domain"
 )
 
@@ -164,7 +165,7 @@ func rulesOnOverspent() (domain.FeasibilityResult, domain.SpendingResult) {
 		Now:         domain.LocalInstant{Date: NewLocalDate(2026, time.December, 18), Minute: 600},
 		RainPercent: map[domain.ForecastHour]int{{PlaceID: "p3", Date: sunday, Hour: 18}: 80},
 	})
-	spending := domain.CalculateSpending(domain.SpendingInput{Stops: stops, Participants: participants, Facts: facts,
+	spending := domain.CalculateSpending(domain.SpendingInput{Mode: domain.AgentMode, Stops: stops, Participants: participants, Facts: facts,
 		Limits: domain.SpendingLimits{Group: &domain.GroupLimits{BudgetVnd: &budget, Members: []domain.MemberLimit{
 			{ParticipantID: "traveler-1", Eligible: true, CapVnd: &cap}, {ParticipantID: "traveler-2", Eligible: true}}}}})
 	return feasibility, spending
@@ -189,7 +190,7 @@ func TestValidatePlanMatchesTheScheduleRules(t *testing.T) {
 		t.Errorf("valid = %t, violations =\n%q\nwant\n%q", got.Valid, rendered(got.Violations), want)
 	}
 	// The expectation must hold something, or the comparison proves nothing.
-	for _, code := range []string{"outsideDailyWindow", "openingPeriod", "rain", "groupBudgetExceeded", "participantCapExceeded"} {
+	for _, code := range []string{"outsideDailyWindow", "openingPeriod", "rain", "agentSelectionRequired", "groupBudgetExceeded", "participantCapExceeded"} {
 		if !slices.ContainsFunc(want, func(v string) bool { return strings.HasPrefix(v, code+"|") }) {
 			t.Errorf("the rules report no %s: %q", code, want)
 		}
@@ -216,7 +217,7 @@ func TestComputeCostMatchesTheScheduleRules(t *testing.T) {
 			Complete bool
 		}{string(p.ParticipantID), int64(p.EstimateVnd), !p.Incomplete})
 	}
-	if got.String() != want.String() || got.String() != "traveler-1=60000/true traveler-2=70000/true total 130000" {
+	if got.String() != want.String() || got.String() != "traveler-1=60000/false traveler-2=70000/true total 130000" {
 		t.Errorf("cost = %s, want %s", got, want)
 	}
 }
@@ -262,18 +263,100 @@ func TestValidatePlanReadsDayOffsets(t *testing.T) {
 	}
 }
 
-// FEAT-006-T03.5-AC-01: the rules count one unit of a selection. A draft asking
-// for more is never priced as if it asked for one.
-func TestChecksDoNotPriceUncountedQuantities(t *testing.T) {
-	tools, _, _ := checkTools()
-	tools.Limits = func(context.Context, AgentToolScope) (AgentSpendingLimits, error) {
-		return AgentSpendingLimits{Mode: IndividualTrip}, nil
+// noLimits is an individual trip without a budget.
+func noLimits(context.Context, AgentToolScope) (AgentSpendingLimits, error) {
+	return AgentSpendingLimits{Mode: IndividualTrip}, nil
+}
+
+// FEAT-006-T05.2-AC-01: both checks count the units of a checked selection,
+// called directly or through the gateway.
+func TestChecksCountCheckedQuantities(t *testing.T) {
+	tools, _, catalog := checkTools()
+	tools.Limits = noLimits
+	catalog.places = append(catalog.places, AgentPlace{
+		Facts: places.PlanningPlace{ID: "p10", NameVI: "Name p10", WeeklyHours: weekly(480, 1020), DefaultVisitChargeVND: charge(70000)},
+		Type:  "museum", District: "d1", PriceLevel: 2,
+		Options: []places.PlanningOption{option("p10-a", 15000, places.AddOn), option("p10-t", 70000, places.CoversVisit)},
+	})
+	draft := draftJSON(stopJSON("2026-12-20", "p10", "09:00", "10:00",
+		`{"item":"p10-t"},{"item":"p10-a","qty":2,"for":["traveler-1"]}`))
+	const want = "traveler-1=100000/true traveler-2=70000/true total 170000"
+
+	if got := cost(t, tools, draft); got.String() != want {
+		t.Errorf("cost = %s, want %s", got, want)
 	}
-	second := stopJSON("2026-12-20", "p3", "18:00", "19:00", `{"item":"p3-f"}`)
+	if got := validate(t, tools, draft); !got.Valid || len(got.Violations) != 0 {
+		t.Errorf("valid = %t, violations = %q", got.Valid, rendered(got.Violations))
+	}
+
+	store := newGatewayStore("generation", 0)
+	store.input.ParticipantRefs = slices.Clone(checkRefs)
+	store.input.Days = checkScope().Days
+	gateway := AgentToolGateway{Window: time.Second, Handlers: map[string]AgentToolHandler{"compute_cost": tools.ComputeCost}}
+	var reply AgentToolReply
+	var failure error
+	inStage(t, store, nil, func(ctx context.Context, stage AgentStage) {
+		reply, failure = gateway.RunCheck(ctx, stage, "compute_cost", json.RawMessage(draft))
+	})
+	var charged costed
+	if failure != nil || reply.Rejection != "" || json.Unmarshal(reply.Content, &charged) != nil || charged.String() != want {
+		t.Errorf("gateway reply = %s, %q, %v; want %s", reply.Content, reply.Rejection, failure, want)
+	}
+}
+
+// FEAT-006-T05.2-AC-02: the checks apply the Agent Mode rules, so the listed
+// price is never charged and missing evidence is the shared calculator's codes.
+func TestChecksReportAgentModeViolations(t *testing.T) {
+	tools, _, _ := checkTools()
+	tools.Limits = noLimits
+	draft := draftJSON(stopJSON("2026-12-20", "p2", "09:00", "10:00", `{"item":"p2-d","for":["traveler-1"]}`))
+
+	listed := Vnd(60000)
+	shared := domain.CalculateSpending(domain.SpendingInput{
+		Mode: domain.AgentMode, Participants: []ParticipantID{"traveler-1", "traveler-2"},
+		Stops: []Stop{{ID: "0", PlaceID: "p2", Selections: map[ParticipantID][]OptionID{"traveler-1": {"p2-d"}}}},
+		Facts: ReleaseFacts{
+			Places:  map[PlaceID]domain.PlaceFacts{"p2": {DefaultVisitChargeVnd: &listed}},
+			Options: map[OptionID]domain.OptionFacts{"p2-d": {PlaceID: "p2", PriceVnd: 20000, Effect: domain.VisitEffectAddOn}},
+		},
+	})
+	want := []string{}
+	for _, v := range shared.Violations {
+		want = append(want, strings.Join([]string{string(v.Code), "", string(v.StopID), string(v.ParticipantID), string(v.OptionID)}, "|"))
+	}
+
+	got := validate(t, tools, draft)
+	if got.Valid || !slices.Equal(rendered(got.Violations), want) {
+		t.Errorf("valid = %t, violations =\n%q\nwant\n%q", got.Valid, rendered(got.Violations), want)
+	}
+	for _, code := range []string{"agentSelectionRequired||0|traveler-2|", "agentAdmissionRequired||0|traveler-1|"} {
+		if !slices.Contains(rendered(got.Violations), code) {
+			t.Errorf("violations = %q, want %s", rendered(got.Violations), code)
+		}
+	}
+	if total := cost(t, tools, draft); total.String() != "traveler-1=0/false traveler-2=0/false total 0" {
+		t.Errorf("cost = %s", total)
+	}
+}
+
+// FEAT-006-T05.2-AC-02: units the rules cannot establish leave the option
+// unresolved. A draft naming an option again is never priced as one unit.
+func TestChecksLeaveUnestablishedUnitsUnresolved(t *testing.T) {
+	tools, _, _ := checkTools()
+	tools.Limits = noLimits
+	// The rain hour is 18:00, so the second stop starts after it.
+	second := stopJSON("2026-12-20", "p3", "19:00", "20:00", `{"item":"p3-f"}`)
+	units := func(qty string) string {
+		return `{"item":"p1-t"},{"item":"p1-d","qty":` + qty + `,"for":["traveler-1"]}`
+	}
 	for name, items := range map[string]string{
-		"two units":            `{"item":"p1-t"},{"item":"p1-d","qty":2,"for":["traveler-1"]}`,
-		"the largest quantity": `{"item":"p1-t"},{"item":"p1-d","qty":9007199254740991,"for":["traveler-1"]}`,
-		"an option twice":      `{"item":"p1-t"},{"item":"p1-d","for":["traveler-1"]},{"item":"p1-d","qty":1,"for":["traveler-1"]}`,
+		"more than an amount holds": units("9007199254740991"),
+		"more than a unit count":    units("1e19"),
+		"a fraction of a unit":      units("1.5"),
+		"no units":                  units("0"),
+		"an option twice":           `{"item":"p1-t"},{"item":"p1-d","for":["traveler-1"]},{"item":"p1-d","qty":1,"for":["traveler-1"]}`,
+		"an option three times": `{"item":"p1-t"},{"item":"p1-d","for":["traveler-1"]},` +
+			`{"item":"p1-d","qty":1,"for":["traveler-1"]},{"item":"p1-d","qty":2,"for":["traveler-1"]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			draft := draftJSON(stopJSON("2026-12-20", "p1", "09:00", "10:00", items), second)
@@ -281,11 +364,8 @@ func TestChecksDoNotPriceUncountedQuantities(t *testing.T) {
 				t.Errorf("cost = %s", got)
 			}
 			got := validate(t, tools, draft)
-			if got.Valid || !slices.Contains(rendered(got.Violations), "quantityUnsupported||0|traveler-1|p1-d") {
+			if got.Valid || !slices.Equal(rendered(got.Violations), []string{"optionUnresolved||0|traveler-1|p1-d"}) {
 				t.Errorf("valid = %t, violations = %q", got.Valid, rendered(got.Violations))
-			}
-			if slices.ContainsFunc(got.Violations, func(f finding) bool { return f.Code == "optionUnresolved" }) {
-				t.Errorf("the stand-in shows: %q", rendered(got.Violations))
 			}
 		})
 	}

@@ -82,10 +82,13 @@ RETURNING id;
 -- current too, so an edit of the draft that committed in between is not lost.
 -- The revisions advance by the steps given, and the update time never moves
 -- backwards. The row stays locked until the transaction ends, which orders the
--- events of one session.
+-- events of one session. A change that writes a draft also points the session
+-- at the run its provenance names, or at none, so the two never disagree.
 UPDATE planning_sessions
 SET request = COALESCE(sqlc.narg(request)::jsonb, request),
     draft = COALESCE(sqlc.narg(draft)::jsonb, draft),
+    draft_run_id = CASE WHEN sqlc.narg(draft)::jsonb IS NULL THEN draft_run_id
+        ELSE (sqlc.narg(draft)::jsonb #>> '{provenance,runId}')::uuid END,
     input_revision = input_revision + sqlc.arg(input_step)::bigint,
     draft_revision = draft_revision + sqlc.arg(draft_step)::bigint,
     updated_at = GREATEST(updated_at, sqlc.arg(at)::timestamptz)

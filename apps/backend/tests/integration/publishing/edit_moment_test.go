@@ -337,8 +337,8 @@ func TestEditsThatNameNoVisibleMomentOrBreakTheContentRuleChangeNothing(t *testi
 
 		// A post and its first revision commit together.
 		mustExecTx(t, t.Context(), s.db,
-			`INSERT INTO posts (id, author_id, kind, current_revision_no, state, created_at, visible_since)
-				VALUES ('`+postOne+`', '`+bitesID+`', 'promotion', 1, 'published', now(), now())`,
+			`INSERT INTO posts (id, author_id, kind, current_revision_no, state, created_at, visible_since, create_key, create_digest)
+				VALUES ('`+postOne+`', '`+bitesID+`', 'promotion', 1, 'published', now(), now(), 'promo-edit-key-0001', sha256('p'::bytea))`,
 			`INSERT INTO post_revisions (post_id, revision_no, content, submitted_at)
 				VALUES ('`+postOne+`', 1, '{"type":"doc","content":[]}', now())`)
 		response := s.editAs(bitesID, postOne, "1", updatedContent)

@@ -184,14 +184,23 @@ func (p Publishing) FindVisiblePost(ctx context.Context, postID, viewerID string
 			return publishing.Post{}, false, fmt.Errorf("find visible post: viewer: %w", err)
 		}
 	}
-	row, err := publishingsql.New(p.Pool).GetVisiblePost(ctx, publishingsql.GetVisiblePostParams{PostID: id, ViewerID: viewer})
+	queries := publishingsql.New(p.Pool)
+	row, err := queries.GetVisiblePost(ctx, publishingsql.GetVisiblePostParams{PostID: id, ViewerID: viewer})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return publishing.Post{}, false, nil
 	}
 	if err != nil {
 		return publishing.Post{}, false, fmt.Errorf("find visible post: %w", err)
 	}
-	return postFromRow(row, viewer), true, nil
+	post := postFromRow(row, viewer)
+	if row.Kind == publishing.KindPromotion {
+		images, err := listRevisionImages(ctx, queries, row.ID, row.Revision)
+		if err != nil {
+			return publishing.Post{}, false, fmt.Errorf("find visible post images: %w", err)
+		}
+		post.Images = images
+	}
+	return post, true, nil
 }
 
 var _ publishing.FeedStore = Publishing{}
@@ -238,7 +247,15 @@ func (p Publishing) ListVisiblePosts(ctx context.Context, viewerID string, after
 	for i, row := range rows {
 		// The row types have the same columns in the same order, so the
 		// conversion stops compiling if either query changes alone.
-		posts[i] = postFromRow(publishingsql.GetVisiblePostRow(row), viewer)
+		post := postFromRow(publishingsql.GetVisiblePostRow(row), viewer)
+		if row.Kind == publishing.KindPromotion {
+			images, err := listRevisionImages(ctx, queries, row.ID, row.Revision)
+			if err != nil {
+				return nil, fmt.Errorf("list visible post images: %w", err)
+			}
+			post.Images = images
+		}
+		posts[i] = post
 	}
 	return posts, nil
 }

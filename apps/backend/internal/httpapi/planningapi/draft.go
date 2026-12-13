@@ -210,7 +210,7 @@ func decodeBoundedMinute(body *httpapi.RequestObject, fields map[string]json.Raw
 
 func decodeSelection(body *httpapi.RequestObject, at string, raw json.RawMessage) planning.DraftEditSelection {
 	var out planning.DraftEditSelection
-	fields, ok := decodeObject(body, at, raw, "participantId", "optionIds")
+	fields, ok := decodeObject(body, at, raw, "participantId", "optionIds", "options")
 	if !ok {
 		return out
 	}
@@ -222,6 +222,14 @@ func decodeSelection(body *httpapi.RequestObject, at string, raw json.RawMessage
 		body.AddIssue(at+"/participantId", httpapi.FieldInvalid, messageFor(at+"/participantId"))
 	}
 	value, found := fields["optionIds"]
+	if quantified, sent := fields["options"]; sent {
+		if found {
+			body.AddIssue(at+"/options", httpapi.FieldInvalid, messageFor(at+"/options"))
+			return out
+		}
+		out.Options = decodeQuantities(body, at+"/options", quantified)
+		return out
+	}
 	if !found {
 		body.AddIssue(at+"/optionIds", httpapi.FieldRequired, messageFor(at+"/optionIds"))
 		return out
@@ -238,6 +246,39 @@ func decodeSelection(body *httpapi.RequestObject, at string, raw json.RawMessage
 			continue
 		}
 		out.OptionIDs = append(out.OptionIDs, id)
+	}
+	return out
+}
+
+// decodeQuantities reads the options of a selection with their quantities. The
+// list is never nil, so the operation knows that quantities were sent.
+func decodeQuantities(body *httpapi.RequestObject, at string, raw json.RawMessage) []planning.DraftOption {
+	out := []planning.DraftOption{}
+	entries, ok := decodeList(raw)
+	if !ok || len(entries) < 1 || len(entries) > maxOptionsPerEntry {
+		body.AddIssue(at, httpapi.FieldInvalid, messageFor(at))
+		return out
+	}
+	for m, entry := range entries {
+		optionAt := fmt.Sprintf("%s/%d", at, m)
+		fields, ok := decodeObject(body, optionAt, entry, "optionId", "quantity")
+		if !ok {
+			continue
+		}
+		var option planning.DraftOption
+		if value, found := fields["optionId"]; !found {
+			body.AddIssue(optionAt+"/optionId", httpapi.FieldRequired, messageFor(optionAt+"/optionId"))
+		} else if !decodeString(value, &option.OptionID) || option.OptionID == "" || len([]rune(option.OptionID)) > maxOptionIDLength {
+			body.AddIssue(optionAt+"/optionId", httpapi.FieldInvalid, messageFor(optionAt+"/optionId"))
+		}
+		if value, found := fields["quantity"]; !found {
+			body.AddIssue(optionAt+"/quantity", httpapi.FieldRequired, messageFor(optionAt+"/quantity"))
+		} else if quantity, ok := decodeInteger(value); ok && quantity >= 1 && quantity <= planning.MaxQuantity {
+			option.Quantity = quantity
+		} else {
+			body.AddIssue(optionAt+"/quantity", httpapi.FieldInvalid, messageFor(optionAt+"/quantity"))
+		}
+		out = append(out, option)
 	}
 	return out
 }

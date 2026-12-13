@@ -57,7 +57,7 @@ func agentCounterUpgradeSnapshot(t *testing.T, s *store) string {
 		(SELECT to_jsonb(e) FROM agent_run_events e WHERE run_id = $1 AND event_no = 1),
 		(SELECT to_jsonb(p) FROM planning_sessions p WHERE id = $2),
 		(SELECT to_jsonb(p) FROM planning_sessions p WHERE id = $3),
-		(SELECT to_jsonb(r) FROM schedule_revisions r WHERE schedule_id = $4 AND revision_no = 1)
+		(SELECT to_jsonb(r) - 'originating_run_id' FROM schedule_revisions r WHERE schedule_id = $4 AND revision_no = 1)
 	)::text`, counterFixtureRun, sessionOne, sessionTwo, scheduleOne).Scan(&snapshot)
 	if err != nil {
 		t.Fatal(err)

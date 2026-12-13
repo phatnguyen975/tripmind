@@ -19,9 +19,9 @@ const selectionItem = "paths/planning/agent-run-selection.yaml"
 
 // newSelection is a run awaiting confirmation of revision 1 of ten candidates,
 // in a workspace that holds an editable draft.
-func newSelection(t *testing.T) proposalRead {
+func newSelection(t *testing.T, configure ...func(*serverConfig)) proposalRead {
 	t.Helper()
-	p := newProposalRead(t)
+	p := newProposalRead(t, configure...)
 	commitProposal(t, p.store, p.work, groupProposal(planning.AgentProposalComplete, 10))
 	p.exec(`UPDATE planning_sessions SET draft = $2::jsonb, draft_revision = 3, draft_run_id = $3 WHERE id = $1`,
 		readOne, stoppedDraft, p.runID)

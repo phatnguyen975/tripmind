@@ -104,6 +104,12 @@ func itineraryMessage(pointer string) (string, bool) {
 		return "Choose a participant of this trip.", true
 	case "optionIds":
 		return "Send 1 to 20 options, each once.", true
+	case "options":
+		return "Send optionIds, or in Agent Mode 1 to 20 options with quantities, not both.", true
+	case "optionId":
+		return "Send each option as a name of 1 to 64 characters, once.", true
+	case "quantity":
+		return "Send a whole quantity of at least 1 whose cost can still be calculated.", true
 	}
 	return "Send an object with only the documented fields.", true
 }

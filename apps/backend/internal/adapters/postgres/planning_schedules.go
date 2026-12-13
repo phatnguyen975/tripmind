@@ -199,8 +199,12 @@ func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCo
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		confirmed, err := suppliedSelectionConfirmed(ctx, queries, record)
+		if err != nil {
+			return err
+		}
 		accepted, err := decide(ctx, planning.LockedSave{
-			Session: record,
+			Session: record, SuppliedSelectionConfirmed: confirmed,
 			Evidence: planning.Evidence{
 				Releases:  places.PlanningFacts{Store: PlaceCatalog{tx: tx}},
 				Calendars: PlanningCalendars{tx: tx},
@@ -313,9 +317,32 @@ func planningGroupInputs(inputs groups.PlanningInputs) *planning.GroupInputs {
 	return out
 }
 
-// find reads the creator's session on the queries' connection.
+// find reads the creator's session on the queries' connection. It reads a
+// session of either mode: the caller decided who may reach it before the
+// transaction started.
 func (s PlanningSchedules) find(ctx context.Context, queries *planningsql.Queries, creatorID, sessionID string) (planning.SessionRecord, error) {
-	return PlanningSessions{Pool: s.Pool}.find(ctx, queries, creatorID, sessionID)
+	return PlanningSessions{Pool: s.Pool, AgentModeEnabled: true}.find(ctx, queries, creatorID, sessionID)
+}
+
+// suppliedSelectionConfirmed reports whether the selection revision that the
+// draft's provenance names is confirmed for the session's draft run. A confirmed
+// revision never changes, so it is read without a lock of its own.
+func suppliedSelectionConfirmed(ctx context.Context, queries *planningsql.Queries, record planning.SessionRecord) (bool, error) {
+	provenance := record.Draft.Provenance
+	if provenance == nil || record.DraftRunID == nil {
+		return false, nil
+	}
+	run, err := parseUUID(*record.DraftRunID)
+	if err != nil {
+		return false, fmt.Errorf("draft run identifier: %w", err)
+	}
+	selection, err := queries.ReadAgentCandidateSelection(ctx, planningsql.ReadAgentCandidateSelectionParams{
+		RunID: run, SelectionRevision: provenance.SelectionRevision,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return selection.Confirmed, err
 }
 
 func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, command planning.SaveCommand, creator, session pgtype.UUID, accepted planning.AcceptedSchedule) error {
@@ -334,6 +361,12 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 			return fmt.Errorf("group identifier: %w", err)
 		}
 	}
+	var run pgtype.UUID
+	if accepted.OriginatingRunID != nil {
+		if run, err = parseUUID(*accepted.OriginatingRunID); err != nil {
+			return fmt.Errorf("originating run identifier: %w", err)
+		}
+	}
 	at := pgtype.Timestamptz{Time: accepted.AcceptedAt, Valid: true}
 	windows, err := json.Marshal(accepted.Days)
 	if err != nil {
@@ -348,13 +381,13 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 		return fmt.Errorf("encode weather evidence: %w", err)
 	}
 
-	if err := queries.InsertSchedule(ctx, planningsql.InsertScheduleParams{ID: schedule, SessionID: session, CreatorID: creator, GroupID: group, At: at}); err != nil {
+	if err := queries.InsertSchedule(ctx, planningsql.InsertScheduleParams{ID: schedule, SessionID: session, CreatorID: creator, GroupID: group, Mode: accepted.Mode, At: at}); err != nil {
 		return err
 	}
 	if err := queries.InsertScheduleRevision(ctx, planningsql.InsertScheduleRevisionParams{
 		ScheduleID: schedule, AcceptedBy: creator, At: at, CheckedReleaseID: release, OriginPlaceID: accepted.StartingPlaceID,
 		StartDate: pgDate(accepted.StartDate.String()), EndDate: pgDate(accepted.EndDate.String()), DayWindows: windows,
-		BudgetVnd: accepted.BudgetVnd, Warnings: warnings, WeatherEvidence: weather,
+		BudgetVnd: accepted.BudgetVnd, Warnings: warnings, WeatherEvidence: weather, OriginatingRunID: run,
 	}); err != nil {
 		return err
 	}
@@ -388,7 +421,7 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 			}
 			if err := queries.InsertScheduleStopOption(ctx, planningsql.InsertScheduleStopOptionParams{
 				ScheduleID: schedule, StopID: stopID, AccountID: account, OptionID: option.OptionID,
-				CheckedReleaseID: release, PlaceID: stop.PlaceID,
+				CheckedReleaseID: release, PlaceID: stop.PlaceID, Quantity: option.Quantity,
 			}); err != nil {
 				return err
 			}
@@ -454,6 +487,10 @@ func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) 
 		group := row.GroupID.String()
 		stored.GroupID = &group
 	}
+	if row.OriginatingRunID.Valid {
+		run := row.OriginatingRunID.String()
+		stored.OriginatingRunID = &run
+	}
 	if err := json.Unmarshal(row.DayWindows, &stored.Days); err != nil {
 		return planning.StoredSchedule{}, fmt.Errorf("decode the day windows of schedule %s: %w", scheduleID, err)
 	}
@@ -484,7 +521,9 @@ func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) 
 		}
 		for _, option := range options {
 			if option.StopID == stop.StopID {
-				accepted.Options = append(accepted.Options, planning.AcceptedOption{AccountID: option.AccountID.String(), OptionID: option.OptionID})
+				accepted.Options = append(accepted.Options, planning.AcceptedOption{
+					AccountID: option.AccountID.String(), OptionID: option.OptionID, Quantity: option.Quantity,
+				})
 			}
 		}
 		stored.Stops = append(stored.Stops, accepted)

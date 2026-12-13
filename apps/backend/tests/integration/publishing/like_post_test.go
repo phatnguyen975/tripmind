@@ -58,8 +58,8 @@ func TestLikePostIntegration(t *testing.T) {
 		// Seeded published promotion can also be liked.
 		promoID := "66666666-6666-4666-8666-666666666666"
 		s.exec(`WITH p AS (
-				INSERT INTO posts (id, author_id, kind, current_revision_no, state, created_at, visible_since)
-				VALUES ($1, $2, 'promotion', 1, 'published', now(), now())
+				INSERT INTO posts (id, author_id, kind, current_revision_no, state, created_at, visible_since, create_key, create_digest)
+				VALUES ($1, $2, 'promotion', 1, 'published', now(), now(), 'promo-like-key-0001', sha256('p'::bytea))
 			)
 			INSERT INTO post_revisions (post_id, revision_no, content, submitted_at)
 			VALUES ($1, 1, $3, now())`, promoID, bitesID, richMoment)

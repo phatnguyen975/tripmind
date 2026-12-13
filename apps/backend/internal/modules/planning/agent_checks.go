@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,16 +14,11 @@ import (
 )
 
 // The codes of what the checks judge beside the Schedule Rules: the structure
-// a draft write requires, and a quantity the rules do not count.
+// a draft write requires.
 const (
-	agentStopInterval        ViolationCode = "stopInterval"
-	agentTooManyStops        ViolationCode = "tooManyStops"
-	agentQuantityUnsupported ViolationCode = "quantityUnsupported"
+	agentStopInterval ViolationCode = "stopInterval"
+	agentTooManyStops ViolationCode = "tooManyStops"
 )
-
-// agentQuantityMarker starts the stand-in selection that keeps a cost the
-// rules cannot count unestablished.
-const agentQuantityMarker = "!quantity:"
 
 // AgentMemberLimit is one selected participant of a group trip as a run's
 // checks limit them.
@@ -44,7 +40,7 @@ type AgentSpendingLimits struct {
 }
 
 // AgentChecks serves compute_cost and validate_plan: it gives a draft and the
-// run's pinned evidence to the Schedule Rules.
+// run's pinned evidence to the Schedule Rules in Agent Mode.
 type AgentChecks struct {
 	Catalog   AgentCatalog
 	Calendars AgentCalendars
@@ -91,7 +87,9 @@ func (c AgentChecks) ComputeCost(ctx context.Context, scope AgentToolScope, argu
 	if err != nil || rejection != "" {
 		return nil, rejection, err
 	}
-	spending := domain.CalculateSpending(domain.SpendingInput{Stops: plan.stops, Participants: plan.participants, Facts: plan.facts})
+	spending := domain.CalculateSpending(domain.SpendingInput{
+		Mode: domain.AgentMode, Stops: plan.stops, Participants: plan.participants, Facts: plan.facts,
+	})
 
 	type personCost struct {
 		Member   ParticipantID `json:"member"`
@@ -169,7 +167,7 @@ func (c AgentChecks) ValidatePlan(ctx context.Context, scope AgentToolScope, arg
 		Facts: plan.facts, HolidayCalendars: calendars, Now: now, RainPercent: rain,
 	})
 	spending := domain.CalculateSpending(domain.SpendingInput{
-		Stops: plan.stops, Participants: plan.participants, Facts: plan.facts, Limits: limits,
+		Mode: domain.AgentMode, Stops: plan.stops, Participants: plan.participants, Facts: plan.facts, Limits: limits,
 	})
 
 	result := struct {
@@ -254,8 +252,8 @@ func (c AgentChecks) plan(ctx context.Context, scope AgentToolScope, arguments j
 		if err != nil {
 			return agentPlan{}, "", err
 		}
-		stop := Stop{ID: StopID(strconv.Itoa(i)), PlaceID: PlaceID(drafted.Place), StartMinute: start, EndMinute: end,
-			Selections: plan.selections(drafted, scope.ParticipantRefs)}
+		stop := Stop{ID: StopID(strconv.Itoa(i)), PlaceID: PlaceID(drafted.Place), StartMinute: start, EndMinute: end}
+		stop.Selections, stop.Quantities = agentSelections(drafted, scope.ParticipantRefs)
 		plan.stops = append(plan.stops, stop)
 		if _, seen := byDate[date]; !seen {
 			dates = append(dates, date)
@@ -269,11 +267,12 @@ func (c AgentChecks) plan(ctx context.Context, scope AgentToolScope, arguments j
 	return plan, "", nil
 }
 
-// selections lists each traveler's options at a stop. The rules count one unit
-// of each, so a selection of more gets a stand-in of unresolved effect, which
-// leaves that traveler's cost at the stop unestablished.
-func (p *agentPlan) selections(stop agentDraftStop, everyone []string) map[ParticipantID][]OptionID {
+// agentSelections lists each traveler's options at a stop and the units of
+// each. A draft names an option once for a traveler at a stop, so one named
+// again has no established units.
+func agentSelections(stop agentDraftStop, everyone []string) (map[ParticipantID][]OptionID, map[ParticipantID]map[OptionID]domain.Quantity) {
 	chosen := map[ParticipantID][]OptionID{}
+	units := map[ParticipantID]map[OptionID]domain.Quantity{}
 	for _, item := range stop.Items {
 		refs := item.For
 		if len(refs) == 0 {
@@ -282,21 +281,31 @@ func (p *agentPlan) selections(stop agentDraftStop, everyone []string) map[Parti
 		option := OptionID(item.Item)
 		for _, ref := range refs {
 			participant := ParticipantID(ref)
-			repeated := slices.Contains(chosen[participant], option)
-			if !repeated {
-				chosen[participant] = append(chosen[participant], option)
+			if units[participant] == nil {
+				units[participant] = map[OptionID]domain.Quantity{}
 			}
-			if !repeated && (item.Qty == nil || *item.Qty <= 1) {
+			if _, repeated := units[participant][option]; repeated {
+				units[participant][option] = 0
 				continue
 			}
-			marker := OptionID(agentQuantityMarker + stop.Place + ":" + item.Item)
-			p.facts.Options[marker] = domain.OptionFacts{PlaceID: PlaceID(stop.Place), Effect: domain.VisitEffectUnresolved}
-			if !slices.Contains(chosen[participant], marker) {
-				chosen[participant] = append(chosen[participant], marker)
-			}
+			chosen[participant] = append(chosen[participant], option)
+			units[participant][option] = agentUnits(item.Qty)
 		}
 	}
-	return chosen
+	return chosen, units
+}
+
+// agentUnits is the units of a draft item: one when it states none, and zero,
+// which the rules leave unresolved, when it states no positive whole number
+// they can count.
+func agentUnits(qty *float64) domain.Quantity {
+	switch {
+	case qty == nil:
+		return 1
+	case *qty < 1 || *qty > float64(domain.MaxAmountVnd) || *qty != math.Trunc(*qty):
+		return 0
+	}
+	return domain.Quantity(*qty)
 }
 
 // structure reports what a draft write would refuse and the rules do not: an
@@ -336,16 +345,10 @@ func (c AgentChecks) spendingLimits(ctx context.Context, scope AgentToolScope) (
 	return domain.SpendingLimits{}, fmt.Errorf("unknown trip mode %q", limits.Mode)
 }
 
-// agentViolationOf names a violation by date, stop index and reference. The
-// stand-in of an uncounted quantity is reported as its option.
+// agentViolationOf names a violation by date, stop index and reference.
 func agentViolationOf(v Violation) agentViolation {
-	out := agentViolation{Code: v.Code, Date: agentDate(v.Date), StopIndex: agentStopIndex(v.StopID),
+	return agentViolation{Code: v.Code, Date: agentDate(v.Date), StopIndex: agentStopIndex(v.StopID),
 		Member: v.ParticipantID, Item: v.OptionID}
-	if rest, marked := strings.CutPrefix(string(v.OptionID), agentQuantityMarker); marked && v.Code == domain.ViolationOptionUnresolved {
-		_, item, _ := strings.Cut(rest, ":")
-		out.Code, out.Item = agentQuantityUnsupported, OptionID(item)
-	}
-	return out
 }
 
 func agentDate(date LocalDate) string {

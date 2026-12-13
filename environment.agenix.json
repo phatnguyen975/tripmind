@@ -418,6 +418,8 @@
         "-tags",
         "integration",
         "-count=1",
+        "-timeout",
+        "20m",
         "-v",
         "./tests/integration/..."
       ],

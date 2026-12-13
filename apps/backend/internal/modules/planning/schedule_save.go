@@ -106,6 +106,8 @@ type WeatherEvidence struct {
 type AcceptedOption struct {
 	AccountID string
 	OptionID  string
+	// Quantity is the number of whole units of the option, at least one.
+	Quantity int64
 }
 
 // AcceptedStop is one stop of an accepted revision. Its times are instants:
@@ -133,6 +135,8 @@ type AcceptedParticipant struct {
 // AcceptedSchedule is everything one accepted Save stores.
 type AcceptedSchedule struct {
 	ScheduleID string
+	// Mode is the planning mode of the session the schedule was saved from.
+	Mode string
 	// GroupID is the group of a group schedule, or nil.
 	GroupID    *string
 	AcceptedAt time.Time
@@ -149,6 +153,9 @@ type AcceptedSchedule struct {
 	Stops           []AcceptedStop
 	// CalendarVersions are the holiday calendar releases the revision relied on.
 	CalendarVersions []string
+	// OriginatingRunID is the agent run that supplied the accepted material, or
+	// nil. It is private: no response carries it.
+	OriginatingRunID *string
 }
 
 // SaveCommand names one Save transaction.
@@ -181,6 +188,10 @@ type LockedSave struct {
 	// was locked, for a group session, and nil for an individual one. The Save
 	// decides on it and on nothing read before the transaction.
 	Group *GroupInputs
+	// SuppliedSelectionConfirmed reports that the selection revision named by
+	// the draft's provenance is stored and confirmed for the session's draft run.
+	// It is false for a draft without agent material.
+	SuppliedSelectionConfirmed bool
 }
 
 // DecideSave runs inside the Save transaction, after its locks are held. It
@@ -210,6 +221,8 @@ type StoredSchedule struct {
 	Warnings           []StoredWarning
 	Participants       []StoredParticipant
 	Stops              []AcceptedStop
+	// OriginatingRunID is the run of AcceptedSchedule.OriginatingRunID.
+	OriginatingRunID *string
 }
 
 // ScheduleStore saves and reads schedules. It is bound to the PostgreSQL
@@ -467,17 +480,12 @@ func (s Saves) save(ctx context.Context, actor Actor, request SaveRequest) (Save
 	if err != nil {
 		return SaveOutcome{}, err
 	}
-	if record.Mode == AgentMode {
-		if record.GroupID != nil {
-			if _, err := s.Choices.Read(ctx, actor, *record.GroupID); err != nil {
-				return SaveOutcome{}, err
-			}
+	if record.Mode == AgentMode && record.GroupID != nil {
+		// A creator who left the group no longer reaches an Agent Mode session,
+		// whatever its state.
+		if _, err := s.Choices.Read(ctx, actor, *record.GroupID); err != nil {
+			return SaveOutcome{}, err
 		}
-		if record.State != StateOpen {
-			return SaveOutcome{}, &SessionClosedError{State: record.State, ScheduleID: record.ScheduleID}
-		}
-		// Open Agent drafts require checked-result validation before Save is enabled.
-		return SaveOutcome{}, ErrSessionNotFound
 	}
 	// One instant serves both evaluations and every time the Save stores.
 	at := s.Evaluator.Now().UTC().Truncate(time.Microsecond)
@@ -640,9 +648,14 @@ func (s Saves) accept(ctx context.Context, actor Actor, save SaveRequest, schedu
 	if result.Budget == nil {
 		return AcceptedSchedule{}, errors.New("an accepted schedule needs an applicable budget")
 	}
+	run, err := originatingRun(locked)
+	if err != nil {
+		return AcceptedSchedule{}, err
+	}
 
 	accepted := AcceptedSchedule{
-		ScheduleID: scheduleID, AcceptedAt: at, ReleaseID: evidence.ReleaseID,
+		ScheduleID: scheduleID, Mode: sessionMode(locked.Session.Mode), OriginatingRunID: run,
+		AcceptedAt: at, ReleaseID: evidence.ReleaseID,
 		StartingPlaceID: string(request.StartPlaceID), Days: locked.Session.Request.Days,
 		StartDate: request.Days[0].Date, EndDate: request.Days[len(request.Days)-1].Date,
 		BudgetVnd: int64(result.Budget.AmountVnd), GroupID: locked.Session.GroupID,
@@ -674,6 +687,26 @@ func (s Saves) accept(ctx context.Context, actor Actor, save SaveRequest, schedu
 	return accepted, nil
 }
 
+// errUnverifiedProvenance reports a draft whose agent material cannot be traced
+// to a confirmed selection of the session's draft run.
+var errUnverifiedProvenance = errors.New("the agent material of the draft cannot be verified")
+
+// originatingRun is the run that supplied the agent material of the draft, or
+// nil without any. The session's draft run belongs to the session by its key,
+// so the provenance must name that run and a selection it confirmed. A newer
+// selection of the run does not matter.
+func originatingRun(locked LockedSave) (*string, error) {
+	provenance := locked.Session.Draft.Provenance
+	if provenance == nil {
+		return nil, nil
+	}
+	run := locked.Session.DraftRunID
+	if run == nil || *run != provenance.RunID || !locked.SuppliedSelectionConfirmed {
+		return nil, errUnverifiedProvenance
+	}
+	return run, nil
+}
+
 // lockedGroup answers the evaluation inside the Save transaction with the group
 // inputs that were read under the group lock. An individual Save has none.
 type lockedGroup struct{ inputs GroupInputs }
@@ -698,12 +731,17 @@ func (g *GroupInputs) capOf(id ParticipantID) *int64 {
 }
 
 // acceptedOptions lists the options a stop's participants selected, by
-// participant and then by option.
+// participant and then by option, with their units. A selection without a
+// quantity, as every Manual Mode selection is, counts as one unit.
 func acceptedOptions(stop Stop) []AcceptedOption {
 	var options []AcceptedOption
 	for _, participant := range slices.Sorted(maps.Keys(stop.Selections)) {
 		for _, option := range slices.Sorted(slices.Values(stop.Selections[participant])) {
-			options = append(options, AcceptedOption{AccountID: string(participant), OptionID: string(option)})
+			quantity, stated := stop.Quantities[participant][option]
+			if !stated {
+				quantity = 1
+			}
+			options = append(options, AcceptedOption{AccountID: string(participant), OptionID: string(option), Quantity: int64(quantity)})
 		}
 	}
 	return options
@@ -846,7 +884,13 @@ func (s Saves) projectBody(ctx context.Context, stored StoredSchedule, language 
 				view.Selections = append(view.Selections, SelectionView{ParticipantID: chooser})
 			}
 			last := &view.Selections[len(view.Selections)-1]
-			last.Options = append(last.Options, optionView(evidence, OptionID(option.OptionID)))
+			shown := optionView(evidence, OptionID(option.OptionID))
+			// Only an Agent Mode schedule shows units. A Manual Mode selection is
+			// stored as one unit and keeps its earlier response.
+			if stored.Mode == AgentMode {
+				shown.Quantity = option.Quantity
+			}
+			last.Options = append(last.Options, shown)
 		}
 		slices.SortStableFunc(view.Selections, func(a, b SelectionView) int {
 			return cmp.Compare(participantOrder[string(a.ParticipantID)], participantOrder[string(b.ParticipantID)])
