@@ -16,6 +16,10 @@ const (
 	AgentToolUnknown          AgentToolRejection = "unknownTool"
 	AgentToolNotAllowed       AgentToolRejection = "toolNotAllowed"
 	AgentToolInvalidArguments AgentToolRejection = "invalidArguments"
+
+	// Only a tool's handler can judge these two.
+	AgentToolResourceNotAllowed  AgentToolRejection = "resourceNotAllowed"
+	AgentToolEvidenceUnavailable AgentToolRejection = "evidenceUnavailable"
 )
 
 // agentTools is every tool of the gateway.
@@ -65,11 +69,18 @@ func CheckAgentToolCall(stage string, advertisesChecks bool, name string, argume
 		return AgentToolUnknown
 	case !slices.Contains(AgentStageTools(stage, advertisesChecks), name):
 		return AgentToolNotAllowed
-	case toolschema.Validate(toolschema.ToolArguments, name, arguments) != nil,
-		name == "search_places" && timeWithoutDate(arguments):
+	case !argumentsConform(name, arguments):
 		return AgentToolInvalidArguments
 	}
 	return ""
+}
+
+// argumentsConform reports whether a call has the structure of the named tool,
+// whatever a stage permits. No arguments conform to an unknown tool.
+func argumentsConform(name string, arguments json.RawMessage) bool {
+	return slices.Contains(agentTools, name) &&
+		toolschema.Validate(toolschema.ToolArguments, name, arguments) == nil &&
+		(name != "search_places" || !timeWithoutDate(arguments))
 }
 
 // timeWithoutDate applies the one argument rule the schema only describes.
