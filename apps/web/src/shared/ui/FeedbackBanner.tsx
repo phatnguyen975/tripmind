@@ -5,6 +5,8 @@ export type FeedbackTone = "info" | "success" | "error" | "loading";
 
 export interface FeedbackBannerProps {
   tone?: FeedbackTone;
+  /** Names the matter above its explanation. */
+  title?: string;
   message?: string | null;
   action?: ReactNode;
   className?: string;
@@ -23,6 +25,7 @@ const toneClasses: Record<FeedbackTone, string> = {
  */
 export function FeedbackBanner({
   tone = "info",
+  title,
   message,
   action,
   className = "",
@@ -36,7 +39,10 @@ export function FeedbackBanner({
     >
       <div className="flex items-center gap-2">
         {tone === "loading" ? <Spinner /> : null}
-        <span>{message}</span>
+        <span>
+          {title && <strong className="block">{title}</strong>}
+          {message}
+        </span>
       </div>
       {action ? <div>{action}</div> : null}
     </div>

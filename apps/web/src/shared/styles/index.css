@@ -124,6 +124,38 @@ body {
   }
 }
 
+/* A moving stripe for work whose length is unknown. */
+@keyframes tm-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.tm-progress {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--soft);
+}
+
+.tm-progress-bar {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--route);
+  animation: tm-progress 1400ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-progress-bar {
+    animation: none;
+  }
+}
+
 /* The filter column follows the page while it fits, so a short viewport
    cannot trap its lower controls out of reach. */
 @media (min-width: 900px) and (min-height: 601px) {

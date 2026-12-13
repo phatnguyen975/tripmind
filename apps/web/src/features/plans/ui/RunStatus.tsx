@@ -2,8 +2,7 @@ import { useLocale } from "@/shared/i18n";
 import { FeedbackBanner, StatusChip, type StatusTone } from "@/shared/ui";
 import type { AgentRun } from "../api/agentRunSchemas";
 import { plansMessages } from "../locales/messages";
-
-type Copy = (typeof plansMessages)["vi"];
+import { milestoneLabel } from "./milestoneLabel";
 
 const stateTone: Record<AgentRun["state"], StatusTone> = {
   queued: "pending",
@@ -15,17 +14,15 @@ const stateTone: Record<AgentRun["state"], StatusTone> = {
   cancelled: "neutral",
 };
 
-/** The label of a known progress code; any other code is generic progress. */
-function milestoneLabel(copy: Copy, milestone: string): string {
-  const known: Record<string, string> = {
-    queued: copy["agent.milestone.queued"],
-    findingCandidates: copy["agent.milestone.findingCandidates"],
-    buildingSchedule: copy["agent.milestone.buildingSchedule"],
-    checkingSchedule: copy["agent.milestone.checkingSchedule"],
-    repairingDraft: copy["agent.milestone.repairingDraft"],
-    finished: copy["agent.milestone.finished"],
+/** Names a limit that stopped work; any other error has a general name. */
+function errorTitle(copy: (typeof plansMessages)["vi"], code: string) {
+  const limits: Record<string, string> = {
+    toolLimit: copy["agent.limit.toolLimit"],
+    processingLimit: copy["agent.limit.processingLimit"],
+    repairLimit: copy["agent.limit.repairLimit"],
+    providerLimit: copy["agent.limit.providerLimit"],
   };
-  return known[milestone] ?? copy["agent.milestone.other"];
+  return limits[code] ?? copy["agent.limit.other"];
 }
 
 /** The saved state and progress of a run, and why it stopped. */
@@ -43,7 +40,11 @@ export function RunStatus({ run }: { run: AgentRun }) {
       </p>
       {run.outcome &&
         (run.outcome.severity === "error" ? (
-          <FeedbackBanner tone="error" message={run.outcome.message} />
+          <FeedbackBanner
+            tone="error"
+            title={errorTitle(copy, run.outcome.code)}
+            message={run.outcome.message}
+          />
         ) : (
           <p>{run.outcome.message}</p>
         ))}

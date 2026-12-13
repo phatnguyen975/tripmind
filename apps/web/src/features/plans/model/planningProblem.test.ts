@@ -33,6 +33,15 @@ describe("describePlanningProblem", () => {
     [problem("places-unavailable", 503), { kind: "unavailable" }],
     [problem("place-not-found", 404), { kind: "placeNotFound" }],
     [problem("internal-error", 500), { kind: "error" }],
+    [
+      problem("agent-result-unavailable", 409),
+      { kind: "agentResultUnavailable" },
+    ],
+    [problem("agent-result-stale", 409), { kind: "agentResultStale" }],
+    [
+      problem("agent-result-not-editable", 409),
+      { kind: "agentResultNotEditable" },
+    ],
   ] as const)("maps %s", (error, expected) => {
     expect(describePlanningProblem(error)).toEqual(expected);
   });

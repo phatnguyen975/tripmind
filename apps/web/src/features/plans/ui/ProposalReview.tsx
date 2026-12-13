@@ -5,16 +5,13 @@ import { Panel, Select } from "@/shared/ui";
 import type { AgentProposal, AgentRun } from "../api/agentRunSchemas";
 import type { TripInputs } from "../api/planningSchemas";
 import { plansMessages } from "../locales/messages";
-import { journeyStep } from "../model/journeyStep";
 import { isProposalConfirmable } from "../model/proposalConfirmability";
 import type { AgentConfirmationControls } from "../model/useAgentConfirmation";
 import type { AgentSelectionControls } from "../model/useAgentSelection";
 import { CandidateCard } from "./CandidateCard";
 import { ConfirmSelection } from "./ConfirmSelection";
 import { DayOutline } from "./DayOutline";
-import { JourneySteps } from "./JourneySteps";
 import { SelectionSummary } from "./SelectionSummary";
-import { TripBrief } from "./TripBrief";
 
 interface Props {
   sessionId: string;
@@ -22,8 +19,6 @@ interface Props {
   run: AgentRun;
   /** The trip, whose participants' scores the proposal carries. */
   inputs: TripInputs;
-  /** The budget of the trip; null when it cannot be read. */
-  budgetVnd: number | null;
   selections: AgentSelectionControls;
   confirmation: AgentConfirmationControls;
   /** The run is being read, so what it allows is not settled. */
@@ -39,7 +34,6 @@ export function ProposalReview({
   proposal,
   run,
   inputs,
-  budgetVnd,
   selections,
   confirmation,
   reading,
@@ -96,8 +90,6 @@ export function ProposalReview({
 
   return (
     <div className="space-y-4">
-      <TripBrief inputs={inputs} budgetVnd={budgetVnd} />
-      <JourneySteps current={journeyStep(run)} />
       {selection && confirmable && (
         <p className="lg:hidden">
           <a

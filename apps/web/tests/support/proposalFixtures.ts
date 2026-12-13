@@ -147,3 +147,125 @@ export const shortfallOutcome = {
   message: "Chỉ có 3 địa điểm đủ giờ mở cửa và chi phí đã kiểm chứng.",
   severity: "info",
 };
+
+const resultStop = (
+  number: number,
+  placeIndex: number,
+  startMinute: number,
+  people: Traveler[],
+) => ({
+  stopId: `7a000000-0000-4000-8000-${String(number).padStart(12, "0")}`,
+  place: candidate(placeIndex, people).place,
+  startMinute,
+  endMinute: startMinute + 60,
+  selections: people.map(({ participantId }) => ({
+    participantId,
+    options: [
+      {
+        optionId: "o001",
+        name: "Vé vào cổng",
+        quantity: 1,
+        priceVnd: 40000,
+        visitChargeRelation: "coversVisit",
+        available: true,
+      },
+    ],
+  })),
+});
+
+export const resultViolation = "Vượt ngân sách của chuyến đi.";
+export const resultWarning = "Chưa có dự báo thời tiết cho ngày này.";
+
+/**
+ * The result of a run: two days of stops with the run's own check. `state` is
+ * the validation state; `first` is the start of the first stop.
+ */
+export function agentResult(
+  people: Traveler[],
+  {
+    state = "valid",
+    resultRevision = 6,
+    // Only an applied or adopted result has one.
+    appliedDraftRevision = state === "valid" ? 2 : null,
+    first = 540,
+  }: {
+    state?: "valid" | "invalid" | "unchecked";
+    resultRevision?: number;
+    appliedDraftRevision?: number | null;
+    first?: number;
+  } = {},
+) {
+  const itinerary = [
+    {
+      date: "2026-12-12",
+      stops: [
+        resultStop(1, 0, first, people),
+        resultStop(2, 1, first + 120, people),
+      ],
+    },
+    { date: "2026-12-13", stops: [resultStop(3, 2, 600, people)] },
+  ];
+  const stops = itinerary.flatMap((day) => day.stops);
+  const spending = {
+    participants: people.map((person) => ({
+      ...person,
+      estimateVnd: 120000,
+      complete: true,
+      exceedsApplicableCap: false,
+    })),
+    stops: stops.map(({ stopId }) => ({
+      stopId,
+      costs: people.map(({ participantId }) => ({
+        participantId,
+        visitChargeVnd: 40000,
+        addOnsVnd: 0,
+        totalVnd: 40000,
+      })),
+    })),
+    totalVnd: 120000 * people.length,
+  };
+  return {
+    runId: proposalRunId,
+    resultRevision,
+    inputRevision: 1,
+    selectionRevision: 1,
+    appliedDraftRevision,
+    release: { version: "hcm-r1" },
+    itinerary,
+    validation: {
+      state,
+      spending: state === "unchecked" ? null : spending,
+      violations:
+        state === "invalid"
+          ? [
+              {
+                code: "overBudget",
+                message: resultViolation,
+                stopId: stops[0]!.stopId,
+              },
+            ]
+          : [],
+      warnings: [
+        {
+          code: "forecastMissing",
+          message: resultWarning,
+          date: "2026-12-13",
+          civilDate: null,
+          stopId: null,
+        },
+      ],
+    },
+  };
+}
+
+/** The session that an adoption answers: the result's stops as the draft. */
+export function adoptedSession(
+  people: Traveler[],
+  draftRevision: number,
+  result = agentResult(people, { state: "invalid" }),
+) {
+  return {
+    ...proposalSession(people),
+    draft: { draftRevision, itinerary: result.itinerary },
+  };
+}

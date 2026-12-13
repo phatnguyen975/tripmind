@@ -2,12 +2,25 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import { createHttpClient, createSessionManager } from "@/shared/api";
+import {
+  plannerSession,
+  stopUuid,
+} from "../../../../tests/support/plannerFixtures";
+import {
+  adoptedSession,
+  agentResult as sharedResult,
+  travelers,
+} from "../../../../tests/support/proposalFixtures";
 import { server } from "../../../../tests/support/server";
 import { describePlanningProblem } from "../model/planningProblem";
+import { agentResultSchema } from "./agentRunSchemas";
+import { planningSessionSchema } from "./planningSchemas";
 import {
+  adoptAgentRunResult,
   confirmAgentSelection,
   getAgentProposal,
   getAgentRun,
+  getAgentRunResult,
   replaceAgentSelection,
   startAgentRun,
 } from "./agentRunsApi";
@@ -297,11 +310,299 @@ describe("Agent selection API", () => {
       expect(sent).toEqual({ selectionRevision: 2 });
     },
   );
+});
 
+const readResult = () =>
+  getAgentRunResult(client(), sessionId, runId, {
+    locale: "en",
+    signal: new AbortController().signal,
+  });
+
+const adopt = () =>
+  adoptAgentRunResult(
+    client(),
+    sessionId,
+    runId,
+    { inputRevision: 1, draftRevision: 4, resultRevision: 7 },
+    "en",
+  );
+
+function resultDay(date = "2026-12-12") {
+  return {
+    date,
+    stops: [
+      {
+        stopId: stopUuid(1),
+        place: candidate().place,
+        startMinute: 540,
+        endMinute: 600,
+        selections: [
+          {
+            participantId,
+            options: [
+              {
+                optionId: "p015-m2",
+                name: "Gửi xe máy",
+                quantity: 2,
+                priceVnd: 5000,
+                visitChargeRelation: "addOn",
+                available: true,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+const resultDays = (count: number) =>
+  Array.from({ length: count }, (_, i) => resultDay(`2026-12-${12 + i}`));
+
+const spending = {
+  participants: [
+    {
+      participantId,
+      displayName: "Linh",
+      estimateVnd: 10000,
+      complete: true,
+      exceedsApplicableCap: false,
+    },
+  ],
+  stops: [
+    {
+      stopId: stopUuid(1),
+      costs: [
+        {
+          participantId,
+          visitChargeVnd: 0,
+          addOnsVnd: 10000,
+          totalVnd: 10000,
+        },
+      ],
+    },
+  ],
+  totalVnd: 10000,
+};
+
+const violation = {
+  code: "travelGap",
+  message: "Leave at least 8 minutes to ride.",
+  date: "2026-12-12",
+  civilDate: null,
+  stopId: stopUuid(1),
+  participantId: null,
+  optionId: null,
+};
+
+const warning = {
+  code: "forecastUnavailable",
+  message: "No forecast covers this stop.",
+  date: "2026-12-12",
+  civilDate: null,
+  stopId: stopUuid(1),
+};
+
+function validation(overrides: Record<string, unknown> = {}) {
+  return {
+    state: "valid",
+    spending,
+    violations: [],
+    warnings: [warning],
+    ...overrides,
+  };
+}
+
+const invalid = validation({ state: "invalid", violations: [violation] });
+const unchecked = validation({ state: "unchecked", spending: null });
+
+/** A valid result that generation applied to the draft. */
+function agentResult(overrides: Record<string, unknown> = {}) {
+  return {
+    runId,
+    resultRevision: 7,
+    inputRevision: 1,
+    selectionRevision: 2,
+    appliedDraftRevision: 4,
+    release: { version: "hcm-r1" },
+    itinerary: [resultDay()],
+    validation: validation(),
+    ...overrides,
+  };
+}
+
+const serveResult = (body: Record<string, unknown>) =>
+  server.use(http.get(`${runUrl}/result`, () => HttpResponse.json(body)));
+
+describe("Agent result API", () => {
+  it("reads a result with the creator's token and language", async () => {
+    let sent: unknown;
+    server.use(
+      http.get(`${runUrl}/result`, ({ request }) => {
+        sent = {
+          locale: request.headers.get("Accept-Language"),
+          authorization: request.headers.get("Authorization"),
+        };
+        return HttpResponse.json(agentResult());
+      }),
+    );
+
+    await expect(readResult()).resolves.toEqual(agentResult());
+    expect(sent).toEqual({
+      locale: "en",
+      authorization: "Bearer member-token",
+    });
+  });
+
+  it.each([
+    [
+      "an invalid result that was not applied",
+      { appliedDraftRevision: null, validation: invalid },
+    ],
+    [
+      "an unchecked preview without stops",
+      { appliedDraftRevision: null, itinerary: [], validation: unchecked },
+    ],
+    ["seven itinerary days", { itinerary: resultDays(7) }],
+  ])("reads %s", async (_name, overrides) => {
+    serveResult(agentResult(overrides));
+
+    await expect(readResult()).resolves.toEqual(agentResult(overrides));
+  });
+
+  it.each([
+    [
+      "a valid result with violations",
+      { validation: validation({ violations: [violation] }) },
+    ],
+    [
+      "an invalid result without violations",
+      { validation: validation({ state: "invalid" }) },
+    ],
+    [
+      "an unchecked result with spending",
+      { validation: validation({ state: "unchecked" }) },
+    ],
+    [
+      "a valid result without spending",
+      { validation: validation({ spending: null }) },
+    ],
+    [
+      "an invalid result without spending",
+      { validation: { ...invalid, spending: null } },
+    ],
+    ["eight itinerary days", { itinerary: resultDays(8) }],
+  ])("rejects %s as unreadable", async (_name, overrides) => {
+    serveResult(agentResult(overrides));
+
+    await expect(readResult()).rejects.toBeInstanceOf(ZodError);
+  });
+});
+
+describe("Agent result adoption API", () => {
+  it("sends only the three revisions and returns the updated session", async () => {
+    let sent: unknown;
+    const session = plannerSession({
+      mode: "agent",
+      currentRunId: runId,
+      draftRevision: 5,
+      itinerary: {
+        "2026-12-12": [
+          {
+            stopId: stopUuid(1),
+            placeId: "p015",
+            startMinute: 540,
+            endMinute: 600,
+          },
+        ],
+      },
+    });
+    server.use(
+      http.post(`${runUrl}/result/adoption`, async ({ request }) => {
+        sent = {
+          body: await request.json(),
+          locale: request.headers.get("Accept-Language"),
+          authorization: request.headers.get("Authorization"),
+        };
+        return HttpResponse.json(session);
+      }),
+    );
+
+    await expect(adopt()).resolves.toEqual(session);
+    expect(sent).toEqual({
+      body: { inputRevision: 1, draftRevision: 4, resultRevision: 7 },
+      locale: "en",
+      authorization: "Bearer member-token",
+    });
+  });
+
+  it("keeps each result and adoption conflict distinct", async () => {
+    const currentDraft = {
+      draftRevision: 6,
+      itinerary: [
+        {
+          date: "2026-12-12",
+          stops: [{ ...resultDay().stops[0], selections: [] }],
+        },
+      ],
+    };
+    const outcome = async (
+      method: "get" | "post",
+      path: string,
+      call: () => Promise<unknown>,
+      type: string,
+      extra: Record<string, unknown> = {},
+    ) => {
+      server.use(
+        http[method](`${runUrl}/${path}`, () =>
+          HttpResponse.json(
+            {
+              type: `urn:tripmind:problem:${type}`,
+              title: "Problem",
+              status: 409,
+              detail: "Problem",
+              ...extra,
+            },
+            { status: 409 },
+          ),
+        ),
+      );
+      return describePlanningProblem(
+        await call().catch((error: unknown) => error),
+      );
+    };
+    const adoption = (type: string, extra?: Record<string, unknown>) =>
+      outcome("post", "result/adoption", adopt, type, extra);
+
+    expect([
+      await outcome("get", "result", readResult, "agent-result-unavailable"),
+      await adoption("agent-result-stale"),
+      await adoption("agent-result-not-editable"),
+      await adoption("planning-session-closed", {
+        state: "cancelled",
+        scheduleId: null,
+      }),
+      await adoption("planning-revision-stale", {
+        currentInputRevision: 2,
+        currentDraft,
+      }),
+    ]).toEqual([
+      { kind: "agentResultUnavailable" },
+      { kind: "agentResultStale" },
+      { kind: "agentResultNotEditable" },
+      { kind: "sessionClosed", state: "cancelled", scheduleId: null },
+      { kind: "revisionStale", currentInputRevision: 2, currentDraft },
+    ]);
+  });
+});
+
+describe("Agent run plan access handling", () => {
   const calls = [
     ["read", "get", "proposal", read],
     ["replace", "put", "selection", replace],
     ["confirm", "post", "confirmation", confirm],
+    ["result", "get", "result", readResult],
+    ["adopt", "post", "result/adoption", adopt],
   ] as const;
 
   it.each(
@@ -348,4 +649,25 @@ describe("Agent selection API", () => {
       expect(describePlanningProblem(failure).kind).toBe(kind);
     },
   );
+});
+
+describe("shared result fixtures", () => {
+  // The route tests serve these; one the client rejects would hide as an
+  // unreadable result.
+  it.each(["valid", "invalid", "unchecked"] as const)(
+    "accepts the %s result",
+    (state) => {
+      expect(() =>
+        agentResultSchema.parse(sharedResult(travelers(2), { state })),
+      ).not.toThrow();
+    },
+  );
+
+  // An unreadable answer to an adoption reads as a lost one, so the fixture
+  // itself is checked.
+  it("accepts the adopted session", () => {
+    expect(() =>
+      planningSessionSchema.parse(adoptedSession(travelers(2), 2)),
+    ).not.toThrow();
+  });
 });
