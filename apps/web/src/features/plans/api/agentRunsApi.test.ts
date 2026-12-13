@@ -7,12 +7,14 @@ import {
   stopUuid,
 } from "../../../../tests/support/plannerFixtures";
 import {
+  adoptedSession,
   agentResult as sharedResult,
   travelers,
 } from "../../../../tests/support/proposalFixtures";
 import { server } from "../../../../tests/support/server";
 import { describePlanningProblem } from "../model/planningProblem";
 import { agentResultSchema } from "./agentRunSchemas";
+import { planningSessionSchema } from "./planningSchemas";
 import {
   adoptAgentRunResult,
   confirmAgentSelection,
@@ -660,4 +662,12 @@ describe("shared result fixtures", () => {
       ).not.toThrow();
     },
   );
+
+  // An unreadable answer to an adoption reads as a lost one, so the fixture
+  // itself is checked.
+  it("accepts the adopted session", () => {
+    expect(() =>
+      planningSessionSchema.parse(adoptedSession(travelers(2), 2)),
+    ).not.toThrow();
+  });
 });

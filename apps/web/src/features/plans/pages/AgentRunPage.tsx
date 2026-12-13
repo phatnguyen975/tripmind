@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale } from "@/shared/i18n";
 import {
   Button,
@@ -24,12 +24,14 @@ import { useAgentProposal } from "../model/useAgentProposal";
 import { useAgentResult } from "../model/useAgentResult";
 import { useAgentRun } from "../model/useAgentRun";
 import { useAgentSelection } from "../model/useAgentSelection";
+import { useResultAdoption } from "../model/useResultAdoption";
 import { usePlanningSession } from "../model/usePlanningSession";
 import { AgentResultView } from "../ui/AgentResultView";
 import { AgentRunLayout } from "../ui/AgentRunLayout";
 import { JourneySteps } from "../ui/JourneySteps";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { ProposalReview } from "../ui/ProposalReview";
+import { ResultAdoption } from "../ui/ResultAdoption";
 import { ResultFold } from "../ui/ResultFold";
 import {
   RunAlternatives,
@@ -86,6 +88,15 @@ export function AgentRunPage(props: AgentRunPageProps) {
     run,
     isCurrent,
   });
+  // A finished generation may have applied its result to the draft, and the
+  // workspace revisions are what a later write is checked against.
+  const wasWorking = useRef(false);
+  const working = isActiveRun(run.data);
+  const rereadSession = session.refetch;
+  useEffect(() => {
+    if (wasWorking.current && !working) void rereadSession();
+    wasWorking.current = working;
+  }, [working, rereadSession]);
   const proposal = useAgentProposal({
     client,
     accountId,
@@ -109,6 +120,11 @@ export function AgentRunPage(props: AgentRunPageProps) {
     isRunSuperseded(run.data, session.data.inputRevision);
   const onSessionProblem = useSessionProblemHandler(props);
   const writingRef = useRef(false);
+  // The reads answer with the not-found surface.
+  const onGone = () => {
+    void session.refetch();
+    void run.refetch();
+  };
   const writes = {
     client,
     accountId,
@@ -119,11 +135,7 @@ export function AgentRunPage(props: AgentRunPageProps) {
     onSessionProblem,
     onReload: async () => !(await proposal.refetch()).isError,
     onRefused: () => run.refetch(),
-    // The reads answer with the not-found surface.
-    onGone: () => {
-      void session.refetch();
-      void run.refetch();
-    },
+    onGone,
   };
   const selections = useAgentSelection({
     ...writes,
@@ -143,6 +155,24 @@ export function AgentRunPage(props: AgentRunPageProps) {
         ),
       }));
     },
+  });
+  const adoption = useResultAdoption({
+    client,
+    accountId,
+    sessionId,
+    runId,
+    writingRef,
+    isCurrent,
+    onSessionProblem,
+    onGone,
+    rereadSession: () => session.refetch(),
+    rereadRun: () => run.refetch(),
+    rereadResult: () => result.refetch(),
+    onApplied: () =>
+      setAnnouncement((previous) => ({
+        id: (previous?.id ?? 0) + 1,
+        message: copy.adoptApplied,
+      })),
   });
   const load =
     !known || outcome === "sessionNotFound" || outcome === "runNotFound"
@@ -243,6 +273,34 @@ export function AgentRunPage(props: AgentRunPageProps) {
                   ) : result.loading ? (
                     <p role="status">{copy.resultLoading}</p>
                   ) : null}
+                  <ResultAdoption
+                    sessionId={sessionId}
+                    offered={
+                      !superseded &&
+                      !result.outdated &&
+                      session.data.state === "open" &&
+                      run.data.actions.adoptResult &&
+                      result.data?.validation.state === "invalid" &&
+                      result.data.resultRevision !== adoption.adopted
+                    }
+                    editable={
+                      !superseded &&
+                      !isActiveRun(run.data) &&
+                      (adoption.adopted !== null ||
+                        (result.data?.validation.state === "invalid" &&
+                          result.data.appliedDraftRevision !== null))
+                    }
+                    held={selections.pending || confirmation.pending}
+                    controls={adoption}
+                    resultRevision={result.data?.resultRevision ?? null}
+                    onConfirm={(resultRevision) =>
+                      adoption.adopt({
+                        inputRevision: session.data!.inputRevision,
+                        draftRevision: session.data!.draft.draftRevision,
+                        resultRevision,
+                      })
+                    }
+                  />
                   {proposal.data ? (
                     <ResultFold
                       folded={folded}
@@ -261,7 +319,10 @@ export function AgentRunPage(props: AgentRunPageProps) {
                             : run.data
                         }
                         inputs={session.data.inputs}
-                        selections={selections}
+                        selections={{
+                          ...selections,
+                          pending: selections.pending || adoption.pending,
+                        }}
                         confirmation={
                           superseded
                             ? {
@@ -276,7 +337,7 @@ export function AgentRunPage(props: AgentRunPageProps) {
                               }
                             : confirmation
                         }
-                        reading={run.isFetching}
+                        reading={run.isFetching || adoption.pending}
                       />
                     </ResultFold>
                   ) : proposalFailed ? (

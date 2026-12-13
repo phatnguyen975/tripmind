@@ -260,7 +260,7 @@ describe("Agent result: what it offers", () => {
 
   it.each([
     ["was not applied", { appliedDraftRevision: null }, 1],
-    ["has violations", { state: "invalid", appliedDraftRevision: 2 }, 1],
+    ["has violations", { state: "invalid" }, 1],
     ["is a preview", { state: "unchecked" }, 1],
     ["belongs to earlier trip details", {}, 2],
   ] as const)(
@@ -274,6 +274,16 @@ describe("Agent result: what it offers", () => {
       expect(reviewLinks()).toEqual([null, null]);
     },
   );
+
+  it("keeps Edit but no review for an adopted result", async () => {
+    serve({ result: answer({ state: "invalid", appliedDraftRevision: 2 }) });
+    renderRoute();
+
+    expect(
+      await screen.findByRole("link", { name: "Chỉnh lịch trình" }),
+    ).toHaveAttribute("href", workspacePath);
+    expect(link("Xem lại và lưu")).not.toBeInTheDocument();
+  });
 
   it("says that a preview is for reading only", async () => {
     serve({ result: answer({ state: "unchecked" }) });

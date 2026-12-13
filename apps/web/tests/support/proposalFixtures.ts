@@ -257,3 +257,15 @@ export function agentResult(
     },
   };
 }
+
+/** The session that an adoption answers: the result's stops as the draft. */
+export function adoptedSession(
+  people: Traveler[],
+  draftRevision: number,
+  result = agentResult(people, { state: "invalid" }),
+) {
+  return {
+    ...proposalSession(people),
+    draft: { draftRevision, itinerary: result.itinerary },
+  };
+}
