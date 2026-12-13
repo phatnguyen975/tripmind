@@ -1,0 +1,112 @@
+// Package model exchanges complete, non-streaming turns with a hosted model
+// through its OpenAI-compatible Chat Completions endpoint.
+package model
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
+)
+
+// Config is one deployed execution bundle and what is needed to call it.
+type Config struct {
+	Profile planning.AgentExecutionProfile
+	// APIKey is sent only in the Authorization header.
+	APIKey string
+	// HTTP is the client used for requests; nil selects a default one. The
+	// caller's context bounds each request.
+	HTTP *http.Client
+}
+
+// maxResponseBytes bounds a response body, which holds one draft or one tool
+// round with its continuation data.
+const maxResponseBytes = 8 << 20
+
+// Client calls the one configured bundle. It is safe for concurrent use.
+type Client struct {
+	profile planning.AgentExecutionProfile
+	apiKey  string
+	http    http.Client
+}
+
+// NewClient returns a Client for the configuration.
+func NewClient(cfg Config) (*Client, error) {
+	p := cfg.Profile
+	for _, value := range []string{p.Version, p.Provider, p.Model, p.Endpoint, p.PromptRevision, cfg.APIKey} {
+		if strings.TrimSpace(value) == "" {
+			return nil, errors.New("the model bundle is incomplete")
+		}
+	}
+	// The adapter declares the runtime schemas, so a bundle cannot pin others.
+	if p.ToolSchemaRevision != planning.AgentToolSchemaRevision() {
+		return nil, errors.New("the model bundle pins other tool schemas")
+	}
+	client := &Client{profile: p, apiKey: cfg.APIKey}
+	if cfg.HTTP != nil {
+		client.http = *cfg.HTTP
+	}
+	if client.http.Timeout == 0 {
+		client.http.Timeout = planning.AgentProcessingLimit
+	}
+	// A redirect could take the request and its content to another host.
+	client.http.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return client, nil
+}
+
+// ResolveProfile returns the bundle of a known profile version.
+func (c *Client) ResolveProfile(_ context.Context, version string) (planning.AgentExecutionProfile, error) {
+	if version != c.profile.Version {
+		return planning.AgentExecutionProfile{}, planning.ErrAgentProfileUnavailable
+	}
+	return c.profile, nil
+}
+
+// Turn sends one request and returns the complete response. It never retries:
+// the caller accounts for each attempt. A provider failure is a
+// *planning.AgentModelError, and an ended context is returned as itself.
+func (c *Client) Turn(ctx context.Context, request planning.AgentModelRequest) (planning.AgentModelTurn, error) {
+	none := planning.AgentModelTurn{}
+	if request.Profile != c.profile {
+		return none, errors.New("the model request names another bundle")
+	}
+	body, err := payload(request)
+	if err != nil {
+		return none, err
+	}
+	post, err := http.NewRequestWithContext(ctx, http.MethodPost, c.profile.Endpoint, bytes.NewReader(body))
+	if err != nil {
+		return none, errors.New("the model endpoint cannot be requested")
+	}
+	post.Header.Set("Content-Type", "application/json")
+	post.Header.Set("Authorization", "Bearer "+c.apiKey)
+	response, err := c.http.Do(post)
+	if err != nil {
+		return none, lost(ctx)
+	}
+	defer func() { _ = response.Body.Close() }()
+	raw, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
+	switch {
+	case response.StatusCode != http.StatusOK:
+		return none, refusal(response.StatusCode, response.Header, raw)
+	case err != nil:
+		return none, lost(ctx)
+	case len(raw) > maxResponseBytes:
+		return none, unavailable()
+	}
+	return parseTurn(raw)
+}
+
+// lost reports a request without a usable response. Transport errors are not
+// carried: they can quote the endpoint or the response.
+func lost(ctx context.Context) error {
+	if ctx.Err() != nil {
+		return fmt.Errorf("model request: %w", ctx.Err())
+	}
+	return unavailable()
+}
