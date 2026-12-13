@@ -17,7 +17,7 @@ import (
 
 const (
 	// quantityVersion adds accepted quantities and originating runs.
-	quantityVersion = 16
+	quantityVersion = 17
 	quantityRun     = "00000000-0000-0000-0000-0000000000a5"
 	maxQuantity     = int64(9007199254740991)
 )
@@ -99,6 +99,7 @@ func TestScheduleQuantityPopulatedUpgrade(t *testing.T) {
 		filenodes[table] = s.scalar(`SELECT pg_relation_filenode($1::regclass)::text`, table)
 	}
 	before := s.planningRows()
+	from := s.version()
 
 	if _, err := s.migrations.Up(s.ctx); err != nil {
 		t.Fatal(err)
@@ -107,7 +108,7 @@ func TestScheduleQuantityPopulatedUpgrade(t *testing.T) {
 		t.Fatalf("version after Up = %d; want >= %d", got, quantityVersion)
 	}
 	t.Logf("PostgreSQL %s, migrated %d to %d and compared %d planning tables",
-		s.scalar(`SHOW server_version`), quantityVersion-1, s.version(), len(before))
+		s.scalar(`SHOW server_version`), from, s.version(), len(before))
 
 	if after := s.planningRows(); !reflect.DeepEqual(after, before) {
 		t.Errorf("planning rows changed:\n%v\nwant\n%v", after, before)
@@ -269,12 +270,22 @@ func TestScheduleQuantityDownKeepsAcceptedData(t *testing.T) {
 		_, err := s.migrations.Down(s.ctx)
 		return s, err
 	}
+	// Version numbers may have gaps, so Down leaves the database at the highest
+	// migration below this one, not at the number before it.
+	previous := func(s *store) (version int64) {
+		for _, source := range s.migrations.ListSources() {
+			if source.Version < quantityVersion {
+				version = max(version, source.Version)
+			}
+		}
+		return version
+	}
 	const columns = `SELECT count(*)::text FROM information_schema.columns
 		WHERE table_schema = 'public' AND column_name IN ('quantity', 'originating_run_id')`
 
 	t.Run("unit selections", func(t *testing.T) {
 		s, err := down(t, func(*store) {})
-		if err != nil || s.version() != quantityVersion-1 || s.scalar(columns) != "0" || s.count("schedule_stop_options") != 1 {
+		if err != nil || s.version() != previous(s) || s.scalar(columns) != "0" || s.count("schedule_stop_options") != 1 {
 			t.Errorf("Down = version %d, %s columns, error %v", s.version(), s.scalar(columns), err)
 		}
 	})
