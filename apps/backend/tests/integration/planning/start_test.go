@@ -127,6 +127,14 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 			Store: postgres.PlanningAgentAdmissions{Pool: s.pool}, Now: cfg.now,
 			ProfileVersion: "http-admission-fixture", PendingLimit: 1, Wake: cfg.agentWake,
 		}
+		services.AgentSnapshots = &planning.AgentSnapshots{
+			Sessions: sessions, Groups: evaluator.Groups, Runs: postgres.PlanningAgentSnapshots{Pool: s.pool},
+		}
+		facts := places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}}
+		services.AgentProposals = &planning.AgentProposals{
+			Runs: *services.AgentSnapshots, Proposals: postgres.PlanningAgentSnapshots{Pool: s.pool},
+			Releases: facts, Display: facts,
+		}
 	}
 	planningapi.RegisterRoutes(router, services)
 	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast}

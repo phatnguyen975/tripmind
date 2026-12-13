@@ -3,6 +3,8 @@
 -- application separately checks the creator's current access.
 SELECT r.id, r.state, r.stage, r.stage_revision, r.progress_revision, r.progress_code,
     r.outcome_code, r.input_revision, r.selection_revision,
+    -- A complete proposal has a selection; any other is kept in the checkpoint.
+    COALESCE(r.checkpoint->'data' ? 'proposal', false)::boolean AS checkpoint_proposal,
     COALESCE(s.state = 'open' AND s.current_run_id = r.id AND s.input_revision = r.input_revision, false)::boolean AS current_workspace
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id
@@ -78,3 +80,18 @@ FROM cancelled c;
 UPDATE planning_sessions
 SET current_run_id = sqlc.arg(run_id)
 WHERE id = sqlc.arg(session_id);
+
+-- name: ReadAgentRunProposal :one
+-- One statement, so the proposal is read with the selection revision it belongs
+-- to. It is scoped like the run lookup and locks nothing.
+SELECT r.input_revision, r.input_snapshot, r.checked_release_id, v.version AS release_version,
+    r.checkpoint, r.selection_revision, c.proposal, c.pinned_place_ids, c.removed_place_ids,
+    (c.confirmed_at IS NOT NULL)::boolean AS confirmed
+FROM agent_runs r
+JOIN planning_sessions s ON s.id = r.session_id
+JOIN checked_releases v ON v.id = r.checked_release_id
+LEFT JOIN agent_candidate_selections c ON c.run_id = r.id AND c.selection_revision = r.selection_revision
+WHERE r.id = sqlc.arg(run_id)
+    AND r.session_id = sqlc.arg(session_id)
+    AND r.actor_id = sqlc.arg(actor_id)
+    AND s.mode = 'agent';

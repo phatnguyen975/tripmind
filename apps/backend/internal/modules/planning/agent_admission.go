@@ -48,6 +48,9 @@ type AgentAdmissionResult struct {
 	OutcomeCode       *string
 	SelectionRevision *int64
 	CurrentWorkspace  bool
+	// CheckpointProposal is true when a run without a selection keeps a
+	// proposal that cannot be confirmed.
+	CheckpointProposal bool
 }
 
 type AgentAdmissions struct {

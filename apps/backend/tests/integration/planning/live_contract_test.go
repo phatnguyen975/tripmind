@@ -24,6 +24,7 @@ import (
 
 	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 	"github.com/phatnguyen975/tripmind/backend/tests/internal/contractschema"
 )
 
@@ -371,6 +372,15 @@ func testLiveAgentWorkspace(t *testing.T) {
 		'proposal', 'queued', 1, 1, 'queued', now(), now())`, runID, sessionID, linhID, l.store.releaseID("hcm-r1"))
 	l.store.exec(`UPDATE planning_sessions SET current_run_id = $1 WHERE id = $2`, runID, sessionID)
 	runPath := path + "/agent-runs/" + runID
+	proposalPath := runPath + "/proposal"
+	refused := func(account, target string, status int) {
+		t.Helper()
+		l.conforms(t, l.call(t, account, http.MethodGet, target, ""), proposalItem, "get", status)
+	}
+	refused(linhID, proposalPath, http.StatusConflict)
+	refused(linhID, path+"/agent-runs/"+unknownID+"/proposal", http.StatusNotFound)
+	refused("", proposalPath, http.StatusUnauthorized)
+	refused(minhID, proposalPath, http.StatusNotFound)
 	snapshot := l.call(t, linhID, http.MethodGet, runPath, "")
 	l.conforms(t, snapshot, agentRunItem, "get", http.StatusOK)
 	body := snapshot.json(t)
@@ -399,6 +409,22 @@ func testLiveAgentWorkspace(t *testing.T) {
 	l.conforms(t, current, agentRunItem, "get", http.StatusOK)
 	if current.json(t)["actions"].(map[string]any)["confirmSelection"] != true {
 		t.Fatalf("current selection is unavailable: %s", current.body)
+	}
+	// An unreadable selection is never presented; a stored proposal is.
+	refused(linhID, proposalPath, http.StatusConflict)
+	checked := groupProposal(planning.AgentProposalComplete, 8).StageOutput()
+	stored, err := json.Marshal(checked.Data.Proposal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.store.exec(`UPDATE agent_candidate_selections SET proposal = $2 WHERE run_id = $1`, runID, stored)
+	l.store.exec(`UPDATE agent_runs SET input_snapshot = input_snapshot || jsonb_build_object('participants',
+		jsonb_build_array(jsonb_build_object('ref', 'traveler-1', 'accountId', $2::text))) WHERE id = $1`, runID, linhID)
+	proposal := l.call(t, linhID, http.MethodGet, proposalPath, "")
+	l.conforms(t, proposal, proposalItem, "get", http.StatusOK)
+	if body := proposal.json(t); body["kind"] != "complete" || len(body["candidates"].([]any)) != 8 ||
+		strings.Contains(string(proposal.body), "snapshot-fixture") {
+		t.Fatalf("proposal = %s", proposal.body)
 	}
 	l.store.exec(`UPDATE agent_runs SET state = 'cancelled', progress_revision = 3, outcome_code = 'superseded',
 		progress_code = 'finished', finished_at = now() WHERE id = $1`, runID)
@@ -446,6 +472,7 @@ func testLiveAgentWorkspace(t *testing.T) {
 	}
 	l.store.exec(`UPDATE accounts SET status = 'suspended' WHERE id = $1`, linhID)
 	l.conforms(t, l.call(t, linhID, http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusForbidden)
+	refused(linhID, proposalPath, http.StatusForbidden)
 	l.store.exec(`UPDATE accounts SET status = 'active' WHERE id = $1`, linhID)
 	l.store.exec(`UPDATE travel_groups SET organizer_account_id = $1 WHERE id = $2`, minhID, groupID)
 	l.store.exec(`DELETE FROM group_memberships WHERE account_id = $1 AND group_id = $2`, linhID, groupID)
@@ -467,6 +494,11 @@ func testPlanningConformance(t *testing.T) {
 		`{"inputRevision":1}`, "Idempotency-Key: "+strings.Repeat("x", 16))
 	if disabledStart.status != http.StatusNotFound {
 		t.Fatalf("Agent Start is exposed with the capability disabled: %s", disabledStart.body)
+	}
+	disabledProposal := l.call(t, linhID, http.MethodGet,
+		"/planning-sessions/"+linhSession+"/agent-runs/"+unknownID+"/proposal", "")
+	if disabledProposal.status != http.StatusNotFound || strings.Contains(string(disabledProposal.body), "agent-") {
+		t.Fatalf("Agent proposals are exposed with the capability disabled: %s", disabledProposal.body)
 	}
 	if got := start.header.Get("Location"); got != "/planning-sessions/"+linhSession {
 		t.Errorf("start Location = %q, want /planning-sessions/%s", got, linhSession)

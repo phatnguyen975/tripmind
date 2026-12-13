@@ -72,7 +72,7 @@ func agentSnapshotBody(run planning.AgentAdmissionResult, language planning.Lang
 	selectionReady := run.CurrentWorkspace && run.SelectionRevision != nil && state == "awaitingConfirmation"
 	return agentRunSnapshot{
 		RunID: run.RunID, InputRevision: run.InputRevision, ProgressRevision: run.ProgressRevision,
-		State: state, Phase: run.Stage, Milestone: milestone, ProposalAvailable: run.SelectionRevision != nil,
+		State: state, Phase: run.Stage, Milestone: milestone, ProposalAvailable: run.SelectionRevision != nil || run.CheckpointProposal,
 		SelectionRevision: run.SelectionRevision,
 		Actions:           agentRunActions{EditSelection: selectionReady, ConfirmSelection: selectionReady},
 		Outcome:           agentSnapshotOutcome(run, language),

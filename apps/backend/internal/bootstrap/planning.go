@@ -90,6 +90,10 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		services.AgentSnapshots = &planning.AgentSnapshots{
 			Sessions: sessions, Groups: evaluator.Groups, Runs: postgres.PlanningAgentSnapshots{Pool: pool},
 		}
+		services.AgentProposals = &planning.AgentProposals{
+			Runs: *services.AgentSnapshots, Proposals: postgres.PlanningAgentSnapshots{Pool: pool},
+			Releases: facts, Display: facts,
+		}
 		services.AgentStart = planning.AgentAdmissions{
 			Store: postgres.PlanningAgentAdmissions{Pool: pool}, Now: time.Now,
 			ProfileVersion: cmp.Or(stages.ProfileVersion, agent.ProfileVersion), PendingLimit: agent.PendingLimit,
