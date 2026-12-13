@@ -260,7 +260,7 @@ describe("Agent result: what it offers", () => {
 
   it.each([
     ["was not applied", { appliedDraftRevision: null }, 1],
-    ["has violations", { state: "invalid" }, 1],
+    ["has violations", { state: "invalid", appliedDraftRevision: 2 }, 1],
     ["is a preview", { state: "unchecked" }, 1],
     ["belongs to earlier trip details", {}, 2],
   ] as const)(

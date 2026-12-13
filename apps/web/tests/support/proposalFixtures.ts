@@ -185,7 +185,8 @@ export function agentResult(
   {
     state = "valid",
     resultRevision = 6,
-    appliedDraftRevision = 2,
+    // Only an applied or adopted result has one.
+    appliedDraftRevision = state === "valid" ? 2 : null,
     first = 540,
   }: {
     state?: "valid" | "invalid" | "unchecked";
@@ -228,7 +229,7 @@ export function agentResult(
     resultRevision,
     inputRevision: 1,
     selectionRevision: 1,
-    appliedDraftRevision: state === "valid" ? appliedDraftRevision : null,
+    appliedDraftRevision,
     release: { version: "hcm-r1" },
     itinerary,
     validation: {
