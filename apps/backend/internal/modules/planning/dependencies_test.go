@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	groupsPath = "github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
-	placesPath = "github.com/phatnguyen975/tripmind/backend/internal/modules/places"
+	groupsPath   = "github.com/phatnguyen975/tripmind/backend/internal/modules/groups"
+	placesPath   = "github.com/phatnguyen975/tripmind/backend/internal/modules/places"
+	accountsPath = "github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 )
 
 // allowedPeerIdentifiers are the only identifiers of the groups and places
@@ -30,6 +31,7 @@ var allowedPeerIdentifiers = map[string][]string{
 		"GroupPlanning",         // current budget, membership, eligibility and caps
 		"GroupTripParticipants", // who can take part in a group trip
 	},
+	accountsPath: {}, // interest tags arrive through the planning-owned port
 	placesPath: {
 		"PlanningFacts",        // the places planning operation
 		"PlanningFactsRequest", // what a draft refers to
@@ -46,6 +48,12 @@ var allowedPeerIdentifiers = map[string][]string{
 
 // forbiddenIdentifiers are names planning must not use from any package.
 var forbiddenIdentifiers = []string{"VisitHistoryReader"}
+
+// profileIdentifiers reach the profiles of participants. Only Agent Mode may
+// read them, so only the file of its profile tool may name them.
+var profileIdentifiers = []string{"AgentInterestSource", "AgentVisitedPlaces", "AgentProfiles"}
+
+const profileToolFile = "agent_profiles.go"
 
 // peerViolations returns every use in the sources of a groups or places
 // identifier outside the allowed set, every dot import of those packages and
@@ -96,6 +104,9 @@ func peerViolations(t *testing.T, sources map[string]string) []string {
 				if slices.Contains(forbiddenIdentifiers, n.Name) && !reported[n] {
 					found = append(found, name+": "+n.Name+" is forbidden")
 				}
+				if slices.Contains(profileIdentifiers, n.Name) && filepath.Base(name) != profileToolFile {
+					found = append(found, name+": "+n.Name+" belongs to the Agent profile tool")
+				}
 			}
 			return true
 		})
@@ -125,6 +136,9 @@ var _ = places.ErrUnavailable
 `, nil},
 		"another group operation":  {header + `var _ groups.GroupView`, []string{"groups.GroupView"}},
 		"the visit history reader": {header + `var _ places.VisitHistoryReader`, []string{"VisitHistoryReader"}},
+		"an accounts operation": {`package x
+import "` + accountsPath + `"
+var _ accounts.ParticipantInterests`, []string{"accounts.ParticipantInterests"}},
 		"another places operation": {header + `var _ places.Searcher`, []string{"places.Searcher"}},
 		"an aliased import": {`package x
 import g "` + groupsPath + `"
@@ -175,6 +189,26 @@ func sourcesUnder(t *testing.T, dir string) map[string]string {
 		t.Fatal(err)
 	}
 	return sources
+}
+
+// FEAT-006-T03.3-AC-04: interests and visited places are read only through the
+// ports of the Agent profile tool, which no other planning file may use.
+func TestPeerCheckKeepsProfileReadsInTheAgentProfileTool(t *testing.T) {
+	ports := "package planning\nvar _ AgentInterestSource\nvar _ AgentVisitedPlaces\nvar _ AgentProfiles\n"
+	got := peerViolations(t, map[string]string{"agent_profiles.go": ports})
+	if len(got) != 0 {
+		t.Errorf("the profile tool's own file = %v", got)
+	}
+	got = peerViolations(t, map[string]string{"session_edit.go": ports})
+	want := []string{"AgentInterestSource", "AgentVisitedPlaces", "AgentProfiles"}
+	if len(got) != len(want) {
+		t.Fatalf("violations = %v, want one for each of %v", got, want)
+	}
+	for i := range want {
+		if !strings.Contains(got[i], want[i]) {
+			t.Errorf("violation %d = %q, want it to mention %q", i, got[i], want[i])
+		}
+	}
 }
 
 // FEAT-004-T03.6-AC-06: no package under internal/modules/planning uses a
