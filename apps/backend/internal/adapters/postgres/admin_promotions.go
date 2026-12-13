@@ -301,3 +301,87 @@ func (p Publishing) ApprovePromotion(ctx context.Context, in publishing.AdminMod
 	}
 	return detail, nil
 }
+
+func (p Publishing) RejectPromotion(ctx context.Context, in publishing.AdminModerationInput) (publishing.AdminPromotionDetail, error) {
+	return p.moderatePromotionState(ctx, in, publishing.StatePendingReview, "reject", func(q *publishingsql.Queries, pgPID pgtype.UUID) error {
+		return q.RejectPromotionPost(ctx, pgPID)
+	})
+}
+
+func (p Publishing) RemovePromotion(ctx context.Context, in publishing.AdminModerationInput) (publishing.AdminPromotionDetail, error) {
+	return p.moderatePromotionState(ctx, in, publishing.StatePublished, "remove", func(q *publishingsql.Queries, pgPID pgtype.UUID) error {
+		return q.RemovePromotionPost(ctx, pgPID)
+	})
+}
+
+func (p Publishing) moderatePromotionState(
+	ctx context.Context,
+	in publishing.AdminModerationInput,
+	requiredState string,
+	decision string,
+	updateFn func(q *publishingsql.Queries, pgPID pgtype.UUID) error,
+) (publishing.AdminPromotionDetail, error) {
+	pid, err := uuid.Parse(in.PostID)
+	if err != nil {
+		return publishing.AdminPromotionDetail{}, publishing.ErrPostNotFound
+	}
+	aid, err := uuid.Parse(in.AdminID)
+	if err != nil {
+		return publishing.AdminPromotionDetail{}, publishing.ErrAccessDenied
+	}
+	eid, err := uuid.Parse(in.EventID)
+	if err != nil {
+		return publishing.AdminPromotionDetail{}, fmt.Errorf("parse event id: %w", err)
+	}
+
+	tx, err := p.Pool.Begin(ctx)
+	if err != nil {
+		return publishing.AdminPromotionDetail{}, fmt.Errorf("begin %s tx: %w", decision, err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := publishingsql.New(tx)
+	pgPID := pgtype.UUID{Bytes: pid, Valid: true}
+
+	locked, err := q.LockPromotionForModeration(ctx, pgPID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return publishing.AdminPromotionDetail{}, publishing.ErrPostNotFound
+		}
+		return publishing.AdminPromotionDetail{}, fmt.Errorf("lock promotion: %w", err)
+	}
+	if locked.State != requiredState {
+		return publishing.AdminPromotionDetail{}, publishing.ErrPromotionStateConflict
+	}
+	if locked.CurrentRevisionNo != in.ExpectedRevision {
+		current, err := loadAdminPromotionDetail(ctx, q, pgPID)
+		if err != nil {
+			return publishing.AdminPromotionDetail{}, err
+		}
+		return publishing.AdminPromotionDetail{}, &publishing.AdminPromotionStaleError{Current: current}
+	}
+
+	if err := updateFn(q, pgPID); err != nil {
+		return publishing.AdminPromotionDetail{}, fmt.Errorf("%s promotion post: %w", decision, err)
+	}
+	if err := q.InsertModerationEvent(ctx, publishingsql.InsertModerationEventParams{
+		ID:         pgtype.UUID{Bytes: eid, Valid: true},
+		PostID:     pgPID,
+		RevisionNo: locked.CurrentRevisionNo,
+		AdminID:    pgtype.UUID{Bytes: aid, Valid: true},
+		Decision:   decision,
+		RecordedAt: pgtype.Timestamptz{Time: in.Now.UTC(), Valid: true},
+		Reason:     in.Reason,
+	}); err != nil {
+		return publishing.AdminPromotionDetail{}, fmt.Errorf("insert %s event: %w", decision, err)
+	}
+
+	detail, err := loadAdminPromotionDetail(ctx, q, pgPID)
+	if err != nil {
+		return publishing.AdminPromotionDetail{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return publishing.AdminPromotionDetail{}, fmt.Errorf("commit %s tx: %w", decision, err)
+	}
+	return detail, nil
+}

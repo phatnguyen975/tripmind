@@ -86,6 +86,8 @@ type Services struct {
 	ListAdminPromotions   AdminPromotionLister
 	GetAdminPromotion     AdminPromotionReader
 	ApproveAdminPromotion AdminPromotionApprover
+	RejectAdminPromotion  AdminPromotionRejecter
+	RemoveAdminPromotion  AdminPromotionRemover
 }
 
 // RegisterRoutes composes the publishing endpoints on the shared router.
@@ -140,6 +142,12 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.ApproveAdminPromotion != nil {
 		registerApproveAdminPromotion(router, services.Authorization, services.ApproveAdminPromotion)
+	}
+	if services.RejectAdminPromotion != nil {
+		registerRejectAdminPromotion(router, services.Authorization, services.RejectAdminPromotion)
+	}
+	if services.RemoveAdminPromotion != nil {
+		registerRemoveAdminPromotion(router, services.Authorization, services.RemoveAdminPromotion)
 	}
 }
 

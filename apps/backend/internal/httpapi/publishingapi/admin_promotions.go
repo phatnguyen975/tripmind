@@ -29,6 +29,14 @@ type AdminPromotionApprover interface {
 	Approve(ctx context.Context, actor publishing.Actor, req publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error)
 }
 
+type AdminPromotionRejecter interface {
+	Reject(ctx context.Context, actor publishing.Actor, req publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error)
+}
+
+type AdminPromotionRemover interface {
+	Remove(ctx context.Context, actor publishing.Actor, req publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error)
+}
+
 type adminActorWire struct {
 	AccountID   string `json:"accountId"`
 	DisplayName string `json:"displayName"`
@@ -354,4 +362,53 @@ func writeAdminModerationError(c *gin.Context, err error) {
 	default:
 		writePromotionError(c, err)
 	}
+}
+
+func registerRejectAdminPromotion(router *gin.Engine, auth accounts.Authorization, rejecter AdminPromotionRejecter) {
+	registerAdminDecisionWithRequiredReason(router, auth, adminPromotionsPath+"/:postId/rejection", rejecter.Reject)
+}
+
+func registerRemoveAdminPromotion(router *gin.Engine, auth accounts.Authorization, remover AdminPromotionRemover) {
+	registerAdminDecisionWithRequiredReason(router, auth, adminPromotionsPath+"/:postId/removal", remover.Remove)
+}
+
+func registerAdminDecisionWithRequiredReason(
+	router *gin.Engine,
+	auth accounts.Authorization,
+	path string,
+	fn func(context.Context, publishing.Actor, publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error),
+) {
+	router.POST(path, requireAdmin(auth), func(c *gin.Context) {
+		actor := c.MustGet(publishingActorKey).(publishing.Actor)
+		req, ok := httpapi.ReadRequestObject(c)
+		if !ok {
+			return
+		}
+		rev := decodeRevision(req)
+		if req.HasIssues() {
+			req.WriteInvalidIfAny(c)
+			return
+		}
+		rawReason, found := req.Raw("reason")
+		if !found || string(rawReason) == "null" {
+			writeAdminInvalidInput(c, "/reason", "required", "reason is required.")
+			return
+		}
+		var reason string
+		if err := json.Unmarshal(rawReason, &reason); err != nil {
+			writeAdminInvalidInput(c, "/reason", "invalid", "reason must be a string.")
+			return
+		}
+		detail, err := fn(c.Request.Context(), actor, publishing.AdminDecisionRequest{
+			PostID:   c.Param("postId"),
+			Revision: rev,
+			Reason:   &reason,
+		})
+		if err != nil {
+			writeAdminModerationError(c, err)
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, toAdminPromotionDetailWire(detail))
+	})
 }

@@ -202,3 +202,72 @@ func TestAdminPromotionApproveHTTP(t *testing.T) {
 		}
 	})
 }
+
+type fakeAdminPromotionRejecter struct {
+	fn func(ctx context.Context, actor publishing.Actor, req publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error)
+}
+
+func (f fakeAdminPromotionRejecter) Reject(ctx context.Context, actor publishing.Actor, req publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error) {
+	return f.fn(ctx, actor, req)
+}
+
+type fakeAdminPromotionRemover struct {
+	fn func(ctx context.Context, actor publishing.Actor, req publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error)
+}
+
+func (f fakeAdminPromotionRemover) Remove(ctx context.Context, actor publishing.Actor, req publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error) {
+	return f.fn(ctx, actor, req)
+}
+
+func TestAdminPromotionRejectRemoveHTTP(t *testing.T) {
+	now := time.Now().UTC()
+	tokens := accounts.NewAccessTokens([]byte("test-signing-key-for-unit-tests!"))
+	adminToken, err := tokens.Issue("00000000-0000-0000-0000-000000000001", 1, now)
+	if err != nil {
+		t.Fatalf("issue token: %v", err)
+	}
+	adminSession := accounts.Authority{AccountID: "00000000-0000-0000-0000-000000000001", Role: "admin", Status: "active", AuthVersion: 1}
+
+	t.Run("rejection returns 422 when reason is missing", func(t *testing.T) {
+		router := newAdminTestRouter(t, adminSession, Services{
+			RejectAdminPromotion: fakeAdminPromotionRejecter{fn: func(context.Context, publishing.Actor, publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error) {
+				return publishing.AdminPromotionDetail{}, nil
+			}},
+		})
+		req := httptest.NewRequest(http.MethodPost, "/admin/promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c/rejection",
+			jsonBody(t, map[string]any{"revision": 1}))
+		req.Header.Set("Authorization", "Bearer "+adminToken)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("expected 422, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("removal returns 200 with Cache-Control: no-store", func(t *testing.T) {
+		router := newAdminTestRouter(t, adminSession, Services{
+			RemoveAdminPromotion: fakeAdminPromotionRemover{fn: func(context.Context, publishing.Actor, publishing.AdminDecisionRequest) (publishing.AdminPromotionDetail, error) {
+				return publishing.AdminPromotionDetail{
+					PostID:      "3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c",
+					Revision:    1,
+					State:       publishing.StateRemoved,
+					CreatedAt:   now,
+					SubmittedAt: now,
+				}, nil
+			}},
+		})
+		req := httptest.NewRequest(http.MethodPost, "/admin/promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c/removal",
+			jsonBody(t, map[string]any{"revision": 1, "reason": "Offer expired"}))
+		req.Header.Set("Authorization", "Bearer "+adminToken)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("expected Cache-Control: no-store")
+		}
+	})
+}

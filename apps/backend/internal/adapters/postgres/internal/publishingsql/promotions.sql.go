@@ -906,6 +906,31 @@ func (q *Queries) LockPromotionForModeration(ctx context.Context, id pgtype.UUID
 	return i, err
 }
 
+const rejectPromotionPost = `-- name: RejectPromotionPost :exec
+UPDATE posts
+SET state = 'rejected'
+WHERE id = $1
+  AND kind = 'promotion'
+`
+
+func (q *Queries) RejectPromotionPost(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, rejectPromotionPost, id)
+	return err
+}
+
+const removePromotionPost = `-- name: RemovePromotionPost :exec
+UPDATE posts
+SET state = 'removed',
+    visible_since = NULL
+WHERE id = $1
+  AND kind = 'promotion'
+`
+
+func (q *Queries) RemovePromotionPost(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, removePromotionPost, id)
+	return err
+}
+
 const updatePromotionRevision = `-- name: UpdatePromotionRevision :exec
 UPDATE posts
 SET current_revision_no = $2,

@@ -11,6 +11,8 @@ type fakeAdminPromotionStore struct {
 	listFn    func(ctx context.Context, filter AdminPromotionFilter) ([]AdminPromotionSummary, error)
 	getFn     func(ctx context.Context, postID string) (AdminPromotionDetail, error)
 	approveFn func(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error)
+	rejectFn  func(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error)
+	removeFn  func(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error)
 }
 
 func (f *fakeAdminPromotionStore) ListAdminPromotions(ctx context.Context, filter AdminPromotionFilter) ([]AdminPromotionSummary, error) {
@@ -30,6 +32,20 @@ func (f *fakeAdminPromotionStore) GetAdminPromotion(ctx context.Context, postID 
 func (f *fakeAdminPromotionStore) ApprovePromotion(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error) {
 	if f.approveFn != nil {
 		return f.approveFn(ctx, in)
+	}
+	return AdminPromotionDetail{}, ErrPostNotFound
+}
+
+func (f *fakeAdminPromotionStore) RejectPromotion(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error) {
+	if f.rejectFn != nil {
+		return f.rejectFn(ctx, in)
+	}
+	return AdminPromotionDetail{}, ErrPostNotFound
+}
+
+func (f *fakeAdminPromotionStore) RemovePromotion(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error) {
+	if f.removeFn != nil {
+		return f.removeFn(ctx, in)
 	}
 	return AdminPromotionDetail{}, ErrPostNotFound
 }
@@ -115,6 +131,28 @@ func TestAdminPromotionServiceApprove(t *testing.T) {
 		blank := "   "
 		if _, err := svc.Approve(context.Background(), admin, AdminDecisionRequest{PostID: "00000000-0000-0000-0000-000000000010", Revision: 1, Reason: &blank}); !errors.Is(err, ErrInvalidModerationReason) {
 			t.Fatalf("expected ErrInvalidModerationReason for blank reason, got %v", err)
+		}
+	})
+}
+
+func TestAdminPromotionServiceRejectAndRemove(t *testing.T) {
+	admin := Actor{AccountID: "00000000-0000-0000-0000-000000000001", Role: "admin", Status: statusActive}
+	svc := NewAdminPromotionService(&fakeAdminPromotionStore{})
+	postID := "00000000-0000-0000-0000-000000000010"
+
+	t.Run("reject requires nonblank reason", func(t *testing.T) {
+		if _, err := svc.Reject(context.Background(), admin, AdminDecisionRequest{PostID: postID, Revision: 1}); !errors.Is(err, ErrInvalidModerationReason) {
+			t.Fatalf("expected ErrInvalidModerationReason for nil reason, got %v", err)
+		}
+		blank := "   "
+		if _, err := svc.Reject(context.Background(), admin, AdminDecisionRequest{PostID: postID, Revision: 1, Reason: &blank}); !errors.Is(err, ErrInvalidModerationReason) {
+			t.Fatalf("expected ErrInvalidModerationReason for blank reason, got %v", err)
+		}
+	})
+
+	t.Run("remove requires nonblank reason", func(t *testing.T) {
+		if _, err := svc.Remove(context.Background(), admin, AdminDecisionRequest{PostID: postID, Revision: 1}); !errors.Is(err, ErrInvalidModerationReason) {
+			t.Fatalf("expected ErrInvalidModerationReason for nil reason, got %v", err)
 		}
 	})
 }

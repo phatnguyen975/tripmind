@@ -127,6 +127,8 @@ type AdminPromotionStore interface {
 	ListAdminPromotions(ctx context.Context, filter AdminPromotionFilter) ([]AdminPromotionSummary, error)
 	GetAdminPromotion(ctx context.Context, postID string) (AdminPromotionDetail, error)
 	ApprovePromotion(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error)
+	RejectPromotion(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error)
+	RemovePromotion(ctx context.Context, in AdminModerationInput) (AdminPromotionDetail, error)
 }
 
 type AdminPromotionService struct {
@@ -262,6 +264,54 @@ func (s *AdminPromotionService) Approve(ctx context.Context, actor Actor, req Ad
 func normalizeOptionalReason(raw *string) (*string, error) {
 	if raw == nil {
 		return nil, nil
+	}
+	trimmed := strings.TrimSpace(*raw)
+	if trimmed == "" || utf8.RuneCountInString(trimmed) > 500 {
+		return nil, ErrInvalidModerationReason
+	}
+	return &trimmed, nil
+}
+
+func (s *AdminPromotionService) Reject(ctx context.Context, actor Actor, req AdminDecisionRequest) (AdminPromotionDetail, error) {
+	return s.moderateWithRequiredReason(ctx, actor, req, s.store.RejectPromotion)
+}
+
+func (s *AdminPromotionService) Remove(ctx context.Context, actor Actor, req AdminDecisionRequest) (AdminPromotionDetail, error) {
+	return s.moderateWithRequiredReason(ctx, actor, req, s.store.RemovePromotion)
+}
+
+func (s *AdminPromotionService) moderateWithRequiredReason(
+	ctx context.Context,
+	actor Actor,
+	req AdminDecisionRequest,
+	fn func(context.Context, AdminModerationInput) (AdminPromotionDetail, error),
+) (AdminPromotionDetail, error) {
+	if !EligibleAdmin(actor) {
+		return AdminPromotionDetail{}, ErrAccessDenied
+	}
+	if _, err := uuid.Parse(req.PostID); err != nil {
+		return AdminPromotionDetail{}, ErrPostNotFound
+	}
+	if req.Revision < 1 {
+		return AdminPromotionDetail{}, ErrInvalidRevision
+	}
+	reason, err := normalizeRequiredReason(req.Reason)
+	if err != nil {
+		return AdminPromotionDetail{}, err
+	}
+	return fn(ctx, AdminModerationInput{
+		EventID:          uuid.NewString(),
+		PostID:           req.PostID,
+		AdminID:          actor.AccountID,
+		ExpectedRevision: req.Revision,
+		Reason:           reason,
+		Now:              time.Now().UTC(),
+	})
+}
+
+func normalizeRequiredReason(raw *string) (*string, error) {
+	if raw == nil {
+		return nil, ErrInvalidModerationReason
 	}
 	trimmed := strings.TrimSpace(*raw)
 	if trimmed == "" || utf8.RuneCountInString(trimmed) > 500 {

@@ -84,5 +84,7 @@ func registerPublishing(router *gin.Engine, pool *pgxpool.Pool, settings account
 		ListAdminPromotions:   publishing.NewAdminPromotionService(store),
 		GetAdminPromotion:     publishing.NewAdminPromotionService(store),
 		ApproveAdminPromotion: publishing.NewAdminPromotionService(store),
+		RejectAdminPromotion:  publishing.NewAdminPromotionService(store),
+		RemoveAdminPromotion:  publishing.NewAdminPromotionService(store),
 	})
 }

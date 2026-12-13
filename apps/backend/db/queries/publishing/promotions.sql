@@ -317,3 +317,16 @@ INSERT INTO post_moderation_events (
     recorded_at,
     reason
 ) VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: RejectPromotionPost :exec
+UPDATE posts
+SET state = 'rejected'
+WHERE id = $1
+  AND kind = 'promotion';
+
+-- name: RemovePromotionPost :exec
+UPDATE posts
+SET state = 'removed',
+    visible_since = NULL
+WHERE id = $1
+  AND kind = 'promotion';
