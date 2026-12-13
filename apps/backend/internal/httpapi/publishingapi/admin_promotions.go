@@ -282,11 +282,6 @@ func toAdminModerationDecisionWire(d publishing.AdminModerationDecision) adminMo
 	}
 }
 
-type adminApprovalRequestWire struct {
-	Revision *int64  `json:"revision"`
-	Reason   *string `json:"reason"`
-}
-
 func registerApproveAdminPromotion(router *gin.Engine, auth accounts.Authorization, approver AdminPromotionApprover) {
 	router.POST(adminPromotionsPath+"/:postId/approval", requireAdmin(auth), func(c *gin.Context) {
 		actor := c.MustGet(publishingActorKey).(publishing.Actor)

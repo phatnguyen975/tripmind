@@ -158,8 +158,7 @@ func TestAdminPromotionApproveHTTP(t *testing.T) {
 				return publishing.AdminPromotionDetail{}, publishing.ErrPromotionOwnerSuspended
 			}},
 		})
-		req := httptest.NewRequest(http.MethodPost, "/admin/promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c/approval", nil)
-		req = httptest.NewRequest(http.MethodPost, "/admin/promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c/approval",
+		req := httptest.NewRequest(http.MethodPost, "/admin/promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c/approval",
 			jsonBody(t, map[string]any{"revision": 1}))
 		req.Header.Set("Authorization", "Bearer "+adminToken)
 		req.Header.Set("Content-Type", "application/json")
