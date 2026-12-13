@@ -8,11 +8,13 @@ package contractschema
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -107,9 +109,14 @@ func (c *Contracts) cacheControl(t *testing.T, file string, response map[string]
 	return value
 }
 
-// Validate checks a response body against the documented schema.
+// Validate checks a response body against the documented schema. It refuses an
+// event stream, whose documented schema, a string, would accept any JSON string;
+// ValidateEvents checks one.
 func (c *Contracts) Validate(t *testing.T, response Response, body []byte) error {
 	t.Helper()
+	if response.MediaType == EventStream {
+		return fmt.Errorf("an %s response is checked event by event", EventStream)
+	}
 	if response.schemaURL == "" {
 		// A response without a body documents no schema; the body must be empty.
 		if len(body) != 0 {
@@ -126,6 +133,95 @@ func (c *Contracts) Validate(t *testing.T, response Response, body []byte) error
 		return fmt.Errorf("body is not JSON: %w", err)
 	}
 	return schema.Validate(value)
+}
+
+// EventStream is the media type of a stream of server-sent events.
+const EventStream = "text/event-stream"
+
+// EventRules is what an operation says in prose about the events of its stream,
+// which OpenAPI 3.1 cannot describe as a schema.
+type EventRules struct {
+	// Name is the name of every event.
+	Name string
+	// RevisionField is the field of an event's data that its id equals.
+	RevisionField string
+	// DataSchema is the schema file of an event's data, below docs/contracts.
+	DataSchema string
+}
+
+var decimalID = regexp.MustCompile(`^[0-9]+$`)
+
+// ValidateEvents checks a text/event-stream body: blank-line-terminated events
+// that follow the rules, at least one of them, and comments.
+func (c *Contracts) ValidateEvents(t *testing.T, response Response, rules EventRules, body []byte) error {
+	t.Helper()
+	if response.MediaType != EventStream {
+		return fmt.Errorf("a %s response is not an event stream", response.MediaType)
+	}
+	schema, err := c.compiler.Compile(c.url(rules.DataSchema))
+	if err != nil {
+		t.Fatalf("compile %s: %v", rules.DataSchema, err)
+	}
+
+	events := 0
+	fields := map[string]string{}
+	for line := range strings.Lines(string(body)) {
+		line, terminated := strings.CutSuffix(line, "\n")
+		switch {
+		case !terminated:
+			return fmt.Errorf("the stream ends inside the line %q", line)
+		case line == "" && len(fields) > 0:
+			events++
+			if err := checkEvent(schema, rules, fields); err != nil {
+				return fmt.Errorf("event %d: %w", events, err)
+			}
+			clear(fields)
+		case line == "" || strings.HasPrefix(line, ":"):
+		default:
+			name, value, _ := strings.Cut(line, ":")
+			value = strings.TrimPrefix(value, " ")
+			earlier, repeated := fields[name]
+			switch {
+			case name != "id" && name != "event" && name != "data":
+				return fmt.Errorf("undocumented line %q", line)
+			case repeated && name != "data":
+				return fmt.Errorf("an event states %q twice", name)
+			case repeated:
+				// The lines of one event's data are joined by line breaks.
+				value = earlier + "\n" + value
+			}
+			fields[name] = value
+		}
+	}
+	if len(fields) > 0 {
+		return errors.New("the last event has no closing blank line")
+	}
+	if events == 0 {
+		return errors.New("the stream has no event")
+	}
+	return nil
+}
+
+func checkEvent(schema *jsonschema.Schema, rules EventRules, fields map[string]string) error {
+	if fields["event"] != rules.Name {
+		return fmt.Errorf("event name %q, want %q", fields["event"], rules.Name)
+	}
+	id := fields["id"]
+	if !decimalID.MatchString(id) {
+		return fmt.Errorf("id %q is not a decimal number", id)
+	}
+	value, err := jsonschema.UnmarshalJSON(strings.NewReader(fields["data"]))
+	if err != nil {
+		return fmt.Errorf("data is not JSON: %w", err)
+	}
+	if err := schema.Validate(value); err != nil {
+		return err
+	}
+	data, _ := value.(map[string]any)
+	if revision, _ := data[rules.RevisionField].(json.Number); revision.String() != id {
+		return fmt.Errorf("id %s, but %s is %q", id, rules.RevisionField, revision)
+	}
+	return nil
 }
 
 // Load reads one location the way schema compilation does. It exists so a
