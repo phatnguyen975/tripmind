@@ -97,9 +97,11 @@ export function useResultAdoption({
     ]);
     await rereadRun();
     if (session.error || result.error) return "unconfirmed";
+    // The marker outlives its adoption, so only one that writes a later draft
+    // than the sent one belongs to this request.
     if (
       result.data?.resultRevision === sent.resultRevision &&
-      result.data.appliedDraftRevision !== null
+      (result.data.appliedDraftRevision ?? 0) > sent.draftRevision
     ) {
       return "applied";
     }

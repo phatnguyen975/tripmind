@@ -613,6 +613,52 @@ describe("Result adoption: refusals and lost answers", () => {
     expect(posts).toHaveLength(1);
   });
 
+  // The result of an earlier adoption keeps its `appliedDraftRevision`.
+  const notApplied = "Chưa áp dụng được kết quả. Bản nháp được giữ nguyên.";
+
+  it.each([
+    ["edited since", 2],
+    ["left as adopted", 3],
+  ])(
+    "does not report a lost re-adoption as applied with the draft %s",
+    async (_name, earlier) => {
+      store.applied = earlier;
+      store.draftRevision = 3;
+      serve(() => HttpResponse.error());
+      await adoptFromRoute();
+
+      expect(await screen.findByText(notApplied)).toBeVisible();
+      expect(screen.queryByText(appliedText)).not.toBeInTheDocument();
+      expect(useButton()).toBeVisible();
+      expect(posts).toEqual([sent(3)]);
+    },
+  );
+
+  it("does not report it as applied on Check again either", async () => {
+    store.applied = 2;
+    store.draftRevision = 3;
+    let offline = false;
+    serve(() => {
+      offline = true;
+      return HttpResponse.error();
+    });
+    server.use(
+      http.get(`${api}/planning-sessions/:id`, () =>
+        offline ? HttpResponse.error() : HttpResponse.json(session()),
+      ),
+    );
+    const user = await adoptFromRoute();
+    const check = await screen.findByRole("button", { name: "Kiểm tra lại" });
+
+    offline = false;
+    await user.click(check);
+
+    expect(await screen.findByText(notApplied)).toBeVisible();
+    expect(screen.queryByText(appliedText)).not.toBeInTheDocument();
+    expect(useButton()).toBeVisible();
+    expect(posts).toEqual([sent(3)]);
+  });
+
   it.each([
     ["access-denied", 403, "Tài khoản này không lập được kế hoạch"],
     ["agent-run-not-found", 404, "Không tìm thấy kế hoạch"],
