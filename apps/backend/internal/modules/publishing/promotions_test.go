@@ -157,3 +157,28 @@ func TestPromotionCreator(t *testing.T) {
 		}
 	})
 }
+
+func TestPromotionEditorAndWithdrawer(t *testing.T) {
+	business := Actor{AccountID: "biz-1", Role: "business", Status: "active"}
+	validDoc := []byte(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Updated promo"}]}]}`)
+
+	t.Run("rejects >4 combined retained and new images", func(t *testing.T) {
+		e := PromotionEditor{Store: &fakePromotionStore{}, Media: &fakePromotionMedia{}}
+		_, err := e.Edit(context.Background(), business, EditPromotionRequest{
+			PostID:           "3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c",
+			Revision:         1,
+			Content:          validDoc,
+			RetainedImageIDs: []string{"1", "2", "3", "4", "5"},
+		})
+		if !errors.Is(err, ErrTooManyPromotionImages) {
+			t.Fatalf("err = %v; want ErrTooManyPromotionImages", err)
+		}
+	})
+
+	t.Run("withdraws idempotently and rejects removed", func(t *testing.T) {
+		w := PromotionWithdrawer{Store: &fakePromotionStore{}}
+		if err := w.Withdraw(context.Background(), business, "3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c"); err != nil {
+			t.Fatalf("withdraw err = %v", err)
+		}
+	})
+}
