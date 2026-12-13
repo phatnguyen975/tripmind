@@ -36,6 +36,18 @@
     {
       "target": "docs/features/FEAT-016/spec.md",
       "revision": "f11a3ab1816236ea6b99b08fee60abe2f9787e14"
+    },
+    {
+      "target": "docs/features/FEAT-016/api-contract.md",
+      "revision": "a908f2312c0e2537c98a726d82ea2bfa124402a6"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "6aa6f9fa8dc0050e4f302eb3d579e6709dbda3b7"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "a908f2312c0e2537c98a726d82ea2bfa124402a6"
     }
   ]
 }
