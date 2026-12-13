@@ -15,6 +15,7 @@ import (
 const (
 	followSessionID = "3f0c8a52-6d1e-4b7a-9c31-2a5e7d90b4f1"
 	followRunID     = "125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13"
+	followGroupID   = "7b0d6a5e-3f4a-4a31-9d3a-0c3b6d2f9e11"
 )
 
 var (
@@ -36,9 +37,13 @@ type followedRun struct {
 	run                           AgentAdmissionResult
 	actor                         Actor
 	accessErr, sessionErr, runErr error
-	emitErr                       error
-	expiresAfter, interval        time.Duration
-	duringNextRead                func()
+	// groupID, when set, makes the session a group session, whose group is
+	// readable until groupErr is set.
+	groupID                string
+	groupErr               error
+	emitErr                error
+	expiresAfter, interval time.Duration
+	duringNextRead         func()
 
 	start  time.Time
 	calls  []string
@@ -55,7 +60,16 @@ func newFollowedRun() *followedRun {
 }
 
 func (f *followedRun) FindSession(_ context.Context, creatorID, sessionID string) (SessionRecord, error) {
-	return SessionRecord{ID: sessionID, CreatorID: creatorID, Mode: AgentMode}, f.sessionErr
+	session := SessionRecord{ID: sessionID, CreatorID: creatorID, Mode: AgentMode}
+	if f.groupID != "" {
+		session.GroupID = &f.groupID
+	}
+	return session, f.sessionErr
+}
+
+// Read is the group source of a group session.
+func (f *followedRun) Read(context.Context, Actor, string) (GroupInputs, error) {
+	return GroupInputs{}, f.groupErr
 }
 
 func (f *followedRun) FindAgentRun(context.Context, string, string, string) (AgentAdmissionResult, error) {
@@ -99,7 +113,7 @@ func (f *followedRun) emit(event AgentFollowEvent) error {
 
 func (f *followedRun) follower() AgentProgressFollower {
 	return AgentProgressFollower{
-		Snapshots: AgentSnapshots{Sessions: f, Runs: f}, Signals: f,
+		Snapshots: AgentSnapshots{Sessions: f, Groups: f, Runs: f}, Signals: f,
 		Access: f.access, Now: time.Now, Interval: f.interval,
 	}
 }
@@ -263,6 +277,18 @@ func TestAgentFollowEndsWithoutEmittingWhenAccessIsLost(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestAgentFollowEndsWhenTheCreatorLosesGroupAccess(t *testing.T) {
+	onFakeClock(t, func(t *testing.T, f *followedRun) {
+		f.groupID = followGroupID
+		f.follow(t, followRunID)
+		f.groupErr = ErrGroupNotFound
+		f.save(2, "processing")
+
+		f.emitted(t, "revision 1 @0s")
+		f.ended(t, ErrSessionNotFound)
+	})
 }
 
 func TestAgentFollowEmitsNothingWhenTheFirstCheckFails(t *testing.T) {
