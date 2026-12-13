@@ -1,0 +1,4082 @@
+{
+  "info": {
+    "name": "TripMind - Agent Planning",
+    "description": "Admission, replay, confirmation, denial, cancellation and Save of Agent Mode over HTTP. Run it against the journey harness API with its scripted model: node tests/api/planning/agent-planning.run.mjs from docs/contracts.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "stamp",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "day",
+      "value": ""
+    },
+    {
+      "key": "days",
+      "value": ""
+    },
+    {
+      "key": "clientIp",
+      "value": ""
+    },
+    {
+      "key": "tries",
+      "value": ""
+    },
+    {
+      "key": "pair",
+      "value": ""
+    },
+    {
+      "key": "linhToken",
+      "value": ""
+    },
+    {
+      "key": "minhToken",
+      "value": ""
+    },
+    {
+      "key": "anToken",
+      "value": ""
+    },
+    {
+      "key": "baoToken",
+      "value": ""
+    },
+    {
+      "key": "groupId",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Each run seeds its own members, so it can repeat against a running harness.",
+          "if (!pm.collectionVariables.get(\"stamp\")) {",
+          "  pm.collectionVariables.set(\"stamp\", String(Date.now()));",
+          "  pm.collectionVariables.set(\"password\", \"Tp!\" + pm.variables.replaceIn(\"{{$randomUUID}}\") + \"a1\");",
+          "  // Trip dates derive from today in Vietnam (UTC+7).",
+          "  const day = new Date(Date.now() + 7 * 3600000 + 3 * 86400000).toISOString().slice(0, 10);",
+          "  pm.collectionVariables.set(\"day\", day);",
+          "  pm.collectionVariables.set(\"days\", JSON.stringify([{ date: day, opensAtMinute: 480, closesAtMinute: 1260 }]));",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every planning response, including problems, must not be stored.",
+          "if (pm.request.url.getPath().match(/^\\/(planning-sessions|schedules)(\\/|$)/)) {",
+          "  pm.test(\"carries Cache-Control: no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.equal(\"no-store\"));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Reset the Model",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model/reset"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seed Linh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/accounts/seed-member",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"linh-{{stamp}}@agent.example.test\",\"displayName\":\"Linh\",\"password\":\"{{password}}\",\"role\":\"member\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 400) console.log(pm.response.text());",
+                  "pm.test(\"seeds the account\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seed Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/accounts/seed-member",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh-{{stamp}}@agent.example.test\",\"displayName\":\"Minh\",\"password\":\"{{password}}\",\"role\":\"member\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 400) console.log(pm.response.text());",
+                  "pm.test(\"seeds the account\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seed An",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/accounts/seed-member",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"an-{{stamp}}@agent.example.test\",\"displayName\":\"An\",\"password\":\"{{password}}\",\"role\":\"member\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 400) console.log(pm.response.text());",
+                  "pm.test(\"seeds the account\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seed Bao",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/accounts/seed-member",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"bao-{{stamp}}@agent.example.test\",\"displayName\":\"Bao\",\"password\":\"{{password}}\",\"role\":\"member\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 400) console.log(pm.response.text());",
+                  "pm.test(\"seeds the account\", () => pm.response.to.be.success);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Linh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "X-Journey-Client-IP",
+                "value": "{{clientIp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"linh-{{stamp}}@agent.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const octet = () => 1 + Math.floor(Math.random() * 250);",
+                  "pm.collectionVariables.set(\"clientIp\", \"127.\" + octet() + \".\" + octet() + \".\" + octet());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"linhToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "X-Journey-Client-IP",
+                "value": "{{clientIp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh-{{stamp}}@agent.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const octet = () => 1 + Math.floor(Math.random() * 250);",
+                  "pm.collectionVariables.set(\"clientIp\", \"127.\" + octet() + \".\" + octet() + \".\" + octet());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"minhToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as An",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "X-Journey-Client-IP",
+                "value": "{{clientIp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"an-{{stamp}}@agent.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const octet = () => 1 + Math.floor(Math.random() * 250);",
+                  "pm.collectionVariables.set(\"clientIp\", \"127.\" + octet() + \".\" + octet() + \".\" + octet());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"anToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Bao",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "X-Journey-Client-IP",
+                "value": "{{clientIp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"bao-{{stamp}}@agent.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const octet = () => 1 + Math.floor(Math.random() * 250);",
+                  "pm.collectionVariables.set(\"clientIp\", \"127.\" + octet() + \".\" + octet() + \".\" + octet());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"baoToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create the Group as Linh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/groups",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Saigon Weekend\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"groupId\", pm.response.json().groupId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set the Group Budget",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"groupBudgetVnd\":3000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue a Link as Linh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}/invitation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"token\", pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join as Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/group-invitations/acceptance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\":\"{{token}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Join as An",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/group-invitations/acceptance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"token\":\"{{token}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rejected Admission Creates No Run (AC-01)",
+      "item": [
+        {
+          "name": "Linh Opens a Group Session without a Budget",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"group\",\"groupId\":\"{{groupId}}\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"mode\":\"agent\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const session = pm.response.json();",
+                  "pm.collectionVariables.set(\"unbudgetedSession\", session.sessionId);",
+                  "const ids = {};",
+                  "session.participantChoices.eligibleMembers.forEach((m) => { ids[m.displayName] = m.memberId; });",
+                  "pm.collectionVariables.set(\"participantIds\", JSON.stringify(ids));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Group Loses Its Budget",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/groups/clear-budget",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"groupId\":\"{{groupId}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Start without a Group Budget Is Refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-start-unbudgetedSession-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{unbudgetedSession}}/agent-runs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"reports group-budget-required\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:group-budget-required\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No Run without a Budget",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{unbudgetedSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no run was created\", () => pm.expect(pm.response.json().runs).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Restores the Group Budget",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"groupBudgetVnd\":3000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Opens a Group Session to Empty",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"group\",\"groupId\":\"{{groupId}}\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"mode\":\"agent\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const session = pm.response.json();",
+                  "pm.collectionVariables.set(\"emptySession\", session.sessionId);",
+                  "const ids = {};",
+                  "session.participantChoices.eligibleMembers.forEach((m) => { ids[m.displayName] = m.memberId; });",
+                  "pm.collectionVariables.set(\"participantIds\", JSON.stringify(ids));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Cannot Select Nobody",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{emptySession}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":1,\"participantIds\":[]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"reports invalid-input\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:invalid-input\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Session Loses Its Participants",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/sessions/clear-participants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sessionId\":\"{{emptySession}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Start with Nobody Is Refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-start-emptySession-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{emptySession}}/agent-runs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"reports agent-trip-inputs-invalid\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:agent-trip-inputs-invalid\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No Run with Nobody",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{emptySession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no run was created\", () => pm.expect(pm.response.json().runs).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Opens a Group Session with Minh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"group\",\"groupId\":\"{{groupId}}\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"mode\":\"agent\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const session = pm.response.json();",
+                  "pm.collectionVariables.set(\"unavailableSession\", session.sessionId);",
+                  "const ids = {};",
+                  "session.participantChoices.eligibleMembers.forEach((m) => { ids[m.displayName] = m.memberId; });",
+                  "pm.collectionVariables.set(\"participantIds\", JSON.stringify(ids));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Is Suspended",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/accounts/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh-{{stamp}}@agent.example.test\",\"status\":\"suspended\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Start with an Unavailable Participant Is Refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-start-unavailableSession-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{unavailableSession}}/agent-runs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"reports agent-trip-inputs-invalid\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:agent-trip-inputs-invalid\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No Run with an Unavailable Participant",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{unavailableSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no run was created\", () => pm.expect(pm.response.json().runs).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Is Restored",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/accounts/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh-{{stamp}}@agent.example.test\",\"status\":\"active\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign In as Minh Again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Origin",
+                "value": "{{webOrigin}}"
+              },
+              {
+                "key": "X-Journey-Client-IP",
+                "value": "{{clientIp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/accounts/session",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh-{{stamp}}@agent.example.test\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const octet = () => 1 + Math.floor(Math.random() * 250);",
+                  "pm.collectionVariables.set(\"clientIp\", \"127.\" + octet() + \".\" + octet() + \".\" + octet());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"minhToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Opens a Group Session before the Release Goes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"group\",\"groupId\":\"{{groupId}}\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"mode\":\"agent\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const session = pm.response.json();",
+                  "pm.collectionVariables.set(\"unreleasedSession\", session.sessionId);",
+                  "const ids = {};",
+                  "session.participantChoices.eligibleMembers.forEach((m) => { ids[m.displayName] = m.memberId; });",
+                  "pm.collectionVariables.set(\"participantIds\", JSON.stringify(ids));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No Checked Release Is Active",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/places/deactivate-releases"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Start without an Active Release Is Refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-start-unreleasedSession-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{unreleasedSession}}/agent-runs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"reports places-unavailable\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:places-unavailable\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No Run without a Release",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{unreleasedSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no run was created\", () => pm.expect(pm.response.json().runs).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Release Is Restored",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/places/restore-hcm-r1"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Start Retries Return One Run (AC-02)",
+      "item": [
+        {
+          "name": "Linh Opens a Group Session to Start Twice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"group\",\"groupId\":\"{{groupId}}\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"mode\":\"agent\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const session = pm.response.json();",
+                  "pm.collectionVariables.set(\"replaySession\", session.sessionId);",
+                  "const ids = {};",
+                  "session.participantChoices.eligibleMembers.forEach((m) => { ids[m.displayName] = m.memberId; });",
+                  "pm.collectionVariables.set(\"participantIds\", JSON.stringify(ids));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Script a Proposal for Three Travelers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model/turns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"turns\":[{\"output\":{\"candidates\":[{\"place\":\"p005\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-3\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p008\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-3\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p009\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-3\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p010\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-3\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p014\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-3\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p015\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-3\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p016\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-3\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p018\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-3\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p020\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-3\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p024\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-3\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]}],\"dayFrame\":[{\"date\":\"{{day}}\",\"period\":\"morning\",\"placeIds\":[\"p005\"]}]}}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Two Identical Starts at Once Return One Run",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{replaySession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const get = (key) => pm.collectionVariables.get(key);",
+                  "const send = (method, path, token, body, headers, next) => pm.sendRequest({",
+                  "  url: pm.variables.get(\"baseUrl\") + path,",
+                  "  method,",
+                  "  header: Object.assign({ \"Accept-Language\": \"en\" }, body ? { \"Content-Type\": \"application/json\" } : {}, token ? { Authorization: \"Bearer \" + get(token) } : {}, headers),",
+                  "  body: body ? { mode: \"raw\", raw: JSON.stringify(body) } : undefined,",
+                  "}, (error, response) => {",
+                  "  if (error) throw error;",
+                  "  next({ status: response.code, noStore: response.headers.get(\"Cache-Control\"), body: response.json() });",
+                  "});",
+                  "pm.collectionVariables.unset(\"pair\");",
+                  "const results = [];",
+                  "for (let i = 0; i < 2; i++) {",
+                  "  send(\"POST\", \"/planning-sessions/\" + get(\"replaySession\") + \"/agent-runs\", \"linhToken\", { inputRevision: 1 }, { \"Idempotency-Key\": \"agent-start-twice-\" + get(\"stamp\") }, (result) => {",
+                  "    results.push(result);",
+                  "    if (results.length === 2) pm.collectionVariables.set(\"pair\", JSON.stringify(results));",
+                  "  });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pair = JSON.parse(pm.collectionVariables.get(\"pair\"));",
+                  "pm.test(\"one is answered 200 and the other 202\", () => pm.expect(pair.map((r) => r.status).sort()).to.eql([200,202]));",
+                  "pm.test(\"both carry Cache-Control: no-store\", () => pair.forEach((r) => pm.expect(r.noStore).to.equal(\"no-store\")));",
+                  "pm.test(\"both name the same run\", () => pm.expect(pair[0].body.runId).to.equal(pair[1].body.runId));",
+                  "pm.collectionVariables.set(\"replayRun\", pair[0].body.runId);",
+                  "const state = pm.response.json();",
+                  "pm.test(\"only one run exists\", () => pm.expect(state.runs.map((r) => r.runId)).to.eql([pair[0].body.runId]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for the Replayed Run",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{replaySession}}/agent-runs/{{replayRun}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["setTimeout(() => {}, 250);"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get(\"tries\") || 0) + 1;",
+                  "if (!(body.state === \"awaitingConfirmation\") && tries < 80) {",
+                  "  pm.collectionVariables.set(\"tries\", String(tries));",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset(\"tries\");",
+                  "  pm.test(\"the run reaches awaitingConfirmation\", () => pm.expect(body.state === \"awaitingConfirmation\", JSON.stringify(body)).to.be.true);",
+                  "  ",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Same Key with Other Inputs Conflicts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-start-twice-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{replaySession}}/agent-runs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":1,\"language\":\"en\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"reports idempotency-key-reused\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:idempotency-key-reused\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Admission Moves to the Previous Local Day",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/runs/backdate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"runId\":\"{{replayRun}}\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Group Budget Changes",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"groupBudgetVnd\":2500000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Replay after Midnight Returns the Original Run",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-start-twice-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{replaySession}}/agent-runs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"returns the original run\", () => pm.expect(pm.response.json().runId).to.equal(pm.collectionVariables.get(\"replayRun\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No Run Is Added",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{replaySession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const runs = pm.response.json().runs;",
+                  "pm.test(\"only the original run exists\", () => pm.expect(runs.map((r) => r.runId)).to.eql([pm.collectionVariables.get(\"replayRun\")]));",
+                  "const day = (at) => new Date(at.getTime() + 7 * 3600000).toISOString().slice(0, 10);",
+                  "pm.test(\"it was admitted on the previous Ho Chi Minh City day\", () => pm.expect(day(new Date(runs[0].admittedAt))).to.equal(day(new Date(Date.now() - 86400000))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Restores the Budget Again",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/groups/{{groupId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"groupBudgetVnd\":3000000}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Confirmations That Are Refused (AC-03)",
+      "item": [
+        {
+          "name": "Linh Opens an Individual Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"individual\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"individualBudgetVnd\":1000000,\"mode\":\"agent\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"soloSession\", pm.response.json().sessionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Script a Proposal for Linh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model/turns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"turns\":[{\"output\":{\"candidates\":[{\"place\":\"p005\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p008\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p009\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p010\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p014\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p015\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p016\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p018\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p020\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p024\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]}],\"dayFrame\":[{\"date\":\"{{day}}\",\"period\":\"morning\",\"placeIds\":[\"p005\"]}]}}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Starts Her Run",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-start-solo-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/agent-runs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 202\", () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set(\"soloRun\", pm.response.json().runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for Linh's Proposal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/agent-runs/{{soloRun}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["setTimeout(() => {}, 250);"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get(\"tries\") || 0) + 1;",
+                  "if (!(body.state === \"awaitingConfirmation\") && tries < 80) {",
+                  "  pm.collectionVariables.set(\"tries\", String(tries));",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset(\"tries\");",
+                  "  pm.test(\"the run reaches awaitingConfirmation\", () => pm.expect(body.state === \"awaitingConfirmation\", JSON.stringify(body)).to.be.true);",
+                  "  ",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Confirmation without a Selection Is Refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/agent-runs/{{soloRun}}/confirmation",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"reports invalid-input\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:invalid-input\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Pins a Place",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/agent-runs/{{soloRun}}/selection",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"selectionRevision\":1,\"pinnedPlaceIds\":[\"p014\"],\"removedPlaceIds\":[]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"advances to revision 2\", () => pm.expect(pm.response.json().selectionRevision).to.equal(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An Older Revision Is Refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/agent-runs/{{soloRun}}/confirmation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"selectionRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"reports agent-selection-stale\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:agent-selection-stale\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pinning and Removing One Place Is Refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/agent-runs/{{soloRun}}/selection",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"selectionRevision\":2,\"pinnedPlaceIds\":[\"p005\"],\"removedPlaceIds\":[\"p005\"]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"reports invalid-input\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:invalid-input\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Removing Every Place Is Refused",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/agent-runs/{{soloRun}}/selection",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"selectionRevision\":2,\"pinnedPlaceIds\":[],\"removedPlaceIds\":[\"p005\",\"p008\",\"p009\",\"p010\",\"p014\",\"p015\",\"p016\",\"p018\",\"p020\",\"p024\"]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"reports invalid-input\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:invalid-input\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Proposal, Selection and Draft Are Unchanged",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{soloSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const state = pm.response.json();",
+                  "pm.test(\"the run still awaits confirmation of revision 2\", () => {",
+                  "  pm.expect(state.runs).to.have.length(1);",
+                  "  pm.expect(state.runs[0].state).to.equal(\"awaiting_confirmation\");",
+                  "  pm.expect(state.runs[0].selectionRevision).to.equal(2);",
+                  "});",
+                  "pm.test(\"the draft is untouched\", () => pm.expect(state.session.draftRevision).to.equal(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Still Reads the Same Proposal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/agent-runs/{{soloRun}}/proposal"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"offers the same candidates\", () => pm.expect(pm.response.json().candidates).to.have.length(10));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A Full Queue Refuses New Work (AC-01, AC-03)",
+      "item": [
+        {
+          "name": "Bao Opens Sessions That Will Fill the Queue",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const get = (key) => pm.collectionVariables.get(key);",
+                  "const send = (method, path, token, body, headers, next) => pm.sendRequest({",
+                  "  url: pm.variables.get(\"baseUrl\") + path,",
+                  "  method,",
+                  "  header: Object.assign({ \"Accept-Language\": \"en\" }, body ? { \"Content-Type\": \"application/json\" } : {}, token ? { Authorization: \"Bearer \" + get(token) } : {}, headers),",
+                  "  body: body ? { mode: \"raw\", raw: JSON.stringify(body) } : undefined,",
+                  "}, (error, response) => {",
+                  "  if (error) throw error;",
+                  "  next({ status: response.code, noStore: response.headers.get(\"Cache-Control\"), body: response.json() });",
+                  "});",
+                  "const sessions = [];",
+                  "const open = () => send(\"POST\", \"/planning-sessions\", \"baoToken\", { scope: \"individual\", days: JSON.parse(get(\"days\")), startingPlaceId: \"p017\", individualBudgetVnd: 1000000, mode: \"agent\" }, {}, (result) => {",
+                  "  if (result.status !== 201) throw new Error(\"open session: \" + JSON.stringify(result.body));",
+                  "  sessions.push(result.body.sessionId);",
+                  "  if (sessions.length < 12) return open();",
+                  "  pm.collectionVariables.set(\"fillers\", JSON.stringify(sessions));",
+                  "});",
+                  "open();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"opens 12 sessions\", () => pm.expect(JSON.parse(pm.collectionVariables.get(\"fillers\"))).to.have.length(12));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Script Two Turns That Hold Both Slots",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model/turns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"turns\":[{\"text\":\"held\",\"hold\":\"slot-1\"},{\"text\":\"held\",\"hold\":\"slot-2\"}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bao Occupies Both Processing Slots",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const get = (key) => pm.collectionVariables.get(key);",
+                  "const send = (method, path, token, body, headers, next) => pm.sendRequest({",
+                  "  url: pm.variables.get(\"baseUrl\") + path,",
+                  "  method,",
+                  "  header: Object.assign({ \"Accept-Language\": \"en\" }, body ? { \"Content-Type\": \"application/json\" } : {}, token ? { Authorization: \"Bearer \" + get(token) } : {}, headers),",
+                  "  body: body ? { mode: \"raw\", raw: JSON.stringify(body) } : undefined,",
+                  "}, (error, response) => {",
+                  "  if (error) throw error;",
+                  "  next({ status: response.code, noStore: response.headers.get(\"Cache-Control\"), body: response.json() });",
+                  "});",
+                  "const sessions = JSON.parse(get(\"fillers\"));",
+                  "const statuses = [];",
+                  "const next = (i) => send(\"POST\", \"/planning-sessions/\" + sessions[i] + \"/agent-runs\", \"baoToken\", { inputRevision: 1 }, { \"Idempotency-Key\": \"agent-filler-\" + i + \"-\" + get(\"stamp\") }, (result) => {",
+                  "  statuses.push(result.status);",
+                  "  if (i + 1 < 2) return next(i + 1);",
+                  "  pm.collectionVariables.set(\"filled\", JSON.stringify(statuses));",
+                  "});",
+                  "next(0);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"admits 2 runs\", () => pm.expect(JSON.parse(pm.collectionVariables.get(\"filled\"))).to.eql(Array(2).fill(202)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for Both Slots to Hold",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["setTimeout(() => {}, 250);"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get(\"tries\") || 0) + 1;",
+                  "if (!(body.held.length === 2) && tries < 80) {",
+                  "  pm.collectionVariables.set(\"tries\", String(tries));",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset(\"tries\");",
+                  "  pm.test(\"two runs are held in processing\", () => pm.expect(body.held.length === 2, JSON.stringify(body)).to.be.true);",
+                  "  ",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bao Queues Ten Runs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const get = (key) => pm.collectionVariables.get(key);",
+                  "const send = (method, path, token, body, headers, next) => pm.sendRequest({",
+                  "  url: pm.variables.get(\"baseUrl\") + path,",
+                  "  method,",
+                  "  header: Object.assign({ \"Accept-Language\": \"en\" }, body ? { \"Content-Type\": \"application/json\" } : {}, token ? { Authorization: \"Bearer \" + get(token) } : {}, headers),",
+                  "  body: body ? { mode: \"raw\", raw: JSON.stringify(body) } : undefined,",
+                  "}, (error, response) => {",
+                  "  if (error) throw error;",
+                  "  next({ status: response.code, noStore: response.headers.get(\"Cache-Control\"), body: response.json() });",
+                  "});",
+                  "const sessions = JSON.parse(get(\"fillers\"));",
+                  "const statuses = [];",
+                  "const next = (i) => send(\"POST\", \"/planning-sessions/\" + sessions[i] + \"/agent-runs\", \"baoToken\", { inputRevision: 1 }, { \"Idempotency-Key\": \"agent-filler-\" + i + \"-\" + get(\"stamp\") }, (result) => {",
+                  "  statuses.push(result.status);",
+                  "  if (i + 1 < 12) return next(i + 1);",
+                  "  pm.collectionVariables.set(\"filled\", JSON.stringify(statuses));",
+                  "});",
+                  "next(2);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"admits 10 runs\", () => pm.expect(JSON.parse(pm.collectionVariables.get(\"filled\"))).to.eql(Array(10).fill(202)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Opens a Session While the Queue Is Full",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"individual\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"individualBudgetVnd\":1000000,\"mode\":\"agent\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"lateSession\", pm.response.json().sessionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Start Is Refused While the Queue Is Full",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-start-lateSession-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{lateSession}}/agent-runs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"reports agent-queue-unavailable\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:agent-queue-unavailable\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No Run While the Queue Is Full",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{lateSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no run was created\", () => pm.expect(pm.response.json().runs).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Confirmation Is Refused While the Queue Is Full",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/agent-runs/{{soloRun}}/confirmation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"selectionRevision\":2}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"reports agent-queue-unavailable\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:agent-queue-unavailable\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Selection Stays Retryable",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{soloSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const state = pm.response.json();",
+                  "pm.test(\"the run still awaits confirmation of revision 2\", () => {",
+                  "  pm.expect(state.runs).to.have.length(1);",
+                  "  pm.expect(state.runs[0].state).to.equal(\"awaiting_confirmation\");",
+                  "  pm.expect(state.runs[0].selectionRevision).to.equal(2);",
+                  "});",
+                  "pm.test(\"the draft is untouched\", () => pm.expect(state.session.draftRevision).to.equal(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bao Cancels the Filling Runs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const get = (key) => pm.collectionVariables.get(key);",
+                  "const send = (method, path, token, body, headers, next) => pm.sendRequest({",
+                  "  url: pm.variables.get(\"baseUrl\") + path,",
+                  "  method,",
+                  "  header: Object.assign({ \"Accept-Language\": \"en\" }, body ? { \"Content-Type\": \"application/json\" } : {}, token ? { Authorization: \"Bearer \" + get(token) } : {}, headers),",
+                  "  body: body ? { mode: \"raw\", raw: JSON.stringify(body) } : undefined,",
+                  "}, (error, response) => {",
+                  "  if (error) throw error;",
+                  "  next({ status: response.code, noStore: response.headers.get(\"Cache-Control\"), body: response.json() });",
+                  "});",
+                  "const sessions = JSON.parse(get(\"fillers\")).reverse();",
+                  "let cancelled = 0;",
+                  "const next = (i) => send(\"POST\", \"/planning-sessions/\" + sessions[i] + \"/cancellation\", \"baoToken\", undefined, {}, (result) => {",
+                  "  if (result.status === 200 && result.noStore === \"no-store\") cancelled++;",
+                  "  if (i + 1 < sessions.length) return next(i + 1);",
+                  "  pm.collectionVariables.set(\"cancelled\", String(cancelled));",
+                  "});",
+                  "next(0);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"cancels every filling session\", () => pm.expect(pm.collectionVariables.get(\"cancelled\")).to.equal(\"12\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Release the Held Turns",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model/reset"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "One Generation and One Save (AC-03, AC-05)",
+      "item": [
+        {
+          "name": "Script Linh's Draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model/turns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"turns\":[{\"output\":{\"stops\":[{\"date\":\"{{day}}\",\"place\":\"p014\",\"start\":\"09:00\",\"end\":\"09:45\",\"items\":[{\"item\":\"p014-m1\",\"qty\":1,\"for\":[\"traveler-1\"]}]}]}}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Two Confirmations at Once Identify One Generation",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const get = (key) => pm.collectionVariables.get(key);",
+                  "const send = (method, path, token, body, headers, next) => pm.sendRequest({",
+                  "  url: pm.variables.get(\"baseUrl\") + path,",
+                  "  method,",
+                  "  header: Object.assign({ \"Accept-Language\": \"en\" }, body ? { \"Content-Type\": \"application/json\" } : {}, token ? { Authorization: \"Bearer \" + get(token) } : {}, headers),",
+                  "  body: body ? { mode: \"raw\", raw: JSON.stringify(body) } : undefined,",
+                  "}, (error, response) => {",
+                  "  if (error) throw error;",
+                  "  next({ status: response.code, noStore: response.headers.get(\"Cache-Control\"), body: response.json() });",
+                  "});",
+                  "pm.collectionVariables.unset(\"pair\");",
+                  "const results = [];",
+                  "for (let i = 0; i < 2; i++) {",
+                  "  send(\"POST\", \"/planning-sessions/\" + get(\"soloSession\") + \"/agent-runs/\" + get(\"soloRun\") + \"/confirmation\", \"linhToken\", { selectionRevision: 2 }, {}, (result) => {",
+                  "    results.push(result);",
+                  "    if (results.length === 2) pm.collectionVariables.set(\"pair\", JSON.stringify(results));",
+                  "  });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pair = JSON.parse(pm.collectionVariables.get(\"pair\"));",
+                  "pm.test(\"one is answered 200 and the other 202\", () => pm.expect(pair.map((r) => r.status).sort()).to.eql([200,202]));",
+                  "pm.test(\"both carry Cache-Control: no-store\", () => pair.forEach((r) => pm.expect(r.noStore).to.equal(\"no-store\")));",
+                  "pm.test(\"both identify the same generation\", () => {",
+                  "  pair.forEach((r) => {",
+                  "    pm.expect(r.body.runId).to.equal(pm.collectionVariables.get(\"soloRun\"));",
+                  "    pm.expect(r.body.selectionRevision).to.equal(2);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for Linh's Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/agent-runs/{{soloRun}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["setTimeout(() => {}, 250);"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get(\"tries\") || 0) + 1;",
+                  "if (!(body.state === \"completed\") && tries < 80) {",
+                  "  pm.collectionVariables.set(\"tries\", String(tries));",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset(\"tries\");",
+                  "  pm.test(\"the run reaches completed\", () => pm.expect(body.state === \"completed\", JSON.stringify(body)).to.be.true);",
+                  "  ",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Exactly One Generation Was Requested",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the model was asked for one draft\", () => pm.expect(pm.response.json().requests.filter((r) => r.stage === \"draft\")).to.have.length(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh's Draft Is Generated",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{soloSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const state = pm.response.json();",
+                  "pm.test(\"the draft holds the generated stop\", () => {",
+                  "  pm.expect(state.session.draftRevision).to.be.above(1);",
+                  "  pm.expect(JSON.stringify(state.session.draft)).to.include('\"p014\"');",
+                  "});",
+                  "pm.test(\"no schedule exists yet\", () => pm.expect(state.scheduleCount).to.equal(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Reviews the Agent Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{soloSession}}/evaluation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const review = pm.response.json();",
+                  "pm.test(\"the Agent draft is saveable\", () => pm.expect(review.saveable, JSON.stringify(review.violations)).to.be.true);",
+                  "pm.collectionVariables.set(\"submission\", JSON.stringify({ sessionId: pm.collectionVariables.get(\"soloSession\"), inputRevision: review.inputRevision, draftRevision: review.draftRevision, estimateDigest: review.estimateDigest }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Two Identical Saves at Once Return One Schedule",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{soloSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const get = (key) => pm.collectionVariables.get(key);",
+                  "const send = (method, path, token, body, headers, next) => pm.sendRequest({",
+                  "  url: pm.variables.get(\"baseUrl\") + path,",
+                  "  method,",
+                  "  header: Object.assign({ \"Accept-Language\": \"en\" }, body ? { \"Content-Type\": \"application/json\" } : {}, token ? { Authorization: \"Bearer \" + get(token) } : {}, headers),",
+                  "  body: body ? { mode: \"raw\", raw: JSON.stringify(body) } : undefined,",
+                  "}, (error, response) => {",
+                  "  if (error) throw error;",
+                  "  next({ status: response.code, noStore: response.headers.get(\"Cache-Control\"), body: response.json() });",
+                  "});",
+                  "pm.collectionVariables.unset(\"pair\");",
+                  "const results = [];",
+                  "for (let i = 0; i < 2; i++) {",
+                  "  send(\"POST\", \"/schedules\", \"linhToken\", JSON.parse(get(\"submission\")), { \"Idempotency-Key\": \"agent-save-twice-\" + get(\"stamp\") }, (result) => {",
+                  "    results.push(result);",
+                  "    if (results.length === 2) pm.collectionVariables.set(\"pair\", JSON.stringify(results));",
+                  "  });",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pair = JSON.parse(pm.collectionVariables.get(\"pair\"));",
+                  "pm.test(\"one is answered 200 and the other 201\", () => pm.expect(pair.map((r) => r.status).sort()).to.eql([200,201]));",
+                  "pm.test(\"both carry Cache-Control: no-store\", () => pair.forEach((r) => pm.expect(r.noStore).to.equal(\"no-store\")));",
+                  "pm.test(\"both answer with the same schedule\", () => pm.expect(pair[0].body.scheduleId).to.equal(pair[1].body.scheduleId));",
+                  "pm.test(\"exactly one schedule exists\", () => pm.expect(pm.response.json().scheduleCount).to.equal(1));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Private Group Planning Stays Private (AC-04)",
+      "item": [
+        {
+          "name": "Linh Opens a Private Group Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"group\",\"groupId\":\"{{groupId}}\",\"days\":{{days}},\"startingPlaceId\":\"p017\",\"mode\":\"agent\"}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 201\", () => pm.response.to.have.status(201));",
+                  "const session = pm.response.json();",
+                  "pm.collectionVariables.set(\"groupSession\", session.sessionId);",
+                  "const ids = {};",
+                  "session.participantChoices.eligibleMembers.forEach((m) => { ids[m.displayName] = m.memberId; });",
+                  "pm.collectionVariables.set(\"participantIds\", JSON.stringify(ids));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Takes An out of the Trip",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":1,\"participantIds\":[\"{{linhId}}\",\"{{minhId}}\"]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ids = JSON.parse(pm.collectionVariables.get(\"participantIds\"));",
+                  "pm.collectionVariables.set(\"linhId\", ids.Linh);",
+                  "pm.collectionVariables.set(\"minhId\", ids.Minh);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"groupRevision\", pm.response.json().inputRevision);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Script a Proposal for Two Travelers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model/turns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"turns\":[{\"output\":{\"candidates\":[{\"place\":\"p005\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p008\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p009\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p010\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p014\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p015\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p016\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p018\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p020\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]},{\"place\":\"p024\",\"scores\":[{\"member\":\"traveler-1\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"},{\"member\":\"traveler-2\",\"score\":8,\"rationale\":\"Địa điểm phù hợp với chuyến đi.\"}]}],\"dayFrame\":[{\"date\":\"{{day}}\",\"period\":\"morning\",\"placeIds\":[\"p005\"]}]}}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Starts the Group Run",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-start-group-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/agent-runs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":{{groupRevision}}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 202\", () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set(\"groupRun\", pm.response.json().runId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for the Group Proposal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/agent-runs/{{groupRun}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["setTimeout(() => {}, 250);"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get(\"tries\") || 0) + 1;",
+                  "if (!(body.state === \"awaitingConfirmation\") && tries < 80) {",
+                  "  pm.collectionVariables.set(\"tries\", String(tries));",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset(\"tries\");",
+                  "  pm.test(\"the run reaches awaitingConfirmation\", () => pm.expect(body.state === \"awaitingConfirmation\", JSON.stringify(body)).to.be.true);",
+                  "  ",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Read the Proposal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/agent-runs/{{groupRun}}/proposal"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"reports planning-session-not-found\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:planning-session-not-found\"));",
+                  "pm.test(\"discloses no proposal or draft\", () => {",
+                  "  pm.expect(pm.response.json()).to.not.have.any.keys(\"draft\", \"candidates\", \"dayFrame\", \"selection\", \"scheduleId\");",
+                  "  [\"p005\",\"p008\",\"p009\",\"p010\",\"p014\",\"p015\",\"p016\",\"p018\",\"p020\",\"p024\"].forEach((place) => pm.expect(pm.response.text()).to.not.include('\"' + place + '\"'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An Cannot Read the Proposal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/agent-runs/{{groupRun}}/proposal"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"reports planning-session-not-found\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:planning-session-not-found\"));",
+                  "pm.test(\"discloses no proposal or draft\", () => {",
+                  "  pm.expect(pm.response.json()).to.not.have.any.keys(\"draft\", \"candidates\", \"dayFrame\", \"selection\", \"scheduleId\");",
+                  "  [\"p005\",\"p008\",\"p009\",\"p010\",\"p014\",\"p015\",\"p016\",\"p018\",\"p020\",\"p024\"].forEach((place) => pm.expect(pm.response.text()).to.not.include('\"' + place + '\"'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Confirm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/agent-runs/{{groupRun}}/confirmation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"selectionRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"reports planning-session-not-found\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:planning-session-not-found\"));",
+                  "pm.test(\"discloses no proposal or draft\", () => {",
+                  "  pm.expect(pm.response.json()).to.not.have.any.keys(\"draft\", \"candidates\", \"dayFrame\", \"selection\", \"scheduleId\");",
+                  "  [\"p005\",\"p008\",\"p009\",\"p010\",\"p014\",\"p015\",\"p016\",\"p018\",\"p020\",\"p024\"].forEach((place) => pm.expect(pm.response.text()).to.not.include('\"' + place + '\"'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An Cannot Confirm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/agent-runs/{{groupRun}}/confirmation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"selectionRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"reports planning-session-not-found\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:planning-session-not-found\"));",
+                  "pm.test(\"discloses no proposal or draft\", () => {",
+                  "  pm.expect(pm.response.json()).to.not.have.any.keys(\"draft\", \"candidates\", \"dayFrame\", \"selection\", \"scheduleId\");",
+                  "  [\"p005\",\"p008\",\"p009\",\"p010\",\"p014\",\"p015\",\"p016\",\"p018\",\"p020\",\"p024\"].forEach((place) => pm.expect(pm.response.text()).to.not.include('\"' + place + '\"'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Signed-Out Caller Cannot Start",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-start-anonymous-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/agent-runs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"inputRevision\":{{groupRevision}}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Signed-Out Caller Cannot Read the Snapshot",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/agent-runs/{{groupRun}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Script the Group Draft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model/turns",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"turns\":[{\"output\":{\"stops\":[{\"date\":\"{{day}}\",\"place\":\"p014\",\"start\":\"09:00\",\"end\":\"09:45\",\"items\":[{\"item\":\"p014-m1\",\"qty\":1,\"for\":[\"traveler-1\",\"traveler-2\"]}]}]}}]}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Confirms the Group Proposal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/agent-runs/{{groupRun}}/confirmation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"selectionRevision\":1}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 202\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for the Group Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/agent-runs/{{groupRun}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["setTimeout(() => {}, 250);"]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get(\"tries\") || 0) + 1;",
+                  "if (!(body.state === \"completed\") && tries < 80) {",
+                  "  pm.collectionVariables.set(\"tries\", String(tries));",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.unset(\"tries\");",
+                  "  pm.test(\"the run reaches completed\", () => pm.expect(body.state === \"completed\", JSON.stringify(body)).to.be.true);",
+                  "  ",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Group Draft Is Generated",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{groupSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const state = pm.response.json();",
+                  "pm.test(\"the draft holds the generated stop\", () => {",
+                  "  pm.expect(state.session.draftRevision).to.be.above(1);",
+                  "  pm.expect(JSON.stringify(state.session.draft)).to.include('\"p014\"');",
+                  "});",
+                  "pm.test(\"no schedule exists yet\", () => pm.expect(state.scheduleCount).to.equal(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Linh Reviews the Group Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/evaluation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "const review = pm.response.json();",
+                  "pm.test(\"the Agent draft is saveable\", () => pm.expect(review.saveable, JSON.stringify(review.violations)).to.be.true);",
+                  "pm.collectionVariables.set(\"submission\", JSON.stringify({ sessionId: pm.collectionVariables.get(\"groupSession\"), inputRevision: review.inputRevision, draftRevision: review.draftRevision, estimateDigest: review.estimateDigest }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Read the Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"reports planning-session-not-found\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:planning-session-not-found\"));",
+                  "pm.test(\"discloses no proposal or draft\", () => {",
+                  "  pm.expect(pm.response.json()).to.not.have.any.keys(\"draft\", \"candidates\", \"dayFrame\", \"selection\", \"scheduleId\");",
+                  "  [\"p005\",\"p008\",\"p009\",\"p010\",\"p014\",\"p015\",\"p016\",\"p018\",\"p020\",\"p024\"].forEach((place) => pm.expect(pm.response.text()).to.not.include('\"' + place + '\"'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An Cannot Read the Draft",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"reports planning-session-not-found\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:planning-session-not-found\"));",
+                  "pm.test(\"discloses no proposal or draft\", () => {",
+                  "  pm.expect(pm.response.json()).to.not.have.any.keys(\"draft\", \"candidates\", \"dayFrame\", \"selection\", \"scheduleId\");",
+                  "  [\"p005\",\"p008\",\"p009\",\"p010\",\"p014\",\"p015\",\"p016\",\"p018\",\"p020\",\"p024\"].forEach((place) => pm.expect(pm.response.text()).to.not.include('\"' + place + '\"'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minh Cannot Save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{minhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-save-minh-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{{submission}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"reports planning-session-not-found\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:planning-session-not-found\"));",
+                  "pm.test(\"discloses no proposal or draft\", () => {",
+                  "  pm.expect(pm.response.json()).to.not.have.any.keys(\"draft\", \"candidates\", \"dayFrame\", \"selection\", \"scheduleId\");",
+                  "  [\"p005\",\"p008\",\"p009\",\"p010\",\"p014\",\"p015\",\"p016\",\"p018\",\"p020\",\"p024\"].forEach((place) => pm.expect(pm.response.text()).to.not.include('\"' + place + '\"'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "An Cannot Save",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{anToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-save-an-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{{submission}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"reports planning-session-not-found\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:planning-session-not-found\"));",
+                  "pm.test(\"discloses no proposal or draft\", () => {",
+                  "  pm.expect(pm.response.json()).to.not.have.any.keys(\"draft\", \"candidates\", \"dayFrame\", \"selection\", \"scheduleId\");",
+                  "  [\"p005\",\"p008\",\"p009\",\"p010\",\"p014\",\"p015\",\"p016\",\"p018\",\"p020\",\"p024\"].forEach((place) => pm.expect(pm.response.text()).to.not.include('\"' + place + '\"'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A Cancelled Session Cannot Be Saved (AC-05)",
+      "item": [
+        {
+          "name": "Linh Cancels the Group Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{groupSession}}/cancellation"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the session is cancelled\", () => pm.expect(pm.response.json().state).to.equal(\"cancelled\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A Save after Cancellation Is Refused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{linhToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "agent-save-cancelled-{{stamp}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules",
+            "body": {
+              "mode": "raw",
+              "raw": "{{submission}}"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"reports planning-session-closed\", () => pm.expect(pm.response.json().type).to.equal(\"urn:tripmind:problem:planning-session-closed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The Cancelled Session Has No Schedule",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/planning/sessions/state?sessionId={{groupSession}}"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no schedule exists\", () => pm.expect(pm.response.json().scheduleCount).to.equal(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leave the Model Empty",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": "{{controlUrl}}/agent/model/reset"
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"returns 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
