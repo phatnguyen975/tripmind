@@ -108,10 +108,9 @@ func pinnedVersion(t *testing.T, values map[string]string) string {
 	return stages.ProfileVersion
 }
 
-// composeAgentServer is the production composition over the store, with Agent
+// agentServerSettings are the settings of a server over the store, with Agent
 // Mode on and the access tokens of the startServer.
-func composeAgentServer(t *testing.T, s *store, model map[string]string) http.Handler {
-	t.Helper()
+func agentServerSettings(s *store, model map[string]string) func(string) string {
 	key := func(b byte) string { return base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{b}, 32)) }
 	values := map[string]string{
 		"DATABASE_URL": s.database.DSN, "ACCESS_TOKEN_SIGNING_KEY": key(0x6b),
@@ -123,7 +122,13 @@ func composeAgentServer(t *testing.T, s *store, model map[string]string) http.Ha
 	for name, value := range model {
 		values[name] = value
 	}
-	handler, closeHandler, err := bootstrap.NewHandler(s.ctx, func(name string) string { return values[name] },
+	return func(name string) string { return values[name] }
+}
+
+// composeAgentServer is the production composition over the store.
+func composeAgentServer(t *testing.T, s *store, model map[string]string) http.Handler {
+	t.Helper()
+	handler, closeHandler, err := bootstrap.NewHandler(s.ctx, agentServerSettings(s, model),
 		"https://tripmind.example.test")
 	if err != nil {
 		t.Fatal(err)

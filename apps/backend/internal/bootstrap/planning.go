@@ -44,6 +44,8 @@ func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Poo
 	settings accountSettings, agent config.AgentPlanningConfig, stages AgentStages,
 ) func() {
 	var wake, stop func()
+	// The stage runner publishes saved progress here and the streams follow it.
+	signals := &planning.AgentProgressSignals{}
 	if agent.Enabled && stages.ResolveProfile != nil && stages.Execute != nil {
 		store := postgres.PlanningAgentWork{
 			Pool: pool, Now: time.Now, Stages: stages.Stages,
@@ -53,11 +55,21 @@ func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Poo
 			Store: store, Now: time.Now,
 			ResolveProfile: stages.ResolveProfile, Execute: stages.Execute,
 			Evidence: planningRunEvidence(slog.Default(), otel.Tracer("tripmind/planning")),
+			Notify:   signals.Publish,
 		}
 		const lease = planning.AgentProcessingLimit + 15*time.Second
 		wake, stop = executor.StartPlanning(ctx, agent.ProcessingLimit, lease, time.Second, runner.RunOne)
 	}
-	planningapi.RegisterRoutes(router, planningServices(pool, settings, agent, stages, wake))
+	services := planningServices(pool, settings, agent, stages, wake)
+	if agent.Enabled {
+		// ctx ends when the server is told to stop, which closes the streams
+		// before the server waits for its requests.
+		services.AgentProgress = &planning.AgentProgressFollower{
+			Snapshots: *services.AgentSnapshots, Signals: signals, Now: time.Now,
+		}
+		services.AgentStreams = planningapi.AgentStreamBounds{Shutdown: ctx}
+	}
+	planningapi.RegisterRoutes(router, services)
 	return stop
 }
 

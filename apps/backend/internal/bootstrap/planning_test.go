@@ -191,3 +191,26 @@ func TestRegisterPlanningExposesTheScheduleListRoute(t *testing.T) {
 		t.Errorf("signed-out GET /schedules = %d, Cache-Control %q; want 401 from the registered route", response.Code, response.Header().Get("Cache-Control"))
 	}
 }
+
+// FEAT-006-T07.5-AC-01: the progress stream is registered with Agent Mode and
+// absent without it.
+func TestRegisterPlanningExposesTheProgressStreamWithAgentModeOnly(t *testing.T) {
+	const path = "/planning-sessions/3a5c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13" +
+		"/agent-runs/125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13/events"
+	signedOut := func(agent config.AgentPlanningConfig) *httptest.ResponseRecorder {
+		router := httpapi.NewRouter("")
+		registerPlanning(t.Context(), router, nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, agent, AgentStages{})
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		return response
+	}
+
+	enabled := signedOut(enabledAgent)
+	if enabled.Code != http.StatusUnauthorized || enabled.Header().Get("Cache-Control") != "no-store" ||
+		!strings.Contains(enabled.Body.String(), "urn:tripmind:problem:invalid-access-token") {
+		t.Errorf("signed-out stream with Agent Mode = %d %s, want 401 from the registered route", enabled.Code, enabled.Body)
+	}
+	if disabled := signedOut(config.AgentPlanningConfig{}); disabled.Code != http.StatusNotFound {
+		t.Errorf("stream without Agent Mode = %d, want no route", disabled.Code)
+	}
+}
