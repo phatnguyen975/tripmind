@@ -90,6 +90,8 @@ type Post struct {
 	Author   Author
 	// Content is the current revision's document.
 	Content []byte
+	// Images is the ordered gallery for promotion posts (empty for moments).
+	Images []PromotionImage
 	// PublishedAt is the original publication time; edits do not change it.
 	PublishedAt time.Time
 	// EditedAt is the latest edit, or nil when the post was never edited.

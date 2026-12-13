@@ -151,4 +151,25 @@ func TestPromotionsIntegration(t *testing.T) {
 			t.Fatalf("edit after withdraw = %v; want ErrPromotionStateConflict", err)
 		}
 	})
+
+	t.Run("shared feed and single-post read project Post.images for published promotions", func(t *testing.T) {
+		out, err := creator.Create(ctx, bizActor, publishing.CreatePromotionRequest{
+			IdempotencyKey: "promo-key-feed-images-01",
+			Content:        doc,
+			Images:         []publishing.PromotionImageUpload{{ContentType: "image/jpeg", Data: jpeg}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustExec(t, ctx, db, `UPDATE posts SET state = 'published', visible_since = now() WHERE id = $1`, out.Promotion.PostID)
+
+		got, ok, err := store.FindVisiblePost(ctx, out.Promotion.PostID, "")
+		if err != nil || !ok || len(got.Images) != 1 {
+			t.Fatalf("FindVisiblePost = (%+v, %v, %v); want 1 image", got, ok, err)
+		}
+		feed, err := store.ListVisiblePosts(ctx, "", nil, 10)
+		if err != nil || len(feed) == 0 || len(feed[0].Images) != 1 {
+			t.Fatalf("ListVisiblePosts = (%+v, %v); want 1 image on first post", feed, err)
+		}
+	})
 }

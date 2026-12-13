@@ -10,16 +10,17 @@ import (
 
 // postBody is the documented post wire type.
 type postBody struct {
-	PostID       string          `json:"postId"`
-	Kind         string          `json:"kind"`
-	Revision     int64           `json:"revision"`
-	Author       authorBody      `json:"author"`
-	Content      json.RawMessage `json:"content"`
-	PublishedAt  string          `json:"publishedAt"`
-	EditedAt     *string         `json:"editedAt"`
-	LikeCount    int64           `json:"likeCount"`
-	CommentCount int64           `json:"commentCount"`
-	Viewer       *viewerBody     `json:"viewer"`
+	PostID       string               `json:"postId"`
+	Kind         string               `json:"kind"`
+	Revision     int64                `json:"revision"`
+	Author       authorBody           `json:"author"`
+	Content      json.RawMessage      `json:"content"`
+	Images       []promotionImageWire `json:"images,omitempty"`
+	PublishedAt  string               `json:"publishedAt"`
+	EditedAt     *string              `json:"editedAt"`
+	LikeCount    int64                `json:"likeCount"`
+	CommentCount int64                `json:"commentCount"`
+	Viewer       *viewerBody          `json:"viewer"`
 }
 
 type authorBody struct {
@@ -43,6 +44,9 @@ func postResponse(post publishing.Post) postBody {
 		PublishedAt:  formatTime(post.PublishedAt),
 		LikeCount:    post.LikeCount,
 		CommentCount: post.CommentCount,
+	}
+	if post.Kind == publishing.KindPromotion || len(post.Images) > 0 {
+		body.Images = toPromotionImagesWire(post.Images)
 	}
 	if post.EditedAt != nil {
 		edited := formatTime(*post.EditedAt)
