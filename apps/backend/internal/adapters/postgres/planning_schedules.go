@@ -449,6 +449,13 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 	if err != nil {
 		return fmt.Errorf("mark the session saved: %w", err)
 	}
+	// A closed session takes no more run work, so its pending runs end with it.
+	// Their rows are locked after the session, as every workspace writer does.
+	if accepted.Mode == planning.AgentMode {
+		if err := cancelPendingAgentRuns(ctx, queries, session, pgtype.UUID{}, at, "cancelled"); err != nil {
+			return fmt.Errorf("cancel the pending Agent runs: %w", err)
+		}
+	}
 	return queries.AppendPlanningEvent(ctx, planningsql.AppendPlanningEventParams{
 		SessionID: session, Kind: eventSaveAccepted, OccurredAt: at,
 		InputRevision: revisions.InputRevision, DraftRevision: revisions.DraftRevision, Detail: []byte(`{}`),
