@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -54,8 +55,17 @@ func (resultPlaces) ReadRelease(_ context.Context, _ string, request places.Plan
 	return held, nil
 }
 
-func (resultPlaces) ReadForDisplay(context.Context, places.PlanningFactsRequest) (places.PlanningFactsResult, error) {
-	return places.PlanningFactsResult{Places: map[string]places.PlanningPlace{"p001": {ID: "p001"}}}, nil
+// ReadForDisplay holds the requested place and option of p001 only, as an
+// active release that dropped the museum and its option would.
+func (resultPlaces) ReadForDisplay(_ context.Context, request places.PlanningFactsRequest) (places.PlanningFactsResult, error) {
+	held := places.PlanningFactsResult{Places: map[string]places.PlanningPlace{}, Options: map[string]places.PlanningOption{}}
+	if slices.Contains(request.PlaceIDs, "p001") {
+		held.Places["p001"] = places.PlanningPlace{ID: "p001"}
+	}
+	if slices.Contains(request.OptionIDs, "p001-m1") {
+		held.Options["p001-m1"] = places.PlanningOption{ID: "p001-m1", PlaceID: "p001"}
+	}
+	return held, nil
 }
 
 type resultGroup struct{}
@@ -166,6 +176,14 @@ func TestAgentResultReadProjectsTheOfferedResult(t *testing.T) {
 	}
 	if want := []planning.SelectionView{{ParticipantID: linh, Options: ticket(2)}, {ParticipantID: minh, Options: ticket(1)}}; !reflect.DeepEqual(park.Selections, want) {
 		t.Errorf("selections = %+v", park.Selections)
+	}
+
+	// An option the active release dropped keeps the name and price it was
+	// checked with, and says it is no longer available.
+	parking, addOn, relationOfAddOn := museum.Selections[0].Options[0], planning.Vnd(5_000), "addOn"
+	if want := (planning.SelectedOptionView{ID: "p002-m2", Name: "Gửi xe", Quantity: 1, PriceVnd: &addOn,
+		VisitChargeRelation: &relationOfAddOn, Available: false}); !reflect.DeepEqual(parking, want) {
+		t.Errorf("dropped option = %+v", parking)
 	}
 
 	spending := view.Spending

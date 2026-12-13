@@ -52,7 +52,7 @@ type AgentResults struct {
 	Results AgentProposalReader
 	// Releases names and prices the result from the run's pinned release.
 	Releases AcceptedReleaseSource
-	// Display says which places the active release still holds.
+	// Display says which places and options the active release still holds.
 	Display DisplayFactsSource
 }
 
@@ -162,8 +162,8 @@ func (a AgentResults) travelers(ctx context.Context, actor Actor, sessionID stri
 
 type agentResultFacts struct {
 	pinned places.PlanningFactsResult
-	// active holds the places the active release still has.
-	active map[string]places.PlanningPlace
+	// active holds the places and options the active release still has.
+	active places.PlanningFactsResult
 }
 
 func (a AgentResults) facts(ctx context.Context, releaseID string, projection AgentResultProjection) (agentResultFacts, error) {
@@ -180,11 +180,11 @@ func (a AgentResults) facts(ctx context.Context, releaseID string, projection Ag
 	if err != nil {
 		return agentResultFacts{}, fmt.Errorf("read the pinned release: %w", err)
 	}
-	active, err := a.Display.ReadForDisplay(ctx, places.PlanningFactsRequest{PlaceIDs: request.PlaceIDs})
+	active, err := a.Display.ReadForDisplay(ctx, request)
 	if err != nil {
 		return agentResultFacts{}, fmt.Errorf("read the active release: %w", err)
 	}
-	return agentResultFacts{pinned: pinned, active: active.Places}, nil
+	return agentResultFacts{pinned: pinned, active: active}, nil
 }
 
 // agentResultStopIDs names the stops of one result. A result keeps no stop
@@ -312,7 +312,7 @@ func (p agentResultProjector) stopView(i int) (StopView, error) {
 	if !found {
 		return StopView{}, fmt.Errorf("the pinned release lacks place %q", stored.Place)
 	}
-	_, available := p.facts.active[stored.Place]
+	_, available := p.facts.active.Places[stored.Place]
 	view := StopView{ID: p.stopIDs[i], StartMinute: stored.StartMinute, EndMinute: stored.EndMinute,
 		Place: PlaceView{ID: PlaceID(stored.Place), NameVI: place.NameVI, NameEN: place.NameEN,
 			Outdoor: place.Outdoor, Available: available},
@@ -329,9 +329,10 @@ func (p agentResultProjector) stopView(i int) (StopView, error) {
 				return StopView{}, fmt.Errorf("the pinned release lacks option %q", option.OptionID)
 			}
 			price, relation := Vnd(fact.PriceVND), visitChargeRelation(visitEffect(fact.VisitChargeRelation))
+			_, held := p.facts.active.Options[option.OptionID]
 			chosen.Options = append(chosen.Options, SelectedOptionView{
 				ID: OptionID(option.OptionID), Name: fact.Name, Quantity: option.Quantity,
-				PriceVnd: &price, VisitChargeRelation: &relation, Available: true,
+				PriceVnd: &price, VisitChargeRelation: &relation, Available: held,
 			})
 		}
 		view.Selections = append(view.Selections, chosen)
