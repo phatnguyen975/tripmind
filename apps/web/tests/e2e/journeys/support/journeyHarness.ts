@@ -434,6 +434,8 @@ export interface SavedScheduleRevisionRow {
   endDate: string;
   budgetVnd: number;
   warnings: Array<Record<string, unknown>>;
+  /** The Agent run that supplied the material; null for a manual schedule. */
+  originatingRunId: string | null;
   participants: SavedScheduleParticipantRow[];
   stops: SavedScheduleStopRow[];
 }

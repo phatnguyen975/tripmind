@@ -65,28 +65,39 @@ export function toolRoundTurn(travelers: string[]): ModelTurn {
   };
 }
 
+/** A traveler's suitability of a place, as the model reports it. */
+export interface Fit {
+  score: number;
+  rationale: string;
+}
+
+// Neutral on purpose: a rationale may state no unchecked fact.
+const NEUTRAL_FIT: Fit = {
+  score: 8,
+  rationale: "Địa điểm phù hợp với chuyến đi.",
+};
+
 /** A proposal that scores every place for every traveler. */
 export function proposalTurn({
   date,
   travelers = ["traveler-1"],
   places = FREE_PLACES,
+  fit = () => NEUTRAL_FIT,
+  dayFrame = [{ period: "morning", placeIds: [places[0]!] }],
 }: {
   date: string;
   travelers?: string[];
   places?: readonly string[];
+  fit?: (member: string) => Fit;
+  dayFrame?: Array<{ period: "morning" | "afternoon"; placeIds: string[] }>;
 }): ModelTurn {
   return {
     output: {
       candidates: places.map((place) => ({
         place,
-        scores: travelers.map((member) => ({
-          member,
-          score: 8,
-          // Neutral on purpose: a rationale may state no unchecked fact.
-          rationale: "Địa điểm phù hợp với chuyến đi.",
-        })),
+        scores: travelers.map((member) => ({ member, ...fit(member) })),
       })),
-      dayFrame: [{ date, period: "morning", placeIds: [places[0]] }],
+      dayFrame: dayFrame.map((entry) => ({ date, ...entry })),
     },
   };
 }
