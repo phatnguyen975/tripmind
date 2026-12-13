@@ -44,12 +44,7 @@ test.describe("Business promotional workspace", () => {
   test("passes WCAG 2.2 AA and has zero horizontal overflow on /promotions and /promotions/:postId", async ({
     page,
   }) => {
-    await mockSignedIn(page, {
-      id: "11111111-1111-4111-8111-111111111111",
-      role: "business",
-      displayName: "Saigon Bites",
-      avatarUrl: null,
-    });
+    await mockSignedIn(page, "Saigon Bites");
 
     await page.route(`${API}/promotions*`, (route) =>
       route.fulfill({
