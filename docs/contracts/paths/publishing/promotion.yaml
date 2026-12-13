@@ -1,0 +1,247 @@
+parameters:
+  - $ref: ../../components/parameters/publishing/post-id.yaml
+
+get:
+  operationId: getMyPromotion
+  tags:
+    - Publishing
+  summary: Inspect one of the requester's promotional posts
+  description: |-
+    ### Access
+
+    Requires the active `business` account that owns the promotional post (`BR-001`).
+
+    - Signed-out or expired token: `401 invalid-access-token`.
+    - Non-business or suspended account: `403 access-denied`.
+    - Nonexistent post, moment post, or promotion owned by another business: `404 post-not-found` without disclosing content (`FR-003`).
+
+    ### Content and Privacy
+
+    Returns the promotion in any lifecycle state (`pending_review`, `published`, `rejected`, `withdrawn`, or `removed`), including its current revision content, attached images, and `moderationHistory` ordered newest decision first without reviewer identity or email (`BR-007`).
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Detailed view of the business owner's promotional post and moderation history.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/business-promotion-detail.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/promotion-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+
+put:
+  operationId: editPromotion
+  tags:
+    - Publishing
+  summary: Edit the requester's promotional post and submit for review
+  description: |-
+    ### Access
+
+    Requires the active `business` account that owns the promotional post (`BR-001`).
+
+    ### Payload (`multipart/form-data`)
+
+    - `revision`: required integer naming the current revision being edited.
+    - `content`: required JSON-encoded Tiptap rich-text document (`1`–`5,000` Unicode code points).
+    - `retainedImageIds`: optional JSON-encoded array of `imageId` UUIDs from the **current** revision to keep, in desired display order (defaults to `[]`).
+    - `images`: optional repeated binary image files (`image/jpeg`, `image/png`, or `image/webp`, max `2 MiB` each) appended after `retainedImageIds`. Total images (`retainedImageIds.length + images.length`) must not exceed `4`.
+
+    ### Effect
+
+    Allowed when the promotion is in `pending_review`, `published`, or `rejected` (`BR-005`). Atomically records immutable revision `N + 1`, sets `state` to `pending_review`, and clears `publishedAt` (`visible_since`). Editing a `published` promotion hides it immediately from the public feed until the new revision is approved; existing likes and comments are retained while hidden.
+
+    ### Concurrency and Terminal States
+
+    - Stale `revision`: returns `409 post-revision-stale` with `currentPromotion` so the frontend can rebase without an extra read.
+    - Terminal state (`withdrawn` or `removed`): returns `409 promotion-state-conflict`.
+
+    ### Order of Checks
+
+    1. Access: `401`, then `403 access-denied`.
+    2. Request: `415`, `413`, then `400` (`invalid-multipart` or `invalid-json`).
+    3. Target & ownership: `404 post-not-found` for unknown, non-promotion, or non-owned posts.
+    4. Validation: `422 invalid-input` for `/revision`, `/content`, `/retainedImageIds`, or `/images`.
+    5. State & revision: `409 promotion-state-conflict` for terminal states, then `409 post-revision-stale`.
+    6. Media storage: `503 media-upload-unavailable` if uploading new images fails.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Expected revision, updated rich-text content, retained image IDs, and optional new image uploads.
+    content:
+      multipart/form-data:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - revision
+            - content
+          properties:
+            revision:
+              $ref: ../../components/schemas/publishing/post-revision.yaml
+            content:
+              type: string
+              description: JSON-encoded Tiptap rich-text document (`1`–`5,000` Unicode code points).
+              examples:
+                - '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Weekend 25% off in District 1 — open 09:00–22:00"}]}]}'
+            retainedImageIds:
+              type: string
+              description: Optional JSON-encoded array of `imageId` UUIDs from the current revision to retain in order. Omit or send `"[]"` to keep no prior images.
+              examples:
+                - '["2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01"]'
+            images:
+              type: array
+              maxItems: 4
+              description: Optional newly uploaded image files appended after `retainedImageIds` (total combined images `<= 4`; max `2 MiB` each).
+              items:
+                type: string
+                format: binary
+              examples:
+                - - binary-jpeg-image-bytes
+        encoding:
+          images:
+            contentType: image/jpeg, image/png, image/webp
+        example:
+          revision: 1
+          content: '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Weekend 25% off in District 1 — open 09:00–22:00"}]}]}'
+          retainedImageIds: '["2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01"]'
+          images:
+            - binary-jpeg-image-bytes
+  responses:
+    "200":
+      description: Edit accepted. Returns the promotion at revision `N + 1` in `pending_review`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/business-promotion-detail.yaml
+    "400":
+      $ref: ../../components/responses/publishing/promotion-multipart-unreadable.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/promotion-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "409":
+      description: |-
+        The edit conflicted with the promotion's current revision or terminal state. Nothing changes.
+
+        - `post-revision-stale`: the submitted `revision` is outdated; inspect `currentPromotion` and reapply.
+        - `promotion-state-conflict`: the promotion is in a terminal state (`withdrawn` or `removed`) and cannot be edited.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            anyOf:
+              - $ref: ../../components/schemas/publishing/promotion-revision-stale-problem.yaml
+              - $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            staleRevision:
+              summary: Outdated revision submitted
+              value:
+                type: urn:tripmind:problem:post-revision-stale
+                title: This promotion changed elsewhere
+                status: 409
+                detail: Your promotion was updated in another tab or moderated. Review the latest version and try again.
+                currentPromotion:
+                  postId: 3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c
+                  revision: 2
+                  state: pending_review
+                  content:
+                    type: doc
+                    content:
+                      - type: paragraph
+                        content:
+                          - type: text
+                            text: Weekend 25% off in District 1
+                  images: []
+                  createdAt: "2026-12-13T07:00:00Z"
+                  submittedAt: "2026-12-13T09:00:00Z"
+                  publishedAt: null
+                  moderationHistory: []
+            terminalState:
+              summary: Promotion is withdrawn or removed
+              value:
+                type: urn:tripmind:problem:promotion-state-conflict
+                title: Promotion cannot be edited in its current state
+                status: 409
+                detail: Withdrawn or removed promotions cannot be edited.
+    "413":
+      $ref: ../../components/responses/publishing/promotion-payload-too-large.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/publishing/promotion-invalid-input.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/publishing/media-upload-unavailable.yaml
+
+delete:
+  operationId: withdrawPromotion
+  tags:
+    - Publishing
+  summary: Withdraw the requester's promotional post
+  description: |-
+    ### Access
+
+    Requires the active `business` account that owns the promotional post (`BR-001`).
+
+    ### Effect
+
+    Allowed when the promotion is in `pending_review`, `published`, or `rejected` (`FR-005`). Moves `state` to `withdrawn`, clears `publishedAt`, hides the promotion and its interactions from public reads, and retains the post, revisions, likes, comments, and moderation history.
+
+    - Repeating `DELETE` on a promotion already `withdrawn` by its owner succeeds idempotently with `204`.
+    - Attempting to withdraw a promotion that an administrator already `removed` returns `409 promotion-state-conflict`.
+
+    ### Order of Checks
+
+    1. Access: `401`, then `403 access-denied`.
+    2. Target & ownership: `404 post-not-found` for unknown, non-promotion, or non-owned posts.
+    3. Already `withdrawn`: `204` with no change.
+    4. State `removed`: `409 promotion-state-conflict`.
+  security:
+    - accessToken: []
+  responses:
+    "204":
+      description: The promotional post is withdrawn.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/promotion-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "409":
+      description: The promotion was already removed by an administrator (`promotion-state-conflict`) and cannot be withdrawn.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:promotion-state-conflict
+            title: Promotion cannot be withdrawn
+            status: 409
+            detail: This promotion has already been removed by an administrator.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

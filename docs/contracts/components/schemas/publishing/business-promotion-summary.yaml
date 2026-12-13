@@ -1,0 +1,71 @@
+type: object
+description: Summary of a promotional post owned by the requesting business account.
+additionalProperties: false
+required:
+  - postId
+  - revision
+  - state
+  - content
+  - images
+  - createdAt
+  - submittedAt
+  - publishedAt
+  - latestDecision
+properties:
+  postId:
+    $ref: ./post-id.yaml
+  revision:
+    $ref: ./post-revision.yaml
+  state:
+    $ref: ./promotion-state.yaml
+  content:
+    $ref: ./rich-text/document.yaml
+  images:
+    type: array
+    description: Ordered gallery of images attached to the current revision (`0` to `4` images).
+    maxItems: 4
+    items:
+      $ref: ./promotion-image.yaml
+  createdAt:
+    type: string
+    format: date-time
+    description: UTC timestamp when the promotion was originally created.
+    examples:
+      - "2026-12-13T07:00:00Z"
+  submittedAt:
+    type: string
+    format: date-time
+    description: UTC timestamp when the current revision was submitted.
+    examples:
+      - "2026-12-13T07:00:00Z"
+  publishedAt:
+    description: UTC timestamp of the latest approval (`visible_since`), or `null` when not `published`.
+    oneOf:
+      - type: string
+        format: date-time
+      - type: "null"
+    examples:
+      - null
+  latestDecision:
+    description: Most recent moderation decision recorded for this promotion (omitting reviewer identity), or `null` if never moderated.
+    oneOf:
+      - $ref: ./business-moderation-event.yaml
+      - type: "null"
+examples:
+  - postId: 3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c
+    revision: 1
+    state: pending_review
+    content:
+      type: doc
+      content:
+        - type: paragraph
+          content:
+            - type: text
+              text: Weekend 20% off in District 1
+    images:
+      - imageId: 2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01
+        url: https://media.example.test/promotions/2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01.jpg
+    createdAt: "2026-12-13T07:00:00Z"
+    submittedAt: "2026-12-13T07:00:00Z"
+    publishedAt: null
+    latestDecision: null

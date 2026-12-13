@@ -1,0 +1,30 @@
+description: Problem for a promotional post edit naming a revision that is no longer current. Nothing changes. `currentPromotion` lets the business owner rebase without another read.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    required:
+      - currentPromotion
+    properties:
+      currentPromotion:
+        $ref: ./business-promotion-detail.yaml
+examples:
+  - type: urn:tripmind:problem:post-revision-stale
+    title: This promotion changed elsewhere
+    status: 409
+    detail: Your promotion was updated in another tab or moderated. Review the latest version and try again.
+    currentPromotion:
+      postId: 3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c
+      revision: 2
+      state: pending_review
+      content:
+        type: doc
+        content:
+          - type: paragraph
+            content:
+              - type: text
+                text: Weekend 25% off in District 1
+      images: []
+      createdAt: "2026-12-13T07:00:00Z"
+      submittedAt: "2026-12-13T09:00:00Z"
+      publishedAt: null
+      moderationHistory: []

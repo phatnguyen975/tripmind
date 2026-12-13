@@ -1,0 +1,7 @@
+name: state
+in: query
+required: false
+description: Filter the business owner's promotions by lifecycle state. Omit to include all states.
+schema:
+  $ref: ../../schemas/publishing/promotion-state.yaml
+example: pending_review

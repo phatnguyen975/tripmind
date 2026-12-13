@@ -1,0 +1,16 @@
+description: |-
+  The account cannot perform this moderation action. Nothing changes.
+
+  - `access-denied`: only active `admin` accounts can inspect or moderate promotional posts. Pending and suspended accounts, `member` accounts, and `business` accounts receive it.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:access-denied
+      title: Account is not eligible for this operation
+      status: 403
+      detail: Only active administrators can moderate promotional posts.

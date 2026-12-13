@@ -1,0 +1,13 @@
+description: Controlled media storage is temporarily unavailable while uploading promotional images (`media-upload-unavailable`). Nothing is persisted; retry shortly or submit without new images.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:media-upload-unavailable
+      title: Image upload is temporarily unavailable
+      status: 503
+      detail: Could not save your promotional images right now. Try again shortly.

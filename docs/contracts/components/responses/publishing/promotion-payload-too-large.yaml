@@ -1,0 +1,13 @@
+description: An uploaded image exceeds the `2 MiB` (`2097152` bytes) per-image limit or the total multipart request body exceeds the server limit. Nothing changes.
+headers:
+  Cache-Control:
+    $ref: ../../headers/publishing/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:payload-too-large
+      title: Uploaded image is too large
+      status: 413
+      detail: Choose JPEG, PNG, or WebP images of 2 MiB or smaller each and try again.

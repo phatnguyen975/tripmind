@@ -1,0 +1,102 @@
+parameters:
+  - $ref: ../../components/parameters/publishing/post-id.yaml
+
+post:
+  operationId: removePromotion
+  tags:
+    - Promotional Moderation
+  summary: Remove an approved promotional post from public display
+  description: |-
+    ### Access
+
+    Requires an active `admin` account (`BR-002`). Allowed even when the owning business account is `suspended` (`BR-008`).
+
+    ### Effect
+
+    Locks the promotion row and atomically (`FR-010`):
+
+    - Verifies `state` is `published` and `revision` matches the current revision (`BR-006`).
+    - Sets `state` to `removed` and clears `publishedAt` (`visible_since`), immediately hiding the promotion and its likes and comments from all public reads.
+    - Appends a `remove` record with the required trimmed `reason` (`1`–`500` characters) to `moderationHistory`.
+    - Retains the post, all revisions, likes, comments, and moderation history in storage. `removed` is terminal: the business owner can no longer edit or withdraw the promotion.
+
+    ### Order of Checks
+
+    1. Access: `401`, then `403 access-denied`.
+    2. Request: `415`, then `400 invalid-json`.
+    3. Target: `404 post-not-found` for nonexistent or non-promotion posts.
+    4. Validation: `422 invalid-input` for `/revision` or `/reason`.
+    5. State & revision: `409 promotion-state-conflict`, then `409 post-revision-stale`.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Exact published revision being removed and mandatory removal reason.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - revision
+            - reason
+          properties:
+            revision:
+              $ref: ../../components/schemas/publishing/post-revision.yaml
+            reason:
+              type: string
+              minLength: 1
+              maxLength: 500
+              description: Mandatory explanation recorded in moderation history and shown to the business owner (`1`–`500` trimmed Unicode code points).
+              examples:
+                - Offer expired early
+        example:
+          revision: 2
+          reason: Offer expired early
+  responses:
+    "200":
+      description: Promotion removed from public display. Returns the updated administrator detail view with retained history.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/publishing/admin-promotion-detail.yaml
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/admin-promotion-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/publishing/post-not-found.yaml
+    "409":
+      description: |-
+        Removal conflicted with current state or revision. Nothing changes.
+
+        - `post-revision-stale`: the promotion was edited or moderated; review `currentPromotion`.
+        - `promotion-state-conflict`: the promotion is not `published`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            anyOf:
+              - $ref: ../../components/schemas/publishing/admin-promotion-revision-stale-problem.yaml
+              - $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            stateConflict:
+              summary: Promotion is not published
+              value:
+                type: urn:tripmind:problem:promotion-state-conflict
+                title: Promotion cannot be removed in its current state
+                status: 409
+                detail: Only published promotions can be removed.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/publishing/moderation-invalid-input.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

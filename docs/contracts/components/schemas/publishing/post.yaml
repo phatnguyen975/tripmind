@@ -17,7 +17,7 @@ properties:
     $ref: ./post-id.yaml
   kind:
     type: string
-    description: Publication workflow. FEAT-012 publishes only `moment`. `promotion` appears once FEAT-016 makes approved promotions visible.
+    description: Publication workflow (`moment` for member moments, `promotion` for administrator-approved business promotional posts).
     enum:
       - moment
       - promotion
@@ -29,10 +29,16 @@ properties:
     $ref: ./author.yaml
   content:
     $ref: ./rich-text/document.yaml
+  images:
+    type: array
+    description: Ordered gallery of attached images (`0` to `4` images) for `promotion` posts; empty array (or omitted by legacy moment-only responses) for `moment` posts.
+    maxItems: 4
+    items:
+      $ref: ./promotion-image.yaml
   publishedAt:
     type: string
     format: date-time
-    description: Original publication time. Edits do not change it, and the feed is ordered by it.
+    description: Publication time used to order the feed (`visible_since`). For moments, edits do not change it; for promotions, it is the latest approval time.
     examples:
       - "2026-12-09T02:00:00Z"
   editedAt:
@@ -70,10 +76,10 @@ properties:
             description: True when the requester likes this post.
           canEdit:
             type: boolean
-            description: True when the requester is the author of this moment.
+            description: True when the requester is the active owner of this moment or promotion.
           canWithdraw:
             type: boolean
-            description: True when the requester is the author of this moment.
+            description: True when the requester is the active owner of this moment or promotion.
       - type: "null"
     examples:
       - likedByMe: true

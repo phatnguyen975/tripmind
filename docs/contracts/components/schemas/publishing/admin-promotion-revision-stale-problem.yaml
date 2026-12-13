@@ -1,0 +1,38 @@
+description: Problem for an administrator moderation action naming a revision that is no longer current. Nothing changes. `currentPromotion` lets the administrator review the latest revision immediately.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    required:
+      - currentPromotion
+    properties:
+      currentPromotion:
+        $ref: ./admin-promotion-detail.yaml
+examples:
+  - type: urn:tripmind:problem:post-revision-stale
+    title: This promotion changed elsewhere
+    status: 409
+    detail: The promotion was edited or moderated while you were reviewing it. Inspect the latest revision before deciding.
+    currentPromotion:
+      postId: 3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c
+      revision: 2
+      state: pending_review
+      author:
+        accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+        displayName: Saigon Bites
+        avatarUrl: null
+        status: active
+      createdAt: "2026-12-13T07:00:00Z"
+      submittedAt: "2026-12-13T09:00:00Z"
+      publishedAt: null
+      revisions:
+        - revision: 2
+          content:
+            type: doc
+            content:
+              - type: paragraph
+                content:
+                  - type: text
+                    text: Weekend 25% off in District 1
+          images: []
+          submittedAt: "2026-12-13T09:00:00Z"
+      moderationHistory: []

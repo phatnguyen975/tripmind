@@ -1,0 +1,86 @@
+get:
+  operationId: listAdminPromotions
+  tags:
+    - Promotional Moderation
+  summary: List promotional posts and the administrator moderation queue
+  description: |-
+    ### Access
+
+    Requires an active `admin` account (`BR-002`). Signed-out callers receive `401 invalid-access-token`; `member`, `business`, and pending or suspended accounts receive `403 access-denied`.
+
+    ### Filtering and Queue Order
+
+    - Defaults to `state=pending_review` (the moderation queue), ordered **oldest** `createdAt` first, then by `postId` (`FR-006`).
+    - When `state` is `published`, `rejected`, `withdrawn`, `removed`, or `all`, results are ordered **newest** `createdAt` first, then by `postId`.
+    - Includes promotions owned by `suspended` business accounts so administrators can inspect, reject, or remove them (`BR-008`).
+
+    Follow `nextCursor` unchanged; `limit` may change. `nextCursor` is `null` on the last page. An empty `items` array is a valid result.
+  security:
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/publishing/admin-promotion-state.yaml
+    - $ref: ../../components/parameters/publishing/limit.yaml
+    - $ref: ../../components/parameters/publishing/cursor.yaml
+  responses:
+    "200":
+      description: One page of promotional posts for administrator review.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/publishing/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Promotional posts on this page.
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/publishing/admin-promotion-summary.yaml
+              nextCursor:
+                description: Cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - null
+          example:
+            items:
+              - postId: 3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c
+                revision: 1
+                state: pending_review
+                author:
+                  accountId: 7f3c8e91-4b2a-4d1c-9e52-8a6b3d4c5e10
+                  displayName: Saigon Bites
+                  avatarUrl: null
+                  status: active
+                content:
+                  type: doc
+                  content:
+                    - type: paragraph
+                      content:
+                        - type: text
+                          text: Weekend 20% off in District 1
+                images:
+                  - imageId: 2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01
+                    url: https://media.example.test/promotions/2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01.jpg
+                createdAt: "2026-12-13T07:00:00Z"
+                submittedAt: "2026-12-13T07:00:00Z"
+                publishedAt: null
+                latestDecision: null
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/publishing/invalid-list-query.yaml
+    "401":
+      $ref: ../../components/responses/publishing/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/publishing/admin-promotion-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
