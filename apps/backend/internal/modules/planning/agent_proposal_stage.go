@@ -73,7 +73,7 @@ func (s AgentProposalStage) Execute(ctx context.Context, stage AgentStage) (Agen
 	stopped := func(err error) (AgentStageOutput, error) {
 		return AgentStageOutput{Data: facts.data()}, err
 	}
-	turns := agentModelTurns{model: s.Model, window: s.ModelWindow, now: s.Now, pause: s.Pause}
+	turns := agentModelTurns{model: s.Model, window: s.ModelWindow, since: s.Now(), now: s.Now, pause: s.Pause}
 	output, end, err := turns.answer(ctx, stage, request, func(calls []AgentToolCall) ([]AgentToolReply, error) {
 		replies, err := s.Tools.RunRound(ctx, stage, false, calls)
 		if err != nil {

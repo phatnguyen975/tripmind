@@ -70,11 +70,28 @@ type AgentResultWarning struct {
 	CivilDate string      `json:"civilDate,omitempty"`
 }
 
+// AgentRejectedOutput is why an output was refused as a draft, as rules and
+// positions without any model text. A reclaimed claim repairs from it.
+type AgentRejectedOutput struct {
+	SelectionRevision int64                  `json:"selectionRevision"`
+	OutputErrors      []AgentSchemaViolation `json:"outputErrors,omitempty"`
+	DraftErrors       []AgentDraftProblem    `json:"draftErrors,omitempty"`
+}
+
+func (r *AgentRejectedOutput) forSelection(revision *int64) *AgentRejectedOutput {
+	if r == nil || revision == nil || r.SelectionRevision != *revision {
+		return nil
+	}
+	rejected := *r
+	rejected.OutputErrors, rejected.DraftErrors = slices.Clone(r.OutputErrors), slices.Clone(r.DraftErrors)
+	return &rejected
+}
+
 // Keep records a draft or preview just checked for a selection revision, next
 // in check order, and makes Result the one the run can offer. Results of another
-// revision are dropped.
+// revision are dropped, and so are the errors of an earlier rejected output.
 func (d *AgentStageData) Keep(revision int64, validation string, projection AgentResultProjection) {
-	d.Results = agentResultsOf(d.Results, &revision)
+	d.Results, d.Rejected = agentResultsOf(d.Results, &revision), nil
 	projection.CheckOrder = 1
 	if last := len(d.Results) - 1; last >= 0 {
 		projection.CheckOrder = agentCheckOrder(d.Results[last].Value) + 1

@@ -13,7 +13,7 @@ import (
 
 // AgentGenerationPromptRevision names the generation stage's instructions. The
 // execution profile records it, so a run cannot resume on other instructions.
-const AgentGenerationPromptRevision = "generation-1"
+const AgentGenerationPromptRevision = "generation-2"
 
 const agentGenerationInstructions = `You schedule a short trip from a confirmed choice of places. The user message
 is JSON with the trip dates and daily time windows, the starting place, the run
@@ -36,7 +36,12 @@ Then answer with the schedule.
   option that covers the visit when admission is required, or an option priced
   zero for a free visit, and add-ons as wanted.
 - Keep the spending within the budget.
-- Prefer indoor places while heavy rain is likely.`
+- Prefer indoor places while heavy rain is likely.
+
+When the message holds repair, an earlier answer failed a check. Answer with a
+corrected schedule that fixes every listed error and violation and keeps these
+rules. Stops and items are numbered from zero. toolResults holds what was
+already read, so do not read it again.`
 
 var errAgentGenerationStage = errors.New("the generation stage is not configured for this claim")
 
@@ -62,12 +67,25 @@ type AgentGenerationStage struct {
 // Execute is the generation stage of an AgentStageRunner. It talks to the model
 // through the generation tools until it answers with a draft, then has the
 // backend price and validate a draft that conforms to the confirmed selection.
+// Output that fails either check is repaired while the run's limits allow, each
+// round counted before it starts. A claim that finds an earlier check in its
+// checkpoint goes on from it.
 func (s AgentGenerationStage) Execute(ctx context.Context, stage AgentStage) (AgentStageOutput, error) {
 	selection, proposal := stage.Input.Selection, stage.Input.Proposal
 	if s.Model == nil || s.Checks.Catalog == nil || s.Checks.Limits == nil || s.Now == nil || s.ModelWindow <= 0 ||
 		stage.Claim.Stage != "generation" || stage.Claim.SelectionRevision == nil || selection == nil || proposal == nil {
 		return AgentStageOutput{}, errAgentGenerationStage
 	}
+	since, revision := s.Now(), *stage.Claim.SelectionRevision
+
+	// New results are kept beside the ones the checkpoint already holds.
+	data := stage.Input.Checkpoint
+	completed := AgentProgress{Milestone: "finished", State: "completed"}
+	repair := agentPendingRepair(data)
+	if n := len(data.Results); repair == nil && n > 0 && data.Results[n-1].Value.Validation == "valid" {
+		return AgentStageOutput{Data: &data, Progress: completed}, nil
+	}
+
 	scope := agentToolScope(stage)
 	release, err := releasePlaces(ctx, s.Checks.Catalog, scope)
 	if err != nil {
@@ -81,58 +99,203 @@ func (s AgentGenerationStage) Execute(ctx context.Context, stage AgentStage) (Ag
 		return AgentStageOutput{}, err
 	}
 
-	// New results are kept beside the ones the checkpoint already holds.
-	data := stage.Input.Checkpoint
 	var found agentAssessment
+	var read []agentEarlierResult
 	tools := s.tools(*selection, &found)
-	turns := agentModelTurns{model: s.Model, window: s.ModelWindow, now: s.Now, pause: s.Pause}
-	output, end, err := turns.answer(ctx, stage, AgentModelRequest{
-		Profile: stage.Profile, Stage: stage.Claim.Stage, AdvertisesChecks: s.AdvertisesChecks,
-		Instructions: agentGenerationInstructions, Input: input,
-	}, func(calls []AgentToolCall) ([]AgentToolReply, error) {
-		replies, err := tools.RunRound(ctx, stage, s.AdvertisesChecks, calls)
-		if err != nil {
-			return nil, err
+	turns := agentModelTurns{model: s.Model, window: s.ModelWindow, since: since, now: s.Now, pause: s.Pause}
+	// Returning the data with a limit lets the runner offer what was checked.
+	stopped := func(err error) (AgentStageOutput, error) { return AgentStageOutput{Data: &data}, err }
+	for {
+		milestone := "buildingSchedule"
+		if repair != nil {
+			if err := s.reserveRepair(ctx, stage); err != nil {
+				return stopped(err)
+			}
+			milestone = "repairingDraft"
+			if err := stage.Save(ctx, data, AgentProgress{Milestone: milestone}); err != nil {
+				return stopped(err)
+			}
+			input.Repair, input.ToolResults = repair, read
 		}
-		return replies, stage.Save(ctx, data, AgentProgress{Milestone: "buildingSchedule"})
-	})
-	switch {
-	case err != nil:
-		return AgentStageOutput{Data: &data}, err
-	case end != nil:
-		return AgentStageOutput{Data: &data, Progress: *end}, nil
-	}
+		prompt, err := input.encode()
+		if err != nil {
+			return AgentStageOutput{}, err
+		}
+		output, end, err := turns.answer(ctx, stage, AgentModelRequest{
+			Profile: stage.Profile, Stage: stage.Claim.Stage, AdvertisesChecks: s.AdvertisesChecks,
+			Instructions: agentGenerationInstructions, Input: prompt,
+		}, func(calls []AgentToolCall) ([]AgentToolReply, error) {
+			replies, err := tools.RunRound(ctx, stage, s.AdvertisesChecks, calls)
+			if err != nil {
+				return nil, err
+			}
+			read = append(read, agentEarlierResults(calls, replies)...)
+			return replies, stage.Save(ctx, data, AgentProgress{Milestone: milestone})
+		})
+		switch {
+		case err != nil:
+			return stopped(err)
+		case end != nil && *end != agentInvalidOutput:
+			return AgentStageOutput{Data: &data, Progress: *end}, nil
+		}
 
-	draft, err := CheckAgentDraft(output, AgentDraftEvidence{
-		Selection: *selection, ParticipantRefs: stage.Input.ParticipantRefs, Release: release,
-	})
+		draft, refused, err := agentDraftAnswer(output, end != nil, AgentDraftEvidence{
+			Selection: *selection, ParticipantRefs: stage.Input.ParticipantRefs, Release: release,
+		})
+		if err != nil {
+			return AgentStageOutput{}, err
+		}
+		if refused != nil {
+			refused.SelectionRevision, data.Rejected = revision, refused
+			if err := stage.Save(ctx, data, AgentProgress{Milestone: milestone}); err != nil {
+				return stopped(err)
+			}
+			repair = agentPendingRepair(data)
+			continue
+		}
+
+		if err := stage.Save(ctx, data, AgentProgress{Milestone: "checkingSchedule"}); err != nil {
+			return stopped(err)
+		}
+		for _, check := range []string{"compute_cost", "validate_plan"} {
+			reply, err := tools.RunCheck(ctx, stage, check, output)
+			if err != nil {
+				var limit AgentLimit
+				if errors.As(err, &limit) {
+					// The unchecked draft is all there is to show for it.
+					data.Keep(revision, "unchecked", AgentResultProjection{
+						ReleaseID: stage.Input.CheckedReleaseID, Stops: draft.Stops,
+					})
+				}
+				return stopped(err)
+			}
+			if reply.Rejection != "" {
+				return AgentStageOutput{}, fmt.Errorf("the mandatory check %s was rejected: %s", check, reply.Rejection)
+			}
+		}
+
+		validation := "valid"
+		if !found.valid() {
+			validation = "invalid"
+		}
+		data.Keep(revision, validation, found.projection(stage.Input.CheckedReleaseID, draft.Stops))
+		if validation == "valid" {
+			return AgentStageOutput{Data: &data, Progress: completed}, nil
+		}
+		if err := stage.Save(ctx, data, AgentProgress{Milestone: "checkingSchedule"}); err != nil {
+			return stopped(err)
+		}
+		repair = agentPendingRepair(data)
+	}
+}
+
+// reserveRepair counts one repair round before anything is dispatched for it.
+// The reservation also holds back both checks of the repaired draft.
+func (s AgentGenerationStage) reserveRepair(ctx context.Context, stage AgentStage) error {
+	return stage.Dispatch(ctx, AgentDispatchRequest{Operation: AgentRepairRound, Window: s.ToolWindow},
+		func(context.Context) ([]AgentAttemptOutcome, error) {
+			return []AgentAttemptOutcome{AgentAttemptSucceeded}, nil
+		})
+}
+
+// agentDraftAnswer is the checked draft of an answer, or why it is refused.
+// unusable marks a response that held no output to check.
+func agentDraftAnswer(output json.RawMessage, unusable bool, evidence AgentDraftEvidence) (AgentCheckedDraft, *AgentRejectedOutput, error) {
+	if unusable {
+		return AgentCheckedDraft{}, &AgentRejectedOutput{OutputErrors: []AgentSchemaViolation{{Rule: "json"}}}, nil
+	}
+	draft, err := CheckAgentDraft(output, evidence)
 	var broken *AgentOutputError
-	var refused *AgentDraftError
-	if errors.As(err, &broken) || errors.As(err, &refused) {
-		return AgentStageOutput{Data: &data, Progress: agentInvalidOutput}, nil
+	var breaks *AgentDraftError
+	switch {
+	case errors.As(err, &broken):
+		return draft, &AgentRejectedOutput{OutputErrors: broken.Violations}, nil
+	case errors.As(err, &breaks):
+		return draft, &AgentRejectedOutput{DraftErrors: breaks.Problems}, nil
 	}
-	if err != nil {
-		return AgentStageOutput{}, err
-	}
-	if err := stage.Save(ctx, data, AgentProgress{Milestone: "checkingSchedule"}); err != nil {
-		return AgentStageOutput{}, err
-	}
-	for _, check := range []string{"compute_cost", "validate_plan"} {
-		reply, err := tools.RunCheck(ctx, stage, check, output)
-		if err != nil {
-			return AgentStageOutput{Data: &data}, err
-		}
-		if reply.Rejection != "" {
-			return AgentStageOutput{}, fmt.Errorf("the mandatory check %s was rejected: %s", check, reply.Rejection)
-		}
-	}
+	return draft, nil, err
+}
 
-	validation, progress := "valid", AgentProgress{Milestone: "finished", State: "completed"}
-	if !found.valid() {
-		validation, progress = "invalid", AgentRepairLimitReached.Progress()
+// agentRepair is what a repair prompt says about the failed answer. It holds no
+// text of a refused output.
+type agentRepair struct {
+	OutputErrors []AgentSchemaViolation `json:"outputErrors,omitempty"`
+	DraftErrors  []AgentDraftProblem    `json:"draftErrors,omitempty"`
+	// Draft is a checked draft that broke rules, in the shape the model answers.
+	Draft      json.RawMessage        `json:"draft,omitempty"`
+	Violations []AgentResultViolation `json:"violations,omitempty"`
+}
+
+// agentPendingRepair is what the latest check of a selection revision leaves to
+// correct, or nil.
+func agentPendingRepair(data AgentStageData) *agentRepair {
+	if refused := data.Rejected; refused != nil {
+		return &agentRepair{OutputErrors: refused.OutputErrors, DraftErrors: refused.DraftErrors}
 	}
-	data.Keep(*stage.Claim.SelectionRevision, validation, found.projection(stage.Input.CheckedReleaseID, draft.Stops))
-	return AgentStageOutput{Data: &data, Progress: progress}, nil
+	if n := len(data.Results); n > 0 {
+		latest := data.Results[n-1].Value
+		if latest.Validation == "invalid" && latest.Projection != nil {
+			return &agentRepair{Draft: agentDraftOf(latest.Projection.Stops), Violations: latest.Projection.Violations}
+		}
+	}
+	return nil
+}
+
+// agentDraftOf restates checked stops as the draft a model answers with.
+func agentDraftOf(stops []AgentCheckedStop) json.RawMessage {
+	type item struct {
+		Item string   `json:"item"`
+		Qty  int64    `json:"qty"`
+		For  []string `json:"for"`
+	}
+	type stop struct {
+		Date           string `json:"date"`
+		Place          string `json:"place"`
+		Start          string `json:"start"`
+		End            string `json:"end"`
+		StartDayOffset int    `json:"startDayOffset,omitempty"`
+		EndDayOffset   int    `json:"endDayOffset,omitempty"`
+		Items          []item `json:"items"`
+	}
+	restated := make([]stop, len(stops))
+	for i, checked := range stops {
+		restated[i] = stop{Date: checked.Date, Place: checked.Place,
+			Start: agentClock(checked.StartMinute % (24 * 60)), StartDayOffset: checked.StartMinute / (24 * 60),
+			End: agentClock(checked.EndMinute % (24 * 60)), EndDayOffset: checked.EndMinute / (24 * 60),
+			Items: []item{}}
+		items := &restated[i].Items
+		for _, selection := range checked.Selections {
+			for _, option := range selection.Options {
+				at := slices.IndexFunc(*items, func(it item) bool { return it.Item == option.OptionID && it.Qty == option.Quantity })
+				if at < 0 {
+					at = len(*items)
+					*items = append(*items, item{Item: option.OptionID, Qty: option.Quantity})
+				}
+				(*items)[at].For = append((*items)[at].For, selection.Ref)
+			}
+		}
+	}
+	// Strings and numbers always marshal.
+	draft, _ := json.Marshal(map[string][]stop{"stops": restated})
+	return draft
+}
+
+// agentEarlierResult is a tool result already read in this claim.
+type agentEarlierResult struct {
+	Tool      string          `json:"tool"`
+	Arguments json.RawMessage `json:"arguments"`
+	Result    json.RawMessage `json:"result"`
+}
+
+// agentEarlierResults are the answered calls of a tool round.
+func agentEarlierResults(calls []AgentToolCall, replies []AgentToolReply) []agentEarlierResult {
+	var read []agentEarlierResult
+	for i, reply := range replies {
+		if reply.Rejection == "" {
+			read = append(read, agentEarlierResult{Tool: reply.Name, Arguments: calls[i].Arguments, Result: reply.Content})
+		}
+	}
+	return read
 }
 
 // tools is the gateway of one claim. found receives what validate_plan finds,
@@ -168,24 +331,48 @@ type agentGenerationCandidate struct {
 	Scores []agentGenerationScore `json:"scores"`
 }
 
+// agentGenerationInput is the message of a generation or repair prompt.
+type agentGenerationInput struct {
+	Language      Language                   `json:"language"`
+	Travelers     []string                   `json:"travelers"`
+	StartingPlace string                     `json:"startingPlace"`
+	Days          []agentProposalDay         `json:"days"`
+	BudgetVnd     *Vnd                       `json:"budgetVnd,omitempty"`
+	PinnedPlaces  []string                   `json:"pinnedPlaces"`
+	RemovedPlaces []string                   `json:"removedPlaces"`
+	Candidates    []agentGenerationCandidate `json:"candidates"`
+	DayFrame      []AgentDayFrameEntry       `json:"dayFrame"`
+	Repair        *agentRepair               `json:"repair,omitempty"`
+	ToolResults   []agentEarlierResult       `json:"toolResults,omitempty"`
+}
+
+func (i agentGenerationInput) encode() (string, error) {
+	encoded, err := json.Marshal(i)
+	if err != nil {
+		return "", fmt.Errorf("encode the generation input: %w", err)
+	}
+	return string(encoded), nil
+}
+
 // input is what the model learns about the confirmed trip: the remaining
 // candidates with their checked facts and the budget, never a personal cap or
 // an account.
-func (s AgentGenerationStage) input(ctx context.Context, scope AgentToolScope, stage AgentStageInput, release []AgentPlace) (string, error) {
+func (s AgentGenerationStage) input(ctx context.Context, scope AgentToolScope, stage AgentStageInput, release []AgentPlace) (agentGenerationInput, error) {
+	var none agentGenerationInput
 	calendars, pinned, err := pinnedHolidays(ctx, s.Checks.Calendars, scope)
 	if err != nil {
-		return "", err
+		return none, err
 	}
 	if !pinned {
-		return "", errors.New("the pinned holiday calendars cannot be read")
+		return none, errors.New("the pinned holiday calendars cannot be read")
 	}
 	dates, err := agentTripDates(stage.Days)
 	if err != nil {
-		return "", err
+		return none, err
 	}
 	limits, err := s.Checks.Limits(ctx, scope)
 	if err != nil {
-		return "", fmt.Errorf("read the run's limits: %w", err)
+		return none, fmt.Errorf("read the run's limits: %w", err)
 	}
 
 	allowed := stage.Selection.AllowedPlaceIDs
@@ -196,11 +383,11 @@ func (s AgentGenerationStage) input(ctx context.Context, scope AgentToolScope, s
 		}
 		at := slices.IndexFunc(release, func(p AgentPlace) bool { return p.Facts.ID == proposed.Place })
 		if at < 0 {
-			return "", fmt.Errorf("the pinned release lacks place %q", proposed.Place)
+			return none, fmt.Errorf("the pinned release lacks place %q", proposed.Place)
 		}
 		facts, err := placeFacts(release[at].Facts)
 		if err != nil {
-			return "", err
+			return none, err
 		}
 		opening := make([]agentOpening, len(dates))
 		for i, date := range dates {
@@ -220,23 +407,13 @@ func (s AgentGenerationStage) input(ctx context.Context, scope AgentToolScope, s
 		}
 	}
 
-	encoded, err := json.Marshal(struct {
-		Language      Language                   `json:"language"`
-		Travelers     []string                   `json:"travelers"`
-		StartingPlace string                     `json:"startingPlace"`
-		Days          []agentProposalDay         `json:"days"`
-		BudgetVnd     *Vnd                       `json:"budgetVnd,omitempty"`
-		PinnedPlaces  []string                   `json:"pinnedPlaces"`
-		RemovedPlaces []string                   `json:"removedPlaces"`
-		Candidates    []agentGenerationCandidate `json:"candidates"`
-		DayFrame      []AgentDayFrameEntry       `json:"dayFrame"`
-	}{stage.Language, stage.ParticipantRefs, stage.StartingPlaceID, agentPromptDays(stage.Days), limits.BudgetVnd,
-		append([]string{}, stage.Selection.PinnedPlaceIDs...), append([]string{}, stage.Selection.RemovedPlaceIDs...),
-		candidates, frame})
-	if err != nil {
-		return "", fmt.Errorf("encode the generation input: %w", err)
-	}
-	return string(encoded), nil
+	return agentGenerationInput{
+		Language: stage.Language, Travelers: stage.ParticipantRefs, StartingPlace: stage.StartingPlaceID,
+		Days: agentPromptDays(stage.Days), BudgetVnd: limits.BudgetVnd,
+		PinnedPlaces:  append([]string{}, stage.Selection.PinnedPlaceIDs...),
+		RemovedPlaces: append([]string{}, stage.Selection.RemovedPlaceIDs...),
+		Candidates:    candidates, DayFrame: frame,
+	}, nil
 }
 
 // projection is the safe record of a checked draft and its stops.

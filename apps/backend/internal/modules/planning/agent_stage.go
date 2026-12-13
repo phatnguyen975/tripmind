@@ -62,6 +62,8 @@ type AgentStageData struct {
 	// Results are the checked drafts and previews of the current selection
 	// revision in check order.
 	Results []AgentAvailableResult[AgentStageResult] `json:"results,omitempty"`
+	// Rejected is set while the latest output was refused as a draft.
+	Rejected *AgentRejectedOutput `json:"rejected,omitempty"`
 	// Proposal is kept here until a complete one moves to its selection row.
 	Proposal *AgentStoredProposal `json:"proposal,omitempty"`
 }
@@ -344,6 +346,7 @@ func (d AgentStageData) ForSelection(revision *int64) AgentStageData {
 		d.Result = &result
 	}
 	d.Results = agentResultsOf(d.Results, revision)
+	d.Rejected = d.Rejected.forSelection(revision)
 	// The proposal of a selection revision is read from its own row.
 	if revision != nil {
 		d.Proposal = nil
@@ -368,6 +371,9 @@ func (d AgentStageData) Validate() error {
 		if err := validateAgentResult(*d.Result); err != nil {
 			return err
 		}
+	}
+	if r := d.Rejected; r != nil && (r.SelectionRevision <= 0 || len(r.OutputErrors)+len(r.DraftErrors) == 0) {
+		return ErrAgentCheckpointInvalid
 	}
 	order := 0
 	for _, result := range d.Results {

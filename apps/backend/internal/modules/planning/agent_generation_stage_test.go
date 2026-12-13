@@ -19,6 +19,10 @@ type generationStore struct {
 	log     *[]string
 	commits []recordedCommit
 	events  int64
+	// now is the clock that dispatch deadlines follow; nil is the fixed one.
+	now func() time.Time
+	// settled runs after each settlement with its log entry.
+	settled func(string)
 }
 
 func (s *generationStore) Claim(context.Context, int, time.Duration) (AgentClaim, bool, error) {
@@ -43,10 +47,19 @@ func (s *generationStore) ReserveDispatch(_ context.Context, _ AgentClaim, reque
 		return AgentDispatchReservation{}, err
 	}
 	s.input.Usage.ToolAttempts += allowance.ToolAttempts
+	s.input.Usage.RepairRounds += allowance.RepairRounds
 	s.events++
-	*s.log = append(*s.log, "reserve")
+	entry := "reserve"
+	if request.Operation == AgentRepairRound {
+		entry += " repair"
+	}
+	*s.log = append(*s.log, entry)
+	now := proposalStageNow
+	if s.now != nil {
+		now = s.now()
+	}
 	return AgentDispatchReservation{RunID: "run-1", FirstEventNo: s.events, AttemptCount: max(1, allowance.ToolAttempts),
-		Deadline: proposalStageNow.Add(min(request.Window, allowance.ProcessingLeft))}, nil
+		Deadline: now.Add(min(request.Window, allowance.ProcessingLeft))}, nil
 }
 
 func (s *generationStore) SettleDispatch(_ context.Context, _ AgentClaim, _ AgentDispatchReservation, settlement AgentDispatchSettlement) error {
@@ -57,6 +70,9 @@ func (s *generationStore) SettleDispatch(_ context.Context, _ AgentClaim, _ Agen
 		}
 	}
 	*s.log = append(*s.log, entry)
+	if s.settled != nil {
+		s.settled(entry)
+	}
 	return nil
 }
 

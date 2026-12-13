@@ -23,7 +23,10 @@ type agentModelTurns struct {
 	model AgentModel
 	// window is the processing time requested for one model attempt.
 	window time.Duration
-	now    func() time.Time
+	// since is when the stage started to spend processing time, however many
+	// times it asks for an answer.
+	since time.Time
+	now   func() time.Time
 	// pause waits before a throttled request is sent again; nil sleeps.
 	pause func(context.Context, time.Duration) error
 }
@@ -35,12 +38,11 @@ type agentModelTurns struct {
 func (t agentModelTurns) answer(ctx context.Context, stage AgentStage, request AgentModelRequest,
 	run func([]AgentToolCall) ([]AgentToolReply, error),
 ) (json.RawMessage, *AgentProgress, error) {
-	started := t.now()
 	for {
 		turn, err := t.turn(ctx, stage, request)
 		var failure *AgentModelError
 		if errors.As(err, &failure) {
-			end, err := t.afterFailure(ctx, stage, started, failure)
+			end, err := t.afterFailure(ctx, stage, failure)
 			if err != nil || end != nil {
 				return nil, end, err
 			}
@@ -83,9 +85,9 @@ func (t agentModelTurns) turn(ctx context.Context, stage AgentStage, request Age
 // afterFailure returns how a provider failure ends the stage. It returns no
 // outcome once it has waited out a throttled request, which the next attempt
 // accounts for anew.
-func (t agentModelTurns) afterFailure(ctx context.Context, stage AgentStage, started time.Time, failure *AgentModelError) (*AgentProgress, error) {
+func (t agentModelTurns) afterFailure(ctx context.Context, stage AgentStage, failure *AgentModelError) (*AgentProgress, error) {
 	usage := stage.Input.Usage
-	usage.Processing = min(usage.Processing+t.now().Sub(started), AgentProcessingLimit)
+	usage.Processing = min(usage.Processing+t.now().Sub(t.since), AgentProcessingLimit)
 	decision, err := usage.AfterProviderFailure(failure.Failure, max(failure.RetryAfter, agentThrottlePause))
 	if err != nil {
 		return nil, err
