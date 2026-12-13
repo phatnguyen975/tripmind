@@ -180,10 +180,13 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	defer closeJWKS()
 	_ = jwksListener
 
+	// Kept, so a control can sign a token that the product accepts.
+	accessKey := randomKey()
+
 	envValues := map[string]string{
 		"GIN_MODE":                     "release",
 		"DATABASE_URL":                 dsn,
-		"ACCESS_TOKEN_SIGNING_KEY":     randomBase64Key(),
+		"ACCESS_TOKEN_SIGNING_KEY":     base64.StdEncoding.EncodeToString(accessKey),
 		"REGISTRATION_REF_SIGNING_KEY": randomBase64Key(),
 		"ACTIVATION_CODE_DIGEST_KEY":   randomBase64Key(),
 		"GOOGLE_CLIENT_ID":             journeyGoogleClientID,
@@ -240,7 +243,7 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	registerPlaceControlRoutes(controlMux, pool, dsn, media)
 	registerGroupControlRoutes(controlMux, pool)
 	registerPlanningControlRoutes(controlMux, pool, forecastGate)
-	registerAgentControlRoutes(controlMux, pool, dsn, model, api)
+	registerAgentControlRoutes(controlMux, pool, dsn, model, api, accounts.NewAccessTokens(accessKey))
 	_, controlURL, closeControl, err := serveHTTP(controlMux)
 	if err != nil {
 		return fmt.Errorf("start control server: %w", err)
@@ -290,8 +293,12 @@ func serveHTTP(handler http.Handler) (net.Listener, string, func(), error) {
 	return listener, "http://" + listener.Addr().String(), closeFn, nil
 }
 
-func randomBase64Key() string {
+func randomKey() []byte {
 	var b [32]byte
 	_, _ = rand.Read(b[:])
-	return base64.StdEncoding.EncodeToString(b[:])
+	return b[:]
+}
+
+func randomBase64Key() string {
+	return base64.StdEncoding.EncodeToString(randomKey())
 }

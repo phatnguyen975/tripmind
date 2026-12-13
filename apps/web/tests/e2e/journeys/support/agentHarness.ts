@@ -167,6 +167,22 @@ export async function waitForHeldTurn(hold: string): Promise<void> {
     .toContain(hold);
 }
 
+/**
+ * An access token of the account that expires after the given seconds. A
+ * product sign-in issues one that lasts ten minutes.
+ */
+export async function issueExpiringAccessToken(
+  accountId: string,
+  expiresInSeconds: number,
+): Promise<string> {
+  const { accessToken } = await control<{ accessToken: string }>(
+    "POST",
+    "/agent/tokens/expiring",
+    { accountId, expiresInSeconds },
+  );
+  return accessToken;
+}
+
 /** Replaces the API handler in place, as a restarted server would. */
 export async function restartApi(): Promise<void> {
   await control("POST", "/agent/api/restart");

@@ -8,27 +8,30 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 )
 
 type agentControl struct {
-	pool  *pgxpool.Pool
-	dsn   string
-	model *scriptedModel
-	api   *restartableAPI
+	pool   *pgxpool.Pool
+	dsn    string
+	model  *scriptedModel
+	api    *restartableAPI
+	tokens accounts.AccessTokens
 }
 
 // registerAgentControlRoutes serves the control endpoints of Agent Mode
 // journeys: the scripted model, and the interruptions of a run that no product
 // request can cause.
 func registerAgentControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn string,
-	model *scriptedModel, api *restartableAPI,
+	model *scriptedModel, api *restartableAPI, tokens accounts.AccessTokens,
 ) {
-	c := &agentControl{pool: pool, dsn: dsn, model: model, api: api}
+	c := &agentControl{pool: pool, dsn: dsn, model: model, api: api, tokens: tokens}
 	mux.HandleFunc("GET /agent/model", c.handleModel)
 	mux.HandleFunc("POST /agent/model/turns", c.handleTurns)
 	mux.HandleFunc("POST /agent/model/release", c.handleRelease)
 	mux.HandleFunc("POST /agent/model/reset", c.handleReset)
 	mux.HandleFunc("POST /agent/api/restart", c.handleRestart)
+	mux.HandleFunc("POST /agent/tokens/expiring", c.handleExpiringToken)
 	// A claim is otherwise recovered only after its lease of 105 seconds.
 	mux.HandleFunc("POST /agent/runs/end-claim", rowControl(c.pool, "runId",
 		`UPDATE agent_runs SET claim_expires_at = $2 WHERE id = $1 AND state = 'processing'`,
@@ -94,6 +97,42 @@ func (c *agentControl) handleRestart(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleExpiringToken issues an access token of the account that expires within
+// seconds. A product sign-in issues one that lasts ten minutes, too long for a
+// journey to outlive.
+func (c *agentControl) handleExpiringToken(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		AccountID      string `json:"accountId"`
+		ExpiresSeconds int    `json:"expiresInSeconds"`
+	}
+	var id pgtype.UUID
+	lifetime := func() time.Duration { return time.Duration(req.ExpiresSeconds) * time.Second }
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || id.Scan(req.AccountID) != nil ||
+		lifetime() <= 0 || lifetime() > accounts.AccessTokenLifetime {
+		http.Error(w, "accountId and expiresInSeconds are required", http.StatusBadRequest)
+		return
+	}
+	var version int64
+	if err := c.pool.QueryRow(r.Context(), `SELECT auth_version FROM accounts WHERE id = $1`, id).Scan(&version); err != nil {
+		http.Error(w, "no such account", http.StatusNotFound)
+		return
+	}
+	token, err := expiringAccessToken(c.tokens, req.AccountID, version, time.Now(), lifetime())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"accessToken": token})
+}
+
+// expiringAccessToken signs an access token of the account that expires after
+// the lifetime: a product token backdated by the rest of its ten minutes.
+func expiringAccessToken(tokens accounts.AccessTokens, accountID string, version int64,
+	now time.Time, lifetime time.Duration,
+) (string, error) {
+	return tokens.Issue(accountID, version, now.Add(lifetime-accounts.AccessTokenLifetime))
 }
 
 // rowControl applies one statement to the row that the body names in the field.
