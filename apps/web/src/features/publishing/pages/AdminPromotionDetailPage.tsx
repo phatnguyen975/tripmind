@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
@@ -8,8 +8,13 @@ import {
   publishingQueryKeys,
   viewerKey,
 } from "../api/publishingApi";
+import type { AdminPromotionDetail } from "../api/publishingSchemas";
 import { publishingMessages } from "../locales/messages";
 import { describePublishingProblem } from "../model/publishingProblem";
+import {
+  AdminModerationDialog,
+  type ModerationActionKind,
+} from "../ui/AdminModerationDialog";
 import { PromotionImageGallery } from "../ui/PromotionImageGallery";
 import { PromotionStatusChip } from "../ui/PromotionStatusChip";
 import { RichText } from "../ui/RichText";
@@ -43,7 +48,14 @@ export function AdminPromotionDetailPage({
   const { locale } = useLocale();
   const m = publishingMessages[locale];
   const adminM = m.adminModeration;
+  const queryClient = useQueryClient();
   const [selectedRevision, setSelectedRevision] = useState<number | null>(null);
+  const [dialogAction, setDialogAction] = useState<ModerationActionKind | null>(
+    null,
+  );
+  const [stalePromotion, setStalePromotion] =
+    useState<AdminPromotionDetail | null>(null);
+  const [conflictMessage, setConflictMessage] = useState<string | null>(null);
 
   const viewer = viewerKey(viewerId);
   const query = useQuery({
@@ -129,10 +141,72 @@ export function AdminPromotionDetailPage({
   const activeRevision =
     detail.revisions.find((r) => r.revision === selectedRevision) ??
     detail.revisions[0];
+  const isLatestRevision = activeRevision.revision === detail.revision;
+  const isSuspended = detail.author.status === "suspended";
+  const canModeratePending = detail.state === "pending_review";
+  const canRemovePublished = detail.state === "published";
+
+  function handleModerationSuccess(updated: AdminPromotionDetail) {
+    setDialogAction(null);
+    setStalePromotion(null);
+    setConflictMessage(null);
+    setSelectedRevision(updated.revision);
+    queryClient.setQueryData(
+      publishingQueryKeys.adminPromotion(viewer, postId),
+      updated,
+    );
+    void queryClient.invalidateQueries({
+      queryKey: ["publishing", viewer, "adminPromotions"],
+    });
+  }
 
   return (
     <section className="mx-auto max-w-[42rem] space-y-6 px-4 py-8">
       {backLink}
+
+      {stalePromotion && (
+        <div
+          role="alert"
+          className="rounded-[var(--radius-card)] border border-[var(--danger)] bg-[var(--surface)] p-4 text-sm"
+        >
+          <p className="font-medium text-[var(--danger)]">
+            {adminM.staleConflict}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              queryClient.setQueryData(
+                publishingQueryKeys.adminPromotion(viewer, postId),
+                stalePromotion,
+              );
+              setSelectedRevision(stalePromotion.revision);
+              setStalePromotion(null);
+            }}
+            className="mt-3 min-h-[44px] rounded-[var(--radius-control)] bg-[var(--route)] px-4 text-sm font-semibold text-white"
+          >
+            {adminM.loadLatestRevision}
+          </button>
+        </div>
+      )}
+
+      {conflictMessage && (
+        <div
+          role="alert"
+          className="rounded-[var(--radius-card)] border border-[var(--danger)] bg-[var(--surface)] p-4 text-sm"
+        >
+          <p className="font-medium text-[var(--danger)]">{conflictMessage}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setConflictMessage(null);
+              void query.refetch();
+            }}
+            className="mt-3 min-h-[44px] rounded-[var(--radius-control)] border border-[var(--line)] px-4 text-sm font-semibold text-[var(--text)] hover:bg-[var(--soft)]"
+          >
+            {adminM.refresh}
+          </button>
+        </div>
+      )}
 
       {detail.author.status === "suspended" && (
         <div
@@ -213,8 +287,73 @@ export function AdminPromotionDetailPage({
               />
             )}
           </div>
+
+          {(canModeratePending || canRemovePublished) && (
+            <div className="mt-5 border-t border-[var(--line)] pt-4">
+              {!isLatestRevision && (
+                <p className="mb-3 text-xs text-[var(--muted)]">
+                  {adminM.switchToLatestHint}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {canModeratePending && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!isLatestRevision || isSuspended}
+                      onClick={() => setDialogAction("approve")}
+                      className="min-h-[44px] rounded-[var(--radius-control)] bg-[var(--route)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {adminM.approve}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!isLatestRevision}
+                      onClick={() => setDialogAction("reject")}
+                      className="min-h-[44px] rounded-[var(--radius-control)] bg-[var(--danger)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {adminM.reject}
+                    </button>
+                  </>
+                )}
+                {canRemovePublished && (
+                  <button
+                    type="button"
+                    disabled={!isLatestRevision}
+                    onClick={() => setDialogAction("remove")}
+                    className="min-h-[44px] rounded-[var(--radius-control)] bg-[var(--danger)] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {adminM.remove}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      <AdminModerationDialog
+        key={dialogAction ?? "closed"}
+        open={dialogAction !== null}
+        action={dialogAction}
+        postId={detail.postId}
+        revision={detail.revision}
+        client={client}
+        onClose={() => setDialogAction(null)}
+        onSuccess={handleModerationSuccess}
+        onStaleRevision={(current) => {
+          setDialogAction(null);
+          setStalePromotion(current);
+        }}
+        onConflictError={(kind) => {
+          setDialogAction(null);
+          setConflictMessage(
+            kind === "ownerSuspended"
+              ? adminM.ownerSuspendedConflict
+              : adminM.stateConflict,
+          );
+        }}
+      />
 
       <div className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 shadow-sm">
         <h2 className="text-lg font-bold text-[var(--text)]">
