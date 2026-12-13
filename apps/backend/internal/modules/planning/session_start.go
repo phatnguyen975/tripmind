@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"regexp"
 	"time"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning/internal/domain"
 )
 
 const (
@@ -107,6 +109,9 @@ type DayDocument struct {
 	OpensAtMinute  int    `json:"opensAtMinute"`
 	ClosesAtMinute int    `json:"closesAtMinute"`
 }
+
+// MaxQuantity is the most units of one option the public interfaces represent.
+const MaxQuantity = int64(domain.MaxAmountVnd)
 
 // Versions of a stored draft. Manual Mode writes unit option IDs. Agent Mode
 // writes quantities and the provenance of its agent material.
@@ -253,6 +258,9 @@ type StartingPlace = PlaceView
 type SelectedOptionView struct {
 	ID   OptionID
 	Name string
+	// Quantity is the selected units in an Agent Mode session, and 0 where
+	// units are not shown.
+	Quantity int64
 	// PriceVnd and VisitChargeRelation are nil for an option the active
 	// release no longer contains.
 	PriceVnd            *Vnd

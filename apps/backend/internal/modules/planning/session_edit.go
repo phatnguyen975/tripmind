@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning/internal/domain"
 )
 
 // Limits of a draft.
@@ -80,10 +81,30 @@ type SessionEdit struct {
 	ViolationCodes []string
 }
 
-// DraftEditSelection is the options a participant selected at a stop as sent.
+// DraftEditSelection is the options a participant selected at a stop as sent:
+// OptionIDs for single units or Options with quantities. Options is nil unless
+// quantities were sent.
 type DraftEditSelection struct {
 	ParticipantID string
 	OptionIDs     []string
+	Options       []DraftOption
+}
+
+// selected lists the sent options in order, an option ID as one unit.
+func (s DraftEditSelection) selected() []DraftOption {
+	if s.Options != nil {
+		return slices.Clone(s.Options)
+	}
+	return DraftSelection{OptionIDs: s.OptionIDs}.Selected()
+}
+
+// optionPointer locates the m-th option of the selection at the pointer: its
+// identifier, or the field named in the quantity form.
+func (s DraftEditSelection) optionPointer(at string, m int, field string) string {
+	if s.Options != nil {
+		return fmt.Sprintf("%s/options/%d/%s", at, m, field)
+	}
+	return fmt.Sprintf("%s/optionIds/%d", at, m)
 }
 
 // DraftEditStop is one stop of a submitted draft.
@@ -155,6 +176,13 @@ func (s Sessions) ReplaceDraft(ctx context.Context, actor Actor, sessionID strin
 	if err != nil {
 		return Session{}, err
 	}
+	// Amounts are checked against the active release, so only when there is
+	// one.
+	if record.Mode == AgentMode && outcome.evaluation != nil {
+		if issues := plan.overflowIssues(outcome.evaluation.overflows); len(issues) > 0 {
+			return Session{}, &InvalidInputError{Issues: issues}
+		}
+	}
 
 	edit := SessionEdit{
 		SessionID: record.ID, CreatorID: record.CreatorID, Basis: DraftBasis, ExpectedRevision: record.DraftRevision,
@@ -203,7 +231,7 @@ func (s Sessions) stale(ctx context.Context, actor Actor, current SessionRecord)
 	}
 	return &StaleRevisionError{
 		InputRevision: current.InputRevision, DraftRevision: current.DraftRevision,
-		Itinerary: itineraryView(current.Draft, request.Itinerary, evidence),
+		Itinerary: itineraryView(current.Draft, request.Itinerary, evidence, current.Mode == AgentMode),
 	}
 }
 
@@ -312,10 +340,10 @@ func planDraft(record SessionRecord, request DraftEditRequest, newID func() stri
 			}
 			if !planned.renewed {
 				for _, selection := range stop.Selections {
-					for _, option := range selection.OptionIDs {
-						if !knownOptions[option] {
-							knownOptions[option] = true
-							plan.newOptions = append(plan.newOptions, option)
+					for _, option := range selection.selected() {
+						if !knownOptions[option.OptionID] {
+							knownOptions[option.OptionID] = true
+							plan.newOptions = append(plan.newOptions, option.OptionID)
 						}
 					}
 				}
@@ -384,11 +412,16 @@ func (p *draftPlan) issues(released places.PlanningFactsResult) []FieldIssue {
 				if !participants[selection.ParticipantID] {
 					issues.add(selectionAt+"/participantId", IssueInvalid)
 				}
+				if selection.Options != nil && p.record.Mode != AgentMode {
+					issues.add(selectionAt+"/options", IssueInvalid)
+					continue
+				}
 				if chosen[selection.ParticipantID] == nil {
 					chosen[selection.ParticipantID] = map[string]bool{}
 				}
-				for m, option := range selection.OptionIDs {
-					optionAt := fmt.Sprintf("%s/optionIds/%d", selectionAt, m)
+				for m, sent := range selection.selected() {
+					option := sent.OptionID
+					optionAt := selection.optionPointer(selectionAt, m, "optionId")
 					if chosen[selection.ParticipantID][option] {
 						issues.add(optionAt, IssueInvalid)
 					}
@@ -407,10 +440,34 @@ func (p *draftPlan) introducesOption(option string) bool {
 	return slices.Contains(p.newOptions, option)
 }
 
+// overflowIssues locates each option of the draft whose amount cannot be
+// represented, in the order of the draft.
+func (p *draftPlan) overflowIssues(overflows []domain.Overflow) []FieldIssue {
+	var issues []FieldIssue
+	for i, date := range p.dates {
+		for j, stop := range date.stops {
+			if stop.renewed {
+				continue
+			}
+			for k, selection := range stop.submitted.Selections {
+				at := fmt.Sprintf("/itinerary/%d/stops/%d/selections/%d", i, j, k)
+				for m, option := range selection.selected() {
+					if slices.Contains(overflows, domain.Overflow{
+						StopID: StopID(stop.id), ParticipantID: ParticipantID(selection.ParticipantID), OptionID: OptionID(option.OptionID),
+					}) {
+						issues = append(issues, FieldIssue{Pointer: selection.optionPointer(at, m, "quantity"), Code: IssueInvalid})
+					}
+				}
+			}
+		}
+	}
+	return issues
+}
+
 // document is the stored form of the draft: the dates that have stops, in date
 // order, each stop with its identity and its selections merged by participant.
-// An Agent Mode draft stores each option ID as one unit and keeps the stored
-// provenance while it has a stop.
+// An Agent Mode draft stores quantities, an option ID as one unit, and keeps
+// the stored provenance while it has a stop.
 func (p *draftPlan) document() DraftDocument {
 	dates := slices.Clone(p.dates)
 	slices.SortStableFunc(dates, func(a, b plannedDate) int {
@@ -435,15 +492,20 @@ func (p *draftPlan) document() DraftDocument {
 				continue
 			}
 			for _, selection := range stop.submitted.Selections {
+				added := DraftSelection{ParticipantID: selection.ParticipantID}
+				if agent {
+					added.Options = selection.selected()
+				} else {
+					added.OptionIDs = slices.Clone(selection.OptionIDs)
+				}
 				index := slices.IndexFunc(stored.Stops[i].Selections, func(s DraftSelection) bool { return s.ParticipantID == selection.ParticipantID })
 				if index < 0 {
-					stored.Stops[i].Selections = append(stored.Stops[i].Selections, DraftSelection{ParticipantID: selection.ParticipantID, OptionIDs: slices.Clone(selection.OptionIDs)})
+					stored.Stops[i].Selections = append(stored.Stops[i].Selections, added)
 					continue
 				}
-				stored.Stops[i].Selections[index].OptionIDs = append(stored.Stops[i].Selections[index].OptionIDs, selection.OptionIDs...)
-			}
-			if agent {
-				inQuantities(stored.Stops[i].Selections)
+				merged := &stored.Stops[i].Selections[index]
+				merged.OptionIDs = append(merged.OptionIDs, added.OptionIDs...)
+				merged.Options = append(merged.Options, added.Options...)
 			}
 		}
 		document.Itinerary = append(document.Itinerary, stored)
@@ -452,11 +514,4 @@ func (p *draftPlan) document() DraftDocument {
 		document.Provenance = p.record.Draft.Provenance
 	}
 	return document
-}
-
-// inQuantities rewrites unit option IDs as the quantities of version 2.
-func inQuantities(selections []DraftSelection) {
-	for i := range selections {
-		selections[i].Options, selections[i].OptionIDs = selections[i].Selected(), nil
-	}
 }

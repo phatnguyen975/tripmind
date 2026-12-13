@@ -5,7 +5,10 @@
 // the agent tools and the Evaluation Runner can all reuse it.
 package domain
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Vnd is an amount of Vietnamese dong. Amounts are whole dong.
 type Vnd int64
@@ -242,6 +245,14 @@ type ParticipantSpending struct {
 	ExceedsCap bool
 }
 
+// Overflow names a selected option whose price times units, or whose addition
+// to a participant, stop or trip sum, is above MaxAmountVnd.
+type Overflow struct {
+	StopID        StopID
+	ParticipantID ParticipantID
+	OptionID      OptionID
+}
+
 // SpendingResult is the calculated spending of a draft.
 type SpendingResult struct {
 	Stops        []StopSpending
@@ -254,6 +265,9 @@ type SpendingResult struct {
 	// violations name no stop, and a group-budget violation names no
 	// participant.
 	Violations []Violation
+	// Overflows holds each option whose amount cannot be represented, in
+	// draft order. They add no violation of their own.
+	Overflows []Overflow
 }
 
 // CalculateSpending calculates each participant's spending at each stop and
@@ -271,7 +285,10 @@ func CalculateSpending(in SpendingInput) SpendingResult {
 		for _, participant := range in.Participants {
 			// The trip total bounds every other sum, so the room left in it
 			// is the most this cost may add.
-			cost, violations := participantCost(in.Facts, in.Mode, stop, participant, MaxAmountVnd-res.TotalVnd)
+			cost, violations, overflowing := participantCost(in.Facts, in.Mode, stop, participant, MaxAmountVnd-res.TotalVnd)
+			for _, option := range overflowing {
+				res.Overflows = append(res.Overflows, Overflow{StopID: stop.ID, ParticipantID: participant, OptionID: option})
+			}
 			spend.Costs = append(spend.Costs, cost)
 			res.Violations = append(res.Violations, violations...)
 			if cost.TotalVnd == nil {
@@ -377,10 +394,16 @@ type selectedOption struct {
 // that keep it from being established. The visit charge and total are nil
 // when any violation applies. Add-ons that are known are still summed. The
 // cost adds no more than room, and what does not fit is reported as
-// unresolved.
-func participantCost(facts ReleaseFacts, mode PlanningMode, stop Stop, participant ParticipantID, room Vnd) (ParticipantCost, []Violation) {
+// unresolved. It also lists the options whose amounts cannot be represented.
+func participantCost(facts ReleaseFacts, mode PlanningMode, stop Stop, participant ParticipantID, room Vnd) (ParticipantCost, []Violation, []OptionID) {
 	cost := ParticipantCost{ParticipantID: participant}
 	var violations []Violation
+	var overflowing []OptionID
+	overflow := func(option OptionID) {
+		if !slices.Contains(overflowing, option) {
+			overflowing = append(overflowing, option)
+		}
+	}
 	report := func(code ViolationCode, optionID OptionID) {
 		violations = append(violations, Violation{Code: code, StopID: stop.ID, ParticipantID: participant, OptionID: optionID})
 	}
@@ -388,16 +411,23 @@ func participantCost(facts ReleaseFacts, mode PlanningMode, stop Stop, participa
 	selected := false
 	for _, id := range stop.Selections[participant] {
 		opt, known := facts.Options[id]
-		if !known || opt.PlaceID != stop.PlaceID {
+		if !known {
+			continue
+		}
+		units, stated := stop.Quantities[participant][id]
+		if !stated {
+			units = 1
+		}
+		// Divide, so that the product cannot wrap.
+		if units > 0 && opt.PriceVnd > 0 && Vnd(units) > MaxAmountVnd/opt.PriceVnd {
+			overflow(id)
+		}
+		if opt.PlaceID != stop.PlaceID {
 			// Option reference violations belong to the reference checks, so
 			// the calculator neither prices nor reports such a selection.
 			continue
 		}
 		selected = true
-		units, stated := stop.Quantities[participant][id]
-		if !stated {
-			units = 1
-		}
 		switch {
 		case units < 1 || opt.Effect == VisitEffectUnresolved:
 			report(ViolationOptionUnresolved, id)
@@ -441,6 +471,7 @@ func participantCost(facts ReleaseFacts, mode PlanningMode, stop Stop, participa
 			room -= charge
 		case len(covering) == 1:
 			report(ViolationOptionUnresolved, covering[0].id)
+			overflow(covering[0].id)
 		default:
 			report(ViolationVisitChargeUnresolved, "")
 		}
@@ -449,6 +480,7 @@ func participantCost(facts ReleaseFacts, mode PlanningMode, stop Stop, participa
 		// Divide before multiplying, so that the product cannot wrap.
 		if addOn.price > 0 && Vnd(addOn.units) > room/addOn.price {
 			report(ViolationOptionUnresolved, addOn.id)
+			overflow(addOn.id)
 			continue
 		}
 		amount := addOn.price * Vnd(addOn.units)
@@ -457,10 +489,10 @@ func participantCost(facts ReleaseFacts, mode PlanningMode, stop Stop, participa
 	}
 
 	if len(violations) > 0 {
-		return cost, violations
+		return cost, violations, overflowing
 	}
 	total := charge + cost.AddOnsVnd
 	cost.VisitChargeVnd = &charge
 	cost.TotalVnd = &total
-	return cost, nil
+	return cost, nil, overflowing
 }
