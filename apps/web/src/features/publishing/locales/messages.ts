@@ -24,6 +24,7 @@ const vi = {
   errorBody: "Đã có lỗi khi kết nối. Hãy thử lại.",
   edited: "Đã sửa {time}",
   promoted: "Quảng bá",
+  galleryImageLabel: "Ảnh {index} / {total} của {name}",
 
   like: "Thích",
   comment: "Bình luận",
@@ -98,6 +99,7 @@ const en: PublishingMessages = {
   errorBody: "Something went wrong with the connection. Try again.",
   edited: "Edited {time}",
   promoted: "Promoted",
+  galleryImageLabel: "Photo {index} of {total} by {name}",
 
   like: "Like",
   comment: "Comment",

@@ -13,6 +13,7 @@ import { useLike } from "../model/useLike";
 import { RichText } from "./RichText";
 import { MomentEdit } from "./MomentEdit";
 import { MomentWithdrawDialog } from "./MomentWithdrawDialog";
+import { PromotionImageGallery } from "./PromotionImageGallery";
 
 const actionClass =
   "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] border px-3 font-semibold no-underline";
@@ -209,6 +210,10 @@ export function PostCard({
         />
       ) : (
         <RichText content={post.content} cardHeadingLevel={headingLevel} />
+      )}
+
+      {post.images && post.images.length > 0 && (
+        <PromotionImageGallery images={post.images} authorName={name} />
       )}
 
       <div className="flex flex-wrap items-center gap-2">
