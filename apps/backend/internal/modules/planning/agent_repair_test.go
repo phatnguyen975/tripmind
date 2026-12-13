@@ -195,6 +195,28 @@ func TestAgentGenerationStageNeverKeepsARejectedDraft(t *testing.T) {
 	}
 }
 
+// FEAT-006-T06.4-AC-02: repairs that answer with no stops never replace a
+// draft with violations, so what is offered can still be adopted.
+func TestAgentGenerationStageOffersTheDraftOverEmptyRepairs(t *testing.T) {
+	run := newGenerationRun(AgentUsage{}, triple(t), drafted(t), drafted(t))
+	run.store.input.Selection.PinnedPlaceIDs = nil
+
+	outcome := run.run(t)
+
+	if outcome.progress.State != "limited" || outcome.progress.Outcome != "repairLimit" || len(outcome.data.Results) != 1 {
+		t.Fatalf("outcome = %+v with %d results, want the repair limit and only the drafted one",
+			outcome.progress, len(outcome.data.Results))
+	}
+	if stops := outcome.data.Result.Value.Projection.Stops; len(stops) != 2 {
+		t.Errorf("offered %d stops, want the 2 drafted", len(stops))
+	}
+	revision, data := int64(1), *outcome.data
+	data.Published = &AgentResultPublication{SelectionRevision: revision, ResultRevision: 9}
+	if _, _, err := data.Adopt(&revision, true, 9); err != nil {
+		t.Errorf("the offered result cannot be adopted: %v", err)
+	}
+}
+
 // FEAT-006-T06.4-AC-03
 func TestAgentGenerationStageHoldsTheChecksBeforeOptionalCalls(t *testing.T) {
 	menu := call("a", "get_menu", `{"places":["p1"]}`)

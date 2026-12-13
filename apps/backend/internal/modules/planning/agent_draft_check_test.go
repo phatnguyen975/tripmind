@@ -85,6 +85,22 @@ func TestCheckAgentDraftRejectsWhatBreaksTheSelection(t *testing.T) {
 	}
 }
 
+// An empty schedule is no draft, also when the selection pins no place.
+func TestCheckAgentDraftRejectsAScheduleWithoutStops(t *testing.T) {
+	evidence := draftEvidence()
+	evidence.Selection.PinnedPlaceIDs = nil
+
+	_, err := CheckAgentDraft(json.RawMessage(`{"stops":[]}`), evidence)
+
+	var rejected *AgentDraftError
+	if !errors.As(err, &rejected) {
+		t.Fatalf("error = %v, want *AgentDraftError", err)
+	}
+	if want := []AgentDraftProblem{{Reason: "noStops"}}; !reflect.DeepEqual(rejected.Problems, want) {
+		t.Errorf("problems = %+v, want %+v", rejected.Problems, want)
+	}
+}
+
 // FEAT-006-T06.1-AC-02
 func TestCheckAgentDraftPassesEveryPinAndOnlyRemainingPlaces(t *testing.T) {
 	draft, err := CheckAgentDraft(json.RawMessage(draftJSON(visit("p3"), visit("p1"))), draftEvidence())

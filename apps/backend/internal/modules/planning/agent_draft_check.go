@@ -21,6 +21,7 @@ const (
 	AgentDraftUnknownParticipant AgentDraftReason = "unknownParticipant"
 	AgentDraftUncheckedOption    AgentDraftReason = "uncheckedOption"
 	AgentDraftRepeatedOption     AgentDraftReason = "repeatedOption"
+	AgentDraftNoStops            AgentDraftReason = "noStops"
 )
 
 // AgentDraftProblem locates one broken rule by stop and item position. Place is
@@ -137,6 +138,11 @@ func agentDraftProblems(stops []agentDraftStop, evidence AgentDraftEvidence) []A
 	unknown := func(ref string) bool { return !slices.Contains(evidence.ParticipantRefs, ref) }
 
 	var problems []AgentDraftProblem
+	// A draft without stops can be neither applied nor adopted, so it must not
+	// compete with one that can.
+	if len(stops) == 0 {
+		problems = append(problems, AgentDraftProblem{Reason: AgentDraftNoStops})
+	}
 	visited := map[string]bool{}
 	for i, stop := range stops {
 		visited[stop.Place] = true
