@@ -107,8 +107,8 @@ func (q *Queries) InsertPlanningCalendarUses(ctx context.Context, arg InsertPlan
 
 const insertSchedule = `-- name: InsertSchedule :exec
 INSERT INTO schedules (id, session_id, creator_id, group_id, mode, current_revision_no, created_at, updated_at)
-VALUES ($1, $2, $3, $4, 'manual', 1,
-        $5, $5)
+VALUES ($1, $2, $3, $4, $5, 1,
+        $6, $6)
 `
 
 type InsertScheduleParams struct {
@@ -116,6 +116,7 @@ type InsertScheduleParams struct {
 	SessionID pgtype.UUID
 	CreatorID pgtype.UUID
 	GroupID   pgtype.UUID
+	Mode      string
 	At        pgtype.Timestamptz
 }
 
@@ -127,6 +128,7 @@ func (q *Queries) InsertSchedule(ctx context.Context, arg InsertScheduleParams) 
 		arg.SessionID,
 		arg.CreatorID,
 		arg.GroupID,
+		arg.Mode,
 		arg.At,
 	)
 	return err

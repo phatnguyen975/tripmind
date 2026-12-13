@@ -199,8 +199,12 @@ func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCo
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		confirmed, err := suppliedSelectionConfirmed(ctx, queries, record)
+		if err != nil {
+			return err
+		}
 		accepted, err := decide(ctx, planning.LockedSave{
-			Session: record,
+			Session: record, SuppliedSelectionConfirmed: confirmed,
 			Evidence: planning.Evidence{
 				Releases:  places.PlanningFacts{Store: PlaceCatalog{tx: tx}},
 				Calendars: PlanningCalendars{tx: tx},
@@ -313,9 +317,32 @@ func planningGroupInputs(inputs groups.PlanningInputs) *planning.GroupInputs {
 	return out
 }
 
-// find reads the creator's session on the queries' connection.
+// find reads the creator's session on the queries' connection. It reads a
+// session of either mode: the caller decided who may reach it before the
+// transaction started.
 func (s PlanningSchedules) find(ctx context.Context, queries *planningsql.Queries, creatorID, sessionID string) (planning.SessionRecord, error) {
-	return PlanningSessions{Pool: s.Pool}.find(ctx, queries, creatorID, sessionID)
+	return PlanningSessions{Pool: s.Pool, AgentModeEnabled: true}.find(ctx, queries, creatorID, sessionID)
+}
+
+// suppliedSelectionConfirmed reports whether the selection revision that the
+// draft's provenance names is confirmed for the session's draft run. A confirmed
+// revision never changes, so it is read without a lock of its own.
+func suppliedSelectionConfirmed(ctx context.Context, queries *planningsql.Queries, record planning.SessionRecord) (bool, error) {
+	provenance := record.Draft.Provenance
+	if provenance == nil || record.DraftRunID == nil {
+		return false, nil
+	}
+	run, err := parseUUID(*record.DraftRunID)
+	if err != nil {
+		return false, fmt.Errorf("draft run identifier: %w", err)
+	}
+	selection, err := queries.ReadAgentCandidateSelection(ctx, planningsql.ReadAgentCandidateSelectionParams{
+		RunID: run, SelectionRevision: provenance.SelectionRevision,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return selection.Confirmed, err
 }
 
 func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, command planning.SaveCommand, creator, session pgtype.UUID, accepted planning.AcceptedSchedule) error {
@@ -354,7 +381,7 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 		return fmt.Errorf("encode weather evidence: %w", err)
 	}
 
-	if err := queries.InsertSchedule(ctx, planningsql.InsertScheduleParams{ID: schedule, SessionID: session, CreatorID: creator, GroupID: group, At: at}); err != nil {
+	if err := queries.InsertSchedule(ctx, planningsql.InsertScheduleParams{ID: schedule, SessionID: session, CreatorID: creator, GroupID: group, Mode: accepted.Mode, At: at}); err != nil {
 		return err
 	}
 	if err := queries.InsertScheduleRevision(ctx, planningsql.InsertScheduleRevisionParams{

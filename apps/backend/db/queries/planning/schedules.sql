@@ -31,7 +31,7 @@ FOR UPDATE;
 -- A schedule starts at revision 1. The deferred key to its current revision is
 -- checked at commit, so the revision follows in the same transaction.
 INSERT INTO schedules (id, session_id, creator_id, group_id, mode, current_revision_no, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(creator_id), sqlc.narg(group_id), 'manual', 1,
+VALUES (sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(creator_id), sqlc.narg(group_id), sqlc.arg(mode), 1,
         sqlc.arg(at), sqlc.arg(at));
 
 -- name: InsertScheduleRevision :exec

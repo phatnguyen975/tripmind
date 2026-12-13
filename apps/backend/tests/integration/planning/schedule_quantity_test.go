@@ -196,15 +196,15 @@ func TestScheduleStoreKeepsQuantitiesAndOriginatingRun(t *testing.T) {
 	s.seedGroup(3_000_000)
 	s.publishRelease(release1())
 	s.publishCalendars()
-	// Save reads Agent Mode sessions once it accepts them, so the fixture run
-	// belongs to a Manual Mode session.
+	// The store writes what Save decided, so a Manual Mode session holds the
+	// fixture run.
 	s.mustSession(sessionOne)
 	s.queuedRun(quantityRun, sessionOne)
 	run := quantityRun
 	starts := time.Date(2026, 12, 12, 2, 0, 0, 0, time.UTC)
 	options := []planning.AcceptedOption{{AccountID: linhID, OptionID: "p001-m1", Quantity: 3}}
 	accepted := planning.AcceptedSchedule{
-		ScheduleID: scheduleOne, AcceptedAt: starts, ReleaseID: s.releaseID("hcm-r1"), StartingPlaceID: "p001",
+		ScheduleID: scheduleOne, Mode: planning.ManualMode, AcceptedAt: starts, ReleaseID: s.releaseID("hcm-r1"), StartingPlaceID: "p001",
 		Days:      []planning.DayDocument{{Date: "2026-12-12", OpensAtMinute: 480, ClosesAtMinute: 1320}},
 		StartDate: planning.NewLocalDate(2026, time.December, 12), EndDate: planning.NewLocalDate(2026, time.December, 12),
 		BudgetVnd: 1_000_000, Weather: planning.WeatherEvidence{Places: []planning.WeatherPlace{}},
