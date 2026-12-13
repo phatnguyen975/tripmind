@@ -16,6 +16,13 @@ import (
 type PlanningAgentWork struct {
 	Pool *pgxpool.Pool
 	Now  func() time.Time
+	// Stages are the run stages a claim may take, which are the ones the
+	// claiming server runs. A run at another stage keeps its state until a
+	// server that runs it claims it. Nil takes every stage.
+	Stages []string
+	// ProfileVersion is the claiming server's bundle. A run of another one is
+	// claimed at any stage, so that it ends instead of waiting.
+	ProfileVersion string
 }
 
 func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Duration) (planning.AgentClaim, bool, error) {
@@ -37,7 +44,7 @@ func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Dura
 			return err
 		}
 
-		candidate, err := lockEligibleAgentWork(ctx, tx, at)
+		candidate, err := w.lockEligibleAgentWork(ctx, tx, at)
 		if err != nil {
 			return err
 		}
@@ -80,7 +87,7 @@ func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Dura
 
 var errAgentCandidateIneligible = errors.New("creator no longer belongs to the group")
 
-func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz) (planningsql.LockExpiredAgentWorkRow, error) {
+func (w PlanningAgentWork) lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz) (planningsql.LockExpiredAgentWorkRow, error) {
 	skipped := make([]pgtype.UUID, 0)
 	for {
 		var candidate planningsql.LockExpiredAgentWorkRow
@@ -88,9 +95,13 @@ func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz
 		// the outer transaction continues to hold the processing capacity lock.
 		err := pgx.BeginFunc(ctx, tx, func(candidateTx pgx.Tx) error {
 			q := planningsql.New(candidateTx)
-			row, err := q.LockExpiredAgentWork(ctx, planningsql.LockExpiredAgentWorkParams{ClaimedAt: at, SkippedRunIds: skipped})
+			row, err := q.LockExpiredAgentWork(ctx, planningsql.LockExpiredAgentWorkParams{
+				ClaimedAt: at, SkippedRunIds: skipped, Stages: w.Stages, ProfileVersion: w.ProfileVersion,
+			})
 			if errors.Is(err, pgx.ErrNoRows) {
-				queued, queueErr := q.LockQueuedAgentWork(ctx, planningsql.LockQueuedAgentWorkParams{ClaimedAt: at, SkippedRunIds: skipped})
+				queued, queueErr := q.LockQueuedAgentWork(ctx, planningsql.LockQueuedAgentWorkParams{
+					ClaimedAt: at, SkippedRunIds: skipped, Stages: w.Stages, ProfileVersion: w.ProfileVersion,
+				})
 				row, err = planningsql.LockExpiredAgentWorkRow(queued), queueErr
 			}
 			if err != nil {
@@ -117,10 +128,13 @@ func lockEligibleAgentWork(ctx context.Context, tx pgx.Tx, at pgtype.Timestamptz
 }
 
 func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.AgentClaim, progress planning.AgentProgress) error {
-	return w.publishAgentProgress(ctx, claim, nil, progress)
+	return w.publishAgentProgress(ctx, claim, nil, nil, progress)
 }
 
-func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim planning.AgentClaim, checkpoint []byte, progress planning.AgentProgress) error {
+// publishAgentProgress commits one progress step under the current claim. A
+// selection proposal becomes the run's first selection revision in the same
+// transaction.
+func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim planning.AgentClaim, checkpoint, selection []byte, progress planning.AgentProgress) error {
 	if err := progress.ValidateFor(claim.Stage); err != nil {
 		return err
 	}
@@ -158,8 +172,18 @@ func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim plann
 				return err
 			}
 		}
+		var selectionRevision *int64
+		if selection != nil {
+			first := int64(1)
+			if err := q.InsertAgentProposalSelection(ctx, planningsql.InsertAgentProposalSelectionParams{
+				RunID: id, SelectionRevision: first, Proposal: selection,
+			}); err != nil {
+				return err
+			}
+			selectionRevision = &first
+		}
 		revision, err := q.UpdateClaimedAgentProgress(ctx, planningsql.UpdateClaimedAgentProgressParams{
-			RunID: id, NextState: state, Checkpoint: checkpoint,
+			RunID: id, NextState: state, Checkpoint: checkpoint, NewSelectionRevision: selectionRevision,
 			Milestone: &progress.Milestone, OutcomeCode: progress.Outcome, RecordedAt: at,
 		})
 		if err != nil {

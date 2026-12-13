@@ -91,7 +91,9 @@ func TestAgentStageRunnerResumesPinnedProfileAndCompletedCheckpoint(t *testing.T
 			stage.Input.Usage.ToolAttempts != 4 {
 			t.Fatalf("resumed proposal = %+v", stage.Input)
 		}
-		return planning.AgentStageOutput{Progress: planning.AgentProgress{State: "awaiting_confirmation", Milestone: "findingCandidates"}}, nil
+		output := proposalOf(planning.AgentProposalComplete, 8).StageOutput()
+		output.Data.CheckedPlaceIDs = stage.Input.Checkpoint.CheckedPlaceIDs
+		return output, nil
 	}
 	if found, err := restarted.RunOne(s.ctx, 1, time.Minute); !found || err != nil {
 		t.Fatalf("resumed stage = %t, %v", found, err)
@@ -102,13 +104,8 @@ func TestAgentStageRunnerResumesPinnedProfileAndCompletedCheckpoint(t *testing.T
 		t.Fatalf("interrupted attempts = %d, %v", interrupted, err)
 	}
 
-	// Simulate the confirmation ticket's authorized commit.
 	now = now.Add(5 * time.Minute)
-	s.exec(`INSERT INTO agent_candidate_selections
-		(run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids, confirmed_at, confirmation_digest)
-		VALUES ($1, 1, '{}', '{}', '{}', $2, sha256('confirmation'::bytea))`, workOne, now)
-	s.exec(`UPDATE agent_runs SET state = 'queued', stage = 'generation', stage_revision = stage_revision + 1,
-		selection_revision = 1, queued_at = $2 WHERE id = $1`, workOne, now)
+	confirmProposal(s, now)
 	restarted.Execute = func(ctx context.Context, stage planning.AgentStage) (planning.AgentStageOutput, error) {
 		if stage.Claim.RunID != workOne || stage.Claim.Stage != "generation" || stage.Profile != profile ||
 			stage.Input.Checkpoint.Result != nil || !slices.Equal(stage.Input.Checkpoint.CheckedPlaceIDs, []string{"p001"}) ||

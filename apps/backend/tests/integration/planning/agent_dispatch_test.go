@@ -209,8 +209,9 @@ func TestAgentDispatchConfirmationWaitAndFinalChecks(t *testing.T) {
 	}
 	// Confirmation belongs to the proposal ticket. Simulate its committed
 	// generation handoff, then leave the run queued for one more minute.
-	s.exec(`INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
-		VALUES ($1, 1, '{}', '{}', '{}')`, claim.RunID)
+	s.exec(`INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids,
+		removed_place_ids, confirmed_at, confirmation_digest)
+		VALUES ($1, 1, '{}', '{}', '{}', $2, sha256('confirmation'::bytea))`, claim.RunID, *now)
 	s.exec(`UPDATE agent_runs SET stage = 'generation', state = 'queued', queued_at = $2,
 		selection_revision = 1, tool_attempt_count = 10 WHERE id = $1`, claim.RunID, *now)
 	*now = now.Add(time.Minute)

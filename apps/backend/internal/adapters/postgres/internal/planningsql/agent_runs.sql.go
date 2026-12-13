@@ -11,6 +11,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const advanceAgentRunSelection = `-- name: AdvanceAgentRunSelection :one
+UPDATE agent_runs
+SET selection_revision = $1::bigint,
+    progress_revision = progress_revision + 1,
+    state = CASE WHEN $2::boolean THEN 'awaiting_confirmation' ELSE state END,
+    stage = CASE WHEN $2::boolean THEN 'proposal' ELSE stage END,
+    stage_revision = stage_revision + CASE WHEN $2::boolean THEN 1 ELSE 0 END,
+    progress_code = CASE WHEN $2::boolean THEN 'findingCandidates' ELSE progress_code END,
+    outcome_code = CASE WHEN NOT $2::boolean THEN outcome_code END,
+    finished_at = CASE WHEN NOT $2::boolean THEN finished_at END,
+    checkpoint = CASE WHEN $2::boolean THEN checkpoint #- '{data,result}' ELSE checkpoint END
+WHERE id = $3
+RETURNING stage_revision, coalesce(progress_code, '')::text AS milestone
+`
+
+type AdvanceAgentRunSelectionParams struct {
+	SelectionRevision int64
+	Reopen            bool
+	RunID             pgtype.UUID
+}
+
+type AdvanceAgentRunSelectionRow struct {
+	StageRevision int64
+	Milestone     string
+}
+
+// Reopening returns an ended run to the proposal's wait for confirmation and
+// drops the old result projection. Charges and history stay as they are.
+func (q *Queries) AdvanceAgentRunSelection(ctx context.Context, arg AdvanceAgentRunSelectionParams) (AdvanceAgentRunSelectionRow, error) {
+	row := q.db.QueryRow(ctx, advanceAgentRunSelection, arg.SelectionRevision, arg.Reopen, arg.RunID)
+	var i AdvanceAgentRunSelectionRow
+	err := row.Scan(&i.StageRevision, &i.Milestone)
+	return i, err
+}
+
 const cancelPendingAgentRuns = `-- name: CancelPendingAgentRuns :exec
 WITH cancelled AS (
     UPDATE agent_runs
@@ -80,6 +115,9 @@ func (q *Queries) FindAgentStartReceipt(ctx context.Context, arg FindAgentStartR
 const findPlanningAgentRun = `-- name: FindPlanningAgentRun :one
 SELECT r.id, r.state, r.stage, r.stage_revision, r.progress_revision, r.progress_code,
     r.outcome_code, r.input_revision, r.selection_revision,
+    r.tool_attempt_count, r.repair_rounds_used, r.processing_ms,
+    -- A complete proposal has a selection; any other is kept in the checkpoint.
+    COALESCE(r.checkpoint->'data' ? 'proposal', false)::boolean AS checkpoint_proposal,
     COALESCE(s.state = 'open' AND s.current_run_id = r.id AND s.input_revision = r.input_revision, false)::boolean AS current_workspace
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id
@@ -96,16 +134,20 @@ type FindPlanningAgentRunParams struct {
 }
 
 type FindPlanningAgentRunRow struct {
-	ID                pgtype.UUID
-	State             string
-	Stage             string
-	StageRevision     int64
-	ProgressRevision  int64
-	ProgressCode      *string
-	OutcomeCode       *string
-	InputRevision     int64
-	SelectionRevision *int64
-	CurrentWorkspace  bool
+	ID                 pgtype.UUID
+	State              string
+	Stage              string
+	StageRevision      int64
+	ProgressRevision   int64
+	ProgressCode       *string
+	OutcomeCode        *string
+	InputRevision      int64
+	SelectionRevision  *int64
+	ToolAttemptCount   int32
+	RepairRoundsUsed   int32
+	ProcessingMs       int32
+	CheckpointProposal bool
+	CurrentWorkspace   bool
 }
 
 // Scope the persisted run to both the workspace and its creator. The
@@ -123,6 +165,10 @@ func (q *Queries) FindPlanningAgentRun(ctx context.Context, arg FindPlanningAgen
 		&i.OutcomeCode,
 		&i.InputRevision,
 		&i.SelectionRevision,
+		&i.ToolAttemptCount,
+		&i.RepairRoundsUsed,
+		&i.ProcessingMs,
+		&i.CheckpointProposal,
 		&i.CurrentWorkspace,
 	)
 	return i, err
@@ -202,6 +248,33 @@ func (q *Queries) InsertQueuedAgentRun(ctx context.Context, arg InsertQueuedAgen
 	return id, err
 }
 
+const insertRevisedAgentSelection = `-- name: InsertRevisedAgentSelection :exec
+INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
+SELECT previous.run_id, previous.selection_revision + 1, previous.proposal,
+    $1::text[], $2::text[]
+FROM agent_candidate_selections previous
+WHERE previous.run_id = $3 AND previous.selection_revision = $4
+`
+
+type InsertRevisedAgentSelectionParams struct {
+	PinnedPlaceIds   []string
+	RemovedPlaceIds  []string
+	RunID            pgtype.UUID
+	PreviousRevision int64
+}
+
+// A revision keeps its predecessor's proposal and starts unconfirmed. Stored
+// revisions are never changed.
+func (q *Queries) InsertRevisedAgentSelection(ctx context.Context, arg InsertRevisedAgentSelectionParams) error {
+	_, err := q.db.Exec(ctx, insertRevisedAgentSelection,
+		arg.PinnedPlaceIds,
+		arg.RemovedPlaceIds,
+		arg.RunID,
+		arg.PreviousRevision,
+	)
+	return err
+}
+
 const lockAgentPendingCapacity = `-- name: LockAgentPendingCapacity :exec
 SELECT pg_advisory_xact_lock(hashtextextended('planning-agent-pending', 0))
 `
@@ -210,6 +283,53 @@ SELECT pg_advisory_xact_lock(hashtextextended('planning-agent-pending', 0))
 func (q *Queries) LockAgentPendingCapacity(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockAgentPendingCapacity)
 	return err
+}
+
+const lockAgentSelectionRun = `-- name: LockAgentSelectionRun :one
+SELECT r.state, r.input_revision, r.selection_revision,
+    COALESCE(s.current_run_id = r.id, false)::boolean AS current_run, s.state AS session_state,
+    s.input_revision AS session_input_revision, sch.id AS schedule_id
+FROM agent_runs r
+JOIN planning_sessions s ON s.id = r.session_id
+LEFT JOIN schedules sch ON sch.session_id = s.id
+WHERE r.id = $1
+    AND r.session_id = $2
+    AND r.actor_id = $3
+    AND s.mode = 'agent'
+FOR UPDATE OF r
+`
+
+type LockAgentSelectionRunParams struct {
+	RunID     pgtype.UUID
+	SessionID pgtype.UUID
+	ActorID   pgtype.UUID
+}
+
+type LockAgentSelectionRunRow struct {
+	State                string
+	InputRevision        int64
+	SelectionRevision    *int64
+	CurrentRun           bool
+	SessionState         string
+	SessionInputRevision int64
+	ScheduleID           pgtype.UUID
+}
+
+// The caller holds the workspace lock. The run lock orders a selection write
+// against the other writers of the run.
+func (q *Queries) LockAgentSelectionRun(ctx context.Context, arg LockAgentSelectionRunParams) (LockAgentSelectionRunRow, error) {
+	row := q.db.QueryRow(ctx, lockAgentSelectionRun, arg.RunID, arg.SessionID, arg.ActorID)
+	var i LockAgentSelectionRunRow
+	err := row.Scan(
+		&i.State,
+		&i.InputRevision,
+		&i.SelectionRevision,
+		&i.CurrentRun,
+		&i.SessionState,
+		&i.SessionInputRevision,
+		&i.ScheduleID,
+	)
+	return i, err
 }
 
 const lockPendingSessionAgentRuns = `-- name: LockPendingSessionAgentRuns :many
@@ -246,6 +366,133 @@ func (q *Queries) LockPendingSessionAgentRuns(ctx context.Context, arg LockPendi
 		return nil, err
 	}
 	return items, nil
+}
+
+const queueAgentGeneration = `-- name: QueueAgentGeneration :one
+UPDATE agent_runs
+SET state = 'queued', stage = 'generation', stage_revision = stage_revision + 1,
+    progress_revision = progress_revision + 1, progress_code = 'queued', queued_at = $1
+WHERE id = $2
+RETURNING stage_revision
+`
+
+type QueueAgentGenerationParams struct {
+	QueuedAt pgtype.Timestamptz
+	RunID    pgtype.UUID
+}
+
+func (q *Queries) QueueAgentGeneration(ctx context.Context, arg QueueAgentGenerationParams) (int64, error) {
+	row := q.db.QueryRow(ctx, queueAgentGeneration, arg.QueuedAt, arg.RunID)
+	var stage_revision int64
+	err := row.Scan(&stage_revision)
+	return stage_revision, err
+}
+
+const readAgentCandidateSelection = `-- name: ReadAgentCandidateSelection :one
+SELECT proposal, pinned_place_ids, removed_place_ids, (confirmed_at IS NOT NULL)::boolean AS confirmed
+FROM agent_candidate_selections
+WHERE run_id = $1 AND selection_revision = $2
+`
+
+type ReadAgentCandidateSelectionParams struct {
+	RunID             pgtype.UUID
+	SelectionRevision int64
+}
+
+type ReadAgentCandidateSelectionRow struct {
+	Proposal        []byte
+	PinnedPlaceIds  []string
+	RemovedPlaceIds []string
+	Confirmed       bool
+}
+
+func (q *Queries) ReadAgentCandidateSelection(ctx context.Context, arg ReadAgentCandidateSelectionParams) (ReadAgentCandidateSelectionRow, error) {
+	row := q.db.QueryRow(ctx, readAgentCandidateSelection, arg.RunID, arg.SelectionRevision)
+	var i ReadAgentCandidateSelectionRow
+	err := row.Scan(
+		&i.Proposal,
+		&i.PinnedPlaceIds,
+		&i.RemovedPlaceIds,
+		&i.Confirmed,
+	)
+	return i, err
+}
+
+const readAgentRunProposal = `-- name: ReadAgentRunProposal :one
+SELECT r.input_revision, r.input_snapshot, r.checked_release_id, v.version AS release_version,
+    r.checkpoint, r.selection_revision, c.proposal, c.pinned_place_ids, c.removed_place_ids,
+    (c.confirmed_at IS NOT NULL)::boolean AS confirmed
+FROM agent_runs r
+JOIN planning_sessions s ON s.id = r.session_id
+JOIN checked_releases v ON v.id = r.checked_release_id
+LEFT JOIN agent_candidate_selections c ON c.run_id = r.id AND c.selection_revision = r.selection_revision
+WHERE r.id = $1
+    AND r.session_id = $2
+    AND r.actor_id = $3
+    AND s.mode = 'agent'
+`
+
+type ReadAgentRunProposalParams struct {
+	RunID     pgtype.UUID
+	SessionID pgtype.UUID
+	ActorID   pgtype.UUID
+}
+
+type ReadAgentRunProposalRow struct {
+	InputRevision     int64
+	InputSnapshot     []byte
+	CheckedReleaseID  pgtype.UUID
+	ReleaseVersion    string
+	Checkpoint        []byte
+	SelectionRevision *int64
+	Proposal          []byte
+	PinnedPlaceIds    []string
+	RemovedPlaceIds   []string
+	Confirmed         bool
+}
+
+// One statement, so the proposal is read with the selection revision it belongs
+// to. It is scoped like the run lookup and locks nothing.
+func (q *Queries) ReadAgentRunProposal(ctx context.Context, arg ReadAgentRunProposalParams) (ReadAgentRunProposalRow, error) {
+	row := q.db.QueryRow(ctx, readAgentRunProposal, arg.RunID, arg.SessionID, arg.ActorID)
+	var i ReadAgentRunProposalRow
+	err := row.Scan(
+		&i.InputRevision,
+		&i.InputSnapshot,
+		&i.CheckedReleaseID,
+		&i.ReleaseVersion,
+		&i.Checkpoint,
+		&i.SelectionRevision,
+		&i.Proposal,
+		&i.PinnedPlaceIds,
+		&i.RemovedPlaceIds,
+		&i.Confirmed,
+	)
+	return i, err
+}
+
+const sealAgentSelection = `-- name: SealAgentSelection :exec
+UPDATE agent_candidate_selections
+SET confirmed_at = $1, confirmation_digest = $2
+WHERE run_id = $3 AND selection_revision = $4 AND confirmed_at IS NULL
+`
+
+type SealAgentSelectionParams struct {
+	ConfirmedAt        pgtype.Timestamptz
+	ConfirmationDigest []byte
+	RunID              pgtype.UUID
+	SelectionRevision  int64
+}
+
+// A sealed revision is never written again.
+func (q *Queries) SealAgentSelection(ctx context.Context, arg SealAgentSelectionParams) error {
+	_, err := q.db.Exec(ctx, sealAgentSelection,
+		arg.ConfirmedAt,
+		arg.ConfirmationDigest,
+		arg.RunID,
+		arg.SelectionRevision,
+	)
+	return err
 }
 
 const setCurrentAgentRun = `-- name: SetCurrentAgentRun :execrows

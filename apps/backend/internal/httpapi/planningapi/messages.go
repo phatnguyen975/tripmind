@@ -35,10 +35,18 @@ func messageFor(pointer string) string {
 		return "Send the identifier of your planning session."
 	case "/inputRevision":
 		return "Send the input revision you reviewed."
+	case "/selectionRevision":
+		return "Send the revision of the selection you reviewed."
 	case "/estimateDigest":
 		return "Send the estimateDigest of the evaluation you reviewed."
 	case "/itinerary":
 		return "Send a list of the dates that have stops."
+	}
+	switch {
+	case strings.HasPrefix(pointer, "/pinnedPlaceIds"):
+		return "Pin different places of the proposal."
+	case strings.HasPrefix(pointer, "/removedPlaceIds"):
+		return "Remove different places of the proposal that are not pinned, and keep at least one."
 	}
 	if message, ok := itineraryMessage(pointer); ok {
 		return message

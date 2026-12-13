@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const insertAgentProposalSelection = `-- name: InsertAgentProposalSelection :exec
+INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
+VALUES ($1, $2, $3, '{}', '{}')
+`
+
+type InsertAgentProposalSelectionParams struct {
+	RunID             pgtype.UUID
+	SelectionRevision int64
+	Proposal          []byte
+}
+
+// The caller holds the current claim lock. Revision one starts unconfirmed
+// with nothing pinned or removed.
+func (q *Queries) InsertAgentProposalSelection(ctx context.Context, arg InsertAgentProposalSelectionParams) error {
+	_, err := q.db.Exec(ctx, insertAgentProposalSelection, arg.RunID, arg.SelectionRevision, arg.Proposal)
+	return err
+}
+
 const listAgentStageCalendarPins = `-- name: ListAgentStageCalendarPins :many
 SELECT calendar_release_id, calendar_year FROM planning_calendar_uses
 WHERE run_id = $1

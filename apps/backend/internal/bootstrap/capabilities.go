@@ -42,6 +42,10 @@ func prepareRouteGroupsWithAgentStages(get config.Settings, webOrigin string, st
 		if err != nil {
 			return nil, err
 		}
+		composeStages, err := planningStages(get, agentPlanning, stages)
+		if err != nil {
+			return nil, err
+		}
 		groupAttempts, err := loadGroupSettings(get)
 		if err != nil {
 			return nil, err
@@ -60,7 +64,7 @@ func prepareRouteGroupsWithAgentStages(get config.Settings, webOrigin string, st
 		})
 		// Itinerary Planning needs the same session and account records.
 		groups = append(groups, func(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
-			return registerPlanning(ctx, router, pool, accounts, agentPlanning, stages)
+			return registerPlanning(ctx, router, pool, accounts, agentPlanning, composeStages(pool))
 		})
 		// Moments and Reactions need the same session and account records.
 		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {

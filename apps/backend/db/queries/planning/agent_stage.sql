@@ -20,3 +20,9 @@ WHERE e.run_id = sqlc.arg(run_id) AND e.stage_revision = sqlc.arg(stage_revision
     AND e.details->'selectionRevision' = to_jsonb(sqlc.narg(selection_revision)::bigint)
     AND e.details->>'operation' IN ('costCheck', 'validationCheck', 'repair')
 ORDER BY e.event_no DESC LIMIT 2;
+
+-- name: InsertAgentProposalSelection :exec
+-- The caller holds the current claim lock. Revision one starts unconfirmed
+-- with nothing pinned or removed.
+INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
+VALUES (sqlc.arg(run_id), sqlc.arg(selection_revision), sqlc.arg(proposal), '{}', '{}');

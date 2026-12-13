@@ -3,6 +3,9 @@
 -- application separately checks the creator's current access.
 SELECT r.id, r.state, r.stage, r.stage_revision, r.progress_revision, r.progress_code,
     r.outcome_code, r.input_revision, r.selection_revision,
+    r.tool_attempt_count, r.repair_rounds_used, r.processing_ms,
+    -- A complete proposal has a selection; any other is kept in the checkpoint.
+    COALESCE(r.checkpoint->'data' ? 'proposal', false)::boolean AS checkpoint_proposal,
     COALESCE(s.state = 'open' AND s.current_run_id = r.id AND s.input_revision = r.input_revision, false)::boolean AS current_workspace
 FROM agent_runs r
 JOIN planning_sessions s ON s.id = r.session_id
@@ -78,3 +81,76 @@ FROM cancelled c;
 UPDATE planning_sessions
 SET current_run_id = sqlc.arg(run_id)
 WHERE id = sqlc.arg(session_id);
+
+-- name: ReadAgentRunProposal :one
+-- One statement, so the proposal is read with the selection revision it belongs
+-- to. It is scoped like the run lookup and locks nothing.
+SELECT r.input_revision, r.input_snapshot, r.checked_release_id, v.version AS release_version,
+    r.checkpoint, r.selection_revision, c.proposal, c.pinned_place_ids, c.removed_place_ids,
+    (c.confirmed_at IS NOT NULL)::boolean AS confirmed
+FROM agent_runs r
+JOIN planning_sessions s ON s.id = r.session_id
+JOIN checked_releases v ON v.id = r.checked_release_id
+LEFT JOIN agent_candidate_selections c ON c.run_id = r.id AND c.selection_revision = r.selection_revision
+WHERE r.id = sqlc.arg(run_id)
+    AND r.session_id = sqlc.arg(session_id)
+    AND r.actor_id = sqlc.arg(actor_id)
+    AND s.mode = 'agent';
+
+-- name: LockAgentSelectionRun :one
+-- The caller holds the workspace lock. The run lock orders a selection write
+-- against the other writers of the run.
+SELECT r.state, r.input_revision, r.selection_revision,
+    COALESCE(s.current_run_id = r.id, false)::boolean AS current_run, s.state AS session_state,
+    s.input_revision AS session_input_revision, sch.id AS schedule_id
+FROM agent_runs r
+JOIN planning_sessions s ON s.id = r.session_id
+LEFT JOIN schedules sch ON sch.session_id = s.id
+WHERE r.id = sqlc.arg(run_id)
+    AND r.session_id = sqlc.arg(session_id)
+    AND r.actor_id = sqlc.arg(actor_id)
+    AND s.mode = 'agent'
+FOR UPDATE OF r;
+
+-- name: ReadAgentCandidateSelection :one
+SELECT proposal, pinned_place_ids, removed_place_ids, (confirmed_at IS NOT NULL)::boolean AS confirmed
+FROM agent_candidate_selections
+WHERE run_id = sqlc.arg(run_id) AND selection_revision = sqlc.arg(selection_revision);
+
+-- name: InsertRevisedAgentSelection :exec
+-- A revision keeps its predecessor's proposal and starts unconfirmed. Stored
+-- revisions are never changed.
+INSERT INTO agent_candidate_selections (run_id, selection_revision, proposal, pinned_place_ids, removed_place_ids)
+SELECT previous.run_id, previous.selection_revision + 1, previous.proposal,
+    sqlc.arg(pinned_place_ids)::text[], sqlc.arg(removed_place_ids)::text[]
+FROM agent_candidate_selections previous
+WHERE previous.run_id = sqlc.arg(run_id) AND previous.selection_revision = sqlc.arg(previous_revision);
+
+-- name: AdvanceAgentRunSelection :one
+-- Reopening returns an ended run to the proposal's wait for confirmation and
+-- drops the old result projection. Charges and history stay as they are.
+UPDATE agent_runs
+SET selection_revision = sqlc.arg(selection_revision)::bigint,
+    progress_revision = progress_revision + 1,
+    state = CASE WHEN sqlc.arg(reopen)::boolean THEN 'awaiting_confirmation' ELSE state END,
+    stage = CASE WHEN sqlc.arg(reopen)::boolean THEN 'proposal' ELSE stage END,
+    stage_revision = stage_revision + CASE WHEN sqlc.arg(reopen)::boolean THEN 1 ELSE 0 END,
+    progress_code = CASE WHEN sqlc.arg(reopen)::boolean THEN 'findingCandidates' ELSE progress_code END,
+    outcome_code = CASE WHEN NOT sqlc.arg(reopen)::boolean THEN outcome_code END,
+    finished_at = CASE WHEN NOT sqlc.arg(reopen)::boolean THEN finished_at END,
+    checkpoint = CASE WHEN sqlc.arg(reopen)::boolean THEN checkpoint #- '{data,result}' ELSE checkpoint END
+WHERE id = sqlc.arg(run_id)
+RETURNING stage_revision, coalesce(progress_code, '')::text AS milestone;
+
+-- name: SealAgentSelection :exec
+-- A sealed revision is never written again.
+UPDATE agent_candidate_selections
+SET confirmed_at = sqlc.arg(confirmed_at), confirmation_digest = sqlc.arg(confirmation_digest)
+WHERE run_id = sqlc.arg(run_id) AND selection_revision = sqlc.arg(selection_revision) AND confirmed_at IS NULL;
+
+-- name: QueueAgentGeneration :one
+UPDATE agent_runs
+SET state = 'queued', stage = 'generation', stage_revision = stage_revision + 1,
+    progress_revision = progress_revision + 1, progress_code = 'queued', queued_at = sqlc.arg(queued_at)
+WHERE id = sqlc.arg(run_id)
+RETURNING stage_revision;

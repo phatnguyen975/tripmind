@@ -37,6 +37,12 @@ func (get Settings) AgentModel() (AgentModelConfig, error) {
 	return AgentModelConfig{ProfileVersion: version, Endpoint: endpoint, Model: model, APIKey: key}, nil
 }
 
+// AgentModelConfigured reports whether any setting of the hosted model is set.
+// The profile version does not count: admission needs it without a model.
+func (get Settings) AgentModelConfigured() bool {
+	return get.IsSet("AGENT_MODEL_ENDPOINT") || get.IsSet("AGENT_MODEL_ID") || get.IsSet("AGENT_MODEL_API_KEY")
+}
+
 // safeModelEndpoint reports whether requests and their credential can be sent
 // there. Plain HTTP serves only controlled tests on the loopback.
 func safeModelEndpoint(endpoint string) bool {

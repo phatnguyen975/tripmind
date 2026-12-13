@@ -1,0 +1,160 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/config"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
+)
+
+// tripCandidates is a release with ten eligible places, open all day with one
+// priced option. tripWorld's own release has a single place to sell.
+type tripCandidates struct{}
+
+func (tripCandidates) Places(context.Context, string) ([]planning.AgentPlace, error) {
+	var week [7][]places.Period
+	for day := range week {
+		week[day] = []places.Period{{OpensAt: 6 * 60, ClosesAt: 22 * 60}}
+	}
+	release := make([]planning.AgentPlace, 10)
+	for i := range release {
+		id := fmt.Sprintf("p%d", i+1)
+		release[i] = planning.AgentPlace{
+			Facts: places.PlanningPlace{ID: id, NameVI: "Quan " + id, WeeklyHours: week},
+			Type:  "cafe", District: "d1", Description: quietPlaceText, PriceLevel: 1,
+			Options: []places.PlanningOption{{ID: id + "-t", PlaceID: id, Name: "Tea", PriceVND: tripPrice,
+				VisitChargeRelation: places.CoversVisit}},
+		}
+	}
+	return release, nil
+}
+
+func (tripCandidates) TravelMinutes(context.Context, string, []string) (map[planning.Leg]int, error) {
+	return nil, nil
+}
+
+type committedTripStore struct {
+	*tripStore
+	data     *planning.AgentStageData
+	progress planning.AgentProgress
+}
+
+func (s *committedTripStore) CommitAgentStage(_ context.Context, _ planning.AgentClaim, data *planning.AgentStageData, progress planning.AgentProgress) error {
+	s.data, s.progress = data, progress
+	return nil
+}
+
+// tripProposal scores each of the ten places once for each traveler.
+func tripProposal() string {
+	var candidates []map[string]any
+	var ids []string
+	for i := range 10 {
+		id := fmt.Sprintf("p%d", i+1)
+		ids = append(ids, id)
+		var scores []map[string]any
+		for _, ref := range []string{"m1", "m2"} {
+			scores = append(scores, map[string]any{"member": ref, "score": 8,
+				"rationale": "It opens at 6:00 and tea costs 40,000 VND."})
+		}
+		candidates = append(candidates, map[string]any{"place": id, "scores": scores})
+	}
+	// Maps of strings and numbers always marshal.
+	body, _ := json.Marshal(map[string]any{"candidates": candidates,
+		"dayFrame": []any{map[string]any{"date": tripDate, "period": "morning", "placeIds": ids}}})
+	return string(body)
+}
+
+func TestProposalStageRunsThroughTheModelAdapterAndGateway(t *testing.T) {
+	trip := newRoundTrip(t, newTripWorld(2))
+	evidence := planning.AgentPlaces{Catalog: tripCandidates{}, Calendars: trip.world}
+	trip.gateway.Handlers["search_places"] = evidence.SearchPlaces
+	trip.gateway.Handlers["get_menu"] = evidence.Menu
+	trip.script = []string{
+		toolTurn(
+			scriptedCall{"call-profile", "get_profile", `{"members":["m1","m2"]}`},
+			scriptedCall{"call-search", "search_places", `{}`}),
+		toolTurn(scriptedCall{"call-menu", "get_menu", `{"places":["p1","p2","p3","p4","p5","p6","p7","p8","p9","p10"]}`}),
+		textTurn(tripProposal()),
+	}
+	store := &committedTripStore{tripStore: trip.world.store("proposal", 0)}
+	store.input.Language = planning.English
+	store.claim.ProfileVersion = trip.stages.ProfileVersion
+	runner := trip.runner
+	runner.Store = store
+	runner.Execute = planning.AgentProposalStage{
+		Model: trip.client, Tools: trip.gateway, Catalog: tripCandidates{},
+		ModelWindow: 30 * time.Second, Now: runner.Now,
+	}.Execute
+
+	if _, err := runner.RunOne(t.Context(), 1, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if store.progress.State != "awaiting_confirmation" || store.data == nil || store.data.Proposal == nil ||
+		store.data.Proposal.Kind != planning.AgentProposalComplete || len(store.data.CheckedPlaceIDs) != 10 {
+		t.Fatalf("outcome = %+v with %+v", store.progress, store.data)
+	}
+	if len(trip.requests) != 3 {
+		t.Fatalf("provider requests = %d, want 3", len(trip.requests))
+	}
+	var first struct {
+		Tools []struct {
+			Function struct{ Name string }
+		}
+	}
+	if err := json.Unmarshal(trip.requests[0].body, &first); err != nil {
+		t.Fatal(err)
+	}
+	var tools []string
+	for _, tool := range first.Tools {
+		tools = append(tools, tool.Function.Name)
+	}
+	if !slices.Equal(tools, []string{"get_profile", "search_places", "get_menu"}) {
+		t.Errorf("declared tools = %v", tools)
+	}
+	refs, _ := trip.requests[2].results(t)
+	if !slices.Equal(refs, []string{"call-profile", "call-search", "call-menu"}) {
+		t.Errorf("tool replies = %v", refs)
+	}
+	prompt := trip.requests[0].messages(t)
+	if len(prompt) != 2 || !strings.Contains(string(prompt[1].Content), tripDate) ||
+		!strings.Contains(string(prompt[1].Content), "m2") {
+		t.Errorf("prompt = %+v", prompt)
+	}
+	for _, secret := range trip.world.secrets() {
+		for i, request := range trip.requests {
+			if strings.Contains(string(request.body), secret) {
+				t.Errorf("request %d holds %q", i, secret)
+			}
+		}
+		if strings.Contains(trip.logs.String(), secret) {
+			t.Errorf("logs hold %q", secret)
+		}
+	}
+}
+
+// The profile of a run records the prompt revision the stage sends.
+func TestProposalPromptRevisionIsRecordedInTheProfile(t *testing.T) {
+	values := map[string]string{
+		"AGENT_MODEL_PROFILE_VERSION": "bundle-1", "AGENT_MODEL_ENDPOINT": "https://model.invalid/chat/completions",
+		"AGENT_MODEL_ID": "fake-model", "AGENT_MODEL_API_KEY": tripKey,
+	}
+	settings, err := config.Settings(func(name string) string { return values[name] }).AgentModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, stages, err := PlanningAgentModel(settings, planning.AgentProposalPromptRevision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := stages.ResolveProfile(t.Context(), stages.ProfileVersion)
+	if err != nil || profile.PromptRevision != "proposal-1" {
+		t.Errorf("profile = %+v, %v", profile, err)
+	}
+}
