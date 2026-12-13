@@ -82,9 +82,15 @@ export function ResultAdoption({
                 {copy.adoptReviewDraft}
               </Link>
             ) : notice === "unconfirmed" ? (
-              <Button disabled={pending} onClick={() => void controls.check()}>
-                {copy.agentCheckAgain}
-              </Button>
+              // The button goes once the check succeeds.
+              <KeepsFocus fallback={box}>
+                <Button
+                  aria-disabled={pending || undefined}
+                  onClick={() => void controls.check()}
+                >
+                  {copy.agentCheckAgain}
+                </Button>
+              </KeepsFocus>
             ) : undefined
           }
         />
@@ -98,21 +104,19 @@ export function ResultAdoption({
         }}
       >
         {(offered || pending) && notice !== "unconfirmed" && (
-          <KeepsFocus fallback={box}>
-            <Dialog.Trigger asChild>
-              <Button
-                data-adopt
-                variant="primary"
-                aria-disabled={held || undefined}
-                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-55"
-                onClick={(event) => {
-                  if (held) event.preventDefault();
-                }}
-              >
-                {copy.adoptAction}
-              </Button>
-            </Dialog.Trigger>
-          </KeepsFocus>
+          <Dialog.Trigger asChild>
+            <Button
+              data-adopt
+              variant="primary"
+              aria-disabled={held || undefined}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-55"
+              onClick={(event) => {
+                if (held) event.preventDefault();
+              }}
+            >
+              {copy.adoptAction}
+            </Button>
+          </Dialog.Trigger>
         )}
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -288,6 +288,22 @@ describe("Result adoption: a confirmed replacement", () => {
     expect(posts).toHaveLength(1);
   });
 
+  it("sends once for two presses before the screen updates", async () => {
+    const user = userEvent.setup();
+    serve();
+    renderRoute();
+    await user.click(await findUse());
+    const confirm = screen.getByRole("button", { name: confirmName });
+
+    act(() => {
+      confirm.click();
+      confirm.click();
+    });
+
+    await appliedNotice();
+    expect(posts).toEqual([sent()]);
+  });
+
   it("shows the returned draft in the workspace", async () => {
     serve();
     const user = await adoptFromRoute();
@@ -388,6 +404,30 @@ describe("Result adoption: conflicts", () => {
     expect(await appliedNotice()).toBeVisible();
     expect(posts).toEqual([sent(1), sent(3)]);
     expect(screen.queryByText(draftChanged)).not.toBeInTheDocument();
+  });
+
+  it("retries with the returned draft when the reread fails", async () => {
+    let offline = false;
+    serve(() => {
+      if (posts.length > 1) return accept();
+      offline = true;
+      return staleDraft(1)();
+    });
+    server.use(
+      http.get(`${api}/planning-sessions/:id`, () =>
+        offline ? HttpResponse.error() : HttpResponse.json(session()),
+      ),
+    );
+    const user = userEvent.setup();
+    renderRoute();
+    await findUse();
+    store.draftRevision = 3;
+
+    await adopt(user);
+    await screen.findByText(draftChanged);
+    await adopt(user);
+
+    await waitFor(() => expect(posts).toEqual([sent(1), sent(3)]));
   });
 
   it("offers no retry once the trip details changed", async () => {
@@ -509,6 +549,7 @@ describe("Result adoption: refusals and lost answers", () => {
     await user.click(screen.getByRole("button", { name: "Kiểm tra lại" }));
 
     expect(await appliedNotice()).toBeVisible();
+    expect(document.body).not.toHaveFocus();
     expect(posts).toHaveLength(1);
   });
 
