@@ -239,6 +239,25 @@ func (l *liveServer) conforms(t *testing.T, r liveResponse, item, method string,
 	}
 }
 
+// conformsStream checks a progress stream against the pinned contract: the
+// documented status, media type and Cache-Control, and every event.
+func (l *liveServer) conformsStream(t *testing.T, r liveResponse) {
+	t.Helper()
+	want := l.contracts.ResponseOf(t, agentEventsItem, "get", "200")
+	if r.status != http.StatusOK {
+		t.Fatalf("stream = %d, want 200; body %s", r.status, r.body)
+	}
+	if got := r.header.Get("Content-Type"); got != want.MediaType || got != contractschema.EventStream {
+		t.Fatalf("stream media type = %q, documented %q", got, want.MediaType)
+	}
+	if got := r.header.Get("Cache-Control"); got != "no-store" || got != want.CacheControl {
+		t.Fatalf("stream Cache-Control = %q, want no-store (documented %q)", got, want.CacheControl)
+	}
+	if err := l.contracts.ValidateEvents(t, want, progressEvents, r.body); err != nil {
+		t.Fatalf("stream does not match the contract: %v\n%s", err, r.body)
+	}
+}
+
 // TestLiveContracts checks Itinerary Planning over HTTP against the OpenAPI
 // contract, and, with -args -postman, runs the Postman scenario against a second
 // isolated backend.
@@ -343,6 +362,28 @@ func testLiveAgentStart(t *testing.T) {
 	l.conforms(t, history, agentRunItem, "get", http.StatusOK)
 	if body := history.json(t); body["state"] != "cancelled" || body["outcome"].(map[string]any)["code"] != "cancelled" {
 		t.Fatalf("cancelled run snapshot: %s", history.body)
+	}
+	// The run has ended, so its stream sends the snapshot and closes.
+	events := location + "/events"
+	streamed := l.call(t, linhID, http.MethodGet, events, "")
+	l.conformsStream(t, streamed)
+	if !bytes.Contains(streamed.body, append([]byte("data: "), history.body...)) {
+		t.Fatalf("stream %s does not carry the snapshot %s", streamed.body, history.body)
+	}
+	signedOut := l.call(t, "", http.MethodGet, events, "")
+	l.conforms(t, signedOut, agentEventsItem, "get", http.StatusUnauthorized)
+	if got := signedOut.header.Get("WWW-Authenticate"); got != "Bearer" {
+		t.Fatalf("WWW-Authenticate = %q, want Bearer", got)
+	}
+	for _, tc := range []struct{ actor, path, problem string }{
+		{minhID, events, "planning-session-not-found"},
+		{linhID, groupPath + strings.TrimPrefix(location, path) + "/events", "agent-run-not-found"},
+	} {
+		response := l.call(t, tc.actor, http.MethodGet, tc.path, "")
+		l.conforms(t, response, agentEventsItem, "get", http.StatusNotFound)
+		if response.json(t)["type"] != "urn:tripmind:problem:"+tc.problem {
+			t.Fatalf("unexpected problem: %s", response.body)
+		}
 	}
 	repeated := l.call(t, linhID, http.MethodPost, workspacePath+"/cancellation", "")
 	l.conforms(t, repeated, cancelItem, "post", http.StatusConflict)

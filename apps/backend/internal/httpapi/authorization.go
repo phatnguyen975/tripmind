@@ -10,15 +10,21 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
 )
 
+// BearerToken returns the access token of the Authorization header, or "" when
+// the request carries no bearer token.
+func BearerToken(c *gin.Context) string {
+	scheme, raw, found := strings.Cut(c.GetHeader("Authorization"), " ")
+	if !found || !strings.EqualFold(scheme, "Bearer") {
+		return ""
+	}
+	return raw
+}
+
 // RequireAuthority authenticates the request and delegates resource authorization to the operation.
 func RequireAuthority(auth accounts.Authorization, allow func(*gin.Context, accounts.Authority) bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
-		scheme, raw, found := strings.Cut(c.GetHeader("Authorization"), " ")
-		if !found || !strings.EqualFold(scheme, "Bearer") {
-			raw = ""
-		}
-		authority, err := auth.Authenticate(c.Request.Context(), raw, time.Now())
+		authority, err := auth.Authenticate(c.Request.Context(), BearerToken(c), time.Now())
 		switch {
 		case errors.Is(err, accounts.ErrInvalidAccessToken):
 			c.Header("WWW-Authenticate", "Bearer")
