@@ -30,14 +30,22 @@ func registerAgentControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn stri
 	mux.HandleFunc("POST /agent/model/reset", c.handleReset)
 	mux.HandleFunc("POST /agent/api/restart", c.handleRestart)
 	// A claim is otherwise recovered only after its lease of 105 seconds.
-	mux.HandleFunc("POST /agent/runs/end-claim", runControl(c.pool,
+	mux.HandleFunc("POST /agent/runs/end-claim", rowControl(c.pool, "runId",
 		`UPDATE agent_runs SET claim_expires_at = $2 WHERE id = $1 AND state = 'processing'`,
-		func() time.Time { return time.Now().Add(-time.Second) }))
+		func() []any { return []any{time.Now().Add(-time.Second)} }))
 	// Vietnam keeps no daylight saving time, so a day earlier is the previous
 	// Ho Chi Minh City day.
-	mux.HandleFunc("POST /agent/runs/backdate", runControl(c.pool,
+	mux.HandleFunc("POST /agent/runs/backdate", rowControl(c.pool, "runId",
 		`UPDATE agent_runs SET admitted_at = admitted_at - $2::interval WHERE id = $1`,
-		func() string { return "24 hours" }))
+		func() []any { return []any{"24 hours"} }))
+	// A group keeps its budget and a selection keeps a traveler on every
+	// product request, so these states are written here to reach the refusals of
+	// a start.
+	mux.HandleFunc("POST /agent/groups/clear-budget", rowControl(c.pool, "groupId",
+		`UPDATE travel_groups SET budget_vnd = NULL WHERE id = $1`, nil))
+	mux.HandleFunc("POST /agent/sessions/clear-participants", rowControl(c.pool, "sessionId",
+		`UPDATE planning_sessions SET request = jsonb_set(request, '{participantIds}', '[]')
+		 WHERE id = $1 AND state = 'open'`, nil))
 	mux.HandleFunc("POST /agent/release/shortfall", c.handleShortfallRelease)
 }
 
@@ -88,24 +96,27 @@ func (c *agentControl) handleRestart(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// runControl applies one statement to the run that the body names.
-func runControl[T any](pool *pgxpool.Pool, statement string, argument func() T) http.HandlerFunc {
+// rowControl applies one statement to the row that the body names in the field.
+// The row's ID is the statement's first argument.
+func rowControl(pool *pgxpool.Pool, field, statement string, arguments func() []any) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			RunID string `json:"runId"`
-		}
-		var runID pgtype.UUID
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || runID.Scan(req.RunID) != nil {
-			http.Error(w, "runId must be a UUID", http.StatusBadRequest)
+		var req map[string]string
+		var id pgtype.UUID
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || id.Scan(req[field]) != nil {
+			http.Error(w, field+" must be a UUID", http.StatusBadRequest)
 			return
 		}
-		tag, err := pool.Exec(r.Context(), statement, runID, argument())
+		values := []any{id}
+		if arguments != nil {
+			values = append(values, arguments()...)
+		}
+		tag, err := pool.Exec(r.Context(), statement, values...)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		if tag.RowsAffected() == 0 {
-			http.Error(w, "no such run in the required state", http.StatusNotFound)
+			http.Error(w, "no such row in the required state", http.StatusNotFound)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
