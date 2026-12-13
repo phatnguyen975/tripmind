@@ -32,7 +32,7 @@ function NoticePanel({
   action?: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6">
+    <section className="flex flex-col gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] p-6">
       <h2 className="text-lg font-semibold text-[var(--text)]">{title}</h2>
       <p className="text-sm text-[var(--muted)]">{body}</p>
       {action && <div className="pt-1">{action}</div>}
@@ -86,7 +86,7 @@ export function PromotionsPage({
     return (
       <main
         id="main"
-        className="mx-auto w-full max-w-[42rem] px-[var(--gutter)] py-6"
+        className="mx-auto w-full max-w-[48rem] px-[var(--gutter)] py-6"
       >
         <NoticePanel
           title={m.accessDeniedTitle}
@@ -108,7 +108,7 @@ export function PromotionsPage({
     return (
       <main
         id="main"
-        className="mx-auto w-full max-w-[42rem] px-[var(--gutter)] py-6"
+        className="mx-auto w-full max-w-[48rem] px-[var(--gutter)] py-6"
       >
         <NoticePanel title={m.accessDeniedTitle} body={m.accessDeniedBody} />
       </main>
@@ -120,11 +120,11 @@ export function PromotionsPage({
   return (
     <main
       id="main"
-      className="mx-auto flex w-full max-w-[42rem] flex-col gap-5 px-[var(--gutter)] py-6"
+      className="mx-auto flex w-full max-w-[48rem] flex-col gap-5 px-[var(--gutter)] py-6"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text)]">
+          <h1 className="text-[length:var(--font-title)] leading-tight font-bold text-[var(--text)]">
             {m.pageTitle}
           </h1>
           <p className="text-sm text-[var(--muted)]">{m.pageSubtitle}</p>
@@ -162,7 +162,7 @@ export function PromotionsPage({
               type="button"
               aria-pressed={active}
               onClick={() => setFilter(option)}
-              className={`inline-flex min-h-[44px] items-center rounded-full px-3.5 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-full px-3.5 text-sm font-semibold transition-colors ${
                 active
                   ? "bg-[var(--route)] text-white"
                   : "border border-[var(--line)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--soft)]"
@@ -189,7 +189,7 @@ export function PromotionsPage({
       ) : query.isPending ? (
         <div
           aria-busy="true"
-          className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 text-sm text-[var(--muted)]"
+          className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6 text-sm text-[var(--muted)]"
         >
           {m.loadingMore}
         </div>
@@ -211,7 +211,7 @@ export function PromotionsPage({
         <ul className="flex flex-col gap-4" aria-label={m.pageTitle}>
           {items.map((item) => (
             <li key={item.postId}>
-              <article className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-4">
+              <article className="flex flex-col gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <PromotionStatusChip

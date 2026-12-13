@@ -75,6 +75,7 @@ export interface MomentEditorProps {
   initialContent?: RichTextDocument;
   readOnly?: boolean;
   error?: "required" | "tooLong" | "invalid";
+  showCounter?: boolean;
   onChange: (content: RichTextDocument) => void;
 }
 
@@ -83,6 +84,7 @@ export default function MomentEditor({
   initialContent,
   readOnly = false,
   error,
+  showCounter = true,
   onChange,
 }: MomentEditorProps) {
   const text = copy[locale];
@@ -252,9 +254,11 @@ export default function MomentEditor({
         )}
         <EditorContent ref={host} editor={editor} />
       </div>
-      <p id={`${id}-count`}>
-        {count}/{limit.toLocaleString(locale)}
-      </p>
+      {showCounter && (
+        <p id={`${id}-count`}>
+          {count}/{limit.toLocaleString(locale)}
+        </p>
+      )}
       {issue && (
         <p id={`${id}-error`} role="alert" className="text-[var(--error)]">
           {text[issue]}

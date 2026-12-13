@@ -1,5 +1,10 @@
 import { ApiError } from "@/shared/api";
-import { postSchema, type Post } from "../api/publishingSchemas";
+import {
+  adminPromotionDetailSchema,
+  postSchema,
+  type AdminPromotionDetail,
+  type Post,
+} from "../api/publishingSchemas";
 
 export type PublishingProblem =
   | { kind: "invalidListQuery" }
@@ -10,6 +15,9 @@ export type PublishingProblem =
   | { kind: "commentNotFound" }
   | { kind: "invalidContent"; code: "required" | "tooLong" | "invalid" }
   | { kind: "staleRevision"; current: Post }
+  | { kind: "staleAdminPromotion"; current: AdminPromotionDetail }
+  | { kind: "ownerSuspended" }
+  | { kind: "stateConflict" }
   | { kind: "error" };
 
 const problemType = (name: string) => `urn:tripmind:problem:${name}`;
@@ -39,7 +47,15 @@ export function describePublishingProblem(error: unknown): PublishingProblem {
     ) {
       return { kind: "staleRevision", current: current.data };
     }
+    const currentAdmin = adminPromotionDetailSchema.safeParse(
+      problem.currentPromotion,
+    );
+    if (currentAdmin.success) {
+      return { kind: "staleAdminPromotion", current: currentAdmin.data };
+    }
   }
+  if (is("promotion-owner-suspended", 409)) return { kind: "ownerSuspended" };
+  if (is("promotion-state-conflict", 409)) return { kind: "stateConflict" };
   if (is("invalid-input", 422)) {
     const field = problem.errors?.find(
       ({ pointer }) =>

@@ -119,6 +119,64 @@ export const businessPromotionDetailSchema = z.object({
   moderationHistory: z.array(businessModerationEventSchema),
 });
 
+export const promotionAuthorSchema = z.object({
+  accountId: z.uuid(),
+  displayName: z.string().min(1),
+  avatarUrl: z.string().nullable().optional(),
+  status: z.enum(["active", "suspended"]),
+});
+
+export const adminModerationActorSchema = z.looseObject({
+  accountId: z.uuid(),
+  displayName: z.string().min(1),
+});
+
+export const adminModerationEventSchema = z.object({
+  id: z.uuid(),
+  revision: z.number().int().min(1),
+  decision: moderationDecisionSchema,
+  recordedAt: z.iso.datetime({ offset: true }),
+  reason: z.string().nullable().optional(),
+  actedBy: adminModerationActorSchema,
+});
+
+export const promotionRevisionItemSchema = z.object({
+  revision: z.number().int().min(1),
+  content: richTextDocumentSchema,
+  images: z.array(promotionImageSchema).max(4),
+  submittedAt: z.iso.datetime({ offset: true }),
+});
+
+export const adminPromotionSummarySchema = z.object({
+  postId: z.uuid(),
+  revision: z.number().int().min(1),
+  state: promotionStateSchema,
+  author: promotionAuthorSchema,
+  content: richTextDocumentSchema,
+  images: z.array(promotionImageSchema).max(4),
+  createdAt: z.iso.datetime({ offset: true }),
+  submittedAt: z.iso.datetime({ offset: true }),
+  publishedAt: z.iso.datetime({ offset: true }).nullable(),
+  latestDecision: adminModerationEventSchema.nullable(),
+});
+
+export const adminPromotionPageSchema = z.object({
+  items: z.array(adminPromotionSummarySchema).max(50),
+  nextCursor: z.string().min(1).max(512).nullable(),
+});
+
+export const adminPromotionDetailSchema = z.object({
+  postId: z.uuid(),
+  revision: z.number().int().min(1),
+  state: promotionStateSchema,
+  author: promotionAuthorSchema,
+  createdAt: z.iso.datetime({ offset: true }),
+  submittedAt: z.iso.datetime({ offset: true }),
+  publishedAt: z.iso.datetime({ offset: true }).nullable(),
+  revisions: z.array(promotionRevisionItemSchema).min(1),
+  moderationHistory: z.array(adminModerationEventSchema),
+});
+
 export type RichTextDocument = z.infer<typeof richTextDocumentSchema>;
 export type PromotionImage = z.infer<typeof promotionImageSchema>;
 export type PromotionState = z.infer<typeof promotionStateSchema>;
@@ -133,6 +191,13 @@ export type BusinessPromotionPage = z.infer<typeof businessPromotionPageSchema>;
 export type BusinessPromotionDetail = z.infer<
   typeof businessPromotionDetailSchema
 >;
+export type PromotionAuthor = z.infer<typeof promotionAuthorSchema>;
+export type AdminModerationActor = z.infer<typeof adminModerationActorSchema>;
+export type AdminModerationEvent = z.infer<typeof adminModerationEventSchema>;
+export type PromotionRevisionItem = z.infer<typeof promotionRevisionItemSchema>;
+export type AdminPromotionSummary = z.infer<typeof adminPromotionSummarySchema>;
+export type AdminPromotionPage = z.infer<typeof adminPromotionPageSchema>;
+export type AdminPromotionDetail = z.infer<typeof adminPromotionDetailSchema>;
 export type Post = z.infer<typeof postSchema>;
 export type PostPage = z.infer<typeof postPageSchema>;
 export type LikeState = z.infer<typeof likeStateSchema>;

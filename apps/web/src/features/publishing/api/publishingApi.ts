@@ -7,6 +7,8 @@ import {
   postSchema,
   businessPromotionDetailSchema,
   businessPromotionPageSchema,
+  adminPromotionDetailSchema,
+  adminPromotionPageSchema,
   type LikeState,
   type CommentPage,
   type Comment,
@@ -16,6 +18,8 @@ import {
   type PromotionState,
   type BusinessPromotionDetail,
   type BusinessPromotionPage,
+  type AdminPromotionDetail,
+  type AdminPromotionPage,
 } from "./publishingSchemas";
 
 /** Posts per feed page, as the approved feed shows them. */
@@ -36,6 +40,10 @@ export const publishingQueryKeys = {
     ["publishing", viewerKey, "promotions", state] as const,
   promotion: (viewerKey: string, postId: string) =>
     ["publishing", viewerKey, "promotion", postId] as const,
+  adminPromotions: (viewerKey: string, state: PromotionState | "all") =>
+    ["publishing", viewerKey, "adminPromotions", state] as const,
+  adminPromotion: (viewerKey: string, postId: string) =>
+    ["publishing", viewerKey, "adminPromotion", postId] as const,
 };
 
 /** The cache identity of a reader: the account, or signed out. */
@@ -295,4 +303,126 @@ export async function withdrawPromotion(
     method: "DELETE",
     auth: true,
   });
+}
+
+export async function listAdminPromotions(
+  client: HttpClient,
+  {
+    state = "pending_review",
+    cursor = null,
+    signal,
+  }: {
+    state?: PromotionState | "all";
+    cursor?: string | null;
+    signal?: AbortSignal;
+  } = {},
+): Promise<AdminPromotionPage> {
+  const params = new URLSearchParams({
+    limit: String(FEED_PAGE_SIZE),
+    state,
+  });
+  if (cursor !== null) params.set("cursor", cursor);
+  return adminPromotionPageSchema.parse(
+    await client.request<unknown>(`/admin/promotions?${params}`, {
+      auth: true,
+      signal,
+    }),
+  );
+}
+
+export async function getAdminPromotion(
+  client: HttpClient,
+  postId: string,
+  signal?: AbortSignal,
+): Promise<AdminPromotionDetail> {
+  return adminPromotionDetailSchema.parse(
+    await client.request<unknown>(
+      `/admin/promotions/${encodeURIComponent(postId)}`,
+      {
+        auth: true,
+        signal,
+      },
+    ),
+  );
+}
+
+export async function approvePromotion(
+  client: HttpClient,
+  {
+    postId,
+    revision,
+    reason = null,
+    signal,
+  }: {
+    postId: string;
+    revision: number;
+    reason?: string | null;
+    signal?: AbortSignal;
+  },
+): Promise<AdminPromotionDetail> {
+  return adminPromotionDetailSchema.parse(
+    await client.request<unknown>(
+      `/admin/promotions/${encodeURIComponent(postId)}/approval`,
+      {
+        method: "POST",
+        auth: true,
+        body: { revision, reason },
+        signal,
+      },
+    ),
+  );
+}
+
+export async function rejectPromotion(
+  client: HttpClient,
+  {
+    postId,
+    revision,
+    reason,
+    signal,
+  }: {
+    postId: string;
+    revision: number;
+    reason: string;
+    signal?: AbortSignal;
+  },
+): Promise<AdminPromotionDetail> {
+  return adminPromotionDetailSchema.parse(
+    await client.request<unknown>(
+      `/admin/promotions/${encodeURIComponent(postId)}/rejection`,
+      {
+        method: "POST",
+        auth: true,
+        body: { revision, reason },
+        signal,
+      },
+    ),
+  );
+}
+
+export async function removePromotion(
+  client: HttpClient,
+  {
+    postId,
+    revision,
+    reason,
+    signal,
+  }: {
+    postId: string;
+    revision: number;
+    reason: string;
+    signal?: AbortSignal;
+  },
+): Promise<AdminPromotionDetail> {
+  return adminPromotionDetailSchema.parse(
+    await client.request<unknown>(
+      `/admin/promotions/${encodeURIComponent(postId)}/removal`,
+      {
+        method: "POST",
+        auth: true,
+        body: { revision, reason },
+        signal,
+      },
+    ),
+  );
 }

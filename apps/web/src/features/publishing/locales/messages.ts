@@ -81,6 +81,7 @@ const vi = {
   signIn: "Đăng nhập",
   notNow: "Để sau",
   promotionsNav: "Quảng bá",
+  moderationNav: "Kiểm duyệt",
   promotions: {
     pageTitle: "Quản lý bài quảng bá",
     pageSubtitle:
@@ -131,7 +132,7 @@ const vi = {
     submitting: "Đang gửi…",
     cancelComposer: "Hủy",
     attachImages:
-      "Đính kèm ảnh (tối đa 4 ảnh JPEG, PNG, WebP, mỗi ảnh <= 2 MiB)",
+      "Đính kèm ảnh (tối đa 4 ảnh JPEG, PNG, WebP, mỗi ảnh ≤ 2 MiB)",
     removeImage: "Gỡ ảnh {name}",
     imageLimitError: "Chỉ được đính kèm tối đa 4 ảnh.",
     imageTypeError: "Chỉ hỗ trợ định dạng JPEG, PNG hoặc WebP.",
@@ -157,6 +158,69 @@ const vi = {
     confirmWithdraw: "Xác nhận rút lại",
     withdrawing: "Đang rút lại…",
     cancelWithdraw: "Hủy",
+  },
+
+  adminModeration: {
+    queueTitle: "Kiểm duyệt bài quảng bá",
+    unauthenticated: "Vui lòng đăng nhập để tiếp tục.",
+    accessDenied: "Bạn không có quyền truy cập trang kiểm duyệt.",
+    genericError: "Không thể tải dữ liệu. Vui lòng thử lại.",
+    queueIntro:
+      "Xem xét các bài quảng bá đang chờ duyệt (cũ nhất trước) hoặc lọc theo trạng thái.",
+    filterLabel: "Lọc theo trạng thái",
+    clearFilter: "Xóa bộ lọc",
+    emptyQueue: "Không có bài quảng bá nào phù hợp với bộ lọc.",
+    loadMore: "Tải thêm",
+    loadingMore: "Đang tải thêm…",
+    reviewLink: "Xem xét",
+    backToQueue: "Quay lại hàng đợi kiểm duyệt",
+    accountActive: "Đang hoạt động",
+    accountSuspended: "Bị tạm khóa",
+    revisionLabel: (revision: number) => `Phiên bản ${revision}`,
+    submittedAtLabel: "Gửi lúc",
+    publishedAtLabel: "Hiển thị lúc",
+    notFound: "Không tìm thấy bài quảng bá này.",
+    suspendedBanner:
+      "Tài khoản doanh nghiệp đang bị tạm khóa. Không thể phê duyệt bài quảng bá này, nhưng vẫn có thể từ chối hoặc gỡ bỏ.",
+    revisionsHeading: "Các phiên bản",
+    switchToLatestHint:
+      "Chuyển về phiên bản mới nhất để thực hiện thao tác kiểm duyệt.",
+    historyHeading: "Lịch sử kiểm duyệt",
+    noHistory: "Chưa có quyết định kiểm duyệt nào.",
+    actedByLabel: "Người xử lý",
+    approve: "Phê duyệt",
+    reject: "Từ chối",
+    remove: "Gỡ bỏ",
+    approveTitle: "Phê duyệt bài quảng bá?",
+    approveDescription:
+      "Bài quảng bá sẽ hiển thị công khai trên bảng tin và khôi phục các tương tác trước đó nếu có.",
+    approveReasonLabel: "Ghi chú kiểm duyệt (tùy chọn)",
+    approveConfirm: "Xác nhận phê duyệt",
+    approving: "Đang phê duyệt…",
+    rejectTitle: "Từ chối bài quảng bá?",
+    rejectDescription:
+      "Bài quảng bá sẽ chuyển sang trạng thái bị từ chối và giữ ẩn khỏi bảng tin công khai.",
+    rejectReasonLabel: "Lý do từ chối",
+    rejectConfirm: "Xác nhận từ chối",
+    rejecting: "Đang từ chối…",
+    removeTitle: "Gỡ bỏ bài quảng bá?",
+    removeDescription:
+      "Thao tác này sẽ ẩn bài quảng bá khỏi bảng tin công khai vĩnh viễn nhưng vẫn giữ lại lịch sử kiểm duyệt.",
+    removeReasonLabel: "Lý do gỡ bỏ",
+    removeConfirm: "Xác nhận gỡ bỏ",
+    removing: "Đang gỡ bỏ…",
+    cancel: "Hủy",
+    reasonPlaceholder: "Nhập lý do (1–500 ký tự)…",
+    reasonRequired: "Vui lòng nhập lý do (từ 1 đến 500 ký tự).",
+    reasonTooLong: "Lý do không được vượt quá 500 ký tự.",
+    staleConflict:
+      "Bài quảng bá đã được chỉnh sửa hoặc kiểm duyệt trong lúc bạn đang xem. Hãy tải phiên bản mới nhất trước khi quyết định.",
+    loadLatestRevision: "Tải phiên bản mới nhất",
+    ownerSuspendedConflict:
+      "Không thể phê duyệt vì tài khoản doanh nghiệp đang bị tạm khóa.",
+    stateConflict:
+      "Trạng thái bài quảng bá đã thay đổi. Vui lòng tải lại để xem trạng thái mới nhất.",
+    refresh: "Tải lại",
   },
 };
 
@@ -237,6 +301,7 @@ const en: PublishingMessages = {
   signIn: "Sign in",
   notNow: "Not now",
   promotionsNav: "Promotions",
+  moderationNav: "Moderation",
   promotions: {
     pageTitle: "Business promotions",
     pageSubtitle:
@@ -286,7 +351,7 @@ const en: PublishingMessages = {
     submitForReview: "Submit for review",
     submitting: "Submitting…",
     cancelComposer: "Cancel",
-    attachImages: "Attach images (up to 4 JPEG, PNG, or WebP, max 2 MiB each)",
+    attachImages: "Attach images (up to 4 JPEG, PNG, or WebP, ≤ 2 MiB each)",
     removeImage: "Remove image {name}",
     imageLimitError: "You can attach at most 4 images.",
     imageTypeError: "Only JPEG, PNG, or WebP images are supported.",
@@ -312,6 +377,69 @@ const en: PublishingMessages = {
     confirmWithdraw: "Confirm withdrawal",
     withdrawing: "Withdrawing…",
     cancelWithdraw: "Cancel",
+  },
+
+  adminModeration: {
+    queueTitle: "Promotional moderation",
+    unauthenticated: "Sign in required to continue.",
+    accessDenied: "Access denied. Administrator role required.",
+    genericError: "Could not load data. Please try again.",
+    queueIntro:
+      "Review pending promotional submissions (oldest first) or filter by state.",
+    filterLabel: "Filter by state",
+    clearFilter: "Clear filter",
+    emptyQueue: "No promotions match the selected filter.",
+    loadMore: "Load more",
+    loadingMore: "Loading more…",
+    reviewLink: "Review",
+    backToQueue: "Back to moderation queue",
+    accountActive: "Active",
+    accountSuspended: "Suspended",
+    revisionLabel: (revision: number) => `Revision ${revision}`,
+    submittedAtLabel: "Submitted",
+    publishedAtLabel: "Published",
+    notFound: "This promotion could not be found.",
+    suspendedBanner:
+      "This business account is suspended. Approval is disabled, while rejection and removal remain available.",
+    revisionsHeading: "Revisions",
+    switchToLatestHint:
+      "Switch to the latest revision to perform moderation actions.",
+    historyHeading: "Moderation History",
+    noHistory: "No moderation decisions recorded yet.",
+    actedByLabel: "Reviewed by",
+    approve: "Approve",
+    reject: "Reject",
+    remove: "Remove",
+    approveTitle: "Approve this promotion?",
+    approveDescription:
+      "Approving publishes this promotion to the public feed and restores any prior interactions.",
+    approveReasonLabel: "Moderation note (optional)",
+    approveConfirm: "Confirm approval",
+    approving: "Approving…",
+    rejectTitle: "Reject this promotion?",
+    rejectDescription:
+      "The promotion will move to rejected and remain hidden from the public feed.",
+    rejectReasonLabel: "Rejection reason",
+    rejectConfirm: "Confirm rejection",
+    rejecting: "Rejecting…",
+    removeTitle: "Remove this promotion?",
+    removeDescription:
+      "Removing hides this promotion from the public feed permanently while retaining moderation history.",
+    removeReasonLabel: "Removal reason",
+    removeConfirm: "Confirm removal",
+    removing: "Removing…",
+    cancel: "Cancel",
+    reasonPlaceholder: "Enter reason (1–500 characters)…",
+    reasonRequired: "Please enter a reason (1 to 500 characters).",
+    reasonTooLong: "Reason must not exceed 500 characters.",
+    staleConflict:
+      "This promotion was edited or moderated while you were reviewing it. Load the latest revision before deciding.",
+    loadLatestRevision: "Load latest revision",
+    ownerSuspendedConflict:
+      "Cannot approve because the owning business account is suspended.",
+    stateConflict:
+      "The promotion state has changed. Refresh to view the latest state.",
+    refresh: "Refresh",
   },
 };
 

@@ -179,7 +179,7 @@ export function PromotionDetailPage({
         id="main"
         className="mx-auto w-full max-w-[42rem] px-[var(--gutter)] py-6"
       >
-        <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6">
+        <section className="flex flex-col gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] p-6">
           <h1 className="text-lg font-semibold text-[var(--text)]">
             {m.accessDeniedTitle}
           </h1>
@@ -195,7 +195,7 @@ export function PromotionDetailPage({
         id="main"
         className="mx-auto w-full max-w-[42rem] px-[var(--gutter)] py-6"
       >
-        <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6">
+        <section className="flex flex-col gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] p-6">
           <h1 className="text-lg font-semibold text-[var(--text)]">
             {m.accessDeniedTitle}
           </h1>
@@ -224,12 +224,12 @@ export function PromotionDetailPage({
       {query.isPending ? (
         <div
           aria-busy="true"
-          className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6 text-sm text-[var(--muted)]"
+          className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-6 text-sm text-[var(--muted)]"
         >
           {m.loadingMore}
         </div>
       ) : query.isError || !promo ? (
-        <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-6">
+        <section className="flex flex-col gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] p-6">
           <h1 className="text-lg font-semibold text-[var(--text)]">
             {m.notFoundPromotionTitle}
           </h1>
@@ -239,7 +239,7 @@ export function PromotionDetailPage({
         </section>
       ) : (
         <>
-          <article className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-5">
+          <article className="flex flex-col gap-4 rounded-md border border-[var(--line)] bg-[var(--surface)] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <PromotionStatusChip
@@ -382,7 +382,7 @@ export function PromotionDetailPage({
                     e.preventDefault();
                     if (!withdrawing) setWithdrawOpen(false);
                   }}
-                  className="m-auto w-full max-w-md rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-5 text-[var(--text)] backdrop:bg-black/60"
+                  className="m-auto w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--surface)] p-5 text-[var(--text)] backdrop:bg-black/60"
                 >
                   <h2
                     id="withdraw-dialog-title"
@@ -423,7 +423,7 @@ export function PromotionDetailPage({
             )}
           </article>
 
-          <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] p-5">
+          <section className="flex flex-col gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] p-5">
             <h2 className="text-lg font-semibold text-[var(--text)]">
               {m.moderationHistory}
             </h2>
