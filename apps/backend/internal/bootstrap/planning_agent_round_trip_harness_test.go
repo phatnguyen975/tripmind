@@ -272,6 +272,7 @@ type roundTrip struct {
 	t       *testing.T
 	world   *tripWorld
 	client  *model.Client
+	stages  AgentStages
 	gateway planning.AgentToolGateway
 	logs    bytes.Buffer
 	spans   *tracetest.InMemoryExporter
@@ -307,7 +308,7 @@ func newRoundTrip(t *testing.T, world *tripWorld) *roundTrip {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if trip.client, err = PlanningAgentModel(settings, "prompts-1"); err != nil {
+	if trip.client, trip.stages, err = PlanningAgentModel(settings, "prompts-1"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -334,7 +335,7 @@ func newRoundTrip(t *testing.T, world *tripWorld) *roundTrip {
 	t.Cleanup(func() { _ = exporter.Shutdown(context.Background()) })
 	trip.runner = planning.AgentStageRunner{
 		Now:            func() time.Time { return tripNow },
-		ResolveProfile: trip.client.ResolveProfile,
+		ResolveProfile: trip.stages.ResolveProfile,
 		Evidence:       planningRunEvidence(slog.New(slog.NewJSONHandler(&trip.logs, nil)), exporter.Tracer("planning")),
 	}
 	return trip
@@ -353,7 +354,7 @@ type tripStore struct {
 func (w *tripWorld) store(stage string, used int) *tripStore {
 	return &tripStore{
 		claim: planning.AgentClaim{RunID: "run-1", SessionID: "session-1", ActorID: tripAccount(0), Stage: stage,
-			StageRevision: 1, ProfileVersion: "bundle-1", ExpiresAt: tripNow.Add(time.Hour)},
+			StageRevision: 1, ExpiresAt: tripNow.Add(time.Hour)},
 		input: planning.AgentStageInput{
 			Usage: planning.AgentUsage{ToolAttempts: used}, CheckedReleaseID: "release-1",
 			CalendarPins:    []planning.AgentCalendarPin{{Year: 2026, ReleaseID: "calendar-1"}},
@@ -420,6 +421,8 @@ func (s *tripStore) reserved(operation planning.AgentOperation) int {
 func (trip *roundTrip) stage(store *tripStore, body func(context.Context, planning.AgentStage)) {
 	trip.t.Helper()
 	runner := trip.runner
+	// Admission records the version that the deployed stages resolve.
+	store.claim.ProfileVersion = trip.stages.ProfileVersion
 	runner.Store = store
 	runner.Execute = func(ctx context.Context, stage planning.AgentStage) (planning.AgentStageOutput, error) {
 		body(ctx, stage)

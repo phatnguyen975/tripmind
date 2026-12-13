@@ -2,6 +2,8 @@ package planning
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -23,6 +25,23 @@ type AgentExecutionProfile struct {
 	Endpoint           string
 	PromptRevision     string
 	ToolSchemaRevision string
+}
+
+// Pinned returns the profile under its label followed by a digest of the rest.
+// A run records that version, so a changed provider, model, endpoint, prompt
+// revision or schema revision is another version and the run cannot resume on
+// it. A profile without a label stays without one.
+func (p AgentExecutionProfile) Pinned() AgentExecutionProfile {
+	label := p.Version
+	if strings.TrimSpace(label) == "" {
+		return p
+	}
+	p.Version = ""
+	// A struct of strings always marshals, with its fields in a fixed order.
+	bundle, _ := json.Marshal(p)
+	digest := sha256.Sum256(bundle)
+	p.Version = label + "+" + hex.EncodeToString(digest[:8])
+	return p
 }
 
 // AgentStageResult is the checked-reference projection shared by the runner.

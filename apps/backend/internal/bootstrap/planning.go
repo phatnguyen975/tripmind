@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"time"
@@ -30,6 +31,9 @@ func forecastConfig() weather.Config { return weather.Config{BaseURL: openMeteoB
 
 // AgentStages supplies the provider profile lookup and stage implementation.
 type AgentStages struct {
+	// ProfileVersion is the version runs are admitted under. Empty keeps the
+	// configured label, for admission without a stage implementation.
+	ProfileVersion string
 	ResolveProfile func(context.Context, string) (planning.AgentExecutionProfile, error)
 	Execute        func(context.Context, planning.AgentStage) (planning.AgentStageOutput, error)
 }
@@ -47,12 +51,12 @@ func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Poo
 		const lease = planning.AgentProcessingLimit + 15*time.Second
 		wake, stop = executor.StartPlanning(ctx, agent.ProcessingLimit, lease, time.Second, runner.RunOne)
 	}
-	planningapi.RegisterRoutes(router, planningServices(pool, settings, agent, wake))
+	planningapi.RegisterRoutes(router, planningServices(pool, settings, agent, stages, wake))
 	return stop
 }
 
 // planningServices composes the planning operations.
-func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config.AgentPlanningConfig, wake func()) planningapi.Services {
+func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config.AgentPlanningConfig, stages AgentStages, wake func()) planningapi.Services {
 	facts := places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: pool}}
 	evaluator := planning.Evaluator{
 		Evidence: planning.Evidence{
@@ -88,7 +92,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		}
 		services.AgentStart = planning.AgentAdmissions{
 			Store: postgres.PlanningAgentAdmissions{Pool: pool}, Now: time.Now,
-			ProfileVersion: agent.ProfileVersion, PendingLimit: agent.PendingLimit,
+			ProfileVersion: cmp.Or(stages.ProfileVersion, agent.ProfileVersion), PendingLimit: agent.PendingLimit,
 			Wake: wake,
 		}
 	}
