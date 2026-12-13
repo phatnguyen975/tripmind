@@ -62,6 +62,14 @@ Set `AGENT_MODE_ENABLED=true` only for isolated development, CI, or authorized r
 
 With a stage implementation supplied, `AGENT_PROCESSING_LIMIT` sets the maximum number of concurrent Agent runs and defaults to two. `AGENT_PENDING_LIMIT` independently bounds queued runs. With admission-only wiring, admitted runs remain queued until a stage implementation is available.
 
+Agent tool arguments and stage outputs are validated against a runtime copy of the [planning schemas](../../docs/contracts/components/schemas/planning/) under `internal/modules/planning/internal/toolschema/schemas/`, in the same directory layout. Edit the contract first, then copy the changed files; a drift test fails while the two differ. A changed file also changes the tool schema revision that execution profiles record.
+
+`search_places`, `get_menu`, `get_travel_time` and `get_weather` read the checked release and holiday calendars that the run pinned, even after newer ones are active. `bootstrap.PlanningAgentEvidence` binds them. The stage that wires them also names the places whose rain it needs.
+
+`compute_cost` and `validate_plan` give a draft and the same pinned evidence to the Schedule Rules. `bootstrap.PlanningAgentChecks` binds them, and the stage supplies the run's budget and caps. The rules do not count quantities yet, so a selection of more than one unit is reported as `quantityUnsupported` and its cost as incomplete.
+
+`internal/adapters/model` calls the hosted model through its OpenAI-compatible Chat Completions endpoint, one request per turn and without retries of its own. `bootstrap.PlanningAgentModel` builds it from `AGENT_MODEL_PROFILE_VERSION`, `AGENT_MODEL_ENDPOINT`, `AGENT_MODEL_ID`, `AGENT_MODEL_API_KEY` and the prompt revision of the stage that wires it. The version a run records is the configured one followed by a digest of model, endpoint, prompt revision and tool schema revision, so a run never resumes on another bundle. One bundle is deployed at a time: runs admitted under an earlier one end as `profileUnavailable` with their drafts kept. That includes runs waiting for the creator to confirm, which fail on confirmation even after the queue is empty. No stage does yet, and the configured model is still to be qualified against the live provider.
+
 For local activation email, set `EMAIL_PROVIDER=mailpit`, `EMAIL_FROM`, and `MAILPIT_SMTP_ADDR` (default `127.0.0.1:1025`; Mailpit UI at `http://localhost:8025`). Resend requires a verified `EMAIL_FROM` and `RESEND_API_KEY`.
 
 New passwords follow the policy in OpenAPI. Password hashes use Argon2id; established passwords remain verifiable even if they do not meet the current new-password policy.

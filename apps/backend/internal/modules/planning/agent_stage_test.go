@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -159,5 +160,43 @@ func TestAgentStageRunnerKeepsCheckedResultOnLimit(t *testing.T) {
 			len(store.result.Result.Value.PlaceIDs) != 1 || store.result.Result.Value.PlaceIDs[0] != "p001" {
 			t.Fatalf("limit replaced the checked result: %+v", store.result)
 		}
+	}
+}
+
+// FEAT-006-T03 review CMP-01: a version recorded under one bundle never names
+// another, so a run cannot resume on changed prompts, schemas or model.
+func TestPinnedProfileVersionNamesItsBundle(t *testing.T) {
+	bundle := AgentExecutionProfile{Version: "bundle-1", Provider: "p", Model: "m", Endpoint: "e",
+		PromptRevision: "r", ToolSchemaRevision: "s"}
+	pinned := bundle.Pinned()
+	if !strings.HasPrefix(pinned.Version, "bundle-1+") || len(pinned.Version) != len("bundle-1+")+16 {
+		t.Fatalf("pinned version = %q, want the label and a digest", pinned.Version)
+	}
+	// The digest is stored with runs, so it must survive a restart.
+	if again := bundle.Pinned(); again != pinned {
+		t.Errorf("the same bundle is pinned as %q and %q", pinned.Version, again.Version)
+	}
+	rest := pinned
+	rest.Version = bundle.Version
+	if rest != bundle {
+		t.Errorf("pinning changed the bundle: %+v", pinned)
+	}
+	for name, change := range map[string]func(*AgentExecutionProfile){
+		"label":                func(p *AgentExecutionProfile) { p.Version = "bundle-2" },
+		"provider":             func(p *AgentExecutionProfile) { p.Provider = "p2" },
+		"model":                func(p *AgentExecutionProfile) { p.Model = "m2" },
+		"endpoint":             func(p *AgentExecutionProfile) { p.Endpoint = "e2" },
+		"prompt revision":      func(p *AgentExecutionProfile) { p.PromptRevision = "r2" },
+		"tool schema revision": func(p *AgentExecutionProfile) { p.ToolSchemaRevision = "s2" },
+		"moved field boundary": func(p *AgentExecutionProfile) { p.Model, p.Endpoint = "me", "" },
+	} {
+		other := bundle
+		change(&other)
+		if got := other.Pinned().Version; got == pinned.Version {
+			t.Errorf("another %s is pinned under the same version %q", name, got)
+		}
+	}
+	if got := (AgentExecutionProfile{Model: "m"}).Pinned().Version; got != "" {
+		t.Errorf("a bundle without a label is pinned as %q", got)
 	}
 }

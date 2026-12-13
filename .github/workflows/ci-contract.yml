@@ -31,5 +31,7 @@ jobs:
       - run: npm run format:check
       - run: npm run openapi:validate
       - run: npm run openapi:lint
+      - name: Check the backend copy of the planning schemas
+        run: go -C ../../apps/backend test -count=1 ./internal/modules/planning/internal/toolschema
       - name: Run live contracts against disposable PostgreSQL
         run: go -C ../../apps/backend test -tags integration,livecontract -count=1 -v ./tests/integration/... -run '^TestLiveContracts$'

@@ -53,3 +53,17 @@ FROM priced_options po
 JOIN checked_releases r ON r.id = po.release_id
 WHERE po.option_id = ANY(sqlc.arg(option_ids)::text[]) AND po.release_id <> sqlc.arg(active_release_id)
 ORDER BY po.option_id, r.published_at DESC, r.version DESC;
+
+-- name: ListCatalogPlaces :many
+-- Every place of one release with what it is searched by.
+SELECT place_id, category, district, description, price_level
+FROM checked_places
+WHERE release_id = sqlc.arg(release_id)
+ORDER BY place_id COLLATE "C";
+
+-- name: ListReleaseOptions :many
+-- Every priced option of one release.
+SELECT option_id, place_id, name, price_vnd, visit_price_effect
+FROM priced_options
+WHERE release_id = sqlc.arg(release_id)
+ORDER BY option_id COLLATE "C";

@@ -43,3 +43,23 @@ func (s AccountInterests) ReplaceMemberInterests(ctx context.Context, accountID 
 	}
 	return saved, err
 }
+
+// ListMemberInterestsByAccounts returns the tags of the requested accounts that
+// are active members, from one statement.
+func (s AccountInterests) ListMemberInterestsByAccounts(ctx context.Context, accountIDs []string) (map[string][]string, error) {
+	ids := make([]pgtype.UUID, len(accountIDs))
+	for i, accountID := range accountIDs {
+		if err := ids[i].Scan(accountID); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := accountsql.New(s.Pool).ListMemberInterestsByAccounts(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	interests := make(map[string][]string, len(rows))
+	for _, row := range rows {
+		interests[row.ID.String()] = row.InterestTags
+	}
+	return interests, nil
+}

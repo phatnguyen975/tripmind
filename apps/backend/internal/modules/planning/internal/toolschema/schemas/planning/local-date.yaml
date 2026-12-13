@@ -1,0 +1,5 @@
+type: string
+format: date
+description: Local calendar date in Ho Chi Minh City (`YYYY-MM-DD`).
+examples:
+  - "2026-12-12"

@@ -3,3 +3,13 @@
 //   sqlc v1.31.1
 
 package planningsql
+
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type PublicHoliday struct {
+	ReleaseID   pgtype.UUID
+	HolidayDate pgtype.Date
+	Names       []string
+}

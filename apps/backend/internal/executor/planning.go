@@ -30,7 +30,7 @@ func StartPlanning(ctx context.Context, limit int, lease, poll time.Duration,
 				}
 				if err != nil && ctx.Err() == nil &&
 					!errors.Is(err, planning.ErrAgentClaimStale) && !errors.Is(err, planning.ErrAgentStageInterrupted) {
-					slog.WarnContext(ctx, "Agent executor scan failed")
+					logScanFailure(ctx, err)
 				}
 				select {
 				case <-ctx.Done():
@@ -52,4 +52,16 @@ func StartPlanning(ctx context.Context, limit int, lease, poll time.Duration,
 			cancel()
 			workers.Wait()
 		}
+}
+
+// logScanFailure records a failed scan. The text of an error can quote private
+// data, so only a failed tool's own message, which holds none, is logged.
+func logScanFailure(ctx context.Context, err error) {
+	var failed *planning.AgentToolError
+	if !errors.As(err, &failed) {
+		slog.WarnContext(ctx, "Agent executor scan failed")
+		return
+	}
+	slog.WarnContext(ctx, "Agent executor scan failed",
+		"run_id", failed.RunID, "tool", failed.Tool, "cause", failed.Cause, "error", failed.Error())
 }

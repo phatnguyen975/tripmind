@@ -54,6 +54,46 @@ func (q *Queries) ListActiveHolidayCalendars(ctx context.Context, years []int32)
 	return items, nil
 }
 
+const listHolidayCalendarReleases = `-- name: ListHolidayCalendarReleases :many
+SELECT id, version, coverage_start, coverage_end
+FROM holiday_calendar_releases
+WHERE id = ANY($1::uuid[])
+ORDER BY calendar_year, version
+`
+
+type ListHolidayCalendarReleasesRow struct {
+	ID            pgtype.UUID
+	Version       string
+	CoverageStart pgtype.Date
+	CoverageEnd   pgtype.Date
+}
+
+// Calendar releases by identifier, whether or not they are active.
+func (q *Queries) ListHolidayCalendarReleases(ctx context.Context, releaseIds []pgtype.UUID) ([]ListHolidayCalendarReleasesRow, error) {
+	rows, err := q.db.Query(ctx, listHolidayCalendarReleases, releaseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListHolidayCalendarReleasesRow
+	for rows.Next() {
+		var i ListHolidayCalendarReleasesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Version,
+			&i.CoverageStart,
+			&i.CoverageEnd,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPublicHolidayDates = `-- name: ListPublicHolidayDates :many
 SELECT release_id, holiday_date
 FROM public_holidays
@@ -77,6 +117,34 @@ func (q *Queries) ListPublicHolidayDates(ctx context.Context, releaseIds []pgtyp
 	for rows.Next() {
 		var i ListPublicHolidayDatesRow
 		if err := rows.Scan(&i.ReleaseID, &i.HolidayDate); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPublicHolidayNames = `-- name: ListPublicHolidayNames :many
+SELECT release_id, holiday_date, names
+FROM public_holidays
+WHERE release_id = ANY($1::uuid[])
+ORDER BY release_id, holiday_date
+`
+
+// The public holidays of the given calendar releases with their names.
+func (q *Queries) ListPublicHolidayNames(ctx context.Context, releaseIds []pgtype.UUID) ([]PublicHoliday, error) {
+	rows, err := q.db.Query(ctx, listPublicHolidayNames, releaseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PublicHoliday
+	for rows.Next() {
+		var i PublicHoliday
+		if err := rows.Scan(&i.ReleaseID, &i.HolidayDate, &i.Names); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

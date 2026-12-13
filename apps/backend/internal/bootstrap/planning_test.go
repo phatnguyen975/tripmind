@@ -62,7 +62,7 @@ func TestForecastConfigCallsOpenMeteoWithABoundedRequest(t *testing.T) {
 // FEAT-004-T04.6-AC-01: a group start needs the group reader, and every group
 // source is bound to the group operations, so group data has no other path.
 func TestPlanningServicesBindTheGroupOperations(t *testing.T) {
-	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.AgentPlanningConfig{}, nil)
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.AgentPlanningConfig{}, AgentStages{}, nil)
 	start, ok := services.Start.(planning.SessionStart)
 	if !ok {
 		t.Fatalf("start = %#v, want a planning.SessionStart", services.Start)
@@ -80,7 +80,7 @@ func TestPlanningServicesBindTheGroupOperations(t *testing.T) {
 // bound to the planning store, the display read of the places operation and
 // the group operations, and their routes are registered with the others.
 func TestPlanningServicesBindTheSessionOperations(t *testing.T) {
-	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.AgentPlanningConfig{}, nil)
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.AgentPlanningConfig{}, AgentStages{}, nil)
 	sessions, ok := services.Sessions.(planning.Sessions)
 	if !ok {
 		t.Fatalf("sessions = %#v, want a planning.Sessions", services.Sessions)
@@ -116,7 +116,7 @@ func TestRegisterPlanningExposesTheSessionRoutes(t *testing.T) {
 // forecast source and the places operation that reads the accepted release,
 // and the Save hook that tests use is not set.
 func TestPlanningServicesBindTheSaveOperation(t *testing.T) {
-	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.AgentPlanningConfig{}, nil)
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.AgentPlanningConfig{}, AgentStages{}, nil)
 	saves, ok := services.Schedules.(planning.Saves)
 	if !ok {
 		t.Fatalf("schedules = %#v, want a planning.Saves", services.Schedules)
@@ -146,7 +146,7 @@ func TestRegisterPlanningExposesTheSaveRoute(t *testing.T) {
 // FEAT-004-T06.2: the saved schedule read is bound to the same operation as the
 // Save, so it reads the stores and the accepted release the Save wrote.
 func TestPlanningServicesBindTheScheduleView(t *testing.T) {
-	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.AgentPlanningConfig{}, nil)
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.AgentPlanningConfig{}, AgentStages{}, nil)
 	views, ok := services.ScheduleViews.(planning.Saves)
 	if !ok {
 		t.Fatalf("schedule views = %#v, want a planning.Saves", services.ScheduleViews)
@@ -169,7 +169,7 @@ func TestRegisterPlanningExposesTheScheduleViewRoute(t *testing.T) {
 // FEAT-004-T06.4: the saved schedule list is bound to the same operation as the
 // Save, and its groups come only from the group operation.
 func TestPlanningServicesBindTheScheduleList(t *testing.T) {
-	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.AgentPlanningConfig{}, nil)
+	services := planningServices(nil, accountSettings{accessTokenKey: []byte(strings.Repeat("k", 32))}, config.AgentPlanningConfig{}, AgentStages{}, nil)
 	list, ok := services.ScheduleList.(planning.Saves)
 	if !ok {
 		t.Fatalf("schedule list = %#v, want a planning.Saves", services.ScheduleList)

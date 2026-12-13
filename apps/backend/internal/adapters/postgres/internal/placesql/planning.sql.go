@@ -11,6 +11,48 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const listCatalogPlaces = `-- name: ListCatalogPlaces :many
+SELECT place_id, category, district, description, price_level
+FROM checked_places
+WHERE release_id = $1
+ORDER BY place_id COLLATE "C"
+`
+
+type ListCatalogPlacesRow struct {
+	PlaceID     string
+	Category    string
+	District    string
+	Description string
+	PriceLevel  int16
+}
+
+// Every place of one release with what it is searched by.
+func (q *Queries) ListCatalogPlaces(ctx context.Context, releaseID pgtype.UUID) ([]ListCatalogPlacesRow, error) {
+	rows, err := q.db.Query(ctx, listCatalogPlaces, releaseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCatalogPlacesRow
+	for rows.Next() {
+		var i ListCatalogPlacesRow
+		if err := rows.Scan(
+			&i.PlaceID,
+			&i.Category,
+			&i.District,
+			&i.Description,
+			&i.PriceLevel,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPlanningHolidayHours = `-- name: ListPlanningHolidayHours :many
 SELECT place_id, local_date, periods
 FROM place_holiday_hours
@@ -229,6 +271,48 @@ func (q *Queries) ListPlanningTravelLegs(ctx context.Context, arg ListPlanningTr
 	for rows.Next() {
 		var i ListPlanningTravelLegsRow
 		if err := rows.Scan(&i.OriginPlaceID, &i.DestinationPlaceID, &i.DurationMinutes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReleaseOptions = `-- name: ListReleaseOptions :many
+SELECT option_id, place_id, name, price_vnd, visit_price_effect
+FROM priced_options
+WHERE release_id = $1
+ORDER BY option_id COLLATE "C"
+`
+
+type ListReleaseOptionsRow struct {
+	OptionID         string
+	PlaceID          string
+	Name             string
+	PriceVnd         int64
+	VisitPriceEffect string
+}
+
+// Every priced option of one release.
+func (q *Queries) ListReleaseOptions(ctx context.Context, releaseID pgtype.UUID) ([]ListReleaseOptionsRow, error) {
+	rows, err := q.db.Query(ctx, listReleaseOptions, releaseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReleaseOptionsRow
+	for rows.Next() {
+		var i ListReleaseOptionsRow
+		if err := rows.Scan(
+			&i.OptionID,
+			&i.PlaceID,
+			&i.Name,
+			&i.PriceVnd,
+			&i.VisitPriceEffect,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

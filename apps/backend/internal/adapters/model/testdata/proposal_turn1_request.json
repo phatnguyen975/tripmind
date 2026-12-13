@@ -1,0 +1,161 @@
+{
+  "model": "fake-model",
+  "stream": false,
+  "messages": [
+    {"role": "system", "content": "Propose places."},
+    {"role": "user", "content": "{\"travelers\":[\"m1\",\"m2\"]}"}
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_profile",
+        "description": "Read the interests and visited places of selected travelers.",
+        "parameters": {
+          "type": "object",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["member"],
+              "properties": {"member": {"type": "string", "description": "Run-local participant reference.", "minLength": 1}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["members"],
+              "properties": {
+                "members": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "uniqueItems": true,
+                  "items": {"type": "string", "description": "Run-local participant reference.", "minLength": 1}
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_places",
+        "description": "Find eligible places in the checked release.",
+        "parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Search the bounded eligible place projection. A time requires its civil date. An omitted filter imposes no additional restriction.",
+          "properties": {
+            "type": {"type": "string", "description": "Checked place type ID."},
+            "district": {"type": "string", "description": "Checked district ID."},
+            "setting": {"type": "string", "enum": ["indoor", "outdoor"]},
+            "date": {"type": "string", "format": "date", "description": "Local calendar date in Ho Chi Minh City (`YYYY-MM-DD`)."},
+            "time": {"type": "string", "description": "Local clock time.", "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"},
+            "priceLevel": {"type": "integer", "minimum": 1, "maximum": 4}
+          }
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_menu",
+        "description": "Read the checked priced options of places.",
+        "parameters": {
+          "type": "object",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["place"],
+              "properties": {
+                "place": {"type": "string", "description": "Stable checked place identifier, preserved across releases.", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["places"],
+              "properties": {
+                "places": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "uniqueItems": true,
+                  "items": {"type": "string", "description": "Stable checked place identifier, preserved across releases.", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"}
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "proposal",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["candidates", "dayFrame"],
+        "description": "Proposal stage output. The backend validates distinct places, exact participant coverage, grounded rationales and the day frame. Only a checked complete proposal can be confirmed.",
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 12,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["place", "scores"],
+              "properties": {
+                "place": {"type": "string", "description": "Stable checked place identifier, preserved across releases.", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"},
+                "scores": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["member", "score", "rationale"],
+                    "properties": {
+                      "member": {"type": "string", "description": "Run-local participant reference.", "minLength": 1},
+                      "score": {"type": "number", "minimum": 0, "maximum": 10},
+                      "rationale": {"type": "string", "description": "One plain-text sentence in the run language based on checked place facts.", "minLength": 1}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "dayFrame": {
+            "type": "array",
+            "maxItems": 28,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["date", "period", "placeIds"],
+              "description": "Suggested places for a time of day on a trip date. A frame does not contain scheduled stops or reserve visit times.",
+              "properties": {
+                "date": {"type": "string", "format": "date", "description": "Local calendar date in Ho Chi Minh City (`YYYY-MM-DD`)."},
+                "period": {"type": "string", "enum": ["morning", "afternoon", "evening", "night"]},
+                "placeIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "uniqueItems": true,
+                  "items": {"type": "string", "description": "Stable checked place identifier, preserved across releases.", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

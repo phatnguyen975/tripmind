@@ -24,6 +24,39 @@ func (q *Queries) FindMemberInterests(ctx context.Context, id pgtype.UUID) ([]st
 	return interest_tags, err
 }
 
+const listMemberInterestsByAccounts = `-- name: ListMemberInterestsByAccounts :many
+SELECT id, interest_tags
+FROM accounts
+WHERE id = ANY($1::uuid[]) AND role = 'member' AND status = 'active'
+`
+
+type ListMemberInterestsByAccountsRow struct {
+	ID           pgtype.UUID
+	InterestTags []string
+}
+
+// Only active members are returned, so a requested account without a row is
+// not one now.
+func (q *Queries) ListMemberInterestsByAccounts(ctx context.Context, accountIds []pgtype.UUID) ([]ListMemberInterestsByAccountsRow, error) {
+	rows, err := q.db.Query(ctx, listMemberInterestsByAccounts, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMemberInterestsByAccountsRow
+	for rows.Next() {
+		var i ListMemberInterestsByAccountsRow
+		if err := rows.Scan(&i.ID, &i.InterestTags); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const replaceMemberInterests = `-- name: ReplaceMemberInterests :one
 UPDATE accounts
 SET interest_tags = $2
