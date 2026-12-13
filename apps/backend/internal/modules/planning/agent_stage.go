@@ -20,6 +20,7 @@ type AgentExecutionProfile struct {
 	Version            string
 	Provider           string
 	Model              string
+	Endpoint           string
 	PromptRevision     string
 	ToolSchemaRevision string
 }

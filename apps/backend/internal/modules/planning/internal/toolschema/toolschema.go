@@ -13,6 +13,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -174,4 +176,82 @@ func mustSub(files fs.FS, dir string) fs.FS {
 		panic("agent schemas: " + err.Error())
 	}
 	return sub
+}
+
+// Inline returns a definition with every reference replaced by its target, for
+// a reader that cannot follow references. Annotations that constrain nothing
+// are left out.
+func Inline(file, definition string) (json.RawMessage, error) {
+	node, err := lookup(file, "/$defs/"+definition)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(node)
+}
+
+// lookup returns the value at the pointer of a file, with its references inlined.
+func lookup(file, pointer string) (any, error) {
+	node, err := decode(files, file)
+	if err != nil {
+		return nil, err
+	}
+	for _, segment := range strings.Split(pointer, "/") {
+		if segment == "" {
+			continue
+		}
+		object, _ := node.(map[string]any)
+		found, ok := object[segment]
+		if !ok {
+			return nil, fmt.Errorf("agent schemas: %s has no %s", file, pointer)
+		}
+		node = found
+	}
+	return inline(file, node)
+}
+
+// inline replaces the references of a node of the file. Keywords beside a
+// reference are kept over those of its target.
+func inline(file string, node any) (any, error) {
+	switch node := node.(type) {
+	case []any:
+		items := make([]any, len(node))
+		for i, item := range node {
+			resolved, err := inline(file, item)
+			if err != nil {
+				return nil, err
+			}
+			items[i] = resolved
+		}
+		return items, nil
+	case map[string]any:
+		object := map[string]any{}
+		if reference, ok := node["$ref"].(string); ok {
+			relative, pointer, _ := strings.Cut(reference, "#")
+			target := file
+			if relative != "" {
+				target = path.Join(path.Dir(file), relative)
+			}
+			resolved, err := lookup(target, pointer)
+			if err != nil {
+				return nil, err
+			}
+			fields, ok := resolved.(map[string]any)
+			if !ok {
+				return nil, fmt.Errorf("agent schemas: %s is not an object", reference)
+			}
+			maps.Copy(object, fields)
+		}
+		for key, value := range node {
+			if key == "$ref" || key == "$schema" || key == "examples" {
+				continue
+			}
+			resolved, err := inline(file, value)
+			if err != nil {
+				return nil, err
+			}
+			object[key] = resolved
+		}
+		return object, nil
+	}
+	return node, nil
 }

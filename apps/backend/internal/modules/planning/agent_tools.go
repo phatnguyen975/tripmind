@@ -98,17 +98,23 @@ func timeWithoutDate(arguments json.RawMessage) bool {
 // the stage's schema, so that nothing downstream sees rejected output. A broken
 // rule is reported as an *AgentOutputError.
 func CheckAgentStageOutput(stage string, raw json.RawMessage) (json.RawMessage, error) {
-	var definition string
-	switch stage {
-	case "proposal":
-		definition = "proposal"
-	case "generation", "repair":
-		definition = "draft"
-	default:
-		return nil, fmt.Errorf("agent stage %q has no output schema", stage)
+	definition, err := agentOutputDefinition(stage)
+	if err != nil {
+		return nil, err
 	}
 	if violations := toolschema.Validate(toolschema.StageOutput, definition, raw); violations != nil {
 		return nil, &AgentOutputError{Violations: violations}
 	}
 	return raw, nil
+}
+
+// agentOutputDefinition names the schema of what a stage returns.
+func agentOutputDefinition(stage string) (string, error) {
+	switch stage {
+	case "proposal":
+		return "proposal", nil
+	case "generation", "repair":
+		return "draft", nil
+	}
+	return "", fmt.Errorf("agent stage %q has no output schema", stage)
 }
