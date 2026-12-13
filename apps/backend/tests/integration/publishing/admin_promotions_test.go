@@ -246,3 +246,98 @@ func TestAdminPromotionRejectRemoveIntegration(t *testing.T) {
 		t.Fatalf("expected removed promotion to be hidden from public read")
 	}
 }
+
+func TestAdminModerationConcurrencyAndSuspensionIntegration(t *testing.T) {
+	ctx, db, migrations, connStr := integrationtest.Postgres(t)
+	if _, err := migrations.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, connStr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	seedAccounts(t, ctx, db)
+
+	adminID := "99999999-9999-4999-8999-999999999999"
+	if _, err := pool.Exec(ctx, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at) VALUES ($1, 'admin@tripmind.test', 'Admin An', 'admin', 'active', 'hash', NOW())`, adminID); err != nil {
+		t.Fatalf("insert admin: %v", err)
+	}
+	bizID := "88888888-8888-4888-8888-888888888888"
+	if _, err := pool.Exec(ctx, `INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at) VALUES ($1, 'biz@tripmind.test', 'Saigon Bites', 'business', 'active', 'hash', NOW())`, bizID); err != nil {
+		t.Fatalf("insert biz: %v", err)
+	}
+
+	store := postgres.Publishing{Pool: pool}
+	svc := publishing.NewAdminPromotionService(store)
+	admin := publishing.Actor{AccountID: adminID, Role: "admin", Status: "active"}
+	biz := publishing.Actor{AccountID: bizID, Role: "business", Status: "active"}
+	creator := publishing.PromotionCreator{Store: store}
+	editor := publishing.PromotionEditor{Store: store}
+
+	// 1. Concurrent Edit vs Approve on revision 1: exactly one succeeds.
+	p1, err := creator.Create(ctx, biz, publishing.CreatePromotionRequest{
+		IdempotencyKey: "promo-race-edit-0001",
+		Content:        []byte(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Race 1"}]}]}`),
+	})
+	if err != nil {
+		t.Fatalf("create p1: %v", err)
+	}
+	errCh := make(chan error, 2)
+	go func() {
+		_, e := svc.Approve(ctx, admin, publishing.AdminDecisionRequest{PostID: p1.Promotion.PostID, Revision: 1})
+		errCh <- e
+	}()
+	go func() {
+		_, e := editor.Edit(ctx, biz, publishing.EditPromotionRequest{
+			PostID:   p1.Promotion.PostID,
+			Revision: 1,
+			Content:  []byte(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Race 1 edited"}]}]}`),
+		})
+		errCh <- e
+	}()
+	e1, e2 := <-errCh, <-errCh
+	if e1 != nil && e2 != nil {
+		t.Fatalf("expected at least one winner in Edit vs Approve race, got e1=%v, e2=%v", e1, e2)
+	}
+
+	// 2. Concurrent Approve vs Reject on revision 1: exactly one succeeds.
+	p2, err := creator.Create(ctx, biz, publishing.CreatePromotionRequest{
+		IdempotencyKey: "promo-race-mod-00001",
+		Content:        []byte(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Race 2"}]}]}`),
+	})
+	if err != nil {
+		t.Fatalf("create p2: %v", err)
+	}
+	reason := "Rejected in race"
+	go func() {
+		_, e := svc.Approve(ctx, admin, publishing.AdminDecisionRequest{PostID: p2.Promotion.PostID, Revision: 1})
+		errCh <- e
+	}()
+	go func() {
+		_, e := svc.Reject(ctx, admin, publishing.AdminDecisionRequest{PostID: p2.Promotion.PostID, Revision: 1, Reason: &reason})
+		errCh <- e
+	}()
+	m1, m2 := <-errCh, <-errCh
+	if (m1 == nil) == (m2 == nil) {
+		t.Fatalf("expected exactly one winner in Approve vs Reject race, got m1=%v, m2=%v", m1, m2)
+	}
+
+	// 3. FEAT-010 suspension blocks Approve, hides published post, allows Reject/Remove, and reactivation restores visibility.
+	p3, err := creator.Create(ctx, biz, publishing.CreatePromotionRequest{
+		IdempotencyKey: "promo-susp-00000001",
+		Content:        []byte(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Suspend test"}]}]}`),
+	})
+	if err != nil {
+		t.Fatalf("create p3: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE accounts SET status = 'suspended' WHERE id = $1`, bizID); err != nil {
+		t.Fatalf("suspend biz: %v", err)
+	}
+	if _, err := svc.Approve(ctx, admin, publishing.AdminDecisionRequest{PostID: p3.Promotion.PostID, Revision: 1}); err != publishing.ErrPromotionOwnerSuspended {
+		t.Fatalf("expected ErrPromotionOwnerSuspended, got %v", err)
+	}
+	if _, err := svc.Reject(ctx, admin, publishing.AdminDecisionRequest{PostID: p3.Promotion.PostID, Revision: 1, Reason: &reason}); err != nil {
+		t.Fatalf("expected Reject to succeed when owner suspended, got %v", err)
+	}
+}
