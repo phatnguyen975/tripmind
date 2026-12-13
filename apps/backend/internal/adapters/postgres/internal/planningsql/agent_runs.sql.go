@@ -479,6 +479,32 @@ func (q *Queries) ReadAgentRunProposal(ctx context.Context, arg ReadAgentRunProp
 	return i, err
 }
 
+const recordAgentResultAdoption = `-- name: RecordAgentResultAdoption :one
+UPDATE agent_runs
+SET checkpoint = $1::jsonb, progress_revision = progress_revision + 1
+WHERE id = $2
+RETURNING stage_revision, coalesce(progress_code, '')::text AS milestone
+`
+
+type RecordAgentResultAdoptionParams struct {
+	Checkpoint []byte
+	RunID      pgtype.UUID
+}
+
+type RecordAgentResultAdoptionRow struct {
+	StageRevision int64
+	Milestone     string
+}
+
+// The caller holds the workspace and run locks. An adoption changes the run's
+// snapshot, so it advances the progress revision.
+func (q *Queries) RecordAgentResultAdoption(ctx context.Context, arg RecordAgentResultAdoptionParams) (RecordAgentResultAdoptionRow, error) {
+	row := q.db.QueryRow(ctx, recordAgentResultAdoption, arg.Checkpoint, arg.RunID)
+	var i RecordAgentResultAdoptionRow
+	err := row.Scan(&i.StageRevision, &i.Milestone)
+	return i, err
+}
+
 const sealAgentSelection = `-- name: SealAgentSelection :exec
 UPDATE agent_candidate_selections
 SET confirmed_at = $1, confirmation_digest = $2

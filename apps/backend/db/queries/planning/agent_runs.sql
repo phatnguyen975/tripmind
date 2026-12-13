@@ -158,3 +158,11 @@ SET state = 'queued', stage = 'generation', stage_revision = stage_revision + 1,
     progress_revision = progress_revision + 1, progress_code = 'queued', queued_at = sqlc.arg(queued_at)
 WHERE id = sqlc.arg(run_id)
 RETURNING stage_revision;
+
+-- name: RecordAgentResultAdoption :one
+-- The caller holds the workspace and run locks. An adoption changes the run's
+-- snapshot, so it advances the progress revision.
+UPDATE agent_runs
+SET checkpoint = sqlc.arg(checkpoint)::jsonb, progress_revision = progress_revision + 1
+WHERE id = sqlc.arg(run_id)
+RETURNING stage_revision, coalesce(progress_code, '')::text AS milestone;

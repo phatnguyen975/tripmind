@@ -378,7 +378,17 @@ func testLiveAgentResult(t *testing.T) {
 	commitProposal(t, l.store, run.work, groupProposal(planning.AgentProposalComplete, 10))
 	confirmed := l.call(t, linhID, http.MethodPost, runPath+"/confirmation", revisionJSON(1))
 	l.conforms(t, confirmed, confirmationItem, "post", http.StatusAccepted)
-	endGeneration(t, run, "invalid", planning.AgentRepairLimitReached.Progress())
+	// The result lies on the trip's date, which the adoption checks.
+	claim, data := claimedRun(t, run)
+	projection, day := readProjection(run, "invalid"), tripDay(2)
+	for i := range projection.Stops {
+		projection.Stops[i].Date = day
+	}
+	projection.Warnings[0].Date, projection.Violations[0].Date = day, day
+	saveResult(t, run, claim, &data, "invalid", projection)
+	if err := run.work.CommitAgentStage(run.ctx, claim, &data, planning.AgentRepairLimitReached.Progress()); err != nil {
+		t.Fatal(err)
+	}
 
 	result := read(linhID, resultPath, http.StatusOK).json(t)
 	if validationOf(result)["state"] != "invalid" || len(resultStops(result)) != 2 {
@@ -388,6 +398,13 @@ func testLiveAgentResult(t *testing.T) {
 	l.conforms(t, snapshot, agentRunItem, "get", http.StatusOK)
 	if body := snapshot.json(t); body["resultAvailable"] != true || body["actions"].(map[string]any)["adoptResult"] != true {
 		t.Fatalf("live snapshot = %v", body)
+	}
+
+	// The creator opens the result as the draft, once.
+	adoption := adoptionJSON(1, 1, int64(result["resultRevision"].(float64)))
+	for _, status := range []int{http.StatusOK, http.StatusConflict} {
+		response := l.call(t, linhID, http.MethodPost, resultPath+"/adoption", adoption)
+		l.conforms(t, response, adoptionItem, "post", status)
 	}
 }
 

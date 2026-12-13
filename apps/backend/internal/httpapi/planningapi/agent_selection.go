@@ -51,8 +51,13 @@ func decodeAgentSelection(body *httpapi.RequestObject) planning.AgentSelectionRe
 
 // decodeSelectionRevision reads the revision the creator reviewed.
 func decodeSelectionRevision(body *httpapi.RequestObject) int64 {
-	const pointer = "/selectionRevision"
-	raw, found := body.Raw("selectionRevision")
+	return decodeRequiredRevision(body, "selectionRevision")
+}
+
+// decodeRequiredRevision reads a positive revision the body must hold.
+func decodeRequiredRevision(body *httpapi.RequestObject, name string) int64 {
+	pointer := "/" + name
+	raw, found := body.Raw(name)
 	if !found {
 		body.AddIssue(pointer, httpapi.FieldRequired, messageFor(pointer))
 	} else if revision, ok := decodeInteger(raw); ok && revision > 0 {
