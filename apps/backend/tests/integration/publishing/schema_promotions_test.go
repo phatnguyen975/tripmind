@@ -9,12 +9,12 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/tests/internal/integrationtest"
 )
 
-// TestPromotionalSchema covers FEAT-016-T01.1: clean migration through 00016,
-// upgrade from 00015 with existing moments, constraint enforcement, and indexes.
+// TestPromotionalSchema covers FEAT-016-T01.1: clean migration through 00017,
+// upgrade from 00016 with existing moments, constraint enforcement, and indexes.
 func TestPromotionalSchema(t *testing.T) {
-	t.Run("upgrade from 00015 preserves existing moments and adds promotion structures", func(t *testing.T) {
+	t.Run("upgrade from 00016 preserves existing moments and adds promotion structures", func(t *testing.T) {
 		ctx, db, migrations, _ := integrationtest.Postgres(t)
-		if _, err := migrations.UpTo(ctx, 15); err != nil {
+		if _, err := migrations.UpTo(ctx, 16); err != nil {
 			t.Fatal(err)
 		}
 		seedAccounts(t, ctx, db)
@@ -28,7 +28,7 @@ func TestPromotionalSchema(t *testing.T) {
 		}
 	})
 
-	t.Run("constraints and indexes on clean 00016", func(t *testing.T) {
+	t.Run("constraints and indexes on clean 00017", func(t *testing.T) {
 		ctx, db, migrations, _ := integrationtest.Postgres(t)
 		if _, err := migrations.Up(ctx); err != nil {
 			t.Fatal(err)

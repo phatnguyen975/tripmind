@@ -120,6 +120,32 @@ func TestPromotionHTTPHandlers(t *testing.T) {
 			t.Fatalf("status = %d; want 403", rec.Code)
 		}
 	})
+
+	t.Run("GET /promotions/:postId returns 200 with Cache-Control: no-store", func(t *testing.T) {
+		r := gin.New()
+		RegisterRoutes(r, Services{
+			Authorization: auth,
+			GetPromotion: stubPromotionReader{
+				detail: publishing.BusinessPromotionDetail{
+					PostID:            "3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c",
+					Revision:          1,
+					State:             publishing.StatePendingReview,
+					Content:           json.RawMessage(`{"type":"doc","content":[]}`),
+					Images:            []publishing.PromotionImage{},
+					CreatedAt:         time.Now().UTC(),
+					SubmittedAt:       time.Now().UTC(),
+					ModerationHistory: []publishing.ModerationDecision{},
+				},
+			},
+		})
+		req := httptest.NewRequest(http.MethodGet, "/promotions/3a9e8c12-4b5d-4f6a-9c7e-1d2e3f4a5b6c", nil)
+		req.Header.Set("Authorization", "Bearer "+bizToken)
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("status = %d, Cache-Control = %q", rec.Code, rec.Header().Get("Cache-Control"))
+		}
+	})
 }
 
 type stubAccountStore struct {
