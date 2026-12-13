@@ -46,7 +46,11 @@ func TestAgentEvidenceToolsStayOnThePinnedEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.publishRelease(release{version: "hcm-r2",
-		edit:    func(r *dataimport.Checked) { describe(r, "A later release.") },
+		edit: func(r *dataimport.Checked) {
+			describe(r, "A later release.")
+			later := int32(55)
+			r.Travel.Minutes[slices.Index(r.Travel.IDs, "p001")][slices.Index(r.Travel.IDs, "p002")] = &later
+		},
 		effects: map[string]string{"p003-m1": "covers_visit"},
 	})
 	s.exec(`UPDATE holiday_calendar_releases SET is_active = false`)
@@ -112,12 +116,14 @@ func TestAgentEvidenceToolsStayOnThePinnedEvidence(t *testing.T) {
 	}
 
 	travel := ask("generation", "get_travel_time", `{"places":["p004","p001","p002"]}`)
-	if strings.Count(travel, `"from"`) != 6 || strings.Contains(travel, "null") {
+	// The later release takes 55 minutes from p001 to p002.
+	if strings.Count(travel, `"from"`) != 6 || strings.Contains(travel, "null") ||
+		!strings.Contains(travel, `{"from":"p001","to":"p002","minutes":8}`) {
 		t.Errorf("travel = %s", travel)
 	}
 
 	forecast := ask("generation", "get_weather", `{"date":"2027-01-01","hour":10}`)
-	for _, want := range []string{`"calendarCoverage":true`, `"holiday":"`,
+	for _, want := range []string{`"calendarCoverage":true`, `"holiday":"International New Year's Day"`,
 		`"forecasts":[{"place":"p016","hours":[{"hour":10,"coverage":"available","rainPercent":40}]}]`} {
 		if !strings.Contains(forecast, want) {
 			t.Errorf("weather lacks %s: %s", want, forecast)
