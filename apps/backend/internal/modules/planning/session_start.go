@@ -108,9 +108,19 @@ type DayDocument struct {
 	ClosesAtMinute int    `json:"closesAtMinute"`
 }
 
-// DraftDocument is the stored form of a session's draft, version 1.
+// Versions of a stored draft. Manual Mode writes unit option IDs. Agent Mode
+// writes quantities and the provenance of its agent material.
+const (
+	unitDraftVersion  = 1
+	agentDraftVersion = 2
+)
+
+// DraftDocument is the stored form of a session's draft.
 type DraftDocument struct {
 	V int `json:"v"`
+	// Provenance names the agent material of an Agent Mode draft, or is nil
+	// when the draft holds none.
+	Provenance *DraftProvenance `json:"provenance,omitempty"`
 	// Itinerary lists only the dates that have stops. A new session has none.
 	Itinerary []DraftDate `json:"itinerary"`
 }
@@ -131,10 +141,39 @@ type DraftStop struct {
 	Selections  []DraftSelection `json:"selections"`
 }
 
-// DraftSelection is the options one participant selected at a stop.
+// DraftSelection is the options one participant selected at a stop. Version 1
+// holds OptionIDs and version 2 holds Options; Selected reads either.
 type DraftSelection struct {
-	ParticipantID string   `json:"participantId"`
-	OptionIDs     []string `json:"optionIds"`
+	ParticipantID string        `json:"participantId"`
+	OptionIDs     []string      `json:"optionIds,omitzero"`
+	Options       []DraftOption `json:"options,omitzero"`
+}
+
+// DraftOption is a selected option in whole units.
+type DraftOption struct {
+	OptionID string `json:"optionId"`
+	Quantity int64  `json:"quantity"`
+}
+
+// DraftProvenance names the run, the confirmed selection and the result that
+// supplied the agent material of a draft.
+type DraftProvenance struct {
+	RunID             string `json:"runId"`
+	SelectionRevision int64  `json:"selectionRevision"`
+	ResultRevision    int64  `json:"resultRevision"`
+}
+
+// Selected lists the selected options in order. An option ID of version 1 is
+// one unit.
+func (s DraftSelection) Selected() []DraftOption {
+	if s.Options != nil {
+		return s.Options
+	}
+	selected := make([]DraftOption, len(s.OptionIDs))
+	for i, id := range s.OptionIDs {
+		selected[i] = DraftOption{OptionID: id, Quantity: 1}
+	}
+	return selected
 }
 
 // GroupChoice is one member a group trip can or cannot select.

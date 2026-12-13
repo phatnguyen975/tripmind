@@ -286,8 +286,8 @@ func planDraft(record SessionRecord, request DraftEditRequest, newID func() stri
 			plan.kept[stop.StopID] = storedStop{date: date.Date, place: stop.PlaceID}
 			knownPlaces[stop.PlaceID] = true
 			for _, selection := range stop.Selections {
-				for _, option := range selection.OptionIDs {
-					knownOptions[option] = true
+				for _, option := range selection.Selected() {
+					knownOptions[option.OptionID] = true
 				}
 			}
 		}
@@ -409,12 +409,18 @@ func (p *draftPlan) introducesOption(option string) bool {
 
 // document is the stored form of the draft: the dates that have stops, in date
 // order, each stop with its identity and its selections merged by participant.
+// An Agent Mode draft stores each option ID as one unit and keeps the stored
+// provenance while it has a stop.
 func (p *draftPlan) document() DraftDocument {
 	dates := slices.Clone(p.dates)
 	slices.SortStableFunc(dates, func(a, b plannedDate) int {
 		return strings.Compare(a.submitted.Date.String(), b.submitted.Date.String())
 	})
-	document := DraftDocument{V: 1, Itinerary: []DraftDate{}}
+	agent := p.record.Mode == AgentMode
+	document := DraftDocument{V: unitDraftVersion, Itinerary: []DraftDate{}}
+	if agent {
+		document.V = agentDraftVersion
+	}
 	for _, date := range dates {
 		if len(date.stops) == 0 {
 			continue
@@ -436,8 +442,21 @@ func (p *draftPlan) document() DraftDocument {
 				}
 				stored.Stops[i].Selections[index].OptionIDs = append(stored.Stops[i].Selections[index].OptionIDs, selection.OptionIDs...)
 			}
+			if agent {
+				inQuantities(stored.Stops[i].Selections)
+			}
 		}
 		document.Itinerary = append(document.Itinerary, stored)
 	}
+	if agent && len(document.Itinerary) > 0 {
+		document.Provenance = p.record.Draft.Provenance
+	}
 	return document
+}
+
+// inQuantities rewrites unit option IDs as the quantities of version 2.
+func inQuantities(selections []DraftSelection) {
+	for i := range selections {
+		selections[i].Options, selections[i].OptionIDs = selections[i].Selected(), nil
+	}
 }

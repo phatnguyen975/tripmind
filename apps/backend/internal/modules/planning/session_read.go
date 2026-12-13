@@ -423,8 +423,8 @@ func (r SessionRecord) evaluationRequest(actor Actor, language Language) (Evalua
 				if domainStop.Selections == nil {
 					domainStop.Selections = map[ParticipantID][]OptionID{}
 				}
-				for _, option := range selection.OptionIDs {
-					domainStop.Selections[ParticipantID(selection.ParticipantID)] = append(domainStop.Selections[ParticipantID(selection.ParticipantID)], OptionID(option))
+				for _, option := range selection.Selected() {
+					domainStop.Selections[ParticipantID(selection.ParticipantID)] = append(domainStop.Selections[ParticipantID(selection.ParticipantID)], OptionID(option.OptionID))
 				}
 			}
 			itinerary.Stops = append(itinerary.Stops, domainStop)
@@ -491,9 +491,10 @@ func itineraryView(draft DraftDocument, itinerary []ItineraryDate, evidence Evid
 				StartMinute: stop.StartMinute, EndMinute: stop.EndMinute, Selections: make([]SelectionView, len(stop.Selections)),
 			}
 			for k, selection := range stop.Selections {
-				view.Selections[k] = SelectionView{ParticipantID: ParticipantID(selection.ParticipantID), Options: make([]SelectedOptionView, len(selection.OptionIDs))}
-				for l, option := range selection.OptionIDs {
-					view.Selections[k].Options[l] = optionView(evidence, OptionID(option))
+				selected := selection.Selected()
+				view.Selections[k] = SelectionView{ParticipantID: ParticipantID(selection.ParticipantID), Options: make([]SelectedOptionView, len(selected))}
+				for l, option := range selected {
+					view.Selections[k].Options[l] = optionView(evidence, OptionID(option.OptionID))
 				}
 			}
 			days[i].Stops[j] = view
