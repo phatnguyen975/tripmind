@@ -32,11 +32,15 @@ type AgentSchemaViolation = toolschema.Violation
 type AgentOutputError struct{ Violations []AgentSchemaViolation }
 
 func (e *AgentOutputError) Error() string {
-	broken := make([]string, len(e.Violations))
-	for i, violation := range e.Violations {
+	return "agent stage output breaks its schema: " + brokenRules(e.Violations)
+}
+
+func brokenRules(violations []AgentSchemaViolation) string {
+	broken := make([]string, len(violations))
+	for i, violation := range violations {
 		broken[i] = violation.Path + " " + violation.Rule
 	}
-	return "agent stage output breaks its schema: " + strings.Join(broken, ", ")
+	return strings.Join(broken, ", ")
 }
 
 // AgentToolSchemaRevision identifies the schemas that validate tool calls and

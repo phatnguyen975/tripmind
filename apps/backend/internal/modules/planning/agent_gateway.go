@@ -45,6 +45,39 @@ type AgentToolHandler func(context.Context, AgentToolScope, json.RawMessage) (js
 // own error is not carried because it may quote private data.
 var ErrAgentToolFailed = errors.New("an agent tool failed")
 
+// AgentToolFailureCause says why a handler could not answer, without the text
+// of its error or of its answer.
+type AgentToolFailureCause string
+
+const (
+	AgentToolNotConfigured AgentToolFailureCause = "notConfigured"
+	AgentToolHandlerFailed AgentToolFailureCause = "handlerFailed"
+	AgentToolInvalidResult AgentToolFailureCause = "invalidResult"
+	AgentToolNoAnswer      AgentToolFailureCause = "noAnswer"
+)
+
+// AgentToolError reports a failed handler. It matches ErrAgentToolFailed.
+// Violations locate where a result breaks its schema; result objects are
+// closed, so a location names only declared fields and array indexes.
+type AgentToolError struct {
+	Tool       string
+	Cause      AgentToolFailureCause
+	Violations []AgentSchemaViolation
+}
+
+func (e *AgentToolError) Error() string {
+	text := ErrAgentToolFailed.Error() + ": " + e.Tool + ": " + string(e.Cause)
+	if len(e.Violations) == 0 {
+		return text
+	}
+	return text + ": " + brokenRules(e.Violations)
+}
+
+func (e *AgentToolError) Unwrap() error { return ErrAgentToolFailed }
+
+// errAgentToolNotConfigured marks a handler that lacks one of its sources.
+var errAgentToolNotConfigured = errors.New("is not configured")
+
 // agentRejectionMessages is everything the model is told about a rejection.
 var agentRejectionMessages = map[AgentToolRejection]string{
 	AgentToolUnknown:             "There is no such tool.",
@@ -151,10 +184,21 @@ func (g AgentToolGateway) handle(ctx context.Context, scope AgentToolScope, call
 		return nil, "", ctx.Err()
 	case err == nil && judged:
 		return nil, rejection, nil
-	case err == nil && rejection == "" && toolschema.Validate(toolschema.ToolResults, call.Name, content) == nil:
-		return content, "", nil
 	}
-	return nil, "", fmt.Errorf("%w: %s", ErrAgentToolFailed, call.Name)
+	failed := &AgentToolError{Tool: call.Name, Cause: AgentToolNoAnswer}
+	switch {
+	case errors.Is(err, errAgentToolNotConfigured):
+		failed.Cause = AgentToolNotConfigured
+	case err != nil:
+		failed.Cause = AgentToolHandlerFailed
+	case rejection == "" && len(content) > 0:
+		failed.Violations = toolschema.Validate(toolschema.ToolResults, call.Name, content)
+		if failed.Violations == nil {
+			return content, "", nil
+		}
+		failed.Cause = AgentToolInvalidResult
+	}
+	return nil, "", failed
 }
 
 func agentRejectionContent(code AgentToolRejection) json.RawMessage {

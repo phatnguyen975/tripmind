@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -289,7 +288,7 @@ func (p AgentPlaces) TravelTime(ctx context.Context, scope AgentToolScope, argum
 // releasePlaces reads the pinned release. No places means it cannot be read.
 func releasePlaces(ctx context.Context, catalog AgentCatalog, scope AgentToolScope) ([]AgentPlace, error) {
 	if catalog == nil {
-		return nil, errors.New("planning catalog is not configured")
+		return nil, fmt.Errorf("planning catalog: %w", errAgentToolNotConfigured)
 	}
 	all, err := catalog.Places(ctx, scope.CheckedReleaseID)
 	if err != nil {
@@ -318,7 +317,7 @@ func agentCalendarReleases(ctx context.Context, source AgentCalendars, scope Age
 		return nil, nil
 	}
 	if source == nil {
-		return nil, errors.New("planning calendar source is not configured")
+		return nil, fmt.Errorf("planning calendar source: %w", errAgentToolNotConfigured)
 	}
 	ids := make([]string, len(scope.CalendarPins))
 	for i, pin := range scope.CalendarPins {

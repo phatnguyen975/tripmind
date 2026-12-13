@@ -3,7 +3,6 @@ package planning
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -128,7 +127,7 @@ type agentWarning struct {
 // spending ones.
 func (c AgentChecks) ValidatePlan(ctx context.Context, scope AgentToolScope, arguments json.RawMessage) (json.RawMessage, AgentToolRejection, error) {
 	if c.Limits == nil || c.Forecasts == nil || c.Now == nil {
-		return nil, "", errors.New("agent check sources are not configured")
+		return nil, "", fmt.Errorf("agent check sources: %w", errAgentToolNotConfigured)
 	}
 	plan, rejection, err := c.plan(ctx, scope, arguments)
 	if err != nil || rejection != "" {

@@ -3,7 +3,6 @@ package planning
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -47,7 +46,7 @@ type agentWeatherDay struct {
 // and a forecast is read only when an asked hour is inside the horizon.
 func (w AgentWeather) Handle(ctx context.Context, scope AgentToolScope, arguments json.RawMessage) (json.RawMessage, AgentToolRejection, error) {
 	if w.ForecastPlaces == nil || w.Forecasts == nil || w.Now == nil {
-		return nil, "", errors.New("agent weather sources are not configured")
+		return nil, "", fmt.Errorf("agent weather sources: %w", errAgentToolNotConfigured)
 	}
 	var named struct {
 		Date  string   `json:"date"`

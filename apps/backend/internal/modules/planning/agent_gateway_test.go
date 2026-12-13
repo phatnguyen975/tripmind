@@ -430,27 +430,32 @@ func TestAgentToolRoundIsNeverReturnedIncomplete(t *testing.T) {
 		want   error
 		ran    int
 		first  AgentAttemptOutcome
+		// failed is the safe cause of a failed tool, as the error reads.
+		failed string
 	}{
 		"handler failure": {func(*gatewayStore, context.CancelFunc) (string, AgentToolRejection, error) {
 			return "", "", errors.New(secret)
-		}, ErrAgentToolFailed, 2, "succeeded"},
+		}, ErrAgentToolFailed, 2, "succeeded", "get_menu: handlerFailed"},
 		"result outside its schema": {func(*gatewayStore, context.CancelFunc) (string, AgentToolRejection, error) {
 			return `{"menus":[],"accountId":"` + secret + `"}`, "", nil
-		}, ErrAgentToolFailed, 2, "succeeded"},
+		}, ErrAgentToolFailed, 2, "succeeded", "get_menu: invalidResult:  additionalProperties, /menus minItems"},
+		"result of a wrong shape": {func(*gatewayStore, context.CancelFunc) (string, AgentToolRejection, error) {
+			return `{"menus":[{"place":"` + secret + `","options":[]}]}`, "", nil
+		}, ErrAgentToolFailed, 2, "succeeded", "get_menu: invalidResult: /menus/0 required, /menus/0/options minItems, /menus/0/place pattern"},
 		"neither result nor rejection": {func(*gatewayStore, context.CancelFunc) (string, AgentToolRejection, error) {
 			return "", "", nil
-		}, ErrAgentToolFailed, 2, "succeeded"},
+		}, ErrAgentToolFailed, 2, "succeeded", "get_menu: noAnswer"},
 		"rejection the gateway owns": {func(*gatewayStore, context.CancelFunc) (string, AgentToolRejection, error) {
 			return "", AgentToolRejection(secret), nil
-		}, ErrAgentToolFailed, 2, "succeeded"},
+		}, ErrAgentToolFailed, 2, "succeeded", "get_menu: noAnswer"},
 		"cancelled round": {func(_ *gatewayStore, cancel context.CancelFunc) (string, AgentToolRejection, error) {
 			cancel()
 			return menuResult, "", nil
-		}, context.Canceled, 2, "succeeded"},
+		}, context.Canceled, 2, "succeeded", ""},
 		"deadline overrun": {func(store *gatewayStore, _ context.CancelFunc) (string, AgentToolRejection, error) {
 			store.now = store.now.Add(time.Minute)
 			return menuResult, "", nil
-		}, AgentProcessingLimitReached, 3, "failed"},
+		}, AgentProcessingLimitReached, 3, "failed", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			store, spy := newGatewayStore("generation", 0), &toolSpy{}
@@ -477,6 +482,10 @@ func TestAgentToolRoundIsNeverReturnedIncomplete(t *testing.T) {
 			}
 			if strings.Contains(err.Error(), secret) {
 				t.Errorf("error carries handler detail: %v", err)
+			}
+			// FEAT-006-T03 review CMP-02: the causes read apart.
+			if want := "an agent tool failed: " + tc.failed; tc.failed != "" && err.Error() != want {
+				t.Errorf("error = %q, want %q", err, want)
 			}
 			// Every reserved attempt is settled; none after the failure succeeded.
 			outcomes := []AgentAttemptOutcome{tc.first, "failed", "failed"}
@@ -508,6 +517,35 @@ func TestAgentToolRoundRefusesWhatItCannotAnswer(t *testing.T) {
 			})
 			if err == nil || replies != nil || len(store.requests) != 0 || len(spy.names) != 0 {
 				t.Errorf("replies %s, error %v, %d reservations", replies, err, len(store.requests))
+			}
+		})
+	}
+}
+
+// FEAT-006-T03 review CMP-02: a missing source is told apart from a failing one.
+func TestUnconfiguredToolsFailAsNotConfigured(t *testing.T) {
+	for name, handler := range map[string]AgentToolHandler{
+		"search_places": AgentPlaces{}.SearchPlaces,
+		"get_menu":      AgentPlaces{}.Menu,
+		"get_weather":   AgentWeather{}.Handle,
+		"validate_plan": AgentChecks{}.ValidatePlan,
+		"compute_cost":  AgentChecks{}.ComputeCost,
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := newGatewayStore("generation", 0)
+			gateway := AgentToolGateway{Window: time.Second, Handlers: map[string]AgentToolHandler{"get_menu": handler}}
+			var err error
+			inStage(t, store, nil, func(ctx context.Context, stage AgentStage) {
+				// The pins of this stage make each handler reach its sources.
+				_, _, direct := handler(ctx, agentToolScope(stage), json.RawMessage(`{"place":"p1","date":"2026-12-20","stops":[]}`))
+				gateway.Handlers["get_menu"] = func(context.Context, AgentToolScope, json.RawMessage) (json.RawMessage, AgentToolRejection, error) {
+					return nil, "", direct
+				}
+				_, err = gateway.RunRound(ctx, stage, false, menuCalls(1))
+			})
+			var failed *AgentToolError
+			if !errors.As(err, &failed) || failed.Cause != AgentToolNotConfigured {
+				t.Errorf("error = %v, want not configured", err)
 			}
 		})
 	}
