@@ -15,15 +15,15 @@ const promotionWithGallery = {
   images: [
     {
       imageId: "2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b01",
-      url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='%232563eb'/%3E%3C/svg%3E",
+      url: "https://media.example.test/promotions/1.svg",
     },
     {
       imageId: "2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b02",
-      url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='%2316a34a'/%3E%3C/svg%3E",
+      url: "https://media.example.test/promotions/2.svg",
     },
     {
       imageId: "2c8f4a10-9e3b-4d7c-8a12-5f6e7d8c9b03",
-      url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='%23ea580c'/%3E%3C/svg%3E",
+      url: "https://media.example.test/promotions/3.svg",
     },
   ],
 };
@@ -31,6 +31,13 @@ const promotionWithGallery = {
 test.describe("Promotions in shared feed", () => {
   test.beforeEach(async ({ page }) => {
     await mockSignedOut(page);
+    await page.route("https://media.example.test/**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "image/svg+xml",
+        body: "<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='#2563eb'/></svg>",
+      }),
+    );
   });
 
   test("renders promotion badge, gallery, lightbox keyboard navigation, and passes axe/overflow checks", async ({
