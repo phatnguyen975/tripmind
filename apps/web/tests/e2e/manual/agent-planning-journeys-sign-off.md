@@ -8,7 +8,7 @@ This record supports **FEAT-006-T12.10** (the automated run record and the manua
 
 ### Environment Metadata
 
-- **Tested Revision:** `90eaa6c` on branch `feat/FEAT-006-T12-agent-integration`.
+- **Tested Revision:** `cdcfa56` on branch `feat/FEAT-006-T12-agent-integration`, which includes the review fixes of 2026-12-14.
 - **Date:** 2026-12-14.
 - **Environment:** local journey harness on macOS 26.4.1 (`apps/backend/cmd/journeyharness`): the real Go API on loopback (Go 1.26.5), disposable PostgreSQL 18.7 in Docker (`postgres:18`), an in-memory SMTP capture and Vite on `127.0.0.1:4173`. Node.js 26.6.0.
 - **Browser:** headless Chromium 159.0.8154.6 driven by Playwright 1.65.1.
@@ -25,7 +25,7 @@ From `apps/web/`: `npm run e2e:journeys -- plans/agent-`. From `docs/contracts/`
 
 ### Journey Outcomes
 
-All 36 Agent journeys passed in one run (4.8 minutes, one worker, no retry). The processing-limit journey takes 1.6 minutes of it because it spends 90 active seconds on the real clock.
+All 36 Agent journeys passed in one run (4.9 minutes, one worker, no retry). The processing-limit journey takes 1.6 minutes of it because it spends 90 active seconds on the real clock.
 
 | Journey                                                                                      | Acceptance           | Covers                                                 | Outcome |
 | -------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------ | ------- |
@@ -101,7 +101,15 @@ The Agent Planning scenario reported 141 requests with 0 failed and 205 assertio
 
 A throttled provider answer is not scripted by any journey.
 
-**What is retained.** For every scenario the evidence is this record and the assertions in the spec files at the tested revision. The harness keeps model request bodies in memory only and empties them between journeys. It writes the backend log under `apps/web/test-results/`, and that file was not present after the run, so no log or request body is retained. Playwright keeps traces and screenshots only for failures, and there were none. T12.8 asserts during the run that model requests and logs hold no synthetic name, email, access token or model API key.
+**What is retained.** The backend log of each run is kept: `apps/web/journey-logs/agent-journeys.log` (a copy of that run's `backend.log`, which the next run replaces) and `docs/contracts/journey-logs/agent-planning.log` (the Postman scenario). Both stay on the machine that ran them and are not committed. gitleaks finds no leak in them, and neither holds an email address or a token. The harness keeps model request bodies in memory only and empties them between journeys, so no request body is retained. Playwright keeps traces and screenshots only for failures, and there were none. T12.8 asserts during the run that model requests and logs hold no synthetic name, email, access token or model API key.
+
+### Review Follow-Up (2026-12-14)
+
+- At `90eaa6c`, T12.9-AC-02 was recorded as passing although the adoption and Save dialogs scrolled sideways at 320 px with 200% text in English, and the Save dialog's close button was out of view. The width check measured only the document, which an open modal never widens. It now measures the open dialog too; it failed on each of the two dialogs before its header was fixed and passes now.
+- The maintainer directed that every review finding be fixed. That covers this product change and the earlier traveler picker change (`8d12b0c`), for which no separate decision had been recorded.
+- The other journeys under `plans/` passed (19). The accounts, groups, places, publishing and harness smoke journeys gave 63 passes and 12 failures. The same 12 fail on the base `53a0da9`: ten under `accounts/` and the two image tests of `places/details-media-credits`. These journeys ran before the run setup helpers were shared, which changed only the Agent specs and `agentHarness.ts`.
+- The mocked browser specs that open the two dialogs passed (54), as did the unit tests related to them (737).
+- The headers of `8ce2985` and `89efdca` exceed 72 characters. Both are published, so they are not rewritten.
 
 ### Not Established by Automation
 
