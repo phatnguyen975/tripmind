@@ -229,6 +229,8 @@ test.describe("Agent allowance", () => {
   test("names the refresh button in a tooltip on hover and focus", async ({
     page,
   }) => {
+    // A scroll closes a tooltip, and a late one from moving focus would.
+    await page.setViewportSize({ width: 1280, height: 2000 });
     await setPreferences(page, "en", "light");
     const { refresh, start } = await open(page);
     const tooltip = page.getByRole("tooltip");
