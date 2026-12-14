@@ -79,5 +79,49 @@
       }
     ],
     "exposure-boundary": "Rely on the existing Agent Mode opt-in, AGENT_MODE_ENABLED on the backend and VITE_AGENT_MODE in production web builds, which stays off outside isolated development, CI and authorized release verification. Backend enforcement and its 429 responses may therefore merge before the web track handles them, and no real user sees the gap. The administrator limit page and operations sit in the FEAT-010 administrator area outside that opt-in, and they change only settings that admission reads. No public deployment exists. Before enabling Agent Mode publicly, verify the integrated candidate with the applied migration, both tracks merged, private no-store responses and sanitized quota telemetry. Obtain separate authorization under FEAT-013 for public exposure."
-  }
+  },
+  "tickets": [
+    {
+      "id": "FEAT-008-T01",
+      "native-ref": {
+        "number": 716,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/716"
+      }
+    },
+    {
+      "id": "FEAT-008-T02",
+      "native-ref": {
+        "number": 717,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/717"
+      }
+    },
+    {
+      "id": "FEAT-008-T03",
+      "native-ref": {
+        "number": 718,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/718"
+      }
+    },
+    {
+      "id": "FEAT-008-T04",
+      "native-ref": {
+        "number": 719,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/719"
+      }
+    },
+    {
+      "id": "FEAT-008-T05",
+      "native-ref": {
+        "number": 720,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/720"
+      }
+    },
+    {
+      "id": "FEAT-008-T06",
+      "native-ref": {
+        "number": 721,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/721"
+      }
+    }
+  ]
 }
