@@ -82,7 +82,8 @@ export function selectUnits(paths, { local = false } = {}) {
         "environment.agenix.json",
         "lefthook.yml",
       ].includes(path) ||
-      /^docs\/(?:blueprint\/|features\/|PRD\.md$|PROPOSAL\.md$)/.test(path)
+      /^docs\/(?:blueprint\/|features\/|PRD\.md$|PROPOSAL\.md$)/.test(path) ||
+      path.startsWith("tests/evaluation/")
     ) {
       continue;
     } else {

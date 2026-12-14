@@ -78,6 +78,10 @@ test("documentation and secret-scan changes need no application jobs", () => {
         "README.md",
         "apps/web/README.md",
         "docs/blueprint/test-strategy.md",
+        "docs/features/FEAT-007/evaluation-cli-contract.md",
+        "docs/features/FEAT-007/feature.agenix.json",
+        "docs/features/FEAT-007/spec.md",
+        "tests/evaluation/README.md",
         ".github/workflows/agenix-artifacts.yml",
         ".gitleaks.toml",
       ]),
@@ -97,11 +101,26 @@ test("individual workflows select their jobs and shared or unknown CI inputs sel
   for (const path of [
     "scripts/ci/detect-changes.mjs",
     ".github/workflows/ci-orchestration.yml",
+    "tests/evaluation-other/input.json",
     "new-root-config.toml",
   ]) {
     assert.deepEqual(active(selectUnits([path])), units, path);
     assert.deepEqual(active(selectUnits([path], { local: true })), [], path);
   }
+});
+
+test("evaluation files do not select application jobs or suppress other changes", () => {
+  const paths = [
+    "tests/evaluation/README.md",
+    "tests/evaluation/travel-eval/eval.mjs",
+    "tests/evaluation/travel-eval/dev-set/requests.jsonl",
+    "tests/evaluation/evidence/report.json",
+  ];
+  assert.deepEqual(active(selectUnits(paths)), []);
+  assert.deepEqual(
+    active(selectUnits([...paths, "apps/backend/cmd/eval/main.go"])),
+    ["backend", "contract"],
+  );
 });
 
 test("pull requests compare the base with the merge commit CI checks out", () => {
