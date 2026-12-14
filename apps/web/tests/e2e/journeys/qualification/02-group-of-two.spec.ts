@@ -230,6 +230,12 @@ async function expectEstimateOfSelections(
   return sum;
 }
 
+/** How far a forecast cell lies from the centre of Ho Chi Minh City. */
+function fromCentre(cell: string): number {
+  const [lat, lon] = cell.split(",").map(Number);
+  return (lat! - 10.78) ** 2 + (lon! - 106.7) ** 2;
+}
+
 /** Adds an outdoor stop and finds a start that breaks no planning rule. */
 async function addOutdoorStop(
   page: Page,
@@ -241,10 +247,13 @@ async function addOutdoorStop(
   const stops = draft.itinerary.flatMap((day) => day.stops);
   const inDraft = stops.map((stop) => stop.place.placeId);
   const { cachedCells } = await getOpenMeteoState();
-  const outdoor = OUTDOOR.find(
+  // A real-model draft can fill the afternoon, so the place nearest the city
+  // centre is tried first: a distant one, such as Củ Chi, leaves no start
+  // after the last stop before it closes.
+  const outdoor = OUTDOOR.filter(
     ({ place, cell }) =>
       !cachedCells.includes(cell) && !inDraft.includes(place.id),
-  );
+  ).sort((a, b) => fromCentre(a.cell) - fromCentre(b.cell))[0];
   if (!outdoor)
     throw new Error("No outdoor place in an uncached forecast cell.");
 
