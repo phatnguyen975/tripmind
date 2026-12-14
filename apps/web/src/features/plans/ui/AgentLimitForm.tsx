@@ -14,6 +14,7 @@ import {
   describeAgentLimitProblem,
   readDailyLimitEntry,
 } from "../model/agentUsageLimits";
+import { PauseLimitDialog } from "./PauseLimitDialog";
 
 /** What the last submission came to. */
 type Result =
@@ -47,11 +48,13 @@ export function AgentLimitForm({
   const field = useRef<HTMLInputElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
+  const save = useRef<HTMLButtonElement>(null);
   // Set at once, so that a second Enter cannot send before the next render.
   const sending = useRef(false);
   // `null` shows the stored value; typed text stays until it is saved.
   const [entry, setEntry] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [confirmingPause, setConfirmingPause] = useState(false);
 
   useEffect(() => {
     if (!result) return;
@@ -123,6 +126,15 @@ export function AgentLimitForm({
     },
   });
 
+  const send = (value: number) => {
+    sending.current = true;
+    change.mutate({
+      value,
+      from: limit.dailyLimit,
+      revision: limit.revision,
+    });
+  };
+
   const shown = entry ?? String(limit.dailyLimit);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -136,12 +148,9 @@ export function AgentLimitForm({
       return;
     }
     setResult(null);
-    sending.current = true;
-    change.mutate({
-      value: read.value,
-      from: limit.dailyLimit,
-      revision: limit.revision,
-    });
+    // Pausing a running scope is confirmed first. 0 again changes nothing.
+    if (read.value === 0 && limit.dailyLimit !== 0) setConfirmingPause(true);
+    else send(read.value);
   };
 
   const scope = copy[`scope.${limit.scope}`];
@@ -206,6 +215,7 @@ export function AgentLimitForm({
         <div>
           {/* Not `disabled`, which would drop keyboard focus. */}
           <Button
+            ref={save}
             type="submit"
             variant="primary"
             aria-disabled={change.isPending || undefined}
@@ -233,6 +243,16 @@ export function AgentLimitForm({
           {alertText}
         </p>
       ) : null}
+      <PauseLimitDialog
+        scope={limit.scope}
+        open={confirmingPause}
+        onCancel={() => setConfirmingPause(false)}
+        onConfirm={() => {
+          setConfirmingPause(false);
+          send(0);
+        }}
+        returnFocus={save}
+      />
     </div>
   );
 }

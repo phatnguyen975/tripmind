@@ -490,6 +490,100 @@ test.describe("Admin Agent Mode limits", () => {
     });
   }
 
+  /** Saves 0 on the individual card, which asks for confirmation. */
+  async function saveZero(page: Page, locale: "vi" | "en" = "en") {
+    const card = cards(page, locale)[0]!;
+    await card.getByRole("textbox").fill("0");
+    await card.getByRole("textbox").press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    return { card, dialog };
+  }
+
+  for (const [locale, theme, save] of [
+    ["vi", "light", text.vi.save],
+    ["en", "dark", text.en.save],
+  ] as const) {
+    test(`keeps focus in the pause dialog and passes axe in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await open(page, { locale, theme });
+      const { card, dialog } = await saveZero(page, locale);
+      const buttons = dialog.getByRole("button");
+      await expect(buttons).toHaveCount(3);
+      // Cancel is the second button, after the close icon.
+      await expect(buttons.nth(1)).toBeFocused();
+      await expectNoViolations(page);
+      for (let step = 0; step < 6; step++) {
+        await page.keyboard.press("Tab");
+        expect(
+          await dialog.evaluate((node) =>
+            node.contains(document.activeElement),
+          ),
+        ).toBe(true);
+      }
+
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(card.getByRole("button", { name: save })).toBeFocused();
+      await expect(card.getByText("8", { exact: true })).toBeVisible();
+    });
+  }
+
+  test("pauses a scope after confirmation", async ({ page }) => {
+    await open(page);
+    const { card, dialog } = await saveZero(page);
+    await dialog.getByRole("button", { name: "Pause individual runs" }).click();
+
+    const status = card.getByRole("status");
+    await expect(status).toContainText("Saved: 8 → 0.");
+    await expect(status).toBeFocused();
+    await expect(card.getByText("Paused", { exact: true })).toBeVisible();
+    await expect(historyTable(page).getByRole("row").nth(1)).toContainText(
+      "8 → 0",
+    );
+  });
+
+  test("opens the pause dialog without animation under reduced motion", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page);
+    const { dialog } = await saveZero(page);
+    expect(
+      await dialog.evaluate(
+        (node) =>
+          node.getAnimations({ subtree: true }).length +
+          Number(getComputedStyle(node).animationName !== "none"),
+      ),
+    ).toBe(0);
+  });
+
+  test.describe("by touch on a small screen", () => {
+    test.use({ viewport: { width: 320, height: 480 }, hasTouch: true });
+
+    test("keeps the dialog text and actions reachable", async ({ page }) => {
+      await open(page);
+      const { card, dialog } = await saveZero(page);
+      await expectNoOverflow(page);
+      for (const part of [
+        dialog.getByRole("heading"),
+        dialog.getByText(/every new individual Agent Mode run/),
+        dialog.getByRole("button", { name: "Cancel" }),
+        dialog.getByRole("button", { name: "Pause individual runs" }),
+      ]) {
+        await part.scrollIntoViewIfNeeded();
+        await expect(part).toBeInViewport({ ratio: 1 });
+      }
+
+      await dialog.getByRole("button", { name: "Cancel" }).tap();
+      await expect(dialog).toBeHidden();
+      await card.getByRole("button", { name: text.en.save }).tap();
+      await dialog.getByRole("button", { name: "Pause individual runs" }).tap();
+      await expect(card.getByRole("status")).toContainText("Saved: 8 → 0.");
+    });
+  });
+
   test("opens from the navigation and focuses the heading", async ({
     page,
   }) => {

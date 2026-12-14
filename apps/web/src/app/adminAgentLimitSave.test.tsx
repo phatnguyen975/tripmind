@@ -40,12 +40,14 @@ const stale = (current: ReturnType<typeof stored>) =>
   problem("agent-usage-limit-revision-stale", 409, { currentLimit: current });
 
 /**
- * Opens the page with both limits at their defaults. A change that `respond`
- * applies appears at the top of the history, as on the server.
+ * Opens the page with both limits at their defaults, unless `group` says
+ * otherwise. A change that `respond` applies appears at the top of the
+ * history, as on the server.
  */
 function openPage(
   respond: (request: ChangeRequest) => Response | Promise<Response> = applied,
   locale: "vi" | "en" = "en",
+  { group = stored("group", 10) } = {},
 ) {
   const changes = [change(1, "group")];
   const history = serveHistory(changes);
@@ -53,7 +55,7 @@ function openPage(
     http.get(`${api}/admin/agent-usage-limits`, () =>
       HttpResponse.json({
         individual: stored("individual", 5),
-        group: stored("group", 10),
+        group,
       }),
     ),
   );
@@ -64,7 +66,7 @@ function openPage(
       if (saved.revision > request.body.revision) {
         changes.unshift({
           ...change(0, request.scope as Scope),
-          previousLimit: 5,
+          previousLimit: request.scope === "group" ? group.dailyLimit : 5,
           newLimit: request.body.dailyLimit,
         });
       }
@@ -373,5 +375,182 @@ describe("Admin Agent Mode limit changes", () => {
         "Đã lưu: 5 → 8. Áp dụng ngay cho các lượt bắt đầu tiếp theo.",
       ),
     );
+  });
+});
+
+/** Types 0 into a card and saves, which asks for confirmation. */
+async function saveZero(user: User, name = "Shared runs per group") {
+  const target = await card(name);
+  await enter(user, target.field, "0");
+  await user.click(target.save());
+  return target;
+}
+
+const dialog = () => screen.findByRole("dialog");
+const noDialog = () =>
+  waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+describe("Admin Agent Mode pause confirmation", () => {
+  it.each([
+    [
+      "Individual runs per account",
+      "Pause individual Agent Mode runs?",
+      "From now on, every new individual Agent Mode run is refused until you set a value above 0. Runs already started continue and Manual Mode stays available. Group runs are not affected.",
+      "Pause individual runs",
+    ],
+    [
+      "Shared runs per group",
+      "Pause group Agent Mode runs?",
+      "From now on, every new group Agent Mode run is refused until you set a value above 0. Runs already started continue and Manual Mode stays available. Individual runs are not affected.",
+      "Pause group runs",
+    ],
+  ])(
+    "asks before pausing %s and sends nothing yet",
+    async (name, title, body, confirm) => {
+      serveSession("admin");
+      const { saves, user } = openPage();
+      await saveZero(user, name);
+
+      const modal = within(await dialog());
+      expect(await dialog()).toHaveAccessibleName(title);
+      expect(await dialog()).toHaveAccessibleDescription(body);
+      expect(modal.getByRole("button", { name: "Cancel" })).toHaveFocus();
+      expect(modal.getByRole("button", { name: "Close" })).toBeInTheDocument();
+      expect(modal.getByRole("button", { name: confirm }).className).toContain(
+        "--error",
+      );
+      expect(saves).toEqual([]);
+    },
+  );
+
+  it.each(["Cancel", "Close", "Escape"])(
+    "keeps the value after %s and returns focus to the save action",
+    async (way) => {
+      serveSession("admin");
+      const { saves, user } = openPage();
+      const { view, field, save } = await saveZero(user);
+      const modal = within(await dialog());
+
+      if (way === "Escape") await user.keyboard("{Escape}");
+      else await user.click(modal.getByRole("button", { name: way }));
+
+      await noDialog();
+      await waitFor(() => expect(save()).toHaveFocus());
+      expect(view.getByText("10", { selector: "strong" })).toBeInTheDocument();
+      expect(field).toHaveValue("0");
+      expect(view.getByRole("status")).toBeEmptyDOMElement();
+      expect(saves).toEqual([]);
+    },
+  );
+
+  it("saves 0 on confirmation and shows the scope paused", async () => {
+    serveSession("admin");
+    const { saves, user } = openPage();
+    await historyTable();
+    const { view } = await saveZero(user);
+
+    await user.click(
+      within(await dialog()).getByRole("button", { name: "Pause group runs" }),
+    );
+
+    const status = view.getByRole("status");
+    await waitFor(() => expect(status).toHaveTextContent("Saved: 10 → 0."));
+    expect(status).toHaveFocus();
+    await noDialog();
+    expect(saves).toEqual([
+      {
+        scope: "group",
+        body: { dailyLimit: 0, revision: 1 },
+        authorization: "Bearer admin-token",
+      },
+    ]);
+    expect(view.getByText("Paused")).toBeInTheDocument();
+    expect(view.getByText("0", { selector: "strong" })).toBeInTheDocument();
+    await waitFor(async () => {
+      const [, newest] = within(await historyTable()).getAllByRole("row");
+      expect(newest).toHaveTextContent("10 → 0");
+    });
+  });
+
+  it("asks nothing when the scope is already paused", async () => {
+    serveSession("admin");
+    const paused = stored("group", 0, 2, false);
+    const { saves, user } = openPage(() => HttpResponse.json(paused), "en", {
+      group: paused,
+    });
+    const { view, save } = await card("Shared runs per group");
+
+    await user.click(save());
+
+    await waitFor(() =>
+      expect(view.getByRole("status")).toHaveTextContent(
+        "Group is still 0. No change was recorded.",
+      ),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(saves).toHaveLength(1);
+  });
+
+  it("alerts a stale revision after confirmation and asks again", async () => {
+    serveSession("admin");
+    const { saves, user } = openPage(() =>
+      stale(stored("group", 12, 3, false)),
+    );
+    const { view, field, save } = await saveZero(user);
+
+    await user.click(
+      within(await dialog()).getByRole("button", { name: "Pause group runs" }),
+    );
+
+    const alert = await view.findByRole("alert");
+    expect(alert).toHaveTextContent("it is now 12 (revision 3)");
+    expect(alert).toHaveFocus();
+    expect(field).toHaveValue("0");
+
+    await user.click(save());
+
+    expect(await dialog()).toBeInTheDocument();
+    expect(saves).toHaveLength(1);
+  });
+
+  it("keeps the entry and alerts when pausing fails", async () => {
+    serveSession("admin");
+    const { user } = openPage(() => problem("internal-error", 500));
+    const { view, field } = await saveZero(user);
+
+    await user.click(
+      within(await dialog()).getByRole("button", { name: "Pause group runs" }),
+    );
+
+    const alert = await view.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Couldn't save. Your entry is kept; try again.",
+    );
+    expect(alert).toHaveFocus();
+    expect(field).toHaveValue("0");
+    expect(view.getByText("10", { selector: "strong" })).toBeInTheDocument();
+  });
+
+  it("asks in Vietnamese", async () => {
+    serveSession("admin");
+    const { user } = openPage(applied, "vi");
+    const view = within(
+      await screen.findByRole("region", { name: "Lượt dùng chung mỗi nhóm" }),
+    );
+
+    await enter(
+      user,
+      view.getByRole("textbox", { name: "Số lượt mỗi ngày" }),
+      "0",
+    );
+    await user.click(view.getByRole("button", { name: "Lưu lượt nhóm" }));
+
+    const modal = within(await dialog());
+    expect(await dialog()).toHaveAccessibleName(
+      "Tạm khoá lượt Agent Mode nhóm?",
+    );
+    for (const name of ["Huỷ", "Đóng", "Tạm khoá lượt nhóm"]) {
+      expect(modal.getByRole("button", { name })).toBeInTheDocument();
+    }
   });
 });
