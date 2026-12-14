@@ -38,11 +38,17 @@ type AgentStages struct {
 	Execute        func(context.Context, planning.AgentStage) (planning.AgentStageOutput, error)
 	// Stages are the run stages that Execute runs; nil means all of them.
 	Stages []string
+	// Now overrides time.Now for isolated test harnesses when non-nil.
+	Now func() time.Time
 }
 
 func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool,
 	settings accountSettings, agent config.AgentPlanningConfig, stages AgentStages,
 ) func() {
+	now := stages.Now
+	if now == nil {
+		now = time.Now
+	}
 	var wake, stop func()
 	// The stage runner publishes saved progress here and the streams follow it.
 	signals := &planning.AgentProgressSignals{}
@@ -75,6 +81,10 @@ func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Poo
 
 // planningServices composes the planning operations.
 func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config.AgentPlanningConfig, stages AgentStages, wake func()) planningapi.Services {
+	now := stages.Now
+	if now == nil {
+		now = time.Now
+	}
 	facts := places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: pool}}
 	evaluator := planning.Evaluator{
 		Evidence: planning.Evidence{
@@ -84,7 +94,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		},
 		Groups:    PlanningGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: pool}}),
 		Forecasts: PlanningForecasts(weather.NewClient(forecastConfig())),
-		Now:       time.Now,
+		Now:       now,
 	}
 	choices := PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: pool}})
 	sessions := postgres.PlanningSessions{Pool: pool, AgentModeEnabled: agent.Enabled}
@@ -105,7 +115,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		ScheduleList:  saves,
 		AgentUsageLimits: planning.AgentUsageLimitsService{
 			Store:          postgres.PlanningAgentUsageLimits{Pool: pool},
-			Now:            time.Now,
+			Now:            now,
 			OnLimitChanged: planningQuotaLimitChanged(slog.Default(), otel.Tracer("tripmind/planning")),
 		},
 	}
@@ -117,7 +127,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 			Sessions:   sessions,
 			Groups:     evaluator.Groups,
 			Allowances: postgres.PlanningAgentAllowances{Pool: pool},
-			Now:        time.Now,
+			Now:        now,
 		}
 		services.AgentProposals = &planning.AgentProposals{
 			Runs: *services.AgentSnapshots, Proposals: postgres.PlanningAgentSnapshots{Pool: pool},
@@ -133,14 +143,14 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 			Store:   postgres.PlanningAgentAdoptions{Pool: pool},
 		}
 		services.AgentSelections = &planning.AgentSelections{
-			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentSelections{Pool: pool}, Now: time.Now,
+			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentSelections{Pool: pool}, Now: now,
 		}
 		services.AgentConfirmations = &planning.AgentConfirmations{
-			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentConfirmations{Pool: pool}, Now: time.Now,
+			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentConfirmations{Pool: pool}, Now: now,
 			PendingLimit: agent.PendingLimit, Wake: wake,
 		}
 		services.AgentStart = planning.AgentAdmissions{
-			Store: postgres.PlanningAgentAdmissions{Pool: pool}, Now: time.Now,
+			Store: postgres.PlanningAgentAdmissions{Pool: pool}, Now: now,
 			OnQuotaRejected: planningQuotaRejection(slog.Default(), otel.Tracer("tripmind/planning")),
 			ProfileVersion:  cmp.Or(stages.ProfileVersion, agent.ProfileVersion), PendingLimit: agent.PendingLimit,
 			Wake: wake,

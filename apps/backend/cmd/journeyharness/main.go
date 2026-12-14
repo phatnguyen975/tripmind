@@ -239,12 +239,13 @@ func run(webOrigin, migrationsDir, logFile, realModelPath string) error {
 	}
 	maps.Copy(envValues, agentModelEnv(real))
 
+	clock := newHarnessClock()
 	// The handler gets its own long-lived context, not startCtx: the Agent
 	// workers and progress streams stop when their context ends.
 	api := newRestartableAPI(func(ctx context.Context) (http.Handler, func(), error) {
-		return bootstrap.NewHandler(ctx, func(key string) string {
+		return bootstrap.NewHandlerWithAgentStages(ctx, func(key string) string {
 			return envValues[key]
-		}, webOrigin)
+		}, webOrigin, bootstrap.AgentStages{Now: clock.Now})
 	})
 	if err := api.Restart(); err != nil {
 		return fmt.Errorf("bootstrap api handler: %w", err)
@@ -270,6 +271,7 @@ func run(webOrigin, migrationsDir, logFile, realModelPath string) error {
 	registerGroupControlRoutes(controlMux, pool)
 	registerPlanningControlRoutes(controlMux, pool, forecastGate)
 	registerAgentControlRoutes(controlMux, pool, dsn, model, meter, api, accounts.NewAccessTokens(accessKey), logs)
+	registerClockRoutes(controlMux, clock)
 	_, controlURL, closeControl, err := serveHTTP(controlMux)
 	if err != nil {
 		return fmt.Errorf("start control server: %w", err)
