@@ -240,3 +240,15 @@ export async function activateSpendingRelease(
 ): Promise<void> {
   await control("POST", "/agent/release/spending", { variant, holiday });
 }
+
+/**
+ * Whether the model API key the product sent shows up in a recorded request
+ * body or in the backend log. The key stays in the harness.
+ */
+export async function getModelKeyExposure(): Promise<{
+  received: boolean;
+  inRequests: boolean;
+  inLogs: boolean;
+}> {
+  return await control("GET", "/agent/model/key-exposure");
+}
