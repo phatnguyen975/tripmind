@@ -55,4 +55,12 @@ The CI-equivalent live-contract harness also starts disposable PostgreSQL 18, ap
 go -C ../../apps/backend test -tags integration,livecontract -count=1 -v ./tests/integration/... -run '^TestLiveContracts$'
 ```
 
+The Agent Planning scenario needs Agent Mode and a model it can script, so it runs against the journey harness API instead. It requires Docker with Linux containers, Go and installed npm dependencies. From this directory, run:
+
+```sh
+node tests/api/planning/agent-planning.run.mjs
+```
+
+The runner starts disposable PostgreSQL 18, the backend and the harness control server, whose model is scripted, passes their loopback addresses to the Postman CLI and stops them afterwards. The backend log of the latest run stays in `journey-logs/agent-planning.log`. Extra arguments go to `postman collection run`. It sends no request to a real model provider.
+
 The harness provides controlled email/OTP capture where a scenario needs it. Append `-args -postman` to the Go command to run the Postman scenarios against the same isolated backends: the password-session scenario, the Travel Groups scenario, which signs in synthetic members and suspends one through a test-only control server, the Manual Itineraries scenario, which sets up its group over HTTP, and the Publishing scenario, which signs in synthetic members, a business account and an administrator. Without the flag the Travel Groups, Manual Itineraries and Publishing scenarios are skipped. The flag exists only in the packages that run a scenario, so run it for one package, for example `./tests/integration/planning/`. The Itinerary Planning live-contract test controls the Open-Meteo forecast and makes no external network call. Never use shared or production services for mutating scenarios.

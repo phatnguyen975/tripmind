@@ -266,6 +266,7 @@ func TestLiveContracts(t *testing.T) {
 	t.Run("agent workspace", testLiveAgentWorkspace)
 	t.Run("agent start", testLiveAgentStart)
 	t.Run("agent result", testLiveAgentResult)
+	t.Run("agent save", testLiveAgentSave)
 	t.Run("postman", testPlanningPostman)
 }
 
@@ -417,6 +418,29 @@ func testLiveAgentResult(t *testing.T) {
 	run := proposalRead{startServer: &startServer{store: l.store}, runID: started.json(t)["runId"].(string),
 		work: postgres.PlanningAgentWork{Pool: l.store.pool, Now: time.Now}}
 	commitProposal(t, l.store, run.work, groupProposal(planning.AgentProposalComplete, 10))
+	// With a pending limit of one, one queued run of another workspace fills the
+	// queue.
+	other := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(week(tripDay(2), 1), budget+`,"mode":"agent"`))
+	l.conforms(t, other, sessionsPathItem, "post", http.StatusCreated)
+	l.conforms(t, l.call(t, linhID, http.MethodPost, other.header.Get("Location")+"/agent-runs", `{"inputRevision":1}`,
+		"Idempotency-Key: "+strings.Repeat("d", 16)), agentStartsItem, "post", http.StatusAccepted)
+	for _, tc := range []struct {
+		actor, body, problem string
+		status               int
+	}{
+		{"", revisionJSON(1), "invalid-access-token", http.StatusUnauthorized},
+		{linhID, `{}`, "invalid-input", http.StatusUnprocessableEntity},
+		{linhID, revisionJSON(2), "agent-selection-stale", http.StatusConflict},
+		{linhID, revisionJSON(1), "agent-queue-unavailable", http.StatusServiceUnavailable},
+	} {
+		refused := l.call(t, tc.actor, http.MethodPost, runPath+"/confirmation", tc.body)
+		l.conforms(t, refused, confirmationItem, "post", tc.status)
+		if got := refused.json(t)["type"]; got != "urn:tripmind:problem:"+tc.problem {
+			t.Fatalf("confirmation problem = %v, want %s", got, tc.problem)
+		}
+	}
+	l.conforms(t, l.call(t, linhID, http.MethodPost, other.header.Get("Location")+"/cancellation", ""),
+		cancelItem, "post", http.StatusOK)
 	confirmed := l.call(t, linhID, http.MethodPost, runPath+"/confirmation", revisionJSON(1))
 	l.conforms(t, confirmed, confirmationItem, "post", http.StatusAccepted)
 	// The result lies on the trip's date, which the adoption checks.
@@ -615,6 +639,68 @@ func testLiveAgentWorkspace(t *testing.T) {
 	l.store.exec(`UPDATE travel_groups SET organizer_account_id = $1 WHERE id = $2`, minhID, groupID)
 	l.store.exec(`DELETE FROM group_memberships WHERE account_id = $1 AND group_id = $2`, linhID, groupID)
 	l.conforms(t, l.call(t, linhID, http.MethodGet, runPath, ""), agentRunItem, "get", http.StatusNotFound)
+}
+
+// testLiveAgentSave saves the draft of a confirmed Agent run over HTTP. No
+// server composes generation here, so the store stands in for the proposal and
+// the published draft.
+func testLiveAgentSave(t *testing.T) {
+	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, true)
+	day := tripDay(2)
+	work := l.call(t, linhID, http.MethodPost, "/planning-sessions",
+		`{"scope":"group","groupId":"`+groupID+`","days":`+week(day, 1)+`,"startingPlaceId":"p017","mode":"agent"}`)
+	l.conforms(t, work, sessionsPathItem, "post", http.StatusCreated)
+	sessionPath := work.header.Get("Location")
+	sessionID := work.json(t)["sessionId"].(string)
+	empty := l.call(t, linhID, http.MethodPatch, sessionPath, change(1, `"participantIds":[]`))
+	l.conforms(t, empty, sessionItem, "patch", http.StatusUnprocessableEntity)
+
+	started := l.call(t, linhID, http.MethodPost, sessionPath+"/agent-runs", `{"inputRevision":1}`,
+		"Idempotency-Key: "+strings.Repeat("e", 16))
+	l.conforms(t, started, agentStartsItem, "post", http.StatusAccepted)
+	runID := started.json(t)["runId"].(string)
+	run := proposalRead{startServer: &startServer{store: l.store}, runID: runID,
+		work: postgres.PlanningAgentWork{Pool: l.pool, Now: time.Now}}
+	commitProposal(t, l.store, run.work, groupProposal(planning.AgentProposalComplete, 10))
+	l.conforms(t, l.call(t, linhID, http.MethodPost, sessionPath+"/agent-runs/"+runID+"/confirmation", revisionJSON(1)),
+		confirmationItem, "post", http.StatusAccepted)
+	// The selling release has the checked options that an Agent stop must select.
+	l.publishRelease(sellingRelease("hcm-r2", nil))
+	draft := strings.Replace(twoStopDraft(runID, 2, 3), "2026-12-12", day, 1)
+	l.exec(`UPDATE planning_sessions SET draft = $2::jsonb, draft_run_id = $3 WHERE id = $1`, sessionID, draft, runID)
+
+	review := l.reviewLive(t, linhID, sessionID)
+	if !review.saveable {
+		t.Fatalf("the Agent draft is not saveable: %v", review.violations)
+	}
+	const key = "live-agent-save-key-0001"
+	save := func(account string, status int) liveResponse {
+		t.Helper()
+		response := l.call(t, account, http.MethodPost, "/schedules", review.body(sessionID), "Idempotency-Key: "+key)
+		l.conforms(t, response, schedulesItem, "post", status)
+		return response
+	}
+	save(minhID, http.StatusNotFound)
+	saved := save(linhID, http.StatusCreated)
+	if replay := save(linhID, http.StatusOK); replay.json(t)["scheduleId"] != saved.json(t)["scheduleId"] {
+		t.Fatalf("replay = %s, saved = %s", replay.body, saved.body)
+	}
+
+	// A cancelled Agent session is never saved.
+	closed := l.call(t, linhID, http.MethodPost, "/planning-sessions", startBody(week(day, 1), budget+`,"mode":"agent"`))
+	l.conforms(t, closed, sessionsPathItem, "post", http.StatusCreated)
+	l.conforms(t, l.call(t, linhID, http.MethodPost, closed.header.Get("Location")+"/cancellation", ""),
+		cancelItem, "post", http.StatusOK)
+	review.input, review.draft = 1, 1
+	refused := l.call(t, linhID, http.MethodPost, "/schedules", review.body(closed.json(t)["sessionId"].(string)),
+		"Idempotency-Key: live-agent-save-key-0002")
+	l.conforms(t, refused, schedulesItem, "post", http.StatusConflict)
+	if got := refused.json(t)["type"]; got != "urn:tripmind:problem:planning-session-closed" {
+		t.Fatalf("Save of a cancelled session = %s", refused.body)
+	}
+	if got := l.count("schedules"); got != 1 {
+		t.Fatalf("schedules = %d, want 1", got)
+	}
 }
 
 const agentRunItem = "paths/planning/agent-run.yaml"

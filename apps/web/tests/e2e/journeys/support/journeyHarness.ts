@@ -400,6 +400,7 @@ export async function getOpenMeteoState(): Promise<OpenMeteoState> {
 }
 
 export interface PlanningEventRow {
+  mode: string;
   sequenceNo: number;
   kind: string;
   occurredAt: string;
@@ -433,6 +434,8 @@ export interface SavedScheduleRevisionRow {
   endDate: string;
   budgetVnd: number;
   warnings: Array<Record<string, unknown>>;
+  /** The Agent run that supplied the material; null for a manual schedule. */
+  originatingRunId: string | null;
   participants: SavedScheduleParticipantRow[];
   stops: SavedScheduleStopRow[];
 }
@@ -448,7 +451,22 @@ export interface SavedScheduleRow {
   revisions: SavedScheduleRevisionRow[];
 }
 
+export interface AgentRunState {
+  runId: string;
+  stage: string;
+  state: string;
+  outcome: string | null;
+  toolAttempts: number;
+  repairRounds: number;
+  processingMs: number;
+  inputRevision: number;
+  selectionRevision: number | null;
+  admittedAt: string;
+}
+
 export interface PlanningState {
+  /** The session's Agent runs, oldest first. */
+  runs: AgentRunState[];
   session: {
     sessionId: string;
     creatorId: string;

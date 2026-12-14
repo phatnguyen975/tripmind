@@ -105,7 +105,9 @@ func (c *planningControl) handleOpenMeteo(w http.ResponseWriter, _ *http.Request
 }
 
 type planningEvent struct {
-	SequenceNo    int64           `json:"sequenceNo"`
+	SequenceNo int64 `json:"sequenceNo"`
+	// Mode is the mode of the session, which its events do not store.
+	Mode          string          `json:"mode"`
 	Kind          string          `json:"kind"`
 	OccurredAt    time.Time       `json:"occurredAt"`
 	InputRevision int64           `json:"inputRevision"`
@@ -143,17 +145,20 @@ type stopRow struct {
 }
 
 type revisionRow struct {
-	RevisionNo     int64            `json:"revisionNo"`
-	AcceptedBy     string           `json:"acceptedBy"`
-	AcceptedAt     time.Time        `json:"acceptedAt"`
-	ReleaseVersion string           `json:"releaseVersion"`
-	OriginPlaceID  string           `json:"originPlaceId"`
-	StartDate      string           `json:"startDate"`
-	EndDate        string           `json:"endDate"`
-	BudgetVND      int64            `json:"budgetVnd"`
-	Warnings       json.RawMessage  `json:"warnings"`
-	Participants   []participantRow `json:"participants"`
-	Stops          []stopRow        `json:"stops"`
+	RevisionNo     int64           `json:"revisionNo"`
+	AcceptedBy     string          `json:"acceptedBy"`
+	AcceptedAt     time.Time       `json:"acceptedAt"`
+	ReleaseVersion string          `json:"releaseVersion"`
+	OriginPlaceID  string          `json:"originPlaceId"`
+	StartDate      string          `json:"startDate"`
+	EndDate        string          `json:"endDate"`
+	BudgetVND      int64           `json:"budgetVnd"`
+	Warnings       json.RawMessage `json:"warnings"`
+	// The Agent run that supplied the schedule's material, which no API
+	// response carries.
+	OriginatingRunID *string          `json:"originatingRunId"`
+	Participants     []participantRow `json:"participants"`
+	Stops            []stopRow        `json:"stops"`
 }
 
 type scheduleRow struct {
@@ -167,13 +172,28 @@ type scheduleRow struct {
 	Revisions         []revisionRow `json:"revisions"`
 }
 
+type agentRunRow struct {
+	RunID             string    `json:"runId"`
+	Stage             string    `json:"stage"`
+	State             string    `json:"state"`
+	Outcome           *string   `json:"outcome"`
+	ToolAttempts      int       `json:"toolAttempts"`
+	RepairRounds      int       `json:"repairRounds"`
+	ProcessingMs      int       `json:"processingMs"`
+	InputRevision     int64     `json:"inputRevision"`
+	SelectionRevision *int64    `json:"selectionRevision"`
+	AdmittedAt        time.Time `json:"admittedAt"`
+}
+
 // planningState is what the control endpoints return for a session: its row,
 // the schedules saved from it with their participants, the number of schedules
 // and stored Save replay mappings, and its planning_events in order. It is read
 // straight from PostgreSQL and is not a product response: it includes personal
 // caps, which no member-facing response may.
 type planningState struct {
-	Session          sessionRow      `json:"session"`
+	Session sessionRow `json:"session"`
+	// Runs are the session's Agent runs by admission.
+	Runs             []agentRunRow   `json:"runs"`
 	ScheduleCount    int             `json:"scheduleCount"`
 	SaveRequestCount int             `json:"saveRequestCount"`
 	Schedules        []scheduleRow   `json:"schedules"`
@@ -237,6 +257,24 @@ func loadPlanningState(ctx context.Context, pool *pgxpool.Pool, sessionID pgtype
 		return state, err
 	}
 
+	runRows, err := pool.Query(ctx, `
+		SELECT id::text, stage, state, NULLIF(outcome_code, ''), tool_attempt_count, repair_rounds_used,
+		       processing_ms, input_revision, selection_revision, admitted_at
+		FROM agent_runs WHERE session_id = $1 ORDER BY admitted_at, id
+	`, sessionID)
+	if err != nil {
+		return state, err
+	}
+	state.Runs, err = pgx.CollectRows(runRows, func(row pgx.CollectableRow) (agentRunRow, error) {
+		var r agentRunRow
+		err := row.Scan(&r.RunID, &r.Stage, &r.State, &r.Outcome, &r.ToolAttempts, &r.RepairRounds,
+			&r.ProcessingMs, &r.InputRevision, &r.SelectionRevision, &r.AdmittedAt)
+		return r, err
+	})
+	if err != nil {
+		return state, err
+	}
+
 	scheduleRows, err := pool.Query(ctx, `
 		SELECT id::text, creator_id::text, group_id::text, mode, current_revision_no, created_at, updated_at
 		FROM schedules WHERE session_id = $1 ORDER BY created_at, id
@@ -275,7 +313,7 @@ func loadPlanningState(ctx context.Context, pool *pgxpool.Pool, sessionID pgtype
 		return state, err
 	}
 	state.Events, err = pgx.CollectRows(eventRows, func(row pgx.CollectableRow) (planningEvent, error) {
-		var e planningEvent
+		e := planningEvent{Mode: state.Session.Mode}
 		err := row.Scan(&e.SequenceNo, &e.Kind, &e.OccurredAt, &e.InputRevision, &e.DraftRevision, &e.Detail)
 		return e, err
 	})
@@ -285,7 +323,7 @@ func loadPlanningState(ctx context.Context, pool *pgxpool.Pool, sessionID pgtype
 func loadRevisions(ctx context.Context, pool *pgxpool.Pool, scheduleID string) ([]revisionRow, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT r.revision_no, r.accepted_by::text, r.accepted_at, c.version, r.origin_place_id,
-		       r.start_date::text, r.end_date::text, r.budget_vnd, r.warnings
+		       r.start_date::text, r.end_date::text, r.budget_vnd, r.warnings, r.originating_run_id::text
 		FROM schedule_revisions r JOIN checked_releases c ON c.id = r.checked_release_id
 		WHERE r.schedule_id = $1 ORDER BY r.revision_no
 	`, scheduleID)
@@ -295,7 +333,7 @@ func loadRevisions(ctx context.Context, pool *pgxpool.Pool, scheduleID string) (
 	revisions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (revisionRow, error) {
 		var r revisionRow
 		err := row.Scan(&r.RevisionNo, &r.AcceptedBy, &r.AcceptedAt, &r.ReleaseVersion, &r.OriginPlaceID,
-			&r.StartDate, &r.EndDate, &r.BudgetVND, &r.Warnings)
+			&r.StartDate, &r.EndDate, &r.BudgetVND, &r.Warnings, &r.OriginatingRunID)
 		return r, err
 	})
 	if err != nil {

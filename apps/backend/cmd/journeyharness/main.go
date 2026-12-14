@@ -150,7 +150,10 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	// without a product change; every other host goes through unchanged.
 	realTransport := http.DefaultTransport
 	forecastGate := newOpenMeteoGate(realTransport, time.Now)
-	http.DefaultTransport = forecastGate
+	// The product's model client sets no transport either. The scripted
+	// provider answers its reserved host, so no model request is sent.
+	model := newScriptedModel(forecastGate, time.Now)
+	http.DefaultTransport = model
 	defer func() { http.DefaultTransport = realTransport }()
 
 	media := newMediaStub()
@@ -177,10 +180,13 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	defer closeJWKS()
 	_ = jwksListener
 
+	// Kept, so a control can sign a token that the product accepts.
+	accessKey := randomKey()
+
 	envValues := map[string]string{
 		"GIN_MODE":                     "release",
 		"DATABASE_URL":                 dsn,
-		"ACCESS_TOKEN_SIGNING_KEY":     randomBase64Key(),
+		"ACCESS_TOKEN_SIGNING_KEY":     base64.StdEncoding.EncodeToString(accessKey),
 		"REGISTRATION_REF_SIGNING_KEY": randomBase64Key(),
 		"ACTIVATION_CODE_DIGEST_KEY":   randomBase64Key(),
 		"GOOGLE_CLIENT_ID":             journeyGoogleClientID,
@@ -198,21 +204,32 @@ func run(webOrigin, migrationsDir, logFile string) error {
 		"GROUP_INVITATION_ATTEMPT_WINDOW_MINUTES": "15",
 		"GROUP_INVITATION_PREVIEW_MAX_ATTEMPTS":   "30",
 		"GROUP_INVITATION_JOIN_MAX_ATTEMPTS":      "10",
+		// Agent Mode against the scripted provider, under a pinned profile.
+		"AGENT_MODE_ENABLED":          "true",
+		"AGENT_MODEL_PROFILE_VERSION": "journey-1",
+		"AGENT_MODEL_ENDPOINT":        modelEndpoint,
+		"AGENT_MODEL_ID":              "journey-scripted",
+		"AGENT_MODEL_API_KEY":         randomBase64Key(),
+		"AGENT_PENDING_LIMIT":         "10",
 	}
 
-	apiHandler, closeHandler, err := bootstrap.NewHandler(startCtx, func(key string) string {
-		return envValues[key]
-	}, webOrigin)
-	if err != nil {
+	// The handler gets its own long-lived context, not startCtx: the Agent
+	// workers and progress streams stop when their context ends.
+	api := newRestartableAPI(func(ctx context.Context) (http.Handler, func(), error) {
+		return bootstrap.NewHandler(ctx, func(key string) string {
+			return envValues[key]
+		}, webOrigin)
+	})
+	if err := api.Restart(); err != nil {
 		return fmt.Errorf("bootstrap api handler: %w", err)
 	}
-	defer closeHandler()
+	defer api.Stop()
 
 	wrappedAPI := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if ip := r.Header.Get("X-Journey-Client-IP"); ip != "" {
 			r.RemoteAddr = ip + ":12345"
 		}
-		apiHandler.ServeHTTP(w, r)
+		api.ServeHTTP(w, r)
 	})
 	_, apiURL, closeAPI, err := serveHTTP(wrappedAPI)
 	if err != nil {
@@ -226,6 +243,7 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	registerPlaceControlRoutes(controlMux, pool, dsn, media)
 	registerGroupControlRoutes(controlMux, pool)
 	registerPlanningControlRoutes(controlMux, pool, forecastGate)
+	registerAgentControlRoutes(controlMux, pool, dsn, model, api, accounts.NewAccessTokens(accessKey), logs)
 	_, controlURL, closeControl, err := serveHTTP(controlMux)
 	if err != nil {
 		return fmt.Errorf("start control server: %w", err)
@@ -275,8 +293,12 @@ func serveHTTP(handler http.Handler) (net.Listener, string, func(), error) {
 	return listener, "http://" + listener.Addr().String(), closeFn, nil
 }
 
-func randomBase64Key() string {
+func randomKey() []byte {
 	var b [32]byte
 	_, _ = rand.Read(b[:])
-	return base64.StdEncoding.EncodeToString(b[:])
+	return b[:]
+}
+
+func randomBase64Key() string {
+	return base64.StdEncoding.EncodeToString(randomKey())
 }

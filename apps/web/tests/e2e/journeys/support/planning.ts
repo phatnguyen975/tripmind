@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { getJourneyEnv, getOpenMeteoState } from "./journeyHarness.js";
 
 /** A calendar date in Vietnam's time zone, the date Itinerary Planning uses. */
@@ -116,4 +117,22 @@ export async function planningApi<T = unknown>(
     headers: res.headers,
     body: (text && isJson ? JSON.parse(text) : text || null) as T,
   };
+}
+
+/** The first published public holiday beyond the forecast horizon. */
+export function nextHoliday(): string {
+  const after = tripDate(7);
+  const dates = [2026, 2027].flatMap((year) => {
+    const file = new URL(
+      `../../../../../../data/vn-public-holidays/${year}/holidays-VN-${year}-r1.json`,
+      import.meta.url,
+    );
+    const calendar = JSON.parse(readFileSync(file, "utf8")) as {
+      holidays: Array<{ date: string }>;
+    };
+    return calendar.holidays.map((holiday) => holiday.date);
+  });
+  const next = dates.sort().find((day) => day > after);
+  if (!next) throw new Error(`no published holiday after ${after}`);
+  return next;
 }

@@ -108,7 +108,7 @@ func seedHcmR1(ctx context.Context, dsn string) error {
 	}
 	defer func() { _ = os.RemoveAll(reviewDir) }()
 
-	if err := writeSyntheticReviewFiles(checkedRoot, "hcm-r1", reviewDir); err != nil {
+	if err := writeSyntheticReviewFiles(checkedRoot, "hcm-r1", reviewDir, allFreePlaces); err != nil {
 		return err
 	}
 
@@ -130,7 +130,19 @@ func seedHcmR1(ctx context.Context, dsn string) error {
 	return nil
 }
 
-func writeSyntheticReviewFiles(checkedRoot, version, dir string) error {
+// The synthetic review checks the free-entry options of every free place, or,
+// for a release that leaves Agent Mode short of places, of the first seven.
+const (
+	allFreePlaces       = 0
+	shortfallFreePlaces = 7
+)
+
+// checkedAddOnItem is motorbike parking at p014, which the synthetic review
+// checks as an add-on so that journeys have a priced option to take a quantity
+// of.
+const checkedAddOnItem = "p014-m2"
+
+func writeSyntheticReviewFiles(checkedRoot, version, dir string, freePlaces int) error {
 	raw, err := os.ReadFile(filepath.Join(checkedRoot, "hcm-r1", "menu_items.json"))
 	if err != nil {
 		return fmt.Errorf("read menu_items.json: %w", err)
@@ -151,11 +163,22 @@ func writeSyntheticReviewFiles(checkedRoot, version, dir string) error {
 		Effect   string   `json:"visit_price_effect"`
 		Evidence evidence `json:"evidence"`
 	}
+	free, err := freeEntryItems(checkedRoot, version, freePlaces)
+	if err != nil {
+		return err
+	}
 	options := make([]optionReview, 0, len(items))
 	for _, item := range items {
+		effect := "unresolved"
+		switch {
+		case free[item.ID]:
+			effect = "covers_visit"
+		case item.ID == checkedAddOnItem:
+			effect = "add_on"
+		}
 		options = append(options, optionReview{
 			ItemID: item.ID,
-			Effect: "unresolved",
+			Effect: effect,
 			Evidence: evidence{
 				SourceFile: "menu_items.json",
 				SourceID:   item.ID,
@@ -187,6 +210,60 @@ func writeSyntheticReviewFiles(checkedRoot, version, dir string) error {
 	}
 	if err := os.WriteFile(filepath.Join(dir, "holiday-hours.json"), hh, 0o600); err != nil {
 		return fmt.Errorf("write holiday-hours.json: %w", err)
+	}
+	return nil
+}
+
+// freeEntryItems are the zero-priced options of the places that are free to
+// enter, of the first limit of those places when limit is positive. The
+// synthetic review checks them as covering the visit, without which Agent Mode
+// finds no eligible place.
+func freeEntryItems(checkedRoot, version string, limit int) (map[string]bool, error) {
+	var places []struct {
+		ID    string `json:"id"`
+		Price *int64 `json:"ticket_price_vnd"`
+	}
+	if err := readChecked(checkedRoot, version, "places.json", &places); err != nil {
+		return nil, err
+	}
+	var items []struct {
+		ID    string `json:"item_id"`
+		Place string `json:"place_id"`
+		Price *int64 `json:"price_vnd"`
+	}
+	if err := readChecked(checkedRoot, "hcm-r1", "menu_items.json", &items); err != nil {
+		return nil, err
+	}
+	free := map[string]bool{}
+	for _, place := range places {
+		free[place.ID] = place.Price != nil && *place.Price == 0
+	}
+	offered := map[string][]string{}
+	for _, item := range items {
+		if free[item.Place] && item.Price != nil && *item.Price == 0 {
+			offered[item.Place] = append(offered[item.Place], item.ID)
+		}
+	}
+	covered, eligible := map[string]bool{}, 0
+	for _, place := range places {
+		if len(offered[place.ID]) == 0 || (limit > 0 && eligible == limit) {
+			continue
+		}
+		eligible++
+		for _, item := range offered[place.ID] {
+			covered[item] = true
+		}
+	}
+	return covered, nil
+}
+
+func readChecked(checkedRoot, version, name string, into any) error {
+	raw, err := os.ReadFile(filepath.Join(checkedRoot, version, name))
+	if err != nil {
+		return fmt.Errorf("read %s: %w", name, err)
+	}
+	if err := json.Unmarshal(raw, into); err != nil {
+		return fmt.Errorf("parse %s: %w", name, err)
 	}
 	return nil
 }
@@ -227,8 +304,17 @@ func syntheticDefaultVisits(checkedRoot, version string) ([]any, error) {
 }
 
 func activateHcmR2(ctx context.Context, pool *pgxpool.Pool, dsn string) error {
+	return activateCopyOfHcmR1(ctx, pool, dsn, "hcm-r2", allFreePlaces, nil)
+}
+
+// activateCopyOfHcmR1 activates hcm-r1 published again under another version,
+// with the review of freePlaces places and the given change, publishing it on
+// first use.
+func activateCopyOfHcmR1(ctx context.Context, pool *pgxpool.Pool, dsn, version string, freePlaces int,
+	change func(*dataimport.Checked) error,
+) error {
 	var exists bool
-	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM checked_releases WHERE version = 'hcm-r2')`).Scan(&exists); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM checked_releases WHERE version = $1)`, version).Scan(&exists); err != nil {
 		return err
 	}
 	if exists {
@@ -240,20 +326,36 @@ func activateHcmR2(ctx context.Context, pool *pgxpool.Pool, dsn string) error {
 		if _, err := tx.Exec(ctx, `UPDATE checked_releases SET is_active = false WHERE is_active`); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE checked_releases SET is_active = true WHERE version = 'hcm-r2'`); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE checked_releases SET is_active = true WHERE version = $1`, version); err != nil {
 			return err
 		}
 		return tx.Commit(ctx)
 	}
 
-	checkedRoot := filepath.Join("..", "..", "data", "checked-data")
-	reviewDir, err := os.MkdirTemp("", "tripmind-journey-r2-*")
+	r, err := loadHcmR1(freePlaces)
 	if err != nil {
 		return err
 	}
+	if change != nil {
+		if err := change(&r); err != nil {
+			return err
+		}
+	}
+	r.Version = version
+	return importer.Publish(ctx, config.PostgreSQLConfig{DSN: dsn}, nil, &r, dataimport.ImageEntries(r.Version, r.Places))
+}
+
+// loadHcmR1 reads the repository's hcm-r1 release with a synthetic review of
+// freePlaces places.
+func loadHcmR1(freePlaces int) (dataimport.Checked, error) {
+	checkedRoot := filepath.Join("..", "..", "data", "checked-data")
+	reviewDir, err := os.MkdirTemp("", "tripmind-journey-review-*")
+	if err != nil {
+		return dataimport.Checked{}, fmt.Errorf("create temp review dir: %w", err)
+	}
 	defer func() { _ = os.RemoveAll(reviewDir) }()
-	if err := writeSyntheticReviewFiles(checkedRoot, "hcm-r1", reviewDir); err != nil {
-		return err
+	if err := writeSyntheticReviewFiles(checkedRoot, "hcm-r1", reviewDir, freePlaces); err != nil {
+		return dataimport.Checked{}, err
 	}
 	r, err := dataimport.LoadChecked(
 		checkedRoot,
@@ -262,10 +364,9 @@ func activateHcmR2(ctx context.Context, pool *pgxpool.Pool, dsn string) error {
 		filepath.Join(reviewDir, "holiday-hours.json"),
 	)
 	if err != nil {
-		return err
+		return dataimport.Checked{}, fmt.Errorf("load hcm-r1: %w", err)
 	}
-	r.Version = "hcm-r2"
-	return importer.Publish(ctx, config.PostgreSQLConfig{DSN: dsn}, nil, &r, dataimport.ImageEntries(r.Version, r.Places))
+	return r, nil
 }
 
 func registerPlaceControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn string, media *mediaStub) {

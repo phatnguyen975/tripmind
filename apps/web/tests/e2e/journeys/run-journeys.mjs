@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webDir = path.resolve(__dirname, "../../..");
 const backendDir = path.resolve(webDir, "../backend");
-const logFile = path.resolve(webDir, "test-results/journeys/backend.log");
+// Outside test-results/, which Playwright empties when a run starts.
+const logFile = path.resolve(webDir, "journey-logs/backend.log");
 const buildDir = fs.mkdtempSync(path.join(os.tmpdir(), "tripmind-journey-"));
 const harnessBin = path.join(
   buildDir,

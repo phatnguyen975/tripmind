@@ -43,6 +43,8 @@ export interface StartPlanOptions {
   groupName?: string;
   /** The first trip date, `YYYY-MM-DD`. */
   date: string;
+  /** Plan with AI instead of by hand. */
+  agent?: boolean;
   /** The individual budget in VND; ignored for a group trip. */
   budgetVnd?: number;
   /** The place each day starts from; the walking street by default. */
@@ -58,6 +60,7 @@ export async function startPlanThroughForm(
   {
     groupName,
     date,
+    agent,
     budgetVnd,
     startingPlace = PLACES.nguyenHue,
   }: StartPlanOptions,
@@ -67,6 +70,9 @@ export async function startPlanThroughForm(
     page.getByRole("heading", { level: 1, name: "Lập kế hoạch mới" }),
   ).toBeVisible();
 
+  if (agent) {
+    await page.getByRole("radio", { name: "Lập lịch với AI" }).check();
+  }
   if (groupName) {
     await page.getByRole("radio", { name: "Một nhóm" }).check();
     await page.getByRole("radio", { name: new RegExp(groupName) }).check();

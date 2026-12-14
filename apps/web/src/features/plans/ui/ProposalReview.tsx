@@ -130,11 +130,11 @@ export function ProposalReview({
               <h2 id={titleId} className="text-xl font-bold">
                 {copy.proposalTitle}
               </h2>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span id={travelerLabel} className="font-semibold">
                   {copy.proposalTraveler}
                 </span>
-                <div className="w-44">
+                <div className="w-44 max-w-full">
                   <Select
                     id={travelerSelect}
                     labelledBy={travelerLabel}
