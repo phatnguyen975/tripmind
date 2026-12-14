@@ -224,3 +224,19 @@ export async function waitForRunState(
     .toBe(state);
   return latest as unknown as PlanningState;
 }
+
+/**
+ * A release of the spending and Save journeys, which price Dinh Độc Lập at
+ * 70,000 VND with 15,000 and 20,000 VND add-ons. Each one but `checked` then
+ * changes one fact: the admission price, an add-on's charge, an add-on's
+ * availability or the place's hours on the holiday. `restoreHcmR1` undoes it.
+ */
+export type SpendingRelease =
+  "checked" | "repriced" | "unresolvedAddOn" | "retiredAddOn" | "holidayClosed";
+
+export async function activateSpendingRelease(
+  variant: SpendingRelease,
+  holiday?: string,
+): Promise<void> {
+  await control("POST", "/agent/release/spending", { variant, holiday });
+}
