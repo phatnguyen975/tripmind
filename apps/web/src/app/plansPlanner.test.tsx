@@ -70,10 +70,14 @@ describe("planner", () => {
     serveSession("member");
     serveRead(oneStop());
     const bodies: unknown[] = [];
+    let releaseDraftResponse!: () => void;
+    const draftResponseReady = new Promise<void>((resolve) => {
+      releaseDraftResponse = resolve;
+    });
     server.use(
       http.put(`${api}/planning-sessions/:id/draft`, async ({ request }) => {
         bodies.push(await request.json());
-        await delay(30);
+        await draftResponseReady;
         return HttpResponse.json({
           ...oneStop({ draftRevision: 2 }, 570, 660),
           updatedAt: "2026-12-07T03:05:00Z",
@@ -89,9 +93,13 @@ describe("planner", () => {
     fireEvent.change(startField(), { target: { value: "09:30" } });
     await user.tab();
 
-    await waitFor(() => expect(startField()).toBeDisabled());
-    expect(durationField()).toBeDisabled();
-    expect(screen.getByText("Đang lưu bản nháp…")).toBeVisible();
+    try {
+      await waitFor(() => expect(startField()).toBeDisabled());
+      expect(durationField()).toBeDisabled();
+      expect(screen.getByText("Đang lưu bản nháp…")).toBeVisible();
+    } finally {
+      releaseDraftResponse();
+    }
 
     await waitFor(() => expect(startField()).toBeEnabled());
     expect(bodies).toEqual([
