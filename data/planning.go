@@ -59,7 +59,7 @@ func importerArgs(root string, args []string) []string {
 	if command != "seed-calendars" {
 		result = append(result, "-root", filepath.Join(root, "data", "checked-data"), "-images", filepath.Join(root, ".agenix", "images"))
 		if version != "" {
-			result = append(result, "-review", filepath.Join(root, ".agenix", "data-inputs", version))
+			result = append(result, "-review", filepath.Join(root, "data", "release-inputs", version))
 		}
 	}
 	return result

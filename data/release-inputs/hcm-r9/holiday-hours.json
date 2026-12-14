@@ -1,0 +1,497 @@
+{
+  "version": "hcm-r9",
+  "overrides": [
+    {
+      "place_id": "p004",
+      "local_date": "2027-01-01",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-02-05",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-02-06",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-02-07",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-02-08",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-02-09",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-02-10",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-04-16",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-04-30",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-05-01",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-05-03",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-09-02",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-09-03",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p004",
+      "local_date": "2027-11-24",
+      "periods": [
+        [
+          "08:00",
+          "17:00"
+        ]
+      ],
+      "source_url": "https://hcmc-museum.edu.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-01-01",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-02-05",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-02-06",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-02-07",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-02-08",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-02-09",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-02-10",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-04-16",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-04-30",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-05-01",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-05-03",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-09-02",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-09-03",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p013",
+      "local_date": "2027-11-24",
+      "periods": [
+        [
+          "07:00",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://dinhdoclap.gov.vn/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-01-01",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-02-05",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-02-06",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-02-07",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-02-08",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-02-10",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-04-16",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-04-30",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-05-01",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-05-03",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-09-02",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-09-03",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    },
+    {
+      "place_id": "p048",
+      "local_date": "2027-11-24",
+      "periods": [
+        [
+          "08:30",
+          "18:00"
+        ]
+      ],
+      "source_url": "https://damsenwaterpark.com.vn/gia-ve-khach-le-dam-sen-nuoc-2026/",
+      "checked_at": "2026-12-14"
+    }
+  ]
+}

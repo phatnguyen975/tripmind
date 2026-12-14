@@ -15,7 +15,7 @@ func TestImporterArgsCheckedRelease(t *testing.T) {
 		"-calendar", filepath.Join(root, calendar),
 		"-root", filepath.Join(root, "data", "checked-data"),
 		"-images", filepath.Join(root, ".agenix", "images"),
-		"-review", filepath.Join(root, ".agenix", "data-inputs", "hcm-r1"),
+		"-review", filepath.Join(root, "data", "release-inputs", "hcm-r1"),
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
