@@ -130,7 +130,8 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		}
 		services.AgentStart = planning.AgentAdmissions{
 			Store: postgres.PlanningAgentAdmissions{Pool: pool}, Now: time.Now,
-			ProfileVersion: cmp.Or(stages.ProfileVersion, agent.ProfileVersion), PendingLimit: agent.PendingLimit,
+			OnQuotaRejected: planningQuotaRejection(slog.Default(), otel.Tracer("tripmind/planning")),
+			ProfileVersion:  cmp.Or(stages.ProfileVersion, agent.ProfileVersion), PendingLimit: agent.PendingLimit,
 			Wake: wake,
 		}
 	}

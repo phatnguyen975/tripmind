@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 	"go.opentelemetry.io/otel/attribute"
@@ -46,6 +47,31 @@ func planningRunEvidence(logger *slog.Logger, tracer trace.Tracer) func(context.
 		}
 		if logger != nil && logger.Enabled(ctx, slog.LevelInfo) {
 			record := slog.NewRecord(event.At, slog.LevelInfo, "Agent run evidence", 0)
+			record.AddAttrs(slog.String("service", "tripmind-backend"))
+			for _, field := range fields {
+				record.AddAttrs(slog.Any(string(field.Key), field.Value.AsInterface()))
+			}
+			_ = logger.Handler().Handle(ctx, record)
+		}
+	}
+}
+
+// planningQuotaRejection emits a sanitized operational event for a rejected daily-allowance start.
+func planningQuotaRejection(logger *slog.Logger, tracer trace.Tracer) func(context.Context, planning.DailyAllowanceRejectedError) {
+	return func(ctx context.Context, rejected planning.DailyAllowanceRejectedError) {
+		now := time.Now().UTC()
+		fields := []attribute.KeyValue{
+			attribute.String("scope", string(rejected.Scope)),
+			attribute.Int("daily_limit", rejected.DailyLimit),
+			attribute.String("accounting_date", rejected.AccountingDate),
+			attribute.Bool("disabled", rejected.Disabled()),
+		}
+		if tracer != nil {
+			_, span := tracer.Start(ctx, "planning.quota.rejected", trace.WithTimestamp(now), trace.WithAttributes(fields...))
+			span.End(trace.WithTimestamp(now))
+		}
+		if logger != nil && logger.Enabled(ctx, slog.LevelInfo) {
+			record := slog.NewRecord(now, slog.LevelInfo, "Agent daily allowance rejected", 0)
 			record.AddAttrs(slog.String("service", "tripmind-backend"))
 			for _, field := range fields {
 				record.AddAttrs(slog.Any(string(field.Key), field.Value.AsInterface()))

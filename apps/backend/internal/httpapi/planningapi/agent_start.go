@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
@@ -101,6 +103,35 @@ func writeAgentStartError(c *gin.Context, err error, sessions SessionReader, act
 	case errors.Is(err, planning.ErrAgentQueueFull):
 		httpapi.WriteProblemKind(c, http.StatusServiceUnavailable, "agent-queue-unavailable", "Agent planning is busy", "Keep your draft and retry the same start later.")
 	default:
+		var rejected *planning.DailyAllowanceRejectedError
+		if errors.As(err, &rejected) {
+			writeDailyAllowanceRejected(c, rejected)
+			return
+		}
 		writeSessionError(c, err)
 	}
+}
+
+func writeDailyAllowanceRejected(c *gin.Context, rejected *planning.DailyAllowanceRejectedError) {
+	c.Header("Cache-Control", "no-store")
+	problemType := "urn:tripmind:problem:agent-daily-allowance-exhausted"
+	title := "Daily Agent Mode runs used up"
+	detail := "Your " + string(rejected.Scope) + " Agent Mode runs for today are used up. Keep planning in Manual Mode or start a new run after midnight."
+	if rejected.Disabled() {
+		problemType = "urn:tripmind:problem:agent-daily-allowance-disabled"
+		title = "Agent Mode starts are unavailable"
+		detail = "New " + string(rejected.Scope) + " Agent Mode runs are currently unavailable. Keep planning in Manual Mode."
+	} else {
+		c.Header("Retry-After", strconv.Itoa(rejected.RetryAfterSeconds))
+	}
+	httpapi.WriteProblem(c, http.StatusTooManyRequests, map[string]any{
+		"type":           problemType,
+		"title":          title,
+		"status":         http.StatusTooManyRequests,
+		"detail":         detail,
+		"scope":          string(rejected.Scope),
+		"dailyLimit":     rejected.DailyLimit,
+		"accountingDate": rejected.AccountingDate,
+		"resetAt":        rejected.ResetAt.Format(time.RFC3339),
+	})
 }

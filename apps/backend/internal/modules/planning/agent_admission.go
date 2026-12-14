@@ -61,11 +61,12 @@ type AgentAdmissionResult struct {
 }
 
 type AgentAdmissions struct {
-	Store          AgentAdmissionStore
-	Now            func() time.Time
-	ProfileVersion string
-	PendingLimit   int
-	Wake           func()
+	Store           AgentAdmissionStore
+	Now             func() time.Time
+	ProfileVersion  string
+	PendingLimit    int
+	Wake            func()
+	OnQuotaRejected func(context.Context, DailyAllowanceRejectedError)
 }
 
 // Start admits new proposal work. Only a committed admission wakes the executor.
@@ -98,6 +99,10 @@ func (a AgentAdmissions) StartWithResult(ctx context.Context, actor Actor, reque
 		ProfileVersion: a.ProfileVersion, AdmittedAt: a.Now(), PendingLimit: a.PendingLimit,
 	})
 	if err != nil {
+		var rejected *DailyAllowanceRejectedError
+		if errors.As(err, &rejected) && a.OnQuotaRejected != nil {
+			a.OnQuotaRejected(ctx, *rejected)
+		}
 		return AgentAdmissionResult{}, err
 	}
 	if !result.Replayed && a.Wake != nil {
