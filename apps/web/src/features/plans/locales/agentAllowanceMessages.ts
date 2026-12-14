@@ -1,7 +1,9 @@
 import type { SupportedLocale } from "@/shared/i18n";
 
 // The allowance group of the Agent Mode panel at /plans/:sessionId
-// (FEAT-008-T05). The copy follows the approved FEAT-008 UI prototype.
+// (FEAT-008-T05). The copy follows the approved FEAT-008 UI prototype, except
+// that each refusal is one whole sentence per scope: filling a scope phrase
+// into a shared template repeated words.
 const vi = {
   title: "Lượt Agent Mode hôm nay",
   "chip.available": "Còn lượt",
@@ -23,12 +25,14 @@ const vi = {
   manualLink: "tạo kế hoạch thủ công",
   refresh: "Làm mới số lượt",
   refreshed: "Đã cập nhật số lượt.",
-  "rejected.exhausted":
-    "Không thể bắt đầu: {scope} đã hết lượt hôm nay. Bản nháp của bạn không thay đổi. Có thể bắt đầu lượt mới sau {time}.",
-  "rejected.disabled":
-    "Không thể bắt đầu: lượt Agent Mode {scope} mới đang bị tạm khoá. Bản nháp của bạn không thay đổi.",
-  "rejectedScope.individual": "lượt cá nhân",
-  "rejectedScope.group": "lượt dùng chung của nhóm",
+  "rejected.exhausted.individual":
+    "Không thể bắt đầu: bạn đã dùng hết lượt cá nhân hôm nay. Bản nháp của bạn không thay đổi. Có thể bắt đầu lượt mới sau {time}.",
+  "rejected.exhausted.group":
+    "Không thể bắt đầu: nhóm đã dùng hết lượt dùng chung hôm nay. Bản nháp của bạn không thay đổi. Có thể bắt đầu lượt mới sau {time}.",
+  "rejected.disabled.individual":
+    "Không thể bắt đầu: lượt Agent Mode cá nhân mới đang bị tạm khoá. Bản nháp của bạn không thay đổi.",
+  "rejected.disabled.group":
+    "Không thể bắt đầu: lượt Agent Mode nhóm mới đang bị tạm khoá. Bản nháp của bạn không thay đổi.",
 };
 
 const en: Record<keyof typeof vi, string> = {
@@ -51,12 +55,14 @@ const en: Record<keyof typeof vi, string> = {
   manualLink: "create a manual plan",
   refresh: "Refresh runs left",
   refreshed: "Runs left updated.",
-  "rejected.exhausted":
-    "Couldn't start: {scope} are used up today. Your draft is unchanged. A new run can start after {time}.",
-  "rejected.disabled":
-    "Couldn't start: new {scope} are paused. Your draft is unchanged.",
-  "rejectedScope.individual": "individual runs",
-  "rejectedScope.group": "the group's shared runs",
+  "rejected.exhausted.individual":
+    "Couldn't start: individual runs are used up today. Your draft is unchanged. A new run can start after {time}.",
+  "rejected.exhausted.group":
+    "Couldn't start: the group's shared runs are used up today. Your draft is unchanged. A new run can start after {time}.",
+  "rejected.disabled.individual":
+    "Couldn't start: new individual runs are paused. Your draft is unchanged.",
+  "rejected.disabled.group":
+    "Couldn't start: the group's new shared runs are paused. Your draft is unchanged.",
 };
 
 export const agentAllowanceMessages: Record<SupportedLocale, typeof vi> = {
