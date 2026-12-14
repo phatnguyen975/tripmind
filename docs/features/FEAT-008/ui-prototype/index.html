@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Giới hạn Agent Mode · TripMind</title>
+    <link rel="icon" href="../../../blueprint/ui-design/assets/mark.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      document.documentElement.dataset.theme =
+        localStorage.getItem("tripmind-theme") || "system";
+      document.documentElement.lang =
+        localStorage.getItem("tripmind-locale") || "vi";
+    </script>
+    <script defer src="../../../blueprint/ui-design/controls.js"></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main" id="skip">Đến nội dung chính</a>
+    <header id="header"></header>
+    <main id="main" class="shell limits-shell" tabindex="-1">
+      <p>Đang tải bản mô phỏng…</p>
+      <noscript>Bật JavaScript để mở bản mô phỏng TripMind.</noscript>
+    </main>
+    <footer id="footer" class="shell"></footer>
+    <div
+      id="announce"
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  </body>
+</html>
