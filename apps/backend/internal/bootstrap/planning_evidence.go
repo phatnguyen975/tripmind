@@ -80,3 +80,27 @@ func planningQuotaRejection(logger *slog.Logger, tracer trace.Tracer) func(conte
 		}
 	}
 }
+
+// planningQuotaLimitChanged emits a sanitized operational event for a committed admin limit change.
+func planningQuotaLimitChanged(logger *slog.Logger, tracer trace.Tracer) func(context.Context, planning.AgentUsageLimitChangedEvent) {
+	return func(ctx context.Context, changed planning.AgentUsageLimitChangedEvent) {
+		fields := []attribute.KeyValue{
+			attribute.String("scope", string(changed.Scope)),
+			attribute.Int("previous_limit", changed.PreviousLimit),
+			attribute.Int("new_limit", changed.NewLimit),
+			attribute.String("changed_at", changed.ChangedAt.UTC().Format(time.RFC3339)),
+		}
+		if tracer != nil {
+			_, span := tracer.Start(ctx, "planning.quota.limit_changed", trace.WithTimestamp(changed.ChangedAt), trace.WithAttributes(fields...))
+			span.End(trace.WithTimestamp(changed.ChangedAt))
+		}
+		if logger != nil && logger.Enabled(ctx, slog.LevelInfo) {
+			record := slog.NewRecord(changed.ChangedAt, slog.LevelInfo, "Agent daily usage limit changed", 0)
+			record.AddAttrs(slog.String("service", "tripmind-backend"))
+			for _, field := range fields {
+				record.AddAttrs(slog.Any(string(field.Key), field.Value.AsInterface()))
+			}
+			_ = logger.Handler().Handle(ctx, record)
+		}
+	}
+}

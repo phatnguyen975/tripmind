@@ -103,6 +103,11 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		Schedules:     saves,
 		ScheduleViews: saves,
 		ScheduleList:  saves,
+		AgentUsageLimits: planning.AgentUsageLimitsService{
+			Store:          postgres.PlanningAgentUsageLimits{Pool: pool},
+			Now:            time.Now,
+			OnLimitChanged: planningQuotaLimitChanged(slog.Default(), otel.Tracer("tripmind/planning")),
+		},
 	}
 	if agent.Enabled {
 		services.AgentSnapshots = &planning.AgentSnapshots{
