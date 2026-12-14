@@ -24,7 +24,7 @@ See [Goals and Constraints](../system-design.md#1-goals-and-constraints).
 
 ## Decision Outcome
 
-Serve the static browser bundle from Cloudflare Pages, qualify a single Render service for the API and executor, and keep authoritative data in Neon PostgreSQL. Use sibling hosts under a shared site for browser and API traffic and a verified sender domain for public invitations.
+Serve the static browser bundle from Cloudflare Pages, qualify a single Render service for the API and executor, and keep authoritative data in Neon PostgreSQL. Use sibling hosts under a shared site for browser and API traffic. Send account emails from a personal Gmail account through Gmail API using OAuth 2.0 Authorization Code Flow with offline access.
 
 Use direct backend SSE and recover through saved status reads. Consume hosted inference through the configured API. Verify provider terms, usable capacity and cost before public release.
 
