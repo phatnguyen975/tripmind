@@ -1,0 +1,88 @@
+parameters:
+  - name: scheduleId
+    in: path
+    required: true
+    description: Identifier of the saved group schedule.
+    schema:
+      $ref: ../../components/schemas/planning/schedule-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
+post:
+  operationId: evaluateSharedScheduleEdit
+  tags:
+    - Itinerary Planning
+  summary: Evaluate a proposed update to a saved group schedule
+  description: |-
+    ### Access
+
+    Requires an active member of the schedule's group. Trip participation and creator status do not affect access. An active member without read access receives `404 schedule-not-found`. The owner of a readable individual schedule receives `403 shared-schedule-required`.
+
+    ### Proposal
+
+    Send the `revision` from the saved schedule read and the full replacement `itinerary`. Dates, daily windows, starting point, group, mode, and participants come from the accepted schedule. The body accepts only the stop changes in the itinerary.
+
+    Keep the existing `stopId` when moving or editing a stop at the same place. Generate a fresh UUID when adding a stop or replacing its place. Reusing an accepted ID for a different place, duplicate dates or stop IDs, choices for non-participants, and duplicate participant or option selections return `422 invalid-input`. Use `quantity: 1` in Manual Mode. Agent Mode applies the existing explicit selection and quantity rules.
+
+    ### Review
+
+    Evaluates the complete proposal using the active checked release, applicable holidays and forecast, current eligibility, and current group budget and participant caps. Amounts are backend-calculated in whole VND. The cap value, excess amount, and cap holder are private. The operation stores no proposal or revision.
+
+    Inspect `violations` and `warnings` even on `200`. A trip whose saved first date is past in Ho Chi Minh City has a `tripDatePast` violation. Use the submitted stop IDs to associate costs and feedback with the editor's rows. A valid evaluation returns `reviewDigest` for the update. Review again after changing the proposal. Warnings alone allow submission.
+
+    ### Stale Revision
+
+    On `409 shared-schedule-revision-stale`, fetch the latest saved schedule. Keep the proposal in the open editor and use a new evaluation after manually reapplying changes. Responses containing schedule information require current access.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-014 AC-002–AC-012, AC-013, and AC-017.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: The saved revision and full proposed itinerary to evaluate.
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/planning/shared-schedule-edit.yaml
+        example:
+          revision: 3
+          itinerary:
+            - date: "2027-01-01"
+              stops:
+                - stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                  placeId: p015
+                  startMinute: 540
+                  endMinute: 600
+                  selections:
+                    - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                      options:
+                        - optionId: p015-m2
+                          quantity: 1
+  responses:
+    "200":
+      description: Evaluation of the proposed itinerary. A proposal with blocking violations has a null review digest.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/shared-schedule-evaluation.yaml
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/shared-schedule-edit-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/schedule-not-found.yaml
+    "409":
+      $ref: ../../components/responses/planning/shared-schedule-conflict.yaml
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/planning/shared-schedule-invalid-input.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/planning/planning-unavailable.yaml

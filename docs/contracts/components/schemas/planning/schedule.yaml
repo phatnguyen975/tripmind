@@ -19,6 +19,18 @@ required:
   - warnings
   - budgetStatus
 properties:
+  sharedEdit:
+    type: object
+    additionalProperties: false
+    description: Group schedule metadata for shared editing. Older servers omit it. Individual schedules omit it.
+    required: [revision, state]
+    properties:
+      revision:
+        $ref: ./revision.yaml
+      state:
+        type: string
+        enum: [editable, tripDatePast]
+        description: Eligibility of the saved first date in Ho Chi Minh City. Preview and update recheck current authority, evidence, and limits.
   scheduleId:
     $ref: ./schedule-id.yaml
   mode:
@@ -102,6 +114,9 @@ properties:
       - type: "null"
 examples:
   - scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+    sharedEdit:
+      revision: 4
+      state: editable
     mode: manual
     scope: group
     group:

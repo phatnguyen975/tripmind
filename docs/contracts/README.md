@@ -37,6 +37,8 @@ The Agent Mode operations are registered under `/planning-sessions/{sessionId}/a
 
 Daily Agent Mode limits are managed under `/admin/agent-usage-limits`, and a session's remaining allowance is read at `/planning-sessions/{sessionId}/agent-allowance`. See the [FEAT-008 interface notes](../features/FEAT-008/api-contract.md).
 
+For shared itinerary editing, read and update the [saved schedule](paths/planning/schedule.yaml) and review a proposed itinerary with the [shared edit evaluation](paths/planning/shared-schedule-evaluation.yaml). The [FEAT-014 specification](../features/FEAT-014/spec.md) owns the behavior and acceptance scenarios.
+
 ## Run Against the Backend
 
 Contract tests use `API_BASE_URL`, or the server URL in OpenAPI if unset. Start an isolated backend using the [backend guide](../../apps/backend/README.md), then run:

@@ -20,7 +20,9 @@ get:
 
     Returns the accepted schedule with facts from its accepted release, each participant's accepted estimate, the total, the budget at acceptance and the saved warnings. For a group schedule, `budgetStatus` compares the accepted amounts with the group's current budget and the current applicable cap. Personal caps and the applicable cap's value are never returned. This read does not depend on the active checked release.
 
-    A saved schedule is read-only in this feature.
+    ### Shared Editing
+
+    When shared editing is supported, the response includes `sharedEdit` on group schedules. Use its `revision` for an edit and its `state` to decide whether to show the edit action. If the field is absent, keep the schedule in read-only mode. Always fetch this resource on open and after a stale write. Accepted costs and warnings belong to the returned revision.
   security:
     - accessToken: []
   responses:
@@ -41,3 +43,222 @@ get:
       $ref: ../../components/responses/planning/schedule-not-found.yaml
     "500":
       $ref: ../../components/responses/accounts/internal-error.yaml
+patch:
+  operationId: updateSharedSchedule
+  tags:
+    - Itinerary Planning
+  summary: Update a saved group schedule with a reviewed itinerary
+  description: |-
+    ### Access
+
+    Requires an active member of the schedule's group at acceptance. An active member without read access receives `404 schedule-not-found`. The owner of a readable individual schedule receives `403 shared-schedule-required`.
+
+    ### Submission
+
+    Send the reviewed `revision`, complete `itinerary`, and `reviewDigest` from `POST /schedules/{scheduleId}/evaluation`. The submitted itinerary replaces only the stops. Omitted stops are removed. The schedule's fixed inputs come from the accepted revision. The backend recalculates spending and validates the exact submission using current rule inputs.
+
+    ### Acceptance
+
+    On `200`, the response is the full newly accepted schedule. Its ID and initial `savedAt` stay the same. The server assigns accepted identities to added or replaced stops and keeps the identity of retained stops. The new revision, spending, warnings and evidence become current together. Use the response to replace the saved view. Fresh reads by eligible group members return the current accepted revision.
+
+    ### Rejection and Recovery
+
+    - `409 shared-schedule-revision-stale`: fetch the latest schedule, retain the proposal locally while access holds, and let the editor reapply changes before evaluating them again.
+    - `409 shared-schedule-review-required`: the valid proposal or backend estimate differs from the reviewed one. Present the returned `evaluation` for review and send the new digest only after explicit confirmation.
+    - `422 invalid-input`: correct the fields identified by JSON Pointer. `422 schedule-invalid`: apply the returned evaluation's violations to the submitted stop IDs and correct the proposal before reevaluation.
+    - `503 places-unavailable`: no checked release is active. The accepted schedule remains readable.
+
+    Any refusal preserves the accepted revision. For an unknown outcome after a connection failure, fetch the saved schedule before submitting again. Concurrent submissions against one revision can accept at most one successor. A repeat after that revision advances receives the stale response.
+
+    ### Order of Checks
+
+    Verify access before revealing schedule data. Validate the request structure, check the expected revision, resolve current evidence and validate the exact proposal, then match the review digest. Recheck authority and applicable facts before acceptance. A stale request does not receive an evaluation of its proposal.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-014 AC-001–AC-015 and AC-017.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: The saved revision, full proposed itinerary, and review digest from the evaluation.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required: [revision, itinerary, reviewDigest]
+          properties:
+            revision:
+              $ref: ../../components/schemas/planning/revision.yaml
+            itinerary:
+              $ref: ../../components/schemas/planning/shared-schedule-itinerary.yaml
+            reviewDigest:
+              $ref: ../../components/schemas/planning/shared-schedule-review-digest.yaml
+        example:
+          revision: 3
+          itinerary:
+            - date: "2027-01-01"
+              stops:
+                - stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                  placeId: p015
+                  startMinute: 540
+                  endMinute: 600
+                  selections:
+                    - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                      options:
+                        - optionId: p015-m2
+                          quantity: 1
+          reviewDigest: r1.2b9f0c7d4a6e8b1f3c5d7e9a0b2c4d6e
+  responses:
+    "200":
+      description: The accepted successor revision. Shared edit metadata is included.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: ../../components/schemas/planning/schedule.yaml
+              - type: object
+                required: [sharedEdit]
+          example:
+            scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+            sharedEdit: { revision: 4, state: editable }
+            mode: manual
+            scope: group
+            group:
+              {
+                groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51,
+                name: Saigon Weekend,
+              }
+            creatorDisplayName: Minh
+            savedAt: "2026-12-07T03:10:00Z"
+            release: { version: hcm-r1 }
+            days:
+              - { date: "2027-01-01", opensAtMinute: 480, closesAtMinute: 1260 }
+            startingPlace:
+              placeId: p017
+              nameVi: Phố đi bộ Nguyễn Huệ
+              nameEn: Nguyen Hue Walking Street
+              indoorOutdoor: outdoor
+              available: true
+            participants:
+              - {
+                  participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81,
+                  displayName: Linh,
+                  estimateVnd: 5000,
+                }
+            itinerary:
+              - date: "2027-01-01"
+                stops:
+                  - stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                    place:
+                      placeId: p015
+                      nameVi: Nhà thờ Đức Bà Sài Gòn
+                      nameEn: Saigon Notre-Dame Cathedral Basilica
+                      indoorOutdoor: outdoor
+                      available: true
+                    startMinute: 540
+                    endMinute: 600
+                    selections:
+                      - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                        options:
+                          - optionId: p015-m2
+                            name: Gửi xe máy
+                            priceVnd: 5000
+                            quantity: 1
+                            visitChargeRelation: addOn
+                            available: true
+            totalVnd: 5000
+            budgetAtAcceptanceVnd: 200000
+            warnings: []
+            budgetStatus:
+              state: withinLimits
+              currentGroupBudgetVnd: 200000
+              exceededLimits: []
+              participantsOverCap: []
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/shared-schedule-edit-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/schedule-not-found.yaml
+    "409":
+      description: Stale saved revision or fresh review required. Neither outcome changes the saved schedule.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: ../../components/responses/planning/shared-schedule-conflict.yaml#/content/application~1problem+json/schema
+              - allOf:
+                  - $ref: ../../components/schemas/planning/shared-schedule-evaluation-problem.yaml
+                  - type: object
+                    properties:
+                      type:
+                        const: urn:tripmind:problem:shared-schedule-review-required
+                      status:
+                        const: 409
+          example:
+            type: urn:tripmind:problem:shared-schedule-revision-stale
+            title: This itinerary changed
+            status: 409
+            detail: Open the latest itinerary before applying your changes again.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: Invalid request fields or a proposal that failed final validation. Neither outcome changes the saved schedule.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: ../../components/responses/planning/shared-schedule-invalid-input.yaml#/content/application~1problem+json/schema
+              - allOf:
+                  - $ref: ../../components/schemas/planning/shared-schedule-evaluation-problem.yaml
+                  - type: object
+                    properties:
+                      type:
+                        const: urn:tripmind:problem:schedule-invalid
+                      status:
+                        const: 422
+          example:
+            type: urn:tripmind:problem:schedule-invalid
+            title: This itinerary cannot be updated yet
+            status: 422
+            detail: Add a stop, then evaluate the itinerary again.
+            evaluation:
+              revision: 3
+              evaluatedAt: "2026-12-15T03:00:00Z"
+              release: { version: hcm-r1 }
+              currentGroupBudgetVnd: 200000
+              participants:
+                - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                  displayName: Linh
+                  estimateVnd: 0
+                  complete: true
+                  exceedsApplicableCap: false
+              stops: []
+              totalVnd: 0
+              violations:
+                - code: scheduleEmpty
+                  message: Add at least one stop.
+                  date: null
+                  civilDate: null
+                  stopId: null
+                  participantId: null
+                  optionId: null
+              warnings: []
+              reviewDigest: null
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/planning/planning-unavailable.yaml

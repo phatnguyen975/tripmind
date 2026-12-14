@@ -112,6 +112,8 @@ The release candidate MUST demonstrate UJ-05 through Chromium, the running HTTP 
 
 ## Technical Constraints
 
+The API definitions are [saved schedule read and update](../../contracts/paths/planning/schedule.yaml) and [shared edit evaluation](../../contracts/paths/planning/shared-schedule-evaluation.yaml).
+
 - **Acceptance Boundary.** Use the shared backend calculator, validator, and Schedule Acceptance policy. Client-provided totals cannot determine acceptance. Resolve evidence and apply the conditional write and short-transaction rules at the existing ownership boundary.  
   _Sources: [PRD CON-02](../../PRD.md#6-agent-and-data-constraints), [Transactional Schedule Acceptance ADR](../../blueprint/decisions/0003-schedule-acceptance.md#decision-outcome), and [PostgreSQL Data Conventions](../../blueprint/conventions/data.convention.md#transactions-and-migrations)._
 - **Saved Schedule Boundary.** Use the saved schedule resource for revision-checked writes. Initial Save and creator-only planning sessions retain their existing contracts. Use documented RFC 9457 problems and the existing protected-response policy.  

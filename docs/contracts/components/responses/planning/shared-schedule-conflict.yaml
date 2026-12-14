@@ -1,0 +1,21 @@
+description: The accepted schedule changed since the editor opened it. Fetch the latest schedule before reviewing a new proposal.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      allOf:
+        - $ref: ../../schemas/accounts/problem.yaml
+        - type: object
+          required: [type, status]
+          properties:
+            type:
+              const: urn:tripmind:problem:shared-schedule-revision-stale
+            status:
+              const: 409
+    example:
+      type: urn:tripmind:problem:shared-schedule-revision-stale
+      title: This itinerary changed
+      status: 409
+      detail: Open the latest itinerary before applying your changes again.

@@ -1,0 +1,8 @@
+type: object
+additionalProperties: false
+required: [revision, itinerary]
+properties:
+  revision:
+    $ref: ./revision.yaml
+  itinerary:
+    $ref: ./shared-schedule-itinerary.yaml
