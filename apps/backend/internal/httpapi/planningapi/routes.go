@@ -40,6 +40,7 @@ type Services struct {
 	Start          SessionStarter
 	Sessions       SessionReader
 	AgentSnapshots *planning.AgentSnapshots
+	AgentAllowance AgentAllowanceGetter
 	AgentStart     AgentStarter
 	// AgentProgress follows the saved progress of a run for its stream; the
 	// route supplies Access from the request. Without it a run has no stream.
@@ -79,6 +80,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.AgentSnapshots != nil {
 		registerAgentSnapshot(router, services.Authorization, *services.AgentSnapshots)
+	}
+	if services.AgentAllowance != nil {
+		registerAgentAllowance(router, services.Authorization, services.AgentAllowance)
 	}
 	if services.AgentProgress != nil {
 		registerAgentStream(router, services.Authorization, *services.AgentProgress, services.AgentStreams)
