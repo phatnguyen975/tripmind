@@ -17,6 +17,7 @@ import {
   plannerSessionId,
   problem,
   serveSession,
+  stopUuid,
   type PlannerSessionFixture,
 } from "../../tests/support/plans";
 import { server } from "../../tests/support/server";
@@ -79,6 +80,24 @@ function serveWorkspace(fixture: PlannerSessionFixture = {}) {
   );
 }
 
+const queuedRun = {
+  runId,
+  inputRevision: 1,
+  progressRevision: 1,
+  state: "queued",
+  phase: "proposal",
+  milestone: "queued",
+  proposalAvailable: false,
+  resultAvailable: false,
+  actions: {
+    editSelection: false,
+    confirmSelection: false,
+    adoptResult: false,
+  },
+  selectionRevision: null,
+  outcome: null,
+};
+
 /** Records each Start's key and answers with the next response. */
 function serveStarts(...responses: (() => Response)[]) {
   const keys: string[] = [];
@@ -88,27 +107,13 @@ function serveStarts(...responses: (() => Response)[]) {
       const respond = responses[keys.length - 1] ?? responses.at(-1);
       return respond
         ? respond()
-        : HttpResponse.json(
-            {
-              runId,
-              inputRevision: 1,
-              progressRevision: 1,
-              state: "queued",
-              phase: "proposal",
-              milestone: "queued",
-              proposalAvailable: false,
-              resultAvailable: false,
-              actions: {
-                editSelection: false,
-                confirmSelection: false,
-                adoptResult: false,
-              },
-              selectionRevision: null,
-              outcome: null,
-            },
-            { status: 202 },
-          );
+        : HttpResponse.json(queuedRun, { status: 202 });
     }),
+  );
+  server.use(
+    http.get(`${api}/planning-sessions/:id/agent-runs/:runId`, () =>
+      HttpResponse.json(queuedRun),
+    ),
   );
   return keys;
 }
@@ -413,4 +418,234 @@ describe("Agent allowance: failed reads", () => {
       ).toBeVisible();
     },
   );
+});
+
+const resetAt = "2026-12-21T00:00:00+07:00";
+
+/** A Start refused by the daily allowance, with the fields of its problem. */
+const refused =
+  (status: "exhausted" | "disabled", scope = "individual") =>
+  () =>
+    problem(`agent-daily-allowance-${status}`, 429, {
+      scope,
+      dailyLimit: status === "disabled" ? 0 : 10,
+      accountingDate: "2026-12-20",
+      resetAt,
+    });
+
+/** Presses Start and returns the alert that the refusal raises. */
+async function startRefused(user: ReturnType<typeof userEvent.setup>) {
+  const region = await panel();
+  await within(region).findByText("Còn lượt");
+  await user.click(startButton());
+  return within(region).findByRole("alert");
+}
+
+describe("Agent allowance: refused starts", () => {
+  it.each([
+    [
+      "exhausted",
+      "individual",
+      "Không thể bắt đầu: bạn đã dùng hết lượt cá nhân hôm nay. Bản nháp của bạn không thay đổi. Có thể bắt đầu lượt mới sau 00:00 ngày 21/12/2026.",
+    ],
+    [
+      "exhausted",
+      "group",
+      "Không thể bắt đầu: nhóm đã dùng hết lượt dùng chung hôm nay. Bản nháp của bạn không thay đổi. Có thể bắt đầu lượt mới sau 00:00 ngày 21/12/2026.",
+    ],
+    [
+      "disabled",
+      "individual",
+      "Không thể bắt đầu: lượt Agent Mode cá nhân mới đang bị tạm khoá. Bản nháp của bạn không thay đổi.",
+    ],
+    [
+      "disabled",
+      "group",
+      "Không thể bắt đầu: lượt Agent Mode nhóm mới đang bị tạm khoá. Bản nháp của bạn không thay đổi.",
+    ],
+  ] as const)(
+    "reports a %s %s allowance, reads it again and disables Start",
+    async (status, scope, message) => {
+      serveWorkspace({ scope });
+      const reads = serveAllowance(
+        answer({ scope }),
+        status === "exhausted"
+          ? answer({ scope, status, used: 5, remaining: 0 })
+          : answer({ scope, status, dailyLimit: 0, used: 0, remaining: 0 }),
+      );
+      const starts = serveStarts(refused(status, scope));
+      const user = userEvent.setup();
+      renderWorkspace();
+
+      const alert = await startRefused(user);
+      expect(alert).toHaveTextContent(message);
+      // The alert takes focus, because Start is now disabled.
+      expect(alert).toHaveFocus();
+      expect(
+        screen.getByText(
+          status === "exhausted" ? "Hết lượt hôm nay" : "Đang tạm khoá",
+        ),
+      ).toBeVisible();
+      expectHeld();
+      expect(reads).toHaveLength(2);
+      expect(starts).toHaveLength(1);
+    },
+  );
+
+  it("changes nothing of the draft or the current run", async () => {
+    const runUrl = `${api}/planning-sessions/:id/agent-runs/:runId`;
+    let sessionReads = 0;
+    const writes: string[] = [];
+    // Registered first, so that the stopped run below answers the run read.
+    serveStarts(refused("exhausted"));
+    server.use(
+      http.get(`${api}/planning-sessions/:id`, () => {
+        sessionReads += 1;
+        return HttpResponse.json(
+          plannerSession({
+            mode: "agent",
+            currentRunId: runId,
+            itinerary: {
+              "2026-12-12": [
+                {
+                  stopId: stopUuid(1),
+                  placeId: "p015",
+                  startMinute: 540,
+                  endMinute: 600,
+                },
+              ],
+            },
+          }),
+        );
+      }),
+      http.all(`${api}/planning-sessions/*`, ({ request }) => {
+        if (["PUT", "PATCH", "DELETE"].includes(request.method)) {
+          writes.push(request.method);
+        }
+      }),
+      http.get(runUrl, () =>
+        HttpResponse.json({
+          runId,
+          inputRevision: 1,
+          progressRevision: 2,
+          state: "failed",
+          phase: "proposal",
+          milestone: "finished",
+          proposalAvailable: false,
+          resultAvailable: false,
+          actions: {
+            editSelection: false,
+            confirmSelection: false,
+            adoptResult: false,
+          },
+          selectionRevision: null,
+          outcome: {
+            code: "providerUnavailable",
+            message: "Dịch vụ AI tạm thời gián đoạn.",
+            severity: "error",
+          },
+        }),
+      ),
+    );
+    serveAllowance(answer(), exhausted);
+    const user = userEvent.setup();
+    renderWorkspace();
+    const region = await panel();
+    await within(region).findByText("Dịch vụ AI tạm thời gián đoạn.");
+    await within(region).findByText("Còn lượt");
+    const before = sessionReads;
+
+    await user.click(screen.getByRole("button", { name: "Tìm đề xuất mới" }));
+    await within(region).findByText(/Không thể bắt đầu/);
+    expect(
+      within(region).getByText("Dịch vụ AI tạm thời gián đoạn."),
+    ).toBeVisible();
+    expect(screen.getByText("Nhà thờ Đức Bà Sài Gòn")).toBeVisible();
+    expect(writes).toEqual([]);
+    expect(sessionReads).toBe(before);
+  });
+
+  it("drops the alert after a refresh and sends the next Start with a new key", async () => {
+    serveWorkspace();
+    serveAllowance(answer(), exhausted, newDay);
+    const starts = serveStarts(refused("exhausted"), () =>
+      HttpResponse.json(queuedRun, { status: 202 }),
+    );
+    const user = userEvent.setup();
+    renderWorkspace();
+    await startRefused(user);
+
+    await user.click(refreshButton());
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+    expectAvailable();
+
+    await user.click(startButton());
+    expect(await screen.findByText("Đang chờ xử lý")).toBeVisible();
+    expect(starts).toHaveLength(2);
+    expect(starts[1]).not.toBe(starts[0]);
+  });
+
+  it("keeps the alert, without holding Start, when the new read fails", async () => {
+    serveWorkspace();
+    serveAllowance(answer(), () => problem("internal-error", 500));
+    serveStarts(refused("exhausted"));
+    const user = userEvent.setup();
+    renderWorkspace();
+    const region = await panel();
+    await within(region).findByText("Còn lượt");
+    await user.click(startButton());
+
+    const refusal = await within(region).findByText(/Không thể bắt đầu/);
+    expect(refusal.closest('[role="alert"]')).toHaveFocus();
+    expect(
+      within(region).getByText("Không đọc được số lượt còn lại."),
+    ).toBeVisible();
+    expectAvailable();
+  });
+
+  it("speaks the interface language", async () => {
+    serveWorkspace({ scope: "group" });
+    serveAllowance(
+      answer({ scope: "group" }),
+      answer({ scope: "group", status: "exhausted", remaining: 0 }),
+    );
+    serveStarts(refused("exhausted", "group"));
+    const user = userEvent.setup();
+    renderWorkspace();
+    await startRefused(user);
+
+    await user.click(screen.getByRole("combobox", { name: /Ngôn ngữ/ }));
+    await user.click(screen.getByRole("option", { name: "English" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't start: the group's shared runs are used up today. Your draft is unchanged. A new run can start after 00:00 on 21 Dec 2026.",
+    );
+  });
+});
+
+describe("Agent allowance: admitted starts", () => {
+  it("keeps the queued feedback and reads the count again", async () => {
+    serveWorkspace();
+    const reads = serveAllowance(answer(), answer({ used: 4, remaining: 1 }));
+    serveStarts();
+    const user = userEvent.setup();
+    renderWorkspace();
+    const region = await panel();
+    await within(region).findByText("Còn lượt");
+    await user.click(startButton());
+
+    expect(await within(region).findByText("Đang chờ xử lý")).toBeVisible();
+    await waitFor(async () =>
+      expect(await group()).toHaveTextContent(
+        "Còn 1 trong 5 lượt cá nhân hôm nay.",
+      ),
+    );
+    expect(reads).toHaveLength(2);
+    await waitFor(() =>
+      expect(screen.getByTestId("agent-announcer")).toHaveTextContent(
+        "Đã bắt đầu lượt mới. Đang chờ xử lý",
+      ),
+    );
+  });
 });

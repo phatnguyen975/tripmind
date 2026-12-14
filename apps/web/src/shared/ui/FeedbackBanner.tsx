@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Spinner } from "./Spinner";
 
 export type FeedbackTone = "info" | "success" | "error" | "loading";
@@ -7,9 +7,12 @@ export interface FeedbackBannerProps {
   tone?: FeedbackTone;
   /** Names the matter above its explanation. */
   title?: string;
-  message?: string | null;
+  message?: ReactNode;
   action?: ReactNode;
   className?: string;
+  /** The element with the role, so that a caller can move focus to it. */
+  ref?: Ref<HTMLDivElement>;
+  tabIndex?: number;
 }
 
 const toneClasses: Record<FeedbackTone, string> = {
@@ -29,11 +32,15 @@ export function FeedbackBanner({
   message,
   action,
   className = "",
+  ref,
+  tabIndex,
 }: FeedbackBannerProps) {
   if (!message) return null;
 
   return (
     <div
+      ref={ref}
+      tabIndex={tabIndex}
       role={tone === "error" ? "alert" : "status"}
       className={`flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border-s-4 p-3 text-sm font-medium ${toneClasses[tone]} ${className}`}
     >

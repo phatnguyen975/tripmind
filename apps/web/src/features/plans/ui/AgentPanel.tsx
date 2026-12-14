@@ -17,6 +17,7 @@ import { plansQueryKeys } from "../api/plansApi";
 import { agentAllowanceMessages } from "../locales/agentAllowanceMessages";
 import { plansMessages } from "../locales/messages";
 import { describeAgentAllowance } from "../model/agentAllowance";
+import { formatAgentLimitTime } from "../model/agentUsageLimits";
 import { describePlanningProblem } from "../model/planningProblem";
 import type { PlanningProblem } from "../model/planningProblem";
 import { useAgentRun } from "../model/useAgentRun";
@@ -60,6 +61,7 @@ export function AgentPanel({
   const heading = useId();
   const reasonId = useId();
   const startRef = useRef<HTMLButtonElement>(null);
+  const refusalRef = useRef<HTMLDivElement>(null);
   const [started, setStarted] = useState<AgentRun | null>(null);
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
   const announce = (message: string) =>
@@ -119,7 +121,7 @@ export function AgentPanel({
     }
   }, [readKind, allowanceKind, onSessionProblem]);
 
-  const { start, pending, notice } = useAgentStart({
+  const { start, pending, notice, refusal, dismissRefusal } = useAgentStart({
     client,
     session,
     createKey,
@@ -130,11 +132,19 @@ export function AgentPanel({
       announce(
         copy.agentStarted.replace("{state}", copy[`agent.state.${next.state}`]),
       );
+      // The admitted run lowered the count.
+      void allowance.refetch();
     },
     onRefresh,
+    onAllowanceRefresh: () => allowance.refetch(),
     onClosed,
     onSessionProblem,
   });
+
+  // Start is disabled by now, so focus goes to why it was refused.
+  useEffect(() => {
+    if (refusal) refusalRef.current?.focus();
+  }, [refusal]);
 
   const outdated =
     run !== undefined && run.inputRevision < session.inputRevision;
@@ -161,7 +171,10 @@ export function AgentPanel({
   };
   const refreshAllowance = async () => {
     const result = await allowance.refetch();
-    if (result.isSuccess) announce(allowanceCopy.refreshed);
+    if (!result.isSuccess) return;
+    // The new counts replace what an earlier refusal said.
+    dismissRefusal();
+    announce(allowanceCopy.refreshed);
   };
 
   const noticeText: Record<StartNotice, string> = {
@@ -236,6 +249,25 @@ export function AgentPanel({
             </Link>
             .
           </p>
+        )}
+        {refusal && (
+          <FeedbackBanner
+            ref={refusalRef}
+            tabIndex={-1}
+            tone="error"
+            message={
+              <ResetTimeText
+                text={allowanceCopy[
+                  `rejected.${refusal.status}.${refusal.scope}`
+                ].replace(
+                  "{time}",
+                  formatAgentLimitTime(refusal.resetAt, locale),
+                )}
+                resetAt={refusal.resetAt}
+                locale={locale}
+              />
+            }
+          />
         )}
         {notice && (
           <FeedbackBanner

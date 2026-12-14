@@ -6,6 +6,7 @@ import type { AgentRun } from "../api/agentRunSchemas";
 import type { PlanningSession } from "../api/planningSchemas";
 import {
   describePlanningProblem,
+  type AllowanceRefusal,
   type PlanningProblem,
 } from "./planningProblem";
 
@@ -18,6 +19,13 @@ export type StartNotice =
   | "unconfirmed"
   | "stale"
   | "rejected";
+
+/** A Start refused by the daily allowance. */
+export interface StartRefusal {
+  status: "exhausted" | "disabled";
+  scope: AllowanceRefusal["scope"];
+  resetAt: string;
+}
 
 interface Attempt {
   key: string;
@@ -42,6 +50,8 @@ interface Options {
   onStarted: (run: AgentRun) => void;
   /** Reads the session again. */
   onRefresh: () => Promise<unknown>;
+  /** Reads the daily allowance again. */
+  onAllowanceRefresh: () => Promise<unknown>;
   onClosed: (state: "saved" | "cancelled", scheduleId: string | null) => void;
   onSessionProblem: (problem: PlanningProblem) => void;
 }
@@ -59,6 +69,7 @@ export function useAgentStart({
   isCurrent,
   onStarted,
   onRefresh,
+  onAllowanceRefresh,
   onClosed,
   onSessionProblem,
 }: Options) {
@@ -67,6 +78,7 @@ export function useAgentStart({
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [refusal, setRefusal] = useState<StartRefusal | null>(null);
   const runId = session.currentRunId ?? null;
   const setNotice = (notice: StartNotice, retryRunId?: string | null) =>
     setFailure({ notice, retryRunId });
@@ -96,6 +108,19 @@ export function useAgentStart({
       case "revisionStale":
         await onRefresh();
         setNotice("stale");
+        break;
+      case "agentAllowanceExhausted":
+      case "agentAllowanceDisabled":
+        // The shown counts are out of date: read them before saying why.
+        await onAllowanceRefresh();
+        setRefusal({
+          status:
+            problem.kind === "agentAllowanceExhausted"
+              ? "exhausted"
+              : "disabled",
+          scope: problem.scope,
+          resetAt: problem.resetAt,
+        });
         break;
       case "sessionClosed":
         onClosed(problem.state, problem.scheduleId);
@@ -130,6 +155,7 @@ export function useAgentStart({
     sending.current = true;
     setPending(true);
     setFailure(null);
+    setRefusal(null);
     try {
       const run = await startAgentRun(
         client,
@@ -154,5 +180,7 @@ export function useAgentStart({
     }
   };
 
-  return { start, pending, notice };
+  const dismissRefusal = () => setRefusal(null);
+
+  return { start, pending, notice, refusal, dismissRefusal };
 }

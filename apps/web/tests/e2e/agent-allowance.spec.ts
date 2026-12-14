@@ -265,4 +265,114 @@ test.describe("Agent allowance", () => {
     );
     await expect(start).not.toHaveAttribute("aria-disabled", "true");
   });
+
+  const refusals = {
+    "used up": {
+      problem: "agent-daily-allowance-exhausted",
+      after: states["used up"],
+      alert: {
+        vi: "Không thể bắt đầu: nhóm đã dùng hết lượt dùng chung hôm nay. Bản nháp của bạn không thay đổi. Có thể bắt đầu lượt mới sau 00:00 ngày 21/12/2026.",
+        en: "Couldn't start: the group's shared runs are used up today. Your draft is unchanged. A new run can start after 00:00 on 21 Dec 2026.",
+      },
+    },
+    paused: {
+      problem: "agent-daily-allowance-disabled",
+      after: states.paused,
+      alert: {
+        vi: "Không thể bắt đầu: lượt Agent Mode cá nhân mới đang bị tạm khoá. Bản nháp của bạn không thay đổi.",
+        en: "Couldn't start: new individual runs are paused. Your draft is unchanged.",
+      },
+    },
+  } as const;
+
+  /** Presses Start by keyboard on a display that still shows runs left. */
+  async function startRefused(
+    page: Page,
+    locale: Locale,
+    refusal: (typeof refusals)[keyof typeof refusals],
+  ) {
+    const { scope, body } = refusal.after;
+    const opened = await open(page, {
+      locale,
+      scope,
+      answer: agentAllowance({ scope }),
+    });
+    await page.route(/\/agent-runs$/, (route) =>
+      route.fulfill({
+        status: 429,
+        contentType: "application/problem+json",
+        json: {
+          type: `urn:tripmind:problem:${refusal.problem}`,
+          title: "Refused",
+          status: 429,
+          detail: "Refused.",
+          scope,
+          dailyLimit: body.dailyLimit,
+          accountingDate: body.accountingDate,
+          resetAt: body.resetAt,
+        },
+      }),
+    );
+    opened.allowance.current = body;
+    await opened.start.focus();
+    await page.keyboard.press("Enter");
+    const alert = opened.panel.getByRole("alert");
+    await expect(alert).toHaveText(refusal.alert[locale]);
+    return { ...opened, alert };
+  }
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    for (const [name, refusal] of Object.entries(refusals)) {
+      test(`focuses the alert of a ${name} refusal in ${locale} ${theme}`, async ({
+        page,
+      }) => {
+        await setPreferences(page, locale, theme);
+        const { group, start, alert } = await startRefused(
+          page,
+          locale,
+          refusal,
+        );
+        // Focus is on the alert itself, with a visible ring.
+        await expect(alert).toBeFocused();
+        await expect(alert).not.toHaveCSS("outline-style", "none");
+        await expect(
+          group.getByText(refusal.after.chip[locale], { exact: true }),
+        ).toBeVisible();
+        await expect(start).toHaveAttribute("aria-disabled", "true");
+        await expectNoViolations(page);
+
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 900 });
+          await expectNoOverflow(page);
+          await expect(alert).toBeVisible();
+        }
+      });
+    }
+  }
+
+  test("reflows the refusal alert with text at 200%", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await setPreferences(page, "vi", "light");
+    const { panel, alert } = await startRefused(
+      page,
+      "vi",
+      refusals["used up"],
+    );
+    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+    await expectNoOverflow(page);
+    await alert.scrollIntoViewIfNeeded();
+    const box = (await alert.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(
+      await panel.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(0);
+    await page.screenshot({
+      path: test.info().outputPath("refusal-large-text.png"),
+      fullPage: true,
+    });
+  });
 });
