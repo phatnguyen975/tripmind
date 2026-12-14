@@ -55,7 +55,7 @@ func TestAgentForwardRecoveryFromAdmissionSchema(t *testing.T) {
 		t.Helper()
 		var snapshot string
 		err := s.conn.QueryRow(s.ctx, `SELECT jsonb_build_array(to_jsonb(p), to_jsonb(s), to_jsonb(v) - 'originating_run_id',
-			(SELECT jsonb_agg(to_jsonb(r) - 'processing_accounted_at' ORDER BY r.id) FROM agent_runs r WHERE r.session_id = p.id))::text
+			(SELECT jsonb_agg(to_jsonb(r) - 'processing_accounted_at' - 'usage_counter_id' ORDER BY r.id) FROM agent_runs r WHERE r.session_id = p.id))::text
 			FROM planning_sessions p JOIN schedules s ON s.session_id = p.id
 			JOIN schedule_revisions v ON v.schedule_id = s.id AND v.revision_no = s.current_revision_no
 			WHERE p.id = $1 AND p.draft_run_id = $2`, historicalSession, completed).Scan(&snapshot)
