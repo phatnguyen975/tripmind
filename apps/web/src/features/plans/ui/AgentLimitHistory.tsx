@@ -125,7 +125,11 @@ export function AgentLimitHistory({
   return (
     <Panel role="region" aria-labelledby={titleId} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
-        <h2 id={titleId} className="text-lg font-bold break-words">
+        {/* Wider fonts wrap the heading beside the filter, not the filter. */}
+        <h2
+          id={titleId}
+          className="min-w-0 flex-1 basis-28 text-lg font-bold break-words"
+        >
           {copy.historyTitle}
         </h2>
         {filterShown ? (
