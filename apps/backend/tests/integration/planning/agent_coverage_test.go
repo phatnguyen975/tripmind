@@ -152,8 +152,6 @@ func TestHCMR9CandidateCoverage(t *testing.T) {
 		}
 		return open
 	}
-	// counted collects every place a trip counts, for the menu check.
-	counted := map[string]bool{}
 	openDuring := func(t *testing.T, name string, trip coverageTrip) int {
 		t.Helper()
 		all := map[string]bool{}
@@ -161,7 +159,7 @@ func TestHCMR9CandidateCoverage(t *testing.T) {
 			open := openOn(t, trip, date)
 			t.Logf("%s: %d eligible places open on %s", name, len(open), date)
 			for id := range open {
-				all[id], counted[id] = true, true
+				all[id] = true
 			}
 		}
 		t.Logf("%s: %d eligible places open in the trip window", name, len(all))
@@ -262,9 +260,9 @@ func TestHCMR9CandidateCoverage(t *testing.T) {
 		}
 	})
 
-	t.Run("every counted place has an establishing option", func(t *testing.T) {
-		// The trips and windows above filled counted.
-		ids := slices.Sorted(maps.Keys(counted))
+	t.Run("every eligible place has an establishing option", func(t *testing.T) {
+		// Every place a trip counts is among these.
+		ids := slices.Sorted(maps.Keys(eligible))
 		for batch := range slices.Chunk(ids, 12) {
 			content, rejection := ask(t, anyTrip, "get_menu", map[string][]string{"places": batch})
 			var reply struct{ Menus []coverageMenu }
@@ -321,6 +319,6 @@ func TestHCMR9CandidateCoverage(t *testing.T) {
 		if !slices.Equal(eateries, []string{"p099", "p108", "p144"}) {
 			t.Errorf("eligible eateries and nightlife venues: %v", eateries)
 		}
-		t.Logf("checked %d counted places; %d unresolved places excluded", len(ids), len(unresolved))
+		t.Logf("checked %d eligible places; %d unresolved places excluded", len(ids), len(unresolved))
 	})
 }
