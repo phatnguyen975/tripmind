@@ -168,7 +168,17 @@ Do all steps with the **keyboard only** (`Tab`, `Shift+Tab`, `Enter`, `Space`, `
 
 ### Result
 
-| Language   | Keyboard only | Screen reader | Product and version | Browser | Verifier | Date |
-| ---------- | ------------- | ------------- | ------------------- | ------- | -------- | ---- |
-| Vietnamese | Not performed | Not performed |                     |         |          |      |
-| English    | Not performed | Not performed |                     |         |          |      |
+Recorded 2026-12-14 at revision `2503d55`, on the harness with a script that released each held turn after 15 seconds. The verifier reported the steps as passed in both languages. The harness log of the session corroborates only part of that report, so this record does **not** yet establish FEAT-006-T12.11.
+
+| Steps                                                          | Verifier report, both languages | Harness log                                                           |
+| -------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------- |
+| 1–5: workspace, progress, candidates, confirmation, milestones | Passed                          | Requests for one Vietnamese run; no English run                       |
+| 6: warnings and estimates                                      | Passed                          | The Vietnamese run reached its repair limit; reading sends no request |
+| 7: adopt the result                                            | Passed                          | No adoption request                                                   |
+| 8: reorder, correct and Save                                   | Passed                          | No draft edit and no Save request                                     |
+| 9: narrow layout                                               | Passed                          | Layout sends no request                                               |
+| Rationale read in the run's language (step 3)                  | Not reported                    | Not applicable                                                        |
+
+| Verifier     | Screen reader and version | Keyboard and screen reader | Browser and version | Date       |
+| ------------ | ------------------------- | -------------------------- | ------------------- | ---------- |
+| Not reported | Not reported              | Not reported               | Not reported        | 2026-12-14 |
