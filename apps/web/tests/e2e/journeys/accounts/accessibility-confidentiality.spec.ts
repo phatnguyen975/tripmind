@@ -74,7 +74,7 @@ test.describe("Account accessibility, layout, and confidentiality (FEAT-001-T12.
     await page.goto("/signin");
     await page
       .getByRole("button", {
-        name: /Continue with Google|Tiếp tục với Google/i,
+        name: /Continue with Google|Tiếp tục bằng Google/i,
       })
       .click();
     await expect(page).toHaveURL(/\/google\/contact-email$/);

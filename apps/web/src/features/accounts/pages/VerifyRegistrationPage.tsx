@@ -17,6 +17,7 @@ import {
   useResendRegistrationMutation,
   useVerifyRegistrationMutation,
 } from "../api/accountsApi";
+import { GoogleAuthButton } from "../components/GoogleAuthButton";
 import { applyProblemFieldErrors } from "../model/formErrors";
 import { getAccountMessages } from "../locales/messages";
 import {
@@ -24,9 +25,9 @@ import {
   getGoogleContinuation,
   setGoogleContinuation,
 } from "../model/googleContinuationStore";
-import {
-  requestGooglePopupCredential,
-  type GooglePromptFn,
+import type {
+  GoogleCredential,
+  GooglePromptFn,
 } from "../model/googleIdentityClient";
 import {
   createVerificationSchema,
@@ -169,31 +170,11 @@ export function VerifyRegistrationPage({
     navigate(isGoogleMethod ? "/signin" : "/register", { replace: true });
   };
 
-  const handleRenewGoogleProof = async () => {
+  const handleRenewGoogleProof = async (credential: GoogleCredential) => {
     if (renewingGoogle) return;
     setRenewingGoogle(true);
     try {
-      const popupResult = await requestGooglePopupCredential(httpClient, {
-        googleClientId,
-        promptForCredential: googlePrompt,
-      });
-      if (popupResult.status === "unconfigured") {
-        toast.error(msg.googleUnconfigured);
-        return;
-      }
-      if (popupResult.status === "unavailable") {
-        toast.error(msg.googleUnavailable);
-        return;
-      }
-      if (popupResult.status === "dismissed") {
-        toast(msg.googleDismissed);
-        return;
-      }
-
-      const response = await signInWithGoogle(httpClient, {
-        attemptRef: popupResult.attemptRef,
-        idToken: popupResult.idToken,
-      });
+      const response = await signInWithGoogle(httpClient, credential);
 
       if (response.outcome === "signedIn") {
         clearPendingRegistration();
@@ -357,21 +338,15 @@ export function VerifyRegistrationPage({
       {isGoogleMethod && !googleProofReady ? (
         <div className="grid gap-3 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--soft)] p-3.5 text-sm">
           <p className="text-[var(--text)]">{msg.googleRenewHint}</p>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={renewingGoogle}
-            onClick={() => {
-              void handleRenewGoogleProof();
-            }}
-            className="w-full"
-          >
-            {renewingGoogle ? (
-              <Spinner label={msg.continuingWithGoogle} />
-            ) : (
-              msg.googleRenewAction
-            )}
-          </Button>
+          <GoogleAuthButton
+            httpClient={httpClient}
+            googleClientId={googleClientId}
+            googlePrompt={googlePrompt}
+            buttonLabel={msg.googleRenewAction}
+            loadingLabel={msg.continuingWithGoogle}
+            isPending={renewingGoogle}
+            onCredential={handleRenewGoogleProof}
+          />
         </div>
       ) : null}
 

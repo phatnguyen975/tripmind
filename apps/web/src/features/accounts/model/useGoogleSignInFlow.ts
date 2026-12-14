@@ -9,16 +9,11 @@ import {
   clearGoogleContinuation,
   setGoogleContinuation,
 } from "../model/googleContinuationStore";
-import {
-  requestGooglePopupCredential,
-  type GooglePromptFn,
-} from "../model/googleIdentityClient";
+import type { GoogleCredential } from "./googleIdentityClient";
 import { savePendingRegistration } from "../model/registrationStorage";
 
 export interface UseGoogleSignInFlowOptions {
   httpClient: HttpClient;
-  googleClientId?: string;
-  googlePrompt?: GooglePromptFn;
   onSignedIn: (payload: SessionPayload) => void;
 }
 
@@ -28,8 +23,6 @@ export interface UseGoogleSignInFlowOptions {
  */
 export function useGoogleSignInFlow({
   httpClient,
-  googleClientId,
-  googlePrompt,
   onSignedIn,
 }: UseGoogleSignInFlowOptions) {
   const { locale } = useLocale();
@@ -37,32 +30,11 @@ export function useGoogleSignInFlow({
   const navigate = useNavigate();
   const [isPending, setIsPending] = useState(false);
 
-  const startGoogleSignIn = async () => {
+  const completeGoogleSignIn = async (credential: GoogleCredential) => {
     if (isPending) return;
     setIsPending(true);
     try {
-      const popupResult = await requestGooglePopupCredential(httpClient, {
-        googleClientId,
-        promptForCredential: googlePrompt,
-      });
-
-      if (popupResult.status === "unconfigured") {
-        toast.error(msg.googleUnconfigured);
-        return;
-      }
-      if (popupResult.status === "unavailable") {
-        toast.error(msg.googleUnavailable);
-        return;
-      }
-      if (popupResult.status === "dismissed") {
-        toast(msg.googleDismissed);
-        return;
-      }
-
-      const response = await signInWithGoogle(httpClient, {
-        attemptRef: popupResult.attemptRef,
-        idToken: popupResult.idToken,
-      });
+      const response = await signInWithGoogle(httpClient, credential);
 
       if (response.outcome === "signedIn") {
         clearGoogleContinuation();
@@ -138,5 +110,5 @@ export function useGoogleSignInFlow({
     }
   };
 
-  return { isPending, startGoogleSignIn };
+  return { isPending, completeGoogleSignIn };
 }

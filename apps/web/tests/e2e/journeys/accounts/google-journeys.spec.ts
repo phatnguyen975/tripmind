@@ -24,7 +24,7 @@ test.describe("Google sign-in journeys with controlled provider (FEAT-001-T12.5)
     await page.goto("/signin");
     await page
       .getByRole("button", {
-        name: /Continue with Google|Tiếp tục với Google/i,
+        name: /Continue with Google|Tiếp tục bằng Google/i,
       })
       .click();
 
@@ -51,7 +51,7 @@ test.describe("Google sign-in journeys with controlled provider (FEAT-001-T12.5)
     await page.goto("/signin");
     await page
       .getByRole("button", {
-        name: /Continue with Google|Tiếp tục với Google/i,
+        name: /Continue with Google|Tiếp tục bằng Google/i,
       })
       .click();
 
@@ -77,7 +77,7 @@ test.describe("Google sign-in journeys with controlled provider (FEAT-001-T12.5)
     await page.goto("/signin");
     await page
       .getByRole("button", {
-        name: /Continue with Google|Tiếp tục với Google/i,
+        name: /Continue with Google|Tiếp tục bằng Google/i,
       })
       .click();
 
@@ -133,7 +133,7 @@ test.describe("Google sign-in journeys with controlled provider (FEAT-001-T12.5)
     await page.goto("/signin");
     await page
       .getByRole("button", {
-        name: /Continue with Google|Tiếp tục với Google/i,
+        name: /Continue with Google|Tiếp tục bằng Google/i,
       })
       .click();
 

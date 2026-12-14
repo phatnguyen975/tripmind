@@ -27,7 +27,14 @@ async function installGoogleStub(page: Page) {
           }) => {
             savedCallback = cfg.callback;
           },
-          prompt: () => savedCallback?.({ credential: "e2e-google-id-token" }),
+          renderButton: (host: HTMLElement) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Tiếp tục bằng Google";
+            button.onclick = () =>
+              savedCallback?.({ credential: "e2e-google-id-token" });
+            host.append(button);
+          },
         },
       },
     };
@@ -87,7 +94,7 @@ test("a pending invitation is resumed after a Google sign-in", async ({
       json: {
         attemptRef: "e2e-att-1",
         nonce: "e2e-nonce-1",
-        expiresAt: "2030-01-01T00:05:00Z",
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
       },
     }),
   );
@@ -108,7 +115,7 @@ test("a pending invitation is resumed after a Google sign-in", async ({
   );
   await page.goto(`/join#${joinToken}`);
   await page.getByRole("main").getByRole("link", { name: "Đăng nhập" }).click();
-  await page.getByRole("button", { name: /tiếp tục với google/i }).click();
+  await page.getByRole("button", { name: /tiếp tục bằng google/i }).click();
   await expect(page).toHaveURL(/\/join$/);
 });
 

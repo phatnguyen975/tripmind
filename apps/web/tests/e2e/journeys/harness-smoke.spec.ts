@@ -44,7 +44,7 @@ test.describe("Full-stack journey harness readiness", () => {
     await page.goto("/signin");
     await page
       .getByRole("button", {
-        name: /Continue with Google|Tiếp tục với Google/i,
+        name: /Continue with Google|Tiếp tục bằng Google/i,
       })
       .click();
 

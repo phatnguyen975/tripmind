@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { expectNoOverflow, setPreferences } from "./support/browserChecks.js";
 
 const sampleAccount = {
   id: "94de09ab-2aa6-470e-a95b-b085983c7ff2",
@@ -22,22 +23,33 @@ async function installGoogleStub(
           }) => {
             savedCallback = cfg.callback;
           },
-          prompt: (
-            listener?: (n: {
-              isDismissedMoment?: () => boolean;
-              isSkippedMoment?: () => boolean;
-              isNotDisplayed?: () => boolean;
-            }) => void,
-          ) => {
-            if (stubMode === "dismissed") {
-              listener?.({
-                isDismissedMoment: () => true,
-                isSkippedMoment: () => false,
-                isNotDisplayed: () => false,
-              });
-              return;
-            }
-            savedCallback?.({ credential: "e2e-google-id-token" });
+          renderButton: (host: HTMLElement) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = "Tiếp tục bằng Google";
+            const callback = savedCallback;
+            button.onclick = () => {
+              if (stubMode === "credential") {
+                callback?.({ credential: "e2e-google-id-token" });
+                return;
+              }
+              const chooser = document.createElement("dialog");
+              chooser.setAttribute("aria-label", "Choose a Google Account");
+              const close = document.createElement("button");
+              close.textContent = "Close Google dialog";
+              close.onclick = () => chooser.close();
+              const select = document.createElement("button");
+              select.textContent = "Choose test Google account";
+              select.onclick = () => {
+                chooser.close();
+                callback?.({ credential: "e2e-google-id-token" });
+              };
+              chooser.append(close, select);
+              chooser.addEventListener("close", () => chooser.remove());
+              document.body.append(chooser);
+              chooser.showModal();
+            };
+            host.append(button);
           },
         },
       },
@@ -60,7 +72,102 @@ async function mockUnauthenticatedBoot(page: Page) {
   );
 }
 
-test("signs in immediately with Google and handles popup dismissal", async ({
+test("matches the Google button language, width and theme to the sign-in page", async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 320, height: 800 });
+  await setPreferences(page, "vi", "light");
+  await mockUnauthenticatedBoot(page);
+  await page.route("**/accounts/session/google/attempts", (route) =>
+    route.fulfill({
+      status: 201,
+      json: {
+        attemptRef: "e2e-locale-attempt",
+        nonce: "e2e-locale-nonce",
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      },
+    }),
+  );
+  const scriptLocales: string[] = [];
+  await page.route(
+    /^https:\/\/accounts\.google\.com\/gsi\/client\?/,
+    (route) => {
+      const scriptLocale = new URL(route.request().url()).searchParams.get(
+        "hl",
+      );
+      scriptLocales.push(scriptLocale ?? "");
+      return route.fulfill({
+        contentType: "application/javascript",
+        body: `
+        window.google = { accounts: { id: {
+          initialize() {},
+          renderButton(host, options) {
+            const button = document.createElement("button");
+            const locale = ${JSON.stringify(scriptLocale)};
+            button.textContent = locale === "vi" ? "Tiếp tục bằng Google" : "Continue with Google";
+            button.dataset.locale = options.locale;
+            button.dataset.theme = options.theme;
+            button.dataset.variant = options.type;
+            const width = options.type === "icon" ? 40 : Math.max(200, Number(options.width));
+            button.style.width = width + "px";
+            host.append(button);
+          }
+        } } };
+      `,
+      });
+    },
+  );
+
+  await page.goto("/signin");
+  const vietnamese = page.getByRole("button", { name: "Tiếp tục bằng Google" });
+  await expect(vietnamese).toHaveAttribute("data-locale", "vi");
+  await expect(vietnamese).toHaveAttribute("data-theme", "outline");
+  const narrowWidth = (await vietnamese.boundingBox())!.width;
+  expect(narrowWidth).toBeGreaterThan(200);
+  expect(narrowWidth).toBeLessThan(320);
+  const form = page.locator("form").filter({ has: vietnamese });
+  expect(narrowWidth).toBe((await form.boundingBox())!.width);
+  await expectNoOverflow(page);
+
+  const signInForm = page.locator("form").filter({
+    has: page.locator('button[type="submit"]'),
+  });
+  await signInForm.evaluate((node) => {
+    node.style.width = "160px";
+  });
+  await expect(vietnamese).toHaveAttribute("data-variant", "icon");
+  await expect(vietnamese).toHaveCSS("width", "40px");
+  await expectNoOverflow(page);
+  await signInForm.evaluate((node) => {
+    node.style.removeProperty("width");
+  });
+  await expect(vietnamese).toHaveAttribute("data-variant", "standard");
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(vietnamese).toHaveCSS("width", "400px");
+  expect((await signInForm.boundingBox())!.width).toBeGreaterThan(400);
+  await page.getByRole("combobox", { name: /Ngôn ngữ/ }).click();
+  await page.getByRole("option", { name: "English" }).click();
+  const english = page.getByRole("button", { name: "Continue with Google" });
+  await expect(english).toHaveAttribute("data-locale", "en");
+
+  await page.getByRole("combobox", { name: /Theme/ }).click();
+  await page.getByRole("option", { name: "Dark" }).click();
+  await expect(english).toHaveAttribute("data-theme", "outline_dark");
+  await page.getByRole("combobox", { name: /Language/ }).click();
+  await page.getByRole("option", { name: "Tiếng Việt" }).click();
+  await expect(vietnamese).toHaveAttribute("data-locale", "vi");
+  await expect(vietnamese).toHaveAttribute("data-theme", "outline_dark");
+  await expect(vietnamese.locator("..")).toHaveCSS("overflow", "visible");
+  await vietnamese.hover();
+  await expect(vietnamese.locator("..")).not.toHaveCSS("box-shadow", "none");
+  expect(scriptLocales).toEqual(["vi", "en", "vi"]);
+  expect(pageErrors).toEqual([]);
+});
+
+test("reopens the Google account chooser after dismissal without reloading", async ({
   page,
 }) => {
   await installGoogleStub(page, "dismissed");
@@ -73,17 +180,11 @@ test("signs in immediately with Google and handles popup dismissal", async ({
       body: JSON.stringify({
         attemptRef: "e2e-att-1",
         nonce: "e2e-nonce-1",
-        expiresAt: "2030-01-01T00:05:00Z",
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
       }),
     }),
   );
 
-  await page.goto("/signin");
-  await page.getByRole("button", { name: /tiếp tục với google/i }).click();
-  await expect(page.getByText(/đã hủy đăng nhập google/i)).toBeVisible();
-  await expect(page).toHaveURL(/\/signin$/);
-
-  await installGoogleStub(page, "credential");
   await page.route("**/accounts/session/google", (route) =>
     route.fulfill({
       status: 200,
@@ -97,8 +198,31 @@ test("signs in immediately with Google and handles popup dismissal", async ({
     }),
   );
 
-  await page.reload();
-  await page.getByRole("button", { name: /tiếp tục với google/i }).click();
+  await page.goto("/signin");
+  const googleButton = page.getByRole("button", {
+    name: /tiếp tục bằng google/i,
+  });
+  const chooser = page.getByRole("dialog", { name: "Choose a Google Account" });
+  await googleButton.click();
+  await expect(chooser).toBeVisible();
+  await chooser.getByRole("button", { name: "Close Google dialog" }).click();
+  await expect(chooser).toBeHidden();
+  await expect(page).toHaveURL(/\/signin$/);
+
+  await googleButton.click();
+  await expect(chooser).toBeVisible();
+  const exchanged = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      request.url().endsWith("/accounts/session/google"),
+  );
+  await chooser
+    .getByRole("button", { name: "Choose test Google account" })
+    .click();
+  expect((await exchanged).postDataJSON()).toEqual({
+    attemptRef: "e2e-att-1",
+    idToken: "e2e-google-id-token",
+  });
   await expect(page).toHaveURL(/\/account$/);
 });
 
@@ -115,7 +239,7 @@ test("handles Google existingSignInRequired linking flow and passes axe checks",
       body: JSON.stringify({
         attemptRef: "e2e-att-3",
         nonce: "e2e-nonce-3",
-        expiresAt: "2030-01-01T00:05:00Z",
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
       }),
     }),
   );
@@ -154,7 +278,7 @@ test("handles Google existingSignInRequired linking flow and passes axe checks",
   const signInAxe = await new AxeBuilder({ page }).analyze();
   expect(signInAxe.violations).toEqual([]);
 
-  await page.getByRole("button", { name: /tiếp tục với google/i }).click();
+  await page.getByRole("button", { name: /tiếp tục bằng google/i }).click();
   await expect(page).toHaveURL(/\/google\/link$/);
 
   const linkAxe = await new AxeBuilder({ page }).analyze();

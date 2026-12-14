@@ -99,8 +99,6 @@ export function RegisterPage({
 
   const googleSignIn = useGoogleSignInFlow({
     httpClient,
-    googleClientId,
-    googlePrompt,
     onSignedIn: (payload) => {
       onSignedIn?.(payload);
     },
@@ -140,7 +138,7 @@ export function RegisterPage({
   };
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-5">
       <form
         onSubmit={(e) => {
           void handleSubmit(onSubmit, (fieldErrors) => {
@@ -227,9 +225,10 @@ export function RegisterPage({
         loadingLabel={msg.continuingWithGoogle}
         isPending={googleSignIn.isPending}
         disabled={registerMutation.isPending}
-        onContinueWithGoogle={() => {
-          void googleSignIn.startGoogleSignIn();
-        }}
+        httpClient={httpClient}
+        googleClientId={googleClientId}
+        googlePrompt={googlePrompt}
+        onCredential={googleSignIn.completeGoogleSignIn}
       />
 
       <p className="text-center text-sm text-[var(--muted)]">
