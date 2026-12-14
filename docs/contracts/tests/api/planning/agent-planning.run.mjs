@@ -12,6 +12,8 @@ const scenarioDir = path.dirname(fileURLToPath(import.meta.url));
 const contractsDir = path.resolve(scenarioDir, "../../..");
 const backendDir = path.resolve(contractsDir, "../../apps/backend");
 const webOrigin = "http://127.0.0.1:4173";
+// Kept after the run as its evidence; the next run replaces it.
+const logFile = path.join(contractsDir, "journey-logs/agent-planning.log");
 const buildDir = fs.mkdtempSync(path.join(os.tmpdir(), "tripmind-agent-api-"));
 const harnessBin = path.join(
   buildDir,
@@ -32,7 +34,7 @@ if (build.status !== 0) {
 // process ending early.
 const harness = spawn(
   harnessBin,
-  ["--web-origin", webOrigin, "--log-file", path.join(buildDir, "backend.log")],
+  ["--web-origin", webOrigin, "--log-file", logFile],
   { cwd: backendDir, stdio: ["pipe", "pipe", "inherit"] },
 );
 const stopped = new Promise((resolve) => harness.once("exit", resolve));
