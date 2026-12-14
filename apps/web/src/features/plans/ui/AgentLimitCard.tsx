@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useLocale } from "@/shared/i18n";
 import { Panel, StatusChip } from "@/shared/ui";
 import type { AgentUsageLimit } from "../api/agentUsageLimitsApi";
@@ -12,8 +12,17 @@ const chipTones = {
   paused: "error",
 } as const;
 
-/** One scope's daily limit, its status and when it last changed. */
-export function AgentLimitCard({ limit }: { limit: AgentUsageLimit }) {
+/**
+ * One scope's daily limit, its status and when it last changed, above the
+ * controls given as children.
+ */
+export function AgentLimitCard({
+  limit,
+  children,
+}: {
+  limit: AgentUsageLimit;
+  children?: ReactNode;
+}) {
   const { locale } = useLocale();
   const copy = agentLimitsMessages[locale];
   const titleId = useId();
@@ -46,6 +55,7 @@ export function AgentLimitCard({ limit }: { limit: AgentUsageLimit }) {
       <p className="text-sm text-[var(--muted)]">
         {note} · {copy.revision.replace("{n}", String(limit.revision))}
       </p>
+      {children}
     </Panel>
   );
 }

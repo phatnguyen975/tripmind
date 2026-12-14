@@ -5,6 +5,7 @@ import type { HttpClient, SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel, usePageHeading } from "@/shared/ui";
 import {
+  agentLimitKeys,
   getAgentUsageLimits,
   listAgentUsageLimitChanges,
   type AgentUsageScope,
@@ -12,6 +13,7 @@ import {
 import { agentLimitsMessages } from "../locales/agentLimitsMessages";
 import { describeAgentLimitProblem } from "../model/agentUsageLimits";
 import { AgentLimitCard } from "../ui/AgentLimitCard";
+import { AgentLimitForm } from "../ui/AgentLimitForm";
 import { AgentLimitHistory } from "../ui/AgentLimitHistory";
 
 const titleClass =
@@ -33,13 +35,13 @@ export function AgentLimitsPage({
   const copy = agentLimitsMessages[locale];
   const isAdmin = status === "authenticated" && account?.role === "admin";
   const limits = useQuery({
-    queryKey: ["agent-usage-limits", account?.id],
+    queryKey: agentLimitKeys.limits(account?.id),
     queryFn: ({ signal }) => getAgentUsageLimits(client, signal),
     enabled: isAdmin,
   });
   const [scope, setScope] = useState<AgentUsageScope | null>(null);
   const history = useInfiniteQuery({
-    queryKey: ["agent-usage-limit-changes", account?.id, scope],
+    queryKey: [...agentLimitKeys.changes(account?.id), scope],
     queryFn: ({ pageParam, signal }) =>
       listAgentUsageLimitChanges(client, { signal, scope, cursor: pageParam }),
     initialPageParam: null as string | null,
@@ -48,10 +50,14 @@ export function AgentLimitsPage({
     // A scope that is left is forgotten, so choosing it again starts over.
     gcTime: 0,
   });
-  // Either read can be the first to learn that access has ended.
-  const problems = [limits.error, history.error].map(
-    (error) => error && describeAgentLimitProblem(error).kind,
-  );
+  const [accessLost, setAccessLost] = useState<"signedOut" | "forbidden">();
+  // A read or a save can be the first to learn that access has ended.
+  const problems = [
+    accessLost,
+    ...[limits.error, history.error].map(
+      (error) => error && describeAgentLimitProblem(error).kind,
+    ),
+  ];
   const signedOut =
     status === "unauthenticated" || problems.includes("signedOut");
   const denied =
@@ -101,8 +107,16 @@ export function AgentLimitsPage({
         </Panel>
       ) : limits.data ? (
         <div className="grid gap-4 md:grid-cols-2">
-          <AgentLimitCard limit={limits.data.individual} />
-          <AgentLimitCard limit={limits.data.group} />
+          {[limits.data.individual, limits.data.group].map((limit) => (
+            <AgentLimitCard key={limit.scope} limit={limit}>
+              <AgentLimitForm
+                client={client}
+                accountId={account?.id}
+                limit={limit}
+                onAccessLost={setAccessLost}
+              />
+            </AgentLimitCard>
+          ))}
         </div>
       ) : (
         <p role="status">{copy.loading}</p>

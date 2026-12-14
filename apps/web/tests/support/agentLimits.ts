@@ -62,3 +62,31 @@ export function serveHistory(
   );
   return requests;
 }
+
+export interface ChangeRequest {
+  scope: string;
+  body: { dailyLimit: number; revision: number };
+  authorization: string | null;
+}
+
+/** Answers limit changes with `respond`. Returns the requests it received. */
+export function serveLimitChange(
+  respond: (request: ChangeRequest) => Response | Promise<Response>,
+) {
+  const requests: ChangeRequest[] = [];
+  server.use(
+    http.put(
+      `${api}/admin/agent-usage-limits/:scope`,
+      async ({ request, params }) => {
+        const received = {
+          scope: String(params.scope),
+          body: (await request.json()) as ChangeRequest["body"],
+          authorization: request.headers.get("Authorization"),
+        };
+        requests.push(received);
+        return respond(received);
+      },
+    ),
+  );
+  return requests;
+}

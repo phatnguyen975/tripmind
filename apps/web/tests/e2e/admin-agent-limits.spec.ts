@@ -21,6 +21,7 @@ const text = {
     filter: /^Phạm vi/,
     filterLabel: "Phạm vi",
     showMore: "Xem thêm",
+    save: "Lưu lượt cá nhân",
   },
   en: {
     heading: "Agent Mode limits",
@@ -32,6 +33,7 @@ const text = {
     filter: /^Scope/,
     filterLabel: "Scope",
     showMore: "Show more",
+    save: "Save individual runs",
   },
 };
 
@@ -69,22 +71,79 @@ const changes = [1, 2, 3, 4, 5, 6].map((n) => ({
   },
 }));
 
-/** Signs in and serves the page, in English unless the test says otherwise. */
+/**
+ * Signs in and serves the page, in English unless the test says otherwise.
+ * Saved changes are kept for the page. With `elsewhere`, another
+ * administrator changes the limit just before the first save.
+ */
 async function prepare(
   page: Page,
-  { role = "admin", locale = "en" as "vi" | "en", theme = "light" } = {},
+  {
+    role = "admin",
+    locale = "en" as "vi" | "en",
+    theme = "light",
+    elsewhere = false,
+  } = {},
 ) {
   await setPreferences(page, locale, theme as "light" | "dark");
   await mockSignedIn(page, role);
+  const stored = structuredClone(limits);
+  const recorded = structuredClone(changes);
+  const apply = (scope: "individual" | "group", dailyLimit: number) => {
+    const current = stored[scope];
+    recorded.unshift({
+      ...changes[0]!,
+      changeId: `9a8b7c6d-5e4f-4a3b-8c2d-10000000000${current.revision}`,
+      scope,
+      previousLimit: current.dailyLimit,
+      newLimit: dailyLimit,
+      revision: current.revision + 1,
+    });
+    stored[scope] = {
+      ...current,
+      dailyLimit,
+      revision: current.revision + 1,
+    };
+  };
+  let pending = elsewhere;
   await page.route(`${API}/admin/agent-usage-limits`, (route) =>
-    route.fulfill({ json: limits }),
+    route.fulfill({ json: stored }),
   );
+  await page.route(`${API}/admin/agent-usage-limits/*`, (route) => {
+    const scope = route.request().url().endsWith("group")
+      ? "group"
+      : "individual";
+    const body = route.request().postDataJSON() as {
+      dailyLimit: number;
+      revision: number;
+    };
+    if (pending) {
+      pending = false;
+      apply(scope, 7);
+    }
+    const current = stored[scope];
+    if (body.revision !== current.revision) {
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          type: "urn:tripmind:problem:agent-usage-limit-revision-stale",
+          title: "This limit changed elsewhere",
+          status: 409,
+          detail: "Review the current limit before changing it again.",
+          currentLimit: current,
+        },
+      });
+    }
+    if (body.dailyLimit !== current.dailyLimit) apply(scope, body.dailyLimit);
+    return route.fulfill({ json: stored[scope] });
+  });
   await page.route(
     (url) => url.pathname === "/admin/agent-usage-limit-changes",
     (route) => {
       const query = new URL(route.request().url()).searchParams;
       const scope = query.get("scope");
-      const matching = changes.filter(
+      const matching = recorded.filter(
         (item) => scope === null || item.scope === scope,
       );
       const start = query.has("cursor") ? 5 : 0;
@@ -100,7 +159,12 @@ async function prepare(
 
 async function open(
   page: Page,
-  options: { role?: string; locale?: "vi" | "en"; theme?: string } = {},
+  options: {
+    role?: string;
+    locale?: "vi" | "en";
+    theme?: string;
+    elsewhere?: boolean;
+  } = {},
 ) {
   const { role = "admin", locale = "en" } = options;
   await prepare(page, options);
@@ -159,9 +223,10 @@ async function expectLargeTargets(page: Page) {
 
 /** Tabs from the start of the page over every control. */
 async function expectVisibleFocus(page: Page) {
-  // A scrollable region is a Tab stop too.
+  // A field and a scrollable region are Tab stops too.
   const count =
     (await controls(page).count()) +
+    (await page.locator("input:visible").count()) +
     (await page.locator('[role="region"][tabindex="0"]:visible').count());
   // The skip link comes before the counted controls.
   for (let step = 0; step <= count; step++) {
@@ -348,6 +413,80 @@ test.describe("Admin Agent Mode limits", () => {
         expect(await linesOf(place, start)).toBe(1);
         expect(await linesOf(place, date)).toBe(1);
       }
+    });
+  }
+
+  test("replays the save, unchanged and conflict flows without errors", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await open(page);
+    const card = cards(page)[0]!;
+    const field = card.getByRole("textbox", { name: "Runs per day" });
+    const status = card.getByRole("status");
+    const rows = historyTable(page).getByRole("row");
+
+    await field.fill("9");
+    await field.press("Enter");
+    await expect(status).toHaveText(
+      "Saved: 8 → 9. It applies to the next starts immediately.",
+    );
+    await expect(status).toBeFocused();
+    await expect(field).toHaveValue("9");
+    await expect(card.getByText(/Revision 3/)).toBeVisible();
+    await expect(rows.nth(1)).toContainText("8 → 9");
+
+    await card.getByRole("button", { name: text.en.save }).click();
+    await expect(status).toHaveText(
+      "Individual is still 9. No change was recorded.",
+    );
+    await expect(status).toBeFocused();
+    await expect(rows.nth(1)).toContainText("8 → 9");
+    expect(errors).toEqual([]);
+  });
+
+  test("replays a conflict and keeps the entry", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      // Chromium reports the expected 409 itself as a failed resource.
+      const expected = message.text().includes("status of 409");
+      if (message.type() === "error" && !expected) errors.push(message.text());
+    });
+    await open(page, { elsewhere: true });
+    const card = cards(page)[0]!;
+    const field = card.getByRole("textbox", { name: "Runs per day" });
+
+    await field.fill("9");
+    await field.press("Enter");
+    const alert = card.getByRole("alert");
+    await expect(alert).toContainText("it is now 7 (revision 3)");
+    await expect(alert).toBeFocused();
+    await expect(field).toHaveValue("9");
+    await expect(card.getByText(/Revision 3/)).toBeVisible();
+    await expectNoViolations(page);
+    expect(errors).toEqual([]);
+  });
+
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    test(`passes axe after a refused entry in ${locale} ${theme}`, async ({
+      page,
+    }) => {
+      await open(page, { locale, theme });
+      const card = cards(page, locale)[0]!;
+      const field = card.getByRole("textbox");
+      await field.fill("101");
+      await field.press("Enter");
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      await expect(field).toBeFocused();
+      await expectNoViolations(page);
     });
   }
 

@@ -45,6 +45,14 @@ export type AgentUsageLimitChangePage = z.infer<
   typeof agentUsageLimitChangePage
 >;
 
+/** Cache keys of one administrator's limit data. */
+export const agentLimitKeys = {
+  limits: (accountId: string | undefined) =>
+    ["agent-usage-limits", accountId] as const,
+  changes: (accountId: string | undefined) =>
+    ["agent-usage-limit-changes", accountId] as const,
+};
+
 /** Page size of the change history: the step of **Show more**. */
 const HISTORY_PAGE_SIZE = 5;
 
