@@ -48,9 +48,12 @@ export function selectUnits(paths, { local = false } = {}) {
       selected.contract = true;
     } else if (path.startsWith("data/")) {
       selected.data = true;
+      // Backend tests read the calendars, checked releases and review inputs.
       if (
         !local &&
-        /^data\/vn-public-holidays\/[^/]+\/[^/]+\.json$/.test(path)
+        /^data\/(?:vn-public-holidays|checked-data|release-inputs)\/[^/]+\/[^/]+\.json$/.test(
+          path,
+        )
       ) {
         selected.backend = true;
       }

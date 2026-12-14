@@ -55,6 +55,14 @@ test("routes changes to the owning workspace and its CI consumers", () => {
       ["data"],
     ],
     ["data/vn-public-holidays/README.md", ["data"], ["data"]],
+    ["data/checked-data/hcm-r1/places.json", ["backend", "data"], ["data"]],
+    [
+      "data/release-inputs/hcm-r9/price-evidence.json",
+      ["backend", "data"],
+      ["data"],
+    ],
+    ["data/checked-data/README.md", ["data"], ["data"]],
+    ["data/release-inputs/hcm-r9/QUALIFICATION.md", ["data"], ["data"]],
     ["scripts/holidays/testdata/official.json", ["holidays"], ["holidays"]],
   ];
   for (const [path, ci, local] of cases) {
