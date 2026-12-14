@@ -1,6 +1,6 @@
 # hcm-r9 Qualification Record
 
-This record identifies the checked release `hcm-r9` for FEAT-006-T13. It was prepared on 2026-12-14 from source commit `15ec41f`. The maintainer spot-check below is **partly complete**: the eleven rows added by the correction are pending, so the record is not yet confirmed.
+This record identifies the checked release `hcm-r9` for FEAT-006-T13. It was prepared on 2026-12-14 from source commit `15ec41f`. The spot-check below is **complete**, and the maintainer confirmed the record on 2026-12-14.
 
 Shared image publication and database activation are **not done** and remain separately authorized.
 
@@ -120,21 +120,21 @@ Drawn at `ec84e68` from the then 97 `covers_visit` reviews that cite `menu_items
 
 ### Correction Web Checks
 
-The spot-check showed that the reason "Free entry to the place." was not always supported by a cited source. On 2026-12-14 the maintainer directed correcting those reviews. Eleven places now cite a page that states free entry. **These rows await the maintainer.** For each, check that the source states free entry for that place.
+The spot-check showed that the reason "Free entry to the place." was not always supported by a cited source. On 2026-12-14 the maintainer directed correcting those reviews. Eleven places now cite a page that states free entry. For each row, the check is that the source states free entry for that place. At the maintainer's instruction, an agent read each page's HTML on 2026-12-14, without running scripts, and the maintainer accepted its verdicts. A second source named in a note was read the same way. It is not part of `price-evidence.json`.
 
 | # | Place | Reviews | Source | Recorded reason | Verdict | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| N1 | p035 Chùa Bửu Long | default visit, p035-m1 | <https://www.vietnamairlines.com/vn/vi/useful-information/travel-guide/chua-buu-long> | Free entry: the page states "Giá vé: Miễn phí". |  |  |
-| N2 | p067 Saigon Centre – Takashimaya | default visit, p067-m1 | <https://airial.travel/attractions/vietnam/saigon-centre-ho-chi-minh-city-0C8_QMko> | Free entry: the page states "Saigon Centre itself is free". The source is an aggregator page. |  | Aggregator page only. |
-| N3 | p068 Vincom Center Đồng Khởi | default visit, p068-m1 | <https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/> | Free entry: the page section "3. Vincom Dong Khoi" states "Entry fee: No Entry Fee". |  | List page; the line repeats for each mall. |
-| N4 | p069 Vincom Center Landmark 81 | default visit, p069-m1 | <https://www.nomadotravel.app/vi/attractions/landmark-81> | Free entry: the page states "Khu thương mại và tầng trệt vào cửa miễn phí". |  |  |
-| N5 | p070 Crescent Mall | default visit, p070-m1 | <https://forevervacation.com/ho-chi-minh-city/crescent-mall> | Free entry: the page states "Entrance Fee Free". |  |  |
-| N6 | p071 SC VivoCity | default visit, p071-m1 | <https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/> | Free entry: the page section "4. SC VivoCity" states "Entry fee: No entry fee". |  | List page; the line repeats for each mall. |
-| N7 | p075 Vincom Mega Mall Thảo Điền | default visit, p075-m1 | <https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/> | Free entry: the page section "5. Vincom Mega Mall Thao Dien" states "Entry fee: No entry fee". The section misstates the district. |  | List page; the section misstates the district. |
-| N8 | p084 Chợ hoa Hồ Thị Kỷ | default visit, p084-m1 | <https://www.yourvietnamtravel.com/ho-thi-ky-flower-market> | Free entry: the page states "Entrance to Ho Thi Ky Flower Market is free". |  |  |
-| N9 | p085 Chợ Bà Chiểu | default visit, p085-m1 | <https://jackfruitadventure.com/ba-chieu-market-in-saigon/> | Free entry: the page states "There is no entrance fee. You can freely walk in and explore". |  |  |
-| N10 | p099 Phố ẩm thực Vĩnh Khánh | default visit, p099-m1 | <https://airial.travel/attractions/vietnam/vinh-khanh-seafood-street-T6_NAYqk> | Free entry: the page states "There are no entrance fees to walk around and explore". The source is an aggregator page. |  | Aggregator page only. |
-| N11 | p108 Hẻm ẩm thực Hồ Thị Kỷ | default visit, p108-m1 | <https://airial.travel/attractions/vietnam/ho-thi-ky-food-street-QUW2Ld-x> | Free entry: the page states "there is no entrance fee to access Ho Thi Ky Food Street". The source is an aggregator page. |  | Aggregator page only. |
+| N1 | p035 Chùa Bửu Long | default visit, p035-m1 | <https://www.vietnamairlines.com/vn/vi/useful-information/travel-guide/chua-buu-long> | Free entry: the page states "Giá vé: Miễn phí". | OK | The page also says visitors cannot go inside from 11:00 to 14:00, as the release's opening note does. |
+| N2 | p067 Saigon Centre – Takashimaya | default visit, p067-m1 | <https://airial.travel/attractions/vietnam/saigon-centre-ho-chi-minh-city-0C8_QMko> | Free entry: the page states "Saigon Centre itself is free". The source is an aggregator page. | OK | Aggregator page. <https://vietnamdiscovery.com/ho-chi-minh-city/shopping/saigon-center-shopping-mall/> states "Entrance fee : no charge". |
+| N3 | p068 Vincom Center Đồng Khởi | default visit, p068-m1 | <https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/> | Free entry: the page section "3. Vincom Dong Khoi" states "Entry fee: No Entry Fee". | OK | List page, updated 25 September 2024; the line repeats for each mall. |
+| N4 | p069 Vincom Center Landmark 81 | default visit, p069-m1 | <https://www.nomadotravel.app/vi/attractions/landmark-81> | Free entry: the page states "Khu thương mại và tầng trệt vào cửa miễn phí". | OK | The statement is about the retail floors; the observation deck is ticketed separately. |
+| N5 | p070 Crescent Mall | default visit, p070-m1 | <https://forevervacation.com/ho-chi-minh-city/crescent-mall> | Free entry: the page states "Entrance Fee Free". | OK | The N3 list page also states that Crescent Mall has no entry fee. |
+| N6 | p071 SC VivoCity | default visit, p071-m1 | <https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/> | Free entry: the page section "4. SC VivoCity" states "Entry fee: No entry fee". | OK | List page, updated 25 September 2024; the line repeats for each mall. |
+| N7 | p075 Vincom Mega Mall Thảo Điền | default visit, p075-m1 | <https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/> | Free entry: the page section "5. Vincom Mega Mall Thao Dien" states "Entry fee: No entry fee". The section misstates the district. | OK | List page, updated 25 September 2024. Its description says District 12; its directions say District 2. |
+| N8 | p084 Chợ hoa Hồ Thị Kỷ | default visit, p084-m1 | <https://www.yourvietnamtravel.com/ho-thi-ky-flower-market> | Free entry: the page states "Entrance to Ho Thi Ky Flower Market is free". | OK |  |
+| N9 | p085 Chợ Bà Chiểu | default visit, p085-m1 | <https://jackfruitadventure.com/ba-chieu-market-in-saigon/> | Free entry: the page states "There is no entrance fee. You can freely walk in and explore". | OK |  |
+| N10 | p099 Phố ẩm thực Vĩnh Khánh | default visit, p099-m1 | <https://airial.travel/attractions/vietnam/vinh-khanh-seafood-street-T6_NAYqk> | Free entry: the page states "There are no entrance fees to walk around and explore". The source is an aggregator page. | OK | Aggregator page. <https://viet-go.com/en/attractions/vinh-khanh-street> states "The entire area is open for free entry". |
+| N11 | p108 Hẻm ẩm thực Hồ Thị Kỷ | default visit, p108-m1 | <https://airial.travel/attractions/vietnam/ho-thi-ky-food-street-QUW2Ld-x> | Free entry: the page states "there is no entrance fee to access Ho Thi Ky Food Street". The source is an aggregator page. | OK | Aggregator page. <https://gtrip.vn/vietnam-tours/attractions/ho-thi-ky-food-street> states "Entrance fee: Free (but you will pay a park fee)". |
 
 No checked source states free entry for p072, p073, p074, p076, p078 and p090. Their free-entry options are now `unresolved`, as are the free parking options of p072, p073 and p078, so these six places are excluded.
 
@@ -156,4 +156,4 @@ No checked source states free entry for p072, p073, p074, p076, p078 and p090. T
 ### Result
 
 - **Blockers:** the two mismatches, W6 and R8, are corrected. None other is recorded.
-- **Maintainer confirmation:** accepted for the 29 `OK` rows on 2026-12-14; **pending** for N1-N11 (Data Operations maintainer).
+- **Maintainer confirmation:** confirmed on 2026-12-14 (Data Operations maintainer, @AkiraTomori). The verdicts come from agent checks that the maintainer accepted.
