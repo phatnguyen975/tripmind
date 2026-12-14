@@ -176,7 +176,7 @@ export function MomentComposer({ actions }: { actions: PostActions }) {
   }
 
   return (
-    <Panel className="space-y-3">
+    <Panel className="min-w-0 max-w-full space-y-3 overflow-x-clip">
       <Suspense fallback={<Spinner label={copy.loading} />}>
         <MomentEditor
           locale={locale}
