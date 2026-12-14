@@ -22,7 +22,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -37,6 +37,36 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-07. Record administrator quota changes and exhausted-allowance rejections."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-008/spec.md",
+      "revision": "b034ba73e82daab1cf5bfce5439ee38475660d37"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "5f510b3a42fa84088673ab5caf5258cb27bf0fbc"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "5f510b3a42fa84088673ab5caf5258cb27bf0fbc"
+    },
+    {
+      "target": "docs/features/FEAT-008/api-contract.md",
+      "revision": "5f510b3a42fa84088673ab5caf5258cb27bf0fbc"
+    },
+    {
+      "target": "docs/features/FEAT-008/data-impact.md",
+      "revision": "e8878c6df7a6c4a6ec7fbbbabc22a8412d9417bc"
+    },
+    {
+      "target": "docs/blueprint/database-design.md#agent-admission-and-progress",
+      "revision": "e8878c6df7a6c4a6ec7fbbbabc22a8412d9417bc"
+    },
+    {
+      "target": "docs/features/FEAT-008/ui-prototype/README.md",
+      "revision": "f4ba827af310d7c1287a275e6411195f726649ec"
     }
   ]
 }

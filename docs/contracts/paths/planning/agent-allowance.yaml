@@ -1,0 +1,76 @@
+parameters:
+  - name: sessionId
+    in: path
+    required: true
+    description: Planning session whose new runs the allowance governs.
+    schema:
+      $ref: ../../components/schemas/planning/session-id.yaml
+  - $ref: ../../components/parameters/planning/accept-language.yaml
+get:
+  operationId: getAgentAllowance
+  tags:
+    - Itinerary Planning
+  summary: Read the daily Agent Mode allowance for a session
+  description: |-
+    ### Access
+
+    Creator only. Any other requester, including members of the same group, receives `404 planning-session-not-found`. For a group session the creator must also still belong to the session's group; otherwise the same `404` is returned and nothing about the group is revealed.
+
+    ### Owner and Values
+
+    An individual session reads its creator's `individual` allowance. A group session reads its group's shared `group` allowance. Values are for the current Ho Chi Minh City accounting date and reflect any administrator change already committed. A start remains subject to its own admission checks; the read is informational and changes nothing.
+
+    ### Frontend Follow-Up
+
+    Read before offering Start and again after a start, a `429` rejection or a user refresh. When `status` is `exhausted`, show `resetAt`. When `status` is `disabled`, say that new starts for the scope are currently unavailable without implying that the reset restores them. Manual Mode stays available in every case.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The allowance that applies to new runs from this session.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-allowance.yaml
+          examples:
+            individualAvailable:
+              summary: Individual session with runs left
+              value:
+                scope: individual
+                status: available
+                dailyLimit: 5
+                used: 3
+                remaining: 2
+                accountingDate: "2026-12-20"
+                resetAt: "2026-12-21T00:00:00+07:00"
+            groupExhausted:
+              summary: Group session whose shared runs are used up
+              value:
+                scope: group
+                status: exhausted
+                dailyLimit: 10
+                used: 10
+                remaining: 0
+                accountingDate: "2026-12-20"
+                resetAt: "2026-12-21T00:00:00+07:00"
+            groupDisabled:
+              summary: Group starts suspended by a zero limit
+              value:
+                scope: group
+                status: disabled
+                dailyLimit: 0
+                used: 0
+                remaining: 0
+                accountingDate: "2026-12-20"
+                resetAt: "2026-12-21T00:00:00+07:00"
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/session-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

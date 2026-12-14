@@ -1,0 +1,221 @@
+@import url("../../../blueprint/ui-design/styles.css");
+
+[hidden] {
+  display: none !important;
+}
+
+.limits-nav {
+  flex: 1 1 auto;
+}
+
+.limits-nav a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding-inline: 0.5rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.limits-nav a[aria-current="page"] {
+  color: var(--route);
+  font-weight: 750;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.35em;
+}
+
+main:focus,
+h1:focus,
+th:focus,
+.feedback:focus {
+  outline: none;
+}
+
+h1:focus-visible,
+.feedback:focus-visible,
+th:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.muted,
+.hint {
+  color: var(--muted);
+}
+
+.hint {
+  font-size: 0.9375rem;
+}
+
+.limit-grid {
+  margin-block-end: var(--space-medium);
+}
+
+.limit-card,
+.agent-panel {
+  display: grid;
+  gap: var(--space-small);
+}
+
+.limit-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+
+.limit-value .cell-label {
+  display: block;
+  flex-basis: 100%;
+}
+
+.limit-value strong {
+  font-size: 2.25rem;
+  line-height: 1;
+  color: var(--route);
+}
+
+.limit-form {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  margin-block-start: var(--space-small);
+}
+
+.limit-form label {
+  font-weight: 700;
+}
+
+.limit-form input {
+  width: 8rem;
+}
+
+.limit-form input[aria-invalid="true"] {
+  border-color: var(--error);
+  border-width: 2px;
+}
+
+.limit-card .feedback,
+.agent-panel .feedback {
+  margin-block: 0;
+}
+
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small) var(--space-medium);
+  margin-block-end: var(--space-medium);
+}
+
+/* One 44px row: heading on the left, "Scope [Select]" on the right. */
+.history-head h2 {
+  margin: 0;
+}
+
+.history-head .select-field {
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: var(--space-small);
+}
+
+.history .table-wrap {
+  margin-block-end: var(--space-small);
+}
+
+.allowance {
+  display: grid;
+  gap: 0.25rem;
+  padding: var(--space-medium);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.allowance-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.allowance-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.allowance-head .icon-button {
+  margin-inline-start: auto;
+}
+
+.start-reason {
+  max-width: 65ch;
+}
+
+.start {
+  justify-self: start;
+}
+
+.editor-placeholder {
+  margin-block-start: var(--space-medium);
+  border: 1px dashed var(--line);
+}
+
+.state-view {
+  max-width: 40rem;
+}
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-control);
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.proto-controls {
+  display: grid;
+  gap: var(--space-small);
+  padding-block: var(--space-medium);
+}
+
+.proto-controls h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.proto-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-small);
+}
+
+#proto-scenario {
+  flex: 1 1 18rem;
+  max-width: 34rem;
+}
+
+#proto-scenario .select-trigger {
+  width: 100%;
+}
+
+dialog h2 {
+  margin: 0;
+}
+
+dialog p {
+  margin-block: var(--space-medium) 0;
+}
+
+@media (min-width: 48rem) {
+  .limit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

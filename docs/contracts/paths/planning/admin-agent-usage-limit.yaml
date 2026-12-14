@@ -1,0 +1,135 @@
+parameters:
+  - name: scope
+    in: path
+    required: true
+    description: Setting to change.
+    schema:
+      $ref: ../../components/schemas/planning/agent-usage-scope.yaml
+put:
+  operationId: changeAgentUsageLimit
+  tags:
+    - Agent Usage Limits
+  summary: Change one daily Agent Mode limit
+  description: |-
+    ### Access
+
+    Requires an active `admin` account.
+
+    ### Effect
+
+    Send the new `dailyLimit` and the `revision` you last read. When the value differs, TripMind atomically stores it, advances the revision, records a change entry with the previous and new values, the administrator and the time, and returns the updated setting. The new value applies to every later start, including starts on the current Ho Chi Minh City date. Runs already admitted and charges already recorded are unchanged.
+
+    Sending the current value with the current revision returns `200` with the setting unchanged and records nothing.
+
+    ### Concurrency and Retries
+
+    A request naming an older revision returns `409 agent-usage-limit-revision-stale` with `currentLimit`, and nothing changes. A retry after a lost response therefore also returns `409` once the first request has applied; compare `currentLimit.dailyLimit` with the intended value before alerting the administrator.
+
+    ### Order of Checks
+
+    1. Access: `401`, then `403 access-denied`.
+    2. Target: `404 agent-usage-limit-not-found` for an unknown `scope`.
+    3. Request: `415`, then `400 invalid-json`.
+    4. Validation: `422 invalid-input` for `/dailyLimit` or `/revision`.
+    5. Revision: `409 agent-usage-limit-revision-stale`.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: New daily limit and the revision it replaces.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - dailyLimit
+            - revision
+          properties:
+            dailyLimit:
+              $ref: ../../components/schemas/planning/agent-daily-limit-value.yaml
+            revision:
+              $ref: ../../components/schemas/planning/revision.yaml
+        example:
+          dailyLimit: 8
+          revision: 1
+  responses:
+    "200":
+      description: The setting after the request.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-usage-limit.yaml
+          example:
+            scope: individual
+            dailyLimit: 8
+            defaultLimit: 5
+            isDefault: false
+            revision: 2
+            lastChangedAt: "2026-12-20T02:15:00Z"
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/accounts/admin-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/admin-forbidden.yaml
+    "404":
+      description: The scope is not `individual` or `group`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:agent-usage-limit-not-found
+            title: Limit not found
+            status: 404
+            detail: Choose the individual or group limit.
+    "409":
+      description: The revision is no longer current. Nothing changes.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-usage-limit-stale-problem.yaml
+          example:
+            type: urn:tripmind:problem:agent-usage-limit-revision-stale
+            title: This limit changed elsewhere
+            status: 409
+            detail: Review the current limit before changing it again.
+            currentLimit:
+              scope: group
+              dailyLimit: 12
+              defaultLimit: 10
+              isDefault: false
+              revision: 4
+              lastChangedAt: "2026-12-20T03:00:00Z"
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: A field is missing or invalid. `dailyLimit` must be a whole number from 0 to 100. Nothing changes.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Request fields could not be accepted
+            status: 422
+            detail: Check the highlighted fields.
+            errors:
+              - pointer: /dailyLimit
+                code: invalid
+                message: Enter a whole number from 0 to 100.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

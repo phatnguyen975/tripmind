@@ -1,0 +1,13 @@
+description: Only active administrator accounts can read or change Agent Mode daily limits or their history. Members, business accounts and pending or suspended accounts receive `access-denied` without reading or changing any data.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:access-denied
+      title: Administrator access required
+      status: 403
+      detail: Only active administrators can manage Agent Mode limits.

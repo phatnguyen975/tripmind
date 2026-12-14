@@ -1,0 +1,21 @@
+description: Problem for a daily limit change that named a revision that is no longer current. Nothing changes. `currentLimit` shows the current setting so the administrator can compare it with the intended value before retrying.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    required:
+      - currentLimit
+    properties:
+      currentLimit:
+        $ref: ./agent-usage-limit.yaml
+examples:
+  - type: urn:tripmind:problem:agent-usage-limit-revision-stale
+    title: This limit changed elsewhere
+    status: 409
+    detail: Review the current limit before changing it again.
+    currentLimit:
+      scope: group
+      dailyLimit: 12
+      defaultLimit: 10
+      isDefault: false
+      revision: 4
+      lastChangedAt: "2026-12-20T03:00:00Z"

@@ -1,0 +1,33 @@
+description: |-
+  Problem for a start rejected by the daily Agent Mode allowance. No run is created, no allowance is used and the `Idempotency-Key` stays unbound.
+
+  - `agent-daily-allowance-exhausted`: the owner has no remaining runs on `accountingDate`. Starts can be admitted again after `resetAt`.
+  - `agent-daily-allowance-disabled`: the administrator set the scope's limit to `0`. The reset does not restore starts.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    required:
+      - scope
+      - dailyLimit
+      - accountingDate
+      - resetAt
+    properties:
+      scope:
+        $ref: ./agent-usage-scope.yaml
+      dailyLimit:
+        $ref: ./agent-daily-limit-value.yaml
+      accountingDate:
+        $ref: ./local-date.yaml
+      resetAt:
+        type: string
+        format: date-time
+        description: Next 00:00 in Ho Chi Minh City with the `+07:00` offset.
+examples:
+  - type: urn:tripmind:problem:agent-daily-allowance-exhausted
+    title: Daily Agent Mode runs used up
+    status: 429
+    detail: Your individual Agent Mode runs for today are used up. Keep planning in Manual Mode or start a new run after midnight.
+    scope: individual
+    dailyLimit: 5
+    accountingDate: "2026-12-20"
+    resetAt: "2026-12-21T00:00:00+07:00"

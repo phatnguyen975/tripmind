@@ -1,0 +1,93 @@
+get:
+  operationId: listAgentUsageLimitChanges
+  tags:
+    - Agent Usage Limits
+  summary: List changes to the daily Agent Mode limits
+  description: |-
+    ### Access
+
+    Requires an active `admin` account. The history is never available to members or business accounts.
+
+    ### Filters, Order and Pages
+
+    `scope` optionally restricts the list to one setting. Changes are ordered by `changedAt`, most recent first, then `changeId`. Pass `nextCursor` unchanged with the same `scope` to read the next page; `limit` may vary between pages. `nextCursor` is `null` on the last page, and an empty `items` array is a valid result.
+
+    Unknown or repeated parameters, an unsupported `scope`, a `limit` outside 1–50 or a malformed `cursor` return `400 invalid-planning-query`.
+  security:
+    - accessToken: []
+  parameters:
+    - name: scope
+      in: query
+      description: Only list changes to this setting.
+      schema:
+        $ref: ../../components/schemas/planning/agent-usage-scope.yaml
+    - name: limit
+      in: query
+      description: Maximum number of changes on this page (`1`–`50`).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    - name: cursor
+      in: query
+      description: Opaque `nextCursor` returned by the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+  responses:
+    "200":
+      description: One page of recorded changes.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/planning/agent-usage-limit-change.yaml
+              nextCursor:
+                description: Opaque cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+          examples:
+            groupPage:
+              summary: First page of group changes
+              value:
+                items:
+                  - changeId: 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+                    scope: group
+                    previousLimit: 10
+                    newLimit: 12
+                    revision: 2
+                    changedAt: "2026-12-20T03:00:00Z"
+                    changedBy:
+                      accountId: 0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f
+                      displayName: TripMind Admin
+                nextCursor: null
+            empty:
+              summary: No changes recorded
+              value:
+                items: []
+                nextCursor: null
+    "400":
+      $ref: ../../components/responses/planning/invalid-list-query.yaml
+    "401":
+      $ref: ../../components/responses/accounts/admin-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/admin-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -35,6 +35,8 @@ For feature context, use the [feature catalog](../features/catalog.agenix.json) 
 
 The Agent Mode operations are registered under `/planning-sessions/{sessionId}/agent-runs` with JSON resource reads and a `text/event-stream` progress read. See the [FEAT-006 interface notes](../features/FEAT-006/api-contract.md) for internal model and tool schema entry points.
 
+Daily Agent Mode limits are managed under `/admin/agent-usage-limits`, and a session's remaining allowance is read at `/planning-sessions/{sessionId}/agent-allowance`. See the [FEAT-008 interface notes](../features/FEAT-008/api-contract.md).
+
 ## Run Against the Backend
 
 Contract tests use `API_BASE_URL`, or the server URL in OpenAPI if unset. Start an isolated backend using the [backend guide](../../apps/backend/README.md), then run:

@@ -20,11 +20,28 @@ post:
 
     The session must be open in `agent` mode. Send the session's current `inputRevision`; trip inputs, participants and budget come from the session. TripMind accepts and queues one run with pinned evidence, returning `202` and its snapshot location. The previous editable draft remains available. Accepting a new start supersedes older active work in this workspace. Queue saturation returns `503 agent-queue-unavailable` before admission.
 
+    ### Daily Allowance
+
+    Each newly admitted run uses one run of the daily Agent Mode allowance: the creator's `individual` allowance for an individual session, or the group's shared `group` allowance for a group session. The charge is committed with the run for the Ho Chi Minh City date of admission and is kept whatever the run's outcome, including failure, a limit, cancellation or supersession. Replays, confirmation, reconnect, recovery and same-run regeneration use no further allowance. When no run is left today, the start returns `429 agent-daily-allowance-exhausted` with the reset time. When an administrator has set the scope's limit to `0`, it returns `429 agent-daily-allowance-disabled`. Read the session's [allowance](./agent-allowance.yaml) to show what remains before starting.
+
     ### Retries
 
     The optional `language` is part of the submitted request. Omission and explicit `vi` are equivalent. Keep it unchanged on retry even if the interface language changes.
 
     Generate a new `Idempotency-Key` per intentional start. Authorized identical retries, including concurrent retries, return the original run's latest snapshot with `200`. The key is scoped to the creator across sessions for this operation and stays bound while the admitted run is retained. The submitted session, revision and normalized request fields define a matching retry. A changed budget, evidence release or calendar date after admission does not change that identity. Resolve an authorized replay before applying admission guards for new work. A rejected admission binds no key. A different submission using a bound key returns `409 idempotency-key-reused`.
+
+    ### Order of Checks
+
+    1. Access: `401`, then `403 access-denied`.
+    2. Target: `404 planning-session-not-found`.
+    3. Request: `415`, `400`, then `422 invalid-input`.
+    4. Replay: an authorized matching retry returns `200` with the original run, even when the allowance is now used up, the limit changed or the date reset. A bound key with a different submission returns `409 idempotency-key-reused`.
+    5. Session and inputs: the other `409` problems.
+    6. Checked release: `503 places-unavailable`.
+    7. Daily allowance: `429 agent-daily-allowance-exhausted` or `429 agent-daily-allowance-disabled`.
+    8. Pending-work capacity: `503 agent-queue-unavailable`.
+
+    Every rejection creates no run, uses no allowance and leaves the key unbound, so the same key can be sent again later, for example after the reset.
 
     ### Frontend Follow-Up
 
@@ -184,10 +201,46 @@ post:
       $ref: ../../components/responses/accounts/unsupported-media-type.yaml
     "422":
       $ref: ../../components/responses/planning/agent-invalid-input.yaml
+    "429":
+      description: |-
+        The daily Agent Mode allowance for the session's owner does not admit a new run. No run is created.
+
+        - `agent-daily-allowance-exhausted`: no runs remain for the Ho Chi Minh City date. `Retry-After` and `resetAt` give the next reset.
+        - `agent-daily-allowance-disabled`: the scope's limit is `0`. `Retry-After` is omitted because the reset does not restore starts.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+        Retry-After:
+          $ref: ../../components/headers/planning/retry-after.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/planning/agent-allowance-problem.yaml
+          examples:
+            agent-daily-allowance-exhausted:
+              value:
+                type: urn:tripmind:problem:agent-daily-allowance-exhausted
+                title: Daily Agent Mode runs used up
+                status: 429
+                detail: Your individual Agent Mode runs for today are used up. Keep planning in Manual Mode or start a new run after midnight.
+                scope: individual
+                dailyLimit: 5
+                accountingDate: "2026-12-20"
+                resetAt: "2026-12-21T00:00:00+07:00"
+            agent-daily-allowance-disabled:
+              value:
+                type: urn:tripmind:problem:agent-daily-allowance-disabled
+                title: Group Agent Mode starts are unavailable
+                status: 429
+                detail: New group Agent Mode runs are currently unavailable. Keep planning in Manual Mode.
+                scope: group
+                dailyLimit: 0
+                accountingDate: "2026-12-20"
+                resetAt: "2026-12-21T00:00:00+07:00"
     "500":
       $ref: ../../components/responses/accounts/internal-error.yaml
     "503":
-      description: No checked release is active or pending work is at capacity. No run is admitted.
+      description: No checked release is active (`places-unavailable`, checked before the daily allowance) or pending work is at capacity (`agent-queue-unavailable`, checked after it). No run is admitted and no allowance is used.
       headers:
         Cache-Control:
           $ref: ../../components/headers/planning/no-store.yaml

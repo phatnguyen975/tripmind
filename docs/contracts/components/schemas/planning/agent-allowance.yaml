@@ -1,0 +1,57 @@
+type: object
+additionalProperties: false
+description: Daily Agent Mode allowance that applies to new runs from one session, for the current Ho Chi Minh City accounting date. The values are informational; only the start decision admits a run.
+required:
+  - scope
+  - status
+  - dailyLimit
+  - used
+  - remaining
+  - accountingDate
+  - resetAt
+properties:
+  scope:
+    $ref: ./agent-usage-scope.yaml
+  status:
+    type: string
+    enum:
+      - available
+      - exhausted
+      - disabled
+    description: |-
+      - `available`: `remaining` is at least 1.
+      - `exhausted`: no remaining runs today. New starts can be admitted again after `resetAt`.
+      - `disabled`: `dailyLimit` is `0`. The reset does not restore starts; only an administrator change can.
+    examples:
+      - available
+  dailyLimit:
+    $ref: ./agent-daily-limit-value.yaml
+  used:
+    type: integer
+    minimum: 0
+    description: Runs charged to this owner on `accountingDate`. It can exceed `dailyLimit` after an administrator lowers the limit.
+    examples:
+      - 3
+  remaining:
+    type: integer
+    minimum: 0
+    maximum: 100
+    description: "`dailyLimit` minus `used`, never below `0`."
+    examples:
+      - 2
+  accountingDate:
+    $ref: ./local-date.yaml
+  resetAt:
+    type: string
+    format: date-time
+    description: Next 00:00 in Ho Chi Minh City, written with the `+07:00` offset. Charges for `accountingDate` stop counting at this time.
+    examples:
+      - "2026-12-21T00:00:00+07:00"
+examples:
+  - scope: individual
+    status: available
+    dailyLimit: 5
+    used: 3
+    remaining: 2
+    accountingDate: "2026-12-20"
+    resetAt: "2026-12-21T00:00:00+07:00"
