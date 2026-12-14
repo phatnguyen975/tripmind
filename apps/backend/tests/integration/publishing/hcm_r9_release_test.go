@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/bootstrap/importer"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
@@ -31,10 +30,7 @@ type storedOption struct {
 // maintained importer, without images, and checks activation, replay and the
 // two refusals.
 func TestHCMR9Publication(t *testing.T) {
-	_, db, migrations, dsn := integrationtest.Postgres(t)
-	// Two full releases take longer than the shared helper's deadline allows.
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
-	defer cancel()
+	ctx, db, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
