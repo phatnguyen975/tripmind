@@ -67,7 +67,8 @@ func TestMailpitSendsToLocalSMTP(t *testing.T) {
 			}
 		}
 	}()
-	sender := Mailpit{Address: listener.Addr().String(), From: "TripMind <sender@example.test>"}
+	transport := Mailpit{Address: listener.Addr().String(), From: "TripMind <sender@example.test>"}
+	sender := Delivery{send: transport.send}
 	if err := sender.SendActivation(t.Context(), "member@example.test", "012345"); err != nil {
 		t.Fatal("local SMTP delivery failed")
 	}
@@ -82,7 +83,8 @@ func TestMailpitRejectsInvalidAndCanceledDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = listener.Close() }()
-	sender := Mailpit{Address: listener.Addr().String(), From: "sender@example.test"}
+	transport := Mailpit{Address: listener.Addr().String(), From: "sender@example.test"}
+	sender := Delivery{send: transport.send}
 	for _, tc := range []struct{ recipient, code string }{{"member@example.test\r\nBcc: other@example.test", "012345"}, {"member@example.test", "012345\r\nInjected: yes"}} {
 		if err := sender.SendActivation(t.Context(), tc.recipient, tc.code); err == nil || strings.Contains(err.Error(), tc.code) {
 			t.Fatal("invalid delivery accepted or error leaked code")
@@ -155,7 +157,8 @@ func TestMailpitSendsPasswordRecoveryLink(t *testing.T) {
 		}
 	}()
 	link := "https://tripmind.example/reset-password?token=synthetic-token"
-	sender := Mailpit{Address: listener.Addr().String(), From: "TripMind <sender@example.test>"}
+	transport := Mailpit{Address: listener.Addr().String(), From: "TripMind <sender@example.test>"}
+	sender := Delivery{send: transport.send}
 	if err := sender.SendPasswordRecovery(t.Context(), "member@example.test", link); err != nil {
 		t.Fatal("local SMTP delivery failed")
 	}

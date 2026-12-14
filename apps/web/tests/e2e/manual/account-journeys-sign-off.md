@@ -68,7 +68,7 @@ Complete each journey twice: first using **keyboard only** (`Tab`, `Shift+Tab`, 
    - Expected: Both succeed using the real Google Identity Services boundary; returning sign-in resolves the same member account.
 2. **External Activation, Resend, and Recovery Email Delivery (`AC-001`, `AC-027`, `AC-040`):**
    - Register a synthetic email address, request a resend after cooldown, activate with the delivered code, then request password recovery and reset via the delivered email link.
-   - Expected: Real email provider delivers activation, resend, and recovery messages to the external synthetic inbox without exposing raw credentials in logs.
+   - Expected: Gmail API delivers the initial and replacement activation codes and the recovery email to the external synthetic inbox without exposing raw credentials in logs.
 3. **OTP Fallback Evidence (`AC-020`):**
    - Exercise with a real Google test identity that omits a contact email if available; otherwise cite the controlled provider evidence from `apps/web/tests/e2e/journeys/accounts/google-journeys.spec.ts` (`T12.5-AC3`) and state why the real condition could not be produced.
 4. **Authorized Initial Administrator Setup (`AC-036`):**

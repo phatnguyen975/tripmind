@@ -39,27 +39,12 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 	if err != nil {
 		return accountSettings{}, false, fmt.Errorf("configure Google sign-in: %w", err)
 	}
-	delivery, err := mail.NewActivationDelivery(get, nil)
+	delivery, err := mail.NewDelivery(get, webOrigin, nil)
 	if err != nil {
 		return accountSettings{}, false, fmt.Errorf("configure account email delivery: %w", err)
 	}
 	if delivery == nil {
 		return accountSettings{}, false, errors.New("email delivery must be configured when account registration is enabled")
-	}
-	recoveryDelivery, err := mail.NewPasswordRecoveryDelivery(get, nil)
-	if err != nil {
-		return accountSettings{}, false, fmt.Errorf("configure password recovery email delivery: %w", err)
-	}
-	if recoveryDelivery == nil {
-		return accountSettings{}, false, errors.New("email delivery must be configured when account recovery is enabled")
-	}
-	businessDelivery, err := mail.NewBusinessInvitationDelivery(get, webOrigin, nil)
-	if err != nil {
-		return accountSettings{}, false, fmt.Errorf("configure business invitation email delivery: %w", err)
-	}
-	statusDelivery, err := mail.NewAccountStatusDelivery(get, nil)
-	if err != nil {
-		return accountSettings{}, false, fmt.Errorf("configure account status email delivery: %w", err)
 	}
 	var businessAvatars accounts.BusinessAvatarStorage
 	r2Cfg, r2Enabled, err := get.OptionalR2Upload()
@@ -74,9 +59,8 @@ func loadAccountSettings(get config.Settings, webOrigin string) (accountSettings
 	}
 	return accountSettings{
 		accessTokenKey: key, registration: registrationKeys,
-		google:   googleSettings,
-		delivery: delivery, recoveryDelivery: recoveryDelivery, businessDelivery: businessDelivery,
-		statusDelivery:  statusDelivery,
+		google:          googleSettings,
+		delivery:        delivery,
 		businessAvatars: businessAvatars,
 		r2:              r2Cfg,
 		r2Enabled:       r2Enabled,
@@ -125,7 +109,7 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 			Continuations: continuations, Tokens: tokens,
 		},
 		Recovery: accounts.PasswordRecoveryRequest{
-			Store: recoveries, Delivery: settings.recoveryDelivery, WebOrigin: webOrigin,
+			Store: recoveries, Delivery: settings.delivery, WebOrigin: webOrigin,
 		},
 		RecoveryCompletion: accounts.PasswordRecoveryCompletion{
 			Store: recoveries, Passwords: passwords,
@@ -137,13 +121,13 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 		},
 		GoogleContactEmail:        googleContactEmail,
 		GoogleLink:                accounts.GoogleLink{Store: googleAccounts, Continuations: continuations},
-		BusinessProvisioner:       accounts.NewBusinessInvitationProvisioner(businessInvitations, settings.businessDelivery, nil),
+		BusinessProvisioner:       accounts.NewBusinessInvitationProvisioner(businessInvitations, settings.delivery, nil),
 		BusinessInvitations:       accounts.NewBusinessInvitationLister(businessInvitations, nil),
 		ManagedAccountLister:      accounts.NewManagedAccountListService(managedAccountStore),
 		ManagedAccountInspector:   accounts.NewManagedAccountInspectService(managedAccountStore),
-		ManagedAccountSuspender:   accounts.NewManagedAccountSuspendService(managedAccountStore, settings.statusDelivery),
-		ManagedAccountReactivator: accounts.NewManagedAccountReactivateService(managedAccountStore, settings.statusDelivery),
-		BusinessReissuer:          accounts.NewBusinessInvitationReissuer(businessInvitations, settings.businessDelivery, nil),
+		ManagedAccountSuspender:   accounts.NewManagedAccountSuspendService(managedAccountStore, settings.delivery),
+		ManagedAccountReactivator: accounts.NewManagedAccountReactivateService(managedAccountStore, settings.delivery),
+		BusinessReissuer:          accounts.NewBusinessInvitationReissuer(businessInvitations, settings.delivery, nil),
 		BusinessRevoker:           accounts.NewBusinessInvitationRevoker(businessInvitations, nil),
 		BusinessPreviewer:         accounts.NewBusinessInvitationPreviewer(businessInvitations, nil),
 		BusinessActivator:         accounts.NewBusinessAccountActivator(businessInvitations, settings.businessAvatars, passwords, tokens, nil),
@@ -157,16 +141,13 @@ func registerAccounts(ctx context.Context, router *gin.Engine, webOrigin string,
 }
 
 type accountSettings struct {
-	accessTokenKey   []byte
-	registration     config.RegistrationKeys
-	google           config.GoogleSettings
-	delivery         accounts.ActivationDelivery
-	recoveryDelivery accounts.PasswordRecoveryDelivery
-	businessDelivery accounts.BusinessInvitationDelivery
-	statusDelivery   accounts.AccountStatusDelivery
-	businessAvatars  accounts.BusinessAvatarStorage
-	r2               config.R2Config
-	r2Enabled        bool
+	accessTokenKey  []byte
+	registration    config.RegistrationKeys
+	google          config.GoogleSettings
+	delivery        *mail.Delivery
+	businessAvatars accounts.BusinessAvatarStorage
+	r2              config.R2Config
+	r2Enabled       bool
 }
 
 type businessAvatarAdapter struct {
