@@ -313,36 +313,18 @@ func activateHcmR2(ctx context.Context, pool *pgxpool.Pool, dsn string) error {
 func activateCopyOfHcmR1(ctx context.Context, pool *pgxpool.Pool, dsn, version string, freePlaces int,
 	change func(*dataimport.Checked) error,
 ) error {
-	var exists bool
-	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM checked_releases WHERE version = $1)`, version).Scan(&exists); err != nil {
-		return err
-	}
-	if exists {
-		tx, err := pool.Begin(ctx)
+	return activateRelease(ctx, pool, dsn, version, func() (dataimport.Checked, []dataimport.StoredImage, error) {
+		r, err := loadHcmR1(freePlaces)
 		if err != nil {
-			return err
+			return r, nil, err
 		}
-		defer func() { _ = tx.Rollback(ctx) }()
-		if _, err := tx.Exec(ctx, `UPDATE checked_releases SET is_active = false WHERE is_active`); err != nil {
-			return err
+		if change != nil {
+			if err := change(&r); err != nil {
+				return r, nil, err
+			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE checked_releases SET is_active = true WHERE version = $1`, version); err != nil {
-			return err
-		}
-		return tx.Commit(ctx)
-	}
-
-	r, err := loadHcmR1(freePlaces)
-	if err != nil {
-		return err
-	}
-	if change != nil {
-		if err := change(&r); err != nil {
-			return err
-		}
-	}
-	r.Version = version
-	return importer.Publish(ctx, config.PostgreSQLConfig{DSN: dsn}, nil, &r, dataimport.ImageEntries(r.Version, r.Places))
+		return r, dataimport.ImageEntries(version, r.Places), nil
+	})
 }
 
 // loadHcmR1 reads the repository's hcm-r1 release with a synthetic review of

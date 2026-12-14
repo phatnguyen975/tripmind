@@ -222,7 +222,7 @@ func TestAgentProposalStageSendsOnlyScopedTripInputs(t *testing.T) {
 	if string(got) != string(wanted) {
 		t.Errorf("input = %s, want %s", got, wanted)
 	}
-	if request.Stage != "proposal" || request.AdvertisesChecks || request.Profile.PromptRevision != "proposal-1" ||
+	if request.Stage != "proposal" || request.AdvertisesChecks || request.Profile.PromptRevision != "proposal-3" ||
 		request.Instructions != agentProposalInstructions {
 		t.Errorf("request = %+v", request)
 	}
@@ -232,9 +232,29 @@ func TestAgentProposalStageSendsOnlyScopedTripInputs(t *testing.T) {
 // other instructions under the same pinned profile.
 func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 	digest := sha256.Sum256([]byte(agentProposalInstructions))
-	const pinned = "901b28882dc79259931f68d1c96e71498940d4a74738aaabc1ef1bf83611bdc9"
-	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-1" || got != pinned {
+	const pinned = "4bba64b1feda19980749afb020e81218927b7302c24ecf879e481912fc4dde62"
+	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-3" || got != pinned {
 		t.Errorf("instructions of %s have digest %s, pinned %s", AgentProposalPromptRevision, got, pinned)
+	}
+}
+
+// FEAT-006-T13.6-AC-02: one search usually returns enough eligible places, so
+// the instructions no longer send the model through the filters page by page.
+func TestAgentProposalInstructionsLimitSearching(t *testing.T) {
+	for _, want := range []string{
+		"One search_places call usually returns enough eligible places.",
+		"Search again only when a search returned fewer than 8 eligible places,",
+		"or when a traveler's interests need another kind of place.",
+		"Stop searching once you have 12 candidates.",
+		"Propose 8 to 12 different places.",
+		"Give each score a rationale of exactly one plain-text sentence",
+	} {
+		if !strings.Contains(agentProposalInstructions, want) {
+			t.Errorf("instructions lack %q", want)
+		}
+	}
+	if strings.Contains(agentProposalInstructions, "Change the filters to see other places") {
+		t.Error("instructions still ask the model to change the filters to see other places")
 	}
 }
 

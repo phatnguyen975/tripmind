@@ -21,19 +21,27 @@ type agentControl struct {
 }
 
 // registerAgentControlRoutes serves the control endpoints of Agent Mode
-// journeys: the scripted model, and the interruptions of a run that no product
-// request can cause.
+// journeys: the scripted model or, with a hosted model, its meter and the
+// releases derived from hcm-r9, and the interruptions of a run that no product
+// request can cause. Exactly one of model and meter is given.
 func registerAgentControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn string,
-	model *scriptedModel, api *restartableAPI, tokens accounts.AccessTokens, logs fmt.Stringer,
+	model *scriptedModel, meter *modelMeter, api *restartableAPI, tokens accounts.AccessTokens, logs fmt.Stringer,
 ) {
 	c := &agentControl{pool: pool, dsn: dsn, model: model, api: api, tokens: tokens}
-	mux.HandleFunc("GET /agent/model", c.handleModel)
-	mux.HandleFunc("GET /agent/model/key-exposure", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, model.KeyExposure(logs.String()))
-	})
-	mux.HandleFunc("POST /agent/model/turns", c.handleTurns)
-	mux.HandleFunc("POST /agent/model/release", c.handleRelease)
-	mux.HandleFunc("POST /agent/model/reset", c.handleReset)
+	if model != nil {
+		mux.HandleFunc("GET /agent/model", c.handleModel)
+		mux.HandleFunc("GET /agent/model/key-exposure", func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, model.KeyExposure(logs.String()))
+		})
+		mux.HandleFunc("POST /agent/model/turns", c.handleTurns)
+		mux.HandleFunc("POST /agent/model/release", c.handleRelease)
+		mux.HandleFunc("POST /agent/model/reset", c.handleReset)
+		mux.HandleFunc("POST /agent/release/shortfall", c.handleShortfallRelease)
+		mux.HandleFunc("POST /agent/release/spending", c.handleSpendingRelease)
+	} else {
+		registerMeterRoutes(mux, meter, logs)
+		registerRealReleaseRoutes(mux, pool, dsn)
+	}
 	mux.HandleFunc("POST /agent/api/restart", c.handleRestart)
 	mux.HandleFunc("POST /agent/tokens/expiring", c.handleExpiringToken)
 	// A claim is otherwise recovered only after its lease of 105 seconds.
@@ -53,8 +61,6 @@ func registerAgentControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn stri
 	mux.HandleFunc("POST /agent/sessions/clear-participants", rowControl(c.pool, "sessionId",
 		`UPDATE planning_sessions SET request = jsonb_set(request, '{participantIds}', '[]')
 		 WHERE id = $1 AND state = 'open'`, nil))
-	mux.HandleFunc("POST /agent/release/shortfall", c.handleShortfallRelease)
-	mux.HandleFunc("POST /agent/release/spending", c.handleSpendingRelease)
 }
 
 func (c *agentControl) handleModel(w http.ResponseWriter, _ *http.Request) {

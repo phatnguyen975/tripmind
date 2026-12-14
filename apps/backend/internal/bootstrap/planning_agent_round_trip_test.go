@@ -295,6 +295,15 @@ func TestAgentRoundTripRejectsAMalformedStopBeforeTheChecks(t *testing.T) {
 	if len(trip.requests) != 1 {
 		t.Fatalf("requests = %d, want 1", len(trip.requests))
 	}
+	// FEAT-006-T13.5-AC-02: the provider is asked for a JSON object, so only
+	// the local check holds the answer to the stage's schema.
+	var sent struct {
+		ResponseFormat map[string]any `json:"response_format"`
+	}
+	if err := json.Unmarshal(trip.requests[0].body, &sent); err != nil ||
+		len(sent.ResponseFormat) != 1 || sent.ResponseFormat["type"] != "json_object" {
+		t.Errorf("response format = %v, %v; want only a JSON object", sent.ResponseFormat, err)
+	}
 	if store.reserved(planning.AgentCostCheck) != 0 || store.reserved(planning.AgentValidationCheck) != 0 ||
 		store.input.Usage.ToolAttempts != 0 || world.catalogReads != 0 || len(trip.handled) != 0 {
 		t.Errorf("a rejected draft reserved %v, read the catalog %d times and ran %v",

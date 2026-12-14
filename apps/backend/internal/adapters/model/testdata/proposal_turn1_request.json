@@ -2,7 +2,7 @@
   "model": "fake-model",
   "stream": false,
   "messages": [
-    {"role": "system", "content": "Propose places."},
+    {"role": "system", "content": "Propose places.\n\nAnswer with one JSON object, without markup, that conforms to this JSON Schema:\n{\"additionalProperties\":false,\"description\":\"Proposal stage output. The backend validates distinct places, exact participant coverage, grounded rationales and the day frame. Only a checked complete proposal can be confirmed.\",\"properties\":{\"candidates\":{\"items\":{\"additionalProperties\":false,\"properties\":{\"place\":{\"description\":\"Stable checked place identifier, preserved across releases.\",\"pattern\":\"^[a-z0-9][a-z0-9_-]{0,31}$\",\"type\":\"string\"},\"scores\":{\"items\":{\"additionalProperties\":false,\"properties\":{\"member\":{\"description\":\"Run-local participant reference.\",\"minLength\":1,\"type\":\"string\"},\"rationale\":{\"description\":\"One plain-text sentence in the run language based on checked place facts.\",\"minLength\":1,\"type\":\"string\"},\"score\":{\"maximum\":10,\"minimum\":0,\"type\":\"number\"}},\"required\":[\"member\",\"score\",\"rationale\"],\"type\":\"object\"},\"maxItems\":20,\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true}},\"required\":[\"place\",\"scores\"],\"type\":\"object\"},\"maxItems\":12,\"minItems\":0,\"type\":\"array\",\"uniqueItems\":true},\"dayFrame\":{\"items\":{\"additionalProperties\":false,\"description\":\"Suggested places for a time of day on a trip date. A frame does not contain scheduled stops or reserve visit times.\",\"properties\":{\"date\":{\"description\":\"Local calendar date in Ho Chi Minh City (`YYYY-MM-DD`).\",\"format\":\"date\",\"type\":\"string\"},\"period\":{\"enum\":[\"morning\",\"afternoon\",\"evening\",\"night\"],\"type\":\"string\"},\"placeIds\":{\"items\":{\"description\":\"Stable checked place identifier, preserved across releases.\",\"pattern\":\"^[a-z0-9][a-z0-9_-]{0,31}$\",\"type\":\"string\"},\"maxItems\":12,\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true}},\"required\":[\"date\",\"period\",\"placeIds\"],\"type\":\"object\"},\"maxItems\":28,\"type\":\"array\"}},\"required\":[\"candidates\",\"dayFrame\"],\"type\":\"object\"}"},
     {"role": "user", "content": "{\"travelers\":[\"m1\",\"m2\"]}"}
   ],
   "tools": [
@@ -93,69 +93,5 @@
       }
     }
   ],
-  "response_format": {
-    "type": "json_schema",
-    "json_schema": {
-      "name": "proposal",
-      "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["candidates", "dayFrame"],
-        "description": "Proposal stage output. The backend validates distinct places, exact participant coverage, grounded rationales and the day frame. Only a checked complete proposal can be confirmed.",
-        "properties": {
-          "candidates": {
-            "type": "array",
-            "minItems": 0,
-            "maxItems": 12,
-            "uniqueItems": true,
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["place", "scores"],
-              "properties": {
-                "place": {"type": "string", "description": "Stable checked place identifier, preserved across releases.", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"},
-                "scores": {
-                  "type": "array",
-                  "minItems": 1,
-                  "maxItems": 20,
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["member", "score", "rationale"],
-                    "properties": {
-                      "member": {"type": "string", "description": "Run-local participant reference.", "minLength": 1},
-                      "score": {"type": "number", "minimum": 0, "maximum": 10},
-                      "rationale": {"type": "string", "description": "One plain-text sentence in the run language based on checked place facts.", "minLength": 1}
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "dayFrame": {
-            "type": "array",
-            "maxItems": 28,
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["date", "period", "placeIds"],
-              "description": "Suggested places for a time of day on a trip date. A frame does not contain scheduled stops or reserve visit times.",
-              "properties": {
-                "date": {"type": "string", "format": "date", "description": "Local calendar date in Ho Chi Minh City (`YYYY-MM-DD`)."},
-                "period": {"type": "string", "enum": ["morning", "afternoon", "evening", "night"]},
-                "placeIds": {
-                  "type": "array",
-                  "minItems": 1,
-                  "maxItems": 12,
-                  "uniqueItems": true,
-                  "items": {"type": "string", "description": "Stable checked place identifier, preserved across releases.", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"}
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+  "response_format": {"type": "json_object"}
 }

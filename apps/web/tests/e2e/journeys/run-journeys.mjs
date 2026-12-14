@@ -28,14 +28,24 @@ if (buildResult.status !== 0) {
 
 const extraArgs = process.argv.slice(2);
 
-const harness = spawn(
-  harnessBin,
-  ["--web-origin", "http://127.0.0.1:4173", "--log-file", logFile],
-  {
-    cwd: backendDir,
-    stdio: ["pipe", "pipe", "pipe"],
-  },
-);
+// Real-model mode is opt-in: the path of a git-ignored settings file that
+// holds the endpoint, model and key. The key stays in that file and the
+// harness; it never reaches an argument, the environment or a log.
+const realModelSettings = process.env.JOURNEY_REAL_MODEL_SETTINGS?.trim();
+const harnessArgs = [
+  "--web-origin",
+  "http://127.0.0.1:4173",
+  "--log-file",
+  logFile,
+];
+if (realModelSettings) {
+  harnessArgs.push("--real-model-settings", path.resolve(realModelSettings));
+}
+
+const harness = spawn(harnessBin, harnessArgs, {
+  cwd: backendDir,
+  stdio: ["pipe", "pipe", "pipe"],
+});
 
 let stderrBuf = "";
 harness.stderr.on("data", (chunk) => {
@@ -115,6 +125,8 @@ const pw = spawn(
       JOURNEY_CONTROL_URL: ready.controlUrl,
       JOURNEY_GOOGLE_CLIENT_ID: ready.googleClientId,
       JOURNEY_LOG_FILE: ready.logFile,
+      JOURNEY_MODEL: ready.model === "real" ? "real" : "scripted",
+      JOURNEY_RELEASE: ready.release ? JSON.stringify(ready.release) : "",
     },
   },
 );

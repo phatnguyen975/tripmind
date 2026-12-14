@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -154,7 +155,54 @@ func TestProposalPromptRevisionIsRecordedInTheProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile, err := stages.ResolveProfile(t.Context(), stages.ProfileVersion)
-	if err != nil || profile.PromptRevision != "proposal-1" {
+	if err != nil || profile.PromptRevision != "proposal-3" {
 		t.Errorf("profile = %+v, %v", profile, err)
+	}
+}
+
+// FEAT-006-T13.5-AC-01: the JSON object request is pinned under new prompt
+// revisions, so a run admitted under the schema-constrained bundle cannot
+// resolve its profile on this server.
+func TestTheJSONObjectRequestPinsANewProfileVersion(t *testing.T) {
+	settings, err := settingsOf(modelValues).AgentModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, earlier, err := PlanningAgentModel(settings, "proposal-1+generation-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, current, err := PlanningAgentModel(settings, planning.AgentPromptRevision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if planning.AgentPromptRevision != "proposal-3+generation-3" || current.ProfileVersion == earlier.ProfileVersion {
+		t.Fatalf("revision %q pins %q, the earlier bundle %q", planning.AgentPromptRevision, current.ProfileVersion, earlier.ProfileVersion)
+	}
+	if _, err := current.ResolveProfile(t.Context(), earlier.ProfileVersion); !errors.Is(err, planning.ErrAgentProfileUnavailable) {
+		t.Errorf("the earlier bundle resolves: %v", err)
+	}
+}
+
+// FEAT-006-T13.6-AC-01: the limited-search instructions are pinned under a new
+// proposal revision, so a run admitted before them cannot resolve its profile.
+func TestTheLimitedSearchPromptPinsANewProfileVersion(t *testing.T) {
+	settings, err := settingsOf(modelValues).AgentModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, earlier, err := PlanningAgentModel(settings, "proposal-2+generation-3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, current, err := PlanningAgentModel(settings, planning.AgentPromptRevision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if planning.AgentPromptRevision != "proposal-3+generation-3" || current.ProfileVersion == earlier.ProfileVersion {
+		t.Fatalf("revision %q pins %q, the earlier bundle %q", planning.AgentPromptRevision, current.ProfileVersion, earlier.ProfileVersion)
+	}
+	if _, err := current.ResolveProfile(t.Context(), earlier.ProfileVersion); !errors.Is(err, planning.ErrAgentProfileUnavailable) {
+		t.Errorf("the earlier bundle resolves: %v", err)
 	}
 }

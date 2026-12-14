@@ -6,11 +6,11 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -84,15 +84,26 @@ func main() {
 	webOrigin := flag.String("web-origin", "http://127.0.0.1:4173", "configured web origin for CORS")
 	migrationsDir := flag.String("migrations-dir", "db/migrations", "path to Goose migrations")
 	logFile := flag.String("log-file", "", "optional path to write captured backend logs")
+	realModel := flag.String("real-model-settings", "",
+		"optional path to a git-ignored settings file that runs Agent Mode against a hosted model")
 	flag.Parse()
 
-	if err := run(*webOrigin, *migrationsDir, *logFile); err != nil {
+	if err := run(*webOrigin, *migrationsDir, *logFile, *realModel); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(webOrigin, migrationsDir, logFile string) error {
+func run(webOrigin, migrationsDir, logFile, realModelPath string) error {
+	// Real-model settings are checked before anything starts.
+	var real *realModelSettings
+	if realModelPath != "" {
+		settings, err := loadRealModelSettings(realModelPath)
+		if err != nil {
+			return err
+		}
+		real = &settings
+	}
 	logs, err := newLogBuffer(logFile)
 	if err != nil {
 		return fmt.Errorf("open log file: %w", err)
@@ -144,6 +155,15 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	if err := seedHcmR1(startCtx, dsn); err != nil {
 		return fmt.Errorf("seed hcm-r1: %w", err)
 	}
+	// A hosted model plans on the tracked, qualified hcm-r9.
+	var release *publishedRelease
+	if real != nil {
+		published, err := seedHcmR9(startCtx, pool, dsn)
+		if err != nil {
+			return fmt.Errorf("seed %s: %w", hcmR9, err)
+		}
+		release = &published
+	}
 
 	// The product's Open-Meteo client sets no transport, so it uses the process
 	// default. Standing in for it here lets journeys simulate a provider outage
@@ -151,9 +171,21 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	realTransport := http.DefaultTransport
 	forecastGate := newOpenMeteoGate(realTransport, time.Now)
 	// The product's model client sets no transport either. The scripted
-	// provider answers its reserved host, so no model request is sent.
-	model := newScriptedModel(forecastGate, time.Now)
-	http.DefaultTransport = model
+	// provider answers its reserved host, so no model request is sent. With a
+	// hosted model, the meter sends model requests on within the ceilings.
+	var model *scriptedModel
+	var meter *modelMeter
+	if real == nil {
+		model = newScriptedModel(forecastGate, time.Now)
+		http.DefaultTransport = model
+	} else {
+		ceilings := meterCeilings{Requests: real.MaxRequests, Tokens: real.MaxTokens}
+		meter, err = newModelMeter(real.Endpoint, real.APIKey, ceilings, forecastGate, time.Now, accountPeople(pool))
+		if err != nil {
+			return err
+		}
+		http.DefaultTransport = meter
+	}
 	defer func() { http.DefaultTransport = realTransport }()
 
 	media := newMediaStub()
@@ -204,14 +236,8 @@ func run(webOrigin, migrationsDir, logFile string) error {
 		"GROUP_INVITATION_ATTEMPT_WINDOW_MINUTES": "15",
 		"GROUP_INVITATION_PREVIEW_MAX_ATTEMPTS":   "30",
 		"GROUP_INVITATION_JOIN_MAX_ATTEMPTS":      "10",
-		// Agent Mode against the scripted provider, under a pinned profile.
-		"AGENT_MODE_ENABLED":          "true",
-		"AGENT_MODEL_PROFILE_VERSION": "journey-1",
-		"AGENT_MODEL_ENDPOINT":        modelEndpoint,
-		"AGENT_MODEL_ID":              "journey-scripted",
-		"AGENT_MODEL_API_KEY":         randomBase64Key(),
-		"AGENT_PENDING_LIMIT":         "10",
 	}
+	maps.Copy(envValues, agentModelEnv(real))
 
 	// The handler gets its own long-lived context, not startCtx: the Agent
 	// workers and progress streams stop when their context ends.
@@ -243,19 +269,14 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	registerPlaceControlRoutes(controlMux, pool, dsn, media)
 	registerGroupControlRoutes(controlMux, pool)
 	registerPlanningControlRoutes(controlMux, pool, forecastGate)
-	registerAgentControlRoutes(controlMux, pool, dsn, model, api, accounts.NewAccessTokens(accessKey), logs)
+	registerAgentControlRoutes(controlMux, pool, dsn, model, meter, api, accounts.NewAccessTokens(accessKey), logs)
 	_, controlURL, closeControl, err := serveHTTP(controlMux)
 	if err != nil {
 		return fmt.Errorf("start control server: %w", err)
 	}
 	defer closeControl()
 
-	ready, err := json.Marshal(map[string]string{
-		"apiUrl":         apiURL,
-		"controlUrl":     controlURL,
-		"googleClientId": journeyGoogleClientID,
-		"logFile":        logFile,
-	})
+	ready, err := readyLine(apiURL, controlURL, logFile, release)
 	if err != nil {
 		return err
 	}
