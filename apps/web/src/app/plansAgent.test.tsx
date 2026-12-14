@@ -207,13 +207,16 @@ describe("Agent panel: showing the current run", () => {
     serveWorkspace(withStop);
     const reads = serveRun();
     const starts = serveStarts();
+    // Start is held until the allowance is read (FEAT-008).
+    const allowanceRead = async () =>
+      within(await panel()).findByText("Còn lượt");
     const first = renderWorkspace();
-    await panel();
+    await allowanceRead();
     expectAvailable(startButton());
     first.unmount();
 
     renderWorkspace();
-    await panel();
+    await allowanceRead();
     expectAvailable(startButton());
     await delay(50);
     expect(starts).toEqual([]);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockAllowance } from "../support/agentAllowance.ts";
 import {
   expectNoOverflow,
   expectNoSeriousViolations,
@@ -473,6 +474,7 @@ const agentRunId = "125c7e9b-1d2f-4a6b-8c0e-2f4a6c8e0b13";
 /** An Agent session with the stops of `session`, and its run operations. */
 async function mockAgentWorkspace(page: Page, currentRunId?: string) {
   await mockPlanner(page);
+  await mockAllowance(page);
   await mockSession(page, {
     ...session,
     mode: "agent",
@@ -521,6 +523,8 @@ test.describe("Agent panel", () => {
     await page.goto(plannerPath);
     const panel = page.getByRole("region", { name: "Trợ lý lập lịch" });
     const start = panel.getByRole("button", { name: "Tìm địa điểm" });
+    // Start is held until the allowance is read.
+    await expect(panel.getByText("Còn lượt")).toBeVisible();
     await expect(start).toBeVisible();
     for (let step = 0; step < 40; step++) {
       if (await start.evaluate((node) => node === document.activeElement)) {
@@ -556,12 +560,23 @@ test.describe("Agent panel", () => {
         const panel = page.getByRole("region", {
           name: locale === "vi" ? "Trợ lý lập lịch" : "Itinerary assistant",
         });
-        await expect(panel.getByRole("button")).toBeVisible();
+        // Start, beside the allowance refresh button.
+        const start = panel.getByRole("button", {
+          name:
+            locale === "vi"
+              ? currentRunId
+                ? "Tìm đề xuất mới"
+                : "Tìm địa điểm"
+              : currentRunId
+                ? "Find a new proposal"
+                : "Find places",
+        });
+        await expect(start).toBeVisible();
         if (currentRunId) {
           await expect(panel.getByRole("alert")).toBeVisible();
         }
         // A stopped run, like no run, leaves Start available.
-        await expect(panel.getByRole("button")).toBeEnabled();
+        await expect(start).toBeEnabled();
         await expectNoSeriousViolations(page);
         for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
           await page.setViewportSize({ width, height: 900 });

@@ -17,6 +17,7 @@ const requiredKeys = [
   "manualLink",
   "refresh",
   "refreshed",
+  "readFailed",
   "rejected.exhausted.individual",
   "rejected.exhausted.group",
   "rejected.disabled.individual",
@@ -93,6 +94,7 @@ describe("agent allowance messages", () => {
         "Couldn't start: new individual runs are paused. Your draft is unchanged.",
       "rejected.disabled.group":
         "Couldn't start: the group's new shared runs are paused. Your draft is unchanged.",
+      readFailed: "Couldn't read the runs left.",
     });
   });
 
@@ -113,6 +115,7 @@ describe("agent allowance messages", () => {
         "Không thể bắt đầu: lượt Agent Mode cá nhân mới đang bị tạm khoá. Bản nháp của bạn không thay đổi.",
       "rejected.disabled.group":
         "Không thể bắt đầu: lượt Agent Mode nhóm mới đang bị tạm khoá. Bản nháp của bạn không thay đổi.",
+      readFailed: "Không đọc được số lượt còn lại.",
     });
   });
 });

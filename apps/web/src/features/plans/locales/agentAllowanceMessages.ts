@@ -25,6 +25,7 @@ const vi = {
   manualLink: "tạo kế hoạch thủ công",
   refresh: "Làm mới số lượt",
   refreshed: "Đã cập nhật số lượt.",
+  readFailed: "Không đọc được số lượt còn lại.",
   "rejected.exhausted.individual":
     "Không thể bắt đầu: bạn đã dùng hết lượt cá nhân hôm nay. Bản nháp của bạn không thay đổi. Có thể bắt đầu lượt mới sau {time}.",
   "rejected.exhausted.group":
@@ -55,6 +56,7 @@ const en: Record<keyof typeof vi, string> = {
   manualLink: "create a manual plan",
   refresh: "Refresh runs left",
   refreshed: "Runs left updated.",
+  readFailed: "Couldn't read the runs left.",
   "rejected.exhausted.individual":
     "Couldn't start: individual runs are used up today. Your draft is unchanged. A new run can start after {time}.",
   "rejected.exhausted.group":
