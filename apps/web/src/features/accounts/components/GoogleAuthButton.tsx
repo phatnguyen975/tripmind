@@ -250,15 +250,23 @@ export function GoogleAuthButton({
           }`}
         />
       )}
-      {!showProvider && (
+      {pending && (
+        <div
+          role="status"
+          className="flex min-h-[44px] items-center justify-center rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 text-[var(--text)]"
+        >
+          <Spinner label={loadingLabel} />
+        </div>
+      )}
+      {!pending && !showProvider && (
         <Button
           type="button"
           variant="secondary"
-          disabled={pending || disabled}
+          disabled={disabled}
           onClick={() => void start()}
           className="w-full"
         >
-          {pending ? <Spinner label={loadingLabel} /> : buttonLabel}
+          {buttonLabel}
         </Button>
       )}
     </div>

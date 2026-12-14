@@ -72,6 +72,37 @@ async function mockUnauthenticatedBoot(page: Page) {
   );
 }
 
+test("keeps the Google loading status accessible while the SDK is pending", async ({
+  page,
+}) => {
+  await mockUnauthenticatedBoot(page);
+  let finishSdkLoad!: () => void;
+  const sdkLoad = new Promise<void>((resolve) => {
+    finishSdkLoad = resolve;
+  });
+  await page.route(
+    /^https:\/\/accounts\.google\.com\/gsi\/client\?/,
+    async (route) => {
+      await sdkLoad;
+      await route.abort();
+    },
+  );
+  try {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/signin", { waitUntil: "domcontentloaded" });
+    const status = page.getByRole("status").filter({ hasText: /Google/i });
+    await expect(status).toBeVisible();
+    await expectNoOverflow(page);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  } finally {
+    finishSdkLoad();
+  }
+  await expect(
+    page.getByRole("button", { name: "Tiếp tục bằng Google" }),
+  ).toBeEnabled();
+});
+
 test("matches the Google button language, width and theme to the sign-in page", async ({
   page,
 }) => {
