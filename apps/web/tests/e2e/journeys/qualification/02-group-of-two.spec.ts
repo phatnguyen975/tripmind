@@ -170,7 +170,7 @@ const asJourneyPlace = (place: { placeId: string; nameVi: string }) => ({
 });
 
 /**
- * Ticks the first option a person has not chosen at any stop, or clears the
+ * Ticks the first enabled option a person has not chosen at any stop, or clears the
  * one ticked before. Returns a function that clicks the same box again.
  */
 async function toggleFirstOpenOption(
@@ -191,7 +191,8 @@ async function toggleFirstOpenOption(
       .getByRole("checkbox", { name: person, exact: true });
     await expect(boxes.first()).toBeVisible();
     for (const box of await boxes.all()) {
-      if (await box.isChecked()) continue;
+      // The planner disables an option the person cannot take at this stop.
+      if ((await box.isChecked()) || !(await box.isEnabled())) continue;
       const click = async (checked: boolean) => {
         // The box changes once the draft is stored, so `check` can't be used.
         await box.click();
