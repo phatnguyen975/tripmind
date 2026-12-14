@@ -22,7 +22,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -37,6 +37,12 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-07. Record administrator quota changes and exhausted-allowance rejections."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-008/spec.md",
+      "revision": "b034ba73e82daab1cf5bfce5439ee38475660d37"
     }
   ]
 }
