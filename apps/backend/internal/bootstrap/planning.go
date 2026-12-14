@@ -45,10 +45,6 @@ type AgentStages struct {
 func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Pool,
 	settings accountSettings, agent config.AgentPlanningConfig, stages AgentStages,
 ) func() {
-	now := stages.Now
-	if now == nil {
-		now = time.Now
-	}
 	var wake, stop func()
 	// The stage runner publishes saved progress here and the streams follow it.
 	signals := &planning.AgentProgressSignals{}
