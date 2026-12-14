@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -23,10 +24,13 @@ type agentControl struct {
 // journeys: the scripted model, and the interruptions of a run that no product
 // request can cause.
 func registerAgentControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn string,
-	model *scriptedModel, api *restartableAPI, tokens accounts.AccessTokens,
+	model *scriptedModel, api *restartableAPI, tokens accounts.AccessTokens, logs fmt.Stringer,
 ) {
 	c := &agentControl{pool: pool, dsn: dsn, model: model, api: api, tokens: tokens}
 	mux.HandleFunc("GET /agent/model", c.handleModel)
+	mux.HandleFunc("GET /agent/model/key-exposure", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, model.KeyExposure(logs.String()))
+	})
 	mux.HandleFunc("POST /agent/model/turns", c.handleTurns)
 	mux.HandleFunc("POST /agent/model/release", c.handleRelease)
 	mux.HandleFunc("POST /agent/model/reset", c.handleReset)

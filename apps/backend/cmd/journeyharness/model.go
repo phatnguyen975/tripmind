@@ -97,6 +97,8 @@ type scriptedModel struct {
 	gates    []*queuedTurn
 	held     []string
 	requests []modelRequest
+	// key is the credential of the latest request. No state reports it.
+	key string
 	// reset is closed and replaced by Reset, which ends every held turn.
 	reset chan struct{}
 }
@@ -179,7 +181,7 @@ func (m *scriptedModel) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 		body = read
 	}
-	turn, call, reset := m.take(body)
+	turn, call, reset := m.take(body, strings.TrimPrefix(req.Header.Get("Authorization"), "Bearer "))
 	if turn == nil {
 		return modelResponse(req, http.StatusInternalServerError, `{}`), nil
 	}
@@ -197,7 +199,7 @@ func (m *scriptedModel) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 // take records the request and removes the next turn from the queue.
-func (m *scriptedModel) take(body []byte) (*queuedTurn, int, chan struct{}) {
+func (m *scriptedModel) take(body []byte, key string) (*queuedTurn, int, chan struct{}) {
 	var sent struct {
 		ResponseFormat struct {
 			JSONSchema struct {
@@ -209,6 +211,7 @@ func (m *scriptedModel) take(body []byte) (*queuedTurn, int, chan struct{}) {
 	_ = json.Unmarshal(body, &sent)
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.key = key
 	record := modelRequest{Stage: sent.ResponseFormat.JSONSchema.Name, Body: string(body), At: m.now()}
 	if len(m.queue) == 0 {
 		record.Status = http.StatusInternalServerError

@@ -243,7 +243,7 @@ func run(webOrigin, migrationsDir, logFile string) error {
 	registerPlaceControlRoutes(controlMux, pool, dsn, media)
 	registerGroupControlRoutes(controlMux, pool)
 	registerPlanningControlRoutes(controlMux, pool, forecastGate)
-	registerAgentControlRoutes(controlMux, pool, dsn, model, api, accounts.NewAccessTokens(accessKey))
+	registerAgentControlRoutes(controlMux, pool, dsn, model, api, accounts.NewAccessTokens(accessKey), logs)
 	_, controlURL, closeControl, err := serveHTTP(controlMux)
 	if err != nil {
 		return fmt.Errorf("start control server: %w", err)
