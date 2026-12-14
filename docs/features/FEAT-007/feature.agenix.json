@@ -21,11 +21,11 @@
   "references": [
     {
       "target": "docs/features/FEAT-007/spec.md",
-      "revision": "3e86c91139459f4ea4d852d5228f6303dd4b73ce"
+      "revision": "8327081e5263c8bd349207c81152d3b35e001ed7"
     },
     {
       "target": "docs/features/FEAT-007/evaluation-cli-contract.md",
-      "revision": "9a6088e1b21154c589144b8bfe19320ee72f3953"
+      "revision": "8327081e5263c8bd349207c81152d3b35e001ed7"
     }
   ],
   "quality-allocations": [
