@@ -1,0 +1,7 @@
+type: string
+enum:
+  - individual
+  - group
+description: Daily Agent Mode allowance scope. `individual` counts runs from an account's individual sessions. `group` counts runs from all group sessions of one travel group and is shared by its members.
+examples:
+  - individual

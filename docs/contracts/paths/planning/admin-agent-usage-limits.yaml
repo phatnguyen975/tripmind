@@ -1,0 +1,58 @@
+get:
+  operationId: getAgentUsageLimits
+  tags:
+    - Agent Usage Limits
+  summary: Read the daily Agent Mode limits
+  description: |-
+    ### Access
+
+    Requires an active `admin` account. Signed-out callers receive `401`; members, business accounts and pending or suspended accounts receive `403 access-denied`.
+
+    ### Content
+
+    Returns both global settings. Until an administrator changes them, `individual` is `5` and `group` is `10`, each at revision `1` with `isDefault: true`. Use a setting's `revision` to change it.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The current individual and group settings.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - individual
+              - group
+            properties:
+              individual:
+                $ref: ../../components/schemas/planning/agent-usage-limit.yaml
+              group:
+                $ref: ../../components/schemas/planning/agent-usage-limit.yaml
+          examples:
+            defaults:
+              summary: No administrator change recorded
+              value:
+                individual:
+                  scope: individual
+                  dailyLimit: 5
+                  defaultLimit: 5
+                  isDefault: true
+                  revision: 1
+                  lastChangedAt: null
+                group:
+                  scope: group
+                  dailyLimit: 10
+                  defaultLimit: 10
+                  isDefault: true
+                  revision: 1
+                  lastChangedAt: null
+    "401":
+      $ref: ../../components/responses/accounts/admin-unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/admin-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

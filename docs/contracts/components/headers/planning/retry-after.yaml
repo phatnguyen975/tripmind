@@ -1,0 +1,5 @@
+required: false
+description: Whole seconds until `resetAt`, rounded up and at least `1`. Sent with `agent-daily-allowance-exhausted` only; omitted for `agent-daily-allowance-disabled`, whose starts the reset does not restore.
+schema:
+  type: integer
+  minimum: 1

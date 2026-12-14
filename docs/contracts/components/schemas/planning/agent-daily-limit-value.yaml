@@ -1,0 +1,6 @@
+type: integer
+minimum: 0
+maximum: 100
+description: New Agent Mode runs allowed per owner and Ho Chi Minh City calendar day. `0` suspends new starts for the scope.
+examples:
+  - 5

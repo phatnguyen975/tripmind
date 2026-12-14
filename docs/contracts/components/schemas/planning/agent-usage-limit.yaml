@@ -1,0 +1,45 @@
+type: object
+additionalProperties: false
+description: Current administrator setting for one daily allowance scope.
+required:
+  - scope
+  - dailyLimit
+  - defaultLimit
+  - isDefault
+  - revision
+  - lastChangedAt
+properties:
+  scope:
+    $ref: ./agent-usage-scope.yaml
+  dailyLimit:
+    $ref: ./agent-daily-limit-value.yaml
+  defaultLimit:
+    type: integer
+    description: Product default for the scope, `5` for `individual` and `10` for `group`.
+    enum:
+      - 5
+      - 10
+    examples:
+      - 5
+  isDefault:
+    type: boolean
+    description: True while no administrator change has been recorded for the scope. Setting the default value again records a change and leaves this false.
+    examples:
+      - true
+  revision:
+    $ref: ./revision.yaml
+  lastChangedAt:
+    description: Time of the last recorded change, or `null` while `isDefault` is true.
+    oneOf:
+      - type: string
+        format: date-time
+      - type: "null"
+    examples:
+      - null
+examples:
+  - scope: individual
+    dailyLimit: 5
+    defaultLimit: 5
+    isDefault: true
+    revision: 1
+    lastChangedAt: null

@@ -25,6 +25,8 @@ tags:
     description: Private planning sessions and drafts, Agent Mode runs and progress, checked spending and validation, idempotent Save and saved schedules with over-budget status.
   - name: Publishing
     description: Public feed of visible posts, member moments, business promotional posts, likes and comments.
+  - name: Agent Usage Limits
+    description: Administrator daily Agent Mode limits and their change history.
   - name: Promotional Moderation
     description: Administrator moderation queue, inspection, approval, rejection and removal of business promotional posts.
 paths:
@@ -114,6 +116,8 @@ paths:
     $ref: ./paths/planning/evaluation.yaml
   /planning-sessions/{sessionId}/cancellation:
     $ref: ./paths/planning/cancellation.yaml
+  /planning-sessions/{sessionId}/agent-allowance:
+    $ref: ./paths/planning/agent-allowance.yaml
   /planning-sessions/{sessionId}/agent-runs:
     $ref: ./paths/planning/agent-runs.yaml
   /planning-sessions/{sessionId}/agent-runs/{runId}:
@@ -152,6 +156,12 @@ paths:
     $ref: ./paths/publishing/promotions.yaml
   /promotions/{postId}:
     $ref: ./paths/publishing/promotion.yaml
+  /admin/agent-usage-limits:
+    $ref: ./paths/planning/admin-agent-usage-limits.yaml
+  /admin/agent-usage-limits/{scope}:
+    $ref: ./paths/planning/admin-agent-usage-limit.yaml
+  /admin/agent-usage-limit-changes:
+    $ref: ./paths/planning/admin-agent-usage-limit-changes.yaml
   /admin/promotions:
     $ref: ./paths/publishing/admin-promotions.yaml
   /admin/promotions/{postId}:
