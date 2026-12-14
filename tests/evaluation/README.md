@@ -44,7 +44,7 @@ The example uses fictional data and exercises the scorer only.
 
 ## Prepare a development run
 
-1. Create the run's `data/` and `out/` directories.
+1. Create the run's `data/` directory. Leave `out/` absent so the runner can reserve a fresh output directory.
 2. Copy the three JSON files from the [published dataset at revision 50d277c](https://github.com/DuyITLOR/ai-travel-planner/tree/50d277c/data) into the run's `data/` without editing them. The original bytes are required for official evidence. TripMind's `hcm-r1` is useful for local compatibility checks.
 3. Copy `travel-eval/dev-set/weather.json` into the same `data/` directory without editing it. Use the published `dev-set/requests.jsonl` as the request input. For another request set, supply its corresponding weather file.
 4. Check the staged data.
@@ -57,7 +57,7 @@ node tests/evaluation/travel-eval/eval.mjs --data .agenix/evaluation/runs/dev-lo
 
 ## Score generated output
 
-The agent runner is planned separately. Run it with the staged `data/` and the request file. It must write fresh JSONL output before scoring.
+The [Evaluation CLI contract](../../docs/features/FEAT-007/evaluation-cli-contract.md#command-and-configuration) defines the planned command. Once implemented, run it with the staged `data/`, the request file, and the calendar release. The runner creates `out/` and writes fresh JSONL output before scoring.
 
 - [Requests format](travel-eval/README.md#requests-input) defines the JSONL input, including the request ID, planning dates, origin, and budget.
 - [Plans format](travel-eval/README.md#plans-output) defines `plans.jsonl`, with one JSON object per request. Each record contains the request ID, stops with explicit item selections, backend-calculated costs per participant, the actual tool call count, and the measured planning time.

@@ -2,7 +2,7 @@
 
 > **Status:** Approved  
 > **Owner:** TripMind  
-> **Revision:** 1  
+> **Revision:** 2  
 > **Last Updated:** 2026-12-15
 
 ## Context
@@ -81,6 +81,8 @@ These states describe one evaluation batch. The planner and the product session 
 
 Unit and contract checks MUST run with a fake model and external network disabled. Exercise the shared rules through the CLI and the applicable application boundaries with controlled inputs. Cover valid, malformed, and unauthorized tool requests, output schema rejection before domain checks, cumulative accounting through confirmation and resumption, and each of the three limits. Verify that the backend calculates money from checked prices, and that request scope and untrusted text cannot grant tool authority.
 
+Keep an offline regression for each of the five Save checks in AC-010–AC-012 and AC-016. For new or changed validator behavior, commit its regression with or before the behavior change. For inherited behavior, identify the existing test and its implementation revision. Document the offline command that runs these tests and the three limit regressions after dependencies are installed.
+
 - **Source or Need** — [PRD NFR-04](../../PRD.md#7-verification-and-operations), [Test Strategy TS-01 and TS-04](../../blueprint/test-strategy.md#verification-matrix).
 - **Assessment Basis** — Use a fake model, controlled clock, and fixed planning evidence. Compare observable outcomes, backend attempts, limits, and rule violations at the two entry points. Exercise below, at, and above the applicable boundaries where relevant.
 
@@ -97,6 +99,8 @@ Evidence MUST correlate the code and input versions, request and run identities,
 
 - **Source or Need** — [PRD NFR-06 and NFR-08](../../PRD.md#7-verification-and-operations), [FEAT-006 Run Evidence and Privacy](../FEAT-006/spec.md#nfr-002-run-evidence-and-privacy).
 - **Assessment Basis** — Reconcile cost and tool-attempt evidence with real execution. Inspect prompts at the controlled qualification boundary, sanitized logs, and the served JavaScript. Review the designated development evidence set before committing it. If publishing unchanged tool arguments would reveal restricted data, withhold that run and generate fresh publishable evidence.
+
+Document the selected model and a real per-plan cost calculation in the evaluation README, with a reference to the reviewed run.
 
 ### NFR-004: Required Merge and Release Checks
 
@@ -118,6 +122,8 @@ On the integrated candidate, qualify the built CLI against the selected real mod
 
 - **Source or Need** — [FEAT-006 Whole-Feature Acceptance](../FEAT-006/spec.md#nfr-004-whole-feature-acceptance), [Test Strategy TS-05 and TS-06](../../blueprint/test-strategy.md#verification-matrix).
 - **Assessment Basis** — Record the revision, evidence versions, model, and outcomes through the actual CLI, scorer, browser, API, and second account. Mark fake-model and fixed-evidence checks as controlled evidence. They prove deterministic boundaries alongside the real journey.
+
+For a deployed candidate, repeat the user-visible confirmation and Save checks, direct API privacy and validation checks, and browser bundle credential inspection on that deployment with synthetic accounts. Use the controlled weather regression as evidence when the deployed forecast offers no qualifying rainy hour.
 
 ## Technical Constraints
 
@@ -294,11 +300,11 @@ Feature: Reproducible Agent Evaluation
 | AC-007        | BR-003, NFR-001, NFR-003                                                               | Tool authority, schema checks, and backend price calculation are exercised offline.          |
 | AC-008        | BR-003, NFR-001                                                                        | Each cumulative limit yields bounded work and the expected warning and result.               |
 | AC-009        | BR-002, BR-004, NFR-006                                                                | Two confirmations, draft privacy, and idempotent group sharing work through the application. |
-| AC-010–AC-012 | BR-004, NFR-002, NFR-006                                                               | Direct Save proves the shared validation and applicable budget and cap boundaries.           |
+| AC-010–AC-012 | BR-004, NFR-001, NFR-002, NFR-006                                                      | Direct Save proves the shared validation and applicable budget and cap boundaries.           |
 | AC-013        | FR-005, FR-006, NFR-002, NFR-003                                                       | Comparable real runs and reviewable evidence identify the inputs, costs, and score.          |
 | AC-014        | FR-007, NFR-005                                                                        | The event-based comparison uses ten matched ratios and exposes incomplete pairs.             |
 | AC-015        | NFR-004, NFR-006                                                                       | Missing or failing evidence blocks the applicable gate.                                      |
-| AC-016        | BR-004, NFR-002, NFR-006                                                               | Direct requests reject invented references at edit and retired references at Save.           |
+| AC-016        | BR-004, NFR-001, NFR-002, NFR-006                                                      | Direct requests reject invented references at edit and retired references at Save.           |
 
 ## References
 

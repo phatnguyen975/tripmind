@@ -2,7 +2,7 @@
 
 > **Status:** Approved  
 > **Owner:** TripMind  
-> **Revision:** 1  
+> **Revision:** 2  
 > **Last Updated:** 2026-12-15
 
 ## Scope and Ownership
@@ -88,6 +88,8 @@ node tests/evaluation/travel-eval/eval.mjs --data .agenix/evaluation/runs/dev-lo
 ```
 
 The scorer's [exit codes](../../../tests/evaluation/travel-eval/README.md#output-and-exit-code) are independent of the runner's. Scorer exit `0` is PASS, `1` is FAIL, and `2` is invalid input or usage. A failed or unavailable score blocks the applicable qualification gate. Reproduce the verdict and metrics from the retained files and pinned scorer without model access.
+
+The initial development evidence records the actual report, including a completed `FAIL` if returned. Product qualification still requires the passing evidence in [NFR-004](spec.md#nfr-004-required-merge-and-release-checks). For offline review of the retained development run, include or reference repository paths to the exact published data, requests, and frozen weather from that run. Check those bytes against the manifest before rescoring. The review must succeed from the checkout without fetching dataset files or calling the model.
 
 ## Tool Compatibility and Qualification
 
