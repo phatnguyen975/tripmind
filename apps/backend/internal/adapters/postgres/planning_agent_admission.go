@@ -123,6 +123,10 @@ func (a PlanningAgentAdmissions) admitOnce(ctx context.Context, command planning
 		if publicationErr != nil {
 			return publicationErr
 		}
+		counterID, err := enforceDailyAllowance(ctx, q, current, actor, command.AdmittedAt)
+		if err != nil {
+			return err
+		}
 		snapshot, err := planning.BuildAgentAdmissionSnapshot(planning.AgentAdmissionSource{
 			Session: current, Party: party, Publications: pins, InputRevision: command.Request.InputRevision,
 			Language: command.Request.Language, ProfileVersion: command.ProfileVersion, AdmittedAt: command.AdmittedAt,
@@ -137,7 +141,10 @@ func (a PlanningAgentAdmissions) admitOnce(ctx context.Context, command planning
 		if pending >= int64(command.PendingLimit) {
 			return planning.ErrAgentQueueFull
 		}
-		run, err := queueAgentRun(ctx, q, command, snapshot, pins, actor, session)
+		if err := q.IncrementDailyUsageCounter(ctx, counterID); err != nil {
+			return err
+		}
+		run, err := queueAgentRun(ctx, q, command, snapshot, pins, actor, session, counterID)
 		if err != nil {
 			return err
 		}
@@ -183,7 +190,7 @@ func offeredCheckpoint(result, published []byte) planning.AgentStageData {
 	return data
 }
 
-func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning.AgentAdmissionCommand, snapshot planning.AgentAdmissionSnapshot, pins planning.AgentPublicationPins, actor, session pgtype.UUID) (pgtype.UUID, error) {
+func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning.AgentAdmissionCommand, snapshot planning.AgentAdmissionSnapshot, pins planning.AgentPublicationPins, actor, session, counterID pgtype.UUID) (pgtype.UUID, error) {
 	var none pgtype.UUID
 	inputs, err := json.Marshal(snapshot)
 	if err != nil {
@@ -196,7 +203,7 @@ func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning
 	at := pgtype.Timestamptz{Time: snapshot.AdmittedAt, Valid: true}
 	run, err := q.InsertQueuedAgentRun(ctx, planningsql.InsertQueuedAgentRunParams{
 		SessionID: session, ActorID: actor, StartKey: command.Request.IdempotencyKey, StartDigest: command.Digest[:],
-		InputRevision: snapshot.InputRevision, InputSnapshot: inputs, CheckedReleaseID: release,
+		UsageCounterID: counterID, InputRevision: snapshot.InputRevision, InputSnapshot: inputs, CheckedReleaseID: release,
 		ModelProfileVersion: snapshot.ProfileVersion, AdmittedAt: at,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -244,4 +251,72 @@ func cancelPendingAgentRuns(ctx context.Context, q *planningsql.Queries, session
 	return q.CancelPendingAgentRuns(ctx, planningsql.CancelPendingAgentRunsParams{
 		RunIds: runs, FinishedAt: at, Reason: reason,
 	})
+}
+
+func enforceDailyAllowance(ctx context.Context, q *planningsql.Queries, session planning.SessionRecord, actor pgtype.UUID, admittedAt time.Time) (pgtype.UUID, error) {
+	var none pgtype.UUID
+	scope := planning.AgentUsageScopeIndividual
+	if session.GroupID != nil {
+		scope = planning.AgentUsageScopeGroup
+	}
+	setting, err := q.LockAgentQuotaSetting(ctx, string(scope))
+	if err != nil {
+		return none, err
+	}
+	accountingDate, resetAt, retryAfter := planning.DailyAllowanceWindow(admittedAt)
+	localDate := pgtype.Date{Time: accountingDate, Valid: true}
+
+	var counterID pgtype.UUID
+	var admittedCount int32
+	if session.GroupID != nil {
+		groupUUID, err := parseUUID(*session.GroupID)
+		if err != nil {
+			return none, err
+		}
+		if err := q.EnsureGroupDailyUsageCounter(ctx, planningsql.EnsureGroupDailyUsageCounterParams{
+			GroupID: groupUUID, LocalDate: localDate,
+		}); err != nil {
+			return none, err
+		}
+		row, err := q.LockGroupDailyUsageCounter(ctx, planningsql.LockGroupDailyUsageCounterParams{
+			GroupID: groupUUID, LocalDate: localDate,
+		})
+		if err != nil {
+			return none, err
+		}
+		counterID, admittedCount = row.ID, row.AdmittedCount
+	} else {
+		if err := q.EnsureIndividualDailyUsageCounter(ctx, planningsql.EnsureIndividualDailyUsageCounterParams{
+			AccountID: actor, LocalDate: localDate,
+		}); err != nil {
+			return none, err
+		}
+		row, err := q.LockIndividualDailyUsageCounter(ctx, planningsql.LockIndividualDailyUsageCounterParams{
+			AccountID: actor, LocalDate: localDate,
+		})
+		if err != nil {
+			return none, err
+		}
+		counterID, admittedCount = row.ID, row.AdmittedCount
+	}
+
+	dateStr := accountingDate.Format(time.DateOnly)
+	if setting.DailyLimit == 0 {
+		return none, &planning.DailyAllowanceRejectedError{
+			Scope:          scope,
+			DailyLimit:     0,
+			AccountingDate: dateStr,
+			ResetAt:        resetAt,
+		}
+	}
+	if admittedCount >= setting.DailyLimit {
+		return none, &planning.DailyAllowanceRejectedError{
+			Scope:             scope,
+			DailyLimit:        int(setting.DailyLimit),
+			AccountingDate:    dateStr,
+			ResetAt:           resetAt,
+			RetryAfterSeconds: retryAfter,
+		}
+	}
+	return counterID, nil
 }

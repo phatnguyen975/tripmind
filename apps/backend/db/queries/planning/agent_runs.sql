@@ -31,16 +31,49 @@ WHERE actor_id = sqlc.arg(actor_id) AND start_key = sqlc.arg(start_key);
 
 -- name: InsertQueuedAgentRun :one
 INSERT INTO agent_runs (
-    id, session_id, actor_id, start_key, start_digest, input_revision, input_snapshot, checked_release_id,
+    id, session_id, actor_id, start_key, start_digest, usage_counter_id, input_revision, input_snapshot, checked_release_id,
     model_profile_version, stage, state, stage_revision, progress_revision, progress_code, queued_at, admitted_at
 )
 VALUES (
-    gen_random_uuid(), sqlc.arg(session_id), sqlc.arg(actor_id), sqlc.arg(start_key), sqlc.arg(start_digest),
+    gen_random_uuid(), sqlc.arg(session_id), sqlc.arg(actor_id), sqlc.arg(start_key), sqlc.arg(start_digest), sqlc.narg(usage_counter_id)::uuid,
     sqlc.arg(input_revision), sqlc.arg(input_snapshot), sqlc.arg(checked_release_id), sqlc.arg(model_profile_version),
     'proposal', 'queued', 1, 1, 'queued', sqlc.arg(admitted_at), sqlc.arg(admitted_at)
 )
 ON CONFLICT (actor_id, start_key) DO NOTHING
 RETURNING id;
+
+-- name: LockAgentQuotaSetting :one
+SELECT scope, daily_limit
+FROM agent_quota_settings
+WHERE scope = sqlc.arg(scope)
+FOR SHARE;
+
+-- name: EnsureIndividualDailyUsageCounter :exec
+INSERT INTO agent_daily_usage_counters (id, account_id, local_date, admitted_count)
+VALUES (gen_random_uuid(), sqlc.arg(account_id), sqlc.arg(local_date), 0)
+ON CONFLICT (account_id, local_date) WHERE account_id IS NOT NULL DO NOTHING;
+
+-- name: EnsureGroupDailyUsageCounter :exec
+INSERT INTO agent_daily_usage_counters (id, group_id, local_date, admitted_count)
+VALUES (gen_random_uuid(), sqlc.arg(group_id), sqlc.arg(local_date), 0)
+ON CONFLICT (group_id, local_date) WHERE group_id IS NOT NULL DO NOTHING;
+
+-- name: LockIndividualDailyUsageCounter :one
+SELECT id, admitted_count
+FROM agent_daily_usage_counters
+WHERE account_id = sqlc.arg(account_id) AND local_date = sqlc.arg(local_date)
+FOR UPDATE;
+
+-- name: LockGroupDailyUsageCounter :one
+SELECT id, admitted_count
+FROM agent_daily_usage_counters
+WHERE group_id = sqlc.arg(group_id) AND local_date = sqlc.arg(local_date)
+FOR UPDATE;
+
+-- name: IncrementDailyUsageCounter :exec
+UPDATE agent_daily_usage_counters
+SET admitted_count = admitted_count + 1
+WHERE id = sqlc.arg(id);
 
 -- name: InsertAgentRunCalendarPin :exec
 INSERT INTO planning_calendar_uses (id, run_id, calendar_release_id, calendar_year)
