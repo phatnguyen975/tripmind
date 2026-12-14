@@ -369,53 +369,56 @@ test.describe("Agent progress recovery and access loss (FEAT-006-T12.4)", () => 
     );
     expect(suspended.status).toBe(200);
 
-    // The next access check is at most one heartbeat interval of 10 s away.
-    await expect.poll(stream.isClosed, { timeout: 15_000 }).toBe(true);
-    await stream.ended;
-    expect(stream.events()).toBe(1);
-    // The browser's renewal is refused too, so the page hides the run.
-    await expect(
-      page.getByRole("heading", { name: "Hãy đăng nhập để lập kế hoạch" }),
-    ).toBeVisible({ timeout: 30_000 });
-    await expect(shown(page, "Đang tìm địa điểm")).toBeHidden();
-    expect(streams).toHaveLength(1);
-
-    const requests: Array<[string, string, unknown?]> = [
-      ["GET", sessionPath],
-      ["GET", runPath],
-      ["GET", `${runPath}/events`],
-      ["GET", `${runPath}/proposal`],
-      ["GET", `${runPath}/result`],
-      [
-        "PUT",
-        `${runPath}/selection`,
-        { selectionRevision: 1, pinnedPlaceIds: [], removedPlaceIds: [] },
-      ],
-      ["POST", `${runPath}/confirmation`, { selectionRevision: 1 }],
-      ["POST", `${sessionPath}/agent-runs`, { inputRevision: 1 }],
-      ["POST", `${sessionPath}/cancellation`],
-    ];
-    for (const [method, path, body] of requests) {
-      const refused = await planningApi<{ type: string }>(
-        linh.token,
-        method,
-        path,
-        body,
-        { "Idempotency-Key": randomUUID() },
-      );
-      expect(refused.status, `${method} ${path}`).toBe(401);
-      expect(refused.body.type, `${method} ${path}`).toBe(
-        "urn:tripmind:problem:invalid-access-token",
-      );
-    }
-
-    const after = (await getPlanningSessionState(linh.sessionId))!;
-    expect(after.runs).toEqual(before.runs);
-    expect(after.session).toEqual(before.session);
-
     // No server may close or reclaim a suspended member's run, so its claim
     // would hold one of the two processing slots from later journeys until the
-    // lease ends.
-    await endRunClaim(linh.runId);
+    // lease ends, whether or not the checks below pass.
+    try {
+      // The next access check is at most one heartbeat interval of 10 s away.
+      await expect.poll(stream.isClosed, { timeout: 15_000 }).toBe(true);
+      await stream.ended;
+      expect(stream.events()).toBe(1);
+      // The browser's renewal is refused too, so the page hides the run.
+      await expect(
+        page.getByRole("heading", { name: "Hãy đăng nhập để lập kế hoạch" }),
+      ).toBeVisible({ timeout: 30_000 });
+      await expect(shown(page, "Đang tìm địa điểm")).toBeHidden();
+      expect(streams).toHaveLength(1);
+
+      const requests: Array<[string, string, unknown?]> = [
+        ["GET", sessionPath],
+        ["GET", runPath],
+        ["GET", `${runPath}/events`],
+        ["GET", `${runPath}/proposal`],
+        ["GET", `${runPath}/result`],
+        [
+          "PUT",
+          `${runPath}/selection`,
+          { selectionRevision: 1, pinnedPlaceIds: [], removedPlaceIds: [] },
+        ],
+        ["POST", `${runPath}/confirmation`, { selectionRevision: 1 }],
+        ["POST", `${sessionPath}/agent-runs`, { inputRevision: 1 }],
+        ["POST", `${sessionPath}/cancellation`],
+      ];
+      for (const [method, path, body] of requests) {
+        const refused = await planningApi<{ type: string }>(
+          linh.token,
+          method,
+          path,
+          body,
+          { "Idempotency-Key": randomUUID() },
+        );
+        expect(refused.status, `${method} ${path}`).toBe(401);
+        expect(refused.body.type, `${method} ${path}`).toBe(
+          "urn:tripmind:problem:invalid-access-token",
+        );
+      }
+
+      const after = (await getPlanningSessionState(linh.sessionId))!;
+      expect(after.runs).toEqual(before.runs);
+      expect(after.session).toEqual(before.session);
+    } finally {
+      // A claim that is already gone must not hide the failure above.
+      await endRunClaim(linh.runId).catch(() => {});
+    }
   });
 });
