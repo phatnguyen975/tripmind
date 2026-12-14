@@ -52,7 +52,7 @@ test.describe("Promotional routes WCAG 2.2 AA, localization, themes, and reflow 
       ["shared feed", businessPage, "/moments"],
     ] as const) {
       await page.goto(url);
-      await expect(page.locator("main")).toBeVisible();
+      await expect(page.locator("main").first()).toBeVisible();
 
       const axe = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag22aa"])

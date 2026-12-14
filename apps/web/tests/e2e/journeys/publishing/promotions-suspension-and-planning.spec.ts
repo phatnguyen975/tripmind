@@ -118,7 +118,7 @@ test.describe("Promotional suspension lifecycle and CON-03 planning exclusion (F
     expect(approveRes.status).toBe(200);
 
     // Check planning-related endpoints for the member: promotions must never appear
-    const plansRes = await momentsApi(memberToken, "GET", "/plans");
+    const plansRes = await momentsApi(memberToken, "GET", "/planning-sessions");
     expect(plansRes.status).toBe(200);
     expect(JSON.stringify(plansRes.body)).not.toContain(uniqueMarker);
     expect(JSON.stringify(plansRes.body)).not.toContain(promo.postId);

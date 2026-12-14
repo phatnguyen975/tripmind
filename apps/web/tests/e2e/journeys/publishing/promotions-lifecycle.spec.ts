@@ -100,7 +100,7 @@ test.describe("Promotional publishing lifecycle across real boundaries (FEAT-016
       await queueItem.click();
 
       await adminPage.getByRole("button", { name: /Từ chối/i }).click();
-      const reasonInput = adminPage.getByRole("textbox").last();
+      const reasonInput = adminPage.getByRole("dialog").getByRole("textbox");
       await reasonInput.fill(rejectReason);
 
       const rejectRes = adminPage.waitForResponse(
