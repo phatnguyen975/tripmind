@@ -6,12 +6,23 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
 var enabledAgent = config.AgentPlanningConfig{Enabled: true, ProfileVersion: "bundle-1", PendingLimit: 1}
+
+// FEAT-006-T13.4: a proposal for a full group writes a score and a rationale
+// for every traveler and place in one turn, which took longer than 30 seconds
+// with the real model. One model turn may now take up to 60 seconds, and the
+// run's 90 active seconds still bound it.
+func TestAgentModelWindowLeavesRoomForALargeAnswer(t *testing.T) {
+	if agentModelWindow != 60*time.Second || agentModelWindow >= planning.AgentProcessingLimit {
+		t.Errorf("model window = %v, want 60s and below the %v run limit", agentModelWindow, planning.AgentProcessingLimit)
+	}
+}
 
 var modelValues = map[string]string{
 	"AGENT_MODEL_PROFILE_VERSION": "bundle-1", "AGENT_MODEL_ENDPOINT": "https://model.invalid/chat/completions",

@@ -14,9 +14,11 @@ import (
 )
 
 // The processing time requested for one dispatch of a stage. What is
-// left of the run's allowance and of its claim shortens either one.
+// left of the run's allowance and of its claim shortens either one. A model
+// turn may take up to 60 seconds, because a proposal for a full group writes
+// a score and a rationale for every traveler and place in one answer.
 const (
-	agentModelWindow = 30 * time.Second
+	agentModelWindow = 60 * time.Second
 	agentToolWindow  = 10 * time.Second
 )
 
