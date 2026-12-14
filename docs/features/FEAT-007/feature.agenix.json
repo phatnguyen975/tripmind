@@ -17,7 +17,7 @@
     }
   ],
   "journeys": [],
-  "status": "BLOCKED",
+  "status": "READY",
   "quality-allocations": [
     {
       "requirement-ref": {
