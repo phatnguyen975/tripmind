@@ -68,5 +68,60 @@
       "target": "docs/features/FEAT-008/ui-prototype/README.md",
       "revision": "f4ba827af310d7c1287a275e6411195f726649ec"
     }
+  ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver two independently verifiable tracks coordinated by the pinned Planning OpenAPI contract. The Go Planning track, owned by the backend maintainer, adds one migration for the limit settings, change history, daily counters and run charge (data impact D-01 and D-02). It attaches the charge to FEAT-006 run admission, and the same change also delivers the exhaustion and zero-limit rejections, so every merge to main keeps admission consistent and the defaults of 5 and 10 apply until the administrator operations land. The track also owns the session allowance read, the revision-checked administrator limit operations and their history, and the quota telemetry. Verify it with HTTP contract and API scenario checks, a controlled clock either side of 17:00:00Z, and disposable PostgreSQL 18. Those checks cover at least five parallel starts against one remaining run, a start racing a limit change, upgrade, rollback and restore, with a fake model and captured telemetry. The React track, owned by the web maintainer, adds the /admin/agent-limits page with its pause confirmation and history, and the allowance group in the FEAT-006 Agent Mode panel. It also handles the two new 429 problem types. Verify it independently with contract-aligned responses, component tests, Chromium and accessibility checks against the approved UI prototype. The maintainers can sequence or interleave the tracks. Integrate them through the NFR-003 journeys in the browser, the real Go API and isolated PostgreSQL, using synthetic accounts, a controlled backend clock and a controlled model provider. Model behavior is therefore mock-backed, because FEAT-006 already qualified the real model and the daily allowance does not depend on model output.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-008/spec.md#nfr-003-whole-feature-acceptance-and-exposure",
+        "revision": "b034ba73e82daab1cf5bfce5439ee38475660d37"
+      }
+    ],
+    "exposure-boundary": "Rely on the existing Agent Mode opt-in, AGENT_MODE_ENABLED on the backend and VITE_AGENT_MODE in production web builds, which stays off outside isolated development, CI and authorized release verification. Backend enforcement and its 429 responses may therefore merge before the web track handles them, and no real user sees the gap. The administrator limit page and operations sit in the FEAT-010 administrator area outside that opt-in, and they change only settings that admission reads. No public deployment exists. Before enabling Agent Mode publicly, verify the integrated candidate with the applied migration, both tracks merged, private no-store responses and sanitized quota telemetry. Obtain separate authorization under FEAT-013 for public exposure."
+  },
+  "tickets": [
+    {
+      "id": "FEAT-008-T01",
+      "native-ref": {
+        "number": 716,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/716"
+      }
+    },
+    {
+      "id": "FEAT-008-T02",
+      "native-ref": {
+        "number": 717,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/717"
+      }
+    },
+    {
+      "id": "FEAT-008-T03",
+      "native-ref": {
+        "number": 718,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/718"
+      }
+    },
+    {
+      "id": "FEAT-008-T04",
+      "native-ref": {
+        "number": 719,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/719"
+      }
+    },
+    {
+      "id": "FEAT-008-T05",
+      "native-ref": {
+        "number": 720,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/720"
+      }
+    },
+    {
+      "id": "FEAT-008-T06",
+      "native-ref": {
+        "number": 721,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/721"
+      }
+    }
   ]
 }
