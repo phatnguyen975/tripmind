@@ -93,18 +93,25 @@ export function SaveScheduleDialog({
           onInteractOutside={(event) => {
             if (busy) event.preventDefault();
           }}
-          className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-[var(--radius-surface)] bg-[var(--surface)] p-6 text-[var(--text)] shadow-[var(--overlay-shadow)]"
+          className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-[var(--radius-surface)] bg-[var(--surface)] p-[min(1.5rem,5vw)] text-[var(--text)] shadow-[var(--overlay-shadow)]"
         >
-          <div className="flex items-start justify-between gap-3">
+          {/* A narrow dialog puts the close button above the title; wrap-reverse
+              makes `items-end` the top edge. */}
+          <div className="flex flex-wrap-reverse items-end gap-3">
             <Dialog.Title
               ref={title}
               tabIndex={-1}
-              className="text-xl font-bold"
+              className="flex-1 text-xl font-bold"
             >
               {changed ? copy.saveChangedTitle : copy.saveDialogTitle}
             </Dialog.Title>
             <Dialog.Close asChild>
-              <Button aria-label={copy.close} variant="ghost" disabled={busy}>
+              <Button
+                aria-label={copy.close}
+                variant="ghost"
+                className="ml-auto"
+                disabled={busy}
+              >
                 ×
               </Button>
             </Dialog.Close>

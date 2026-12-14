@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {
+  expectNoDialogOverflow,
   expectNoOverflow,
   expectNoViolations,
   type Locale,
@@ -91,8 +92,8 @@ async function show(page: Page, locale: Locale, theme: Theme) {
 
 /**
  * Checks one screen: no WCAG violation in either language and theme, and in
- * each language no horizontal overflow at five widths nor at 320 px with the
- * text doubled. `reach` waits for the screen, or opens it again after the
+ * each language no horizontal overflow of the page or of an open dialog at five
+ * widths nor at 320 px with the text doubled. `reach` waits for the screen, or opens it again after the
  * reload that applies the preferences.
  */
 async function checkScreen(
@@ -109,11 +110,13 @@ async function checkScreen(
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 800 });
       await expectNoOverflow(page);
+      await expectNoDialogOverflow(page);
       await atWidth?.(width);
     }
     await page.setViewportSize({ width: 320, height: 800 });
     await page.addStyleTag({ content: "html { font-size: 200% }" });
     await expectNoOverflow(page);
+    await expectNoDialogOverflow(page);
   }
   await page.setViewportSize(DESKTOP);
   await show(page, "vi", "light");
