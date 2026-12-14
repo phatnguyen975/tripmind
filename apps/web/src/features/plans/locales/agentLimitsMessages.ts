@@ -4,7 +4,6 @@ import type { SupportedLocale } from "@/shared/i18n";
 // follows the approved FEAT-008 UI prototype.
 const vi = {
   navLink: "Giới hạn Agent Mode",
-  documentTitle: "Giới hạn Agent Mode · TripMind",
   title: "Giới hạn Agent Mode",
   intro:
     "Đặt số lượt Agent Mode mới mỗi ngày. Lượt đặt lại lúc 00:00 giờ TP. Hồ Chí Minh. Thay đổi áp dụng ngay cho các lượt bắt đầu tiếp theo; lượt đã bắt đầu không bị ảnh hưởng.",
@@ -74,7 +73,6 @@ const vi = {
 
 const en: Record<keyof typeof vi, string> = {
   navLink: "Agent Mode limits",
-  documentTitle: "Agent Mode limits · TripMind",
   title: "Agent Mode limits",
   intro:
     "Set how many new Agent Mode runs are allowed each day. Runs reset at 00:00 Ho Chi Minh City time. Changes apply to the next starts immediately; runs already started are not affected.",

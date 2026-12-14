@@ -29,6 +29,7 @@ import {
   PlaceDetailsRoute,
 } from "@/app/routes/placesRoutes";
 import {
+  AgentLimitsRoute,
   AgentRunRoute,
   NewPlanRoute,
   PlannerRoute,
@@ -117,6 +118,7 @@ export function AppRoutes() {
           path="/admin/business-invitations"
           element={<AdminBusinessInvitationsRoute />}
         />
+        <Route path="/admin/agent-limits" element={<AgentLimitsRoute />} />
         <Route path="/admin/promotions" element={<AdminPromotionsRoute />} />
         <Route
           path="/admin/promotions/:postId"

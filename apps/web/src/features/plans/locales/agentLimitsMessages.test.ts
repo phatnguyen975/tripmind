@@ -3,7 +3,6 @@ import { agentLimitsMessages } from "./agentLimitsMessages";
 
 const requiredKeys = [
   "navLink",
-  "documentTitle",
   "title",
   "intro",
   "loading",
