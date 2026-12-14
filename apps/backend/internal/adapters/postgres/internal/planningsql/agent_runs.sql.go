@@ -91,6 +91,38 @@ func (q *Queries) CountPendingAgentRuns(ctx context.Context, pendingLimit int64)
 	return column_1, err
 }
 
+const ensureGroupDailyUsageCounter = `-- name: EnsureGroupDailyUsageCounter :exec
+INSERT INTO agent_daily_usage_counters (id, group_id, local_date, admitted_count)
+VALUES (gen_random_uuid(), $1, $2, 0)
+ON CONFLICT (group_id, local_date) WHERE group_id IS NOT NULL DO NOTHING
+`
+
+type EnsureGroupDailyUsageCounterParams struct {
+	GroupID   pgtype.UUID
+	LocalDate pgtype.Date
+}
+
+func (q *Queries) EnsureGroupDailyUsageCounter(ctx context.Context, arg EnsureGroupDailyUsageCounterParams) error {
+	_, err := q.db.Exec(ctx, ensureGroupDailyUsageCounter, arg.GroupID, arg.LocalDate)
+	return err
+}
+
+const ensureIndividualDailyUsageCounter = `-- name: EnsureIndividualDailyUsageCounter :exec
+INSERT INTO agent_daily_usage_counters (id, account_id, local_date, admitted_count)
+VALUES (gen_random_uuid(), $1, $2, 0)
+ON CONFLICT (account_id, local_date) WHERE account_id IS NOT NULL DO NOTHING
+`
+
+type EnsureIndividualDailyUsageCounterParams struct {
+	AccountID pgtype.UUID
+	LocalDate pgtype.Date
+}
+
+func (q *Queries) EnsureIndividualDailyUsageCounter(ctx context.Context, arg EnsureIndividualDailyUsageCounterParams) error {
+	_, err := q.db.Exec(ctx, ensureIndividualDailyUsageCounter, arg.AccountID, arg.LocalDate)
+	return err
+}
+
 const findAgentStartReceipt = `-- name: FindAgentStartReceipt :one
 SELECT id, start_digest FROM agent_runs
 WHERE actor_id = $1 AND start_key = $2
@@ -182,6 +214,17 @@ func (q *Queries) FindPlanningAgentRun(ctx context.Context, arg FindPlanningAgen
 	return i, err
 }
 
+const incrementDailyUsageCounter = `-- name: IncrementDailyUsageCounter :exec
+UPDATE agent_daily_usage_counters
+SET admitted_count = admitted_count + 1
+WHERE id = $1
+`
+
+func (q *Queries) IncrementDailyUsageCounter(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, incrementDailyUsageCounter, id)
+	return err
+}
+
 const insertAgentRunCalendarPin = `-- name: InsertAgentRunCalendarPin :exec
 INSERT INTO planning_calendar_uses (id, run_id, calendar_release_id, calendar_year)
 VALUES (gen_random_uuid(), $1, $2, $3)
@@ -215,13 +258,13 @@ func (q *Queries) InsertAgentRunInitialProgress(ctx context.Context, arg InsertA
 
 const insertQueuedAgentRun = `-- name: InsertQueuedAgentRun :one
 INSERT INTO agent_runs (
-    id, session_id, actor_id, start_key, start_digest, input_revision, input_snapshot, checked_release_id,
+    id, session_id, actor_id, start_key, start_digest, usage_counter_id, input_revision, input_snapshot, checked_release_id,
     model_profile_version, stage, state, stage_revision, progress_revision, progress_code, queued_at, admitted_at
 )
 VALUES (
-    gen_random_uuid(), $1, $2, $3, $4,
-    $5, $6, $7, $8,
-    'proposal', 'queued', 1, 1, 'queued', $9, $9
+    gen_random_uuid(), $1, $2, $3, $4, $5::uuid,
+    $6, $7, $8, $9,
+    'proposal', 'queued', 1, 1, 'queued', $10, $10
 )
 ON CONFLICT (actor_id, start_key) DO NOTHING
 RETURNING id
@@ -232,6 +275,7 @@ type InsertQueuedAgentRunParams struct {
 	ActorID             pgtype.UUID
 	StartKey            string
 	StartDigest         []byte
+	UsageCounterID      pgtype.UUID
 	InputRevision       int64
 	InputSnapshot       []byte
 	CheckedReleaseID    pgtype.UUID
@@ -245,6 +289,7 @@ func (q *Queries) InsertQueuedAgentRun(ctx context.Context, arg InsertQueuedAgen
 		arg.ActorID,
 		arg.StartKey,
 		arg.StartDigest,
+		arg.UsageCounterID,
 		arg.InputRevision,
 		arg.InputSnapshot,
 		arg.CheckedReleaseID,
@@ -293,6 +338,25 @@ func (q *Queries) LockAgentPendingCapacity(ctx context.Context) error {
 	return err
 }
 
+const lockAgentQuotaSetting = `-- name: LockAgentQuotaSetting :one
+SELECT scope, daily_limit
+FROM agent_quota_settings
+WHERE scope = $1
+FOR SHARE
+`
+
+type LockAgentQuotaSettingRow struct {
+	Scope      string
+	DailyLimit int32
+}
+
+func (q *Queries) LockAgentQuotaSetting(ctx context.Context, scope string) (LockAgentQuotaSettingRow, error) {
+	row := q.db.QueryRow(ctx, lockAgentQuotaSetting, scope)
+	var i LockAgentQuotaSettingRow
+	err := row.Scan(&i.Scope, &i.DailyLimit)
+	return i, err
+}
+
 const lockAgentSelectionRun = `-- name: LockAgentSelectionRun :one
 SELECT r.state, r.input_revision, r.selection_revision,
     COALESCE(s.current_run_id = r.id, false)::boolean AS current_run, s.state AS session_state,
@@ -337,6 +401,54 @@ func (q *Queries) LockAgentSelectionRun(ctx context.Context, arg LockAgentSelect
 		&i.SessionInputRevision,
 		&i.ScheduleID,
 	)
+	return i, err
+}
+
+const lockGroupDailyUsageCounter = `-- name: LockGroupDailyUsageCounter :one
+SELECT id, admitted_count
+FROM agent_daily_usage_counters
+WHERE group_id = $1 AND local_date = $2
+FOR UPDATE
+`
+
+type LockGroupDailyUsageCounterParams struct {
+	GroupID   pgtype.UUID
+	LocalDate pgtype.Date
+}
+
+type LockGroupDailyUsageCounterRow struct {
+	ID            pgtype.UUID
+	AdmittedCount int32
+}
+
+func (q *Queries) LockGroupDailyUsageCounter(ctx context.Context, arg LockGroupDailyUsageCounterParams) (LockGroupDailyUsageCounterRow, error) {
+	row := q.db.QueryRow(ctx, lockGroupDailyUsageCounter, arg.GroupID, arg.LocalDate)
+	var i LockGroupDailyUsageCounterRow
+	err := row.Scan(&i.ID, &i.AdmittedCount)
+	return i, err
+}
+
+const lockIndividualDailyUsageCounter = `-- name: LockIndividualDailyUsageCounter :one
+SELECT id, admitted_count
+FROM agent_daily_usage_counters
+WHERE account_id = $1 AND local_date = $2
+FOR UPDATE
+`
+
+type LockIndividualDailyUsageCounterParams struct {
+	AccountID pgtype.UUID
+	LocalDate pgtype.Date
+}
+
+type LockIndividualDailyUsageCounterRow struct {
+	ID            pgtype.UUID
+	AdmittedCount int32
+}
+
+func (q *Queries) LockIndividualDailyUsageCounter(ctx context.Context, arg LockIndividualDailyUsageCounterParams) (LockIndividualDailyUsageCounterRow, error) {
+	row := q.db.QueryRow(ctx, lockIndividualDailyUsageCounter, arg.AccountID, arg.LocalDate)
+	var i LockIndividualDailyUsageCounterRow
+	err := row.Scan(&i.ID, &i.AdmittedCount)
 	return i, err
 }
 
