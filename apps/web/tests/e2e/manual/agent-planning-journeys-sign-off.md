@@ -168,7 +168,7 @@ Do all steps with the **keyboard only** (`Tab`, `Shift+Tab`, `Enter`, `Space`, `
 
 ### Result
 
-Recorded 2026-12-14 at revision `2503d55`, on the harness with a script that released each held turn after 15 seconds. The verifier reported the steps as passed in both languages. The harness log of the session corroborates only part of that report, so this record does **not** yet establish FEAT-006-T12.11.
+Recorded 2026-12-14 at revision `2503d55`, on the harness with a script that released each held turn after 15 seconds. The verifier reported the steps as passed in both languages. The harness log of the session corroborates only part of that report, so this record does **not** evidence all of FEAT-006-T12.11. The verifier states that English behaves the same as Vietnamese and directed that the task be closed on this report.
 
 | Steps                                                          | Verifier report, both languages | Harness log                                                           |
 | -------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------- |
@@ -182,3 +182,9 @@ Recorded 2026-12-14 at revision `2503d55`, on the harness with a script that rel
 | Verifier     | Screen reader and version | Keyboard and screen reader | Browser and version | Date       |
 | ------------ | ------------------------- | -------------------------- | ------------------- | ---------- |
 | Not reported | Not reported              | Not reported               | Not reported        | 2026-12-14 |
+
+### Open After Closure
+
+- Adoption and Save, and every step in English, have no trace in the harness log. No screen-reader result is evidenced for them.
+- The verifier's name, the screen reader and browser with their versions, and the reading language of the rationale were not reported.
+- Automation covers part of this and is not a screen-reader check: T12.9-AC-01 runs axe on the Agent screens in both languages, including the adoption and Save dialogs, and T12.9-AC-03 and AC-04 drive candidate keyboard use, announcements and adoption focus in Vietnamese only.
