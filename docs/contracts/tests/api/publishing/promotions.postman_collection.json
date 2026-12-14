@@ -1,0 +1,241 @@
+{
+  "info": {
+    "name": "Publishing — Promotions & Moderation (FEAT-016)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Sign in business",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('businessToken', pm.response.json().accessToken);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Origin", "value": "{{webOrigin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"bites@publishing.example.test\",\"password\":\"{{password}}\"}"
+        },
+        "url": "{{baseUrl}}/accounts/session"
+      }
+    },
+    {
+      "name": "Sign in admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('adminToken', pm.response.json().accessToken);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Origin", "value": "{{webOrigin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"an@publishing.example.test\",\"password\":\"{{password}}\"}"
+        },
+        "url": "{{baseUrl}}/accounts/session"
+      }
+    },
+    {
+      "name": "Create promotion",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.test('Cache-Control no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const body = pm.response.json();",
+              "pm.expect(body.revision).to.eql(1);",
+              "pm.expect(body.state).to.eql('pending_review');",
+              "pm.collectionVariables.set('postId', body.postId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{businessToken}}" },
+          {
+            "key": "Idempotency-Key",
+            "value": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "content",
+              "value": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Postman promo\"}]}]}",
+              "type": "text"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/promotions"
+      }
+    },
+    {
+      "name": "Admin reject rev 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().state).to.eql('rejected');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":1,\"reason\":\"Add hours\"}"
+        },
+        "url": "{{baseUrl}}/admin/promotions/{{postId}}/rejection"
+      }
+    },
+    {
+      "name": "Business edit to rev 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().revision).to.eql(2);",
+              "pm.expect(pm.response.json().state).to.eql('pending_review');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{businessToken}}" }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "revision", "value": "1", "type": "text" },
+            {
+              "key": "content",
+              "value": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Postman promo 08:00-22:00\"}]}]}",
+              "type": "text"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/promotions/{{postId}}"
+      }
+    },
+    {
+      "name": "Admin approve rev 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().state).to.eql('published');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":2}"
+        },
+        "url": "{{baseUrl}}/admin/promotions/{{postId}}/approval"
+      }
+    },
+    {
+      "name": "Public read approved promotion",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().kind).to.eql('promotion');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/posts/{{postId}}"
+      }
+    },
+    {
+      "name": "Admin remove rev 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().state).to.eql('removed');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"revision\":2,\"reason\":\"Expired\"}"
+        },
+        "url": "{{baseUrl}}/admin/promotions/{{postId}}/removal"
+      }
+    }
+  ],
+  "variable": [
+    { "key": "businessToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "postId", "value": "" }
+  ]
+}

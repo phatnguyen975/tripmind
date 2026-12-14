@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"os/exec"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -302,5 +304,26 @@ func TestLiveContractsPromotions(t *testing.T) {
 			nil, "Idempotency-Key: 55555555-5555-4555-8555-555555555555")
 		p.mediaFail.Store(false)
 		p.conforms(t, unavail, promotionsItem, "post", http.StatusServiceUnavailable)
+	})
+
+	t.Run("postman", func(t *testing.T) {
+		if !*runPostman {
+			t.Skip("pass -args -postman to run the Promotions Postman scenario")
+		}
+		npm := "npm"
+		if runtime.GOOS == "windows" {
+			npm = "npm.cmd"
+		}
+		collection := exec.CommandContext(t.Context(), npm, "exec", "--no", "--", "postman", "collection", "run",
+			"tests/api/publishing/promotions.postman_collection.json",
+			"--env-var", "baseUrl="+p.url,
+			"--env-var", "webOrigin="+liveWebOrigin,
+			"--env-var", "password="+livePassword)
+		collection.Dir = "../../../../../docs/contracts"
+		output, err := collection.CombinedOutput()
+		if err != nil {
+			t.Fatalf("promotions collection: %v\n%s", err, output)
+		}
+		t.Log(strings.TrimSpace(string(output)))
 	})
 }
