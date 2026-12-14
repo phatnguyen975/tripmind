@@ -304,16 +304,16 @@
       "evidence": {
         "source_url": "https://airial.travel/attractions/vietnam/huyen-sy-church-oEhlEnUy",
         "checked_at": "2026-12-14",
-        "reason": "Listed visit price is zero; free entry is not established. The aggregator only says entry is generally free, from user posts; this does not verify it."
+        "reason": "Listed visit price is zero; free entry is not established. The page, built from social posts, says \"There is no entrance fee for the church grounds.\" That does not establish free entry to the church."
       }
     },
     {
       "place_id": "p035",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p035-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://www.vietnamairlines.com/vn/vi/useful-information/travel-guide/chua-buu-long",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"Giá vé: Miễn phí\"."
       }
     },
     {
@@ -367,7 +367,7 @@
       "evidence": {
         "source_url": "https://vinwonders.com/vi/wonderpedia/news/cong-vien-giai-tri-o-tphcm/",
         "checked_at": "2026-12-14",
-        "reason": "Free entry: the page states \"Heading of completely free parks lists Công viên Gia Định\"."
+        "reason": "Free entry: the page lists \"2.1. Công viên Gia Định\" under the heading \"Những công viên giải trí hoàn toàn miễn phí ở Sài Gòn\"."
       }
     },
     {
@@ -599,45 +599,45 @@
       "place_id": "p067",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p067-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://airial.travel/attractions/vietnam/saigon-centre-ho-chi-minh-city-0C8_QMko",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"Saigon Centre itself is free\". The source is an aggregator page."
       }
     },
     {
       "place_id": "p068",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p068-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page section \"3. Vincom Dong Khoi\" states \"Entry fee: No Entry Fee\"."
       }
     },
     {
       "place_id": "p069",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p069-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://www.nomadotravel.app/vi/attractions/landmark-81",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"Khu thương mại và tầng trệt vào cửa miễn phí\"."
       }
     },
     {
       "place_id": "p070",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p070-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://forevervacation.com/ho-chi-minh-city/crescent-mall",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"Entrance Fee Free\"."
       }
     },
     {
       "place_id": "p071",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p071-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page section \"4. SC VivoCity\" states \"Entry fee: No entry fee\"."
       }
     },
     {
@@ -646,7 +646,7 @@
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p072-m1",
-        "reason": "Free entry to the place."
+        "reason": "Listed visit price is zero; free entry is not established. No checked source states it."
       }
     },
     {
@@ -655,7 +655,7 @@
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p073-m1",
-        "reason": "Free entry to the place."
+        "reason": "Listed visit price is zero; free entry is not established. No checked source states it."
       }
     },
     {
@@ -664,16 +664,16 @@
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p074-m1",
-        "reason": "Free entry to the place."
+        "reason": "Listed visit price is zero; free entry is not established. No checked source states it."
       }
     },
     {
       "place_id": "p075",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p075-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page section \"5. Vincom Mega Mall Thao Dien\" states \"Entry fee: No entry fee\". The section misstates the district."
       }
     },
     {
@@ -682,7 +682,7 @@
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p076-m1",
-        "reason": "Free entry to the place."
+        "reason": "Listed visit price is zero; free entry is not established. No checked source states it."
       }
     },
     {
@@ -700,7 +700,7 @@
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p078-m1",
-        "reason": "Free entry to the place."
+        "reason": "Listed visit price is zero; free entry is not established. No checked source states it."
       }
     },
     {
@@ -752,18 +752,18 @@
       "place_id": "p084",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p084-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://www.yourvietnamtravel.com/ho-thi-ky-flower-market",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"Entrance to Ho Thi Ky Flower Market is free\"."
       }
     },
     {
       "place_id": "p085",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p085-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://jackfruitadventure.com/ba-chieu-market-in-saigon/",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"There is no entrance fee. You can freely walk in and explore\"."
       }
     },
     {
@@ -808,7 +808,7 @@
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p090-m1",
-        "reason": "Free entry to the place."
+        "reason": "Listed visit price is zero; free entry is not established. No checked source states it."
       }
     },
     {
@@ -887,9 +887,9 @@
       "place_id": "p099",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p099-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://airial.travel/attractions/vietnam/vinh-khanh-seafood-street-T6_NAYqk",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"There are no entrance fees to walk around and explore\". The source is an aggregator page."
       }
     },
     {
@@ -968,9 +968,9 @@
       "place_id": "p108",
       "price_vnd": 0,
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p108-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://airial.travel/attractions/vietnam/ho-thi-ky-food-street-QUW2Ld-x",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"there is no entrance fee to access Ho Thi Ky Food Street\". The source is an aggregator page."
       }
     },
     {
@@ -2034,16 +2034,16 @@
       "evidence": {
         "source_url": "https://airial.travel/attractions/vietnam/huyen-sy-church-oEhlEnUy",
         "checked_at": "2026-12-14",
-        "reason": "The aggregator only says entry is generally free, from user posts; this does not verify it."
+        "reason": "The page, built from social posts, says \"There is no entrance fee for the church grounds.\" That does not establish free entry to the church."
       }
     },
     {
       "item_id": "p035-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p035-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://www.vietnamairlines.com/vn/vi/useful-information/travel-guide/chua-buu-long",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"Giá vé: Miễn phí\"."
       }
     },
     {
@@ -2178,7 +2178,7 @@
       "evidence": {
         "source_url": "https://vinwonders.com/vi/wonderpedia/news/cong-vien-giai-tri-o-tphcm/",
         "checked_at": "2026-12-14",
-        "reason": "Free entry: the page states \"Heading of completely free parks lists Công viên Gia Định\"."
+        "reason": "Free entry: the page lists \"2.1. Công viên Gia Định\" under the heading \"Những công viên giải trí hoàn toàn miễn phí ở Sài Gòn\"."
       }
     },
     {
@@ -3040,9 +3040,9 @@
       "item_id": "p067-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p067-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://airial.travel/attractions/vietnam/saigon-centre-ho-chi-minh-city-0C8_QMko",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"Saigon Centre itself is free\". The source is an aggregator page."
       }
     },
     {
@@ -3076,9 +3076,9 @@
       "item_id": "p068-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p068-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page section \"3. Vincom Dong Khoi\" states \"Entry fee: No Entry Fee\"."
       }
     },
     {
@@ -3103,9 +3103,9 @@
       "item_id": "p069-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p069-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://www.nomadotravel.app/vi/attractions/landmark-81",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"Khu thương mại và tầng trệt vào cửa miễn phí\"."
       }
     },
     {
@@ -3148,9 +3148,9 @@
       "item_id": "p070-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p070-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://forevervacation.com/ho-chi-minh-city/crescent-mall",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"Entrance Fee Free\"."
       }
     },
     {
@@ -3184,9 +3184,9 @@
       "item_id": "p071-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p071-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page section \"4. SC VivoCity\" states \"Entry fee: No entry fee\"."
       }
     },
     {
@@ -3218,20 +3218,20 @@
     },
     {
       "item_id": "p072-m1",
-      "visit_price_effect": "covers_visit",
+      "visit_price_effect": "unresolved",
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p072-m1",
-        "reason": "Free entry to the place."
+        "reason": "No checked source states free entry."
       }
     },
     {
       "item_id": "p072-m2",
-      "visit_price_effect": "add_on",
+      "visit_price_effect": "unresolved",
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p072-m2",
-        "reason": "Separate parking offered free of charge."
+        "reason": "A free service does not establish free entry to the place."
       }
     },
     {
@@ -3263,20 +3263,20 @@
     },
     {
       "item_id": "p073-m1",
-      "visit_price_effect": "covers_visit",
+      "visit_price_effect": "unresolved",
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p073-m1",
-        "reason": "Free entry to the place."
+        "reason": "No checked source states free entry."
       }
     },
     {
       "item_id": "p073-m2",
-      "visit_price_effect": "add_on",
+      "visit_price_effect": "unresolved",
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p073-m2",
-        "reason": "Separate parking offered free of charge."
+        "reason": "A free service does not establish free entry to the place."
       }
     },
     {
@@ -3308,11 +3308,11 @@
     },
     {
       "item_id": "p074-m1",
-      "visit_price_effect": "covers_visit",
+      "visit_price_effect": "unresolved",
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p074-m1",
-        "reason": "Free entry to the place."
+        "reason": "No checked source states free entry."
       }
     },
     {
@@ -3373,9 +3373,9 @@
       "item_id": "p075-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p075-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://traveltriangle.com/blog/shopping-malls-in-ho-chi-minh/",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page section \"5. Vincom Mega Mall Thao Dien\" states \"Entry fee: No entry fee\". The section misstates the district."
       }
     },
     {
@@ -3407,11 +3407,11 @@
     },
     {
       "item_id": "p076-m1",
-      "visit_price_effect": "covers_visit",
+      "visit_price_effect": "unresolved",
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p076-m1",
-        "reason": "Free entry to the place."
+        "reason": "No checked source states free entry."
       }
     },
     {
@@ -3452,20 +3452,20 @@
     },
     {
       "item_id": "p078-m1",
-      "visit_price_effect": "covers_visit",
+      "visit_price_effect": "unresolved",
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p078-m1",
-        "reason": "Free entry to the place."
+        "reason": "No checked source states free entry."
       }
     },
     {
       "item_id": "p078-m2",
-      "visit_price_effect": "add_on",
+      "visit_price_effect": "unresolved",
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p078-m2",
-        "reason": "Separate parking offered free of charge."
+        "reason": "A free service does not establish free entry to the place."
       }
     },
     {
@@ -3544,9 +3544,9 @@
       "item_id": "p084-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p084-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://www.yourvietnamtravel.com/ho-thi-ky-flower-market",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"Entrance to Ho Thi Ky Flower Market is free\"."
       }
     },
     {
@@ -3571,9 +3571,9 @@
       "item_id": "p085-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p085-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://jackfruitadventure.com/ba-chieu-market-in-saigon/",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"There is no entrance fee. You can freely walk in and explore\"."
       }
     },
     {
@@ -3623,11 +3623,11 @@
     },
     {
       "item_id": "p090-m1",
-      "visit_price_effect": "covers_visit",
+      "visit_price_effect": "unresolved",
       "evidence": {
         "source_file": "menu_items.json",
         "source_id": "p090-m1",
-        "reason": "Free entry to the place."
+        "reason": "No checked source states free entry."
       }
     },
     {
@@ -4030,9 +4030,9 @@
       "item_id": "p099-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p099-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://airial.travel/attractions/vietnam/vinh-khanh-seafood-street-T6_NAYqk",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"There are no entrance fees to walk around and explore\". The source is an aggregator page."
       }
     },
     {
@@ -4507,9 +4507,9 @@
       "item_id": "p108-m1",
       "visit_price_effect": "covers_visit",
       "evidence": {
-        "source_file": "menu_items.json",
-        "source_id": "p108-m1",
-        "reason": "Free entry to the place."
+        "source_url": "https://airial.travel/attractions/vietnam/ho-thi-ky-food-street-QUW2Ld-x",
+        "checked_at": "2026-12-14",
+        "reason": "Free entry: the page states \"there is no entrance fee to access Ho Thi Ky Food Street\". The source is an aggregator page."
       }
     },
     {

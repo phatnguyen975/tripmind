@@ -132,8 +132,8 @@ func TestHCMR9CandidateCoverage(t *testing.T) {
 			eligible[c.Place] = c.Type
 		}
 	}
-	if len(eligible) != reported || reported != 83 {
-		t.Fatalf("listed %d eligible places of %d; want 83", len(eligible), reported)
+	if len(eligible) != reported || reported != 77 {
+		t.Fatalf("listed %d eligible places of %d; want 77", len(eligible), reported)
 	}
 
 	// openOn is each eligible place open during the trip window on the date,
@@ -174,9 +174,9 @@ func TestHCMR9CandidateCoverage(t *testing.T) {
 			trip coverageTrip
 			want int
 		}{
-			{"one-day individual", coverageTrip{[]string{"2027-03-10"}, 480, 1260, []string{"t1"}}, 83},
-			{"three-day individual", coverageTrip{[]string{"2027-03-12", "2027-03-13", "2027-03-14"}, 480, 1260, []string{"t1"}}, 83},
-			{"group of two", coverageTrip{[]string{"2027-03-20"}, 480, 1260, []string{"t1", "t2"}}, 82},
+			{"one-day individual", coverageTrip{[]string{"2027-03-10"}, 480, 1260, []string{"t1"}}, 77},
+			{"three-day individual", coverageTrip{[]string{"2027-03-12", "2027-03-13", "2027-03-14"}, 480, 1260, []string{"t1"}}, 77},
+			{"group of two", coverageTrip{[]string{"2027-03-20"}, 480, 1260, []string{"t1", "t2"}}, 76},
 		} {
 			if got := openDuring(t, tt.name, tt.trip); got < 8 || got != tt.want {
 				t.Errorf("%s: %d places; want %d", tt.name, got, tt.want)
@@ -197,8 +197,8 @@ func TestHCMR9CandidateCoverage(t *testing.T) {
 			museum []coveragePeriod
 			want   int
 		}{
-			{"2027-01-01", 5, []coveragePeriod{{"08:30", "18:00"}}, 82},
-			{"2027-02-09", 2, nil, 81},
+			{"2027-01-01", 5, []coveragePeriod{{"08:30", "18:00"}}, 76},
+			{"2027-02-09", 2, nil, 75},
 		} {
 			trip := coverageTrip{[]string{tt.date}, 480, 1260, []string{"t1"}}
 			if got := openDuring(t, "holiday", trip); got != tt.want {

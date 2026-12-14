@@ -190,11 +190,11 @@ func TestHCMR9Publication(t *testing.T) {
 				freeEntry++
 			}
 		}
-		if want := map[string]int{"covers_visit": 107, "add_on": 50, "unresolved": 445}; len(stored) != 602 || !maps.Equal(totals, want) {
+		if want := map[string]int{"covers_visit": 101, "add_on": 47, "unresolved": 454}; len(stored) != 602 || !maps.Equal(totals, want) {
 			t.Errorf("stored %d options as %v; want 602 as %v", len(stored), totals, want)
 		}
-		if freeEntry != 51 {
-			t.Errorf("stored %d zero-priced covering options; want 51", freeEntry)
+		if freeEntry != 45 {
+			t.Errorf("stored %d zero-priced covering options; want 45", freeEntry)
 		}
 	})
 }

@@ -20,7 +20,8 @@ var hcmR1Digests = map[string]string{
 
 // The free places, other than eateries and nightlife venues, whose free entry
 // or mandatory cost no checked source establishes.
-var unverifiedEntry = []string{"p019", "p033", "p034", "p036", "p045", "p077", "p080", "p086", "p088", "p089"}
+var unverifiedEntry = []string{"p019", "p033", "p034", "p036", "p045", "p072", "p073", "p074", "p076", "p077",
+	"p078", "p080", "p086", "p088", "p089", "p090"}
 
 // Words that mark a ticket only some visitors can buy.
 var concessionWords = []string{"trẻ em", "giảm", "sinh viên", "học sinh", "hssv", "cao tuổi", "u22"}
