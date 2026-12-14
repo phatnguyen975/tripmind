@@ -24,6 +24,11 @@ type PasswordRecoveryAccount struct {
 	HasPassword             bool
 }
 
+// CanRecoverPassword is checked when issuing a link and again when using it.
+func (a PasswordRecoveryAccount) CanRecoverPassword() bool {
+	return (a.Role == RoleMember || a.Role == RoleBusiness) && a.Status == StatusActive && a.HasPassword
+}
+
 type PasswordRecoveryChallenge struct {
 	TokenDigest [32]byte
 	AccountID   string
@@ -77,7 +82,7 @@ func (s PasswordRecoveryRequest) Request(ctx context.Context, rawEmail string, n
 		if err != nil {
 			return err
 		}
-		if account.Role != RoleMember || account.Status != StatusActive || !account.HasPassword {
+		if !account.CanRecoverPassword() {
 			return nil
 		}
 

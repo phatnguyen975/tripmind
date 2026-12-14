@@ -65,6 +65,6 @@ func (s PasswordRecoveryCompletion) Complete(ctx context.Context, token, passwor
 }
 
 func usablePasswordRecovery(state PasswordRecoveryCompletionState, now time.Time) bool {
-	return state.Account.ID != "" && state.Account.Role == RoleMember && state.Account.Status == StatusActive && state.Account.HasPassword &&
+	return state.Account.ID != "" && state.Account.CanRecoverPassword() &&
 		state.ConsumedAt == nil && state.RevokedAt == nil && !now.Before(state.CreatedAt) && now.Before(state.ExpiresAt)
 }
