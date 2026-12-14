@@ -1,0 +1,117 @@
+{
+  "info": {
+    "name": "Admin Agent Usage Limits",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Read default daily limits",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.expect(body.individual.dailyLimit).to.eql(5);",
+              "pm.expect(body.group.dailyLimit).to.eql(10);",
+              "pm.expect(body.individual.isDefault).to.eql(true);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/agent-usage-limits"
+      }
+    },
+    {
+      "name": "Change individual limit",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.expect(body.dailyLimit).to.eql(8);",
+              "pm.expect(body.revision).to.eql(2);",
+              "pm.expect(body.isDefault).to.eql(false);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"dailyLimit\":8,\"revision\":1}"
+        },
+        "url": "{{baseUrl}}/admin/agent-usage-limits/individual"
+      }
+    },
+    {
+      "name": "Stale revision conflict",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
+              "const body = pm.response.json();",
+              "pm.expect(body.type).to.eql('urn:tripmind:problem:agent-usage-limit-revision-stale');",
+              "pm.expect(body.currentLimit.revision).to.eql(2);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"dailyLimit\":9,\"revision\":1}"
+        },
+        "url": "{{baseUrl}}/admin/agent-usage-limits/individual"
+      }
+    },
+    {
+      "name": "List individual change history",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "pm.expect(body.items.length).to.be.above(0);",
+              "pm.expect(body.items[0].scope).to.eql('individual');",
+              "pm.expect(body.items[0].changedBy.email).to.be.undefined;"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/agent-usage-limit-changes?scope=individual&limit=20"
+      }
+    }
+  ]
+}

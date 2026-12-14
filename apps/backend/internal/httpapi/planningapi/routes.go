@@ -36,12 +36,13 @@ type SessionReader interface {
 // Services supplies the planning operations exposed by this package. An
 // operation that is not supplied has no route.
 type Services struct {
-	Authorization  accounts.Authorization
-	Start          SessionStarter
-	Sessions       SessionReader
-	AgentSnapshots *planning.AgentSnapshots
-	AgentAllowance AgentAllowanceGetter
-	AgentStart     AgentStarter
+	Authorization    accounts.Authorization
+	Start            SessionStarter
+	Sessions         SessionReader
+	AgentSnapshots   *planning.AgentSnapshots
+	AgentAllowance   AgentAllowanceGetter
+	AgentUsageLimits AgentUsageLimitsManager
+	AgentStart       AgentStarter
 	// AgentProgress follows the saved progress of a run for its stream; the
 	// route supplies Access from the request. Without it a run has no stream.
 	AgentProgress *planning.AgentProgressFollower
@@ -83,6 +84,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.AgentAllowance != nil {
 		registerAgentAllowance(router, services.Authorization, services.AgentAllowance)
+	}
+	if services.AgentUsageLimits != nil {
+		registerAdminAgentUsageLimits(router, services.Authorization, services.AgentUsageLimits)
 	}
 	if services.AgentProgress != nil {
 		registerAgentStream(router, services.Authorization, *services.AgentProgress, services.AgentStreams)

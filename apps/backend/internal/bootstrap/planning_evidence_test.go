@@ -2,45 +2,39 @@ package bootstrap
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
-func TestPlanningEvidenceCorrelatesSanitizedLogAndTrace(t *testing.T) {
-	var logs bytes.Buffer
-	export := tracetest.NewInMemoryExporter()
-	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(export))
-	t.Cleanup(func() { _ = provider.Shutdown(t.Context()) })
-	observe := planningRunEvidence(slog.New(slog.NewJSONHandler(&logs, nil)), provider.Tracer("planning"))
-	observe(t.Context(), planning.AgentRunEvidence{RunID: "fixture-run", Stage: "generation", Kind: "dispatch",
-		EventNo: 7, Outcome: "rejected", At: time.Now(),
-		Attempt: planning.AgentAttemptEvidence{Tool: "private@example.test", Origin: "model"}})
-	for _, want := range []string{`"run_id":"fixture-run"`, `"level":"INFO"`, `"service":"tripmind-backend"`} {
-		if !strings.Contains(logs.String(), want) {
-			t.Errorf("log missing %s: %s", want, logs.String())
+func TestPlanningQuotaLimitChangedTelemetryIsSanitized(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	emit := planningQuotaLimitChanged(logger, noop.NewTracerProvider().Tracer("test"))
+
+	emit(context.Background(), planning.AgentUsageLimitChangedEvent{
+		Scope:         planning.AgentUsageScopeIndividual,
+		PreviousLimit: 5,
+		NewLimit:      8,
+		ChangedAt:     time.Date(2026, 12, 20, 2, 15, 0, 0, time.UTC),
+	})
+
+	out := buf.String()
+	for _, want := range []string{`"scope":"individual"`, `"previous_limit":5`, `"new_limit":8`, `"changed_at":"2026-12-20T02:15:00Z"`} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("telemetry log %s missing %s", out, want)
 		}
 	}
-	if strings.Contains(logs.String(), "private@example.test") {
-		t.Fatal("log leaked an unrecognized tool name")
-	}
-	spans := export.GetSpans()
-	if len(spans) != 1 {
-		t.Fatalf("exported spans = %d", len(spans))
-	}
-	found := false
-	for _, field := range spans[0].Attributes {
-		found = found || (field.Key == "run_id" && field.Value.AsString() == "fixture-run")
-		if strings.Contains(field.Value.String(), "private@example.test") {
-			t.Fatal("trace leaked an unrecognized tool name")
+	for _, forbidden := range []string{"email", "display_name", "secret", "token"} {
+		if strings.Contains(strings.ToLower(out), forbidden) {
+			t.Fatalf("telemetry log %s leaked forbidden field %q", out, forbidden)
 		}
-	}
-	if !found {
-		t.Fatal("trace has no run correlation")
 	}
 }

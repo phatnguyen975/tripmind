@@ -8,6 +8,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AgentQuotaSetting struct {
+	Scope         string
+	DailyLimit    int32
+	Revision      int64
+	LastChangedAt pgtype.Timestamptz
+}
+
 type PublicHoliday struct {
 	ReleaseID   pgtype.UUID
 	HolidayDate pgtype.Date
