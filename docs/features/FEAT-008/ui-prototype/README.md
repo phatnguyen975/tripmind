@@ -111,4 +111,4 @@ Limitations:
 - Zoom to 200%, touch input and short viewports were not checked separately.
 - Production behavior depends on the real API and on the existing `AppShell` and `AgentPanel` integration.
 
-The approved prototype revision is recorded here after publication.
+The stakeholder approved this prototype on 2026-12-14 at revision `f4ba827af310d7c1287a275e6411195f726649ec`.
