@@ -9,7 +9,7 @@ import {
 } from "@/features/accounts";
 import { groupMessages } from "@/features/groups";
 import { getPlaceMessages } from "@/features/places";
-import { plansMessages } from "@/features/plans";
+import { agentLimitsMessages, plansMessages } from "@/features/plans";
 import { publishingMessages } from "@/features/publishing";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
 import { Select, SkipLink, useTheme, type ThemePreference } from "@/shared/ui";
@@ -98,7 +98,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
             <Link
               to={status === "authenticated" ? "/account" : "/signin"}
               aria-label={t("common.brand")}
-              className="inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] text-[var(--text)] no-underline"
+              className="inline-flex min-h-[44px] min-w-11 items-center rounded-[var(--radius-control)] text-[var(--text)] no-underline"
             >
               <span className="block w-8 overflow-hidden min-[30rem]:w-[155px]">
                 <BrandWordmark />
@@ -175,7 +175,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   <NavLink
                     to="/admin/accounts"
                     className={({ isActive }) =>
-                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
                     }
                   >
                     {adminAccountsMessages[locale].navLabel}
@@ -183,7 +183,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   <NavLink
                     to="/admin/business-invitations"
                     className={({ isActive }) =>
-                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
                     }
                   >
                     {businessInvitationMessages[locale].navLabel}
@@ -191,10 +191,18 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   <NavLink
                     to="/admin/promotions"
                     className={({ isActive }) =>
-                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
                     }
                   >
                     {publishingMessages[locale].moderationNav}
+                  </NavLink>
+                  <NavLink
+                    to="/admin/agent-limits"
+                    className={({ isActive }) =>
+                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                    }
+                  >
+                    {agentLimitsMessages[locale].navLink}
                   </NavLink>
                 </>
               )}

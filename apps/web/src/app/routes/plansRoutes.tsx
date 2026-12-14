@@ -2,6 +2,7 @@ import { getAppEnv } from "@/app/config/env";
 import { useSession } from "@/app/providers/SessionContext";
 import { useParams } from "react-router";
 import {
+  AgentLimitsPage,
   AgentRunPage,
   NewPlanPage,
   PlannerPage,
@@ -73,4 +74,17 @@ export function AgentRunRoute() {
 export function ScheduleRoute() {
   const { key, props } = usePlanPageProps();
   return <SchedulePage key={key} {...props} />;
+}
+
+export function AgentLimitsRoute() {
+  const { status, account, httpClient, sessionVersion, notice } = useSession();
+  return (
+    <AgentLimitsPage
+      key={`${account?.id ?? "signed-out"}:${sessionVersion}`}
+      status={status}
+      account={account}
+      client={httpClient}
+      sessionEnded={notice === "sessionExpired"}
+    />
+  );
 }
