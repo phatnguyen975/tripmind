@@ -78,7 +78,7 @@ For each completed proposal, use the `proposal of <run ID>` attachment and the c
 | Holiday calendar versions                     | `calendars` in the `migration status` attachment                                                                                          | _pending_                                                                                      |
 | Resolved model profile version                | `profileVersion` in the settings file. The harness configures it, and each run pins it at admission. The session state does not report it | _pending_                                                                                      |
 | Configured model ID                           | `modelId` in the settings file                                                                                                            | _pending_                                                                                      |
-| Model request shape                           | The prompt revisions in the resolved profile version. See [Request Shape](#request-shape)                                                 | `json_object` with the output schema stated after the instructions (`proposal-2+generation-3`) |
+| Model request shape                           | The prompt revisions in the resolved profile version. See [Request Shape](#request-shape)                                                 | `json_object` with the output schema stated after the instructions (`proposal-3+generation-3`) |
 | Model ID reported by the provider             | `model` of each metered call in the `model calls of <run ID>` attachments. Record every distinct value                                    | _pending_                                                                                      |
 | Endpoint host (no path or key)                | `endpoint` in the settings file                                                                                                           | _pending_                                                                                      |
 | Browser and Playwright version                | `npx playwright --version` and the Chromium version it installs                                                                           | _pending_                                                                                      |
@@ -90,7 +90,7 @@ For each completed proposal, use the `proposal of <run ID>` attachment and the c
 
 ### Request Shape
 
-From `proposal-2` and `generation-3`, each request declares the stage's tools, asks for `response_format` of type `json_object`, and states the stage's output schema after the instructions. The backend checks every answer and tool argument against the pinned schemas, and an answer that breaks them goes to repair. The earlier bundle sent the output schema as a `json_schema` response format, so the provider constrained the answer to it.
+From `proposal-2` and `generation-3`, and unchanged in `proposal-3`, each request declares the stage's tools, asks for `response_format` of type `json_object`, and states the stage's output schema after the instructions. The backend checks every answer and tool argument against the pinned schemas, and an answer that breaks them goes to repair. The earlier bundle sent the output schema as a `json_schema` response format, so the provider constrained the answer to it.
 
 The Gemini endpoint refused that request. These probes on 2026-12-14 sent the adapter's own test request to `gemini-3.8-flash`, with one part changed at a time:
 
@@ -107,11 +107,23 @@ The Gemini endpoint refused that request. These probes on 2026-12-14 sent the ad
 
 Open question for [ADR 0012](../../../../../docs/blueprint/decisions/0012-hosted-model-api.md) and feature acceptance: the ADR requires a provider change to pass "the same tool, output and usage contract". The maintainer must decide whether that contract is met when only the backend holds the answer to the output schema and the provider does not constrain it, and whether the record of this request shape needs an amendment to the ADR.
 
+From `proposal-3`, the proposal instructions limit searching. One `search_places` call usually returns enough eligible places. The model searches again only when a search returned fewer than 8 eligible places, or when a traveler's interests need another kind of place, and it stops once it has 12 candidates. The earlier instruction to change the filters to see other places is gone. See [Superseded Attempts](#superseded-attempts) for the run that led to this change.
+
 ### Model Probe
 
 | Model ID  | Result (accepted, overloaded or refused) | Time      |
 | --------- | ---------------------------------------- | --------- |
 | _pending_ | _pending_                                | _pending_ |
+
+## Superseded Attempts
+
+These attempts ran on an earlier bundle. They do not count toward the acceptance criteria, and their evidence is kept on #709.
+
+| Date       | Candidate | Bundle                    | Model              | Result                                                                     |
+| ---------- | --------- | ------------------------- | ------------------ | -------------------------------------------------------------------------- |
+| 2026-12-14 | `7ffbeb9` | `proposal-2+generation-3` | `gemini-3.7-flash` | `01-individual-probe` failed. The run ended `limited` (`processingLimit`). |
+
+The model followed the instruction to change the filters to see other places. It called `search_places` seven times and used 9 of the 12 tool attempts, all with valid arguments. Its input grew from 1,377 to 10,602 tokens per turn, and the proposal answer then exceeded the 30-second model window. The eight successful turns used 50,473 input and 338 output tokens. Usage of the failed turn is unknown. Journeys 02–06 did not run. FEAT-006-T13.6 changed the proposal instructions in response.
 
 ## Run Outcome
 

@@ -155,7 +155,7 @@ func TestProposalPromptRevisionIsRecordedInTheProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile, err := stages.ResolveProfile(t.Context(), stages.ProfileVersion)
-	if err != nil || profile.PromptRevision != "proposal-2" {
+	if err != nil || profile.PromptRevision != "proposal-3" {
 		t.Errorf("profile = %+v, %v", profile, err)
 	}
 }
@@ -176,7 +176,30 @@ func TestTheJSONObjectRequestPinsANewProfileVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if planning.AgentPromptRevision != "proposal-2+generation-3" || current.ProfileVersion == earlier.ProfileVersion {
+	if planning.AgentPromptRevision != "proposal-3+generation-3" || current.ProfileVersion == earlier.ProfileVersion {
+		t.Fatalf("revision %q pins %q, the earlier bundle %q", planning.AgentPromptRevision, current.ProfileVersion, earlier.ProfileVersion)
+	}
+	if _, err := current.ResolveProfile(t.Context(), earlier.ProfileVersion); !errors.Is(err, planning.ErrAgentProfileUnavailable) {
+		t.Errorf("the earlier bundle resolves: %v", err)
+	}
+}
+
+// FEAT-006-T13.6-AC-01: the limited-search instructions are pinned under a new
+// proposal revision, so a run admitted before them cannot resolve its profile.
+func TestTheLimitedSearchPromptPinsANewProfileVersion(t *testing.T) {
+	settings, err := settingsOf(modelValues).AgentModel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, earlier, err := PlanningAgentModel(settings, "proposal-2+generation-3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, current, err := PlanningAgentModel(settings, planning.AgentPromptRevision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if planning.AgentPromptRevision != "proposal-3+generation-3" || current.ProfileVersion == earlier.ProfileVersion {
 		t.Fatalf("revision %q pins %q, the earlier bundle %q", planning.AgentPromptRevision, current.ProfileVersion, earlier.ProfileVersion)
 	}
 	if _, err := current.ResolveProfile(t.Context(), earlier.ProfileVersion); !errors.Is(err, planning.ErrAgentProfileUnavailable) {
