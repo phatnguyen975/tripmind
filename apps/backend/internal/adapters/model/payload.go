@@ -39,15 +39,16 @@ type function struct {
 	Parameters  map[string]any `json:"parameters"`
 }
 
+// responseFormat asks for a JSON object. A Gemini endpoint refuses a JSON
+// schema together with declared tools, and every stage declares tools, so the
+// schema is stated in the instructions instead.
 type responseFormat struct {
-	Type       string     `json:"type"`
-	JSONSchema jsonSchema `json:"json_schema"`
+	Type string `json:"type"`
 }
 
-type jsonSchema struct {
-	Name   string         `json:"name"`
-	Schema map[string]any `json:"schema"`
-}
+// OutputSchemaLead introduces the stage's output schema after the
+// instructions.
+const OutputSchemaLead = "Answer with one JSON object, without markup, that conforms to this JSON Schema:"
 
 // payload builds the body of one turn. It declares only the stage's functions,
 // so no tool of the provider is ever enabled.
@@ -56,7 +57,7 @@ func payload(request planning.AgentModelRequest) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	name, schema, err := planning.AgentStageOutputSchema(request.Stage)
+	_, schema, err := planning.AgentStageOutputSchema(request.Stage)
 	if err != nil {
 		return nil, err
 	}
@@ -64,13 +65,17 @@ func payload(request planning.AgentModelRequest) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	stated, err := json.Marshal(output)
+	if err != nil {
+		return nil, err
+	}
 	body := chatRequest{
 		Model: request.Profile.Model,
 		Messages: []any{
-			textMessage{Role: "system", Content: request.Instructions},
+			textMessage{Role: "system", Content: request.Instructions + "\n\n" + OutputSchemaLead + "\n" + string(stated)},
 			textMessage{Role: "user", Content: request.Input},
 		},
-		ResponseFormat: responseFormat{Type: "json_schema", JSONSchema: jsonSchema{Name: name, Schema: output}},
+		ResponseFormat: responseFormat{Type: "json_object"},
 	}
 	for _, declaration := range declarations {
 		parameters, err := project(declaration.Parameters)

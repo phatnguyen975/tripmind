@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
 // meterCeilings bound what a real-model harness may send.
@@ -210,17 +213,38 @@ func (m *modelMeter) finish(index int, started time.Time, response *http.Respons
 }
 
 // requestShape reads the stage's output name and the number of declared tools.
+// The request asks for a JSON object without naming it, so the output is told
+// by the tools, which differ between the stages.
 func requestShape(body []byte) (string, int) {
 	var sent struct {
-		Tools          []json.RawMessage `json:"tools"`
-		ResponseFormat struct {
-			JSONSchema struct {
+		Tools []struct {
+			Function struct {
 				Name string `json:"name"`
-			} `json:"json_schema"`
-		} `json:"response_format"`
+			} `json:"function"`
+		} `json:"tools"`
 	}
 	_ = json.Unmarshal(body, &sent)
-	return sent.ResponseFormat.JSONSchema.Name, len(sent.Tools)
+	names := make([]string, len(sent.Tools))
+	for i, tool := range sent.Tools {
+		names[i] = tool.Function.Name
+	}
+	return stageOutput(names), len(sent.Tools)
+}
+
+// stageOutput names the output of the stage that declares exactly these tools,
+// or nothing when no stage does.
+func stageOutput(tools []string) string {
+	for _, stage := range []string{"proposal", "generation"} {
+		for _, checks := range []bool{false, true} {
+			if !slices.Equal(planning.AgentStageTools(stage, checks), tools) {
+				continue
+			}
+			if name, _, err := planning.AgentStageOutputSchema(stage); err == nil {
+				return name
+			}
+		}
+	}
+	return ""
 }
 
 // readAnswer records the reported model, token usage and tool calls of an

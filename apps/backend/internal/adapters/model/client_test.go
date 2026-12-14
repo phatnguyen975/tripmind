@@ -214,9 +214,7 @@ func TestTurnDeclaresOnlyTheStageFunctions(t *testing.T) {
 				} `json:"function"`
 			} `json:"tools"`
 			ResponseFormat struct {
-				JSONSchema struct {
-					Name string `json:"name"`
-				} `json:"json_schema"`
+				Type string `json:"type"`
 			} `json:"response_format"`
 		}
 		if err := json.Unmarshal(p.only(t).body, &payload); err != nil {
@@ -229,12 +227,50 @@ func TestTurnDeclaresOnlyTheStageFunctions(t *testing.T) {
 				t.Errorf("tool %s is a %q with parameters of type %v", tool.Function.Name, tool.Type, tool.Function.Parameters["type"])
 			}
 		}
-		if !slices.Equal(names, tc.want) || payload.ResponseFormat.JSONSchema.Name != "draft" {
-			t.Errorf("checks=%t: tools = %v, output = %q", tc.checks, names, payload.ResponseFormat.JSONSchema.Name)
+		if !slices.Equal(names, tc.want) || payload.ResponseFormat.Type != "json_object" {
+			t.Errorf("checks=%t: tools = %v, output = %q", tc.checks, names, payload.ResponseFormat.Type)
 		}
 		if strings.Contains(string(p.only(t).body), `"oneOf"`) {
 			t.Error("the payload still declares oneOf")
 		}
+	}
+}
+
+// FEAT-006-T13.4: a Gemini endpoint refuses declared tools together with a
+// JSON schema, so a turn asks for a JSON object and states the stage's output
+// schema after the instructions. Local validation still holds the answer to
+// the pinned schema.
+func TestTurnAsksForAJSONObjectAndStatesTheOutputSchema(t *testing.T) {
+	for _, stage := range []string{"proposal", "generation"} {
+		p := newProvider(t, reply{body: textAnswer})
+		request := proposalRequest(p.server.URL)
+		request.Stage = stage
+		if _, err := newClient(t, p.server.URL).Turn(context.Background(), request); err != nil {
+			t.Fatal(err)
+		}
+		var sent struct {
+			Messages []struct {
+				Role    string `json:"role"`
+				Content string `json:"content"`
+			} `json:"messages"`
+			ResponseFormat json.RawMessage `json:"response_format"`
+		}
+		if err := json.Unmarshal(p.only(t).body, &sent); err != nil {
+			t.Fatal(err)
+		}
+		sameJSON(t, sent.ResponseFormat, []byte(`{"type":"json_object"}`))
+
+		instructions := sent.Messages[0].Content
+		stated, found := strings.CutPrefix(instructions, request.Instructions+"\n\n"+model.OutputSchemaLead+"\n")
+		if sent.Messages[0].Role != "system" || !found {
+			t.Fatalf("%s: instructions = %q, want the stage's own followed by the output schema", stage, instructions)
+		}
+		_, pinned, err := planning.AgentStageOutputSchema(stage)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := strings.ReplaceAll(string(pinned), `"oneOf"`, `"anyOf"`)
+		sameJSON(t, []byte(stated), []byte(want))
 	}
 }
 

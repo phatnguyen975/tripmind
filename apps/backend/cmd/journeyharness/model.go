@@ -200,19 +200,12 @@ func (m *scriptedModel) RoundTrip(req *http.Request) (*http.Response, error) {
 
 // take records the request and removes the next turn from the queue.
 func (m *scriptedModel) take(body []byte, key string) (*queuedTurn, int, chan struct{}) {
-	var sent struct {
-		ResponseFormat struct {
-			JSONSchema struct {
-				Name string `json:"name"`
-			} `json:"json_schema"`
-		} `json:"response_format"`
-	}
-	// A body that names no stage is recorded without one.
-	_ = json.Unmarshal(body, &sent)
+	// A body whose tools fit no stage is recorded without one.
+	stage, _ := requestShape(body)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.key = key
-	record := modelRequest{Stage: sent.ResponseFormat.JSONSchema.Name, Body: string(body), At: m.now()}
+	record := modelRequest{Stage: stage, Body: string(body), At: m.now()}
 	if len(m.queue) == 0 {
 		record.Status = http.StatusInternalServerError
 		m.requests = append(m.requests, record)
