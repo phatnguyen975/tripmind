@@ -111,8 +111,8 @@ export function useAgentStart({
         break;
       case "agentAllowanceExhausted":
       case "agentAllowanceDisabled":
-        // The shown counts are out of date: read them before saying why.
-        await onAllowanceRefresh();
+        // The answer is final, so say why at once. The shown counts are out of
+        // date, and Start stays held until they are read again.
         setRefusal({
           status:
             problem.kind === "agentAllowanceExhausted"
@@ -121,6 +121,7 @@ export function useAgentStart({
           scope: problem.scope,
           resetAt: problem.resetAt,
         });
+        await onAllowanceRefresh();
         break;
       case "sessionClosed":
         onClosed(problem.state, problem.scheduleId);

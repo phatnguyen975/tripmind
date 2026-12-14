@@ -482,15 +482,37 @@ describe("Agent allowance: refused starts", () => {
       // The alert takes focus, because Start is now disabled.
       expect(alert).toHaveFocus();
       expect(
-        screen.getByText(
+        await screen.findByText(
           status === "exhausted" ? "Hết lượt hôm nay" : "Đang tạm khoá",
         ),
       ).toBeVisible();
-      expectHeld();
+      await waitFor(expectHeld);
       expect(reads).toHaveLength(2);
       expect(starts).toHaveLength(1);
     },
   );
+
+  it("says why at once, holding Start until the new read answers", async () => {
+    serveWorkspace();
+    serveAllowance(answer(), async () => {
+      await delay("infinite");
+      return exhausted();
+    });
+    const starts = serveStarts(refused("exhausted"));
+    const user = userEvent.setup();
+    renderWorkspace();
+
+    const alert = await startRefused(user);
+    expect(alert).toHaveTextContent("Không thể bắt đầu");
+    expect(alert).toHaveFocus();
+    const start = screen.getByRole("button", {
+      name: /^(Đang bắt đầu…|Tìm địa điểm)$/,
+    });
+    expect(start).toHaveAttribute("aria-disabled", "true");
+    await user.click(start);
+    await delay(50);
+    expect(starts).toHaveLength(1);
+  });
 
   it("changes nothing of the draft or the current run", async () => {
     const runUrl = `${api}/planning-sessions/:id/agent-runs/:runId`;
@@ -574,6 +596,7 @@ describe("Agent allowance: refused starts", () => {
     const user = userEvent.setup();
     renderWorkspace();
     await startRefused(user);
+    await screen.findByText("Hết lượt hôm nay");
 
     await user.click(refreshButton());
     await waitFor(() =>
@@ -600,9 +623,9 @@ describe("Agent allowance: refused starts", () => {
     const refusal = await within(region).findByText(/Không thể bắt đầu/);
     expect(refusal.closest('[role="alert"]')).toHaveFocus();
     expect(
-      within(region).getByText("Không đọc được số lượt còn lại."),
+      await within(region).findByText("Không đọc được số lượt còn lại."),
     ).toBeVisible();
-    expectAvailable();
+    await waitFor(expectAvailable);
   });
 
   it("speaks the interface language", async () => {
