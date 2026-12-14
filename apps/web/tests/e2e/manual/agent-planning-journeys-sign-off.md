@@ -157,12 +157,12 @@ Do all steps with the **keyboard only** (`Tab`, `Shift+Tab`, `Enter`, `Space`, `
    - Expected: while it is pending the button reads **Confirming…** (Đang xác nhận…), stays focusable and cannot send again. **Selection confirmed** (Đã gửi xác nhận) is announced. **Review:** UI-AC-004.
 5. **Hear the milestones.** Release `building`, then `repairing`.
    - Expected: **Building your itinerary** (Đang tạo lịch trình), **Adjusting the itinerary** (Đang điều chỉnh lịch) and **Planning limit reached** (Đã chạm giới hạn lập lịch) are announced, the last with its reason. **Review:** UI-AC-004.
-6. **Read the warnings.** Read the result.
-   - Expected: violations and warnings sit under the headings **Violations** (Vi phạm) and **Warnings** (Cảnh báo) and each is a sentence. No meaning depends on color. **Review:** UI-AC-005.
+6. **Read the warnings and estimates.** Read the result.
+   - Expected: violations and warnings sit under the headings **Violations** (Vi phạm) and **Warnings** (Cảnh báo) and each is a sentence. Each traveler's estimate and the total are read as text, and the red limit warning is read with its title. No meaning depends on color. **Review:** UI-AC-005.
 7. **Adopt the result.** Choose **Use this result** (Dùng kết quả này), press `Escape`, choose it again and confirm with **Replace with this result** (Thay bằng kết quả này).
    - Expected: the dialog is named **Replace the draft with this result?** (Thay bản nháp bằng kết quả này?) and says that the draft's stops are replaced. `Escape` returns focus to the trigger. The replacement is announced. **Review:** UI-AC-005.
-8. **Correct and Save.** Return to the planner, set the museum's **Start time** (Giờ bắt đầu) to 10:15, then choose **Save schedule** (Lưu lịch trình) and confirm.
-   - Expected: Save is disabled, with its reason announced, until the violation is gone. The dialog **Review and save the schedule** (Xem lại và lưu lịch trình) traps focus and lists the estimate and warnings. The saved schedule opens and **Schedule saved** (Đã lưu lịch trình) is announced. **Review:** UI-AC-005.
+8. **Reorder, correct and Save.** Return to the planner. Move the museum up with **Move {place} up** (Chuyển {place} lên), then down again with **Move {place} down** (Chuyển {place} xuống). Then set the museum's **Start time** (Giờ bắt đầu) to 10:15, then choose **Save schedule** (Lưu lịch trình) and confirm.
+   - Expected: each move is announced as **Moved {place}** (Đã chuyển {place}) and focus follows the moved stop. Save is disabled, with its reason announced, until the violation is gone. The dialog **Review and save the schedule** (Xem lại và lưu lịch trình) traps focus and lists the estimate and warnings. The saved schedule opens and **Schedule saved** (Đã lưu lịch trình) is announced. **Review:** UI-AC-005.
 9. **Narrow layout.** At 320 CSS px, repeat step 3 on the proposal of a new plan.
    - Expected: trip details, candidates, selection and day outline stack in reading order, a link jumps to the confirmation region and nothing scrolls sideways. **Review:** UI-AC-006.
 
