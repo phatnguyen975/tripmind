@@ -50,6 +50,7 @@ func registerAgentControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn stri
 		`UPDATE planning_sessions SET request = jsonb_set(request, '{participantIds}', '[]')
 		 WHERE id = $1 AND state = 'open'`, nil))
 	mux.HandleFunc("POST /agent/release/shortfall", c.handleShortfallRelease)
+	mux.HandleFunc("POST /agent/release/spending", c.handleSpendingRelease)
 }
 
 func (c *agentControl) handleModel(w http.ResponseWriter, _ *http.Request) {
@@ -167,7 +168,7 @@ func rowControl(pool *pgxpool.Pool, field, statement string, arguments func() []
 func (c *agentControl) handleShortfallRelease(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	if err := activateCopyOfHcmR1(ctx, c.pool, c.dsn, "hcm-r3", shortfallFreePlaces); err != nil {
+	if err := activateCopyOfHcmR1(ctx, c.pool, c.dsn, "hcm-r3", shortfallFreePlaces, nil); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

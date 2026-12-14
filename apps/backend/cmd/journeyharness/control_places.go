@@ -304,12 +304,15 @@ func syntheticDefaultVisits(checkedRoot, version string) ([]any, error) {
 }
 
 func activateHcmR2(ctx context.Context, pool *pgxpool.Pool, dsn string) error {
-	return activateCopyOfHcmR1(ctx, pool, dsn, "hcm-r2", allFreePlaces)
+	return activateCopyOfHcmR1(ctx, pool, dsn, "hcm-r2", allFreePlaces, nil)
 }
 
 // activateCopyOfHcmR1 activates hcm-r1 published again under another version,
-// with the review of freePlaces places, publishing it on first use.
-func activateCopyOfHcmR1(ctx context.Context, pool *pgxpool.Pool, dsn, version string, freePlaces int) error {
+// with the review of freePlaces places and the given change, publishing it on
+// first use.
+func activateCopyOfHcmR1(ctx context.Context, pool *pgxpool.Pool, dsn, version string, freePlaces int,
+	change func(*dataimport.Checked) error,
+) error {
 	var exists bool
 	if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM checked_releases WHERE version = $1)`, version).Scan(&exists); err != nil {
 		return err
@@ -329,14 +332,30 @@ func activateCopyOfHcmR1(ctx context.Context, pool *pgxpool.Pool, dsn, version s
 		return tx.Commit(ctx)
 	}
 
-	checkedRoot := filepath.Join("..", "..", "data", "checked-data")
-	reviewDir, err := os.MkdirTemp("", "tripmind-journey-"+version+"-*")
+	r, err := loadHcmR1(freePlaces)
 	if err != nil {
 		return err
 	}
+	if change != nil {
+		if err := change(&r); err != nil {
+			return err
+		}
+	}
+	r.Version = version
+	return importer.Publish(ctx, config.PostgreSQLConfig{DSN: dsn}, nil, &r, dataimport.ImageEntries(r.Version, r.Places))
+}
+
+// loadHcmR1 reads the repository's hcm-r1 release with a synthetic review of
+// freePlaces places.
+func loadHcmR1(freePlaces int) (dataimport.Checked, error) {
+	checkedRoot := filepath.Join("..", "..", "data", "checked-data")
+	reviewDir, err := os.MkdirTemp("", "tripmind-journey-review-*")
+	if err != nil {
+		return dataimport.Checked{}, fmt.Errorf("create temp review dir: %w", err)
+	}
 	defer func() { _ = os.RemoveAll(reviewDir) }()
 	if err := writeSyntheticReviewFiles(checkedRoot, "hcm-r1", reviewDir, freePlaces); err != nil {
-		return err
+		return dataimport.Checked{}, err
 	}
 	r, err := dataimport.LoadChecked(
 		checkedRoot,
@@ -345,10 +364,9 @@ func activateCopyOfHcmR1(ctx context.Context, pool *pgxpool.Pool, dsn, version s
 		filepath.Join(reviewDir, "holiday-hours.json"),
 	)
 	if err != nil {
-		return err
+		return dataimport.Checked{}, fmt.Errorf("load hcm-r1: %w", err)
 	}
-	r.Version = version
-	return importer.Publish(ctx, config.PostgreSQLConfig{DSN: dsn}, nil, &r, dataimport.ImageEntries(r.Version, r.Places))
+	return r, nil
 }
 
 func registerPlaceControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, dsn string, media *mediaStub) {
