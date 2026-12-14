@@ -4,7 +4,7 @@ Run the commands in this guide from the repository root using the Go version in 
 
 ## Prepare a Release
 
-Keep the three [checked-data files](checked-data/README.md) together in `data/checked-data/<version>/`. Put the two reviewed inputs in `.agenix/data-inputs/<version>/` and set each document's `version` to the checked release version. Retain the inputs used to publish each version so the release can be replayed.
+Keep the three [checked-data files](checked-data/README.md) together in `data/checked-data/<version>/`. Put the two reviewed inputs in `data/release-inputs/<version>/` and set each document's `version` to the checked release version. Track the inputs used to publish each version in Git so CI, tests and later publications can replay the release. The inputs of `hcm-r1` were not retained.
 
 - **`price-evidence.json`** contains `version`, `default_visits` and `options`. Each default has `place_id`, `price_vnd` matching the listed visit price and `evidence`. Each menu item must appear once in `options` with `item_id`, `visit_price_effect` and `evidence`.
 - **Price evidence** includes a `reason` and either `source_file` set to `menu_items.json` with the applicable `source_id`, or `source_url` with `checked_at` in `YYYY-MM-DD`. Use `covers_visit` for a substitute visit charge, `add_on` for a separate charge and `unresolved` when the relationship is unclear.

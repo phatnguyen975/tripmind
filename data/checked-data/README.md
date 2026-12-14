@@ -34,3 +34,6 @@ Preserve supplied source files as release inputs. Validate their structure, asso
 - Name each release directory `<city-code>-r<revision>`. Start at `r1` for each city and increment the revision when publishing changes for that city.
 - Include all three JSON files as a complete snapshot, including records carried forward from the previous release. Preserve IDs for unchanged places and items, cite sources for new or updated records, and keep item references and both matrix axes aligned with the release's place IDs.
 - Keep published snapshots intact. The directory name identifies the complete release, such as `hcm-r1`.
+- Keep the reviewed price evidence and holiday hours of a release in [`data/release-inputs/<version>/`](../README.md#prepare-a-release).
+
+`hcm-r9` follows `hcm-r1` in this directory. The journey harness and integration tests already use `hcm-r2` through `hcm-r8` for synthetic copies of `hcm-r1` in disposable stores, so those revisions are skipped.
