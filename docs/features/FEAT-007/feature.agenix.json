@@ -17,7 +17,17 @@
     }
   ],
   "journeys": [],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
+  "references": [
+    {
+      "target": "docs/features/FEAT-007/spec.md",
+      "revision": "8327081e5263c8bd349207c81152d3b35e001ed7"
+    },
+    {
+      "target": "docs/features/FEAT-007/evaluation-cli-contract.md",
+      "revision": "8327081e5263c8bd349207c81152d3b35e001ed7"
+    }
+  ],
   "quality-allocations": [
     {
       "requirement-ref": {
