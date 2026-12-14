@@ -17,7 +17,13 @@
     }
   ],
   "journeys": [],
-  "status": "READY",
+  "status": "IN-PROGRESS",
+  "references": [
+    {
+      "target": "docs/features/FEAT-007/spec.md",
+      "revision": "3e86c91139459f4ea4d852d5228f6303dd4b73ce"
+    }
+  ],
   "quality-allocations": [
     {
       "requirement-ref": {
