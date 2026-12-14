@@ -13,6 +13,19 @@ export const server = setupServer(
         headers: { "Content-Type": "text/event-stream" },
       }),
   ),
+  // The Agent Mode panel reads the daily allowance (FEAT-008). Runs are left
+  // unless a test overrides the read.
+  http.get("http://127.0.0.1:8080/planning-sessions/:id/agent-allowance", () =>
+    HttpResponse.json({
+      scope: "individual",
+      status: "available",
+      dailyLimit: 5,
+      used: 3,
+      remaining: 2,
+      accountingDate: "2026-12-20",
+      resetAt: "2026-12-21T00:00:00+07:00",
+    }),
+  ),
   http.get("http://127.0.0.1:8080/groups/:id/invitation", () =>
     HttpResponse.json({ live: false, expiresAt: null }),
   ),

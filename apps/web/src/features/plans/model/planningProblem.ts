@@ -9,6 +9,14 @@ import {
   type PlanningViolation,
 } from "../api/planningSchemas";
 
+/** The owner and reset of a start refused by the daily allowance. */
+export interface AllowanceRefusal {
+  scope: "individual" | "group";
+  dailyLimit: number;
+  accountingDate: string;
+  resetAt: string;
+}
+
 export type PlanningProblem =
   | { kind: "unauthenticated" }
   | { kind: "accessDenied" }
@@ -50,6 +58,8 @@ export type PlanningProblem =
   | { kind: "agentResultStale" }
   | { kind: "agentResultNotEditable" }
   | { kind: "agentStreamUnavailable"; retryAfterSeconds: number | null }
+  | ({ kind: "agentAllowanceExhausted" } & AllowanceRefusal)
+  | ({ kind: "agentAllowanceDisabled" } & AllowanceRefusal)
   | { kind: "invalidInput"; errors: FieldError[] }
   | { kind: "unavailable" }
   | { kind: "error" };
@@ -69,6 +79,13 @@ const changedEstimate = z.object({ evaluation: evaluationSchema });
 const invalidSchedule = z.object({
   violations: z.array(violationSchema).min(1),
   evaluation: evaluationSchema,
+});
+
+const allowanceRefusal = z.object({
+  scope: z.enum(["individual", "group"]),
+  dailyLimit: z.number().int().min(0).max(100),
+  accountingDate: z.iso.date(),
+  resetAt: z.iso.datetime({ offset: true }),
 });
 
 const rejectedQuery = z.object({
@@ -150,6 +167,15 @@ export function describePlanningProblem(error: unknown): PlanningProblem {
       kind: "agentStreamUnavailable",
       retryAfterSeconds: error.retryAfterSeconds ?? null,
     };
+  }
+  for (const [name, kind] of [
+    ["agent-daily-allowance-exhausted", "agentAllowanceExhausted"],
+    ["agent-daily-allowance-disabled", "agentAllowanceDisabled"],
+  ] as const) {
+    if (is(name, 429)) {
+      const refusal = allowanceRefusal.safeParse(problem);
+      return refusal.success ? { kind, ...refusal.data } : { kind: "error" };
+    }
   }
   if (is("agent-queue-unavailable", 503))
     return { kind: "agentQueueUnavailable" };

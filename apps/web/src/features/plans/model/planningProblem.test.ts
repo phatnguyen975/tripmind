@@ -281,3 +281,42 @@ describe("describePlanningProblem for Agent selections", () => {
     expect(new Set(outcomes).size).toBe(8);
   });
 });
+
+describe("describePlanningProblem for a refused start", () => {
+  const refusal = {
+    scope: "group",
+    dailyLimit: 10,
+    accountingDate: "2026-12-20",
+    resetAt: "2026-12-21T00:00:00+07:00",
+  } as const;
+
+  it.each([
+    ["agent-daily-allowance-exhausted", "agentAllowanceExhausted"],
+    ["agent-daily-allowance-disabled", "agentAllowanceDisabled"],
+  ] as const)("maps 429 %s with its scope, limit and reset", (type, kind) => {
+    expect(
+      describePlanningProblem(
+        problem(type, 429, refusal as Partial<ProblemDetails>),
+      ),
+    ).toEqual({ kind, ...refusal });
+  });
+
+  it.each(["scope", "dailyLimit", "accountingDate", "resetAt"])(
+    "falls back to the generic problem without %s",
+    (field) => {
+      const partial = Object.fromEntries(
+        Object.entries(refusal).filter(([name]) => name !== field),
+      );
+      for (const type of [
+        "agent-daily-allowance-exhausted",
+        "agent-daily-allowance-disabled",
+      ]) {
+        expect(
+          describePlanningProblem(
+            problem(type, 429, partial as Partial<ProblemDetails>),
+          ),
+        ).toEqual({ kind: "error" });
+      }
+    },
+  );
+});
