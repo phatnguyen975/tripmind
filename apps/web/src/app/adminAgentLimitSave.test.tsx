@@ -340,6 +340,45 @@ describe("Admin Agent Mode limit changes", () => {
     expect(individual.field).toHaveValue("5");
   });
 
+  it("keeps the saved value when a slower earlier read returns after it", async () => {
+    serveSession("admin");
+    const { user } = openPage();
+    await card();
+    // The read made on coming back still answers with the old values.
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let asked = false;
+    let answered = false;
+    server.use(
+      http.get(`${api}/admin/agent-usage-limits`, async () => {
+        asked = true;
+        await gate;
+        answered = true;
+        return HttpResponse.json({
+          individual: stored("individual", 5),
+          group: stored("group", 10),
+        });
+      }),
+    );
+    await user.click(screen.getByRole("link", { name: "Credits" }));
+    await user.click(screen.getByRole("link", { name: "Agent Mode limits" }));
+    const { view, field } = await card();
+    await waitFor(() => expect(asked).toBe(true));
+
+    await enter(user, field, "8");
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(view.getByRole("status")).toHaveTextContent("Saved: 5 → 8."),
+    );
+    release();
+    await waitFor(() => expect(answered).toBe(true));
+    // Time for the page to take the answer in, if it were going to.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(field).toHaveValue("8");
+    expect(view.getByText(/^Last changed/)).toHaveTextContent("Revision 2");
+  });
+
   it.each([
     ["access-denied", 403, "Administrator access required"],
     ["unauthenticated", 401, "Sign in to continue"],
@@ -351,10 +390,25 @@ describe("Admin Agent Mode limit changes", () => {
     await enter(user, field, "8");
     await user.click(save());
 
-    expect(
-      await screen.findByRole("heading", { name: heading }),
-    ).toBeInTheDocument();
+    const title = await screen.findByRole("heading", { name: heading });
+    await waitFor(() => expect(title).toHaveFocus());
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("focuses the sign-in state when a save finds the session ended", async () => {
+    serveSession("admin");
+    const { user } = openPage(() => problem("unauthenticated", 401));
+    const { field, save } = await card();
+    // Renewal is refused from now on, so the session is lost.
+    serveSession(null);
+
+    await enter(user, field, "8");
+    await user.click(save());
+
+    const title = await screen.findByRole("heading", {
+      name: "Sign in to continue",
+    });
+    await waitFor(() => expect(title).toHaveFocus());
   });
 
   it("speaks Vietnamese", async () => {

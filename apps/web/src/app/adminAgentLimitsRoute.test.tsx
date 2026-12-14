@@ -213,6 +213,8 @@ describe("Admin Agent Mode limits (/admin/agent-limits)", () => {
     renderApp();
 
     expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
+    // Nothing was replaced, so the skip link still comes first.
+    expect(document.body).toHaveFocus();
     expectNoLimitData();
   });
 

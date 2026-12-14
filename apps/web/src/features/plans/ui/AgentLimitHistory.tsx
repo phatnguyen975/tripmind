@@ -2,7 +2,14 @@ import type {
   InfiniteData,
   UseInfiniteQueryResult,
 } from "@tanstack/react-query";
-import { useId, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel, Select } from "@/shared/ui";
 import type {
@@ -33,6 +40,12 @@ export function AgentLimitHistory({
   const selectId = useId();
   const [filterUsed, setFilterUsed] = useState(false);
   const items = history.data?.pages.flatMap((page) => page.items);
+  const count = items?.length ?? 0;
+  const { hasNextPage } = history;
+  const table = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  // Where the changes that **Show more** asked for will start.
+  const revealFrom = useRef<number | null>(null);
   // A failed next page keeps the rows that are already shown.
   const failed = history.isError && !history.isFetchNextPageError;
   const neverChanged = scope === null && items?.length === 0;
@@ -42,8 +55,22 @@ export function AgentLimitHistory({
 
   const select = (next: AgentUsageScope | null) => {
     setFilterUsed(true);
+    revealFrom.current = null;
     onScopeChange(next);
   };
+
+  // The action may be gone with the last page, so focus follows the changes.
+  useEffect(() => {
+    const from = revealFrom.current;
+    if (from === null || (count <= from && hasNextPage)) return;
+    revealFrom.current = null;
+    // A reader who has moved on while the page loaded is left there.
+    const focused = document.activeElement;
+    if (focused !== document.body && focused !== more.current) return;
+    const headers = table.current?.querySelectorAll<HTMLElement>("tbody th");
+    // A last page may bring nothing: the table itself then takes focus.
+    (headers?.[from] ?? table.current)?.focus();
+  }, [count, hasNextPage]);
 
   let body: ReactNode;
   if (failed) {
@@ -61,20 +88,31 @@ export function AgentLimitHistory({
     body = (
       <div className="space-y-3">
         <p>{copy.historyEmptyFiltered}</p>
-        <Button onClick={() => select(null)}>{copy.showAllScopes}</Button>
+        <Button
+          onClick={() => {
+            // This action goes away, and the filter shows what it did.
+            document.getElementById(selectId)?.focus();
+            select(null);
+          }}
+        >
+          {copy.showAllScopes}
+        </Button>
       </div>
     );
   } else {
     body = (
       <>
-        <ChangeTable items={items} />
+        <ChangeTable ref={table} items={items} />
         {history.isFetchNextPageError ? (
           <p role="alert">{copy.loadError}</p>
         ) : null}
         {history.hasNextPage ? (
           <Button
+            ref={more}
             onClick={() => {
-              if (!history.isFetchingNextPage) void history.fetchNextPage();
+              if (history.isFetchingNextPage) return;
+              revealFrom.current = count;
+              void history.fetchNextPage();
             }}
           >
             {copy.showMore}
@@ -119,7 +157,13 @@ export function AgentLimitHistory({
 }
 
 /** A table from 48rem; below it, each change is stacked with its labels. */
-function ChangeTable({ items }: { items: AgentUsageLimitChange[] }) {
+function ChangeTable({
+  ref,
+  items,
+}: {
+  ref: Ref<HTMLDivElement>;
+  items: AgentUsageLimitChange[];
+}) {
   const { locale } = useLocale();
   const copy = agentLimitsMessages[locale];
   const cell = "py-1 md:px-3 md:py-3 max-md:block";
@@ -130,6 +174,7 @@ function ChangeTable({ items }: { items: AgentUsageLimitChange[] }) {
   );
   return (
     <div
+      ref={ref}
       role="region"
       aria-label={copy.historyRegion}
       tabIndex={0}
@@ -150,7 +195,8 @@ function ChangeTable({ items }: { items: AgentUsageLimitChange[] }) {
         <tbody className="divide-y divide-[var(--line)]/60 max-md:block">
           {items.map((item) => (
             <tr key={item.changeId} className="max-md:block max-md:py-3">
-              <th scope="row" className={`font-normal ${cell}`}>
+              {/* Focusable only for **Show more** to move to. */}
+              <th scope="row" tabIndex={-1} className={`font-normal ${cell}`}>
                 {label(copy.colTime)}
                 <AgentLimitTime iso={item.changedAt} locale={locale} />
               </th>

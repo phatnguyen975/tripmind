@@ -97,5 +97,5 @@ export function formatAgentLimitTime(
     year: "numeric",
   }).format(instant);
   const joined = `${time} ${locale === "vi" ? "ngày" : "on"} ${date}`;
-  return joined.replaceAll(" ", " ");
+  return joined.replaceAll(" ", "\u00a0");
 }

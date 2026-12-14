@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useState, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { Link } from "react-router";
 import type { HttpClient, SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
@@ -23,6 +23,8 @@ export interface AgentLimitsPageProps {
   client: HttpClient;
   status: "restoring" | "authenticated" | "unauthenticated";
   account: SessionAccount | null;
+  /** The viewer's session ended while the app was open. */
+  sessionEnded: boolean;
 }
 
 /** The administrator page for the daily Agent Mode limits. */
@@ -30,6 +32,7 @@ export function AgentLimitsPage({
   client,
   status,
   account,
+  sessionEnded,
 }: AgentLimitsPageProps) {
   const { locale } = useLocale();
   const copy = agentLimitsMessages[locale];
@@ -67,6 +70,19 @@ export function AgentLimitsPage({
     copy.title,
     status !== "restoring" && !(isAdmin && limits.isPending),
   );
+  // An access state that takes the place of the page is focused, so that the
+  // change is not missed. A first load leaves focus at the document start.
+  const blocked = signedOut || denied;
+  const hasData = Boolean(limits.data ?? history.data);
+  const dataShown = useRef(false);
+  useEffect(() => {
+    if (!blocked && hasData) dataShown.current = true;
+  }, [blocked, hasData]);
+  useEffect(() => {
+    if (blocked && (dataShown.current || sessionEnded)) {
+      heading.current?.focus();
+    }
+  }, [blocked, sessionEnded, heading]);
 
   if (status === "restoring") return <p role="status">{copy.loading}</p>;
   if (signedOut) {

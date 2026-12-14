@@ -64,10 +64,13 @@ export function AgentLimitForm({
     } else status.current?.focus();
   }, [result]);
 
-  /** Shows the stored setting and reads the history that led to it. */
-  const show = (next: AgentUsageLimit) => {
+  /** Shows the stored setting on its card. */
+  const show = async (next: AgentUsageLimit) => {
+    const queryKey = agentLimitKeys.limits(accountId);
+    // A read still on its way is older, and would put the old value back.
+    await queryClient.cancelQueries({ queryKey });
     queryClient.setQueryData<AgentUsageLimitPair>(
-      agentLimitKeys.limits(accountId),
+      queryKey,
       (pair) => pair && { ...pair, [next.scope]: next },
     );
   };
@@ -84,8 +87,8 @@ export function AgentLimitForm({
         { dailyLimit: value, revision },
         new AbortController().signal,
       ),
-    onSuccess: (next, { from, revision }) => {
-      show(next);
+    onSuccess: async (next, { from, revision }) => {
+      await show(next);
       setEntry(null);
       // The same revision means that nothing was recorded.
       if (next.revision === revision) {
@@ -95,7 +98,7 @@ export function AgentLimitForm({
       refreshHistory();
       setResult({ kind: "saved", from, to: next.dailyLimit });
     },
-    onError: (error, { value }) => {
+    onError: async (error, { value }) => {
       const problem = describeAgentLimitProblem(error, value);
       if (problem.kind === "signedOut" || problem.kind === "forbidden") {
         onAccessLost(problem.kind);
@@ -106,11 +109,11 @@ export function AgentLimitForm({
         setResult({ kind: "refused", message: "errorInvalid" });
       } else if (problem.kind === "conflict") {
         const { dailyLimit, revision } = problem.currentLimit;
-        show(problem.currentLimit);
+        await show(problem.currentLimit);
         refreshHistory();
         setResult({ kind: "stale", value: dailyLimit, revision });
       } else if (problem.kind === "alreadyAtValue") {
-        show(problem.currentLimit);
+        await show(problem.currentLimit);
         setEntry(null);
         refreshHistory();
         setResult({

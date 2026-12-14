@@ -374,6 +374,9 @@ test.describe("Admin Agent Mode limits", () => {
     await page.keyboard.press("Enter");
     await expect(rows).toHaveCount(7);
     await expect(more).toBeHidden();
+    const revealed = rows.nth(6).getByRole("rowheader");
+    await expect(revealed).toBeFocused();
+    await expect(revealed).not.toHaveCSS("outline-style", "none");
 
     const filter = page.getByRole("combobox", { name: text.en.filter });
     await filter.focus();

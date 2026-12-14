@@ -1,11 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "@/app/App";
 import { AppProviders } from "@/app/providers/AppProviders";
-import { change, serveHistory } from "../../tests/support/agentLimits";
+import {
+  change,
+  historyUrl,
+  serveHistory,
+} from "../../tests/support/agentLimits";
 import { api, problem, serveSession } from "../../tests/support/publishing";
 import { server } from "../../tests/support/server";
 
@@ -112,6 +116,72 @@ describe("Admin Agent Mode limit history", () => {
     ]);
   });
 
+  it("moves focus to the first change that Show more reveals", async () => {
+    serveSession("admin");
+    serveHistory(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => change(n, "group")),
+    );
+    const user = userEvent.setup();
+    renderApp();
+    await table();
+    const headerOfRow = async (n: number) =>
+      within(within(await table()).getAllByRole("row")[n]!).getByRole(
+        "rowheader",
+      );
+
+    // With more to come the action stays, and on the last page it goes.
+    for (const first of [6, 11]) {
+      await user.click(showMore()!);
+      await waitFor(async () => expect(await headerOfRow(first)).toHaveFocus());
+    }
+    expect(showMore()).not.toBeInTheDocument();
+  });
+
+  it("moves focus to the table when the last page brings no change", async () => {
+    serveSession("admin");
+    serveHistory(changes, ({ cursor }) =>
+      cursor === null
+        ? undefined
+        : HttpResponse.json({ items: [], nextCursor: null }),
+    );
+    const user = userEvent.setup();
+    renderApp();
+    await table();
+
+    await user.click(showMore()!);
+
+    await waitFor(() => expect(showMore()).not.toBeInTheDocument());
+    const region = await table();
+    await waitFor(() => expect(region).toHaveFocus());
+  });
+
+  it("leaves focus alone if the reader has moved on while more loads", async () => {
+    serveSession("admin");
+    serveHistory(changes);
+    const user = userEvent.setup();
+    renderApp();
+    await table();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.get(historyUrl, async () => {
+        await gate;
+        return HttpResponse.json({
+          items: [change(6, "group"), change(7, "individual")],
+          nextCursor: null,
+        });
+      }),
+    );
+
+    await user.click(showMore()!);
+    const field = screen.getAllByRole("textbox")[0]!;
+    await user.click(field);
+    release();
+
+    await within(await table()).findByText("Admin 7");
+    expect(field).toHaveFocus();
+  });
+
   it("filters by scope from the first page and discards earlier pages", async () => {
     serveSession("admin");
     const many = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
@@ -163,6 +233,7 @@ describe("Admin Agent Mode limit history", () => {
 
     await user.click(view.getByRole("button", { name: "Show all scopes" }));
 
+    await waitFor(() => expect(filter()).toHaveFocus());
     expect(await admins()).toEqual(named(1));
     expect(filter()).toHaveTextContent("All");
   });
@@ -242,6 +313,23 @@ describe("Admin Agent Mode limit history", () => {
       ).not.toBeInTheDocument();
     },
   );
+
+  it("focuses the access state when a later history read is refused", async () => {
+    serveSession("admin");
+    serveHistory(changes, ({ cursor }) =>
+      cursor === null ? undefined : problem("access-denied", 403),
+    );
+    const user = userEvent.setup();
+    renderApp();
+    await table();
+
+    await user.click(showMore()!);
+
+    const title = await screen.findByRole("heading", {
+      name: "Administrator access required",
+    });
+    await waitFor(() => expect(title).toHaveFocus());
+  });
 
   it.each([null, "member", "business"] as const)(
     "reads no history for a %s viewer",

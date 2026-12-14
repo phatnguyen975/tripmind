@@ -77,13 +77,14 @@ export function ScheduleRoute() {
 }
 
 export function AgentLimitsRoute() {
-  const { status, account, httpClient, sessionVersion } = useSession();
+  const { status, account, httpClient, sessionVersion, notice } = useSession();
   return (
     <AgentLimitsPage
       key={`${account?.id ?? "signed-out"}:${sessionVersion}`}
       status={status}
       account={account}
       client={httpClient}
+      sessionEnded={notice === "sessionExpired"}
     />
   );
 }
