@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import {
   activateShortfallRelease,
@@ -14,6 +13,9 @@ import {
   waitForRunState,
   type Fit,
   type ModelTurn,
+  confirmAgentRun,
+  openAgentSession,
+  startAgentRun,
 } from "../support/agentHarness.js";
 import {
   getPlanningSessionState,
@@ -75,24 +77,9 @@ async function startRunOf(
   body: Record<string, unknown>,
   ...turns: ModelTurn[]
 ) {
-  const started = await planningApi<{ sessionId: string }>(
-    token,
-    "POST",
-    "/planning-sessions",
-    { ...body, mode: "agent" },
-  );
-  expect(started.status).toBe(201);
-  const { sessionId } = started.body;
-  await queueModelTurns(...turns);
-  const run = await planningApi<{ runId: string }>(
-    token,
-    "POST",
-    `/planning-sessions/${sessionId}/agent-runs`,
-    { inputRevision: 1 },
-    { "Idempotency-Key": randomUUID() },
-  );
-  expect(run.status).toBe(202);
-  return { sessionId, runId: run.body.runId };
+  const sessionId = await openAgentSession(token, body);
+  const runId = await startAgentRun(token, sessionId, ...turns);
+  return { sessionId, runId };
 }
 
 /** Starts an individual one-day Agent run of a new member. */
@@ -113,12 +100,7 @@ const runPath = ({ sessionId, runId }: { sessionId: string; runId: string }) =>
   `/planning-sessions/${sessionId}/agent-runs/${runId}`;
 
 const confirm = (run: { token: string; sessionId: string; runId: string }) =>
-  planningApi<{ type?: string }>(
-    run.token,
-    "POST",
-    `${runPath(run)}/confirmation`,
-    { selectionRevision: 1 },
-  );
+  confirmAgentRun<{ type?: string }>(run.token, run.sessionId, run.runId);
 
 /** Takes a run to its proposal and confirms it, so it generates with the turns. */
 async function generatingRun(run: Run, ...turns: ModelTurn[]) {

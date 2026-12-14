@@ -15,6 +15,9 @@ import {
   waitForHeldTurn,
   waitForRunState,
   type ModelTurn,
+  confirmAgentRun,
+  openAgentSession,
+  startAgentRun,
 } from "../support/agentHarness.js";
 import {
   getJourneyEnv,
@@ -40,24 +43,9 @@ const EVENTS = "**/agent-runs/*/events";
 async function startedRun(name: string, ...turns: ModelTurn[]) {
   const account = await seedAccount(name);
   const token = await apiAccessToken(account);
-  const started = await planningApi<{ sessionId: string }>(
-    token,
-    "POST",
-    "/planning-sessions",
-    { ...individualStartBody(date), mode: "agent" },
-  );
-  expect(started.status).toBe(201);
-  const { sessionId } = started.body;
-  await queueModelTurns(...turns);
-  const run = await planningApi<{ runId: string }>(
-    token,
-    "POST",
-    `/planning-sessions/${sessionId}/agent-runs`,
-    { inputRevision: 1 },
-    { "Idempotency-Key": randomUUID() },
-  );
-  expect(run.status).toBe(202);
-  return { account, token, sessionId, runId: run.body.runId };
+  const sessionId = await openAgentSession(token, individualStartBody(date));
+  const runId = await startAgentRun(token, sessionId, ...turns);
+  return { account, token, sessionId, runId };
 }
 
 /** Takes a run to its proposal and confirms it, so it generates with the turns. */
@@ -69,11 +57,10 @@ async function generatingRun(name: string, ...turns: ModelTurn[]) {
   );
   await waitForRunState(started.sessionId, "awaiting_confirmation");
   await queueModelTurns(...turns);
-  const confirmed = await planningApi(
+  const confirmed = await confirmAgentRun(
     started.token,
-    "POST",
-    `/planning-sessions/${started.sessionId}/agent-runs/${started.runId}/confirmation`,
-    { selectionRevision: 1 },
+    started.sessionId,
+    started.runId,
   );
   expect(confirmed.status).toBe(202);
   return started;

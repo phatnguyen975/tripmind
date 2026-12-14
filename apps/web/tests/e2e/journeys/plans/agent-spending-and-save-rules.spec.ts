@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {
   activateSpendingRelease,
@@ -30,7 +29,7 @@ import {
   waitForStoredDraft,
   type JourneyPlace,
 } from "../support/plannerPage.js";
-import { planningApi, tripDate } from "../support/planning.js";
+import { nextHoliday, planningApi, tripDate } from "../support/planning.js";
 import {
   apiAccessToken,
   groupsApi,
@@ -284,24 +283,6 @@ async function submitSave(page: Page) {
     .click();
   const response = await answer;
   return { status: response.status(), body: await response.text() };
-}
-
-/** The first published public holiday beyond the forecast horizon. */
-function nextHoliday(): string {
-  const after = tripDate(7);
-  const dates = [2026, 2027].flatMap((year) => {
-    const file = new URL(
-      `../../../../../../data/vn-public-holidays/${year}/holidays-VN-${year}-r1.json`,
-      import.meta.url,
-    );
-    const calendar = JSON.parse(readFileSync(file, "utf8")) as {
-      holidays: Array<{ date: string }>;
-    };
-    return calendar.holidays.map((holiday) => holiday.date);
-  });
-  const next = dates.sort().find((day) => day > after);
-  if (!next) throw new Error(`no published holiday after ${after}`);
-  return next;
 }
 
 /** Linh opens an Agent plan for herself. */

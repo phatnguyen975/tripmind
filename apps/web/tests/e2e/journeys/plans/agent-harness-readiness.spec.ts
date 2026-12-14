@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
   activateShortfallRelease,
@@ -16,17 +15,16 @@ import {
   waitForRunState,
   FREE_PLACES,
   type ModelTurn,
+  confirmAgentRun,
+  openAgentSession,
+  startAgentRun,
 } from "../support/agentHarness.js";
 import {
   getPlanningSessionState,
   restoreHcmR1,
 } from "../support/journeyHarness.js";
 import { startPlanThroughForm } from "../support/plannerPage.js";
-import {
-  individualStartBody,
-  planningApi,
-  tripDate,
-} from "../support/planning.js";
+import { individualStartBody, tripDate } from "../support/planning.js";
 import {
   apiAccessToken,
   MemberSessions,
@@ -39,14 +37,8 @@ const date = tripDate(3);
 async function agentSession(name: string) {
   const account = await seedAccount(name);
   const token = await apiAccessToken(account);
-  const started = await planningApi<{ sessionId: string }>(
-    token,
-    "POST",
-    "/planning-sessions",
-    { ...individualStartBody(date), mode: "agent" },
-  );
-  expect(started.status).toBe(201);
-  return { token, sessionId: started.body.sessionId };
+  const sessionId = await openAgentSession(token, individualStartBody(date));
+  return { token, sessionId };
 }
 
 /** Queues the turns and starts a run of the session. */
@@ -54,16 +46,7 @@ async function startRun(
   { token, sessionId }: { token: string; sessionId: string },
   ...turns: ModelTurn[]
 ): Promise<string> {
-  await queueModelTurns(...turns);
-  const run = await planningApi<{ runId: string }>(
-    token,
-    "POST",
-    `/planning-sessions/${sessionId}/agent-runs`,
-    { inputRevision: 1 },
-    { "Idempotency-Key": randomUUID() },
-  );
-  expect(run.status).toBe(202);
-  return run.body.runId;
+  return await startAgentRun(token, sessionId, ...turns);
 }
 
 /** Runs a session to a checked proposal and confirms it with the turns. */
@@ -72,11 +55,10 @@ async function confirmedRun(name: string, ...turns: ModelTurn[]) {
   const runId = await startRun(session, proposalTurn({ date }));
   await waitForRunState(session.sessionId, "awaiting_confirmation");
   await queueModelTurns(...turns);
-  const confirmed = await planningApi(
+  const confirmed = await confirmAgentRun(
     session.token,
-    "POST",
-    `/planning-sessions/${session.sessionId}/agent-runs/${runId}/confirmation`,
-    { selectionRevision: 1 },
+    session.sessionId,
+    runId,
   );
   expect(confirmed.status).toBe(202);
   return { ...session, runId };

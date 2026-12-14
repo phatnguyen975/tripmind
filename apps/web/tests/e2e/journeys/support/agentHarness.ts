@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import {
   getJourneyEnv,
   getPlanningSessionState,
   type PlanningState,
 } from "./journeyHarness.js";
+import { planningApi } from "./planning.js";
 
 /**
  * Helpers of Agent Mode journeys. The model is the harness's scripted
@@ -120,6 +122,53 @@ export function draftTurn(
       ],
     },
   };
+}
+
+/** Opens an Agent session over HTTP and returns its ID. */
+export async function openAgentSession(
+  token: string,
+  body: Record<string, unknown>,
+): Promise<string> {
+  const started = await planningApi<{ sessionId: string }>(
+    token,
+    "POST",
+    "/planning-sessions",
+    { ...body, mode: "agent" },
+  );
+  expect(started.status).toBe(201);
+  return started.body.sessionId;
+}
+
+/** Queues the turns, starts a run of the new session and returns its ID. */
+export async function startAgentRun(
+  token: string,
+  sessionId: string,
+  ...turns: ModelTurn[]
+): Promise<string> {
+  await queueModelTurns(...turns);
+  const run = await planningApi<{ runId: string }>(
+    token,
+    "POST",
+    `/planning-sessions/${sessionId}/agent-runs`,
+    { inputRevision: 1 },
+    { "Idempotency-Key": randomUUID() },
+  );
+  expect(run.status).toBe(202);
+  return run.body.runId;
+}
+
+/** Confirms the run's first selection, however the server answers. */
+export async function confirmAgentRun<T = unknown>(
+  token: string,
+  sessionId: string,
+  runId: string,
+) {
+  return await planningApi<T>(
+    token,
+    "POST",
+    `/planning-sessions/${sessionId}/agent-runs/${runId}/confirmation`,
+    { selectionRevision: 1 },
+  );
 }
 
 async function control<T = unknown>(

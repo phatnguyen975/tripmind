@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {
   expectNoDialogOverflow,
@@ -23,7 +22,7 @@ import {
   setStopStart,
   startPlanThroughForm,
 } from "../support/plannerPage.js";
-import { tripDate } from "../support/planning.js";
+import { nextHoliday, tripDate } from "../support/planning.js";
 import { MemberSessions, seedAccount } from "../support/travelGroups.js";
 
 const COMBINATIONS = [
@@ -58,24 +57,6 @@ function draft(date: string, museumStart: string, museumEnd: string) {
 
 /** The museum closes at 11:30, so this visit runs into its break. */
 const closedDraft = (date: string): ModelTurn => draft(date, "11:00", "12:00");
-
-/** The first published public holiday beyond the forecast horizon. */
-function nextHoliday(): string {
-  const after = tripDate(7);
-  const dates = [2026, 2027].flatMap((year) => {
-    const file = new URL(
-      `../../../../../../data/vn-public-holidays/${year}/holidays-VN-${year}-r1.json`,
-      import.meta.url,
-    );
-    const calendar = JSON.parse(readFileSync(file, "utf8")) as {
-      holidays: Array<{ date: string }>;
-    };
-    return calendar.holidays.map((holiday) => holiday.date);
-  });
-  const next = dates.sort().find((day) => day > after);
-  if (!next) throw new Error(`no published holiday after ${after}`);
-  return next;
-}
 
 async function show(page: Page, locale: Locale, theme: Theme) {
   await page.evaluate(

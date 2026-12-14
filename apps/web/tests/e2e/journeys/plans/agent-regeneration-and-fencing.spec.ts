@@ -12,6 +12,8 @@ import {
   waitForHeldTurn,
   waitForRunState,
   type ModelTurn,
+  openAgentSession,
+  startAgentRun,
 } from "../support/agentHarness.js";
 import { getPlanningSessionState } from "../support/journeyHarness.js";
 import {
@@ -149,22 +151,11 @@ async function occupyBothWorkers() {
   for (const hold of holds) {
     const account = await seedAccount("Busy Member");
     const token = await apiAccessToken(account);
-    const started = await planningApi<{ sessionId: string }>(
-      token,
-      "POST",
-      "/planning-sessions",
-      { ...individualStartBody(date), mode: "agent" },
-    );
-    expect(started.status).toBe(201);
-    await queueModelTurns({ ...proposalTurn({ date }), hold });
-    const run = await planningApi(
-      token,
-      "POST",
-      `/planning-sessions/${started.body.sessionId}/agent-runs`,
-      { inputRevision: 1 },
-      { "Idempotency-Key": randomUUID() },
-    );
-    expect(run.status).toBe(202);
+    const sessionId = await openAgentSession(token, individualStartBody(date));
+    await startAgentRun(token, sessionId, {
+      ...proposalTurn({ date }),
+      hold,
+    });
     await waitForHeldTurn(hold);
   }
   return holds;
