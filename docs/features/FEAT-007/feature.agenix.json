@@ -57,5 +57,89 @@
       },
       "responsibility": "NFR-08. Protect evaluation credentials and report model cost per plan."
     }
+  ],
+  "delivery-strategy": {
+    "approach": "single-scope",
+    "summary": "Deliver FEAT-007 as one Backend and Evaluation scope. The backend maintainer owns the Go CLI and its isolated adapters to the shared planner, model, confirmation, tool gateway, calculator, and validator. The same delivery scope owns scorer orchestration, reproducible evidence, and evaluation CI. Use the existing web and HTTP flows for acceptance and measurement. First verify the runner offline with published-format fixtures, a fake model, and controlled evidence. Reconcile actual attempts, plan export, and error outcomes with the unchanged scorer, and check tool compatibility and the cumulative limit on individual, multi-day, and full-group cases. Then prioritize a real run of all 12 published development requests with a qualified model and authorized quota. Retain one reviewed offline-replayable evidence set, the actual scorer verdict, and per-plan model cost. A completed development report can be retained with a FAIL verdict. Verify the existing group journey through the browser, running Go API, isolated PostgreSQL, and real model, including direct privacy and Save checks with a second synthetic account and deterministic regressions for the validator rules and run limits. Complete product qualification with the required protected-main evaluation on development and project-owned cases, a full release evaluation including separate held-out cases, three comparable real-model runs, and paired Agent and Manual time-to-valid-Save measurements on ten requests. Passing evidence remains required for the applicable product gates.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-007/spec.md#nfr-004-required-merge-and-release-checks",
+        "revision": "8327081e5263c8bd349207c81152d3b35e001ed7"
+      },
+      {
+        "target": "docs/features/FEAT-007/spec.md#nfr-005-paired-planning-time",
+        "revision": "8327081e5263c8bd349207c81152d3b35e001ed7"
+      },
+      {
+        "target": "docs/features/FEAT-007/spec.md#nfr-006-real-boundary-acceptance-and-isolation",
+        "revision": "8327081e5263c8bd349207c81152d3b35e001ed7"
+      }
+    ],
+    "exposure-boundary": "Keep the CLI, fixture state, and raw evaluation evidence in local, CI, and authorized qualification environments using synthetic inputs and protected credentials with an enforced provider spending cap. Keep held-out inputs and their evidence access-restricted. Publish only reviewed development evidence permitted by FR-005 and NFR-003. Qualify existing application behavior on an isolated candidate and repeat the applicable checks on an authorized deployed candidate. Release qualification requires current passing product evidence. Deployment and public enablement require separate authorization."
+  },
+  "tickets": [
+    {
+      "id": "FEAT-007-T01",
+      "native-ref": {
+        "number": 754,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/754"
+      }
+    },
+    {
+      "id": "FEAT-007-T02",
+      "native-ref": {
+        "number": 755,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/755"
+      }
+    },
+    {
+      "id": "FEAT-007-T03",
+      "native-ref": {
+        "number": 756,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/756"
+      }
+    },
+    {
+      "id": "FEAT-007-T04",
+      "native-ref": {
+        "number": 757,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/757"
+      }
+    },
+    {
+      "id": "FEAT-007-T05",
+      "native-ref": {
+        "number": 758,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/758"
+      }
+    },
+    {
+      "id": "FEAT-007-T06",
+      "native-ref": {
+        "number": 759,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/759"
+      }
+    },
+    {
+      "id": "FEAT-007-T07",
+      "native-ref": {
+        "number": 760,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/760"
+      }
+    },
+    {
+      "id": "FEAT-007-T08",
+      "native-ref": {
+        "number": 761,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/761"
+      }
+    },
+    {
+      "id": "FEAT-007-T09",
+      "native-ref": {
+        "number": 762,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/762"
+      }
+    }
   ]
 }
