@@ -247,6 +247,21 @@ export async function backdateRunAdmission(runId: string): Promise<void> {
   await control("POST", "/agent/runs/backdate", { runId });
 }
 
+/** Sets the journey harness backend clock to an RFC3339 timestamp. */
+export async function setBackendClock(nowIso: string): Promise<void> {
+  await control("POST", "/agent/clock", { now: nowIso });
+}
+
+/** Advances the journey harness backend clock by the given number of seconds. */
+export async function advanceBackendClock(seconds: number): Promise<void> {
+  await control("POST", "/agent/clock", { advanceSeconds: seconds });
+}
+
+/** Resets the journey harness backend clock back to real time. */
+export async function resetBackendClock(): Promise<void> {
+  await control("POST", "/agent/clock/reset");
+}
+
 /**
  * Activates a release in which only seven places are eligible.
  * `restoreHcmR1` undoes it.

@@ -1,0 +1,403 @@
+{
+  "info": {
+    "name": "Daily Agent Mode Usage Limits (FEAT-008 TS-15)",
+    "schema": "https://schema.getpostman.com/json/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Setup: seed admin account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('seeded admin', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.environment.set('adminEmail', body.email);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"postman-admin@example.test\",\"displayName\":\"Postman Admin\",\"password\":\"SecretPass123!\",\"role\":\"admin\"}"
+        },
+        "url": "{{controlUrl}}/accounts/seed-member"
+      }
+    },
+    {
+      "name": "Setup: sign in admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('admin signed in', () => pm.response.to.have.status(200));",
+              "pm.environment.set('adminToken', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Origin", "value": "{{webOrigin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"postman-admin@example.test\",\"password\":\"SecretPass123!\"}"
+        },
+        "url": "{{baseUrl}}/accounts/session"
+      }
+    },
+    {
+      "name": "Setup: seed member account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('seeded member', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"postman-member@example.test\",\"displayName\":\"Postman Member\",\"password\":\"SecretPass123!\",\"role\":\"member\"}"
+        },
+        "url": "{{controlUrl}}/accounts/seed-member"
+      }
+    },
+    {
+      "name": "Setup: sign in member",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('member signed in', () => pm.response.to.have.status(200));",
+              "pm.environment.set('memberToken', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Origin", "value": "{{webOrigin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"postman-member@example.test\",\"password\":\"SecretPass123!\"}"
+        },
+        "url": "{{baseUrl}}/accounts/session"
+      }
+    },
+    {
+      "name": "Admin limits: 401 unauthenticated",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 401', () => pm.response.to.have.status(401));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/admin/agent-usage-limits"
+      }
+    },
+    {
+      "name": "Admin limits: 403 for member",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 403', () => pm.response.to.have.status(403));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/agent-usage-limits"
+      }
+    },
+    {
+      "name": "Admin limits: 200 read defaults",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "const body = pm.response.json();",
+              "pm.expect(body.individual.dailyLimit).to.eql(5);",
+              "pm.expect(body.group.dailyLimit).to.eql(10);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/agent-usage-limits"
+      }
+    },
+    {
+      "name": "Admin limits: 422 invalid value",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 422', () => pm.response.to.have.status(422));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"dailyLimit\":101,\"revision\":1}" },
+        "url": "{{baseUrl}}/admin/agent-usage-limits/individual"
+      }
+    },
+    {
+      "name": "Admin limits: 200 change individual limit to 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.expect(pm.response.json().dailyLimit).to.eql(1);",
+              "pm.expect(pm.response.json().revision).to.eql(2);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"dailyLimit\":1,\"revision\":1}" },
+        "url": "{{baseUrl}}/admin/agent-usage-limits/individual"
+      }
+    },
+    {
+      "name": "Admin limits: 409 stale revision",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 409', () => pm.response.to.have.status(409));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.expect(pm.response.json().type).to.eql('urn:tripmind:problem:agent-usage-limit-revision-stale');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"dailyLimit\":3,\"revision\":1}" },
+        "url": "{{baseUrl}}/admin/agent-usage-limits/individual"
+      }
+    },
+    {
+      "name": "Admin history: 200 list changes",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.expect(pm.response.json().items.length).to.be.at.least(1);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/agent-usage-limit-changes?scope=individual"
+      }
+    },
+    {
+      "name": "Session allowance: 404 for unknown session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/planning-sessions/00000000-0000-0000-0000-000000000000/agent-allowance"
+      }
+    },
+    {
+      "name": "Setup: create agent planning session",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('session created', () => pm.response.to.have.status(201));",
+              "pm.environment.set('sessionId', pm.response.json().sessionId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"mode\":\"agent\",\"scope\":\"individual\",\"days\":[{\"date\":\"2026-12-18\",\"opensAtMinute\":480,\"closesAtMinute\":1260},{\"date\":\"2026-12-19\",\"opensAtMinute\":480,\"closesAtMinute\":1260}],\"startingPlaceId\":\"p017\",\"individualBudgetVnd\":1000000}"
+        },
+        "url": "{{baseUrl}}/planning-sessions"
+      }
+    },
+    {
+      "name": "Session allowance: 200 read remaining",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.expect(pm.response.json().remaining).to.eql(1);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" }
+        ],
+        "url": "{{baseUrl}}/planning-sessions/{{sessionId}}/agent-allowance"
+      }
+    },
+    {
+      "name": "Start agent run: 202 admitted",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 202', () => pm.response.to.have.status(202));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          {
+            "key": "Idempotency-Key",
+            "value": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "body": { "mode": "raw", "raw": "{\"inputRevision\":1}" },
+        "url": "{{baseUrl}}/planning-sessions/{{sessionId}}/agent-runs"
+      }
+    },
+    {
+      "name": "Start agent run: 429 daily allowance exhausted",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status is 429', () => pm.response.to.have.status(429));",
+              "pm.test('Cache-Control is no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+              "pm.expect(pm.response.json().type).to.eql('urn:tripmind:problem:agent-daily-allowance-exhausted');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{memberToken}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          {
+            "key": "Idempotency-Key",
+            "value": "22222222-2222-4222-8222-222222222222"
+          }
+        ],
+        "body": { "mode": "raw", "raw": "{\"inputRevision\":1}" },
+        "url": "{{baseUrl}}/planning-sessions/{{sessionId}}/agent-runs"
+      }
+    }
+  ]
+}
