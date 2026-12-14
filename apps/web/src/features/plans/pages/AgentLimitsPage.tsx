@@ -1,13 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
-import type { Ref } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useState, type Ref } from "react";
 import { Link } from "react-router";
 import type { HttpClient, SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, Panel, usePageHeading } from "@/shared/ui";
-import { getAgentUsageLimits } from "../api/agentUsageLimitsApi";
+import {
+  getAgentUsageLimits,
+  listAgentUsageLimitChanges,
+  type AgentUsageScope,
+} from "../api/agentUsageLimitsApi";
 import { agentLimitsMessages } from "../locales/agentLimitsMessages";
 import { describeAgentLimitProblem } from "../model/agentUsageLimits";
 import { AgentLimitCard } from "../ui/AgentLimitCard";
+import { AgentLimitHistory } from "../ui/AgentLimitHistory";
 
 const titleClass =
   "text-[length:var(--font-title)] leading-tight font-bold text-[var(--text)]";
@@ -32,12 +37,25 @@ export function AgentLimitsPage({
     queryFn: ({ signal }) => getAgentUsageLimits(client, signal),
     enabled: isAdmin,
   });
-  const problem = limits.isError
-    ? describeAgentLimitProblem(limits.error).kind
-    : null;
-  const signedOut = status === "unauthenticated" || problem === "signedOut";
+  const [scope, setScope] = useState<AgentUsageScope | null>(null);
+  const history = useInfiniteQuery({
+    queryKey: ["agent-usage-limit-changes", account?.id, scope],
+    queryFn: ({ pageParam, signal }) =>
+      listAgentUsageLimitChanges(client, { signal, scope, cursor: pageParam }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    enabled: isAdmin,
+    // A scope that is left is forgotten, so choosing it again starts over.
+    gcTime: 0,
+  });
+  // Either read can be the first to learn that access has ended.
+  const problems = [limits.error, history.error].map(
+    (error) => error && describeAgentLimitProblem(error).kind,
+  );
+  const signedOut =
+    status === "unauthenticated" || problems.includes("signedOut");
   const denied =
-    (status === "authenticated" && !isAdmin) || problem === "forbidden";
+    (status === "authenticated" && !isAdmin) || problems.includes("forbidden");
   // Focus moves once the outcome is known, so a refusal is not missed.
   const heading = usePageHeading(
     copy.title,
@@ -89,6 +107,11 @@ export function AgentLimitsPage({
       ) : (
         <p role="status">{copy.loading}</p>
       )}
+      <AgentLimitHistory
+        history={history}
+        scope={scope}
+        onScopeChange={setScope}
+      />
     </section>
   );
 }

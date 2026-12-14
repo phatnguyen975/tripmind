@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "@/app/App";
 import { AppProviders } from "@/app/providers/AppProviders";
+import { serveHistory } from "../../tests/support/agentLimits";
 import { api, problem, serveSession } from "../../tests/support/publishing";
 import { server } from "../../tests/support/server";
 
@@ -35,11 +36,15 @@ const defaults = {
   group: defaultLimit("group", 10),
 };
 
-/** Serves the limits read and records each request's access token. */
+/**
+ * Serves the limits read and records each request's access token. The page
+ * also reads the history, which stays empty here.
+ */
 function serveLimits(
   respond: () => Response = () => HttpResponse.json(defaults),
 ) {
   const requests: (string | null)[] = [];
+  serveHistory();
   server.use(
     http.get(`${api}/admin/agent-usage-limits`, ({ request }) => {
       requests.push(request.headers.get("Authorization"));
@@ -127,16 +132,16 @@ describe("Admin Agent Mode limits (/admin/agent-limits)", () => {
     const individual = within(await individualCard());
     expect(individual.getByText("8")).toBeInTheDocument();
     expect(individual.getByText("Changed").className).toContain("--pending");
-    expect(
-      individual.getByText(/Last changed 09:15 on 20 Dec 2026/),
-    ).toHaveTextContent("Revision 2");
+    expect(individual.getByText(/^Last changed/)).toHaveTextContent(
+      "Last changed 09:15 on 20 Dec 2026 · Revision 2",
+    );
 
     const group = within(await groupCard());
     expect(group.getByText("0")).toBeInTheDocument();
     expect(group.getByText("Paused").className).toContain("--error");
-    expect(
-      group.getByText(/Last changed 00:00 on 21 Dec 2026/),
-    ).toHaveTextContent("Revision 4");
+    expect(group.getByText(/^Last changed/)).toHaveTextContent(
+      "Last changed 00:00 on 21 Dec 2026 · Revision 4",
+    );
   });
 
   it("speaks Vietnamese", async () => {

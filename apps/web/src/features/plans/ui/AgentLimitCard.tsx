@@ -3,10 +3,8 @@ import { useLocale } from "@/shared/i18n";
 import { Panel, StatusChip } from "@/shared/ui";
 import type { AgentUsageLimit } from "../api/agentUsageLimitsApi";
 import { agentLimitsMessages } from "../locales/agentLimitsMessages";
-import {
-  agentLimitStatus,
-  formatAgentLimitTime,
-} from "../model/agentUsageLimits";
+import { agentLimitStatus } from "../model/agentUsageLimits";
+import { AgentLimitTime } from "./AgentLimitTime";
 
 const chipTones = {
   default: "success",
@@ -20,13 +18,17 @@ export function AgentLimitCard({ limit }: { limit: AgentUsageLimit }) {
   const copy = agentLimitsMessages[locale];
   const titleId = useId();
   const status = agentLimitStatus(limit);
+  const [beforeTime, afterTime] = copy.lastChanged.split("{time}");
   const note =
-    limit.lastChangedAt === null
-      ? copy.neverChanged.replace("{n}", String(limit.defaultLimit))
-      : copy.lastChanged.replace(
-          "{time}",
-          formatAgentLimitTime(limit.lastChangedAt, locale),
-        );
+    limit.lastChangedAt === null ? (
+      copy.neverChanged.replace("{n}", String(limit.defaultLimit))
+    ) : (
+      <>
+        {beforeTime}
+        <AgentLimitTime iso={limit.lastChangedAt} locale={locale} />
+        {afterTime}
+      </>
+    );
 
   return (
     <Panel role="region" aria-labelledby={titleId} className="space-y-2">
@@ -41,9 +43,7 @@ export function AgentLimitCard({ limit }: { limit: AgentUsageLimit }) {
         <span>{copy.perDay}</span>
         <StatusChip label={copy[`status.${status}`]} tone={chipTones[status]} />
       </p>
-      {/* The time and its date stay together while they fit a line. With
-          enlarged text on a narrow screen they cannot, and must break. */}
-      <p className="text-sm break-words text-[var(--muted)]">
+      <p className="text-sm text-[var(--muted)]">
         {note} · {copy.revision.replace("{n}", String(limit.revision))}
       </p>
     </Panel>
