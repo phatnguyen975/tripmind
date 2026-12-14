@@ -116,7 +116,7 @@ describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
       </Routes>,
     );
 
-    const btn = screen.getByRole("button", { name: /tiếp tục với google/i });
+    const btn = screen.getByRole("button", { name: /tiếp tục bằng google/i });
     await userEvent.click(btn);
 
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1));
@@ -175,7 +175,7 @@ describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
     );
 
     await userEvent.click(
-      screen.getByRole("button", { name: /tiếp tục với google/i }),
+      screen.getByRole("button", { name: /tiếp tục bằng google/i }),
     );
 
     await screen.findByText("Contact Email Route");
@@ -232,7 +232,7 @@ describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
     );
 
     await userEvent.click(
-      screen.getByRole("button", { name: /tiếp tục với google/i }),
+      screen.getByRole("button", { name: /tiếp tục bằng google/i }),
     );
 
     await screen.findByText(/không thể xác thực google/i);

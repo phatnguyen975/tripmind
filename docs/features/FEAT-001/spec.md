@@ -17,7 +17,7 @@ MUST and MUST NOT indicate mandatory behavior. FR, BR, NFR and AC identifiers be
 
 - Email and password registration, email verification and resend, and sign-in.
 - First and returning Google sign-in, verified contact address fallback, and secure linking to an eligible member account.
-- Email-link password recovery for active members with a TripMind password, and the application session lifecycle.
+- Email-link password recovery for active member and business accounts with a TripMind password, and the application session lifecycle.
 - Reading and updating one's own private interest tags, enforcing account eligibility and role and resource boundaries, and one-time initial administrator setup.
 
 ### Out of Scope
@@ -59,7 +59,7 @@ Section 9 covers delivery interruption, retry and expiry, conflicting identities
   _(Source — System Design under Access and Caching, Database Design under Member Activation Challenges, and the stakeholder's delegation of numerical limits.)_
 - **BR-004 (Google identity):** TripMind MUST resolve a returning Google identity by its verified, stable provider identity. Email alone MUST NOT authorize account linking. Linking requires authentication to the existing eligible member account and proof of the Google identity. Each Google identity belongs to at most one member, and a member has at most one Google identity.
   _(Source — Database Design under Account Identities and Sign-In and Profile Rules.)_
-- **BR-005 (Password recovery):** Self-service email recovery applies only to active members with an existing TripMind password. A recovery link MUST expire 30 minutes after issuance, be specific to its account and purpose, and be usable once. The backend MUST recheck eligibility when the link is used. Successful recovery MUST invalidate outstanding recovery links and existing TripMind sessions for the account and require a fresh sign-in.
+- **BR-005 (Password recovery):** Self-service email recovery applies to active member and business accounts with an existing TripMind password. A recovery link MUST expire 30 minutes after issuance, be specific to its account and purpose, and be usable once. The backend MUST recheck eligibility when the link is used. Successful recovery MUST invalidate outstanding recovery links and existing TripMind sessions for the account and require a fresh sign-in.
   _(Source — stakeholder recovery decision.)_
 - **BR-006 (Access and ownership):** Protected operations MUST use the authenticated account's current eligibility, assigned role and applicable resource authority. Only an active member acting as the owner may read or change private interest tags through the member profile. Pending or suspended accounts MUST be denied protected access. Role and owner assertions supplied by the caller MUST NOT confer authority.
   _(Source — PRD FR-01 and FR-20 and Accounts and Access domain.)_
@@ -74,7 +74,7 @@ Section 9 covers delivery interruption, retry and expiry, conflicting identities
 - **FR-004 (Establish Google access):** The backend MUST reject unverified Google identity responses. For a new verified Google identity, it MUST collect a contact address if Google does not supply one. If the provider establishes current control of a fresh contact address, TripMind MUST establish the member and identity together and sign the member in. Otherwise a fresh address MUST go through the pending activation flow with both a valid email code and proof of the same Google identity before access. For an address already held by an account, apply BR-004 unless an expired pending member registration can restart under BR-003. A Google restart requires fresh provider proof and the same address-control checks as first registration. Initialize the avatar from a valid Google picture on first provisioning when available, otherwise use the default. Returning sign-ins MUST preserve the TripMind contact address and current avatar. _(Source — BR-001, BR-004, and Database Design under Sign-In and Profile Rules.)_
 - **FR-005 (Sign in):** The backend MUST issue a TripMind session to an eligible account after successful authentication through its established email/password or linked Google sign-in method, subject to the roles supported by that method. It MUST refuse a session when credentials or current eligibility fail. _(Source — BR-004, BR-006, and Token Lifecycle ADR.)_
 - **FR-006 (Renew and sign out):** TripMind MUST honor the application session lifecycle in the Token Lifecycle ADR, including renewal rotation, family revocation on reuse, browser sign-out and return to sign-in when renewal cannot recover a lost successor. _(Source — Token Lifecycle ADR.)_
-- **FR-007 (Request recovery):** TripMind MUST accept a password recovery request by email address, present the same public acknowledgement for eligible and ineligible addresses, and initiate link delivery only for accounts eligible under BR-005. A failed email delivery MUST leave credentials and sessions unchanged and allow the member to request another link under the applicable abuse limits. _(Source — BR-005 and Security and Operations Conventions.)_
+- **FR-007 (Request recovery):** TripMind MUST accept a password recovery request by email address, present the same public acknowledgement for eligible and ineligible addresses, and initiate link delivery only for accounts eligible under BR-005. A failed email delivery MUST leave credentials and sessions unchanged and allow the account holder to request another link under the applicable abuse limits. _(Source — BR-005 and Security and Operations Conventions.)_
 - **FR-008 (Complete recovery):** TripMind MUST validate the recovery link and replacement password before accepting a reset. Consumption, password replacement and invalidation under BR-005 MUST take effect as one successful change. Invalid, expired or replayed links MUST leave the password unchanged. Password validation failure MUST leave an otherwise usable link available for correction. _(Source — BR-002 and BR-005.)_
 - **FR-009 (Maintain interests):** The backend MUST allow the eligible owner to read and update their private interest tags, including an empty list. Accepted values MUST be available on a subsequent read. Invalid values and unauthorized reads or writes MUST be rejected, with existing tags preserved on a rejected write. _(Source — BR-006 and Database Design under Accounts.)_
 - **FR-010 (Enforce access at the backend):** Direct protected requests MUST enforce BR-006, including requests that supply another account's identifier. API errors MUST follow RFC 9457 and the HTTP Interface Conventions. Where an applicable list operation exists, its contract MUST define pagination and invalid-filter errors. FEAT-001's owner profile is a single resource. _(Source — PRD FR-20 and HTTP Interface Conventions.)_
@@ -397,15 +397,20 @@ Feature: Member Accounts and Access
       When the signed-in member tries to link that identity
       Then the link is denied and the original member retains Google access
 
-  Rule: BR-005 Email recovery replaces an existing member password
+  Rule: BR-005 Email recovery replaces an existing member or business password
 
     @AC-027
-    Scenario: Replace a forgotten password and revoke prior access
-      Given an active password member has an existing signed-in session
-      When the member requests recovery and follows the emailed link before expiry
+    Scenario Outline: Replace a forgotten password and revoke prior access
+      Given an active <role> account with a password has an existing signed-in session
+      When the account holder requests recovery and follows the emailed link before expiry
       And submits a compliant replacement password
       Then the previous password and session no longer authorize access or renewal
       And the replacement password works after a fresh sign-in
+
+      Examples:
+        | role     |
+        | member   |
+        | business |
 
     @AC-028
     Scenario Outline: Acknowledge recovery without revealing account eligibility
@@ -420,6 +425,8 @@ Feature: Member Accounts and Access
         | belongs to a Google-only member |
         | belongs to a pending member     |
         | belongs to a suspended member   |
+        | belongs to a pending business   |
+        | belongs to a suspended business |
         | belongs to an administrator     |
 
     @AC-029

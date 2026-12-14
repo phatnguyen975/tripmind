@@ -100,13 +100,12 @@ export const accountMessages = {
     restartRegistration: "Bắt đầu đăng ký mới",
     changeEmailLink: "Dùng email khác",
     orDivider: "hoặc",
-    continueWithGoogle: "Tiếp tục với Google",
+    continueWithGoogle: "Tiếp tục bằng Google",
     continuingWithGoogle: "Đang kết nối Google…",
     googleUnconfigured:
       "Đăng nhập Google chưa được cấu hình trên môi trường này.",
     googleUnavailable:
       "Không thể tải dịch vụ đăng nhập Google. Vui lòng thử lại.",
-    googleDismissed: "Bạn đã hủy đăng nhập Google.",
     googleProofRejected:
       "Không thể xác thực Google. Vui lòng mở lại cửa sổ Google và thử lại.",
     googleAccessDenied:
@@ -257,7 +256,6 @@ export const accountMessages = {
     continuingWithGoogle: "Connecting to Google…",
     googleUnconfigured: "Google sign-in is not configured in this environment.",
     googleUnavailable: "Unable to load Google sign-in. Please try again.",
-    googleDismissed: "Google sign-in was cancelled.",
     googleProofRejected:
       "Google sign-in could not be verified. Open the Google popup again and retry.",
     googleAccessDenied: "This account is not eligible for Google sign-in.",

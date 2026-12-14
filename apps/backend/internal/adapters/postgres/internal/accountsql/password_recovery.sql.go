@@ -273,7 +273,7 @@ func (q *Queries) RevokeOtherPasswordRecoveryChallenges(ctx context.Context, arg
 const setPasswordAndAdvanceAuthVersion = `-- name: SetPasswordAndAdvanceAuthVersion :execrows
 UPDATE accounts
 SET password_hash = $2, auth_version = auth_version + 1
-WHERE id = $1 AND role = 'member' AND status = 'active' AND password_hash IS NOT NULL
+WHERE id = $1 AND role IN ('member', 'business') AND status = 'active' AND password_hash IS NOT NULL
 `
 
 type SetPasswordAndAdvanceAuthVersionParams struct {

@@ -69,7 +69,10 @@ func (s PasswordRecoveryRequests) CompletePasswordRecovery(ctx context.Context, 
 			return err
 		}
 		now := pgtype.Timestamptz{Time: at, Valid: true}
-		if account.Role != accounts.RoleMember || account.Status != accounts.StatusActive || account.PasswordHash == nil ||
+		recoveryAccount := accounts.PasswordRecoveryAccount{
+			Role: account.Role, Status: account.Status, HasPassword: account.PasswordHash != nil,
+		}
+		if !recoveryAccount.CanRecoverPassword() ||
 			lockedChallenge.AccountID.String() != account.ID.String() || lockedChallenge.ConsumedAt.Valid || lockedChallenge.RevokedAt.Valid ||
 			lockedChallenge.CreatedAt.Time.After(at) || !lockedChallenge.ExpiresAt.Time.After(at) {
 			return accounts.ErrPasswordRecoveryRejected

@@ -1,4 +1,5 @@
 import type { HttpClient } from "@/shared/api";
+import type { SupportedLocale } from "@/shared/i18n";
 import { prepareGoogleSignIn } from "../api/accountsApi";
 
 const GIS_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
@@ -8,8 +9,13 @@ export type GooglePromptOutcome =
   | { status: "dismissed" }
   | { status: "unavailable" };
 
+export interface GoogleCredential {
+  attemptRef: string;
+  idToken: string;
+}
+
 export type GooglePopupResult =
-  | { status: "credential"; attemptRef: string; idToken: string }
+  | ({ status: "credential" } & GoogleCredential)
   | { status: "dismissed" }
   | { status: "unconfigured" }
   | { status: "unavailable" };
@@ -23,20 +29,27 @@ interface GisCredentialResponse {
   credential?: string;
 }
 
-interface GisPromptNotification {
-  isNotDisplayed?: () => boolean;
-  isSkippedMoment?: () => boolean;
-  isDismissedMoment?: () => boolean;
-}
-
 interface GoogleAccountsIdApi {
   initialize: (config: {
     client_id: string;
-    nonce?: string;
+    nonce: string;
+    use_fedcm_for_button?: boolean;
     ux_mode?: "popup" | "redirect";
     callback: (response: GisCredentialResponse) => void;
   }) => void;
-  prompt: (listener?: (notification: GisPromptNotification) => void) => void;
+  renderButton: (
+    host: HTMLElement,
+    options: {
+      theme: "outline" | "outline_dark";
+      type: "standard" | "icon";
+      size: "large";
+      text: "continue_with";
+      shape: "rectangular";
+      logo_alignment: "center";
+      width?: string;
+      locale: SupportedLocale;
+    },
+  ) => void;
 }
 
 declare global {
@@ -49,74 +62,48 @@ declare global {
   }
 }
 
-let gisScriptPromise: Promise<GoogleAccountsIdApi | null> | null = null;
+let gisScriptLoad: {
+  locale: SupportedLocale;
+  script: HTMLScriptElement;
+  promise: Promise<GoogleAccountsIdApi | null>;
+} | null = null;
 
-async function loadGisApi(): Promise<GoogleAccountsIdApi | null> {
+export async function loadGisApi(
+  locale: SupportedLocale,
+): Promise<GoogleAccountsIdApi | null> {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return null;
   }
   const existing = window.google?.accounts?.id;
-  if (existing) {
-    return existing;
+  if (!gisScriptLoad && existing) return existing;
+
+  const previous = gisScriptLoad;
+  if (previous?.locale === locale) {
+    const api = await previous.promise;
+    if (api) return api;
+    if (gisScriptLoad !== previous) return loadGisApi(locale);
   }
-  if (!gisScriptPromise) {
-    gisScriptPromise = new Promise((resolve) => {
-      const script = document.createElement("script");
-      script.src = GIS_SCRIPT_SRC;
-      script.async = true;
-      script.defer = true;
-      script.onload = () => resolve(window.google?.accounts?.id ?? null);
-      script.onerror = () => {
-        gisScriptPromise = null;
-        resolve(null);
-      };
-      document.head.appendChild(script);
-    });
-  }
-  return gisScriptPromise;
+
+  // The SDK uses a page-wide client. Finish the previous script load before
+  // loading another locale to keep late scripts from replacing the callback.
+  const script = document.createElement("script");
+  script.src = `${GIS_SCRIPT_SRC}?hl=${locale}`;
+  script.async = true;
+  const promise = Promise.resolve(previous?.promise).then(
+    () =>
+      new Promise<GoogleAccountsIdApi | null>((resolve) => {
+        previous?.script.remove();
+        script.onload = () => resolve(window.google?.accounts?.id ?? null);
+        script.onerror = () => {
+          script.remove();
+          resolve(null);
+        };
+        document.head.appendChild(script);
+      }),
+  );
+  gisScriptLoad = { locale, script, promise };
+  return promise;
 }
-
-const defaultPromptForCredential: GooglePromptFn = async ({
-  clientId,
-  nonce,
-}) => {
-  const gis = await loadGisApi();
-  if (!gis) {
-    return { status: "unavailable" };
-  }
-
-  return new Promise<GooglePromptOutcome>((resolve) => {
-    let settled = false;
-    const finish = (outcome: GooglePromptOutcome) => {
-      if (settled) return;
-      settled = true;
-      resolve(outcome);
-    };
-
-    gis.initialize({
-      client_id: clientId,
-      nonce,
-      ux_mode: "popup",
-      callback: (response) => {
-        if (response.credential) {
-          finish({ status: "credential", idToken: response.credential });
-        } else {
-          finish({ status: "dismissed" });
-        }
-      },
-    });
-
-    gis.prompt((notification) => {
-      if (
-        notification.isDismissedMoment?.() ||
-        notification.isSkippedMoment?.() ||
-        notification.isNotDisplayed?.()
-      ) {
-        finish({ status: "dismissed" });
-      }
-    });
-  });
-};
 
 export interface RequestGooglePopupOptions {
   googleClientId?: string;
@@ -137,8 +124,11 @@ export async function requestGooglePopupCredential(
     return { status: "unconfigured" };
   }
 
+  const promptFn = options?.promptForCredential;
+  if (!promptFn) {
+    return { status: "unavailable" };
+  }
   const attempt = await prepareGoogleSignIn(httpClient);
-  const promptFn = options?.promptForCredential ?? defaultPromptForCredential;
   const promptResult = await promptFn({ clientId, nonce: attempt.nonce });
 
   if (promptResult.status === "credential") {

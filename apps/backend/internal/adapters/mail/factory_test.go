@@ -1,46 +1,37 @@
 package mail
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
 )
 
-func TestActivationDeliveryFactory(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		values map[string]string
-		want   string
-		fail   bool
-	}{
-		{"disabled", nil, "", false},
-		{"mailpit", map[string]string{"EMAIL_PROVIDER": "mailpit", "EMAIL_FROM": "sender@example.test", "MAILPIT_SMTP_ADDR": "127.0.0.1:1025"}, "mailpit", false},
-		{"resend", map[string]string{"EMAIL_PROVIDER": "resend", "EMAIL_FROM": "sender@example.test", "RESEND_API_KEY": "synthetic-key"}, "resend", false},
-		{"bad", map[string]string{"EMAIL_PROVIDER": "resend"}, "", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			delivery, err := NewActivationDelivery(config.Settings(func(k string) string { return tc.values[k] }), nil)
-			if tc.fail {
-				if err == nil || delivery != nil {
-					t.Fatal("invalid configuration accepted")
-				}
-				return
+func TestDeliveryFactory(t *testing.T) {
+	for _, provider := range []string{"", "mailpit", "gmail", "other"} {
+		t.Run(provider, func(t *testing.T) {
+			values := map[string]string{
+				"EMAIL_PROVIDER":       provider,
+				"MAILPIT_SMTP_ADDR":    "127.0.0.1:1025",
+				"GOOGLE_CLIENT_ID":     "synthetic-client",
+				"GOOGLE_CLIENT_SECRET": "synthetic-secret",
+				"GMAIL_REFRESH_TOKEN":  "synthetic-refresh",
+				"GMAIL_USER":           "sender@example.test",
+				"EMAIL_FROM":           "TripMind <sender@example.test>",
 			}
-			if err != nil {
-				t.Fatal("valid configuration rejected")
-			}
-			switch tc.want {
+			delivery, err := NewDelivery(config.Settings(func(k string) string { return values[k] }), "https://tripmind.example", &http.Client{})
+			switch provider {
 			case "":
-				if delivery != nil {
-					t.Fatal("disabled sender was enabled")
+				if delivery != nil || err != nil {
+					t.Fatal("disabled delivery was enabled")
 				}
-			case "mailpit":
-				if _, ok := delivery.(Mailpit); !ok {
-					t.Fatal("incorrect sender")
+			case "other":
+				if delivery != nil || err == nil {
+					t.Fatal("invalid provider accepted")
 				}
-			case "resend":
-				if _, ok := delivery.(Resend); !ok {
-					t.Fatal("incorrect sender")
+			default:
+				if delivery == nil || delivery.send == nil || err != nil {
+					t.Fatal("valid configuration did not produce a sender")
 				}
 			}
 		})

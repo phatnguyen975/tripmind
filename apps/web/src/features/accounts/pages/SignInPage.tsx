@@ -116,8 +116,6 @@ export function SignInPage({
   });
   const googleSignIn = useGoogleSignInFlow({
     httpClient,
-    googleClientId,
-    googlePrompt,
     onSignedIn,
   });
 
@@ -167,7 +165,7 @@ export function SignInPage({
         })(e);
       }}
       noValidate
-      className="grid gap-4"
+      className="grid min-w-0 gap-4"
     >
       {linkingActive ? (
         <div className="rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--soft)] p-3.5 text-sm text-[var(--text)]">
@@ -234,9 +232,10 @@ export function SignInPage({
         loadingLabel={msg.continuingWithGoogle}
         isPending={googleSignIn.isPending}
         disabled={signInMutation.isPending}
-        onContinueWithGoogle={() => {
-          void googleSignIn.startGoogleSignIn();
-        }}
+        httpClient={httpClient}
+        googleClientId={googleClientId}
+        googlePrompt={googlePrompt}
+        onCredential={googleSignIn.completeGoogleSignIn}
       />
 
       <p className="pt-1 text-center text-sm text-[var(--muted)]">

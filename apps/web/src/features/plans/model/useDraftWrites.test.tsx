@@ -178,15 +178,19 @@ describe("useDraftWrites", () => {
     );
     const { result, onStored } = renderWrites(parse(plannerSession()));
     act(() => void result.current.submit(putDraft));
-    await waitFor(() =>
+    await waitFor(() => {
+      expect(result.current.busy).toBe(false);
       expect(result.current.notice).toEqual({
         kind: "failed",
         unavailable: false,
-      }),
-    );
+      });
+    });
     act(() => result.current.retry());
-    await waitFor(() => expect(onStored).toHaveBeenCalledTimes(1));
-    expect(result.current.notice).toBeNull();
+    await waitFor(() => {
+      expect(onStored).toHaveBeenCalledTimes(1);
+      expect(result.current.busy).toBe(false);
+      expect(result.current.notice).toBeNull();
+    });
     expect(bodies).toHaveLength(2);
     expect(bodies[1]).toEqual(bodies[0]);
   });
@@ -203,7 +207,10 @@ describe("useDraftWrites", () => {
     );
     const { result } = renderWrites(parse(plannerSession()));
     act(() => void result.current.submit(putDraft));
-    await waitFor(() => expect(result.current.notice?.kind).toBe("failed"));
+    await waitFor(() => {
+      expect(result.current.busy).toBe(false);
+      expect(result.current.notice?.kind).toBe("failed");
+    });
     act(() => {
       result.current.retry();
       result.current.retry();

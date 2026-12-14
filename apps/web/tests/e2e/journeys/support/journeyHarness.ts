@@ -231,11 +231,13 @@ export async function installGoogleScriptStub(
     },
   );
 
-  await page.route("https://accounts.google.com/gsi/client", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/javascript",
-      body: `
+  await page.route(
+    /^https:\/\/accounts\.google\.com\/gsi\/client(?:\?|$)/,
+    async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/javascript",
+        body: `
         window.google = {
           accounts: {
             id: {
@@ -243,22 +245,23 @@ export async function installGoogleScriptStub(
               initialize(config) {
                 this._config = config;
               },
-              prompt(listener) {
+              renderButton(host, options) {
                 const cfg = this._config;
-                if (!cfg || typeof cfg.callback !== "function") {
-                  listener?.({ isNotDisplayed: () => true });
-                  return;
-                }
-                window.__tripmindJourneySignGoogleToken(cfg.nonce || "")
-                  .then((idToken) => cfg.callback({ credential: idToken }))
-                  .catch(() => listener?.({ isDismissedMoment: () => true }));
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = options.locale === "vi" ? "Tiếp tục bằng Google" : "Continue with Google";
+                button.onclick = () => window.__tripmindJourneySignGoogleToken(cfg.nonce)
+                  .then((credential) => cfg.callback({ credential }))
+                  .catch(() => cfg.callback({}));
+                host.append(button);
               }
             }
           }
         };
       `,
-    });
-  });
+      });
+    },
+  );
 }
 
 async function postPlaceControl(path: string, body?: unknown): Promise<void> {

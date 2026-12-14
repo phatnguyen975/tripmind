@@ -157,13 +157,13 @@ Consume the attempt atomically with any local exchange writes. Index expiry for 
 | Column         | Type          | Nullable | Constraint / Rule                     | Meaning                        |
 | -------------- | ------------- | -------- | ------------------------------------- | ------------------------------ |
 | `token_digest` | `bytea`       | No       | PK                                    | Digest of the recovery token.  |
-| `account_id`   | `uuid`        | No       | FK to `accounts`                      | Member eligible for recovery.  |
+| `account_id`   | `uuid`        | No       | FK to `accounts`                      | Account eligible for recovery.  |
 | `created_at`   | `timestamptz` | No       | Set on issuance                       | Link issuance time.            |
 | `expires_at`   | `timestamptz` | No       | 30 minutes after issuance             | Exclusive recovery deadline.   |
 | `consumed_at`  | `timestamptz` | Yes      | Mutually exclusive with `revoked_at`  | Successful reset time.         |
 | `revoked_at`   | `timestamptz` | Yes      | Mutually exclusive with `consumed_at` | Time the link was invalidated. |
 
-Index recovery challenges by account for invalidation and by expiry for cleanup. Index refresh grants by account for account-wide revocation. Under the account lock, recheck active Member status, existing password and link validity. Consume the link, replace the password verifier, revoke remaining links and refresh grants, and increment `auth_version` in one transaction. A failed input validation leaves a live link usable. Retain terminal credential data only for the applicable rejection or retention window.
+Index recovery challenges by account for invalidation and by expiry for cleanup. Index refresh grants by account for account-wide revocation. Under the account lock, recheck the eligible member or business role, active status, existing password and link validity. Consume the link, replace the password verifier, revoke remaining links and refresh grants, and increment `auth_version` in one transaction. A failed input validation leaves a live link usable. Retain terminal credential data only for the applicable rejection or retention window.
 
 #### `business_invitations`
 

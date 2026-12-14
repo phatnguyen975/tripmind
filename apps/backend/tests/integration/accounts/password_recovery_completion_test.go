@@ -22,7 +22,14 @@ import (
 )
 
 func TestPasswordRecoveryCompletionRevokesSessionsAndOtherLinks(t *testing.T) {
-	ctx, db, sessions, store, tokens, now, oldHash, session := setupRecoverySession(t, "reset@example.test")
+	for _, role := range []string{accounts.RoleMember, accounts.RoleBusiness} {
+		t.Run(role, func(t *testing.T) { testPasswordRecoveryCompletionRevokesSessionsAndOtherLinks(t, role) })
+	}
+}
+
+func testPasswordRecoveryCompletionRevokesSessionsAndOtherLinks(t *testing.T, role string) {
+	t.Helper()
+	ctx, db, sessions, store, tokens, now, oldHash, session := setupRecoverySession(t, "reset@example.test", role)
 	delivery := &passwordRecoveryCapture{}
 	request := accounts.PasswordRecoveryRequest{Store: store, Delivery: delivery, WebOrigin: "https://tripmind.example"}
 	if _, err := request.Request(ctx, "reset@example.test", now); err != nil {
@@ -55,8 +62,9 @@ func TestPasswordRecoveryCompletionRevokesSessionsAndOtherLinks(t *testing.T) {
 	if _, err := (accounts.PasswordSignIn{Store: sessions, Passwords: accounts.NewPasswords(), Tokens: tokens}).SignIn(ctx, "reset@example.test", "OldPassword1!", now.Add(2*time.Minute)); !errors.Is(err, accounts.ErrSignInRejected) {
 		t.Fatalf("old password sign-in error = %v", err)
 	}
-	if _, err := (accounts.PasswordSignIn{Store: sessions, Passwords: accounts.NewPasswords(), Tokens: tokens}).SignIn(ctx, "reset@example.test", "Replacement2!", now.Add(2*time.Minute)); err != nil {
-		t.Fatalf("replacement password sign-in: %v", err)
+	replacementSession, err := (accounts.PasswordSignIn{Store: sessions, Passwords: accounts.NewPasswords(), Tokens: tokens}).SignIn(ctx, "reset@example.test", "Replacement2!", now.Add(2*time.Minute))
+	if err != nil || replacementSession.Account.Role != role {
+		t.Fatalf("replacement password sign-in role=%q, error=%v", replacementSession.Account.Role, err)
 	}
 	var storedHash string
 	var authVersion int64
@@ -74,7 +82,7 @@ func TestPasswordRecoveryCompletionRevokesSessionsAndOtherLinks(t *testing.T) {
 }
 
 func TestConcurrentPasswordRecoveryCompletionHasOneWinner(t *testing.T) {
-	ctx, db, sessions, store, tokens, now, _, _ := setupRecoverySession(t, "reset-race@example.test")
+	ctx, db, sessions, store, tokens, now, _, _ := setupRecoverySession(t, "reset-race@example.test", accounts.RoleMember)
 	delivery := &passwordRecoveryCapture{}
 	if _, err := (accounts.PasswordRecoveryRequest{Store: store, Delivery: delivery, WebOrigin: "https://tripmind.example"}).Request(ctx, "reset-race@example.test", now); err != nil {
 		t.Fatal(err)
@@ -134,7 +142,7 @@ func TestConcurrentPasswordRecoveryCompletionHasOneWinner(t *testing.T) {
 }
 
 func TestPasswordRecoveryVersusRefreshRevokesAnyRotatedCredential(t *testing.T) {
-	ctx, db, sessions, store, tokens, now, _, session := setupRecoverySession(t, "reset-refresh-race@example.test")
+	ctx, db, sessions, store, tokens, now, _, session := setupRecoverySession(t, "reset-refresh-race@example.test", accounts.RoleMember)
 	delivery := &passwordRecoveryCapture{}
 	if _, err := (accounts.PasswordRecoveryRequest{Store: store, Delivery: delivery, WebOrigin: "https://tripmind.example"}).Request(ctx, "reset-refresh-race@example.test", now); err != nil {
 		t.Fatal(err)
@@ -186,7 +194,7 @@ func TestPasswordRecoveryVersusRefreshRevokesAnyRotatedCredential(t *testing.T) 
 }
 
 func TestPasswordRecoveryCompletionRollsBackWhenSessionRevocationFails(t *testing.T) {
-	ctx, db, _, store, _, now, oldHash, _ := setupRecoverySession(t, "reset-rollback@example.test")
+	ctx, db, _, store, _, now, oldHash, _ := setupRecoverySession(t, "reset-rollback@example.test", accounts.RoleMember)
 	delivery := &passwordRecoveryCapture{}
 	if _, err := (accounts.PasswordRecoveryRequest{Store: store, Delivery: delivery, WebOrigin: "https://tripmind.example"}).Request(ctx, "reset-rollback@example.test", now); err != nil {
 		t.Fatal(err)
@@ -228,7 +236,7 @@ func TestPasswordRecoveryCompletionRollsBackWhenSessionRevocationFails(t *testin
 }
 
 func TestPasswordRecoveryRechecksEligibilityBeforeCommit(t *testing.T) {
-	ctx, db, _, store, _, now, oldHash, _ := setupRecoverySession(t, "reset-suspended@example.test")
+	ctx, db, _, store, _, now, oldHash, _ := setupRecoverySession(t, "reset-suspended@example.test", accounts.RoleBusiness)
 	delivery := &passwordRecoveryCapture{}
 	if _, err := (accounts.PasswordRecoveryRequest{Store: store, Delivery: delivery, WebOrigin: "https://tripmind.example"}).Request(ctx, "reset-suspended@example.test", now); err != nil {
 		t.Fatal(err)
@@ -277,7 +285,7 @@ func (h suspendingRecoveryHasher) Hash(ctx context.Context, _ string) (string, e
 	return "replacement-hash", nil
 }
 
-func setupRecoverySession(t *testing.T, email string) (context.Context, *sql.DB, postgres.AccountSessions, postgres.PasswordRecoveryRequests, accounts.AccessTokens, time.Time, string, accounts.Session) {
+func setupRecoverySession(t *testing.T, email, role string) (context.Context, *sql.DB, postgres.AccountSessions, postgres.PasswordRecoveryRequests, accounts.AccessTokens, time.Time, string, accounts.Session) {
 	t.Helper()
 	ctx, db, migrations, dsn := integrationtest.Postgres(t)
 	if _, err := migrations.Up(ctx); err != nil {
@@ -293,7 +301,7 @@ func setupRecoverySession(t *testing.T, email string) (context.Context, *sql.DB,
 	oldPassword := "OldPassword1!"
 	oldHash := "$argon2id$v=19$m=19456,t=2,p=1$" + encoding.EncodeToString(salt) + "$" + encoding.EncodeToString(argon2.IDKey([]byte(oldPassword), salt, 2, 19456, 1, 32))
 	if _, err := db.ExecContext(ctx, `INSERT INTO accounts (id,email,display_name,role,status,password_hash,activated_at)
-		VALUES (gen_random_uuid(),$1,'Recovery Member','member','active',$2,now())`, email, oldHash); err != nil {
+		VALUES (gen_random_uuid(),$1,'Recovery Account',$2,'active',$3,now())`, email, role, oldHash); err != nil {
 		t.Fatal(err)
 	}
 	store := postgres.PasswordRecoveryRequests{Pool: pool}

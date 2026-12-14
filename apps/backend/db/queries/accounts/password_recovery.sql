@@ -31,7 +31,7 @@ WHERE token_digest = $1 AND consumed_at IS NULL AND revoked_at IS NULL AND creat
 -- name: SetPasswordAndAdvanceAuthVersion :execrows
 UPDATE accounts
 SET password_hash = $2, auth_version = auth_version + 1
-WHERE id = $1 AND role = 'member' AND status = 'active' AND password_hash IS NOT NULL;
+WHERE id = $1 AND role IN ('member', 'business') AND status = 'active' AND password_hash IS NOT NULL;
 
 -- name: RevokeOtherPasswordRecoveryChallenges :execrows
 UPDATE member_password_recovery_challenges

@@ -37,7 +37,8 @@ The following behavioral decisions were confirmed by the stakeholder on 2026-12-
 
 - General account search, inspection, suspension, and reactivation across member and business accounts ([FEAT-010](../FEAT-010/feature.agenix.json)); FEAT-009 enforces current suspension status on eligibility checks.
 - Business promotional post creation, editing, and moderation ([FEAT-016](../FEAT-016/feature.agenix.json)).
-- Public business self-registration, Google sign-in or linking for businesses, member interest profiles, or self-service email password recovery (governed by [FEAT-001](../FEAT-001/spec.md)).
+- Public business self-registration, Google sign-in or linking for businesses, and member interest profiles.
+- Business password recovery follows the shared account rules in [FEAT-001](../FEAT-001/spec.md#4-business-rules).
 - Deleting provisioned accounts, editing a business account's email or display name after creation, or changing a business avatar after activation.
 - Returning raw invitation tokens in API responses, logs, traces, or persistent storage.
 

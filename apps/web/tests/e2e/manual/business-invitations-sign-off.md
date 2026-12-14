@@ -23,9 +23,10 @@ Complete each flow using **keyboard only** (`Tab`, `Shift+Tab`, `Enter`, `Space`
 
 Before public exposure of FEAT-009, verify the following in an **authorized isolated release-candidate environment** using synthetic accounts:
 
-1. **Real External Email Delivery (Resend):**
-   - Provision a synthetic business account and verify the invitation email arrives via Resend with the `/business-invitations/activate?token=...` link.
+1. **External Email Delivery via Gmail API:**
+   - Provision a synthetic business account and verify that an external synthetic inbox receives the invitation from the configured Gmail address with the `/business-invitations/activate?token=...` link.
    - Confirm delivery-failure recovery via reissuance and explicit revocation.
+   - After activating the business account, request a password reset for the same address. Use the link received in Gmail to set a new password. Verify that the previous session and password are rejected and that signing in with the replacement password retains the `business` role.
 2. **Controlled R2 Media Storage:**
    - Complete recipient activation with an optional avatar (`<= 2 MiB`, `image/png`/`image/jpeg`/`image/webp`) and verify the avatar object is stored in the controlled R2 bucket and served from the configured `R2_PUBLIC_BASE_URL`.
 3. **Confidentiality and Cache Isolation (`NFR-002`):**
