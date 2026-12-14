@@ -108,6 +108,12 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		services.AgentSnapshots = &planning.AgentSnapshots{
 			Sessions: sessions, Groups: evaluator.Groups, Runs: postgres.PlanningAgentSnapshots{Pool: pool},
 		}
+		services.AgentAllowance = planning.AgentAllowanceReader{
+			Sessions:   sessions,
+			Groups:     evaluator.Groups,
+			Allowances: postgres.PlanningAgentAllowances{Pool: pool},
+			Now:        time.Now,
+		}
 		services.AgentProposals = &planning.AgentProposals{
 			Runs: *services.AgentSnapshots, Proposals: postgres.PlanningAgentSnapshots{Pool: pool},
 			Releases: facts, Display: facts,
