@@ -13,7 +13,10 @@ import (
 
 // AgentGenerationPromptRevision names the generation stage's instructions. The
 // execution profile records it, so a run cannot resume on other instructions.
-const AgentGenerationPromptRevision = "generation-2"
+//
+// Revision 3 asks for a JSON object and states the output schema after the
+// instructions instead of sending the schema as the response format.
+const AgentGenerationPromptRevision = "generation-3"
 
 // AgentPromptRevision is what a server that runs both stages records in its
 // execution profile.

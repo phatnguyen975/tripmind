@@ -70,22 +70,42 @@ For each completed proposal, use the `proposal of <run ID>` attachment and the c
 
 ## Run Metadata
 
-| Field                                         | Source                                                                                                                                    | Value                      |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| Tested revision (commit and branch)           | `git rev-parse --short HEAD` and the branch, with a clean worktree                                                                        | _pending_                  |
-| Run date and time (Asia/Ho_Chi_Minh)          | The start of the run                                                                                                                      | _pending_                  |
-| Checked release and digest                    | The harness ready line, and `published` in the `migration status` attachment                                                              | `hcm-r9`, digest _pending_ |
-| Holiday calendar versions                     | `calendars` in the `migration status` attachment                                                                                          | _pending_                  |
-| Resolved model profile version                | `profileVersion` in the settings file. The harness configures it, and each run pins it at admission. The session state does not report it | _pending_                  |
-| Configured model ID                           | `modelId` in the settings file                                                                                                            | _pending_                  |
-| Model ID reported by the provider             | `model` of each metered call in the `model calls of <run ID>` attachments. Record every distinct value                                    | _pending_                  |
-| Endpoint host (no path or key)                | `endpoint` in the settings file                                                                                                           | _pending_                  |
-| Browser and Playwright version                | `npx playwright --version` and the Chromium version it installs                                                                           | _pending_                  |
-| Harness ceilings (`maxRequests`, `maxTokens`) | `ceilings` in the `meter ceilings` attachment                                                                                             | _pending_                  |
-| Ceiling reached, if any                       | `reached` in the `meter ceilings` attachment, and any call with the outcome `refused`                                                     | _pending_                  |
-| Account cap, scope and tier                   | The provider account settings                                                                                                             | _pending_                  |
-| Person who set or approved the account cap    | The cap owner                                                                                                                             | _pending_                  |
-| Pricing page URL, date read and prices        | The provider's pricing page on the run date                                                                                               | _pending_                  |
+| Field                                         | Source                                                                                                                                    | Value                                                                                          |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Tested revision (commit and branch)           | `git rev-parse --short HEAD` and the branch, with a clean worktree                                                                        | _pending_                                                                                      |
+| Run date and time (Asia/Ho_Chi_Minh)          | The start of the run                                                                                                                      | _pending_                                                                                      |
+| Checked release and digest                    | The harness ready line, and `published` in the `migration status` attachment                                                              | `hcm-r9`, digest _pending_                                                                     |
+| Holiday calendar versions                     | `calendars` in the `migration status` attachment                                                                                          | _pending_                                                                                      |
+| Resolved model profile version                | `profileVersion` in the settings file. The harness configures it, and each run pins it at admission. The session state does not report it | _pending_                                                                                      |
+| Configured model ID                           | `modelId` in the settings file                                                                                                            | _pending_                                                                                      |
+| Model request shape                           | The prompt revisions in the resolved profile version. See [Request Shape](#request-shape)                                                 | `json_object` with the output schema stated after the instructions (`proposal-2+generation-3`) |
+| Model ID reported by the provider             | `model` of each metered call in the `model calls of <run ID>` attachments. Record every distinct value                                    | _pending_                                                                                      |
+| Endpoint host (no path or key)                | `endpoint` in the settings file                                                                                                           | _pending_                                                                                      |
+| Browser and Playwright version                | `npx playwright --version` and the Chromium version it installs                                                                           | _pending_                                                                                      |
+| Harness ceilings (`maxRequests`, `maxTokens`) | `ceilings` in the `meter ceilings` attachment                                                                                             | _pending_                                                                                      |
+| Ceiling reached, if any                       | `reached` in the `meter ceilings` attachment, and any call with the outcome `refused`                                                     | _pending_                                                                                      |
+| Account cap, scope and tier                   | The provider account settings                                                                                                             | _pending_                                                                                      |
+| Person who set or approved the account cap    | The cap owner                                                                                                                             | _pending_                                                                                      |
+| Pricing page URL, date read and prices        | The provider's pricing page on the run date                                                                                               | _pending_                                                                                      |
+
+### Request Shape
+
+From `proposal-2` and `generation-3`, each request declares the stage's tools, asks for `response_format` of type `json_object`, and states the stage's output schema after the instructions. The backend checks every answer and tool argument against the pinned schemas, and an answer that breaks them goes to repair. The earlier bundle sent the output schema as a `json_schema` response format, so the provider constrained the answer to it.
+
+The Gemini endpoint refused that request. These probes on 2026-12-14 sent the adapter's own test request to `gemini-3.8-flash`, with one part changed at a time:
+
+| Request                                                                                                                        | Result                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Tools and the full stage schema as `json_schema` (the earlier bundle)                                                          | Refused: 400 `INVALID_ARGUMENT`                                                       |
+| The full stage schema as `json_schema`, no tools                                                                               | Refused: 400, the schema "produces a constraint that has too many states for serving" |
+| A small schema (without `minItems`, `maxItems`, `minimum`, `maximum`, `format`, `minLength`, `maxLength`, `pattern`), no tools | Accepted                                                                              |
+| Tools only                                                                                                                     | Accepted, with a `get_profile` call                                                   |
+| Tools and the small schema as `json_schema`                                                                                    | Refused: 400 `INVALID_ARGUMENT`                                                       |
+| Tools and `json_object`                                                                                                        | Accepted, with a `get_profile` call                                                   |
+
+`gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash` and `gemini-3-flash-preview` refused the earlier bundle's request in the same way.
+
+Open question for [ADR 0012](../../../../../docs/blueprint/decisions/0012-hosted-model-api.md) and feature acceptance: the ADR requires a provider change to pass "the same tool, output and usage contract". The maintainer must decide whether that contract is met when only the backend holds the answer to the output schema and the provider does not constrain it, and whether the record of this request shape needs an amendment to the ADR.
 
 ### Model Probe
 

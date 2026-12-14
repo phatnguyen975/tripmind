@@ -10,7 +10,10 @@ import (
 
 // AgentProposalPromptRevision names the proposal stage's instructions. The
 // execution profile records it, so a run cannot resume on other instructions.
-const AgentProposalPromptRevision = "proposal-1"
+//
+// Revision 2 asks for a JSON object and states the output schema after the
+// instructions instead of sending the schema as the response format.
+const AgentProposalPromptRevision = "proposal-2"
 
 const agentProposalInstructions = `You propose places for a short trip. The user message is JSON with the trip
 dates and daily time windows, the starting place, the run language and the

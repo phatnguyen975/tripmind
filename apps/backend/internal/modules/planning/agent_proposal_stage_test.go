@@ -222,7 +222,7 @@ func TestAgentProposalStageSendsOnlyScopedTripInputs(t *testing.T) {
 	if string(got) != string(wanted) {
 		t.Errorf("input = %s, want %s", got, wanted)
 	}
-	if request.Stage != "proposal" || request.AdvertisesChecks || request.Profile.PromptRevision != "proposal-1" ||
+	if request.Stage != "proposal" || request.AdvertisesChecks || request.Profile.PromptRevision != "proposal-2" ||
 		request.Instructions != agentProposalInstructions {
 		t.Errorf("request = %+v", request)
 	}
@@ -233,7 +233,7 @@ func TestAgentProposalStageSendsOnlyScopedTripInputs(t *testing.T) {
 func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 	digest := sha256.Sum256([]byte(agentProposalInstructions))
 	const pinned = "901b28882dc79259931f68d1c96e71498940d4a74738aaabc1ef1bf83611bdc9"
-	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-1" || got != pinned {
+	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-2" || got != pinned {
 		t.Errorf("instructions of %s have digest %s, pinned %s", AgentProposalPromptRevision, got, pinned)
 	}
 }
