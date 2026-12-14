@@ -264,6 +264,24 @@ describe("Agent allowance: no runs left", () => {
     await waitFor(() => expect(starts).toHaveLength(2));
     expect(starts[1]).toBe(starts[0]);
   });
+  it("does not resend a Start the queue refused once no runs are left", async () => {
+    serveWorkspace();
+    serveAllowance(answer({ used: 4, remaining: 1 }), exhausted);
+    const starts = serveStarts(() => problem("agent-queue-unavailable", 503));
+    const user = userEvent.setup();
+    renderWorkspace();
+    const region = await panel();
+    await within(region).findByText("Còn lượt");
+    await user.click(startButton());
+    await within(region).findByRole("alert");
+    await user.click(refreshButton());
+    await within(region).findByText("Hết lượt hôm nay");
+
+    await user.click(within(region).getByRole("button", { name: "Thử lại" }));
+    await delay(50);
+    expect(starts).toHaveLength(1);
+    expect(startButton()).toHaveFocus();
+  });
 });
 
 describe("Agent allowance: refresh", () => {
