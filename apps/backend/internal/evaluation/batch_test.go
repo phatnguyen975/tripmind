@@ -140,7 +140,8 @@ func (w *workspace) snapshot() map[string]string {
 			return err
 		}
 		content := ""
-		if !entry.IsDir() {
+		// A link is recorded by its name alone: it may point to a directory or nowhere.
+		if entry.Type().IsRegular() {
 			raw, err := os.ReadFile(path)
 			if err != nil {
 				return err
