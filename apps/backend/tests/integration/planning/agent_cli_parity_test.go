@@ -78,9 +78,9 @@ func parityResult(t *testing.T, result *planning.AgentAvailableResult[planning.A
 	return string(encoded)
 }
 
-// parityBatch holds nine places and one request of the group that the
+// parityBatch holds the given number of places and one request of the group that the
 // PostgreSQL run is admitted for.
-func parityBatch(t *testing.T) evaluation.Batch {
+func parityBatch(t *testing.T, eligible int) evaluation.Batch {
 	t.Helper()
 	root := t.TempDir()
 	if err := os.CopyFS(root, os.DirFS("../../../internal/evaluation/testdata/valid")); err != nil {
@@ -97,13 +97,13 @@ func parityBatch(t *testing.T) evaluation.Batch {
 	var ids, items []string
 	var places []map[string]any
 	var minutes [][]int
-	for i := range 9 {
+	for i := range eligible {
 		id := fmt.Sprintf("p%03d", i+1)
 		place := maps.Clone(list[0])
 		place["id"], place["name"] = id, "Synthetic Museum "+id
 		places, ids = append(places, place), append(ids, id)
 		items = append(items, fmt.Sprintf(`{"item_id":"%s-ticket","place_id":"%[1]s","name":"Admission","kind":"ticket","price_vnd":40000}`, id))
-		row := slices.Repeat([]int{10}, 9)
+		row := slices.Repeat([]int{10}, eligible)
 		row[i] = 0
 		minutes = append(minutes, row)
 	}
@@ -286,7 +286,8 @@ func throughPostgres(t *testing.T, batch evaluation.Batch, steps []parityStep) p
 // FEAT-007-T02.5.AC4: the same scripts end alike through the CLI's isolated
 // store and the application's PostgreSQL store.
 func TestAgentCLIAndApplicationStoresBoundARunAlike(t *testing.T) {
-	batch := parityBatch(t)
+	// Seven eligible places are one too few for a complete proposal.
+	batch, scarce := parityBatch(t, 9), parityBatch(t, 7)
 	var places []string
 	for i := range 9 {
 		places = append(places, fmt.Sprintf("p%03d", i+1))
@@ -349,11 +350,17 @@ func TestAgentCLIAndApplicationStoresBoundARunAlike(t *testing.T) {
 		name           string
 		steps          []parityStep
 		state, outcome string
+		// scarce runs the script on the batch of seven places.
+		scarce bool
 	}{
 		{name: "completed", steps: quick(read, proposal(9), valid), state: "completed"},
 		{name: "rejected calls and a repair", steps: quick(added, read, proposal(9), refused, valid), state: "completed"},
 		{name: "fewer candidates than eligible places", steps: quick(read, proposal(7)),
 			state: "failed", outcome: "invalidModelOutput"},
+		{name: "candidate shortfall", steps: quick(calls(
+			call("1", "get_profile", `{"members":["traveler-1","traveler-2"]}`), call("2", "search_places", `{}`),
+			call("3", "get_menu", asJSON(map[string]any{"places": places[:7]}))), proposal(7)),
+			state: "failed", outcome: "candidateShortfall", scarce: true},
 		{name: "no allowance to confirm", steps: timed(quick(read, proposal(9)), 60*time.Second, 30*time.Second),
 			state: "awaiting_confirmation", outcome: "agent-run-limit-reached"},
 		{name: "repair limit", steps: quick(read, proposal(9), refused, refused, refused),
@@ -367,6 +374,10 @@ func TestAgentCLIAndApplicationStoresBoundARunAlike(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			batch := batch
+			if tc.scarce {
+				batch = scarce
+			}
 			application := throughPostgres(t, batch, tc.steps)
 			if application.State != tc.state || application.Outcome != tc.outcome {
 				t.Errorf("application = %s/%s, want %s/%s", application.State, application.Outcome, tc.state, tc.outcome)
