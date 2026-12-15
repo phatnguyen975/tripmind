@@ -2,6 +2,7 @@
   {
     "id": "p001",
     "name": "Synthetic Museum",
+    "name_en": "Synthetic History Museum",
     "category": "museum",
     "category_vi": "Bảo tàng",
     "district": "District 1",
@@ -83,6 +84,7 @@
   {
     "id": "p002",
     "name": "Synthetic Night Market",
+    "name_en": null,
     "category": "market",
     "category_vi": "Chợ",
     "district": "District 1",

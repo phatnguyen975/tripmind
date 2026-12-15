@@ -92,6 +92,7 @@ func copyPlace(place planning.AgentPlace) planning.AgentPlace {
 	for day, periods := range place.Facts.WeeklyHours {
 		place.Facts.WeeklyHours[day] = slices.Clone(periods)
 	}
+	place.Facts.NameEN = copyOf(place.Facts.NameEN)
 	place.Facts.DefaultVisitChargeVND = copyOf(place.Facts.DefaultVisitChargeVND)
 	place.Options = slices.Clone(place.Options)
 	return place

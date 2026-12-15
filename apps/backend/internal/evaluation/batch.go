@@ -30,8 +30,10 @@ type Batch struct {
 
 // Place is one checked place of the shared dataset.
 type Place struct {
-	ID         planning.PlaceID
-	Name       string
+	ID   planning.PlaceID
+	Name string
+	// NameEN is nil when the dataset has no English name.
+	NameEN     *string
 	Category   string
 	CategoryVI string
 	District   string

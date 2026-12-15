@@ -30,6 +30,9 @@ func TestLoadBatchReadsTheSharedDataset(t *testing.T) {
 	if len(museum.Opening[time.Monday]) != 0 {
 		t.Errorf("museum is open on Monday: %v", museum.Opening[time.Monday])
 	}
+	if museum.NameEN == nil || *museum.NameEN != "Synthetic History Museum" || market.NameEN != nil || cafe.NameEN != nil {
+		t.Errorf("english names = %v, %v, %v", museum.NameEN, market.NameEN, cafe.NameEN)
+	}
 	want := []evaluation.Period{{OpensAt: 8 * 60, ClosesAt: 11*60 + 30}, {OpensAt: 13 * 60, ClosesAt: 17 * 60}}
 	if !reflect.DeepEqual(museum.Opening[time.Sunday], want) {
 		t.Errorf("museum Sunday = %v", museum.Opening[time.Sunday])

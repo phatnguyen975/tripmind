@@ -134,6 +134,10 @@ func TestScopeKeepsTheCheckedFacts(t *testing.T) {
 		facts.Outdoor || facts.TypicalDurationMin != 60 || !market.Facts.Outdoor {
 		t.Errorf("museum = %+v", facts)
 	}
+	// Rationale grounding reads both names, so the English one is kept.
+	if facts.NameEN == nil || *facts.NameEN != "Synthetic History Museum" || market.Facts.NameEN != nil {
+		t.Errorf("english names = %v, %v", facts.NameEN, market.Facts.NameEN)
+	}
 	if museum.Type != "museum" || museum.District != "District 1" || museum.PriceLevel != 2 || museum.Description != "Synthetic exhibits" {
 		t.Errorf("museum = %+v", museum)
 	}
@@ -550,6 +554,7 @@ func scribble(t *testing.T, scope *evaluation.Scope) {
 	places[0].Facts.WeeklyHours[1][0].OpensAt = 1
 	places[0].Options[0].PriceVND = 1
 	*places[0].Facts.DefaultVisitChargeVND = 1
+	*places[0].Facts.NameEN = "x"
 	forecast, err := scope.Evaluator().Forecasts.Forecast(t.Context(), 1, 2)
 	if err != nil {
 		t.Fatal(err)

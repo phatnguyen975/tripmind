@@ -87,7 +87,7 @@ func releaseOf(batch Batch) []planning.AgentPlace {
 	release := make([]planning.AgentPlace, len(batch.Places))
 	for i, place := range batch.Places {
 		facts := places.PlanningPlace{
-			ID: string(place.ID), NameVI: place.Name, Latitude: place.Lat, Longitude: place.Lon,
+			ID: string(place.ID), NameVI: place.Name, NameEN: copyOf(place.NameEN), Latitude: place.Lat, Longitude: place.Lon,
 			Outdoor: place.Outdoor, TypicalDurationMin: place.DurationMinutes, DefaultVisitChargeVND: new(int64),
 		}
 		for weekday, periods := range place.Opening {

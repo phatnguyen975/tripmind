@@ -128,7 +128,10 @@ func loadPlaces(path string, batch *Batch, r *report) map[planning.PlaceID]bool 
 			PriceLevel:      whole("price_level", 4),
 			DurationMinutes: whole("typical_duration_min", 24*60),
 		}
-		// The description is optional: no rule reads it.
+		// The English name and the description are optional, as in the scorer.
+		if name, ok := text(entry["name_en"]); ok {
+			place.NameEN = &name
+		}
 		place.Description, _ = entry["description"].(string)
 		switch entry["indoor_outdoor"] {
 		case "outdoor":
