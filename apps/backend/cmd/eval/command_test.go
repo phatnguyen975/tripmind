@@ -56,13 +56,21 @@ func runCommand(t *testing.T, args []string) (got result, modelHits, forecastHit
 	return runBuilt(t, executable, args, http.StatusBadGateway, "")
 }
 
-// runBuilt runs a built command with a loopback fake model. The forecast base
-// URL is fixed in the backend, so a recording proxy stands for the forecast
-// source: it receives every request that leaves the loopback. The command runs
-// without database settings and away from any .env file.
+// runBuilt runs a built command with a loopback fake model that gives one
+// answer.
 func runBuilt(t *testing.T, path string, args []string, status int, body string) (got result, modelHits, forecastHits int32) {
 	t.Helper()
 	model, modelCounter := recorder(t, status, body)
+	got, forecastHits = runAgainst(t, path, args, model)
+	return got, modelCounter.Load(), forecastHits
+}
+
+// runAgainst runs a built command with the loopback model at the URL. The
+// forecast base URL is fixed in the backend, so a recording proxy stands for
+// the forecast source: it receives every request that leaves the loopback. The
+// command runs without database settings and away from any .env file.
+func runAgainst(t *testing.T, path string, args []string, model string) (got result, forecastHits int32) {
+	t.Helper()
 	proxy, proxyCounter := recorder(t, http.StatusBadGateway, "")
 	command := exec.CommandContext(t.Context(), path, args...)
 	command.Dir = t.TempDir()
@@ -87,7 +95,7 @@ func runBuilt(t *testing.T, path string, args []string, status int, body string)
 		t.Fatal(err)
 	}
 	got = result{command.ProcessState.ExitCode(), stdout.String(), stderr.String()}
-	return got, modelCounter.Load(), proxyCounter.Load()
+	return got, proxyCounter.Load()
 }
 
 func edit(t *testing.T, path, old, replacement string) {
