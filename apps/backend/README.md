@@ -279,7 +279,7 @@ govulncheck ./...
 go test -tags integration -count=1 -timeout 20m -v ./tests/integration/...
 ```
 
-Format commands should print no filenames. The race test requires CGO and a compatible C compiler. Run `go mod tidy` after changing dependencies.
+Format commands should print no filenames. The race test requires CGO and a compatible C compiler. The `cmd/eval` tests run the published [evaluation scorer](../../tests/evaluation/README.md), so `go test` requires Node.js 22 or later on `PATH` and fails without it. Run `go mod tidy` after changing dependencies.
 
 ### Live Contracts
 
