@@ -27,7 +27,11 @@ type runStore struct {
 	usage          planning.AgentUsage
 	// accountedAt is zero while the run waits and processing is not counted.
 	accountedAt time.Time
-	events      int64
+	// elapsed is the measured processing time of the stages that ended. The
+	// shared usage stops at the allowance, so it cannot show an overrun.
+	claimedAt time.Time
+	elapsed   time.Duration
+	events    int64
 	// pending is the dispatch that is reserved and not yet settled.
 	pending *pendingDispatch
 
@@ -67,7 +71,7 @@ func (s *runStore) Claim(_ context.Context, _ int, lease time.Duration) (plannin
 	}
 	now := s.clock()
 	s.queued, s.state = false, "processing"
-	s.accountedAt = now
+	s.accountedAt, s.claimedAt = now, now
 	s.claim.ExpiresAt = now.Add(lease)
 	return s.claim, true, nil
 }
@@ -125,6 +129,7 @@ func (s *runStore) CommitAgentStage(_ context.Context, claim planning.AgentClaim
 	}
 	if state != "processing" {
 		s.accountedAt = time.Time{}
+		s.elapsed += now.Sub(s.claimedAt)
 	}
 	if data != nil {
 		s.checkpoint = planning.AgentStageCheckpoint{Version: 1, Stage: claim.Stage, StageRevision: claim.StageRevision, Data: scope}

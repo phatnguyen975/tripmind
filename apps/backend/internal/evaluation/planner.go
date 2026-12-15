@@ -37,6 +37,13 @@ type RequestRun struct {
 	Usage          planning.AgentUsage
 	Selection      *planning.AgentConfirmedSelection
 	Result         *planning.AgentAvailableResult[planning.AgentStageResult]
+	// Elapsed is the measured processing time of both stages. Unlike the
+	// charged time of Usage it has no cap.
+	Elapsed time.Duration
+	// Plan is the request's line of the plans file, or nil. Reason then says
+	// why there is none.
+	Plan   *Plan
+	Reason string
 }
 
 // claimLease bounds one stage. It exceeds the processing allowance, so the
@@ -96,6 +103,7 @@ func (p Planner) run(ctx context.Context, batch Batch, request Request) (Request
 	closeRecord := func(rejected string) RequestRun {
 		record.State, record.Outcome, record.Usage = store.state, cmp.Or(rejected, store.outcome), store.usage
 		record.Selection, record.Result = store.selection, store.checkpoint.Data.Result
+		record.Elapsed = store.elapsed
 		return record
 	}
 	stage := func() error {
@@ -129,7 +137,9 @@ func (p Planner) run(ctx context.Context, batch Batch, request Request) (Request
 			return closeRecord(""), err
 		}
 	}
-	return closeRecord(rejected), nil
+	run := closeRecord(rejected)
+	run.Plan, run.Reason, err = planOf(run)
+	return run, err
 }
 
 // intercepted is execute, unless a test sees the reports of its dispatches.

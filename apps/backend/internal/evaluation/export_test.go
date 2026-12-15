@@ -16,3 +16,6 @@ func Reviewing(p Planner, reviewed func(current int64) int64) Planner {
 	p.reviewed = reviewed
 	return p
 }
+
+// PlanOf is what a run exports.
+var PlanOf = planOf

@@ -33,6 +33,10 @@ type scriptedModel struct {
 	asked  int
 	// refused is how many drafts schedule a stop outside the daily window.
 	refused int
+	// draft replaces the draft of a generation turn.
+	draft string
+	// outage makes the provider unavailable once the refused drafts are used.
+	outage bool
 	// rounds are the tool rounds of a proposal, in place of the default one.
 	rounds [][]planning.AgentToolCall
 	// members are the participants each candidate is scored for.
@@ -50,6 +54,12 @@ func (m *scriptedModel) Turn(_ context.Context, request planning.AgentModelReque
 	m.asked++
 	m.now = m.now.Add(took)
 	if request.Stage == "generation" {
+		if m.outage && m.refused == 0 {
+			return planning.AgentModelTurn{}, &planning.AgentModelError{Failure: planning.AgentProviderUnavailable}
+		}
+		if m.draft != "" {
+			return planning.AgentModelTurn{Output: json.RawMessage(m.draft)}, nil
+		}
 		start, end := "09:00", "10:00"
 		if m.refused > 0 {
 			m.refused, start, end = m.refused-1, "06:00", "07:00"
