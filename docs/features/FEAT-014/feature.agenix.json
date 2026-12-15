@@ -80,5 +80,42 @@
       },
       "responsibility": "NFR-04. Verify edit authorization, conflicts, validation and preservation of the last accepted schedule."
     }
+  ],
+  "tickets": [
+    {
+      "id": "FEAT-014-T01",
+      "native-ref": {
+        "number": 767,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/767"
+      }
+    },
+    {
+      "id": "FEAT-014-T02",
+      "native-ref": {
+        "number": 768,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/768"
+      }
+    },
+    {
+      "id": "FEAT-014-T03",
+      "native-ref": {
+        "number": 769,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/769"
+      }
+    },
+    {
+      "id": "FEAT-014-T04",
+      "native-ref": {
+        "number": 770,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/770"
+      }
+    },
+    {
+      "id": "FEAT-014-T05",
+      "native-ref": {
+        "number": 771,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/771"
+      }
+    }
   ]
 }
