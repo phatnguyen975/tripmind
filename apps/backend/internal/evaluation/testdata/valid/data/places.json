@@ -1,0 +1,187 @@
+[
+  {
+    "id": "p001",
+    "name": "Synthetic Museum",
+    "category": "museum",
+    "category_vi": "Bảo tàng",
+    "district": "District 1",
+    "address": "Synthetic Museum street, District 1",
+    "lat": 10.7769,
+    "lon": 106.7009,
+    "indoor_outdoor": "indoor",
+    "ticket_price_vnd": 0,
+    "price_level": 2,
+    "typical_duration_min": 60,
+    "interests": [
+      "food"
+    ],
+    "opening_hours": {
+      "mon": [],
+      "tue": [
+        [
+          "08:00",
+          "11:30"
+        ],
+        [
+          "13:00",
+          "17:00"
+        ]
+      ],
+      "wed": [
+        [
+          "08:00",
+          "11:30"
+        ],
+        [
+          "13:00",
+          "17:00"
+        ]
+      ],
+      "thu": [
+        [
+          "08:00",
+          "11:30"
+        ],
+        [
+          "13:00",
+          "17:00"
+        ]
+      ],
+      "fri": [
+        [
+          "08:00",
+          "11:30"
+        ],
+        [
+          "13:00",
+          "17:00"
+        ]
+      ],
+      "sat": [
+        [
+          "08:00",
+          "11:30"
+        ],
+        [
+          "13:00",
+          "17:00"
+        ]
+      ],
+      "sun": [
+        [
+          "08:00",
+          "11:30"
+        ],
+        [
+          "13:00",
+          "17:00"
+        ]
+      ]
+    },
+    "checked_at": "2026-11-24"
+  },
+  {
+    "id": "p002",
+    "name": "Synthetic Night Market",
+    "category": "market",
+    "category_vi": "Chợ",
+    "district": "District 1",
+    "address": "Synthetic Night Market street, District 1",
+    "lat": 10.772,
+    "lon": 106.698,
+    "indoor_outdoor": "outdoor",
+    "ticket_price_vnd": 0,
+    "price_level": 2,
+    "typical_duration_min": 60,
+    "interests": [
+      "food"
+    ],
+    "opening_hours": {
+      "mon": [
+        [
+          "18:00",
+          "26:00"
+        ]
+      ],
+      "tue": [
+        [
+          "18:00",
+          "26:00"
+        ]
+      ],
+      "wed": [
+        [
+          "18:00",
+          "26:00"
+        ]
+      ],
+      "thu": [
+        [
+          "18:00",
+          "26:00"
+        ]
+      ],
+      "fri": [
+        [
+          "18:00",
+          "26:00"
+        ]
+      ],
+      "sat": [
+        [
+          "18:00",
+          "26:00"
+        ]
+      ],
+      "sun": [
+        [
+          "18:00",
+          "26:00"
+        ]
+      ]
+    },
+    "checked_at": "2026-11-24"
+  },
+  {
+    "id": "p003",
+    "name": "Synthetic Cafe",
+    "category": "cafe",
+    "category_vi": "Quán cà phê",
+    "district": "District 1",
+    "address": "Synthetic Cafe street, District 1",
+    "lat": 10.78,
+    "lon": 106.704,
+    "indoor_outdoor": "indoor",
+    "ticket_price_vnd": 0,
+    "price_level": 2,
+    "typical_duration_min": 60,
+    "interests": [
+      "food"
+    ],
+    "opening_hours": {
+      "mon": [
+        [
+          "00:00",
+          "48:00"
+        ]
+      ],
+      "tue": [],
+      "wed": [
+        [
+          "00:00",
+          "48:00"
+        ]
+      ],
+      "thu": [],
+      "fri": [
+        [
+          "00:00",
+          "48:00"
+        ]
+      ],
+      "sat": [],
+      "sun": []
+    },
+    "checked_at": "2026-11-24"
+  }
+]

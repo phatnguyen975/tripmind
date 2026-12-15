@@ -1,0 +1,2 @@
+{"id":"r01","asOf":"2026-12-14","dates":["2026-12-14"],"hours":{"from":"08:00","to":"18:00"},"startingPoint":"p001","budget":{"kind":"individual","amount":300000},"interests":{"me":["history"]}}
+{"id":"r02","asOf":"2026-12-14","dates":["2026-12-20","2026-12-21"],"hours":{"from":"17:30","to":"24:00"},"startingPoint":"p002","budget":{"kind":"group","total":900000,"members":[{"id":"m1","cap":200000},{"id":"m2","cap":null},{"id":"m3"}]},"interests":{"m1":["food"],"m2":[],"m3":["nature","markets"]}}

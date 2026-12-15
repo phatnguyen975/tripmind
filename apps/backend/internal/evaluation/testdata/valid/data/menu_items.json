@@ -1,0 +1,30 @@
+[
+  {
+    "item_id": "p001-ticket",
+    "place_id": "p001",
+    "name": "Admission",
+    "kind": "ticket",
+    "price_vnd": 40000
+  },
+  {
+    "item_id": "p002-drink",
+    "place_id": "p002",
+    "name": "Sugarcane juice",
+    "kind": "drink",
+    "price_vnd": 15000
+  },
+  {
+    "item_id": "p003-food",
+    "place_id": "p003",
+    "name": "Banh mi",
+    "kind": "food",
+    "price_vnd": 35000
+  },
+  {
+    "item_id": "p003-service",
+    "place_id": "p003",
+    "name": "Free entry",
+    "kind": "service",
+    "price_vnd": 0
+  }
+]
