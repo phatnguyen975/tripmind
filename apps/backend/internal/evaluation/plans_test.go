@@ -41,7 +41,7 @@ func TestPlanCountsMatchTheLogAndTimeExcludesTheWaits(t *testing.T) {
 			}
 			return reports
 		})
-	// The wait for confirmation and for a free executor.
+	// The wait for confirmation. The isolated store claims queued work at once.
 	planner = evaluation.Reviewing(planner, func(current int64) int64 {
 		model.now = model.now.Add(10 * time.Minute)
 		return current
@@ -114,6 +114,30 @@ func TestOnlyACompletedOrLimitedCheckedResultHasAPlan(t *testing.T) {
 				t.Errorf("plan lines = %v", lines)
 			}
 		})
+	}
+}
+
+// A limit that cuts off a mandatory check leaves a preview that no calculator
+// priced, so there is no cost to export.
+func TestAnUncheckedPreviewHasNoPlan(t *testing.T) {
+	batch, model := plannerBatch(t, 9)
+	batch.Requests = batch.Requests[:1]
+	planner := evaluation.Intercepting(model.planner(),
+		func(request planning.AgentDispatchRequest, reports []planning.AgentAttemptReport) []planning.AgentAttemptReport {
+			if request.Operation == planning.AgentCostCheck {
+				model.now = model.now.Add(90 * time.Second)
+			}
+			return reports
+		})
+	runs, err := planner.Run(t.Context(), batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := runs[0]
+	if got.State != "limited" || got.Plan != nil || got.Reason != "processingLimit" ||
+		got.Result == nil || got.Result.Value.Validation != "unchecked" || len(got.Attempts) != proposalTool+1 {
+		t.Errorf("run = %+v, want an unchecked preview without a plan after %d rows", got, proposalTool+1)
 	}
 }
 
