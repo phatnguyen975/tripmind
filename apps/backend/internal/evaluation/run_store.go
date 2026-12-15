@@ -118,7 +118,7 @@ func (s *runStore) CommitAgentStage(_ context.Context, claim planning.AgentClaim
 		if err != nil {
 			return err
 		}
-		s.usage, s.accountedAt = usage, now
+		s.usage, s.accountedAt = charged(usage), now
 	}
 	// A complete proposal leaves the checkpoint to wait for confirmation.
 	if state == "awaiting_confirmation" {
@@ -148,6 +148,7 @@ func (s *runStore) ReserveDispatch(_ context.Context, claim planning.AgentClaim,
 	if err != nil {
 		return none, err
 	}
+	usage = charged(usage)
 	allowed, err := usage.Allow(request.Operation, request.BatchSize)
 	if err != nil {
 		return none, err
@@ -159,13 +160,14 @@ func (s *runStore) ReserveDispatch(_ context.Context, claim planning.AgentClaim,
 	usage.ToolAttempts += allowed.ToolAttempts
 	usage.RepairRounds += allowed.RepairRounds
 	usage.Processing += window
+	usage = charged(usage)
 	s.usage, s.accountedAt = usage, now
 	reservation := planning.AgentDispatchReservation{
 		RunID: claim.RunID, FirstEventNo: s.events + 1, AttemptCount: max(1, allowed.ToolAttempts),
 		Deadline: now.Add(window),
 	}
 	s.events += int64(reservation.AttemptCount)
-	s.pending = &pendingDispatch{reservation: reservation, startedAt: now, reserved: window}
+	s.pending = &pendingDispatch{reservation: reservation, startedAt: now, reserved: roundUp(window)}
 	return reservation, nil
 }
 
@@ -181,7 +183,7 @@ func (s *runStore) SettleDispatch(_ context.Context, _ planning.AgentClaim, rese
 	if err != nil {
 		return err
 	}
-	s.usage, s.accountedAt, s.pending = usage, settlement.CompletedAt, nil
+	s.usage, s.accountedAt, s.pending = charged(usage), settlement.CompletedAt, nil
 	return nil
 }
 
@@ -206,6 +208,18 @@ func (s *runStore) confirm(revision int64) error {
 	s.claim.StageRevision++
 	s.queued, s.state = true, "queued"
 	return nil
+}
+
+// charged is usage as the PostgreSQL store keeps it. It holds processing time
+// in whole milliseconds, rounded up, so both entry points reach the limit at the
+// same dispatch.
+func charged(usage planning.AgentUsage) planning.AgentUsage {
+	usage.Processing = roundUp(usage.Processing)
+	return usage
+}
+
+func roundUp(d time.Duration) time.Duration {
+	return (d + time.Millisecond - 1).Truncate(time.Millisecond)
 }
 
 // currentRevision is the revision of an unedited proposal. The CLI edits none.

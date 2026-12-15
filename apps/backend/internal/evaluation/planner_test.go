@@ -45,12 +45,19 @@ type scriptedModel struct {
 	rounds [][]planning.AgentToolCall
 	// members are the participants each candidate is scored for.
 	members []string
+	// proposal replaces the output of a proposal turn.
+	proposal string
+	// generation holds the answers of the first generation turns, in order.
+	generation []planning.AgentModelTurn
+	// requests are what every turn was asked.
+	requests []planning.AgentModelRequest
 }
 
 func (m *scriptedModel) clock() time.Time { return m.now }
 
 func (m *scriptedModel) Turn(_ context.Context, request planning.AgentModelRequest) (planning.AgentModelTurn, error) {
 	m.stages = append(m.stages, request.Stage)
+	m.requests = append(m.requests, request)
 	took := turnTime
 	if m.asked < len(m.turns) {
 		took = m.turns[m.asked]
@@ -70,6 +77,11 @@ func (m *scriptedModel) Turn(_ context.Context, request planning.AgentModelReque
 
 func (m *scriptedModel) answer(request planning.AgentModelRequest) (planning.AgentModelTurn, error) {
 	if request.Stage == "generation" {
+		if len(m.generation) > 0 {
+			turn := m.generation[0]
+			m.generation = m.generation[1:]
+			return turn, nil
+		}
 		if m.outage && m.refused == 0 {
 			return planning.AgentModelTurn{}, &planning.AgentModelError{Failure: planning.AgentProviderUnavailable}
 		}
@@ -98,11 +110,15 @@ func (m *scriptedModel) answer(request planning.AgentModelRequest) (planning.Age
 	}
 	if len(request.Rounds) == 0 && m.rounds == nil {
 		menu, _ := json.Marshal(map[string]any{"places": ids})
+		members, _ := json.Marshal(map[string]any{"members": strings.Fields(cmp.Or(strings.Join(m.members, " "), "me"))})
 		return planning.AgentModelTurn{Calls: []planning.AgentToolCall{
-			{Ref: "1", Name: "get_profile", Arguments: json.RawMessage(`{"members":["me"]}`)},
+			{Ref: "1", Name: "get_profile", Arguments: members},
 			{Ref: "2", Name: "search_places", Arguments: json.RawMessage(`{}`)},
 			{Ref: "3", Name: "get_menu", Arguments: menu},
 		}}, nil
+	}
+	if m.proposal != "" {
+		return planning.AgentModelTurn{Output: json.RawMessage(m.proposal)}, nil
 	}
 	output, _ := json.Marshal(map[string]any{"candidates": candidates,
 		"dayFrame": []any{map[string]any{"date": "2026-12-15", "period": "morning", "placeIds": ids}}})
