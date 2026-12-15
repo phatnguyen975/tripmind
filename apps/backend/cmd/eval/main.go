@@ -3,14 +3,20 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
+	"runtime/debug"
+	"syscall"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/model"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
 	"github.com/phatnguyen975/tripmind/backend/internal/evaluation"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
 // The exit codes of the Evaluation CLI contract.
@@ -35,7 +41,10 @@ Exit codes: 0 completed, 1 incomplete batch, 2 rejected before planning.
 `
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, config.Environment))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr, config.Environment, buildInfo())
+	stop()
+	os.Exit(code)
 }
 
 type options struct {
@@ -43,8 +52,32 @@ type options struct {
 	out    string
 }
 
+// build identifies the code of the running command.
+type build struct {
+	revision string
+	modified bool
+}
+
+// buildInfo reads what the Go toolchain recorded from version control.
+func buildInfo() build {
+	var out build
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return out
+	}
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			out.revision = setting.Value
+		case "vcs.modified":
+			out.modified = setting.Value == "true"
+		}
+	}
+	return out
+}
+
 // run returns the exit code of one invocation.
-func run(args []string, stdout, stderr io.Writer, environment func() (config.Settings, error)) int {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, environment func() (config.Settings, error), code build) int {
 	o, err := parse(args)
 	switch {
 	case errors.Is(err, flag.ErrHelp):
@@ -54,12 +87,16 @@ func run(args []string, stdout, stderr io.Writer, environment func() (config.Set
 		_, _ = fmt.Fprintf(stderr, "%v\n%s", err, usage)
 		return exitRejected
 	}
-	if err := prepare(o, environment); err != nil {
+	prepared, err := prepare(o, environment, code)
+	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return exitRejected
 	}
-	_, _ = fmt.Fprintln(stderr, "the batch is accepted, but batch execution is not available yet: no evidence was written")
-	return exitIncomplete
+	if err := prepared.execute(ctx, o.out); err != nil {
+		_, _ = fmt.Fprintln(stderr, "the batch is incomplete:", diagnostic(err))
+		return exitIncomplete
+	}
+	return exitDone
 }
 
 func parse(args []string) (options, error) {
@@ -112,18 +149,102 @@ func parse(args []string) (options, error) {
 	return o, nil
 }
 
+// batchRun is an accepted invocation.
+type batchRun struct {
+	batch      evaluation.Batch
+	planner    evaluation.Planner
+	provenance evaluation.Provenance
+}
+
 // prepare accepts every setting and input before it reserves the output.
-func prepare(o options, environment func() (config.Settings, error)) error {
+func prepare(o options, environment func() (config.Settings, error), code build) (batchRun, error) {
+	var none batchRun
 	get, err := environment()
 	if err != nil {
-		return err
+		return none, err
 	}
-	// Batch execution passes this configuration to the model adapter.
-	if _, err := get.AgentModel(); err != nil {
-		return err
+	settings, err := get.AgentModel()
+	if err != nil {
+		return none, err
 	}
-	if _, err := evaluation.LoadBatch(o.inputs); err != nil {
-		return err
+	batch, err := evaluation.LoadBatch(o.inputs)
+	if err != nil {
+		return none, err
 	}
-	return evaluation.ReserveOutput(o.out, o.inputs.DataDir)
+	// A request whose scope cannot be built is rejected here, not mid-batch.
+	for _, request := range batch.Requests {
+		if _, err := evaluation.NewScope(batch, request, nil); err != nil {
+			return none, fmt.Errorf("requests file line %d: %w", request.Line, err)
+		}
+	}
+	inputs, err := evaluation.HashInputs(o.inputs, batch)
+	if err != nil {
+		return none, err
+	}
+	profile := model.PinnedProfile(settings.ProfileVersion, settings.Endpoint, settings.Model, planning.AgentPromptRevision)
+	client, err := model.NewClient(model.Config{Profile: profile, APIKey: settings.APIKey})
+	if err != nil {
+		return none, err
+	}
+	if code.revision == "" {
+		return none, errors.New("this build records no version control revision, so its evidence could not be traced; build it from a Git checkout")
+	}
+	if err := evaluation.ReserveOutput(o.out, o.inputs.DataDir); err != nil {
+		return none, err
+	}
+	return batchRun{
+		batch:   batch,
+		planner: evaluation.Planner{Model: client, Profile: profile},
+		provenance: evaluation.Provenance{
+			CodeRevision: code.revision, ModifiedTree: code.modified, Model: profile, Inputs: inputs,
+		},
+	}, nil
+}
+
+// errPlanning stands for a planner error, whose text could hold provider
+// material.
+var errPlanning = errors.New("a request could not be planned")
+
+// requestError is why a batch stopped at one of its requests.
+type requestError struct {
+	id    string
+	cause error
+}
+
+func (e requestError) Error() string { return fmt.Sprintf("request %q: %v", e.id, e.cause) }
+
+func (e requestError) Unwrap() error { return e.cause }
+
+// execute runs the batch and exports it. A cancelled batch writes no manifest.
+func (b batchRun) execute(ctx context.Context, out string) error {
+	runs, err := b.planner.Run(ctx, b.batch)
+	switch {
+	case err == nil:
+		return evaluation.Export(out, runs, b.provenance)
+	case errors.Is(err, context.Canceled):
+		// A cancellation is not about the request it lands on.
+		return err
+	case !errors.Is(err, evaluation.ErrProviderStopped) && !errors.Is(err, evaluation.ErrEvidenceIntegrity):
+		err = errPlanning
+	}
+	// Any other error of Run comes with the request it stopped at, last.
+	return requestError{runs[len(runs)-1].RequestID, err}
+}
+
+// diagnostic is what stderr says about an incomplete batch.
+func diagnostic(err error) string {
+	var at requestError
+	if errors.As(err, &at) {
+		return fmt.Sprintf("%s (request %q)", diagnostic(at.cause), at.id)
+	}
+	switch {
+	case errors.Is(err, context.Canceled):
+		return "it was cancelled"
+	case errors.Is(err, evaluation.ErrProviderStopped):
+		return "the provider refused further work at its spending cap or quota"
+	case errors.Is(err, evaluation.ErrEvidenceIntegrity):
+		return "the run evidence is incomplete"
+	default:
+		return err.Error()
+	}
 }

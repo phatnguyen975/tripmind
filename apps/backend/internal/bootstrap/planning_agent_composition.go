@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"context"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -13,14 +12,8 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
-// The processing time requested for one dispatch of a stage. What is
-// left of the run's allowance and of its claim shortens either one. A model
-// turn may take up to 60 seconds, because a proposal for a full group writes
-// a score and a rationale for every traveler and place in one answer.
-const (
-	agentModelWindow = 60 * time.Second
-	agentToolWindow  = 10 * time.Second
-)
+// The processing window of a model dispatch, which every entry point shares.
+const agentModelWindow = planning.AgentModelWindow
 
 // planningStages supplies the stages that a server runs, once it has a pool.
 // Supplied stages are kept. Otherwise Agent Mode with a configured model admits
@@ -41,47 +34,24 @@ func planningStages(get config.Settings, agent config.AgentPlanningConfig, suppl
 	}
 	return func(pool *pgxpool.Pool) AgentStages {
 		composed := stages
-		proposal, generation := planningAgentProposalStage(pool, client), planningAgentGenerationStage(pool, client)
-		composed.Execute = func(ctx context.Context, stage planning.AgentStage) (planning.AgentStageOutput, error) {
-			if stage.Claim.Stage == "generation" {
-				return generation.Execute(ctx, stage)
-			}
-			// The proposal stage refuses a claim of any other stage.
-			return proposal.Execute(ctx, stage)
-		}
+		composed.Execute = planning.NewAgentPlanningStages(planningAgentStagePorts(pool, client)).Execute
 		composed.Stages = []string{"proposal", "generation"}
 		return composed
 	}, nil
 }
 
-// planningAgentProposalStage binds the proposal stage to the model and to the
-// three tools it may call.
-func planningAgentProposalStage(pool *pgxpool.Pool, client *model.Client) planning.AgentProposalStage {
-	catalog := planningAgentCatalog{source: places.PlanningCatalog{Store: postgres.PlaceCatalog{Pool: pool}}}
-	evidence := planning.AgentPlaces{Catalog: catalog, Calendars: postgres.PlanningCalendars{Pool: pool}}
-	return planning.AgentProposalStage{
-		Model: client, Catalog: catalog, ModelWindow: agentModelWindow, Now: time.Now,
-		Tools: planning.AgentToolGateway{Window: agentToolWindow, Handlers: map[string]planning.AgentToolHandler{
-			"get_profile":   PlanningAgentProfiles(pool).Handle,
-			"search_places": evidence.SearchPlaces,
-			"get_menu":      evidence.Menu,
-		}},
-	}
-}
-
-// planningAgentGenerationStage binds the generation stage to the model, to the
-// tools it may call and to the backend's mandatory checks. The checks are not
-// offered to the model, so they cost the run only their own two attempts.
-func planningAgentGenerationStage(pool *pgxpool.Pool, client *model.Client) planning.AgentGenerationStage {
+// planningAgentStagePorts binds the ports of the shared stages to PostgreSQL,
+// the forecast provider and the model.
+func planningAgentStagePorts(pool *pgxpool.Pool, client *model.Client) planning.AgentStagePorts {
 	catalog := planningAgentCatalog{source: places.PlanningCatalog{Store: postgres.PlaceCatalog{Pool: pool}}}
 	calendars := postgres.PlanningCalendars{Pool: pool}
 	forecasts := PlanningForecasts(weather.NewClient(forecastConfig()))
-	return planning.AgentGenerationStage{
-		Model:   client,
+	return planning.AgentStagePorts{
+		Model: client, Catalog: catalog, Profile: PlanningAgentProfiles(pool).Handle,
 		Places:  planning.AgentPlaces{Catalog: catalog, Calendars: calendars},
 		Weather: planning.AgentWeather{Catalog: catalog, Calendars: calendars, Forecasts: forecasts, Now: time.Now},
 		Checks: planning.AgentChecks{Catalog: catalog, Calendars: calendars, Forecasts: forecasts, Now: time.Now,
 			Limits: postgres.PlanningAgentWork{Pool: pool}.FindAgentRunLimits},
-		ModelWindow: agentModelWindow, ToolWindow: agentToolWindow, Now: time.Now,
+		Now: time.Now,
 	}
 }
