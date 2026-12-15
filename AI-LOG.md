@@ -8,10 +8,11 @@ Project: **TripMind** (`PA#3` — Prototype with the LLM feature running)
 - **Data Leaving the System:** Only planning inputs (places, menu items, opening hours, travel times, weather forecasts, holiday calendars, and anonymized interest tags). User names, emails, and credentials are never included in model prompts, and `AGENT_MODEL_API_KEY` stays strictly in the backend.
 - **Estimated Cost per Plan (from `tests/evaluation/dev-run/manifest.json`, request `d05`):**
   - Observed usage for 1 completed plan (`d05`, 10 tool calls): `25,361` input tokens and `1,546` output tokens.
-  - Using Gemini Flash-Lite reference pricing (`$0.10 / 1M` input tokens, `$0.40 / 1M` output tokens):
-    - Input cost: `25,361 × $0.10 / 1,000,000 = $0.002536`
-    - Output cost: `1,546 × $0.40 / 1,000,000 = $0.000618`
-    - **Total per plan:** `~$0.00315 USD` (~`80 VND`).
+  - Using the paid-tier Standard list rates for `gemini-3.5-flash-lite`, read on 2026-12-15 from the [Gemini API pricing page](https://aistudio.google.com/docs/pricing) (`$0.30 / 1M` input tokens, `$2.50 / 1M` output tokens):
+    - Input cost: `25,361 × $0.30 / 1,000,000 = $0.007608`
+    - Output cost: `1,546 × $2.50 / 1,000,000 = $0.003865`
+    - **Total per plan:** `$0.011473 USD` (about `300 VND`).
+  - The run used the Gemini free tier, so the billed cost was `0 USD`.
 
 ---
 
@@ -32,7 +33,7 @@ By hand: verified account journey tests end-to-end.
 
 ## 2026-12-06 — Place Discovery: Price Level Clarity & Open Data Attribution (`FEAT-002-T06`, PR #160, #163)
 
-- **Member:** Thái Minh Huy & Tipie
+- **Member:** Thái Minh Huy & Nguyễn Thành Tiến
 
 ```text
 Tool: Claude Code
@@ -85,14 +86,14 @@ Asked for: verify place search by type, district, open-at weekday/time (includin
 Kept: `vi-x-icu` collation ordering and R2 image URL builder.
 Changed: fixed open-at-time filtering to check every opening period on the selected weekday instead of only the first period.
 Rejected: AI suggestion to return places without hours or menus as fallback candidates — rejected because PA#3 requires excluding places with no hours, no ticket price, or no menu from agent candidates.
-By hand: verified `GET /places` and `GET /places/{placeId}` against `hcm-r9` data.
+By hand: verified `GET /places` and `GET /places/{placeId}` against `hcm-r1` data.
 ```
 
 ---
 
 ## 2026-12-07 — Group Limits UI & Real Boundary Verification (`FEAT-003-T05`, `T07`, `T09`, PR #210, #224, #285)
 
-- **Member:** Thái Minh Huy & Tipie
+- **Member:** Thái Minh Huy & Nguyễn Thành Tiến
 
 ```text
 Tool: Claude Code
@@ -111,9 +112,9 @@ By hand: ran `FEAT-003-T09` boundary verification suite.
 
 ```text
 Tool: Gemini
-Asked for: fix horizontal overflow at 320px viewport width in the place discovery E2E suite.
-Kept: responsive filter bar layout and Playwright E2E assertions.
-Changed: constrained filter chips and place card titles to wrap cleanly on 320px screens.
+Asked for: fix horizontal overflow on the place details page at 320px viewport width with 200% text, which made its E2E layout check flaky.
+Kept: the existing Playwright layout assertions.
+Changed: let the "Save to Want to go" button label wrap, and made the E2E helper wait for the activity card before checking the layout.
 Rejected: AI suggestion to hide filter options on mobile — rejected because search by type, district, open-at time, and price level must remain accessible on all viewports.
 By hand: re-ran Playwright mobile viewport checks.
 ```
@@ -122,7 +123,7 @@ By hand: re-ran Playwright mobile viewport checks.
 
 ## 2026-12-09 — Manual Itinerary Planner, Review & Integration (`FEAT-004-T08`, `T09`, `T11`)
 
-- **Member:** Thái Minh Huy & Tipie (PR #480, #487, #516)
+- **Member:** Thái Minh Huy & Nguyễn Thành Tiến (PR #480, #487, #516)
 
 ```text
 Tool: Claude Code
@@ -152,10 +153,10 @@ By hand: verified admin-only authorization guards and status history rendering.
 
 ## 2026-12-10 — Moments Feed, Authoring, Likes & Comments (`FEAT-012-T01` to `T06`)
 
-- **Member:** Thái Minh Huy, Nguyễn Tấn Phát & Tipie (PR #481, #517, #525, #533, #540, #551)
+- **Member:** Thái Minh Huy, Nguyễn Tấn Phát & Nguyễn Thành Tiến (PR #481, #517, #525, #533, #540, #551)
 
 ```text
-Tool: Claude Code (Thái Minh Huy / Tipie) / Gemini (Nguyễn Tấn Phát)
+Tool: Claude Code (Thái Minh Huy / Nguyễn Thành Tiến) / Gemini (Nguyễn Tấn Phát)
 Asked for: implement moments publishing, Tiptap JSON validation, keyset-paginated feed, likes/comments, and integration tests.
 Kept: `Idempotency-Key` publish deduplication and optimistic revision checks (`PUT /moments/{postId}`).
 Changed: enforced strict Tiptap JSON subset validation (1–5,000 chars) on the backend and `Cache-Control: no-store` on post reads.
@@ -182,7 +183,7 @@ By hand: wrote unit tests with a fake model and no network to prove all three li
 
 ## 2026-12-13 — Gemini Tool Gateway & Schema Validation (`FEAT-006-T03`)
 
-- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #614)
+- **Member:** Thái Minh Huy (PR #614)
 
 ```text
 Tool: Claude Code
@@ -197,7 +198,7 @@ By hand: verified schema copies in `internal/modules/planning/internal/toolschem
 
 ## 2026-12-13 — First Confirmation: Proposal Selection & Confirmation (`FEAT-006-T04`, `T09`)
 
-- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #589, #623)
+- **Member:** Thái Minh Huy (PR #589, #623)
 
 ```text
 Tool: Claude Code
@@ -212,7 +213,7 @@ By hand: tested pin and remove invariants across API and UI.
 
 ## 2026-12-13 — Second Confirmation: Schedule Generation, Validator & Save (`FEAT-006-T05`, `T06`)
 
-- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #645, #659)
+- **Member:** Thái Minh Huy (PR #645, #659)
 
 ```text
 Tool: Claude Code
@@ -227,7 +228,7 @@ By hand: verified each validator rule has a dedicated test committed before or w
 
 ## 2026-12-13 — Agent Progress SSE Stream & Results UI (`FEAT-006-T07`, `T10`)
 
-- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #606, #666)
+- **Member:** Thái Minh Huy (PR #606, #666)
 
 ```text
 Tool: Claude Code
@@ -242,7 +243,7 @@ By hand: tested SSE recovery on page reload.
 
 ## 2026-12-14 — Checked Release `hcm-r9` & Option Coverage (`FEAT-006-T11`)
 
-- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #705)
+- **Member:** Thái Minh Huy (PR #705)
 
 ```text
 Tool: Claude Code
@@ -257,7 +258,7 @@ By hand: verified hcm-r9 spot-check records and CI trigger rules for release dat
 
 ## 2026-12-14 — Agent Mode End-to-End Integration (`FEAT-006-T12`)
 
-- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #700)
+- **Member:** Thái Minh Huy (PR #700)
 
 ```text
 Tool: Claude Code
@@ -272,7 +273,7 @@ By hand: verified multi-member access checks with a second member account.
 
 ## 2026-12-14 — Real Gemini Model Qualification & Agent Limits (`FEAT-006-T13`)
 
-- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #712)
+- **Member:** Thái Minh Huy (PR #712)
 
 ```text
 Tool: Claude Code
@@ -347,7 +348,7 @@ By hand: aligned the CLI contract with `tests/evaluation/README.md`.
 
 ## 2026-12-15 — Evaluation Runner `tripmind-eval` & Batch Export (`FEAT-007-T01`, `T02`)
 
-- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #772 & PR #779)
+- **Member:** Thái Minh Huy (PR #772 & PR #779)
 
 ```text
 Tool: Claude Code
@@ -362,7 +363,7 @@ By hand: wired Node.js 22 setup in CI for running the unchanged `eval.mjs` score
 
 ## 2026-12-15 — Development Evaluation & Project Request Set (`FEAT-007-T03`, `T05`)
 
-- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #783 & PR #787)
+- **Member:** Thái Minh Huy (PR #783 & PR #787)
 
 ```text
 Tool: Claude Code
