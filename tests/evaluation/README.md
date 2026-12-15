@@ -127,23 +127,23 @@ The billed cost is 0 USD. The estimate below applies the paid-tier Standard list
 
 Cost of one request = input tokens × 0.30 / 1,000,000 + output tokens × 2.50 / 1,000,000.
 
-Tokens are the counts in the manifest, as the provider stated them. A call that ends in `providerUnavailable` states no usage, so the tokens of those failed calls are unknown and not included.
+Tokens are the counts in the manifest, as the provider stated them. A call that ends in `providerUnavailable` states no usage, so the tokens of those failed calls are unknown and not included. `≥` marks a lower bound: a figure that leaves out such a call.
 
 | Request | Result | Input tokens | Output tokens | Estimate (USD) |
 | --- | --- | ---: | ---: | ---: |
-| `d01` | `providerUnavailable` | 4,474 | 137 | 0.001685 |
+| `d01` | `providerUnavailable` | ≥ 4,474 | ≥ 137 | ≥ 0.001685 |
 | `d02` | `invalidModelOutput` | 8,646 | 716 | 0.004384 |
 | `d03` | `invalidModelOutput` | 18,863 | 2,233 | 0.011241 |
-| `d04` | `providerUnavailable` | 9,381 | 119 | 0.003112 |
+| `d04` | `providerUnavailable` | ≥ 9,381 | ≥ 119 | ≥ 0.003112 |
 | `d05` | plan | 25,361 | 1,546 | 0.011473 |
-| `d06` | `providerUnavailable` | 12,236 | 1,025 | 0.006233 |
+| `d06` | `providerUnavailable` | ≥ 12,236 | ≥ 1,025 | ≥ 0.006233 |
 | `d07` | `invalidModelOutput` | 9,013 | 1,184 | 0.005664 |
 | `d08` | `invalidModelOutput` | 10,801 | 2,075 | 0.008428 |
 | `d09` | `invalidModelOutput` | 10,571 | 1,345 | 0.006534 |
 | `d10` | `invalidModelOutput` | 9,150 | 758 | 0.004640 |
 | `d11` | `invalidModelOutput` | 8,980 | 997 | 0.005187 |
-| `d12` | `providerUnavailable` | 20,375 | 965 | 0.008525 |
-| **Total** | | **147,851** | **13,100** | **0.077105** |
+| `d12` | `providerUnavailable` | ≥ 20,375 | ≥ 965 | ≥ 0.008525 |
+| **Total** | | **≥ 147,851** | **≥ 13,100** | **≥ 0.077105** |
 
 - The one completed plan, `d05`: 25,361 × 0.30 / 1,000,000 + 1,546 × 2.50 / 1,000,000 = 0.007608 + 0.003865 = 0.011473 USD.
-- The batch: 147,851 × 0.30 / 1,000,000 + 13,100 × 2.50 / 1,000,000 = 0.044355 + 0.032750 = 0.077105 USD, an average of 0.006425 USD for one request.
+- The batch: 147,851 × 0.30 / 1,000,000 + 13,100 × 2.50 / 1,000,000 = 0.044355 + 0.032750 = 0.077105 USD, an average of 0.006425 USD for one request. Both figures are lower bounds.
