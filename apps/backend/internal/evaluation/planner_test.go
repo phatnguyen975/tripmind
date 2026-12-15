@@ -1,6 +1,7 @@
 package evaluation_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -32,6 +33,10 @@ type scriptedModel struct {
 	asked  int
 	// refused is how many drafts schedule a stop outside the daily window.
 	refused int
+	// rounds are the tool rounds of a proposal, in place of the default one.
+	rounds [][]planning.AgentToolCall
+	// members are the participants each candidate is scored for.
+	members []string
 }
 
 func (m *scriptedModel) clock() time.Time { return m.now }
@@ -56,10 +61,16 @@ func (m *scriptedModel) Turn(_ context.Context, request planning.AgentModelReque
 	var candidates []any
 	for i := range m.places {
 		ids = append(ids, placeNo(i))
-		candidates = append(candidates, map[string]any{"place": placeNo(i), "scores": []any{
-			map[string]any{"member": "me", "score": 8, "rationale": "A quiet place to visit."}}})
+		var scores []any
+		for _, member := range strings.Fields(cmp.Or(strings.Join(m.members, " "), "me")) {
+			scores = append(scores, map[string]any{"member": member, "score": 8, "rationale": "A quiet place to visit."})
+		}
+		candidates = append(candidates, map[string]any{"place": placeNo(i), "scores": scores})
 	}
-	if len(request.Rounds) == 0 {
+	if len(request.Rounds) < len(m.rounds) {
+		return planning.AgentModelTurn{Calls: m.rounds[len(request.Rounds)]}, nil
+	}
+	if len(request.Rounds) == 0 && m.rounds == nil {
 		menu, _ := json.Marshal(map[string]any{"places": ids})
 		return planning.AgentModelTurn{Calls: []planning.AgentToolCall{
 			{Ref: "1", Name: "get_profile", Arguments: json.RawMessage(`{"members":["me"]}`)},
