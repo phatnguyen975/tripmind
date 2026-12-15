@@ -59,6 +59,13 @@ export function selectUnits(paths, { local = false } = {}) {
       }
     } else if (path.startsWith("scripts/holidays/")) {
       selected.holidays = true;
+    } else if (
+      // Backend tests pin the evaluation inputs and replay the retained run.
+      !local &&
+      /^tests\/evaluation\/(?:dev-data|dev-run|travel-eval)\//.test(path) &&
+      !path.endsWith(".md")
+    ) {
+      selected.backend = true;
     } else if (local) {
       continue;
     } else if (path === ".github/workflows/ci-tools.yml") {
