@@ -61,6 +61,17 @@
       "revision": "cd3aa4dbcb1dc3b2d222fb38788ca0a5d3377adc"
     }
   ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver separately verifiable Go backend and React web tracks using the pinned shared-schedule OpenAPI contract. The backend maintainer owns eligibility, revision-consistent reads and initial Save replay, evaluation and review confirmation, and the atomic successor write with existing tables. Verify the backend with deterministic rule checks, HTTP contract cases and contention tests on disposable PostgreSQL 18. The web maintainer owns the saved-schedule action, edit route, stop controls, review and conflict recovery. Verify the web track using contract-aligned responses, component tests and Chromium accessibility and layout checks against the approved prototype. The tracks can be sequenced or interleaved without waiting for each other's implementation. A dedicated integration ticket depends on both tracks and proves the approved UJ-05 journeys through Chromium, the running Go API and isolated PostgreSQL with synthetic accounts, published planning evidence and the applicable forecast provider check. Cover a non-creator update, concurrent edits and recovery, current access and validation denials, and a fresh read after acceptance or rejection.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-014/spec.md#nfr-003-integrated-acceptance-before-exposure",
+        "revision": "cd3aa4dbcb1dc3b2d222fb38788ca0a5d3377adc"
+      }
+    ],
+    "exposure-boundary": "Keep unfinished editing in isolated development, CI and authorized release verification. Hold public exposure until both tracks and the integrated journeys pass, the applicable release checks pass on the candidate, and separate exposure approval is given."
+  },
   "quality-allocations": [
     {
       "requirement-ref": {
