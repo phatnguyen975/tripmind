@@ -62,7 +62,9 @@ export function selectUnits(paths, { local = false } = {}) {
     } else if (
       // Backend tests pin the evaluation inputs and replay the retained run.
       !local &&
-      /^tests\/evaluation\/(?:dev-data|dev-run|travel-eval)\//.test(path) &&
+      /^tests\/evaluation\/(?:dev-data|dev-run|project-set|travel-eval)\//.test(
+        path,
+      ) &&
       !path.endsWith(".md")
     ) {
       selected.backend = true;
