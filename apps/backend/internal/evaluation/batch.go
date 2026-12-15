@@ -30,12 +30,14 @@ type Batch struct {
 
 // Place is one checked place of the shared dataset.
 type Place struct {
-	ID              planning.PlaceID
-	Name            string
-	Category        string
-	CategoryVI      string
-	District        string
-	Address         string
+	ID         planning.PlaceID
+	Name       string
+	Category   string
+	CategoryVI string
+	District   string
+	Address    string
+	// Description is what search_places tells the model about the place.
+	Description     string
 	Lat, Lon        float64
 	Outdoor         bool
 	PriceLevel      int

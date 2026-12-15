@@ -128,6 +128,8 @@ func loadPlaces(path string, batch *Batch, r *report) map[planning.PlaceID]bool 
 			PriceLevel:      whole("price_level", 4),
 			DurationMinutes: whole("typical_duration_min", 24*60),
 		}
+		// The description is optional: no rule reads it.
+		place.Description, _ = entry["description"].(string)
 		switch entry["indoor_outdoor"] {
 		case "outdoor":
 			place.Outdoor = true

@@ -163,7 +163,7 @@ cmd/server
 | `internal/adapters/mail/`           | Email delivery implementations.                                                                  |
 | `internal/adapters/media/`          | Object-storage implementations.                                                                  |
 | `internal/dataimport/`              | Planning-data decode, validation, and publication rules, separate from the HTTP server.          |
-| `internal/evaluation/`              | Evaluation inputs and the output directory of a run.                                             |
+| `internal/evaluation/`              | Evaluation inputs, planner scope per request, output directory.                                  |
 | `db/migrations/`                    | One shared PostgreSQL migration history.                                                         |
 | `db/queries/`                       | Authored SQL inputs for sqlc.                                                                    |
 | `tests/integration/<capability>/`   | PostgreSQL integration suites grouped by capability.                                             |
