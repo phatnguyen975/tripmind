@@ -44,6 +44,38 @@ Any active account of any role (`member`, `business`, or `admin`) likes or unlik
 
 Public place discovery (`GET /place-filter-options`, `GET /places` and `GET /places/{placeId}`) is enabled when both `R2_PUBLIC_BASE_URL` and `DATABASE_URL` are set. An invalid `R2_PUBLIC_BASE_URL` stops startup with an error that names the setting, with or without `DATABASE_URL`; when it is unset the server starts and the place routes are absent. Place routes need no account settings, ignore any `Authorization` header, and read only the active checked release. `GET /places` and `GET /places/{placeId}` build image URLs from `R2_PUBLIC_BASE_URL`, and `GET /places` orders results with the `vi-x-icu` collation, so the database must list it in `pg_collation`.
 
+## Evaluation Runner
+
+`tripmind-eval` runs the shared planner on a batch of published evaluation requests. It follows the [Evaluation CLI contract](../../docs/features/FEAT-007/evaluation-cli-contract.md) and needs no database. Batch execution is not implemented yet: a valid batch ends with exit code `1` after `--out` is created, and nothing is written into it.
+
+Build it from `apps/backend`:
+
+```sh
+go build -o bin/tripmind-eval ./cmd/eval
+```
+
+Then run it from the repository root, with the dataset [staged for a development run](../../tests/evaluation/README.md#prepare-a-development-run):
+
+```sh
+apps/backend/bin/tripmind-eval --data .agenix/evaluation/runs/dev-local/data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --calendar data/vn-public-holidays/2026/holidays-VN-2026-r1.json --out .agenix/evaluation/runs/dev-local/out
+```
+
+| Argument            | Meaning                                                                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--data <dir>`      | Required. The shared checked dataset (`places.json`, `menu_items.json`, `travel_time_matrix.json`) and `weather.json`.                         |
+| `--requests <file>` | Required. Requests in the published JSONL format.                                                                                              |
+| `--calendar <file>` | Required and repeatable. A verified holiday calendar release, at most one for each year.                                                       |
+| `--out <dir>`       | Required. A directory that does not exist yet, outside the data folder. Its parent must exist. One invocation reserves it and never reuses it. |
+| `--help`            | Prints the usage without reading any input or setting.                                                                                         |
+
+The model comes from `AGENT_MODEL_ENDPOINT`, `AGENT_MODEL_ID`, `AGENT_MODEL_API_KEY` and `AGENT_MODEL_PROFILE_VERSION`, read like the server settings: the process environment first, then `.env` in the working directory.
+
+| Exit code | Meaning                                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------------------------- |
+| `0`       | The usage was printed, or the batch was completed.                                                          |
+| `1`       | The batch is incomplete.                                                                                    |
+| `2`       | The command line, a setting, an input or the output location was rejected. No model or forecast was called. |
+
 ## Configuration
 
 Configuration is loaded and validated by [`internal/config`](internal/config/). Do not read environment variables directly from handlers, modules, or adapters.
@@ -121,6 +153,7 @@ cmd/server
 | `cmd/server/`                       | HTTP process entry point.                                                                        |
 | `cmd/journeyharness/`               | Isolated full-stack journey stack (disposable PostgreSQL 18, Go API, SMTP capture, Google JWKS). |
 | `cmd/dataimport/`                   | Planning-data import command entry point.                                                        |
+| `cmd/eval/`                         | Evaluation Runner command entry point.                                                           |
 | `internal/bootstrap/`               | Startup order, configuration validation, and concrete dependency wiring.                         |
 | `internal/config/`                  | Environment parsing and validation.                                                              |
 | `internal/httpapi/`                 | Shared router, middleware, Problem Details, bounded request decoding, origin and rate limits.    |
@@ -130,6 +163,7 @@ cmd/server
 | `internal/adapters/mail/`           | Email delivery implementations.                                                                  |
 | `internal/adapters/media/`          | Object-storage implementations.                                                                  |
 | `internal/dataimport/`              | Planning-data decode, validation, and publication rules, separate from the HTTP server.          |
+| `internal/evaluation/`              | Evaluation inputs, planner scope per request, output directory.                                  |
 | `db/migrations/`                    | One shared PostgreSQL migration history.                                                         |
 | `db/queries/`                       | Authored SQL inputs for sqlc.                                                                    |
 | `tests/integration/<capability>/`   | PostgreSQL integration suites grouped by capability.                                             |

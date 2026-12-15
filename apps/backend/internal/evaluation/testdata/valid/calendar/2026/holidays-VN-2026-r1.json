@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "dataset": "public-holidays",
+  "country": "VN",
+  "year": 2026,
+  "revision": 1,
+  "version": "VN-2026-r1",
+  "status": "verified",
+  "coverage": {
+    "start_date": "2026-01-01",
+    "end_date": "2026-12-31"
+  },
+  "sources": [
+    {
+      "kind": "official-announcement",
+      "url": "https://example.invalid/holidays"
+    }
+  ],
+  "holidays": [
+    {
+      "date": "2026-12-20",
+      "names": [
+        "Synthetic Holiday"
+      ]
+    }
+  ]
+}
