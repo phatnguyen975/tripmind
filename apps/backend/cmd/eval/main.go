@@ -205,21 +205,38 @@ func prepare(o options, environment func() (config.Settings, error), code build)
 // material.
 var errPlanning = errors.New("a request could not be planned")
 
+// requestError is why a batch stopped at one of its requests.
+type requestError struct {
+	id    string
+	cause error
+}
+
+func (e requestError) Error() string { return fmt.Sprintf("request %q: %v", e.id, e.cause) }
+
+func (e requestError) Unwrap() error { return e.cause }
+
 // execute runs the batch and exports it. A cancelled batch writes no manifest.
 func (b batchRun) execute(ctx context.Context, out string) error {
 	runs, err := b.planner.Run(ctx, b.batch)
 	switch {
-	case errors.Is(err, context.Canceled), errors.Is(err, evaluation.ErrProviderStopped),
-		errors.Is(err, evaluation.ErrEvidenceIntegrity):
+	case err == nil:
+		return evaluation.Export(out, runs, b.provenance)
+	case errors.Is(err, context.Canceled):
+		// A cancellation is not about the request it lands on.
 		return err
-	case err != nil:
-		return errPlanning
+	case !errors.Is(err, evaluation.ErrProviderStopped) && !errors.Is(err, evaluation.ErrEvidenceIntegrity):
+		err = errPlanning
 	}
-	return evaluation.Export(out, runs, b.provenance)
+	// Any other error of Run comes with the request it stopped at, last.
+	return requestError{runs[len(runs)-1].RequestID, err}
 }
 
 // diagnostic is what stderr says about an incomplete batch.
 func diagnostic(err error) string {
+	var at requestError
+	if errors.As(err, &at) {
+		return fmt.Sprintf("%s (request %q)", diagnostic(at.cause), at.id)
+	}
 	switch {
 	case errors.Is(err, context.Canceled):
 		return "it was cancelled"

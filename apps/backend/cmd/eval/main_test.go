@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
 const (
@@ -351,6 +352,42 @@ func TestRunCompletesABatchWithTwoCalendars(t *testing.T) {
 	requireExport(t, out)
 	requireNoKey(t, got, root)
 	requireNoPath(t, got, root, out)
+}
+
+// modelFunc is a model that a test scripts directly.
+type modelFunc func(context.Context, planning.AgentModelRequest) (planning.AgentModelTurn, error)
+
+func (f modelFunc) Turn(ctx context.Context, request planning.AgentModelRequest) (planning.AgentModelTurn, error) {
+	return f(ctx, request)
+}
+
+// The text of a planner error can hold provider material, so the diagnostic
+// names the request the batch stopped at and leaves the text out.
+func TestDiagnosticNamesTheRequestOfAPlanningErrorWithoutItsText(t *testing.T) {
+	root := workspace(t)
+	o, err := parse(arguments(root, at(root, "out")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := prepare(o, settings(modelValues()), build{revision: "test-revision"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const material = "provider-material"
+	turns := 0
+	// The first request ends in a shortfall, and the second one fails.
+	prepared.planner.Model = modelFunc(func(context.Context, planning.AgentModelRequest) (planning.AgentModelTurn, error) {
+		if turns++; turns > 1 {
+			return planning.AgentModelTurn{}, errors.New(material)
+		}
+		return planning.AgentModelTurn{Output: json.RawMessage(`{"candidates":[],"dayFrame":[]}`)}, nil
+	})
+
+	got := diagnostic(prepared.execute(t.Context(), o.out))
+
+	if !strings.Contains(got, `request "r02"`) || strings.Contains(got, material) {
+		t.Errorf("diagnostic = %q, want request r02 without %q", got, material)
+	}
 }
 
 // requireIncomplete checks exit 1 without a manifest, and that a retry into

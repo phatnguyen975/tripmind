@@ -196,6 +196,9 @@ func TestCommandStopsAtTheSpendingCap(t *testing.T) {
 	if got.code != 1 || modelHits != 1 {
 		t.Errorf("code = %d with %d model requests, stderr = %q", got.code, modelHits, got.stderr)
 	}
+	if !strings.Contains(got.stderr, `request "r01"`) {
+		t.Errorf("stderr = %q, want the request that the provider stopped", got.stderr)
+	}
 	if _, err := os.Stat(at(out, "manifest.json")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("manifest.json: %v, want none", err)
 	}
