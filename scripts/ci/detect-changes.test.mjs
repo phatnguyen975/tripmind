@@ -109,11 +109,22 @@ test("individual workflows select their jobs and shared or unknown CI inputs sel
   }
 });
 
-test("evaluation files do not select application jobs or suppress other changes", () => {
-  const paths = [
-    "tests/evaluation/README.md",
+test("evaluation inputs and retained runs select the backend checks in CI", () => {
+  for (const path of [
+    "tests/evaluation/dev-data/places.json",
+    "tests/evaluation/dev-run/report.json",
     "tests/evaluation/travel-eval/eval.mjs",
     "tests/evaluation/travel-eval/dev-set/requests.jsonl",
+  ]) {
+    assert.deepEqual(active(selectUnits([path])), ["backend"], path);
+    assert.deepEqual(active(selectUnits([path], { local: true })), [], path);
+  }
+});
+
+test("other evaluation files do not select application jobs or suppress other changes", () => {
+  const paths = [
+    "tests/evaluation/README.md",
+    "tests/evaluation/travel-eval/README.md",
     "tests/evaluation/evidence/report.json",
   ];
   assert.deepEqual(active(selectUnits(paths)), []);

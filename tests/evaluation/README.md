@@ -7,11 +7,6 @@ Use Node.js 22 or later. The examples run from the repository root on Windows or
 ```text
 tripmind/
 ├── .agenix/evaluation/runs/dev-local/  # Example local run, ignored by Git
-│   ├── data/
-│   │   ├── places.json
-│   │   ├── menu_items.json
-│   │   ├── travel_time_matrix.json
-│   │   └── weather.json
 │   └── out/
 │       ├── plans.jsonl                 # Written by the agent runner
 │       ├── tool-log.jsonl              # Written by the agent runner
@@ -20,13 +15,19 @@ tripmind/
 └── tests/
     └── evaluation/
         ├── README.md                   # This guide
+        ├── dev-data/                   # Published development inputs, kept byte for byte
+        │   ├── places.json
+        │   ├── menu_items.json
+        │   ├── travel_time_matrix.json
+        │   └── weather.json
+        ├── dev-run/                    # Retained real-model run and its report
         └── travel-eval/
             ├── eval.mjs                # Published scorer
             ├── dev-set/                # Published requests and matching frozen weather
             └── fixtures/               # Fictional data and sample output for a smoke test
 ```
 
-Keep the published bundle intact. Use a separate run directory for each new execution to preserve its inputs and outputs for review. Replace `dev-local` in the examples with the name of your run directory.
+Keep the published bundle intact. Use a separate run directory for each new execution to preserve its outputs for review. Replace `dev-local` in the examples with the name of your run directory.
 
 ## Published reference
 
@@ -44,27 +45,105 @@ The example uses fictional data and exercises the scorer only.
 
 ## Prepare a development run
 
-1. Create the run's `data/` directory. Leave `out/` absent so the runner can reserve a fresh output directory.
-2. Copy the three JSON files from the [published dataset at revision 50d277c](https://github.com/DuyITLOR/ai-travel-planner/tree/50d277c/data) into the run's `data/` without editing them. The original bytes are required for official evidence. TripMind's `hcm-r1` is useful for local compatibility checks.
-3. Copy `travel-eval/dev-set/weather.json` into the same `data/` directory without editing it. Use the published `dev-set/requests.jsonl` as the request input. For another request set, supply its corresponding weather file.
-4. Check the staged data.
+The published development inputs are committed in [`dev-data/`](dev-data/), so a checkout needs no download. `places.json`, `menu_items.json` and `travel_time_matrix.json` come from the product owners' repository, [DuyITLOR/ai-travel-planner at revision 50d277c](https://github.com/DuyITLOR/ai-travel-planner/tree/50d277c/data). `weather.json` is a copy of `travel-eval/dev-set/weather.json`. Do not edit these files: official evidence requires the original bytes, and a backend test pins their SHA-256 values. TripMind's `hcm-r1` is useful for local compatibility checks. For another request set, use a separate data folder with its corresponding weather file.
+
+1. Create the run directory `.agenix/evaluation/runs/dev-local/`. Leave `out/` absent so the runner can reserve a fresh output directory.
+2. Check the data. `--check-data` exits before loading requests or scoring a plan.
 
 ```text
-node tests/evaluation/travel-eval/eval.mjs --data .agenix/evaluation/runs/dev-local/data --check-data
+node tests/evaluation/travel-eval/eval.mjs --data tests/evaluation/dev-data --check-data
 ```
 
-`--check-data` checks the staged data. It exits before loading requests or scoring a plan.
+3. Build the runner. Build it in a Git checkout, because it records the revision it was built from. On Windows, use `-o bin/tripmind-eval.exe`.
+
+```text
+go -C apps/backend build -o bin/tripmind-eval ./cmd/eval
+```
+
+4. Set the model settings described for the [Evaluation Runner](../../apps/backend/README.md#evaluation-runner), then run it on the published requests.
+
+```text
+apps/backend/bin/tripmind-eval --data tests/evaluation/dev-data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --calendar data/vn-public-holidays/2026/holidays-VN-2026-r1.json --out .agenix/evaluation/runs/dev-local/out
+```
+
+The runner creates `out/`, writes `plans.jsonl` and `tool-log.jsonl`, and writes `manifest.json` last. Its exit `0` means the batch is complete, `1` means it is incomplete and `2` means it was rejected before planning. The [Evaluation CLI contract](../../docs/features/FEAT-007/evaluation-cli-contract.md#command-and-configuration) defines the arguments and outputs.
 
 ## Score generated output
 
-The [Evaluation CLI contract](../../docs/features/FEAT-007/evaluation-cli-contract.md#command-and-configuration) defines the planned command. Once implemented, run it with the staged `data/`, the request file, and the calendar release. The runner creates `out/` and writes fresh JSONL output before scoring.
+Score only a directory that holds a `manifest.json`.
 
 - [Requests format](travel-eval/README.md#requests-input) defines the JSONL input, including the request ID, planning dates, origin, and budget.
 - [Plans format](travel-eval/README.md#plans-output) defines `plans.jsonl`, with one JSON object per request. Each record contains the request ID, stops with explicit item selections, backend-calculated costs per participant, the actual tool call count, and the measured planning time.
 - [Tool-call log format](travel-eval/README.md#tool-call-log-output) defines `tool-log.jsonl`, with one JSON object per actual tool call in order. Log arguments as received before correction. This section also defines the seven tool argument schemas.
 
 ```text
-node tests/evaluation/travel-eval/eval.mjs --data .agenix/evaluation/runs/dev-local/data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --plans .agenix/evaluation/runs/dev-local/out/plans.jsonl --tools .agenix/evaluation/runs/dev-local/out/tool-log.jsonl --json .agenix/evaluation/runs/dev-local/out/report.json
+node tests/evaluation/travel-eval/eval.mjs --data tests/evaluation/dev-data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --plans .agenix/evaluation/runs/dev-local/out/plans.jsonl --tools .agenix/evaluation/runs/dev-local/out/tool-log.jsonl --json .agenix/evaluation/runs/dev-local/out/report.json
 ```
 
-The scorer recomputes costs and validates the schedule against the staged files. Its default cap policy applies the lowest group cap to every participant. Exit `0` means the run meets the bar, `1` means the run misses it, and `2` means invalid input or usage. Run the scorer again against saved inputs and outputs to reproduce the result without calling the model.
+The scorer recomputes costs and validates the schedule against the data files. Its default cap policy applies the lowest group cap to every participant. Exit `0` means the run meets the bar, `1` means the run misses it, and `2` means invalid input or usage.
+
+## Rescore a retained set offline
+
+A retained set holds `plans.jsonl`, `tool-log.jsonl`, `manifest.json` and `report.json` of one run. Its inputs are all in the checkout, so rescoring needs no model setting, download or network access. Replace `<set>` with the folder of the set. To keep the new report, add `--json` with a path outside that folder.
+
+```text
+node tests/evaluation/travel-eval/eval.mjs --data tests/evaluation/dev-data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --plans <set>/plans.jsonl --tools <set>/tool-log.jsonl
+```
+
+The replay check in [`replay_test.go`](../../apps/backend/cmd/eval/replay_test.go) verifies such a set. It takes each manifest input from its fixed repository path, compares the SHA-256 of every input and of both outputs with the manifest, and reruns the unchanged scorer. The exit code, verdict, violations and metrics must match the retained `report.json`. A missing file fails the check. It runs on the [development run](#development-run) and on batches made with a fake model.
+
+```text
+go -C apps/backend test -count=1 -run Replay ./cmd/eval
+```
+
+## Development run
+
+[`dev-run/`](dev-run/) keeps one real-model run of the 12 published requests, made on 2026-12-15 from code revision `8c481e4c04f01c12452bfb3881e75a41ae153b00`: [`plans.jsonl`](dev-run/plans.jsonl), [`tool-log.jsonl`](dev-run/tool-log.jsonl), [`manifest.json`](dev-run/manifest.json) and the scorer's unmodified [`report.json`](dev-run/report.json).
+
+- **Model:** provider `gemini`, model `gemini-3.5-flash-lite`, profile version `agent-planning-gemini-v1+322c86df49009db8`, prompt revision `proposal-3+generation-3`.
+- **Rescore:** the command below reproduces the verdict without a model. It exits `1`.
+- **Spending:** the run used the Gemini free tier with no billing linked, so the billed cost is zero and the free daily quota is the cap. The requests file is not split, and an interrupted batch is not rerun without the maintainer's approval.
+
+```text
+node tests/evaluation/travel-eval/eval.mjs --data tests/evaluation/dev-data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --plans tests/evaluation/dev-run/plans.jsonl --tools tests/evaluation/dev-run/tool-log.jsonl
+```
+
+### Verdict: FAIL
+
+| Measure | Result | Bar |
+| --- | --- | --- |
+| Requests with a plan | 1 of 12 | all |
+| Plans with any violation | 11 (all `MISSING_PLAN`) | 0 |
+| Plans over a cap or the group total | 0 | 0 |
+| Tool calls with the correct structure | 53.7% (29 of 54) | at least 80% |
+| Time for one plan, p90 | 67.7 s | below 60 s |
+| Most tool calls in a plan | 10 | at most 12 |
+
+The manifest gives `invalidModelOutput` for seven requests and `providerUnavailable` for four. The retained files do not record the provider's response or its HTTP status. All 25 structurally wrong calls use a batch form (`get_menu` with `places` 14, `get_profile` with `members` 6, `get_travel_time` with `places` 3, `get_weather` with `dates` 2). The product's tool gateway accepts these forms and the scorer does not, as the [Agent API contract](../../docs/features/FEAT-006/api-contract.md) notes.
+
+### Token usage and cost
+
+The billed cost is 0 USD. The estimate below applies the paid-tier Standard list rates for `gemini-3.5-flash-lite`, read on 2026-12-15 from the [Gemini API pricing page](https://aistudio.google.com/docs/pricing): 0.30 USD for 1,000,000 input tokens and 2.50 USD for 1,000,000 output tokens, thinking tokens included.
+
+Cost of one request = input tokens × 0.30 / 1,000,000 + output tokens × 2.50 / 1,000,000.
+
+Tokens are the counts in the manifest, as the provider stated them. A call that ends in `providerUnavailable` states no usage, so the tokens of those failed calls are unknown and not included. `≥` marks a lower bound: a figure that leaves out such a call.
+
+| Request | Result | Input tokens | Output tokens | Estimate (USD) |
+| --- | --- | ---: | ---: | ---: |
+| `d01` | `providerUnavailable` | ≥ 4,474 | ≥ 137 | ≥ 0.001685 |
+| `d02` | `invalidModelOutput` | 8,646 | 716 | 0.004384 |
+| `d03` | `invalidModelOutput` | 18,863 | 2,233 | 0.011241 |
+| `d04` | `providerUnavailable` | ≥ 9,381 | ≥ 119 | ≥ 0.003112 |
+| `d05` | plan | 25,361 | 1,546 | 0.011473 |
+| `d06` | `providerUnavailable` | ≥ 12,236 | ≥ 1,025 | ≥ 0.006233 |
+| `d07` | `invalidModelOutput` | 9,013 | 1,184 | 0.005664 |
+| `d08` | `invalidModelOutput` | 10,801 | 2,075 | 0.008428 |
+| `d09` | `invalidModelOutput` | 10,571 | 1,345 | 0.006534 |
+| `d10` | `invalidModelOutput` | 9,150 | 758 | 0.004640 |
+| `d11` | `invalidModelOutput` | 8,980 | 997 | 0.005187 |
+| `d12` | `providerUnavailable` | ≥ 20,375 | ≥ 965 | ≥ 0.008525 |
+| **Total** | | **≥ 147,851** | **≥ 13,100** | **≥ 0.077105** |
+
+- The one completed plan, `d05`: 25,361 × 0.30 / 1,000,000 + 1,546 × 2.50 / 1,000,000 = 0.007608 + 0.003865 = 0.011473 USD.
+- The batch: 147,851 × 0.30 / 1,000,000 + 13,100 × 2.50 / 1,000,000 = 0.044355 + 0.032750 = 0.077105 USD, an average of 0.006425 USD for one request. Both figures are lower bounds.
