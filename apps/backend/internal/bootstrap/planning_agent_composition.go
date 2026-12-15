@@ -12,11 +12,8 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
-// The processing windows of a dispatch, which every entry point shares.
-const (
-	agentModelWindow = planning.AgentModelWindow
-	agentToolWindow  = planning.AgentToolWindow
-)
+// The processing window of a model dispatch, which every entry point shares.
+const agentModelWindow = planning.AgentModelWindow
 
 // planningStages supplies the stages that a server runs, once it has a pool.
 // Supplied stages are kept. Otherwise Agent Mode with a configured model admits

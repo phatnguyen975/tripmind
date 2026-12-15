@@ -257,7 +257,6 @@ func TestRunRejectsAnOccupiedOutput(t *testing.T) {
 	requireUnchanged(t, root, before)
 }
 
-// Batch execution is not implemented yet, so an accepted batch is incomplete.
 // fakeModel serves a loopback model that calls onRequest and proposes no
 // place, and returns the settings that name it.
 func fakeModel(t *testing.T, onRequest func()) func() (config.Settings, error) {
