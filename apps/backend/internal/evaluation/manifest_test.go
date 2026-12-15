@@ -184,6 +184,30 @@ func TestABatchCancelledDuringItsLastRequestIsIncomplete(t *testing.T) {
 	}
 }
 
+// The folder of a calendar can be named after a user, so its record holds the
+// file name alone.
+func TestACalendarRecordNamesNoFolder(t *testing.T) {
+	w := newWorkspace(t)
+	w.write("alice-private/holidays.json", string(w.read(calendarFile)))
+	in := evaluation.Inputs{DataDir: w.path("data"), RequestsFile: w.path("requests.jsonl"),
+		CalendarFiles: []string{w.path("alice-private/holidays.json")}}
+
+	records, err := evaluation.HashInputs(in, w.accepted())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var names []string
+	for _, record := range records {
+		if record.Role == "calendar" {
+			names = append(names, record.Name)
+		}
+	}
+	if want := []string{"holidays.json"}; !slices.Equal(names, want) {
+		t.Errorf("calendar names = %q, want %q", names, want)
+	}
+}
+
 func TestInputRecordsNameAndHashTheLoadedFiles(t *testing.T) {
 	w := newWorkspace(t)
 	in := evaluation.Inputs{DataDir: w.path("data"), RequestsFile: w.path("requests.jsonl"),
@@ -195,12 +219,12 @@ func TestInputRecordsNameAndHashTheLoadedFiles(t *testing.T) {
 	}
 
 	files := map[string]string{
-		"requests requests.jsonl":                                   w.path("requests.jsonl"),
-		"places places.json":                                        w.path("data/places.json"),
-		"menuItems menu_items.json":                                 w.path("data/menu_items.json"),
-		"travelTimes travel_time_matrix.json":                       w.path("data/travel_time_matrix.json"),
-		"weather weather.json":                                      w.path("data/weather.json"),
-		"calendar " + strings.TrimPrefix(calendarFile, "calendar/"): w.path(calendarFile),
+		"requests requests.jsonl":                 w.path("requests.jsonl"),
+		"places places.json":                      w.path("data/places.json"),
+		"menuItems menu_items.json":               w.path("data/menu_items.json"),
+		"travelTimes travel_time_matrix.json":     w.path("data/travel_time_matrix.json"),
+		"weather weather.json":                    w.path("data/weather.json"),
+		"calendar " + filepath.Base(calendarFile): w.path(calendarFile),
 		// The pinned scorer of the contract, as imported into the repository.
 		"scorer eval.mjs": filepath.Join("..", "..", "..", "..", "tests", "evaluation", "travel-eval", "eval.mjs"),
 	}

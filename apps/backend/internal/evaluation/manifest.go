@@ -67,8 +67,9 @@ func HashInputs(in Inputs, batch Batch) ([]InputRecord, error) {
 	}
 	// A loaded batch holds one calendar for each file, in the order given.
 	for i, path := range in.CalendarFiles {
+		// A folder can be named after a user, so only the file is named.
 		files = append(files, input{role: "calendar", path: path, version: batch.Calendars[i].Version,
-			name: filepath.Base(filepath.Dir(path)) + "/" + filepath.Base(path)})
+			name: filepath.Base(path)})
 	}
 	records := make([]InputRecord, 0, len(files)+1)
 	for _, file := range files {
