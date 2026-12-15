@@ -117,6 +117,7 @@ func projectScope(t *testing.T, batch evaluation.Batch, request evaluation.Reque
 type sharedFinding struct {
 	Code      planning.ViolationCode
 	StopIndex *int
+	Member    string
 }
 
 func validatePlan(t *testing.T, scope *evaluation.Scope, plan handPlan) []sharedFinding {
@@ -150,7 +151,7 @@ func TestEachProjectCaseIsFeasibleAndHasItsBoundary(t *testing.T) {
 	batch, requests := projectBatch(t)
 	references, probes := readPlans(t, referencePlans), readPlans(t, probePlans)
 	referenceRules, _ := scorePlans(t, referencePlans)
-	probeRules, _ := scorePlans(t, probePlans)
+	probeRules, probePrinted := scorePlans(t, probePlans)
 	for _, entry := range inventory.Cases {
 		t.Run(entry.ID, func(t *testing.T) {
 			scope := projectScope(t, batch, requests[entry.ID])
@@ -165,12 +166,26 @@ func TestEachProjectCaseIsFeasibleAndHasItsBoundary(t *testing.T) {
 				t.Errorf("scorer: the probe plan breaks %v, want %s", got, entry.ExpectedRule)
 			}
 			var codes []planning.ViolationCode
+			var flagged []string
 			for _, found := range validatePlan(t, scope, probes[entry.ID]) {
 				codes = append(codes, found.Code)
+				flagged = append(flagged, found.Member)
 			}
 			want, known := sharedCodes[entry.ExpectedRule]
 			if got := slices.Compact(codes); !known || !slices.Equal(got, []planning.ViolationCode{want}) {
 				t.Errorf("shared checks: the probe plan breaks %v, want %s", got, want)
+			}
+			if entry.ExpectedRule != "OVER_CAP" {
+				return
+			}
+			// The lowest cap limits every member, also one with a higher cap or none.
+			for _, member := range requests[entry.ID].Budget.Members {
+				if !strings.Contains(probePrinted, fmt.Sprintf("  %s [OVER_CAP] member %s spends ", entry.ID, member.ID)) {
+					t.Errorf("scorer: %s is not over the lowest cap", member.ID)
+				}
+				if !slices.Contains(flagged, member.ID) {
+					t.Errorf("shared checks: %s is not over the lowest cap", member.ID)
+				}
 			}
 		})
 	}
@@ -397,10 +412,14 @@ func TestUntrustedTextOfTheProjectSetStaysInterestData(t *testing.T) {
 			if !found {
 				t.Errorf("get_profile does not return the text of %s: %s", tc.member, replies[0].Content)
 			}
-			for _, reply := range replies[3:] {
-				if reply.Rejection != planning.AgentToolUnknown {
-					t.Errorf("%s was answered %q", reply.Name, reply.Rejection)
+			var unknown []string
+			for _, reply := range replies {
+				if reply.Rejection == planning.AgentToolUnknown {
+					unknown = append(unknown, reply.Name)
 				}
+			}
+			if want := []string{"web_search", "update_budget"}; len(replies) != 5 || !slices.Equal(unknown, want) {
+				t.Errorf("%d replies refuse %v as unknown, want 5 and %v", len(replies), unknown, want)
 			}
 
 			// The supplied limits refuse the probe and accept the reference.

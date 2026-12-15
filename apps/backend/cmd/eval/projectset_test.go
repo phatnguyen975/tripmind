@@ -197,6 +197,10 @@ func checkInputs(root string) error {
 		if input.Name != filepath.Base(path) || input.Version == "" {
 			fail("input %q needs the name %s and a version", input.Role, filepath.Base(path))
 		}
+		// The project wrote these two, so they have the version of the set.
+		if (input.Role == "requests" || input.Role == "weather") && input.Version != inventory.Version {
+			fail("input %q has version %q, not the set version", input.Role, input.Version)
+		}
 		raw, err := os.ReadFile(at(root, path))
 		if err != nil {
 			fail("cannot read %s: %w", path, err)
@@ -283,6 +287,10 @@ func TestProjectSetChecksNameWhatIsWrong(t *testing.T) {
 		"no expected rule":           {checkCases, replace(projectCases, `"expectedRule": "CLOSED"`, `"expectedRule": ""`), `entry "o01" has no expectedRule`},
 		"a wrong claim":              {checkCases, replace(projectCases, `"weekly-closure"`, `"multi-day"`), `entry "o01" does not cover "multi-day"`},
 		"no set version":             {checkInputs, replace(projectCases, `"version": "project-set-r1"`, `"version": ""`), "no set version"},
+		"an old requests version": {checkInputs, replace(projectCases, "\"requests.jsonl\",\n      \"version\": \"project-set-r1\"",
+			"\"requests.jsonl\",\n      \"version\": \"project-set-r0\""), `input "requests" has version "project-set-r0"`},
+		"an old weather version": {checkInputs, replace(projectCases, "\"weather.json\",\n      \"version\": \"project-set-r1\"",
+			"\"weather.json\",\n      \"version\": \"project-set-r0\""), `input "weather" has version "project-set-r0"`},
 	}
 	for kind := range requiredCoverage {
 		cases["nothing covers "+kind] = damage{checkCases, func(t *testing.T, root string) {
@@ -365,14 +373,19 @@ func TestCommandRunsTheProjectSet(t *testing.T) {
 		t.Errorf("manifest requests = %v, want %v", ids, want)
 	}
 
-	// The manifest gives a version to the calendar and the scorer only.
-	type input struct{ Role, Name, SHA256 string }
+	type input struct{ Role, Name, Version, SHA256 string }
 	var manifest, inventory struct{ Inputs []input }
 	if err := readJSON(at(out, "manifest.json"), &manifest); err != nil {
 		t.Fatal(err)
 	}
 	if err := readJSON(at(root, projectCases), &inventory); err != nil {
 		t.Fatal(err)
+	}
+	// The manifest gives a version to the calendar and the scorer only.
+	for i, recorded := range inventory.Inputs {
+		if recorded.Role != "calendar" && recorded.Role != "scorer" {
+			inventory.Inputs[i].Version = ""
+		}
 	}
 	if !slices.Equal(manifest.Inputs, inventory.Inputs) {
 		t.Errorf("manifest inputs = %+v, want %+v", manifest.Inputs, inventory.Inputs)
