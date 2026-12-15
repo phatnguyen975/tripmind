@@ -20,6 +20,7 @@ tripmind/
         │   ├── menu_items.json
         │   ├── travel_time_matrix.json
         │   └── weather.json
+        ├── dev-run/                    # Retained real-model run and its report
         └── travel-eval/
             ├── eval.mjs                # Published scorer
             ├── dev-set/                # Published requests and matching frozen weather
@@ -89,8 +90,60 @@ A retained set holds `plans.jsonl`, `tool-log.jsonl`, `manifest.json` and `repor
 node tests/evaluation/travel-eval/eval.mjs --data tests/evaluation/dev-data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --plans <set>/plans.jsonl --tools <set>/tool-log.jsonl
 ```
 
-The replay check in [`replay_test.go`](../../apps/backend/cmd/eval/replay_test.go) verifies such a set. It takes each manifest input from its fixed repository path, compares the SHA-256 of every input and of both outputs with the manifest, and reruns the unchanged scorer. The exit code, verdict, violations and metrics must match the retained `report.json`. A missing file fails the check. No retained set is committed yet, so the check currently runs on batches made with a fake model.
+The replay check in [`replay_test.go`](../../apps/backend/cmd/eval/replay_test.go) verifies such a set. It takes each manifest input from its fixed repository path, compares the SHA-256 of every input and of both outputs with the manifest, and reruns the unchanged scorer. The exit code, verdict, violations and metrics must match the retained `report.json`. A missing file fails the check. It runs on the [development run](#development-run) and on batches made with a fake model.
 
 ```text
 go -C apps/backend test -count=1 -run Replay ./cmd/eval
 ```
+
+## Development run
+
+[`dev-run/`](dev-run/) keeps one real-model run of the 12 published requests, made on 2026-12-15 from code revision `8c481e4c04f01c12452bfb3881e75a41ae153b00`: [`plans.jsonl`](dev-run/plans.jsonl), [`tool-log.jsonl`](dev-run/tool-log.jsonl), [`manifest.json`](dev-run/manifest.json) and the scorer's unmodified [`report.json`](dev-run/report.json).
+
+- **Model:** provider `gemini`, model `gemini-3.5-flash-lite`, profile version `agent-planning-gemini-v1+322c86df49009db8`, prompt revision `proposal-3+generation-3`.
+- **Rescore:** the command below reproduces the verdict without a model. It exits `1`.
+- **Spending:** the run used the Gemini free tier with no billing linked, so the billed cost is zero and the free daily quota is the cap. The requests file is not split, and an interrupted batch is not rerun without the maintainer's approval.
+
+```text
+node tests/evaluation/travel-eval/eval.mjs --data tests/evaluation/dev-data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --plans tests/evaluation/dev-run/plans.jsonl --tools tests/evaluation/dev-run/tool-log.jsonl
+```
+
+### Verdict: FAIL
+
+| Measure | Result | Bar |
+| --- | --- | --- |
+| Requests with a plan | 1 of 12 | all |
+| Plans with any violation | 11 (all `MISSING_PLAN`) | 0 |
+| Plans over a cap or the group total | 0 | 0 |
+| Tool calls with the correct structure | 53.7% (29 of 54) | at least 80% |
+| Time for one plan, p90 | 67.7 s | below 60 s |
+| Most tool calls in a plan | 10 | at most 12 |
+
+The manifest gives `invalidModelOutput` for seven requests and `providerUnavailable` for four. The retained files do not record the provider's response or its HTTP status. All 25 structurally wrong calls use a batch form (`get_menu` with `places` 14, `get_profile` with `members` 6, `get_travel_time` with `places` 3, `get_weather` with `dates` 2). The product's tool gateway accepts these forms and the scorer does not, as the [Agent API contract](../../docs/features/FEAT-006/api-contract.md) notes.
+
+### Token usage and cost
+
+The billed cost is 0 USD. The estimate below applies the paid-tier Standard list rates for `gemini-3.5-flash-lite`, read on 2026-12-15 from the [Gemini API pricing page](https://aistudio.google.com/docs/pricing): 0.30 USD for 1,000,000 input tokens and 2.50 USD for 1,000,000 output tokens, thinking tokens included.
+
+Cost of one request = input tokens × 0.30 / 1,000,000 + output tokens × 2.50 / 1,000,000.
+
+Tokens are the counts in the manifest, as the provider stated them. A call that ends in `providerUnavailable` states no usage, so the tokens of those failed calls are unknown and not included.
+
+| Request | Result | Input tokens | Output tokens | Estimate (USD) |
+| --- | --- | ---: | ---: | ---: |
+| `d01` | `providerUnavailable` | 4,474 | 137 | 0.001685 |
+| `d02` | `invalidModelOutput` | 8,646 | 716 | 0.004384 |
+| `d03` | `invalidModelOutput` | 18,863 | 2,233 | 0.011241 |
+| `d04` | `providerUnavailable` | 9,381 | 119 | 0.003112 |
+| `d05` | plan | 25,361 | 1,546 | 0.011473 |
+| `d06` | `providerUnavailable` | 12,236 | 1,025 | 0.006233 |
+| `d07` | `invalidModelOutput` | 9,013 | 1,184 | 0.005664 |
+| `d08` | `invalidModelOutput` | 10,801 | 2,075 | 0.008428 |
+| `d09` | `invalidModelOutput` | 10,571 | 1,345 | 0.006534 |
+| `d10` | `invalidModelOutput` | 9,150 | 758 | 0.004640 |
+| `d11` | `invalidModelOutput` | 8,980 | 997 | 0.005187 |
+| `d12` | `providerUnavailable` | 20,375 | 965 | 0.008525 |
+| **Total** | | **147,851** | **13,100** | **0.077105** |
+
+- The one completed plan, `d05`: 25,361 × 0.30 / 1,000,000 + 1,546 × 2.50 / 1,000,000 = 0.007608 + 0.003865 = 0.011473 USD.
+- The batch: 147,851 × 0.30 / 1,000,000 + 13,100 × 2.50 / 1,000,000 = 0.044355 + 0.032750 = 0.077105 USD, an average of 0.006425 USD for one request.

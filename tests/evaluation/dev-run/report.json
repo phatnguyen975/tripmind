@@ -1,0 +1,284 @@
+{
+  "dataset": {
+    "name": "AI Travel Planner shared data (product owners)",
+    "fictional": false
+  },
+  "capReading": "lowest",
+  "requests": 12,
+  "plansRead": 1,
+  "metrics": {
+    "overBudgetPlans": 0,
+    "plansWithViolations": 11,
+    "toolStructure": {
+      "correct": 29,
+      "total": 54,
+      "rate": 0.5370370370370371
+    },
+    "p90Seconds": 67.735994834,
+    "slowestSeconds": 67.735994834,
+    "mostToolCalls": 10
+  },
+  "bar": {
+    "maxOverBudgetPlans": 0,
+    "maxPlansWithViolations": 0,
+    "minToolStructure": 0.8,
+    "p90SecondsBelow": 60,
+    "maxToolCalls": 12,
+    "maxSeconds": 90
+  },
+  "rules": {
+    "rainAbovePercent": 60,
+    "forecastDays": 7,
+    "stopMayEndAtClosing": true,
+    "minStopsPerDay": 1,
+    "requireItemPerMember": true
+  },
+  "violations": [
+    {
+      "request": "d01",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    },
+    {
+      "request": "d02",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    },
+    {
+      "request": "d03",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    },
+    {
+      "request": "d04",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    },
+    {
+      "request": "d06",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    },
+    {
+      "request": "d07",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    },
+    {
+      "request": "d08",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    },
+    {
+      "request": "d09",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    },
+    {
+      "request": "d10",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    },
+    {
+      "request": "d11",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    },
+    {
+      "request": "d12",
+      "stop": null,
+      "member": null,
+      "date": null,
+      "rule": "MISSING_PLAN",
+      "message": "no plan for this request; a missing plan is a failure, not a skip"
+    }
+  ],
+  "toolProblems": [
+    {
+      "request": "d01",
+      "call": 3,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d02",
+      "call": 4,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d03",
+      "call": 1,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_profile: missing argument \"member\""
+    },
+    {
+      "request": "d03",
+      "call": 5,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d04",
+      "call": 1,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_profile: missing argument \"member\""
+    },
+    {
+      "request": "d05",
+      "call": 3,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d05",
+      "call": 4,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d05",
+      "call": 5,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_travel_time: missing argument \"from\""
+    },
+    {
+      "request": "d05",
+      "call": 6,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_weather: missing argument \"date\""
+    },
+    {
+      "request": "d06",
+      "call": 1,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_profile: missing argument \"member\""
+    },
+    {
+      "request": "d06",
+      "call": 3,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d06",
+      "call": 4,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d06",
+      "call": 5,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_travel_time: missing argument \"from\""
+    },
+    {
+      "request": "d07",
+      "call": 3,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d08",
+      "call": 1,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_profile: missing argument \"member\""
+    },
+    {
+      "request": "d08",
+      "call": 3,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d09",
+      "call": 1,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_profile: missing argument \"member\""
+    },
+    {
+      "request": "d09",
+      "call": 3,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d10",
+      "call": 3,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d11",
+      "call": 1,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_profile: missing argument \"member\""
+    },
+    {
+      "request": "d11",
+      "call": 3,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d12",
+      "call": 3,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d12",
+      "call": 4,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_menu: missing argument \"place\""
+    },
+    {
+      "request": "d12",
+      "call": 5,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_travel_time: missing argument \"from\""
+    },
+    {
+      "request": "d12",
+      "call": 6,
+      "rule": "TOOL_STRUCTURE",
+      "message": "get_weather: missing argument \"date\""
+    }
+  ],
+  "pass": false,
+  "reasons": [
+    "11 plan(s) with violations: MISSING_PLAN x11",
+    "TOOL_STRUCTURE: 53.7% < 80.0%",
+    "P90_TIME: 67.735994834 s is not below 60 s"
+  ]
+}

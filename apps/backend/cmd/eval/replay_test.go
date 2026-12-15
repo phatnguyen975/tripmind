@@ -233,6 +233,17 @@ func TestReplayAcceptsARetainedSet(t *testing.T) {
 	})
 }
 
+// FEAT-007-T03.3.AC2: the reviewed real-model run replays offline.
+func TestReplayAcceptsTheRetainedDevelopmentRun(t *testing.T) {
+	root, err := filepath.Abs("../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := replayRetained(t, requireNode(t), root, at(root, "tests/evaluation/dev-run")); err != nil {
+		t.Error(err)
+	}
+}
+
 // FEAT-007-T03.2.AC2: the replay names the file or field that differs.
 func TestReplayNamesWhatDiffers(t *testing.T) {
 	node := requireNode(t)
