@@ -3,6 +3,7 @@
 > **Status:** Approved  
 > **Owner:** TripMind  
 > **Revision:** 1  
+> **Approved Prototype Revision:** `dbf5b26a42f34815fbf96c205d21653f37ff0aec`  
 > **Last Updated:** 2026-12-15
 
 ## Scope and Foundations
