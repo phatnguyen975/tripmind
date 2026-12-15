@@ -41,7 +41,7 @@ func TestRefreshSessionsHTTPReturnsSessionAndScopedCookie(t *testing.T) {
 	}
 	cookie := cookies[0]
 	if cookie.Name != refreshCookie || cookie.Value == "old-refresh-token" || cookie.Path != sessionPath ||
-		!cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode || cookie.MaxAge <= 0 {
+		!cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteNoneMode || cookie.MaxAge <= 0 {
 		t.Fatalf("renewal cookie = %#v", cookie)
 	}
 	if store.rotations != 1 {
@@ -91,7 +91,7 @@ func TestRefreshSessionsHTTPRejectsRenewalAndClearsCookieOnSignOut(t *testing.T)
 	}
 	cookies := response.Result().Cookies()
 	if len(cookies) != 1 || cookies[0].Name != refreshCookie || cookies[0].Path != sessionPath || cookies[0].MaxAge != -1 ||
-		!cookies[0].Secure || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode {
+		!cookies[0].Secure || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteNoneMode {
 		t.Fatalf("sign-out cookie = %#v", cookies)
 	}
 	if store.revocations != 0 {

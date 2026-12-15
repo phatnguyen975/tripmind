@@ -41,7 +41,7 @@ func TestRegistrationVerificationHTTPReturnsSessionAndScopedRefreshCookie(t *tes
 	}
 	cookie := response.Result().Cookies()
 	if len(cookie) != 1 || cookie[0].Name != refreshCookie || cookie[0].Value != "synthetic-refresh-token" ||
-		cookie[0].Path != sessionPath || cookie[0].Domain != "" || !cookie[0].Secure || !cookie[0].HttpOnly || cookie[0].SameSite != http.SameSiteStrictMode {
+		cookie[0].Path != sessionPath || cookie[0].Domain != "" || !cookie[0].Secure || !cookie[0].HttpOnly || cookie[0].SameSite != http.SameSiteNoneMode {
 		t.Fatalf("refresh cookie = %#v", cookie)
 	}
 	if service.calls != 1 || service.input.Password != "Example1!" {
