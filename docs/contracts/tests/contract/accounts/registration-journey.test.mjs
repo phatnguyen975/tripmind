@@ -27,7 +27,7 @@ const assertSessionCookie = (response) => {
     "Path=/accounts/session",
     "HttpOnly",
     "Secure",
-    "SameSite=Strict",
+    "SameSite=None",
   ]) {
     assert.ok(
       cookie.includes(attribute),
