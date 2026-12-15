@@ -54,10 +54,10 @@ Build it from `apps/backend` in a Git checkout, because the command records the 
 go build -o bin/tripmind-eval ./cmd/eval
 ```
 
-Then run it from the repository root, with the dataset [staged for a development run](../../tests/evaluation/README.md#prepare-a-development-run):
+Then create `.agenix/evaluation/runs/dev-local/` and run the command from the repository root, on the [committed development inputs](../../tests/evaluation/README.md#prepare-a-development-run):
 
 ```sh
-apps/backend/bin/tripmind-eval --data .agenix/evaluation/runs/dev-local/data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --calendar data/vn-public-holidays/2026/holidays-VN-2026-r1.json --out .agenix/evaluation/runs/dev-local/out
+apps/backend/bin/tripmind-eval --data tests/evaluation/dev-data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --calendar data/vn-public-holidays/2026/holidays-VN-2026-r1.json --out .agenix/evaluation/runs/dev-local/out
 ```
 
 | Argument            | Meaning                                                                                                                                        |
