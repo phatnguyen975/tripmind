@@ -93,6 +93,7 @@ The scorer recomputes costs and validates the schedule against the data files. I
 - **Data:** `places.json`, `menu_items.json` and `travel_time_matrix.json` are the same bytes as in [`dev-data/`](dev-data/). The rain in `weather.json` was written for these cases. It is not a forecast.
 - **Calendar:** `VN-2026-r1`, in which November 24, 2026 is a public holiday.
 - **Version:** `project-set-r1`. `cases.json` records the version and SHA-256 of every input, the calendar and the scorer included, and a backend test compares them with the files. A change to any byte needs a new set version and new hashes in `cases.json`.
+- **Feasibility:** a backend test holds two hand-written plans for each case in [`testdata/project-set/`](../../apps/backend/cmd/eval/testdata/project-set/). The reference plan breaks no rule, and the probe plan goes just past the boundary and breaks only `expectedRule`. The scorer and the planner's own checks agree on both. These plans are test fixtures, not planner results.
 - **Results:** no real-model result exists for this set yet.
 
 Check the data, then run and score the set. Build the runner and set the model settings as in [Prepare a development run](#prepare-a-development-run). Create `.agenix/evaluation/runs/project-local/` first, and leave `out/` absent.
