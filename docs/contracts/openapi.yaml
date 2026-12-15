@@ -138,6 +138,8 @@ paths:
     $ref: ./paths/planning/schedules.yaml
   /schedules/{scheduleId}:
     $ref: ./paths/planning/schedule.yaml
+  /schedules/{scheduleId}/evaluation:
+    $ref: ./paths/planning/shared-schedule-evaluation.yaml
   /posts:
     $ref: ./paths/publishing/posts.yaml
   /posts/{postId}:

@@ -1,0 +1,70 @@
+type: array
+maxItems: 7
+description: |-
+  The entire proposed itinerary. Send each saved trip date with stops once, in date order. Omitted stops are removed. An empty array can be evaluated but cannot be accepted.
+examples:
+  - - date: "2027-01-01"
+      stops:
+        - stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+          placeId: p015
+          startMinute: 540
+          endMinute: 600
+          selections:
+            - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+              options:
+                - optionId: p015-m2
+                  quantity: 1
+items:
+  type: object
+  additionalProperties: false
+  required: [date, stops]
+  properties:
+    date:
+      $ref: ./local-date.yaml
+    stops:
+      type: array
+      minItems: 1
+      maxItems: 12
+      description: Visit order for this trip date.
+      items:
+        type: object
+        additionalProperties: false
+        required: [stopId, placeId, startMinute, endMinute, selections]
+        properties:
+          stopId:
+            type: string
+            format: uuid
+            description: Keep the accepted stop ID for the same place. Generate a new UUID for an added or replaced stop and reuse it across preview and submission. New IDs correlate costs and violations with the editor's proposal. The server assigns accepted identities to new stops.
+          placeId:
+            $ref: ../places/place-id.yaml
+          startMinute:
+            $ref: ./stop.yaml#/properties/startMinute
+          endMinute:
+            $ref: ./stop.yaml#/properties/endMinute
+          selections:
+            type: array
+            maxItems: 20
+            description: Send at most one entry per saved participant. An empty array means no selections.
+            items:
+              type: object
+              additionalProperties: false
+              required: [participantId, options]
+              properties:
+                participantId:
+                  $ref: ../groups/member-id.yaml
+                options:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  description: Send each option once per participant and stop.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [optionId, quantity]
+                    properties:
+                      optionId:
+                        type: string
+                        minLength: 1
+                        maxLength: 64
+                      quantity:
+                        $ref: ./quantity.yaml

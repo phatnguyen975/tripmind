@@ -1,0 +1,83 @@
+type: object
+additionalProperties: false
+required:
+  [
+    revision,
+    evaluatedAt,
+    release,
+    currentGroupBudgetVnd,
+    participants,
+    stops,
+    totalVnd,
+    violations,
+    warnings,
+    reviewDigest,
+  ]
+properties:
+  revision:
+    $ref: ./revision.yaml
+  evaluatedAt:
+    $ref: ./evaluation.yaml#/properties/evaluatedAt
+  release:
+    $ref: ../places/release.yaml
+  currentGroupBudgetVnd:
+    $ref: ../groups/vnd-amount.yaml
+  participants:
+    $ref: ./evaluation.yaml#/properties/participants
+  stops:
+    $ref: ./evaluation.yaml#/properties/stops
+    description: Costs in proposed visit order, keyed by the submitted stop IDs.
+  totalVnd:
+    $ref: ./evaluation.yaml#/properties/totalVnd
+    description: Sum of all participants' known costs in whole VND.
+  violations:
+    type: array
+    description: Blocking rules. A stop-specific violation uses the submitted stop ID.
+    items:
+      $ref: ./violation.yaml
+  warnings:
+    type: array
+    description: Evidence warnings an otherwise valid update can accept. A stop-specific warning uses the submitted stop ID.
+    items:
+      $ref: ./warning.yaml
+  reviewDigest:
+    description: Present as a string when the proposal passes validation, or null when violations block submission.
+    oneOf:
+      - $ref: ./shared-schedule-review-digest.yaml
+      - type: "null"
+if:
+  properties:
+    violations:
+      type: array
+      maxItems: 0
+then:
+  properties:
+    reviewDigest:
+      $ref: ./shared-schedule-review-digest.yaml
+else:
+  properties:
+    reviewDigest:
+      type: "null"
+examples:
+  - revision: 3
+    evaluatedAt: "2026-12-15T03:00:00Z"
+    release:
+      version: hcm-r1
+    currentGroupBudgetVnd: 200000
+    participants:
+      - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+        displayName: Linh
+        estimateVnd: 5000
+        complete: true
+        exceedsApplicableCap: false
+    stops:
+      - stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+        costs:
+          - participantId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+            visitChargeVnd: 0
+            addOnsVnd: 5000
+            totalVnd: 5000
+    totalVnd: 5000
+    violations: []
+    warnings: []
+    reviewDigest: r1.2b9f0c7d4a6e8b1f3c5d7e9a0b2c4d6e

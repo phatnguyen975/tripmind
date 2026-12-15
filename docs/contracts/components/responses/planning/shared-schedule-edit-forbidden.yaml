@@ -1,0 +1,21 @@
+description: Account access denied before schedule lookup, or the requester owns an individual schedule that does not support shared editing.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    examples:
+      accountForbidden:
+        value:
+          type: urn:tripmind:problem:access-denied
+          title: Account is not eligible for this operation
+          status: 403
+          detail: Your account cannot perform this action.
+      individualSchedule:
+        value:
+          type: urn:tripmind:problem:shared-schedule-required
+          title: Shared editing requires a group itinerary
+          status: 403
+          detail: This itinerary belongs to an individual trip.

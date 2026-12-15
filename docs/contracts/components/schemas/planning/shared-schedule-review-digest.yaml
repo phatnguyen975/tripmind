@@ -1,0 +1,6 @@
+type: string
+minLength: 1
+maxLength: 128
+description: Opaque confirmation value returned for a valid evaluation. It binds the saved schedule and expected revision to the proposed itinerary and the backend-calculated spending. Echo it unchanged with the same proposal. It grants no authority.
+examples:
+  - r1.2b9f0c7d4a6e8b1f3c5d7e9a0b2c4d6e

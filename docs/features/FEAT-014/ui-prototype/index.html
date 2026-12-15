@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lịch trình | TripMind</title>
+    <script>
+      document.documentElement.dataset.theme =
+        localStorage.getItem("theme") || "system";
+      document.documentElement.lang = localStorage.getItem("locale") || "vi";
+    </script>
+    <link rel="icon" href="../../../blueprint/ui-design/assets/mark.svg" />
+    <link rel="stylesheet" href="../../../blueprint/ui-design/styles.css" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="../../../blueprint/ui-design/controls.js" defer></script>
+    <script src="./app.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Đến nội dung chính</a>
+    <header>
+      <div class="frame topbar">
+        <a class="brand" id="brand" href="#saved" aria-label="TripMind">
+          <img
+            src="../../../blueprint/ui-design/assets/mark.svg"
+            alt=""
+            width="32"
+            height="32"
+          />
+          <span>TripMind</span>
+        </a>
+        <nav class="product-nav" aria-label="Điều hướng chính">
+          <a id="plans-link" href="#saved" aria-current="page">Kế hoạch</a>
+        </nav>
+        <div class="preferences">
+          <div id="language-picker"></div>
+          <div id="theme-picker"></div>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="frame content" tabindex="-1"></main>
+    <p id="announcement" class="sr-only" role="status"></p>
+    <footer><div class="frame" id="demo-tools"></div></footer>
+    <dialog id="overlay" aria-labelledby="overlay-title"></dialog>
+  </body>
+</html>

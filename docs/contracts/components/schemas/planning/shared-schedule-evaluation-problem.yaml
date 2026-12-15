@@ -1,0 +1,13 @@
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    required: [type, status, evaluation]
+    properties:
+      type:
+        enum:
+          - urn:tripmind:problem:shared-schedule-review-required
+          - urn:tripmind:problem:schedule-invalid
+      status:
+        enum: [409, 422]
+      evaluation:
+        $ref: ./shared-schedule-evaluation.yaml
