@@ -51,7 +51,7 @@ test("password sign-in returns the documented session response", async () => {
     "Path=/accounts/session",
     "HttpOnly",
     "Secure",
-    "SameSite=Strict",
+    "SameSite=None",
   ]) {
     assert.ok(
       cookie.includes(attribute),

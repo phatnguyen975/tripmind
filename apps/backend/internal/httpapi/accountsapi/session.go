@@ -54,7 +54,7 @@ func writeSession(c *gin.Context, session accounts.Session, now time.Time) {
 		MaxAge:   max(1, int(session.RefreshExpiresAt.Sub(now).Seconds())),
 		Secure:   true,
 		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
+		SameSite: http.SameSiteNoneMode,
 	})
 
 	c.JSON(http.StatusOK, newSessionResponse(session))
@@ -69,7 +69,7 @@ func clearSessionCookie(c *gin.Context) {
 		Expires:  time.Unix(0, 0).UTC(),
 		Secure:   true,
 		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
+		SameSite: http.SameSiteNoneMode,
 	})
 }
 
