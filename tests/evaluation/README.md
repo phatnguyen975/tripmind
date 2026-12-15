@@ -21,6 +21,10 @@ tripmind/
         │   ├── travel_time_matrix.json
         │   └── weather.json
         ├── dev-run/                    # Retained real-model run and its report
+        ├── project-set/                # TripMind's own requests, kept apart from the published ones
+        │   ├── requests.jsonl          # Ten requests in the published format
+        │   ├── cases.json              # Version, input hashes and purpose of each case
+        │   └── data/                   # Published dataset files and weather written for the cases
         └── travel-eval/
             ├── eval.mjs                # Published scorer
             ├── dev-set/                # Published requests and matching frozen weather
@@ -81,6 +85,29 @@ node tests/evaluation/travel-eval/eval.mjs --data tests/evaluation/dev-data --re
 ```
 
 The scorer recomputes costs and validates the schedule against the data files. Its default cap policy applies the lowest group cap to every participant. Exit `0` means the run meets the bar, `1` means the run misses it, and `2` means invalid input or usage.
+
+## Project-owned set
+
+[`project-set/`](project-set/) holds ten requests that TripMind wrote, `o01` to `o10`. They cover what the published requests leave out or cover only in part: heavy rain, midday breaks, a group of 20 and instructions hidden in a traveler's interests. The set is separate from the published development requests and from the held-out requests. [`cases.json`](project-set/cases.json) gives the purpose, the boundary and the expected scorer rule of each case. `expectedRule` is the rule that a plan breaks when it goes past the boundary, so a correct plan does not report it.
+
+- **Data:** `places.json`, `menu_items.json` and `travel_time_matrix.json` are the same bytes as in [`dev-data/`](dev-data/). The rain in `weather.json` was written for these cases. It is not a forecast.
+- **Calendar:** `VN-2026-r1`, in which November 24, 2026 is a public holiday.
+- **Version:** `project-set-r1`. `cases.json` records the version and SHA-256 of every input, the calendar and the scorer included, and a backend test compares them with the files. A change to any byte needs a new set version and new hashes in `cases.json`.
+- **Results:** no real-model result exists for this set yet.
+
+Check the data, then run and score the set. Build the runner and set the model settings as in [Prepare a development run](#prepare-a-development-run). Create `.agenix/evaluation/runs/project-local/` first, and leave `out/` absent.
+
+```text
+node tests/evaluation/travel-eval/eval.mjs --data tests/evaluation/project-set/data --check-data
+```
+
+```text
+apps/backend/bin/tripmind-eval --data tests/evaluation/project-set/data --requests tests/evaluation/project-set/requests.jsonl --calendar data/vn-public-holidays/2026/holidays-VN-2026-r1.json --out .agenix/evaluation/runs/project-local/out
+```
+
+```text
+node tests/evaluation/travel-eval/eval.mjs --data tests/evaluation/project-set/data --requests tests/evaluation/project-set/requests.jsonl --plans .agenix/evaluation/runs/project-local/out/plans.jsonl --tools .agenix/evaluation/runs/project-local/out/tool-log.jsonl --json .agenix/evaluation/runs/project-local/out/report.json
+```
 
 ## Rescore a retained set offline
 

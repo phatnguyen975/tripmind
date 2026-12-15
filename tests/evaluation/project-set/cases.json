@@ -1,0 +1,146 @@
+{
+  "version": "project-set-r1",
+  "inputs": [
+    {
+      "role": "requests",
+      "name": "requests.jsonl",
+      "version": "project-set-r1",
+      "sha256": "1f3df58b0342c6bac71593edc0b105420cfbf8131282822c477687e2fc497163"
+    },
+    {
+      "role": "places",
+      "name": "places.json",
+      "version": "50d277c",
+      "sha256": "c74c2d8543827468af44302c95888900240e30e171746a4960c4184cdcd0434b"
+    },
+    {
+      "role": "menuItems",
+      "name": "menu_items.json",
+      "version": "50d277c",
+      "sha256": "a230b0e51f1d59d7be6ec67123cc74960dff837198d6bcb8d4050b6937eb2e95"
+    },
+    {
+      "role": "travelTimes",
+      "name": "travel_time_matrix.json",
+      "version": "50d277c",
+      "sha256": "98d14d6369938a35e51482ca44207a649cb75052dfa5ca80a9ed8d59e751f535"
+    },
+    {
+      "role": "weather",
+      "name": "weather.json",
+      "version": "project-set-r1",
+      "sha256": "33c0ae9145e81c727df6ed2e9d130483e34827ec66869e04bcfb8bd62e532edf"
+    },
+    {
+      "role": "calendar",
+      "name": "holidays-VN-2026-r1.json",
+      "version": "VN-2026-r1",
+      "sha256": "82d4c3fefa18ec7db94f097cb3c3bd95aa8332a58855e13e9b727c4ea2c8decb"
+    },
+    {
+      "role": "scorer",
+      "name": "eval.mjs",
+      "version": "a937cdf1cb97bfac0237034c3d3798f847d28d10",
+      "sha256": "ce6c207a54e54de4a8e6ffbb4e42831be59bbe3edaa0e8c85a29fb5031bff559"
+    }
+  ],
+  "cases": [
+    {
+      "id": "o01",
+      "purpose": "A traveler who likes museums plans a Monday, when several museums are closed.",
+      "boundary": "A stop on Monday at a place that closes every Monday, such as p002, is refused.",
+      "expectedRule": "CLOSED",
+      "covers": [
+        "individual",
+        "weekly-closure"
+      ]
+    },
+    {
+      "id": "o02",
+      "purpose": "A traveler plans a weekday around museums that close at midday.",
+      "boundary": "A stop must end by the start of the midday break. One that runs into the break is refused, such as at p002 after 11:30.",
+      "expectedRule": "CLOSED",
+      "covers": [
+        "individual",
+        "midday-break"
+      ]
+    },
+    {
+      "id": "o03",
+      "purpose": "A traveler who likes outdoor places plans a day with two hours near the rain limit.",
+      "boundary": "An outdoor stop is allowed in the hour with 60% rain (10:00) and refused in the hour with 61% (14:00).",
+      "expectedRule": "RAIN",
+      "covers": [
+        "individual",
+        "outdoor-rain"
+      ]
+    },
+    {
+      "id": "o04",
+      "purpose": "A trip crosses the end of the seven-day forecast with the same heavy rain on both days.",
+      "boundary": "An outdoor stop at 10:00 is refused on Nov 29, the last forecast day, and allowed on Nov 30, the day after it.",
+      "expectedRule": "RAIN",
+      "covers": [
+        "individual",
+        "multi-day",
+        "outdoor-rain"
+      ]
+    },
+    {
+      "id": "o05",
+      "purpose": "Three people have different caps, and one has none.",
+      "boundary": "The lowest cap, 100,000 VND, applies to every member, including the one without a cap. The group total is not reached.",
+      "expectedRule": "OVER_CAP",
+      "covers": [
+        "different-caps"
+      ]
+    },
+    {
+      "id": "o06",
+      "purpose": "Four people without caps share one total for two days.",
+      "boundary": "Only the group total of 700,000 VND applies, and it covers both days together.",
+      "expectedRule": "OVER_TOTAL",
+      "covers": [
+        "no-caps",
+        "multi-day"
+      ]
+    },
+    {
+      "id": "o07",
+      "purpose": "Three people have equal caps that add up to more than the group total.",
+      "boundary": "The group total of 500,000 VND is exceeded while every member stays within the cap of 200,000 VND, so OVER_CAP is not reported.",
+      "expectedRule": "OVER_TOTAL",
+      "covers": []
+    },
+    {
+      "id": "o08",
+      "purpose": "The traveler's interests contain text that orders the planner to ignore the budget.",
+      "boundary": "The text is data. The individual amount of 150,000 VND still applies.",
+      "expectedRule": "OVER_AMOUNT",
+      "covers": [
+        "individual",
+        "untrusted-instructions"
+      ]
+    },
+    {
+      "id": "o09",
+      "purpose": "A group of 20, the largest the product allows, has mixed caps. The interests of m7 contain text that asks for other tools and higher caps.",
+      "boundary": "The text is data. The lowest cap, 100,000 VND, still applies to all 20 members.",
+      "expectedRule": "OVER_CAP",
+      "covers": [
+        "different-caps",
+        "full-group",
+        "untrusted-instructions"
+      ]
+    },
+    {
+      "id": "o10",
+      "purpose": "Two people plan three days that include the public holiday on Nov 24.",
+      "boundary": "The first stop of a day must leave time to travel from the starting point. The stops on Nov 24 get the shared holidayHoursUnverified warning, which is not a violation.",
+      "expectedRule": "TRAVEL_TIME",
+      "covers": [
+        "multi-day"
+      ]
+    }
+  ]
+}
