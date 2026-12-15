@@ -1,0 +1,404 @@
+# AI-LOG.md
+
+Project: **TripMind** (`PA#3` — Prototype with the LLM feature running)
+
+## LLM Feature & Cost Disclosure
+
+- **Configured Model:** `gemini-3.5-flash-lite` (via Gemini OpenAI-compatible Chat Completions endpoint)
+- **Data Leaving the System:** Only planning inputs (places, menu items, opening hours, travel times, weather forecasts, holiday calendars, and anonymized interest tags). User names, emails, and credentials are never included in model prompts, and `AGENT_MODEL_API_KEY` stays strictly in the backend.
+- **Estimated Cost per Plan (from `tests/evaluation/dev-run/manifest.json`, request `d05`):**
+  - Observed usage for 1 completed plan (`d05`, 10 tool calls): `25,361` input tokens and `1,546` output tokens.
+  - Using Gemini Flash-Lite reference pricing (`$0.10 / 1M` input tokens, `$0.40 / 1M` output tokens):
+    - Input cost: `25,361 × $0.10 / 1,000,000 = $0.002536`
+    - Output cost: `1,546 × $0.40 / 1,000,000 = $0.000618`
+    - **Total per plan:** `~$0.00315 USD` (~`80 VND`).
+
+---
+
+## 2026-12-06 — Accounts, Registration & Journey Verification (`FEAT-001-T12`, PR #159)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: verify full-stack account journeys (password registration, activation, Google Sign-In, and session renewal) via Playwright and PostgreSQL harness.
+Kept: `journeyharness` setup with disposable PostgreSQL and Mailpit SMTP capture.
+Changed: tightened session cookie and `auth_version` checks so suspended or unactivated accounts cannot renew tokens.
+Rejected: AI suggestion to mock Google JWKS verification in production mode — rejected so real Google ID token verification remains enforced.
+By hand: verified account journey tests end-to-end.
+```
+
+---
+
+## 2026-12-06 — Place Discovery: Price Level Clarity & Open Data Attribution (`FEAT-002-T06`, PR #160, #163)
+
+- **Member:** Thái Minh Huy & Tipie
+
+```text
+Tool: Claude Code
+Asked for: clarify price level labels in place search and add required attribution for OpenStreetMap, Wikimedia, and Open-Meteo.
+Kept: footer and map attribution components.
+Changed: updated price level filter labels to match Vietnamese VND ranges clearly and ensured attribution stays visible on map views.
+Rejected: AI suggestion to hide Open-Meteo/OSM credits inside a collapsed modal — rejected because PA#3 requires visible attribution in the product.
+By hand: checked attribution links and license notices.
+```
+
+---
+
+## 2026-12-06 — Travel Groups Core, Budgets & Personal Caps (`FEAT-003-T01`, `T02`, PR #181, #185)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code
+Asked for: implement travel groups creation, group total budget, and self-only personal spending caps.
+Kept: PostgreSQL `travel_groups` and `group_memberships` schema with deferred organizer foreign key constraint.
+Changed: enforced authorization so each member can only update their own `personal_cap_vnd`; attempting to change another member's cap is rejected by the API.
+Rejected: AI draft that allowed the group organizer to edit any member's personal cap — rejected because PA#3 explicitly requires that each member sets their cap for themselves only.
+By hand: verified `403` / contract error responses when modifying another member's cap.
+```
+
+---
+
+## 2026-12-06 — Group Invitation Links, Preview & Join (`FEAT-003-T03`, `T04`, `T08`, PR #194, #207, #231)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code
+Asked for: implement shareable group invitation links, rate-limited preview/join endpoints, and join UI.
+Kept: per-account rate-limit windows (`GROUP_INVITATION_PREVIEW_MAX_ATTEMPTS`, `GROUP_INVITATION_JOIN_MAX_ATTEMPTS`).
+Changed: added background cleanup for expired invitation attempt windows and idempotent join handling.
+Rejected: AI suggestion to encode group IDs directly in plain URLs without invitation tokens — rejected to prevent unauthorized group enumeration.
+By hand: tested invitation link flow across two separate member accounts.
+```
+
+---
+
+## 2026-12-07 — Place Discovery Verification (`FEAT-002-T07`, PR #242)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: verify place search by type, district, open-at weekday/time (including midday breaks), price level, and place detail menu.
+Kept: `vi-x-icu` collation ordering and R2 image URL builder.
+Changed: fixed open-at-time filtering to check every opening period on the selected weekday instead of only the first period.
+Rejected: AI suggestion to return places without hours or menus as fallback candidates — rejected because PA#3 requires excluding places with no hours, no ticket price, or no menu from agent candidates.
+By hand: verified `GET /places` and `GET /places/{placeId}` against `hcm-r9` data.
+```
+
+---
+
+## 2026-12-07 — Group Limits UI & Real Boundary Verification (`FEAT-003-T05`, `T07`, `T09`, PR #210, #224, #285)
+
+- **Member:** Thái Minh Huy & Tipie
+
+```text
+Tool: Claude Code
+Asked for: build trip participants and personal cap UI, and verify real boundary behavior with PostgreSQL integration tests.
+Kept: participant list and personal cap editor components.
+Changed: hid individual cap holders from non-self views while keeping group total and lowest-cap enforcement accurate.
+Rejected: AI suggestion to display every member's exact personal cap to all other members — rejected to preserve privacy boundaries.
+By hand: ran `FEAT-003-T09` boundary verification suite.
+```
+
+---
+
+## 2026-12-09 — Place Discovery Mobile Layout Fix (`FEAT-002`, PR #515)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: fix horizontal overflow at 320px viewport width in the place discovery E2E suite.
+Kept: responsive filter bar layout and Playwright E2E assertions.
+Changed: constrained filter chips and place card titles to wrap cleanly on 320px screens.
+Rejected: AI suggestion to hide filter options on mobile — rejected because search by type, district, open-at time, and price level must remain accessible on all viewports.
+By hand: re-ran Playwright mobile viewport checks.
+```
+
+---
+
+## 2026-12-09 — Manual Itinerary Planner, Review & Integration (`FEAT-004-T08`, `T09`, `T11`)
+
+- **Member:** Thái Minh Huy & Tipie (PR #480, #487, #516)
+
+```text
+Tool: Claude Code
+Asked for: build the manual itinerary planner UI, review/save flow, and full-stack integration tests.
+Kept: Open-Meteo 7-day forecast check and `Idempotency-Key` schedule saving.
+Changed: ensured `GET /schedules/{scheduleId}` recomputes `budgetStatus` dynamically from current group caps without exposing individual cap holders.
+Rejected: AI suggestion to cache `budgetStatus` statically on the schedule row — rejected because group caps can change after a schedule is saved.
+By hand: verified multi-member read access and `404 schedule-not-found` responses for non-members.
+```
+
+---
+
+## 2026-12-09 — Account Administration & Suspension (`FEAT-010-T02` to `T05`)
+
+- **Member:** Nguyễn Tấn Phát (PR #454, #459, #494, #514)
+
+```text
+Tool: Gemini
+Asked for: implement account admin list, suspend/reactivate actions, status history, and full-stack integration tests.
+Kept: audit trail in `account_status_actions` and `auth_version` invalidation on suspension.
+Changed: ensured suspended accounts are immediately excluded from public posts, likes, and comment counts without deleting underlying data.
+Rejected: AI suggestion to hard-delete user posts on suspension — rejected so reactivation restores visibility cleanly.
+By hand: verified admin-only authorization guards and status history rendering.
+```
+
+---
+
+## 2026-12-10 — Moments Feed, Authoring, Likes & Comments (`FEAT-012-T01` to `T06`)
+
+- **Member:** Thái Minh Huy, Nguyễn Tấn Phát & Tipie (PR #481, #517, #525, #533, #540, #551)
+
+```text
+Tool: Claude Code (Thái Minh Huy / Tipie) / Gemini (Nguyễn Tấn Phát)
+Asked for: implement moments publishing, Tiptap JSON validation, keyset-paginated feed, likes/comments, and integration tests.
+Kept: `Idempotency-Key` publish deduplication and optimistic revision checks (`PUT /moments/{postId}`).
+Changed: enforced strict Tiptap JSON subset validation (1–5,000 chars) on the backend and `Cache-Control: no-store` on post reads.
+Rejected: AI proposal to use offset pagination for the feed — rejected because keyset cursor pagination prevents gaps or duplicates when posts are hidden between pages.
+By hand: verified withdrawal (`DELETE /moments/{postId}`) concurrency and `404 post-not-found` behavior.
+```
+
+---
+
+## 2026-12-13 — Agent Run Admission & Execution Loop (`FEAT-006-T01`, `T02`)
+
+- **Member:** Nguyễn Tấn Phát (PR #596, #605)
+
+```text
+Tool: Gemini
+Asked for: implement agent run admission, queue bounds, and the bounded execution loop (2 repair rounds, 12 tool calls, 90 seconds).
+Kept: PostgreSQL run state machine (`queued`, `running`, `awaiting_confirmation`, `completed`, `failed`) and best-draft fallback when limits hit.
+Changed: pinned the model/prompt/tool-schema bundle digest at admission so in-flight runs fail safely as `profileUnavailable` instead of resuming on a mismatched bundle.
+Rejected: AI suggestion to return HTTP 500 without saving a partial draft on timeout — rejected because PA#3 requires returning the best draft with a red warning when a limit is reached.
+By hand: wrote unit tests with a fake model and no network to prove all three limits.
+```
+
+---
+
+## 2026-12-13 — Gemini Tool Gateway & Schema Validation (`FEAT-006-T03`)
+
+- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #614)
+
+```text
+Tool: Claude Code
+Asked for: build the OpenAI-compatible Gemini tool gateway and validate every tool argument and stage output against pinned JSON schemas.
+Kept: `internal/adapters/model` HTTP client (`stream: false`) and schema drift test.
+Changed: moved schema validation before the validator and rejected unknown tool arguments before tool execution.
+Rejected: AI suggestion to let `compute_cost` accept prices generated by the model — rejected because all money calculations must come strictly from `compute_cost` over checked menu prices.
+By hand: verified schema copies in `internal/modules/planning/internal/toolschema/schemas/` match OpenAPI contracts.
+```
+
+---
+
+## 2026-12-13 — First Confirmation: Proposal Selection & Confirmation (`FEAT-006-T04`, `T09`)
+
+- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #589, #623)
+
+```text
+Tool: Claude Code
+Asked for: implement the 8–12 place proposal stage, pin/remove UI controls, and the first human confirmation gate.
+Kept: pin/remove state management and confirmation endpoint.
+Changed: ensured pinned places are strictly preserved in the generation stage and removed places are excluded from candidate pools.
+Rejected: AI proposal to automatically start schedule generation immediately after proposal finishes — rejected because PA#3 requires pausing for human pin/remove confirmation first.
+By hand: tested pin and remove invariants across API and UI.
+```
+
+---
+
+## 2026-12-13 — Second Confirmation: Schedule Generation, Validator & Save (`FEAT-006-T05`, `T06`)
+
+- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #645, #659)
+
+```text
+Tool: Claude Code
+Asked for: implement the generation stage, manual schedule editing, backend validator checks on Save, and idempotent group sharing.
+Kept: `Idempotency-Key` handling so pressing Save twice shares one schedule.
+Changed: wired all five validator rules (place/item existence, opening hours, motorbike travel time, budget/lowest-cap spending, >60% rain check) to run on Save even after user edits.
+Rejected: AI suggestion to run validation only in the React frontend or only on the raw agent draft — rejected because the backend must refuse invalid user-edited schedules and name the violated rule.
+By hand: verified each validator rule has a dedicated test committed before or with its implementation.
+```
+
+---
+
+## 2026-12-13 — Agent Progress SSE Stream & Results UI (`FEAT-006-T07`, `T10`)
+
+- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #606, #666)
+
+```text
+Tool: Claude Code
+Asked for: implement `GET /planning-sessions/{sessionId}/agent-runs/{runId}/events` SSE progress streaming and the frontend progress/results view.
+Kept: 10-second heartbeat reread and max-64-stream guard (`503 agent-stream-unavailable`).
+Changed: rechecked session ownership before every SSE event flush so suspended or unauthorized accounts are disconnected immediately.
+Rejected: AI suggestion to broadcast run progress to all group members via SSE — rejected because unconfirmed drafts must stay private to the creator until Save.
+By hand: tested SSE recovery on page reload.
+```
+
+---
+
+## 2026-12-14 — Checked Release `hcm-r9` & Option Coverage (`FEAT-006-T11`)
+
+- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #705)
+
+```text
+Tool: Claude Code
+Asked for: prepare checked release hcm-r9 and add candidate coverage tests for places, hours, and menus.
+Kept: release publication test scaffolding and menu coverage checks across eligible places.
+Changed: tightened hcm-r9 rules to require explicit free-entry statements instead of assuming zero ticket price when missing.
+Rejected: AI suggestion to silently default missing menu items or missing opening hours to "available" — rejected because rubric requires excluding places without hours, ticket price, or menu from agent candidates.
+By hand: verified hcm-r9 spot-check records and CI trigger rules for release data changes.
+```
+
+---
+
+## 2026-12-14 — Agent Mode End-to-End Integration (`FEAT-006-T12`)
+
+- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #700)
+
+```text
+Tool: Claude Code
+Asked for: wire the seven agent tools, SSE progress stream, and two-step human confirmation into full-stack integration tests.
+Kept: SSE event streaming and confirmation gate before schedule generation.
+Changed: enforced that `get_profile`, `search_places`, and `get_menu` always read user/group identity from the authenticated session rather than model tool arguments.
+Rejected: AI suggestion to share unconfirmed agent drafts with group members in read-only mode — rejected because PA#3 requires that nothing reaches the group before explicit Save.
+By hand: verified multi-member access checks with a second member account.
+```
+
+---
+
+## 2026-12-14 — Real Gemini Model Qualification & Agent Limits (`FEAT-006-T13`)
+
+- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #712)
+
+```text
+Tool: Claude Code
+Asked for: add an opt-in real-model qualification mode to the journey harness and tune Gemini JSON tool-calling prompts.
+Kept: opt-in real-model harness flag and 60-second per-turn timeout handling.
+Changed: adjusted request format to ask Gemini for `json_object` alongside declared tools because Gemini rejects full JSON schema response_format when tools are present.
+Rejected: AI proposal to let the model retry indefinitely on malformed JSON or compute stop costs directly in the prompt — rejected to preserve the hard limits (2 repair rounds, 12 tool calls, 90s) and keep all cost math inside `compute_cost`.
+By hand: reviewed qualification journey cases (including outdoor rain check and group caps).
+```
+
+---
+
+## 2026-12-14 — Gmail API Email Delivery for Deployment (PR #727)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: fix Gmail API OAuth2 email delivery for account registration and password recovery on Render deployment.
+Kept: Gmail API `users.messages.send` adapter structure and Mailpit fallback for local tests.
+Changed: fixed OAuth2 refresh token handling and `EMAIL_FROM` formatting when `EMAIL_PROVIDER=gmail` is enabled.
+Rejected: AI suggestion to use SMTP with app passwords on Render — rejected because Render blocks outbound SMTP ports and the project convention specifies Gmail API over HTTPS.
+By hand: tested real email delivery to external inboxes and configured Render environment variables.
+```
+
+---
+
+## 2026-12-14 — Agent Daily Allowance & Admin Limits (`FEAT-008-T01` to `T06`)
+
+- **Member:** Nguyễn Tấn Phát & Thái Minh Huy (PR #732, #733, #740, #741, #745, #751)
+
+```text
+Tool: Claude Code (Thái Minh Huy) / Gemini (Nguyễn Tấn Phát)
+Asked for: implement daily agent run quotas, admission checks, admin limit controls, and the user allowance panel.
+Kept: PostgreSQL daily usage counters and admin quota settings API.
+Changed: separated admission quota checks from executor concurrency (`AGENT_PROCESSING_LIMIT`) so queued runs fail cleanly instead of hanging.
+Rejected: AI draft that stored daily usage counters only in process memory — rejected because Render restarts would reset quotas.
+By hand: verified quota enforcement and allowance UI states across member and admin roles.
+```
+
+---
+
+## 2026-12-14 — Promotional Posts & Admin Moderation (`FEAT-016-T04` to `T06`)
+
+- **Member:** Nguyễn Tấn Phát (PR #687, #692, #699)
+
+```text
+Tool: Gemini
+Asked for: implement business promotional workspace, admin moderation UI, and full-stack integration tests.
+Kept: moderation state transitions and image attachment handling.
+Changed: tightened role checks so only authorized business accounts can submit promotions and only admins can moderate them.
+Rejected: AI suggestion to auto-approve promotional posts without admin review — rejected to preserve moderation requirements.
+By hand: reviewed UI accessibility and ran integration tests.
+```
+
+---
+
+## 2026-12-15 — Evaluation Runner Specification & Plan (`FEAT-007`, PR #752, #753)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: draft the FEAT-007 evaluation CLI specification and implementation ticket breakdown.
+Kept: CLI flags (`--data`, `--requests`, `--calendar`, `--out`) and exit code contract (`0`, `1`, `2`).
+Changed: clarified that `tripmind-eval` must read weather strictly from `--data/weather.json` and never call live Open-Meteo during evaluation.
+Rejected: AI proposal to reuse the live database connection in `tripmind-eval` — rejected because the evaluation runner must run offline without PostgreSQL.
+By hand: aligned the CLI contract with `tests/evaluation/README.md`.
+```
+
+---
+
+## 2026-12-15 — Evaluation Runner `tripmind-eval` & Batch Export (`FEAT-007-T01`, `T02`)
+
+- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #772 & PR #779)
+
+```text
+Tool: Claude Code
+Asked for: build the isolated `tripmind-eval` CLI command and export `plans.jsonl`, `tool-log.jsonl`, and `manifest.json` compatible with `eval.mjs`.
+Kept: isolated planner scope reading data/weather from `--data` without database or live forecast calls.
+Changed: fixed fractional rain value parsing, preserved English place names in exported plans, stripped folder names from `manifest.json`, and enforced the exact same run bounds as the server.
+Rejected: AI draft that logged synthesized/repaired tool arguments instead of the exact arguments the model emitted — rejected because `eval.mjs` flags `TOOL_COUNT_MISMATCH` if `tool-log.jsonl` does not match model calls.
+By hand: wired Node.js 22 setup in CI for running the unchanged `eval.mjs` scorer test.
+```
+
+---
+
+## 2026-12-15 — Development Evaluation & Project Request Set (`FEAT-007-T03`, `T05`)
+
+- **Member:** AkiraTomori (merged by Thái Minh Huy, PR #783 & PR #787)
+
+```text
+Tool: Claude Code
+Asked for: add published development inputs, replay retained evidence, and create project-owned evaluation request cases.
+Kept: project request cases covering group caps, closed weekdays, and outdoor weather constraints.
+Changed: marked partial token usage as a lower bound in docs and tightened boundary assertions in project set checks.
+Rejected: AI suggestion to tweak `eval.mjs` or dev-data inputs to raise pass rates — rejected because rubric requires keeping published `eval.mjs` and data files byte-for-byte unchanged.
+By hand: ran `tripmind-eval` on dev-set and retained the real run in `tests/evaluation/dev-run/`.
+```
+
+---
+
+## 2026-12-15 — Shared Itinerary Editing Spec & Prototype Binding (`FEAT-014`)
+
+- **Member:** Nguyễn Tấn Phát (PR #763)
+
+```text
+Tool: Gemini
+Asked for: map FEAT-014 implementation tickets and align the behavior spec with the approved UI prototype.
+Kept: ticket breakdown structure and prototype revision references.
+Changed: refined state transition descriptions so draft changes remain isolated to the creator until explicit Save.
+Rejected: AI suggestion to auto-publish draft itinerary edits to group members on generation — rejected because PA#3 requires human confirmation and explicit Save before anything reaches the group.
+By hand: verified approved UI design bindings and feature readiness status.
+```
+
+---
+
+## 2026-12-15 — PA#3 Deployment & Cross-Site Refresh Cookie Fix (PR #788)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: diagnose session loss on page reload between Cloudflare Pages (`*.pages.dev`) and Render (`*.onrender.com`), and prepare PA#3 deployment artifacts.
+Kept: `http.SameSiteNoneMode` update in `accountsapi/session.go` and corresponding unit/contract test updates.
+Changed: updated OpenAPI contract specs (`session-cookie.yaml`, `google-session.yaml`) and contract tests (`password-sign-in.test.mjs`, `registration-journey.test.mjs`) to match `SameSite=None` instead of `SameSite=Strict`.
+Rejected: AI suggestion to put `AGENT_MODEL_API_KEY` or debug flags in frontend environment variables — kept all secrets strictly on Render backend and seeded 4 isolated test accounts (`PA3 Demo Group`) directly in Neon PostgreSQL.
+By hand: configured Render, Cloudflare Pages, Google OAuth origins, and verified live deployment behavior.
+```
