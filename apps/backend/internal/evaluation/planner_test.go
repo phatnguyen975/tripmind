@@ -37,6 +37,10 @@ type scriptedModel struct {
 	draft string
 	// outage makes the provider unavailable once the refused drafts are used.
 	outage bool
+	// failures are the provider failures of the turns, by turn index.
+	failures map[int]planning.AgentProviderFailure
+	// tokens is what each turn states that it read; it wrote a tenth of it.
+	tokens int64
 	// rounds are the tool rounds of a proposal, in place of the default one.
 	rounds [][]planning.AgentToolCall
 	// members are the participants each candidate is scored for.
@@ -53,6 +57,18 @@ func (m *scriptedModel) Turn(_ context.Context, request planning.AgentModelReque
 	}
 	m.asked++
 	m.now = m.now.Add(took)
+	if failure, failed := m.failures[m.asked-1]; failed {
+		return planning.AgentModelTurn{}, &planning.AgentModelError{Failure: failure}
+	}
+	turn, err := m.answer(request)
+	if m.tokens > 0 {
+		read, wrote := m.tokens, m.tokens/10
+		turn.Usage = planning.AgentAttemptEvidence{InputTokens: &read, OutputTokens: &wrote}
+	}
+	return turn, err
+}
+
+func (m *scriptedModel) answer(request planning.AgentModelRequest) (planning.AgentModelTurn, error) {
 	if request.Stage == "generation" {
 		if m.outage && m.refused == 0 {
 			return planning.AgentModelTurn{}, &planning.AgentModelError{Failure: planning.AgentProviderUnavailable}

@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/model"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
-	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
 // PlanningAgentModel builds the model adapter of the configured execution
@@ -11,10 +10,7 @@ import (
 // pinned version and resolve only on the same bundle. The stage owner supplies
 // the revision of the prompts it sends, and adds Execute.
 func PlanningAgentModel(settings config.AgentModelConfig, promptRevision string) (*model.Client, AgentStages, error) {
-	profile := planning.AgentExecutionProfile{
-		Version: settings.ProfileVersion, Provider: "gemini", Model: settings.Model, Endpoint: settings.Endpoint,
-		PromptRevision: promptRevision, ToolSchemaRevision: planning.AgentToolSchemaRevision(),
-	}.Pinned()
+	profile := model.PinnedProfile(settings.ProfileVersion, settings.Endpoint, settings.Model, promptRevision)
 	client, err := model.NewClient(model.Config{Profile: profile, APIKey: settings.APIKey})
 	if err != nil {
 		return nil, AgentStages{}, err

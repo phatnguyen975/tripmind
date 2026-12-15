@@ -44,6 +44,9 @@ type RequestRun struct {
 	// why there is none.
 	Plan   *Plan
 	Reason string
+	// Provider is what the provider stated that the model attempts used, or
+	// nil.
+	Provider *ProviderUsage
 }
 
 // claimLease bounds one stage. It exceeds the processing allowance, so the
@@ -61,15 +64,28 @@ var confirmationRejections = []struct {
 }
 
 // Run runs every request of the batch in file order. A request that ends
-// without a result does not stop the batch; an error does, and the failed
-// request is returned last with the attempts that are on record.
+// without a result does not stop the batch. An error does: a cancellation, a
+// provider stop with requests left, or a failed request, which is returned last
+// with the attempts that are on record.
 func (p Planner) Run(ctx context.Context, batch Batch) ([]RequestRun, error) {
 	runs := make([]RequestRun, 0, len(batch.Requests))
-	for _, request := range batch.Requests {
+	for i, request := range batch.Requests {
+		if err := ctx.Err(); err != nil {
+			return runs, err
+		}
 		run, err := p.run(ctx, batch, request)
 		runs = append(runs, run)
 		if err != nil {
 			return runs, fmt.Errorf("request %s: %w", request.ID, err)
+		}
+		// A request can end normally although the batch was cancelled in it.
+		if err := ctx.Err(); err != nil {
+			return runs, err
+		}
+		// A spending cap or an exhausted quota: no further request may reach
+		// the provider.
+		if run.Outcome == string(planning.AgentProviderLimitReached) && i < len(batch.Requests)-1 {
+			return runs, ErrProviderStopped
 		}
 	}
 	return runs, nil
@@ -89,7 +105,7 @@ func (p Planner) run(ctx context.Context, batch Batch, request Request) (Request
 	store := newRunStore(scope, p.Profile.Version)
 	record.RunID = store.claim.RunID
 	runner := planning.AgentStageRunner{
-		Store: store, Now: scope.Clock, Execute: p.intercepted(stages.Execute),
+		Store: store, Now: scope.Clock, Execute: p.observed(stages.Execute, &record.Provider),
 		ResolveProfile: func(context.Context, string) (planning.AgentExecutionProfile, error) { return p.Profile, nil },
 		IsolatedAttempts: func(event planning.AgentRunEvidence, arguments json.RawMessage) {
 			// Only the tool gateway states an origin, so a model turn and a
@@ -142,18 +158,23 @@ func (p Planner) run(ctx context.Context, batch Batch, request Request) (Request
 	return run, err
 }
 
-// intercepted is execute, unless a test sees the reports of its dispatches.
-func (p Planner) intercepted(execute func(context.Context, planning.AgentStage) (planning.AgentStageOutput, error),
+// observed is execute with the provider usage of its model attempts summed.
+func (p Planner) observed(execute func(context.Context, planning.AgentStage) (planning.AgentStageOutput, error), used **ProviderUsage,
 ) func(context.Context, planning.AgentStage) (planning.AgentStageOutput, error) {
-	if p.intercept == nil {
-		return execute
-	}
 	return func(ctx context.Context, stage planning.AgentStage) (planning.AgentStageOutput, error) {
 		dispatch := stage.DispatchObserved
 		stage.DispatchObserved = func(ctx context.Context, request planning.AgentDispatchRequest, call func(context.Context) ([]planning.AgentAttemptReport, error)) error {
 			return dispatch(ctx, request, func(ctx context.Context) ([]planning.AgentAttemptReport, error) {
 				reports, err := call(ctx)
-				return p.intercept(request, reports), err
+				if p.intercept != nil {
+					reports = p.intercept(request, reports)
+				}
+				if request.Operation == planning.AgentModelAttempt {
+					for _, report := range reports {
+						*used = (*used).add(report.Evidence)
+					}
+				}
+				return reports, err
 			})
 		}
 		return execute(ctx, stage)

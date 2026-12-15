@@ -46,9 +46,9 @@ Public place discovery (`GET /place-filter-options`, `GET /places` and `GET /pla
 
 ## Evaluation Runner
 
-`tripmind-eval` runs the shared planner on a batch of published evaluation requests. It follows the [Evaluation CLI contract](../../docs/features/FEAT-007/evaluation-cli-contract.md) and needs no database. Batch execution is not implemented yet: a valid batch ends with exit code `1` after `--out` is created, and nothing is written into it.
+`tripmind-eval` runs the shared planner on a batch of published evaluation requests. It follows the [Evaluation CLI contract](../../docs/features/FEAT-007/evaluation-cli-contract.md) and needs no database. It runs every request in file order through the proposal, confirmation and generation stages of the server, confirming each complete proposal with all of its places.
 
-Build it from `apps/backend`:
+Build it from `apps/backend` in a Git checkout, because the command records the revision it was built from:
 
 ```sh
 go build -o bin/tripmind-eval ./cmd/eval
@@ -70,11 +70,22 @@ apps/backend/bin/tripmind-eval --data .agenix/evaluation/runs/dev-local/data --r
 
 The model comes from `AGENT_MODEL_ENDPOINT`, `AGENT_MODEL_ID`, `AGENT_MODEL_API_KEY` and `AGENT_MODEL_PROFILE_VERSION`, read like the server settings: the process environment first, then `.env` in the working directory.
 
-| Exit code | Meaning                                                                                                     |
-| --------- | ----------------------------------------------------------------------------------------------------------- |
-| `0`       | The usage was printed, or the batch was completed.                                                          |
-| `1`       | The batch is incomplete.                                                                                    |
-| `2`       | The command line, a setting, an input or the output location was rejected. No model or forecast was called. |
+A completed batch leaves these files in `--out`:
+
+| File                 | Content                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `plans.jsonl`        | One plan for each request that has a representable checked result, in the published format.                     |
+| `tool-log.jsonl`     | One row for each counted tool attempt, with the arguments as the model made them.                               |
+| `run-evidence.jsonl` | Restricted. One record for each tool log row, then one for each request with its repairs, validation and usage. |
+| `manifest.json`      | Written last: code revision, model identity, input and output SHA-256 values, and how each request ended.       |
+
+Only a directory with `manifest.json` holds a complete batch. To score one, give `plans.jsonl` and `tool-log.jsonl` to the [unchanged scorer](../../tests/evaluation/README.md).
+
+| Exit code | Meaning                                                                                                                                                                                                             |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`       | The usage was printed, or the batch was completed. A request of a completed batch can still be limited, short of places, failed or unrepresentable.                                                                 |
+| `1`       | The batch is incomplete and has no `manifest.json`: it was cancelled, its evidence or an output could not be completed, or the provider's spending cap or quota left requests unexecuted. Retry with a new `--out`. |
+| `2`       | The command line, a setting, an input, the build or the output location was rejected. No model or forecast was called.                                                                                              |
 
 ## Configuration
 
@@ -163,7 +174,7 @@ cmd/server
 | `internal/adapters/mail/`           | Email delivery implementations.                                                                  |
 | `internal/adapters/media/`          | Object-storage implementations.                                                                  |
 | `internal/dataimport/`              | Planning-data decode, validation, and publication rules, separate from the HTTP server.          |
-| `internal/evaluation/`              | Evaluation inputs, planner scope per request, output directory.                                  |
+| `internal/evaluation/`              | Evaluation inputs, isolated planning runs, and the exported evidence.                            |
 | `db/migrations/`                    | One shared PostgreSQL migration history.                                                         |
 | `db/queries/`                       | Authored SQL inputs for sqlc.                                                                    |
 | `tests/integration/<capability>/`   | PostgreSQL integration suites grouped by capability.                                             |

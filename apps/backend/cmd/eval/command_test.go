@@ -36,27 +36,35 @@ func buildAndRun(m *testing.M) int {
 	return m.Run()
 }
 
-// recorder counts the requests that reach a fake service.
-func recorder(t *testing.T) (string, *atomic.Int32) {
+// recorder counts the requests that reach a fake service, and answers each
+// with the status and body.
+func recorder(t *testing.T, status int, body string) (string, *atomic.Int32) {
 	t.Helper()
 	hits := &atomic.Int32{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
-		w.WriteHeader(http.StatusBadGateway)
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)
 	return server.URL, hits
 }
 
-// runCommand runs the built command with a loopback fake model. The forecast
-// base URL is fixed in the backend, so a recording proxy stands for the
-// forecast source: it receives every request that leaves the loopback. The
-// command runs without database settings and away from any .env file.
+// runCommand runs the built command with a loopback fake model that is down.
 func runCommand(t *testing.T, args []string) (got result, modelHits, forecastHits int32) {
 	t.Helper()
-	model, modelCounter := recorder(t)
-	proxy, proxyCounter := recorder(t)
-	command := exec.CommandContext(t.Context(), executable, args...)
+	return runBuilt(t, executable, args, http.StatusBadGateway, "")
+}
+
+// runBuilt runs a built command with a loopback fake model. The forecast base
+// URL is fixed in the backend, so a recording proxy stands for the forecast
+// source: it receives every request that leaves the loopback. The command runs
+// without database settings and away from any .env file.
+func runBuilt(t *testing.T, path string, args []string, status int, body string) (got result, modelHits, forecastHits int32) {
+	t.Helper()
+	model, modelCounter := recorder(t, status, body)
+	proxy, proxyCounter := recorder(t, http.StatusBadGateway, "")
+	command := exec.CommandContext(t.Context(), path, args...)
 	command.Dir = t.TempDir()
 	for _, entry := range os.Environ() {
 		name, _, _ := strings.Cut(strings.ToUpper(entry), "=")
@@ -135,19 +143,66 @@ func TestCommandRejectsBeforeAnyModelOrForecastAccess(t *testing.T) {
 	}
 }
 
-func TestCommandEndsAnAcceptedBatchAsIncomplete(t *testing.T) {
+// emptyProposal is a completion that proposes no place, so each request ends in
+// a shortfall after one turn.
+const emptyProposal = `{"choices":[{"finish_reason":"stop","message":{"content":"{\"candidates\":[],\"dayFrame\":[]}"}}],` +
+	`"usage":{"prompt_tokens":11,"completion_tokens":5}}`
+
+func TestCommandCompletesAValidBatch(t *testing.T) {
+	head, err := exec.Command("git", "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		status int
+		body   string
+		reason string
+	}{
+		"a shortfall":             {http.StatusOK, emptyProposal, "candidateShortfall"},
+		"a provider that is down": {http.StatusBadGateway, "", "providerUnavailable"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := workspace(t)
+			out := at(root, "out")
+			got, modelHits, forecastHits := runBuilt(t, executable, arguments(root, out), tc.status, tc.body)
+			if got.code != 0 || modelHits != 2 || forecastHits != 0 {
+				t.Fatalf("code = %d with %d model and %d forecast requests, stderr = %q", got.code, modelHits, forecastHits, got.stderr)
+			}
+			manifest := requireExport(t, out)
+			if manifest.CodeRevision != strings.TrimSpace(string(head)) {
+				t.Errorf("codeRevision = %q, want %s", manifest.CodeRevision, head)
+			}
+			if len(manifest.Requests) != 2 || manifest.Requests[0].RequestID != "r01" || manifest.Requests[0].Reason != tc.reason {
+				t.Errorf("requests = %+v, want both with %s", manifest.Requests, tc.reason)
+			}
+			requireNoKey(t, got, root)
+			requireNoPath(t, got, root, out)
+		})
+	}
+}
+
+func TestCommandStopsAtTheSpendingCap(t *testing.T) {
 	root := workspace(t)
 	out := at(root, "out")
-	got, modelHits, forecastHits := runCommand(t, arguments(root, out))
-	if got.code != 1 {
-		t.Errorf("code = %d, stderr = %q", got.code, got.stderr)
+	got, modelHits, _ := runBuilt(t, executable, arguments(root, out), http.StatusPaymentRequired, "")
+	if got.code != 1 || modelHits != 1 {
+		t.Errorf("code = %d with %d model requests, stderr = %q", got.code, modelHits, got.stderr)
 	}
-	if modelHits != 0 || forecastHits != 0 {
-		t.Errorf("model requests = %d, forecast requests = %d", modelHits, forecastHits)
+	if _, err := os.Stat(at(out, "manifest.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("manifest.json: %v, want none", err)
 	}
-	entries, err := os.ReadDir(out)
-	if err != nil || len(entries) != 0 {
-		t.Errorf("entries = %v, err = %v", entries, err)
+}
+
+func TestCommandWithoutARevisionIsRejectedBeforePlanning(t *testing.T) {
+	unstamped := filepath.Join(t.TempDir(), filepath.Base(executable))
+	if output, err := exec.Command("go", "build", "-buildvcs=false", "-o", unstamped, ".").CombinedOutput(); err != nil {
+		t.Fatal(string(output))
 	}
-	requireNoKey(t, got, root)
+	root := workspace(t)
+	before := tree(t, root)
+	got, modelHits, _ := runBuilt(t, unstamped, arguments(root, at(root, "out")), http.StatusOK, emptyProposal)
+	if got.code != 2 || !strings.Contains(got.stderr, "revision") || modelHits != 0 {
+		t.Errorf("code = %d with %d model requests, stderr = %q", got.code, modelHits, got.stderr)
+	}
+	requireUnchanged(t, root, before)
 }

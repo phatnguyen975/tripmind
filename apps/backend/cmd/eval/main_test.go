@@ -2,13 +2,20 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
@@ -64,7 +71,7 @@ type result struct {
 
 func invoke(args []string, environment func() (config.Settings, error)) result {
 	var stdout, stderr bytes.Buffer
-	code := run(args, &stdout, &stderr, environment)
+	code := run(context.Background(), args, &stdout, &stderr, environment, build{revision: "test-revision"})
 	return result{code, stdout.String(), stderr.String()}
 }
 
@@ -250,7 +257,80 @@ func TestRunRejectsAnOccupiedOutput(t *testing.T) {
 }
 
 // Batch execution is not implemented yet, so an accepted batch is incomplete.
-func TestRunEndsAnAcceptedBatchAsIncomplete(t *testing.T) {
+// fakeModel serves a loopback model that calls onRequest and proposes no
+// place, and returns the settings that name it.
+func fakeModel(t *testing.T, onRequest func()) func() (config.Settings, error) {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if onRequest != nil {
+			onRequest()
+		}
+		_, _ = w.Write([]byte(emptyProposal))
+	}))
+	t.Cleanup(server.Close)
+	values := modelValues()
+	values["AGENT_MODEL_ENDPOINT"] = server.URL + "/v1/chat/completions"
+	return settings(values)
+}
+
+type exportedManifest struct {
+	CodeRevision string
+	Outputs      map[string]string
+	Requests     []struct {
+		RequestID, Outcome, Reason string
+		PlanWritten                bool
+	}
+}
+
+// requireExport checks the four output files and returns the manifest.
+func requireExport(t *testing.T, out string) exportedManifest {
+	t.Helper()
+	var names []string
+	for path := range tree(t, out) {
+		if path != out {
+			names = append(names, filepath.Base(path))
+		}
+	}
+	slices.Sort(names)
+	if want := []string{"manifest.json", "plans.jsonl", "run-evidence.jsonl", "tool-log.jsonl"}; !slices.Equal(names, want) {
+		t.Fatalf("files = %v, want %v", names, want)
+	}
+	raw, err := os.ReadFile(at(out, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest exportedManifest
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range manifest.Outputs {
+		content, err := os.ReadFile(at(out, name))
+		if err != nil || fmt.Sprintf("%x", sha256.Sum256(content)) != want {
+			t.Errorf("hash of %s does not match its bytes: %v", name, err)
+		}
+	}
+	return manifest
+}
+
+// requireNoPath rejects a local path in any stream or output file.
+func requireNoPath(t *testing.T, got result, root, out string) {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written := got.stdout + got.stderr
+	for _, content := range tree(t, out) {
+		written += content
+	}
+	for _, path := range []string{root, resolved} {
+		if strings.Contains(written, path) {
+			t.Errorf("output holds the local path %s:\n%s", path, written)
+		}
+	}
+}
+
+func TestRunCompletesABatchWithTwoCalendars(t *testing.T) {
 	root := workspace(t)
 	raw, err := os.ReadFile(at(root, calendarFile))
 	if err != nil {
@@ -264,28 +344,98 @@ func TestRunEndsAnAcceptedBatchAsIncomplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := at(root, "out")
-	got := invoke(append(arguments(root, out), "--calendar", second), settings(modelValues()))
-	if got.code != 1 || !strings.Contains(got.stderr, "not available") {
+	got := invoke(append(arguments(root, out), "--calendar", second), fakeModel(t, nil))
+	if got.code != 0 {
+		t.Fatalf("code = %d, stderr = %q", got.code, got.stderr)
+	}
+	requireExport(t, out)
+	requireNoKey(t, got, root)
+	requireNoPath(t, got, root, out)
+}
+
+// requireIncomplete checks exit 1 without a manifest, and that a retry into
+// the same output is rejected.
+func requireIncomplete(t *testing.T, got result, root string, environment func() (config.Settings, error)) {
+	t.Helper()
+	out := at(root, "out")
+	if got.code != 1 {
 		t.Errorf("code = %d, stderr = %q", got.code, got.stderr)
 	}
-	entries, err := os.ReadDir(out)
-	if err != nil || len(entries) != 0 {
-		t.Errorf("entries = %v, err = %v", entries, err)
+	if _, err := os.Stat(at(out, "manifest.json")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("manifest.json: %v, want none", err)
 	}
 	requireNoKey(t, got, root)
+	requireNoPath(t, got, root, out)
+	if retry := invoke(arguments(root, out), environment); retry.code != 2 {
+		t.Errorf("retry code = %d, stderr = %q", retry.code, retry.stderr)
+	}
+}
+
+func TestRunLeavesNoManifestForACancelledBatch(t *testing.T) {
+	root := workspace(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	environment := fakeModel(t, cancel)
+	var stdout, stderr bytes.Buffer
+	code := run(ctx, arguments(root, at(root, "out")), &stdout, &stderr, environment, build{revision: "test-revision"})
+	got := result{code, stdout.String(), stderr.String()}
+	if !strings.Contains(got.stderr, "cancelled") {
+		t.Errorf("stderr = %q, want the cancellation", got.stderr)
+	}
+	requireIncomplete(t, got, root, environment)
+}
+
+func TestRunLeavesNoManifestWhenAnOutputCannotBeWritten(t *testing.T) {
+	root := workspace(t)
+	// A directory takes the name of an output while the batch runs.
+	environment := fakeModel(t, func() { _ = os.Mkdir(at(root, "out/tool-log.jsonl"), 0o750) })
+	got := invoke(arguments(root, at(root, "out")), environment)
+	if !strings.Contains(got.stderr, "tool-log.jsonl") {
+		t.Errorf("stderr = %q, want the file that failed", got.stderr)
+	}
+	requireIncomplete(t, got, root, environment)
+}
+
+func TestRunRejectsBeforePlanning(t *testing.T) {
+	for name, tc := range map[string]struct {
+		diagnostic string
+		revision   string
+		damage     func(t *testing.T, root string)
+	}{
+		"no revision": {diagnostic: "revision", damage: func(*testing.T, string) {}},
+		// The planner compares accounts without letter case.
+		"member ids that differ in case": {diagnostic: "letter case", revision: "test-revision", damage: func(t *testing.T, root string) {
+			edit(t, at(root, "requests.jsonl"), `"id":"m2"`, `"id":"M1"`)
+			edit(t, at(root, "requests.jsonl"), `"m2":[]`, `"M1":[]`)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := workspace(t)
+			tc.damage(t, root)
+			before := tree(t, root)
+			var hits atomic.Int32
+			var stdout, stderr bytes.Buffer
+			code := run(t.Context(), arguments(root, at(root, "out")), &stdout, &stderr,
+				fakeModel(t, func() { hits.Add(1) }), build{revision: tc.revision})
+			if code != 2 || !strings.Contains(stderr.String(), tc.diagnostic) || hits.Load() != 0 {
+				t.Errorf("code = %d with %d model requests, stderr = %q", code, hits.Load(), stderr.String())
+			}
+			requireUnchanged(t, root, before)
+		})
+	}
 }
 
 func TestRunReservesOneOutputForConcurrentInvocations(t *testing.T) {
 	root := workspace(t)
 	args := arguments(root, at(root, "out"))
+	environment := fakeModel(t, nil)
 	codes := make([]int, 8)
 	var group sync.WaitGroup
 	for i := range codes {
-		group.Go(func() { codes[i] = invoke(args, settings(modelValues())).code })
+		group.Go(func() { codes[i] = invoke(args, environment).code })
 	}
 	group.Wait()
 	slices.Sort(codes)
-	if want := []int{1, 2, 2, 2, 2, 2, 2, 2}; !slices.Equal(codes, want) {
+	if want := []int{0, 2, 2, 2, 2, 2, 2, 2}; !slices.Equal(codes, want) {
 		t.Errorf("codes = %v, want %v", codes, want)
 	}
 }
