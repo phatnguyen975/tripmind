@@ -283,12 +283,14 @@ func TestScopeAppliesTheFrozenRain(t *testing.T) {
 	asOf := planning.NewLocalDate(2026, time.December, 14)
 	after := planning.NewLocalDate(2026, time.December, 21)
 	for name, tc := range map[string]struct {
-		date       planning.LocalDate
-		hour, rain int
-		refused    bool
+		date    planning.LocalDate
+		hour    int
+		rain    float64
+		refused bool
 	}{
 		"first hour of asOf":      {asOf, 0, 61, true},
 		"exactly the limit":       {asOf, 0, 60, false},
+		"just above the limit":    {asOf, 0, 60.2, true},
 		"last hour of the window": {lastForecastDay, 23, 61, true},
 		"first hour past it":      {after, 0, 90, false},
 	} {

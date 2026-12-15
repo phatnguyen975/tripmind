@@ -2,6 +2,7 @@ package evaluation
 
 import (
 	"maps"
+	"math"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -50,7 +51,7 @@ func loadWeather(dir string, r *report) frozenWeather {
 		rain, ok := hourlyRain(days[key])
 		if !ok {
 			weather.rejected[date] = true
-			r.add(Violation{File: path, Date: key, Rule: `"rain" must hold 24 values, each a whole number from 0 to 100 or null`})
+			r.add(Violation{File: path, Date: key, Rule: `"rain" must hold 24 values, each a number from 0 to 100 or null`})
 			continue
 		}
 		weather.days[date] = rain
@@ -69,11 +70,12 @@ func hourlyRain(value any) (HourlyRain, bool) {
 		if entry == nil {
 			continue
 		}
-		n, ok := integer(entry, 0, 100)
-		if !ok {
+		n, ok := number(entry)
+		if !ok || n < 0 || n > 100 {
 			return rain, false
 		}
-		percent := int(n)
+		// Rounding up keeps the scorer's "above 60" rule on whole percents.
+		percent := int(math.Ceil(n))
 		rain[hour] = &percent
 	}
 	return rain, true
