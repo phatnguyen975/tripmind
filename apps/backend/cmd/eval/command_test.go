@@ -224,6 +224,45 @@ func TestCommandDebugRedactsProviderFinishReasonAndOutput(t *testing.T) {
 	}
 }
 
+func TestCommandDebugRedactsProviderHeadersURLAndRejectedArguments(t *testing.T) {
+	root := workspace(t)
+	const privateHeader = "private-response-header"
+	const privateURL = "private-provider-path"
+	const privateArg = "private-tool-argument"
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/"+privateURL+"/") {
+			t.Error("fake provider request did not visit the sentinel path")
+		}
+		w.Header().Set("X-Provider-Detail", privateHeader)
+		if hits.Add(1)%2 == 1 {
+			_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"bad","type":"function","function":{"name":"get_profile","arguments":"{\"unexpected\":\"private-tool-argument\"}"}}]}}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{\"candidates\":123,\"dayFrame\":[]}"}}]}`))
+	}))
+	defer server.Close()
+	out := at(root, "out")
+	got, forecast := runAgainst(t, executable, append(arguments(root, out), "--debug"), server.URL+"/"+privateURL)
+	if got.code != 0 || hits.Load() != 4 || forecast != 0 {
+		t.Fatalf("exit = %d, model hits = %d, forecast hits = %d", got.code, hits.Load(), forecast)
+	}
+	for _, marker := range []string{privateHeader, privateURL, privateArg} {
+		if strings.Contains(got.stdout+got.stderr, marker) {
+			t.Error("a private sentinel reached diagnostic output")
+		}
+	}
+	log, err := os.ReadFile(at(out, "tool-log.jsonl"))
+	if err != nil || !strings.Contains(string(log), privateArg) {
+		t.Fatal("the scorer input must retain the rejected argument as sent")
+	}
+	for _, marker := range []string{`"stage":"proposal"`, "proposal schema rejected", `"field":"candidates"`, `"rule":"type"`} {
+		if !strings.Contains(got.stderr, marker) {
+			t.Errorf("missing diagnostic %s", marker)
+		}
+	}
+}
+
 func TestCommandStopsAtTheSpendingCap(t *testing.T) {
 	root := workspace(t)
 	out := at(root, "out")

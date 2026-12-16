@@ -72,6 +72,16 @@ apps/backend/bin/tripmind-eval --data tests/evaluation/dev-data --requests tests
 
 The runner creates `out/`, writes `plans.jsonl` and `tool-log.jsonl`, and writes `manifest.json` last. Its exit `0` means the batch is complete, `1` means it is incomplete and `2` means it was rejected before planning. The [Evaluation CLI contract](../../docs/features/FEAT-007/evaluation-cli-contract.md#command-and-configuration) defines the arguments and outputs.
 
+## Run and score one request
+
+Build the runner and configure the model as above. The helper selects one exact request ID, runs the Go executable once, then scores the same JSONL row with the published scorer. This command contacts the configured model.
+
+```text
+node tests/evaluation/run-one.mjs apps/backend/bin/tripmind-eval d01 tests/evaluation/travel-eval/dev-set/requests.jsonl tests/evaluation/dev-data data/vn-public-holidays/2026/holidays-VN-2026-r1.json --debug
+```
+
+Use `apps/backend/bin/tripmind-eval.exe`. Omit `--debug` for standard diagnostics. From the repository root, the helper writes a fresh directory under `.agenix/evaluation/single/` containing the selected request, runner artifacts in `out/`, and `report.json` once the scorer runs. Exit zero requires both a passing scorer verdict and a single completed manifest record with a plan. An incomplete runner invocation retains any artifacts it produced and skips scoring.
+
 ## Score generated output
 
 Score only a directory that holds a `manifest.json`.
@@ -138,14 +148,14 @@ node tests/evaluation/travel-eval/eval.mjs --data tests/evaluation/dev-data --re
 
 ### Verdict: FAIL
 
-| Measure | Result | Bar |
-| --- | --- | --- |
-| Requests with a plan | 1 of 12 | all |
-| Plans with any violation | 11 (all `MISSING_PLAN`) | 0 |
-| Plans over a cap or the group total | 0 | 0 |
-| Tool calls with the correct structure | 53.7% (29 of 54) | at least 80% |
-| Time for one plan, p90 | 67.7 s | below 60 s |
-| Most tool calls in a plan | 10 | at most 12 |
+| Measure                               | Result                  | Bar          |
+| ------------------------------------- | ----------------------- | ------------ |
+| Requests with a plan                  | 1 of 12                 | all          |
+| Plans with any violation              | 11 (all `MISSING_PLAN`) | 0            |
+| Plans over a cap or the group total   | 0                       | 0            |
+| Tool calls with the correct structure | 53.7% (29 of 54)        | at least 80% |
+| Time for one plan, p90                | 67.7 s                  | below 60 s   |
+| Most tool calls in a plan             | 10                      | at most 12   |
 
 The manifest gives `invalidModelOutput` for seven requests and `providerUnavailable` for four. The retained files do not record the provider's response or its HTTP status. All 25 structurally wrong calls use a batch form (`get_menu` with `places` 14, `get_profile` with `members` 6, `get_travel_time` with `places` 3, `get_weather` with `dates` 2). The product's tool gateway accepts these forms and the scorer does not, as the [Agent API contract](../../docs/features/FEAT-006/api-contract.md) notes.
 
@@ -157,21 +167,21 @@ Cost of one request = input tokens × 0.30 / 1,000,000 + output tokens × 2.50 /
 
 Tokens are the counts in the manifest, as the provider stated them. A call that ends in `providerUnavailable` states no usage, so the tokens of those failed calls are unknown and not included. `≥` marks a lower bound: a figure that leaves out such a call.
 
-| Request | Result | Input tokens | Output tokens | Estimate (USD) |
-| --- | --- | ---: | ---: | ---: |
-| `d01` | `providerUnavailable` | ≥ 4,474 | ≥ 137 | ≥ 0.001685 |
-| `d02` | `invalidModelOutput` | 8,646 | 716 | 0.004384 |
-| `d03` | `invalidModelOutput` | 18,863 | 2,233 | 0.011241 |
-| `d04` | `providerUnavailable` | ≥ 9,381 | ≥ 119 | ≥ 0.003112 |
-| `d05` | plan | 25,361 | 1,546 | 0.011473 |
-| `d06` | `providerUnavailable` | ≥ 12,236 | ≥ 1,025 | ≥ 0.006233 |
-| `d07` | `invalidModelOutput` | 9,013 | 1,184 | 0.005664 |
-| `d08` | `invalidModelOutput` | 10,801 | 2,075 | 0.008428 |
-| `d09` | `invalidModelOutput` | 10,571 | 1,345 | 0.006534 |
-| `d10` | `invalidModelOutput` | 9,150 | 758 | 0.004640 |
-| `d11` | `invalidModelOutput` | 8,980 | 997 | 0.005187 |
-| `d12` | `providerUnavailable` | ≥ 20,375 | ≥ 965 | ≥ 0.008525 |
-| **Total** | | **≥ 147,851** | **≥ 13,100** | **≥ 0.077105** |
+| Request   | Result                |  Input tokens | Output tokens | Estimate (USD) |
+| --------- | --------------------- | ------------: | ------------: | -------------: |
+| `d01`     | `providerUnavailable` |       ≥ 4,474 |         ≥ 137 |     ≥ 0.001685 |
+| `d02`     | `invalidModelOutput`  |         8,646 |           716 |       0.004384 |
+| `d03`     | `invalidModelOutput`  |        18,863 |         2,233 |       0.011241 |
+| `d04`     | `providerUnavailable` |       ≥ 9,381 |         ≥ 119 |     ≥ 0.003112 |
+| `d05`     | plan                  |        25,361 |         1,546 |       0.011473 |
+| `d06`     | `providerUnavailable` |      ≥ 12,236 |       ≥ 1,025 |     ≥ 0.006233 |
+| `d07`     | `invalidModelOutput`  |         9,013 |         1,184 |       0.005664 |
+| `d08`     | `invalidModelOutput`  |        10,801 |         2,075 |       0.008428 |
+| `d09`     | `invalidModelOutput`  |        10,571 |         1,345 |       0.006534 |
+| `d10`     | `invalidModelOutput`  |         9,150 |           758 |       0.004640 |
+| `d11`     | `invalidModelOutput`  |         8,980 |           997 |       0.005187 |
+| `d12`     | `providerUnavailable` |      ≥ 20,375 |         ≥ 965 |     ≥ 0.008525 |
+| **Total** |                       | **≥ 147,851** |  **≥ 13,100** | **≥ 0.077105** |
 
 - The one completed plan, `d05`: 25,361 × 0.30 / 1,000,000 + 1,546 × 2.50 / 1,000,000 = 0.007608 + 0.003865 = 0.011473 USD.
 - The batch: 147,851 × 0.30 / 1,000,000 + 13,100 × 2.50 / 1,000,000 = 0.044355 + 0.032750 = 0.077105 USD, an average of 0.006425 USD for one request. Both figures are lower bounds.

@@ -1,10 +1,14 @@
 package bootstrap
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +18,50 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
+
+func TestComposedPlanningDiagnosticsRequireDebugMode(t *testing.T) {
+	const sentinel = "private-provider-body"
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, sentinel, http.StatusBadGateway)
+	}))
+	defer provider.Close()
+	previous := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	for _, mode := range []string{"release", "debug"} {
+		t.Run(mode, func(t *testing.T) {
+			var log bytes.Buffer
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&log, nil)))
+			get := config.Settings(func(name string) string {
+				return map[string]string{
+					"GIN_MODE": mode, "AGENT_MODEL_ENDPOINT": provider.URL + "/v1/chat/completions",
+					"AGENT_MODEL_ID": "fake-model", "AGENT_MODEL_API_KEY": "fake-key",
+					"AGENT_MODEL_PROFILE_VERSION": "fake-profile",
+				}[name]
+			})
+			build, err := planningStages(get, config.AgentPlanningConfig{Enabled: true}, AgentStages{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			composed := build(nil)
+			store := &committedTripStore{tripStore: newTripWorld(2).store("proposal", 0)}
+			store.claim.ProfileVersion = composed.ProfileVersion
+			runner := planning.AgentStageRunner{
+				Store: store, Now: func() time.Time { return tripNow },
+				ResolveProfile: composed.ResolveProfile, Execute: composed.Execute,
+			}
+			if _, err := runner.RunOne(t.Context(), 1, time.Minute); err != nil {
+				t.Fatal(err)
+			}
+			if store.progress.Outcome != "providerUnavailable" {
+				t.Fatalf("outcome = %+v", store.progress)
+			}
+			if strings.Contains(log.String(), `"http_status":502`) != (mode == "debug") ||
+				strings.Contains(log.String(), sentinel) || strings.Contains(log.String(), "fake-key") {
+				t.Fatal("diagnostic content did not match the configured mode")
+			}
+		})
+	}
+}
 
 // tripCandidates is a release with ten eligible places, open all day with one
 // priced option. tripWorld's own release has a single place to sell.
@@ -30,8 +78,10 @@ func (tripCandidates) Places(context.Context, string) ([]planning.AgentPlace, er
 		release[i] = planning.AgentPlace{
 			Facts: places.PlanningPlace{ID: id, NameVI: "Quan " + id, WeeklyHours: week},
 			Type:  "cafe", District: "d1", Description: quietPlaceText, PriceLevel: 1,
-			Options: []places.PlanningOption{{ID: id + "-t", PlaceID: id, Name: "Tea", PriceVND: tripPrice,
-				VisitChargeRelation: places.CoversVisit}},
+			Options: []places.PlanningOption{{
+				ID: id + "-t", PlaceID: id, Name: "Tea", PriceVND: tripPrice,
+				VisitChargeRelation: places.CoversVisit,
+			}},
 		}
 	}
 	return release, nil
@@ -61,14 +111,18 @@ func tripProposal() string {
 		ids = append(ids, id)
 		var scores []map[string]any
 		for _, ref := range []string{"m1", "m2"} {
-			scores = append(scores, map[string]any{"member": ref, "score": 8,
-				"rationale": "It opens at 6:00 and tea costs 40,000 VND."})
+			scores = append(scores, map[string]any{
+				"member": ref, "score": 8,
+				"rationale": "It opens at 6:00 and tea costs 40,000 VND.",
+			})
 		}
 		candidates = append(candidates, map[string]any{"place": id, "scores": scores})
 	}
 	// Maps of strings and numbers always marshal.
-	body, _ := json.Marshal(map[string]any{"candidates": candidates,
-		"dayFrame": []any{map[string]any{"date": tripDate, "period": "morning", "placeIds": ids}}})
+	body, _ := json.Marshal(map[string]any{
+		"candidates": candidates,
+		"dayFrame":   []any{map[string]any{"date": tripDate, "period": "morning", "placeIds": ids}},
+	})
 	return string(body)
 }
 

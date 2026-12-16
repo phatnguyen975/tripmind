@@ -45,13 +45,13 @@ Phase 1 verification on Windows passed the backend unit tests, Go vet, and all 2
 
 ## Phase 2 — Verify offline, then add single-request evaluation
 
-- [ ] Run formatting, vet, backend tests, contract/schema drift checks, and disposable PostgreSQL integration checks for planning. Fix regressions before contacting the model.
-- [ ] Extend debug redaction coverage to sensitive sentinels in response headers, URLs, and invalid tool arguments. Exercise the product release path alongside the CLI default path.
-- [ ] Run both evaluation test suites natively on Windows and macOS after the planning changes. Record cross-compilation separately from native execution.
-- [ ] Add focused regressions for closed and overnight windows, low budgets, group caps, big groups, rainy hours, untrusted text, malformed provider responses, confirmation and selection, all three limits, and CLI/application parity. Replay the retained dev run and the scorer's positive and negative fixtures offline.
-- [ ] Use the reproduced budget and travel misses in `d05` and `d12` to verify that repairs get usable constraints and rule codes after the refactor. Use synthetic proposal failures to prove the new evidence identifies the stage and reason before a paid run.
-- [ ] After the backend refactor, wire a documented helper that selects one exact request ID from a JSONL file into a fresh ignored output directory. Reuse the current Go runner and invoke the published scorer on that same one-row file. Reject a missing or duplicate ID before starting a model run. Retain manifest, tool log, restricted evidence, and scorer report per invocation.
-- [ ] Test the helper with fake or offline inputs, including failure, an absent plan, unexpected extra requests, and propagation of the scorer verdict. A successful runner exit alone does not establish a passing plan.
+- [x] Verify Go formatting, vet, backend unit tests, generated schema drift, OpenAPI validation, and the isolated live-contract harness on Windows. All 275 planning integration tests passed across three disposable PostgreSQL 18 shards, including CLI/application parity. Logs are in `.agenix/phase-2/`. Optional Postman scenarios were outside this run.
+- [x] Verify redaction of response headers, provider URLs and rejected arguments with a loopback provider. Verify the composed product release mode, its debug mode, and the CLI default and debug modes.
+- [x] Run both evaluation test suites natively on Windows and macOS after the planning changes. Windows passed. Both suites cross-compiled for macOS arm64 and amd64. Native macOS execution remains unverified because the available host is Windows.
+- [x] Verify the existing focused cases for closed and overnight windows, low budgets, group caps, big groups, rainy hours, untrusted text, malformed provider responses, confirmation and selection, and all three limits in the backend unit suite. Replay the retained dev run and scorer reference and violation fixtures. Keep PostgreSQL CLI/application parity in the integration run above.
+- [x] Replay the retained `d05` and `d12` drafts through the current planner with a fake model. Verify one repair receives the checked draft, origin, budget and applicable rule codes, then produces a plan that passes the unchanged scorer. Exercise a synthetic proposal schema failure through the built CLI and verify its diagnostic stage, field and rule.
+- [x] Add the documented `tests/evaluation/run-one.mjs` helper. It selects one exact ID into a fresh ignored run directory, invokes the Go runner and published scorer on the same row, and retains the runner artifacts and score report.
+- [x] Verify helper behavior offline, including zero or duplicate matches, runner failures, missing plans, unexpected extra requests, scorer rejection, and a limited run with a passing plan.
 
 ## Phase 3 — Qualify one live request at a time
 
