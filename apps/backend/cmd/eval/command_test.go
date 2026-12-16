@@ -184,7 +184,7 @@ func TestCommandCompletesAValidBatch(t *testing.T) {
 				t.Errorf("requests = %+v, want both with %s", manifest.Requests, tc.reason)
 			}
 			requireNoKey(t, got, root)
-			requireNoPath(t, got, root, out)
+			requireNoPath(t, got, out)
 		})
 	}
 }

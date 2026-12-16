@@ -23,15 +23,21 @@ import (
 )
 
 const (
-	fixtures     = "../../internal/evaluation/testdata/valid"
-	calendarFile = "calendar/2026/holidays-VN-2026-r1.json"
-	secretKey    = "sentinel-api-key-value"
+	fixtures             = "../../internal/evaluation/testdata/valid"
+	calendarFile         = "calendar/2026/holidays-VN-2026-r1.json"
+	secretKey            = "sentinel-api-key-value"
+	privateWorkspaceName = "tmprivat"
 )
 
 // workspace is a writable copy of the valid synthetic batch.
 func workspace(t *testing.T) string {
 	t.Helper()
-	root := t.TempDir()
+	// A private directory name lets the leak check recognize the workspace
+	// through aliases of its ancestors and in JSON-escaped Windows paths.
+	root := at(t.TempDir(), privateWorkspaceName)
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.CopyFS(root, os.DirFS(fixtures)); err != nil {
 		t.Fatal(err)
 	}
@@ -313,19 +319,17 @@ func requireExport(t *testing.T, out string) exportedManifest {
 }
 
 // requireNoPath rejects a local path in any stream or output file.
-func requireNoPath(t *testing.T, got result, root, out string) {
+func requireNoPath(t *testing.T, got result, out string) {
 	t.Helper()
-	resolved, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		t.Fatal(err)
+	if strings.Contains(strings.ToLower(got.stdout), privateWorkspaceName) {
+		t.Error("stdout contains the private workspace directory name")
 	}
-	written := got.stdout + got.stderr
-	for _, content := range tree(t, out) {
-		written += content
+	if strings.Contains(strings.ToLower(got.stderr), privateWorkspaceName) {
+		t.Error("stderr contains the private workspace directory name")
 	}
-	for _, path := range []string{root, resolved} {
-		if strings.Contains(written, path) {
-			t.Errorf("output holds the local path %s:\n%s", path, written)
+	for path, content := range tree(t, out) {
+		if strings.Contains(strings.ToLower(content), privateWorkspaceName) {
+			t.Errorf("%s contains the private workspace directory name", filepath.Base(path))
 		}
 	}
 }
@@ -350,7 +354,7 @@ func TestRunCompletesABatchWithTwoCalendars(t *testing.T) {
 	}
 	requireExport(t, out)
 	requireNoKey(t, got, root)
-	requireNoPath(t, got, root, out)
+	requireNoPath(t, got, out)
 }
 
 // modelFunc is a model that a test scripts directly.
@@ -401,7 +405,7 @@ func requireIncomplete(t *testing.T, got result, root string, environment func()
 		t.Errorf("manifest.json: %v, want none", err)
 	}
 	requireNoKey(t, got, root)
-	requireNoPath(t, got, root, out)
+	requireNoPath(t, got, out)
 	if retry := invoke(arguments(root, out), environment); retry.code != 2 {
 		t.Errorf("retry code = %d, stderr = %q", retry.code, retry.stderr)
 	}
