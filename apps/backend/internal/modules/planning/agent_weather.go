@@ -49,23 +49,36 @@ func (w AgentWeather) Handle(ctx context.Context, scope AgentToolScope, argument
 		return nil, "", fmt.Errorf("agent weather sources: %w", errAgentToolNotConfigured)
 	}
 	var named struct {
-		Date  string   `json:"date"`
-		Hour  *float64 `json:"hour"`
-		Dates []string `json:"dates"`
+		Date string   `json:"date"`
+		Hour *float64 `json:"hour"`
 	}
 	if err := json.Unmarshal(arguments, &named); err != nil {
 		return nil, "", fmt.Errorf("decode weather arguments: %w", err)
 	}
-	if named.Date != "" {
-		named.Dates = []string{named.Date}
+	date, err := parseLocalDate(named.Date)
+	if err != nil {
+		return nil, "", fmt.Errorf("weather date: %w", err)
 	}
-	dates := make([]LocalDate, len(named.Dates))
-	for i, text := range named.Dates {
-		date, err := parseLocalDate(text)
+	dates := []LocalDate{date}
+	var tripHours map[LocalDate][24]bool
+	if scope.CandidatePlaceIDs != nil {
+		tripDates, err := agentTripDates(scope.Days)
 		if err != nil {
 			return nil, "", fmt.Errorf("weather date: %w", err)
 		}
-		dates[i] = date
+		if !slices.Contains(tripDates, date) {
+			return nil, AgentToolResourceNotAllowed, nil
+		}
+		if named.Hour == nil {
+			dates = tripDates
+		}
+		tripHours, err = agentTripWeatherHours(scope.Days)
+		if err != nil {
+			return nil, "", err
+		}
+		if named.Hour != nil && !tripHours[date][int(*named.Hour)] {
+			return nil, AgentToolResourceNotAllowed, nil
+		}
 	}
 	var hours []int
 	if named.Hour != nil {
@@ -74,6 +87,13 @@ func (w AgentWeather) Handle(ctx context.Context, scope AgentToolScope, argument
 		for hour := range 24 {
 			hours = append(hours, hour)
 		}
+	}
+	hoursOn := func(date LocalDate) []int {
+		if tripHours == nil {
+			return hours
+		}
+		mask := tripHours[date]
+		return slices.DeleteFunc(slices.Clone(hours), func(hour int) bool { return !mask[hour] })
 	}
 
 	calendars, err := agentCalendarReleases(ctx, w.Calendars, scope)
@@ -95,7 +115,7 @@ func (w AgentWeather) Handle(ctx context.Context, scope AgentToolScope, argument
 	}
 	cells := map[forecastCell]*cellRead{}
 	if slices.ContainsFunc(dates, func(date LocalDate) bool {
-		return slices.ContainsFunc(hours, func(hour int) bool { return inHorizon(date, hour) })
+		return slices.ContainsFunc(hoursOn(date), func(hour int) bool { return inHorizon(date, hour) })
 	}) {
 		cells = Evaluator{Forecasts: w.Forecasts}.cellForecasts(ctx, outdoor, coordinates)
 	}
@@ -107,6 +127,7 @@ func (w AgentWeather) Handle(ctx context.Context, scope AgentToolScope, argument
 		Days []agentWeatherDay `json:"days"`
 	}{make([]agentWeatherDay, len(dates))}
 	for i, date := range dates {
+		hours := hoursOn(date)
 		day := agentWeatherDay{Date: date.String(), Forecasts: []agentPlaceForecast{}}
 		for _, calendar := range calendars {
 			if date.Before(calendar.CoversFrom) || calendar.CoversTo.Before(date) {
@@ -136,6 +157,25 @@ func (w AgentWeather) Handle(ctx context.Context, scope AgentToolScope, argument
 		result.Days[i] = day
 	}
 	return agentResult(result)
+}
+
+// agentTripWeatherHours includes every hour touched by a trip window, including
+// the next civil day when a window crosses midnight.
+func agentTripWeatherHours(days []DayDocument) (map[LocalDate][24]bool, error) {
+	result := make(map[LocalDate][24]bool, len(days))
+	for _, day := range days {
+		date, err := parseLocalDate(day.Date)
+		if err != nil {
+			return nil, fmt.Errorf("weather date: %w", err)
+		}
+		for hour := day.OpensAtMinute / 60; hour*60 < day.ClosesAtMinute; hour++ {
+			civil := date.AddDays(hour / 24)
+			coverage := result[civil]
+			coverage[hour%24] = true
+			result[civil] = coverage
+		}
+	}
+	return result, nil
 }
 
 // outdoorPlaces are the outdoor places among those the stage needs, which are

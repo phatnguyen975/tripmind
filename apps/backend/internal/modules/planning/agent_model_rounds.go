@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"time"
 )
 
@@ -38,8 +39,26 @@ type agentModelTurns struct {
 func (t agentModelTurns) answer(ctx context.Context, stage AgentStage, request AgentModelRequest,
 	run func([]AgentToolCall) ([]AgentToolReply, error),
 ) (json.RawMessage, *AgentProgress, error) {
+	turnNumber := 0
 	for {
-		turn, err := t.turn(ctx, stage, request)
+		turnNumber++
+		AgentDebug(ctx, "model turn started", slog.Int("turn", turnNumber))
+		started := time.Now()
+		turnCtx := agentDebugContext(ctx, "turn", turnNumber)
+		turn, err := t.turn(turnCtx, stage, request)
+		if logger, ok := turnCtx.Value(agentDebugKey{}).(*slog.Logger); ok {
+			attrs := []slog.Attr{slog.Int64("duration_ms", time.Since(started).Milliseconds())}
+			usage := turn.Usage.Sanitized()
+			for _, metric := range []struct {
+				name  string
+				value *int64
+			}{{"input_tokens", usage.InputTokens}, {"output_tokens", usage.OutputTokens}, {"cost_micros", usage.CostMicros}} {
+				if metric.value != nil {
+					attrs = append(attrs, slog.Int64(metric.name, *metric.value))
+				}
+			}
+			logger.LogAttrs(turnCtx, slog.LevelInfo, "model turn settled", attrs...)
+		}
 		var failure *AgentModelError
 		if errors.As(err, &failure) {
 			end, err := t.afterFailure(ctx, stage, failure)
@@ -52,6 +71,7 @@ func (t agentModelTurns) answer(ctx context.Context, stage AgentStage, request A
 			return nil, nil, err
 		}
 		if turn.InvalidOutput {
+			AgentDebug(ctx, "model output could not be decoded", slog.Int("turn", turnNumber))
 			end := agentInvalidOutput
 			return nil, &end, nil
 		}

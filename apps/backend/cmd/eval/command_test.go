@@ -189,6 +189,41 @@ func TestCommandCompletesAValidBatch(t *testing.T) {
 	}
 }
 
+func TestCommandDebugReportsSafeProviderStatus(t *testing.T) {
+	for _, debug := range []bool{false, true} {
+		root := workspace(t)
+		args := arguments(root, at(root, "out"))
+		if debug {
+			args = append(args, "--debug")
+		}
+		const private = "private-provider-response"
+		got, hits, _ := runBuilt(t, executable, args, http.StatusBadGateway, private)
+		if got.code != 0 || hits == 0 {
+			t.Fatalf("debug=%t: code=%d, model calls=%d", debug, got.code, hits)
+		}
+		if strings.Contains(got.stderr, `"http_status":502`) != debug {
+			t.Errorf("debug=%t: provider diagnostic state differs", debug)
+		}
+		if strings.Contains(got.stdout+got.stderr, private) {
+			t.Error("provider response leaked")
+		}
+		requireNoKey(t, got, root)
+	}
+}
+
+func TestCommandDebugRedactsProviderFinishReasonAndOutput(t *testing.T) {
+	root := workspace(t)
+	args := append(arguments(root, at(root, "out")), "--debug")
+	const body = `{"choices":[{"finish_reason":"sentinel-provider-reason","message":{"content":"sentinel-raw-output"}}]}`
+	got, hits, _ := runBuilt(t, executable, args, http.StatusOK, body)
+	if got.code != 0 || hits == 0 || !strings.Contains(got.stderr, `"finish_reason":"other"`) {
+		t.Fatalf("expected a categorized provider diagnostic, exit=%d calls=%d", got.code, hits)
+	}
+	if strings.Contains(got.stderr+got.stdout, "sentinel-") {
+		t.Fatal("provider-supplied text leaked into diagnostics")
+	}
+}
+
 func TestCommandStopsAtTheSpendingCap(t *testing.T) {
 	root := workspace(t)
 	out := at(root, "out")

@@ -215,10 +215,32 @@ func TestAgentGenerationStageChecksAConformingDraft(t *testing.T) {
 }
 
 // FEAT-006-T06.3-AC-02
+func TestAgentGenerationReusesOnlyConfirmedMenus(t *testing.T) {
+	run := newGenerationRun(AgentUsage{})
+	run.store.input.Proposal.Menus = []agentMenu{
+		{Place: "p1", Options: []agentMenuOption{{Item: "p1-t"}}},
+		{Place: "p7", Options: []agentMenuOption{{Item: "p7-f"}}},
+	}
+	scope := checkScope()
+	release, err := run.stage.Checks.Catalog.Places(t.Context(), scope.CheckedReleaseID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := run.stage.input(t.Context(), scope, run.store.input, release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(input.ToolResults) != 1 || input.ToolResults[0].Tool != "get_menu" ||
+		!strings.Contains(string(input.ToolResults[0].Result), "p1-t") ||
+		strings.Contains(string(input.ToolResults[0].Result), "p7-f") {
+		t.Fatalf("confirmed menu evidence = %+v", input.ToolResults)
+	}
+}
+
 func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 	run := newGenerationRun(AgentUsage{},
-		asks(call("m", "get_menu", `{"places":["p1","p3"]}`), call("t", "get_travel_time", `{"from":"p9","to":"p1"}`),
-			call("w", "get_weather", `{"dates":["2026-12-20"]}`)),
+		asks(call("m", "get_menu", `{"place":"p1"}`), call("t", "get_travel_time", `{"from":"p9","to":"p1"}`),
+			call("w", "get_weather", `{"date":"2026-12-20"}`)),
 		bothPlaces(t))
 
 	completedResult(t, run.run(t))
@@ -231,13 +253,13 @@ func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 	if err := json.Unmarshal([]byte(first.Input), &input); err != nil {
 		t.Fatal(err)
 	}
-	wantKeys := []string{"budgetVnd", "candidates", "dayFrame", "days", "language", "pinnedPlaces", "removedPlaces",
+	wantKeys := []string{"budgetVnd", "candidates", "dayFrame", "days", "language", "perTravelerCapVnd", "pinnedPlaces", "removedPlaces",
 		"startingPlace", "travelers"}
 	if got := slices.Sorted(maps.Keys(input)); !slices.Equal(got, wantKeys) {
 		t.Errorf("input fields = %q, want %q", got, wantKeys)
 	}
 	for field, want := range map[string]string{
-		"budgetVnd": `500000`, "pinnedPlaces": `["p1"]`, "removedPlaces": `["p7"]`, "travelers": `["traveler-1","traveler-2"]`,
+		"budgetVnd": `500000`, "perTravelerCapVnd": fmt.Sprint(capForTest), "pinnedPlaces": `["p1"]`, "removedPlaces": `["p7"]`, "travelers": `["traveler-1","traveler-2"]`,
 		"dayFrame": `[{"date":"2026-12-20","period":"morning","placeIds":["p1"]}]`,
 	} {
 		if got := string(input[field]); got != want {
@@ -262,8 +284,8 @@ func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 	if strings.Contains(first.Instructions, injected) || first.AdvertisesChecks || second.AdvertisesChecks {
 		t.Errorf("checked text changed the instructions or tools: %+v", first)
 	}
-	// No personal cap, account or unrelated field reaches the model.
-	for _, private := range []string{fmt.Sprint(capForTest), "account-1", "session-1", "promot"} {
+	// Account, session and promotional data stay outside the prompt.
+	for _, private := range []string{"account-1", "session-1", "promot"} {
 		if strings.Contains(first.Input, private) {
 			t.Errorf("input holds %q: %s", private, first.Input)
 		}
@@ -297,7 +319,7 @@ func TestAgentGenerationStageStaysInTheRemainingAllowance(t *testing.T) {
 	menus := func(count int) scriptedTurn {
 		calls := make([]AgentToolCall, count)
 		for i := range calls {
-			calls[i] = call(fmt.Sprint("m", i), "get_menu", `{"places":["p1"]}`)
+			calls[i] = call(fmt.Sprint("m", i), "get_menu", `{"place":"p1"}`)
 		}
 		return asks(calls...)
 	}

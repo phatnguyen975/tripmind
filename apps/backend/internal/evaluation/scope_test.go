@@ -464,8 +464,8 @@ func TestScopeOfAGroupRequest(t *testing.T) {
 			t.Errorf("member = %+v", member)
 		}
 	}
-	got := encoded(t, call(t, scope.Profiles().Handle, scope, `{"members":["M2","m1"]}`))
-	if got != `{"profiles":[{"interests":[],"member":"M2","visitedPlaceIds":[]},{"interests":["food"],"member":"m1","visitedPlaceIds":[]}]}` {
+	got := encoded(t, call(t, scope.Profiles().Handle, scope, `{"member":"M2"}`))
+	if got != `{"profiles":[{"interests":["nature"],"member":"m3","visitedPlaceIds":[]},{"interests":["food"],"member":"m1","visitedPlaceIds":[]},{"interests":[],"member":"M2","visitedPlaceIds":[]}]}` {
 		t.Errorf("profiles = %s", got)
 	}
 	// The lowest cap of the group limits every member, as in the scorer.
@@ -528,7 +528,7 @@ func snapshotOf(t *testing.T, scope *evaluation.Scope) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	profiles := call(t, scope.Profiles().Handle, scope, `{"members":["m1","m3"]}`)
+	profiles := call(t, scope.Profiles().Handle, scope, `{"member":"m1"}`)
 	rain := []string{}
 	for hour, percent := range forecast.RainPercent {
 		rain = append(rain, encoded(t, []any{hour.Date.String(), hour.Hour, percent}))

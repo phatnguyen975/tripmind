@@ -48,10 +48,18 @@ type weather struct {
 	}
 }
 
-func askWeather(t *testing.T, tool AgentWeather, arguments string) weather {
+func askWeather(t *testing.T, tool AgentWeather, arguments string, dates ...string) weather {
 	t.Helper()
 	var out weather
-	if err := json.Unmarshal([]byte(answered(t, tool.Handle, evidenceScope(), "get_weather", arguments)), &out); err != nil {
+	scope := evidenceScope()
+	if len(dates) > 0 {
+		scope.CandidatePlaceIDs = []string{"p3"}
+		scope.Days = nil
+		for _, date := range dates {
+			scope.Days = append(scope.Days, DayDocument{Date: date, ClosesAtMinute: 24 * 60})
+		}
+	}
+	if err := json.Unmarshal([]byte(answered(t, tool.Handle, scope, "get_weather", arguments)), &out); err != nil {
 		t.Fatal(err)
 	}
 	return out
@@ -78,7 +86,7 @@ func (w weather) hours(t *testing.T, day int) []string {
 // time outside the horizon are told apart, for outdoor places only.
 func TestWeatherTellsTheForecastStatesApart(t *testing.T) {
 	tool, _, _ := weatherTools()
-	got := askWeather(t, tool, `{"dates":["2026-12-13","2026-12-20","2026-12-21"]}`)
+	got := askWeather(t, tool, `{"date":"2026-12-13"}`, "2026-12-13", "2026-12-20", "2026-12-21")
 	today := got.hours(t, 0)
 	if len(today) != 24 {
 		t.Fatalf("hours of today = %v", today)
@@ -99,11 +107,30 @@ func TestWeatherTellsTheForecastStatesApart(t *testing.T) {
 	}
 }
 
+func TestScopedWeatherIncludesTheWholeOvernightWindow(t *testing.T) {
+	tool, _, _ := weatherTools()
+	scope := evidenceScope()
+	scope.CandidatePlaceIDs = []string{"p3"}
+	scope.Days = []DayDocument{{Date: "2026-12-13", OpensAtMinute: 23*60 + 30, ClosesAtMinute: 25*60 + 10}}
+	raw := answered(t, tool.Handle, scope, "get_weather", `{"date":"2026-12-13"}`)
+	var got weather
+	if err := json.Unmarshal([]byte(raw), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Days) != 2 || got.Days[1].Date != "2026-12-14" {
+		t.Fatalf("forecast dates = %+v", got.Days)
+	}
+	first, next := got.Days[0].Forecasts[0].Hours, got.Days[1].Forecasts[0].Hours
+	if len(first) != 1 || first[0].Hour != 23 || len(next) != 2 || next[0].Hour != 0 || next[1].Hour != 1 {
+		t.Fatalf("hour coverage = %+v, %+v", first, next)
+	}
+}
+
 // FEAT-006-T03.4-AC-03: holidays come from the pinned calendars, and a date no
 // calendar covers says so.
 func TestWeatherReportsPinnedHolidays(t *testing.T) {
 	tool, _, _ := weatherTools()
-	got := askWeather(t, tool, `{"dates":["2026-12-21","2026-12-22","2027-01-01"]}`)
+	got := askWeather(t, tool, `{"date":"2026-12-21"}`, "2026-12-21", "2026-12-22", "2027-01-01")
 	if len(got.Days) != 3 {
 		t.Fatalf("days = %+v", got.Days)
 	}

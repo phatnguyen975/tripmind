@@ -25,6 +25,7 @@ type AgentStoredProposal struct {
 	Candidates []AgentProposalCandidate `json:"candidates"`
 	DayFrame   []AgentDayFrameEntry     `json:"dayFrame"`
 	Reasons    []AgentProposalReason    `json:"reasons,omitempty"`
+	Menus      []agentMenu              `json:"menus,omitempty"`
 }
 
 // StageOutput is the proposal stage outcome of a checked proposal. Only a
@@ -84,6 +85,14 @@ func (p AgentStoredProposal) validate() error {
 			return ErrAgentCheckpointInvalid
 		}
 	}
+	if len(p.Menus) > agentSearchLimit {
+		return ErrAgentCheckpointInvalid
+	}
+	for _, menu := range p.Menus {
+		if !slices.ContainsFunc(p.Candidates, func(candidate AgentProposalCandidate) bool { return candidate.Place == menu.Place }) {
+			return ErrAgentCheckpointInvalid
+		}
+	}
 	for _, entry := range p.DayFrame {
 		for _, id := range entry.PlaceIDs {
 			if !placeIDPattern.MatchString(id) {
@@ -96,6 +105,10 @@ func (p AgentStoredProposal) validate() error {
 
 func (p AgentStoredProposal) clone() *AgentStoredProposal {
 	p.Candidates = slices.Clone(p.Candidates)
+	p.Menus = slices.Clone(p.Menus)
+	for i := range p.Menus {
+		p.Menus[i].Options = slices.Clone(p.Menus[i].Options)
+	}
 	for i := range p.Candidates {
 		p.Candidates[i].Scores = slices.Clone(p.Candidates[i].Scores)
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -252,6 +253,11 @@ func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, reques
 	if err != nil {
 		return err
 	}
+	AgentDebug(ctx, "planning dispatch reserved",
+		slog.Int64("event", reservation.FirstEventNo),
+		slog.Int("tool_attempts_left", AgentToolAttemptLimit-reservation.Usage.ToolAttempts),
+		slog.Int("repairs_left", AgentRepairRoundLimit-reservation.Usage.RepairRounds),
+		slog.Int64("unreserved_processing_ms", max(0, AgentProcessingLimit-reservation.Usage.Processing).Milliseconds()))
 	remaining := reservation.Deadline.Sub(r.Now())
 	if remaining <= 0 || ctx.Err() != nil {
 		return ErrAgentStageInterrupted

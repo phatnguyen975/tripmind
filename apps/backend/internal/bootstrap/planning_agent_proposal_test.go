@@ -79,9 +79,9 @@ func TestProposalStageRunsThroughTheModelAdapterAndGateway(t *testing.T) {
 	trip.gateway.Handlers["get_menu"] = evidence.Menu
 	trip.script = []string{
 		toolTurn(
-			scriptedCall{"call-profile", "get_profile", `{"members":["m1","m2"]}`},
+			scriptedCall{"call-profile", "get_profile", `{"member":"m1"}`},
 			scriptedCall{"call-search", "search_places", `{}`}),
-		toolTurn(scriptedCall{"call-menu", "get_menu", `{"places":["p1","p2","p3","p4","p5","p6","p7","p8","p9","p10"]}`}),
+		toolTurn(scriptedCall{"call-menu", "get_menu", `{"place":"p1"}`}),
 		textTurn(tripProposal()),
 	}
 	store := &committedTripStore{tripStore: trip.world.store("proposal", 0)}
@@ -90,7 +90,7 @@ func TestProposalStageRunsThroughTheModelAdapterAndGateway(t *testing.T) {
 	runner := trip.runner
 	runner.Store = store
 	runner.Execute = planning.AgentProposalStage{
-		Model: trip.client, Tools: trip.gateway, Catalog: tripCandidates{},
+		Model: trip.client, Tools: trip.gateway, Catalog: tripCandidates{}, Calendars: trip.world,
 		ModelWindow: 30 * time.Second, Now: runner.Now,
 	}.Execute
 
@@ -155,7 +155,7 @@ func TestProposalPromptRevisionIsRecordedInTheProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile, err := stages.ResolveProfile(t.Context(), stages.ProfileVersion)
-	if err != nil || profile.PromptRevision != "proposal-3" {
+	if err != nil || profile.PromptRevision != "proposal-4" {
 		t.Errorf("profile = %+v, %v", profile, err)
 	}
 }
@@ -176,7 +176,7 @@ func TestTheJSONObjectRequestPinsANewProfileVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if planning.AgentPromptRevision != "proposal-3+generation-3" || current.ProfileVersion == earlier.ProfileVersion {
+	if planning.AgentPromptRevision != "proposal-4+generation-4" || current.ProfileVersion == earlier.ProfileVersion {
 		t.Fatalf("revision %q pins %q, the earlier bundle %q", planning.AgentPromptRevision, current.ProfileVersion, earlier.ProfileVersion)
 	}
 	if _, err := current.ResolveProfile(t.Context(), earlier.ProfileVersion); !errors.Is(err, planning.ErrAgentProfileUnavailable) {
@@ -199,7 +199,7 @@ func TestTheLimitedSearchPromptPinsANewProfileVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if planning.AgentPromptRevision != "proposal-3+generation-3" || current.ProfileVersion == earlier.ProfileVersion {
+	if planning.AgentPromptRevision != "proposal-4+generation-4" || current.ProfileVersion == earlier.ProfileVersion {
 		t.Fatalf("revision %q pins %q, the earlier bundle %q", planning.AgentPromptRevision, current.ProfileVersion, earlier.ProfileVersion)
 	}
 	if _, err := current.ResolveProfile(t.Context(), earlier.ProfileVersion); !errors.Is(err, planning.ErrAgentProfileUnavailable) {

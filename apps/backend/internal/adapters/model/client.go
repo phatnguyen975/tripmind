@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -87,19 +88,29 @@ func (c *Client) Turn(ctx context.Context, request planning.AgentModelRequest) (
 	post.Header.Set("Authorization", "Bearer "+c.apiKey)
 	response, err := c.http.Do(post)
 	if err != nil {
+		category := "transport"
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			category = "deadline"
+		} else if errors.Is(ctx.Err(), context.Canceled) {
+			category = "cancelled"
+		}
+		planning.AgentDebug(ctx, "model request failed", slog.String("category", category))
 		return none, lost(ctx)
 	}
+	planning.AgentDebug(ctx, "model response received", slog.Int("http_status", response.StatusCode))
 	defer func() { _ = response.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	switch {
 	case response.StatusCode != http.StatusOK:
 		return none, refusal(response.StatusCode, response.Header, raw)
 	case err != nil:
+		planning.AgentDebug(ctx, "model response read failed")
 		return none, lost(ctx)
 	case len(raw) > maxResponseBytes:
+		planning.AgentDebug(ctx, "model response exceeded size limit")
 		return none, unavailable()
 	}
-	return parseTurn(raw)
+	return parseTurn(ctx, raw)
 }
 
 // lost reports a request without a usable response. Transport errors are not

@@ -4,30 +4,15 @@ description:
   authority fields.
 $defs:
   get_profile:
-    oneOf:
-      - type: object
-        additionalProperties: false
-        required:
-          - member
-        properties:
-          member:
-            type: string
-            description: Run-local participant reference.
-            minLength: 1
-      - type: object
-        additionalProperties: false
-        required:
-          - members
-        properties:
-          members:
-            type: array
-            minItems: 1
-            maxItems: 20
-            uniqueItems: true
-            items:
-              type: string
-              description: Run-local participant reference.
-              minLength: 1
+    type: object
+    additionalProperties: false
+    required:
+      - member
+    properties:
+      member:
+        type: string
+        description: Run-local participant reference.
+        minLength: 1
   search_places:
     type: object
     additionalProperties: false
@@ -55,76 +40,36 @@ $defs:
         maximum: 4
     description: Search the bounded eligible place projection. A time requires its civil date. An omitted filter imposes no additional restriction.
   get_menu:
-    oneOf:
-      - type: object
-        additionalProperties: false
-        required:
-          - place
-        properties:
-          place:
-            $ref: ../places/place-id.yaml
-      - type: object
-        additionalProperties: false
-        required:
-          - places
-        properties:
-          places:
-            type: array
-            minItems: 1
-            maxItems: 12
-            uniqueItems: true
-            items:
-              $ref: ../places/place-id.yaml
+    type: object
+    additionalProperties: false
+    required:
+      - place
+    properties:
+      place:
+        $ref: ../places/place-id.yaml
   get_travel_time:
-    oneOf:
-      - type: object
-        additionalProperties: false
-        required:
-          - from
-          - to
-        properties:
-          from:
-            $ref: ../places/place-id.yaml
-          to:
-            $ref: ../places/place-id.yaml
-      - type: object
-        additionalProperties: false
-        required:
-          - places
-        properties:
-          places:
-            type: array
-            minItems: 2
-            maxItems: 13
-            uniqueItems: true
-            items:
-              $ref: ../places/place-id.yaml
-        description: Request directed legs among these distinct nodes, which can include the run origin and eligible places.
+    type: object
+    additionalProperties: false
+    required:
+      - from
+      - to
+    properties:
+      from:
+        $ref: ../places/place-id.yaml
+      to:
+        $ref: ../places/place-id.yaml
   get_weather:
-    oneOf:
-      - type: object
-        additionalProperties: false
-        required:
-          - date
-        properties:
-          date:
-            $ref: ./local-date.yaml
-          hour:
-            type: integer
-            minimum: 0
-            maximum: 23
-      - type: object
-        additionalProperties: false
-        required:
-          - dates
-        properties:
-          dates:
-            type: array
-            minItems: 1
-            maxItems: 8
-            uniqueItems: true
-            items:
-              $ref: ./local-date.yaml
+    type: object
+    additionalProperties: false
+    required:
+      - date
+    properties:
+      date:
+        $ref: ./local-date.yaml
+      hour:
+        type: integer
+        minimum: 0
+        maximum: 23
   compute_cost:
     $ref: ./agent-stage-output.yaml#/$defs/draft
   validate_plan:

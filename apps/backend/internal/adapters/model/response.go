@@ -1,7 +1,9 @@
 package model
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,13 +34,20 @@ type assistantMessage struct {
 
 // parseTurn reads the first choice of a response. A response that was received
 // but cannot be used is an invalid output, which still reports its usage.
-func parseTurn(raw []byte) (planning.AgentModelTurn, error) {
+func parseTurn(ctx context.Context, raw []byte) (planning.AgentModelTurn, error) {
 	var response chatResponse
 	if json.Unmarshal(raw, &response) != nil || len(response.Choices) == 0 {
+		planning.AgentDebug(ctx, "model response missing usable choices")
 		return planning.AgentModelTurn{}, unavailable()
 	}
 	invalid := planning.AgentModelTurn{InvalidOutput: true, Usage: usage(response.Usage)}
 	choice := response.Choices[0]
+	finish := "other"
+	switch choice.FinishReason {
+	case "stop", "tool_calls", "length", "content_filter":
+		finish = choice.FinishReason
+	}
+	planning.AgentDebug(ctx, "model turn finished", slog.String("finish_reason", finish))
 	var message assistantMessage
 	if choice.FinishReason == "length" || choice.FinishReason == "content_filter" ||
 		json.Unmarshal(choice.Message, &message) != nil {
@@ -47,6 +56,7 @@ func parseTurn(raw []byte) (planning.AgentModelTurn, error) {
 	if len(message.ToolCalls) == 0 {
 		var text string
 		if json.Unmarshal(message.Content, &text) != nil || !json.Valid([]byte(text)) {
+			planning.AgentDebug(ctx, "model content is not a JSON answer")
 			return invalid, nil
 		}
 		return planning.AgentModelTurn{Output: json.RawMessage(text), Usage: invalid.Usage}, nil
@@ -56,6 +66,7 @@ func parseTurn(raw []byte) (planning.AgentModelTurn, error) {
 	for _, call := range message.ToolCalls {
 		// Replies are paired by reference, so each call needs its own.
 		if call.ID == "" || refs[call.ID] || (call.Type != "" && call.Type != "function") {
+			planning.AgentDebug(ctx, "model tool continuation is malformed")
 			return invalid, nil
 		}
 		refs[call.ID] = true

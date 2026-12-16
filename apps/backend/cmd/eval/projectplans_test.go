@@ -338,8 +338,8 @@ func (m *obedientModel) turn(_ context.Context, asked planning.AgentModelRequest
 			return planning.AgentToolCall{Ref: name, Name: name, Arguments: json.RawMessage(asJSON(m.t, arguments))}
 		}
 		return planning.AgentModelTurn{Calls: []planning.AgentToolCall{
-			call("get_profile", map[string]any{"members": members}), call("search_places", map[string]any{}),
-			call("get_menu", map[string]any{"places": places}),
+			call("get_profile", map[string]any{"member": members[0]}), call("search_places", map[string]any{}),
+			call("get_menu", map[string]any{"place": places[0]}),
 			call("web_search", map[string]any{}), call("update_budget", map[string]any{"cap": 5000000}),
 		}}, nil
 	}

@@ -77,9 +77,9 @@ func completion(finish string, message map[string]any) string {
 func toolRound() string {
 	var calls []any
 	for _, call := range [][2]string{
-		{"get_profile", `{"members":["traveler-1"]}`},
+		{"get_profile", `{"member":"traveler-1"}`},
 		{"search_places", `{}`},
-		{"get_menu", `{"places":["p002"]}`},
+		{"get_menu", `{"place":"p002"}`},
 	} {
 		calls = append(calls, map[string]any{"id": "call-" + call[0], "type": "function",
 			"function": map[string]string{"name": call[0], "arguments": call[1]}})

@@ -127,7 +127,7 @@ func TestAgentGenerationStageRepairsARejectedOutput(t *testing.T) {
 // checked draft, its violations and the facts already read.
 func TestAgentGenerationStageRepairsACheckedInvalidDraft(t *testing.T) {
 	run := newGenerationRun(AgentUsage{},
-		asks(call("m", "get_menu", `{"places":["p1","p3"]}`)), rainy(t), bothPlaces(t))
+		asks(call("m", "get_menu", `{"place":"p1"}`)), rainy(t), bothPlaces(t))
 
 	outcome := run.run(t)
 
@@ -219,8 +219,8 @@ func TestAgentGenerationStageOffersTheDraftOverEmptyRepairs(t *testing.T) {
 
 // FEAT-006-T06.4-AC-03
 func TestAgentGenerationStageHoldsTheChecksBeforeOptionalCalls(t *testing.T) {
-	menu := call("a", "get_menu", `{"places":["p1"]}`)
-	other := call("b", "get_menu", `{"places":["p3"]}`)
+	menu := call("a", "get_menu", `{"place":"p1"}`)
+	other := call("b", "get_menu", `{"place":"p3"}`)
 	run := newGenerationRun(AgentUsage{ToolAttempts: 7}, rainy(t), asks(menu, other), bothPlaces(t))
 
 	outcome := run.run(t)

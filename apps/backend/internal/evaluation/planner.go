@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
@@ -13,6 +14,7 @@ import (
 
 // Planner runs the shared planning stages on the requests of a batch.
 type Planner struct {
+	Debug   *slog.Logger
 	Model   planning.AgentModel
 	Profile planning.AgentExecutionProfile
 	// Clock measures processing time; nil uses time.Now.
@@ -99,6 +101,7 @@ func (p Planner) run(ctx context.Context, batch Batch, request Request) (Request
 		return record, err
 	}
 	stages := planning.NewAgentPlanningStages(planning.AgentStagePorts{
+		Debug: p.Debug,
 		Model: p.Model, Catalog: releaseFacts{scope.data}, Profile: scope.Profiles().Handle,
 		Places: scope.Places(), Weather: scope.Weather(nil), Checks: scope.Checks(), Now: scope.Clock,
 	})

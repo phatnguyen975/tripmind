@@ -109,10 +109,10 @@ func (m *scriptedModel) answer(request planning.AgentModelRequest) (planning.Age
 		return planning.AgentModelTurn{Calls: m.rounds[len(request.Rounds)]}, nil
 	}
 	if len(request.Rounds) == 0 && m.rounds == nil {
-		menu, _ := json.Marshal(map[string]any{"places": ids})
-		members, _ := json.Marshal(map[string]any{"members": strings.Fields(cmp.Or(strings.Join(m.members, " "), "me"))})
+		menu, _ := json.Marshal(map[string]any{"place": placeNo(1)})
+		member, _ := json.Marshal(map[string]any{"member": strings.Fields(cmp.Or(strings.Join(m.members, " "), "me"))[0]})
 		return planning.AgentModelTurn{Calls: []planning.AgentToolCall{
-			{Ref: "1", Name: "get_profile", Arguments: members},
+			{Ref: "1", Name: "get_profile", Arguments: member},
 			{Ref: "2", Name: "search_places", Arguments: json.RawMessage(`{}`)},
 			{Ref: "3", Name: "get_menu", Arguments: menu},
 		}}, nil

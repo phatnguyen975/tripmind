@@ -70,6 +70,8 @@ apps/backend/bin/tripmind-eval --data tests/evaluation/dev-data --requests tests
 
 The model comes from `AGENT_MODEL_ENDPOINT`, `AGENT_MODEL_ID`, `AGENT_MODEL_API_KEY` and `AGENT_MODEL_PROFILE_VERSION`, read like the server settings: the process environment first, then `.env` in the working directory.
 
+Use `--debug` to write sanitized planning diagnostics to CLI stderr. On the server, the same diagnostics are enabled by explicit `GIN_MODE=debug`. They include run and stage identifiers, provider status categories, and validation outcomes. Provider bodies, prompts, and credentials are excluded.
+
 A completed batch leaves these files in `--out`:
 
 | File                 | Content                                                                                                         |

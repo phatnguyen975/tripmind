@@ -38,7 +38,7 @@ func wantLines(t *testing.T, got, want []string) {
 
 // mixedRound is a batch with a member list, a search and a broken menu call.
 var mixedRound = [][]planning.AgentToolCall{{
-	toolCall("1", "get_profile", `{"members":["me"]}`),
+	toolCall("1", "get_profile", `{"member":"me"}`),
 	toolCall("2", "search_places", `{}`),
 	toolCall("3", "get_menu", `{"places":["p001" <&>`),
 }}
@@ -52,7 +52,7 @@ func TestToolLogHasOneRowPerCountedAttemptInOrder(t *testing.T) {
 	for _, id := range []string{"first", "second"} {
 		row := `{"requestId":"` + id + `","seq":`
 		want = append(want,
-			row+`1,"tool":"get_profile","args":{"members":["me"]}}`,
+			row+`1,"tool":"get_profile","args":{"member":"me"}}`,
 			row+`2,"tool":"search_places","args":{}}`,
 			row+`3,"tool":"get_menu","args":"{\"places\":[\"p001\" <&>"}`,
 			row+`4,"tool":"compute_cost","args":`+draft+`}`,
@@ -69,7 +69,7 @@ func TestToolLogKeepsEveryCallAsItWasMade(t *testing.T) {
 		Members: []evaluation.Member{{ID: "Anh"}, {ID: "BINH"}}}
 	model.members = []string{"Anh", "BINH"}
 	model.rounds = [][]planning.AgentToolCall{{
-		toolCall("1", "get_profile", `{"members": ["Anh", "BINH"]}`),
+		toolCall("1", "get_profile", `{"member":"Anh"}`),
 		toolCall("2", "search_places", `{}`),
 		toolCall("3", "get_menu", `{"places":"p001"}`),
 		toolCall("4", "drop_tables", `{"z":1,"a":2}`),
@@ -82,7 +82,7 @@ func TestToolLogKeepsEveryCallAsItWasMade(t *testing.T) {
 
 	row := `{"requestId":"first","seq":`
 	wantLines(t, written(t, evaluation.WriteToolLog, runs), []string{
-		row + `1,"tool":"get_profile","args":{"members":["Anh","BINH"]}}`,
+		row + `1,"tool":"get_profile","args":{"member":"Anh"}}`,
 		row + `2,"tool":"search_places","args":{}}`,
 		row + `3,"tool":"get_menu","args":{"places":"p001"}}`,
 		row + `4,"tool":"drop_tables","args":{"z":1,"a":2}}`,
@@ -97,7 +97,7 @@ func TestModelTurnsRepairsAndRefusedRoundsMakeNoRow(t *testing.T) {
 	batch.Requests = batch.Requests[:1]
 	over := make([]planning.AgentToolCall, 11)
 	for i := range over {
-		over[i] = toolCall(placeNo(i), "get_menu", `{"places":["p001"]}`)
+		over[i] = toolCall(placeNo(i), "get_menu", `{"place":"p001"}`)
 	}
 
 	tests := map[string]struct {

@@ -98,7 +98,7 @@ func TestAgentProfilesAnswersTwentyTravelersAsOneAttempt(t *testing.T) {
 	}
 	store := newGatewayStore("proposal", 0)
 	store.input.ParticipantRefs = refs
-	named, err := json.Marshal(map[string][]string{"members": refs})
+	named, err := json.Marshal(map[string]string{"member": refs[0]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,8 +127,8 @@ func TestAgentProfilesCarryOnlyRunLocalFacts(t *testing.T) {
 	linh := `{"member":"traveler-1","interests":["coffee","art"],"visitedPlaceIds":["p002","p001"]}`
 	minh := `{"member":"traveler-2","interests":[],"visitedPlaceIds":[]}`
 	for arguments, want := range map[string]string{
-		`{"members":["traveler-2","traveler-1"]}`: `{"profiles":[` + minh + `,` + linh + `]}`,
-		`{"member":"traveler-1"}`:                 `{"profiles":[` + linh + `]}`,
+		`{"member":"traveler-2"}`: `{"profiles":[` + linh + `,` + minh + `]}`,
+		`{"member":"traveler-1"}`: `{"profiles":[` + linh + `,` + minh + `]}`,
 	} {
 		ports := groupProfiles()
 		content, rejection, err := ports.tool().Handle(context.Background(), profileScope(), json.RawMessage(arguments))
@@ -161,9 +161,9 @@ func TestAgentProfilesRejectWhoTheRunMayNotRead(t *testing.T) {
 		calls     []string
 	}{
 		"unknown reference":          {`{"member":"traveler-9"}`, func(*profilePorts) {}, []string{"party"}},
-		"one unknown in a batch":     {`{"members":["traveler-1","traveler-9"]}`, func(*profilePorts) {}, []string{"party"}},
+		"empty reference":            {`{"member":""}`, func(*profilePorts) {}, []string{"party"}},
 		"an account id as reference": {`{"member":"` + linhAccount + `"}`, func(*profilePorts) {}, []string{"party"}},
-		"member no longer active": {`{"members":["traveler-1","traveler-2"]}`,
+		"member no longer active": {`{"member":"traveler-1"}`,
 			func(p *profilePorts) { p.members[1].Eligible = false }, []string{"party", "groups"}},
 		"member left the group": {`{"member":"traveler-2"}`,
 			func(p *profilePorts) { p.members = p.members[:1] }, []string{"party", "groups"}},
@@ -171,7 +171,7 @@ func TestAgentProfilesRejectWhoTheRunMayNotRead(t *testing.T) {
 			func(p *profilePorts) { p.fail = map[string]error{"groups": ErrGroupNotFound} }, []string{"party", "groups"}},
 		"creator lost access": {`{"member":"traveler-1"}`,
 			func(p *profilePorts) { p.fail = map[string]error{"groups": ErrAccessDenied} }, []string{"party", "groups"}},
-		"account no longer a member": {`{"members":["traveler-1","traveler-2"]}`,
+		"account no longer a member": {`{"member":"traveler-1"}`,
 			func(p *profilePorts) { delete(p.interests, minhAccount) }, []string{"party", "groups", "interests"}},
 		"individual no longer a member": {`{"member":"traveler-1"}`,
 			func(p *profilePorts) { p.party.GroupID, p.interests = nil, map[string][]string{} }, []string{"party", "interests"}},

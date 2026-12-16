@@ -63,7 +63,7 @@ func TestAgentProfileToolReadsTheAuthorizedParticipants(t *testing.T) {
 	gateway := planning.AgentToolGateway{Window: time.Second, Handlers: map[string]planning.AgentToolHandler{
 		"get_profile": bootstrap.PlanningAgentProfiles(s.pool).Handle,
 	}}
-	named, err := json.Marshal(map[string][]string{"members": refs})
+	named, err := json.Marshal(map[string]string{"member": refs[0]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,15 +118,17 @@ func TestAgentProfileToolReadsTheAuthorizedParticipants(t *testing.T) {
 			}
 
 			s.exec(`UPDATE accounts SET status = 'suspended' WHERE id = $1`, minhID)
-			if reply := ask(ctx, stage, "c2", []byte(`{"members":["traveler-1","traveler-2"]}`)); reply.Rejection != planning.AgentToolResourceNotAllowed {
+			if reply := ask(ctx, stage, "c2", []byte(`{"member":"traveler-1"}`)); reply.Rejection != planning.AgentToolResourceNotAllowed {
 				t.Errorf("suspended traveler: %s", reply.Content)
 			}
 			s.exec(`DELETE FROM group_memberships WHERE group_id = $1 AND account_id = $2`, groupID, accounts[2])
 			if reply := ask(ctx, stage, "c3", []byte(`{"member":"traveler-3"}`)); reply.Rejection != planning.AgentToolResourceNotAllowed {
 				t.Errorf("departed traveler: %s", reply.Content)
 			}
-			if reply := ask(ctx, stage, "c4", []byte(`{"member":"traveler-1"}`)); reply.Rejection != "" {
-				t.Errorf("still eligible traveler: %s", reply.Content)
+			// The anchor remains eligible, but this scoped lookup needs the
+			// whole selected party. It must not silently return a partial group.
+			if reply := ask(ctx, stage, "c4", []byte(`{"member":"traveler-1"}`)); reply.Rejection != planning.AgentToolResourceNotAllowed {
+				t.Errorf("stale selected party: %s", reply.Content)
 			}
 			return planning.AgentStageOutput{Progress: planning.AgentProgress{Milestone: "finished", State: "failed", Outcome: "invalidModelOutput"}}, nil
 		},

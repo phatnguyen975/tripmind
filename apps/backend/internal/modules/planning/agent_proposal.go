@@ -50,7 +50,8 @@ type AgentRetrievedFacts struct {
 // AgentProposalEvidence is what a proposal is checked against.
 type AgentProposalEvidence struct {
 	// Release is every place of the run's pinned release.
-	Release []AgentPlace
+	Release  []AgentPlace
+	Eligible []AgentPlace
 	// Retrieved holds, by place ID, the checked values the run retrieved.
 	Retrieved       map[string]AgentRetrievedFacts
 	ParticipantRefs []string
@@ -107,7 +108,11 @@ func CheckAgentProposal(output json.RawMessage, evidence AgentProposalEvidence) 
 		return AgentCheckedProposal{}, err
 	}
 	eligible := map[string]bool{}
-	for _, place := range eligiblePlaces(evidence.Release) {
+	eligibleRelease := evidence.Eligible
+	if eligibleRelease == nil {
+		eligibleRelease = eligiblePlaces(evidence.Release)
+	}
+	for _, place := range eligibleRelease {
 		eligible[place.Facts.ID] = true
 	}
 	grounds := agentGrounds{release: evidence.Release, retrieved: evidence.Retrieved}

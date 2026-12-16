@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"runtime/debug"
@@ -33,6 +34,7 @@ const usage = `usage: tripmind-eval --data <dir> --requests <file> --calendar <f
   --requests <file>   requests in JSONL
   --calendar <file>   verified holiday calendar release, repeatable
   --out <dir>         new output directory
+  --debug             write sanitized planning diagnostics to stderr
   --help              print this usage and exit
 
 The model is configured with AGENT_MODEL_ENDPOINT, AGENT_MODEL_ID,
@@ -50,6 +52,7 @@ func main() {
 type options struct {
 	inputs evaluation.Inputs
 	out    string
+	debug  bool
 }
 
 // build identifies the code of the running command.
@@ -92,6 +95,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, environme
 		_, _ = fmt.Fprintln(stderr, err)
 		return exitRejected
 	}
+	if o.debug {
+		prepared.planner.Debug = slog.New(slog.NewJSONHandler(stderr, nil))
+	}
 	if err := prepared.execute(ctx, o.out); err != nil {
 		_, _ = fmt.Fprintln(stderr, "the batch is incomplete:", diagnostic(err))
 		return exitIncomplete
@@ -103,6 +109,7 @@ func parse(args []string) (options, error) {
 	var o options
 	flags := flag.NewFlagSet("tripmind-eval", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+	flags.BoolVar(&o.debug, "debug", false, "")
 	value := func(name string, set func(string) error) {
 		flags.Func(name, "", func(v string) error {
 			if v == "" {

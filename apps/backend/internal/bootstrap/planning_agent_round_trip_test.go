@@ -16,8 +16,8 @@ func overCapDraft(start string) string {
 	return fmt.Sprintf(`{"stops":[{"date":%q,"place":"p1","start":%q,"end":"10:00","items":[{"item":"p1-t"}]}]}`, tripDate, start)
 }
 
-func membersArguments(refs []string) string {
-	arguments, _ := json.Marshal(map[string][]string{"members": refs})
+func memberArguments(refs []string) string {
+	arguments, _ := json.Marshal(map[string]string{"member": refs[0]})
 	return string(arguments)
 }
 
@@ -38,7 +38,7 @@ func TestAgentRoundTripServesTwentyProfilesInOneAttempt(t *testing.T) {
 	trip := newRoundTrip(t, world)
 	store := world.store("proposal", used)
 	trip.script = []string{
-		toolTurn(scriptedCall{"c1", "get_profile", membersArguments(world.refs())}),
+		toolTurn(scriptedCall{"c1", "get_profile", memberArguments(world.refs())}),
 		textTurn(emptyProposal),
 	}
 	trip.stage(store, func(ctx context.Context, stage planning.AgentStage) {
@@ -347,7 +347,7 @@ func TestAgentRoundTripLeaksNoIdentityCapOrCredential(t *testing.T) {
 
 	trip.script = []string{
 		toolTurn(
-			scriptedCall{"c1", "get_profile", membersArguments(world.refs())},
+			scriptedCall{"c1", "get_profile", memberArguments(world.refs())},
 			scriptedCall{"c2", "search_places", `{}`},
 			scriptedCall{"c3", "get_menu", `{"place":"p1"}`},
 		),

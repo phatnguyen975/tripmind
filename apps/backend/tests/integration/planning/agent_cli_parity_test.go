@@ -305,9 +305,9 @@ func TestAgentCLIAndApplicationStoresBoundARunAlike(t *testing.T) {
 	calls := func(list ...planning.AgentToolCall) planning.AgentModelTurn {
 		return planning.AgentModelTurn{Calls: list}
 	}
-	read := calls(call("1", "get_profile", `{"members":["traveler-1","traveler-2"]}`),
-		call("2", "search_places", `{}`), call("3", "get_menu", asJSON(map[string]any{"places": places})))
-	added := calls(call("4", "get_profile", `{"members":["traveler-1"],"accountId":"other"}`),
+	read := calls(call("1", "get_profile", `{"member":"traveler-1"}`),
+		call("2", "search_places", `{}`), call("3", "get_menu", asJSON(map[string]any{"place": places[0]})))
+	added := calls(call("4", "get_profile", `{"member":"traveler-1","accountId":"other"}`),
 		call("5", "search_places", `{"runId":"other"}`), call("6", "get_weather", `{}`))
 	proposal := func(count int) planning.AgentModelTurn {
 		var candidates []any
@@ -329,7 +329,7 @@ func TestAgentCLIAndApplicationStoresBoundARunAlike(t *testing.T) {
 	refused, valid := draft("06:00"), draft("09:00")
 	var menus []planning.AgentToolCall
 	for i := range 6 {
-		menus = append(menus, call(fmt.Sprintf("m%d", i), "get_menu", `{"places":["p001"]}`))
+		menus = append(menus, call(fmt.Sprintf("m%d", i), "get_menu", `{"place":"p001"}`))
 	}
 	quick := func(turns ...planning.AgentModelTurn) []parityStep {
 		steps := make([]parityStep, len(turns))
@@ -358,8 +358,8 @@ func TestAgentCLIAndApplicationStoresBoundARunAlike(t *testing.T) {
 		{name: "fewer candidates than eligible places", steps: quick(read, proposal(7)),
 			state: "failed", outcome: "invalidModelOutput"},
 		{name: "candidate shortfall", steps: quick(calls(
-			call("1", "get_profile", `{"members":["traveler-1","traveler-2"]}`), call("2", "search_places", `{}`),
-			call("3", "get_menu", asJSON(map[string]any{"places": places[:7]}))), proposal(7)),
+			call("1", "get_profile", `{"member":"traveler-1"}`), call("2", "search_places", `{}`),
+			call("3", "get_menu", asJSON(map[string]any{"place": places[0]}))), proposal(7)),
 			state: "failed", outcome: "candidateShortfall", scarce: true},
 		{name: "no allowance to confirm", steps: timed(quick(read, proposal(9)), 60*time.Second, 30*time.Second),
 			state: "awaiting_confirmation", outcome: "agent-run-limit-reached"},

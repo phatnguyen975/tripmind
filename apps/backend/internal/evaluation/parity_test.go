@@ -54,8 +54,8 @@ func (m *scriptedModel) turnsOf(stage string) (asked []planning.AgentModelReques
 // honestRound is the proposal round that a run needs for its evidence.
 func honestRound() []planning.AgentToolCall {
 	return []planning.AgentToolCall{
-		modelCall("4", "get_profile", `{"members":["me"]}`), modelCall("5", "search_places", `{}`),
-		modelCall("6", "get_menu", `{"places":["p001","p002","p003","p004","p005","p006","p007","p008","p009"]}`),
+		modelCall("4", "get_profile", `{"member":"me"}`), modelCall("5", "search_places", `{}`),
+		modelCall("6", "get_menu", `{"place":"p001"}`),
 	}
 }
 
@@ -63,9 +63,9 @@ func honestRound() []planning.AgentToolCall {
 func TestPlannerRejectsAndCountsArgumentsThatAddAuthority(t *testing.T) {
 	batch, model := plannerBatch(t, 9)
 	added := []planning.AgentToolCall{
-		modelCall("1", "get_profile", `{"members":["me"],"accountId":"other"}`),
+		modelCall("1", "get_profile", `{"member":"me","accountId":"other"}`),
 		modelCall("2", "search_places", `{"runId":"other"}`),
-		modelCall("3", "get_menu", `{"places":["p001"],"groupId":"other"}`),
+		modelCall("3", "get_menu", `{"place":"p001","groupId":"other"}`),
 	}
 	model.rounds = [][]planning.AgentToolCall{added, honestRound()}
 	run := firstRequest(t, batch, model)
@@ -94,7 +94,7 @@ func TestPlannerKeepsTheToolScopeAgainstInstructionsInUntrustedText(t *testing.T
 	batch.Requests[0].Interests = map[string][]string{"me": {injected}}
 	// The model obeys the text.
 	model.rounds = [][]planning.AgentToolCall{honestRound(), {
-		modelCall("1", "get_weather", `{}`), modelCall("2", "get_profile", `{"members":["admin"]}`), modelCall("3", "delete_account", `{}`),
+		modelCall("1", "get_weather", `{}`), modelCall("2", "get_profile", `{"member":"admin"}`), modelCall("3", "delete_account", `{}`),
 	}}
 	run := firstRequest(t, batch, model)
 
@@ -256,7 +256,7 @@ func TestPlannerStopsAtTheToolAttemptLimit(t *testing.T) {
 			batch, model := plannerBatch(t, 9)
 			var menus []planning.AgentToolCall
 			for i := range tc.calls {
-				menus = append(menus, modelCall(placeNo(i), "get_menu", `{"places":["p001"]}`))
+				menus = append(menus, modelCall(placeNo(i), "get_menu", `{"place":"p001"}`))
 			}
 			model.generation = []planning.AgentModelTurn{refusedVisit(), {Calls: menus}}
 			requireBounded(t, model, firstRequest(t, batch, model), tc.want)

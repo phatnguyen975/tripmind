@@ -32,6 +32,7 @@ type AgentToolScope struct {
 	CheckedReleaseID                 string
 	CalendarPins                     []AgentCalendarPin
 	ParticipantRefs                  []string
+	CandidatePlaceIDs                []string
 	Days                             []DayDocument
 	StartingPlaceID                  string
 }
@@ -213,10 +214,14 @@ func agentRejectionContent(code AgentToolRejection) json.RawMessage {
 
 // agentToolScope copies the run's authority so a handler cannot change it.
 func agentToolScope(stage AgentStage) AgentToolScope {
-	return AgentToolScope{
+	scope := AgentToolScope{
 		RunID: stage.Claim.RunID, SessionID: stage.Claim.SessionID, ActorID: stage.Claim.ActorID, Stage: stage.Claim.Stage,
 		CheckedReleaseID: stage.Input.CheckedReleaseID, CalendarPins: slices.Clone(stage.Input.CalendarPins),
 		ParticipantRefs: slices.Clone(stage.Input.ParticipantRefs), Days: slices.Clone(stage.Input.Days),
 		StartingPlaceID: stage.Input.StartingPlaceID,
 	}
+	if stage.Input.Selection != nil {
+		scope.CandidatePlaceIDs = slices.Clone(stage.Input.Selection.AllowedPlaceIDs)
+	}
+	return scope
 }

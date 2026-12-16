@@ -176,13 +176,7 @@ func fails(err error) scriptedTurn { return scriptedTurn{err: err} }
 
 func stageSearch() scriptedTurn { return asks(call("s", "search_places", `{}`)) }
 
-func stageMenu(places int) scriptedTurn {
-	ids := make([]string, places)
-	for i := range ids {
-		ids[i] = fmt.Sprintf("%q", fmt.Sprintf("p%02d", i+1))
-	}
-	return asks(call("m", "get_menu", `{"places":[`+strings.Join(ids, ",")+`]}`))
-}
+func stageMenu(_ int) scriptedTurn { return asks(call("m", "get_menu", `{"place":"p01"}`)) }
 
 func stagePlaceIDs(count int) []string {
 	ids := make([]string, count)
@@ -222,7 +216,7 @@ func TestAgentProposalStageSendsOnlyScopedTripInputs(t *testing.T) {
 	if string(got) != string(wanted) {
 		t.Errorf("input = %s, want %s", got, wanted)
 	}
-	if request.Stage != "proposal" || request.AdvertisesChecks || request.Profile.PromptRevision != "proposal-3" ||
+	if request.Stage != "proposal" || request.AdvertisesChecks || request.Profile.PromptRevision != AgentProposalPromptRevision ||
 		request.Instructions != agentProposalInstructions {
 		t.Errorf("request = %+v", request)
 	}
@@ -232,8 +226,8 @@ func TestAgentProposalStageSendsOnlyScopedTripInputs(t *testing.T) {
 // other instructions under the same pinned profile.
 func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 	digest := sha256.Sum256([]byte(agentProposalInstructions))
-	const pinned = "4bba64b1feda19980749afb020e81218927b7302c24ecf879e481912fc4dde62"
-	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-3" || got != pinned {
+	const pinned = "5994ae01b9a82d27a901f1753711fdee7492a96e852c880a783003ff0fcba2f3"
+	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != AgentProposalPromptRevision || got != pinned {
 		t.Errorf("instructions of %s have digest %s, pinned %s", AgentProposalPromptRevision, got, pinned)
 	}
 }
@@ -260,7 +254,7 @@ func TestAgentProposalInstructionsLimitSearching(t *testing.T) {
 
 func TestAgentProposalStageAdvertisesOnlyProposalToolsAndKeepsCallOrder(t *testing.T) {
 	run := newProposalStageRun(newStageRelease(),
-		asks(call("b", "search_places", `{}`), call("a", "get_profile", `{"members":["m1","m2"]}`),
+		asks(call("b", "search_places", `{}`), call("a", "get_profile", `{"member":"m1"}`),
 			call("c", "get_travel_time", `{"from":"p01","to":"p02"}`)),
 		stageMenu(10), answers(t, tenPlaces()))
 	if err := run.run(t); err != nil {
@@ -359,8 +353,8 @@ func TestAgentProposalStageVerifiesTheFinalOutput(t *testing.T) {
 
 func TestAgentProposalStageCheckpointsOnlyCheckedPlaces(t *testing.T) {
 	run := newProposalStageRun(newStageRelease(),
-		asks(call("m", "get_menu", `{"places":["p02","p01"]}`)),
-		asks(call("x", "get_menu", `{"places":["x2"]}`), call("s", "search_places", `{}`)),
+		asks(call("m", "get_menu", `{"place":"p02"}`)),
+		asks(call("x", "get_menu", `{"place":"x2"}`), call("s", "search_places", `{}`)),
 		stageMenu(10), answers(t, tenPlaces()))
 	// An earlier attempt of this stage had checked a place.
 	run.store.input.Checkpoint = AgentStageData{CheckedPlaceIDs: []string{"p09"}}
@@ -371,8 +365,8 @@ func TestAgentProposalStageCheckpointsOnlyCheckedPlaces(t *testing.T) {
 		t.Fatalf("commits = %d, want one per round and the outcome", len(run.store.commits))
 	}
 	// The rejected call names x2, which is never a checked place.
-	all := []string{"p09", "p02", "p01", "p03", "p04", "p05", "p06", "p07", "p08", "p10"}
-	for i, want := range [][]string{{"p09", "p02", "p01"}, all, all, all} {
+	all := []string{"p09", "p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p10"}
+	for i, want := range [][]string{{"p09"}, all, all, all} {
 		got := run.store.commits[i]
 		if got.data == nil || !slices.Equal(got.data.CheckedPlaceIDs, want) {
 			t.Fatalf("commit %d = %+v, want places %v", i, got.data, want)

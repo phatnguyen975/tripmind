@@ -61,7 +61,7 @@ func (w PlanningAgentWork) ReserveDispatch(ctx context.Context, claim planning.A
 			return err
 		}
 		reservation = planning.AgentDispatchReservation{
-			RunID: claim.RunID, FirstEventNo: first, AttemptCount: attempts, Deadline: deadline,
+			RunID: claim.RunID, FirstEventNo: first, AttemptCount: attempts, Deadline: deadline, Usage: usage,
 		}
 		return nil
 	})
