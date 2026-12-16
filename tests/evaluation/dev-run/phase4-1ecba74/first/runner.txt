@@ -1,0 +1,378 @@
+{"time":"2026-12-17T05:43:06.6423332+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d01","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":79999}
+{"time":"2026-12-17T05:43:06.6433739+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d01","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":79997}
+{"time":"2026-12-17T05:43:06.6438901+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d01","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:43:06.6438901+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d01","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29996}
+{"time":"2026-12-17T05:43:06.6444102+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d01","stage":"proposal","turn":1,"request_bytes":15914}
+{"time":"2026-12-17T05:43:08.3741404+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d01","stage":"proposal","turn":1,"elapsed_ms":1729,"reused":false}
+{"time":"2026-12-17T05:43:08.3741404+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d01","stage":"proposal","turn":1,"elapsed_ms":1729,"succeeded":true}
+{"time":"2026-12-17T05:43:22.2265262+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d01","stage":"proposal","turn":1,"elapsed_ms":15582}
+{"time":"2026-12-17T05:43:22.2282706+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d01","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:43:22.2282706+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d01","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:43:22.2282706+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d01","stage":"proposal","turn":1,"duration_ms":15584,"input_tokens":6291,"output_tokens":815}
+{"time":"2026-12-17T05:43:22.2339367+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d01","stage":"proposal","kind":"complete","eligible_count":79,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:43:22.2339367+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d01","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":15592}
+{"time":"2026-12-17T05:43:22.234939+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d01","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":64403}
+{"time":"2026-12-17T05:43:22.2376614+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d01","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:43:22.2376614+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d01","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":14399}
+{"time":"2026-12-17T05:43:22.2422218+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d01","stage":"generation","repair":0,"turn":1,"request_bytes":14310}
+{"time":"2026-12-17T05:43:22.2422218+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d01","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:43:22.2435699+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d01","stage":"generation","repair":0,"turn":1,"elapsed_ms":1,"succeeded":true}
+{"time":"2026-12-17T05:43:30.6623961+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d01","stage":"generation","repair":0,"turn":1,"elapsed_ms":8420}
+{"time":"2026-12-17T05:43:30.6623961+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d01","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:43:30.6623961+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d01","stage":"generation","repair":0,"turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:43:30.6623961+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d01","stage":"generation","repair":0,"turn":1,"duration_ms":8424,"input_tokens":6017,"output_tokens":536}
+{"time":"2026-12-17T05:43:30.6632481+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d01","stage":"generation","event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":55973}
+{"time":"2026-12-17T05:43:30.6661764+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d01","stage":"generation","event":9,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":55969}
+{"time":"2026-12-17T05:43:30.6661764+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d01","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:43:30.6661764+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d01","stage":"generation","state":"completed","outcome":"","duration_ms":8431}
+{"time":"2026-12-17T05:43:30.673547+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d02","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:43:30.6778185+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d02","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":79995}
+{"time":"2026-12-17T05:43:30.6789462+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d02","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:43:30.6789462+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d02","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29993}
+{"time":"2026-12-17T05:43:30.6802337+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d02","stage":"proposal","turn":1,"request_bytes":15820}
+{"time":"2026-12-17T05:43:30.6802337+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d02","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:43:30.6812127+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d02","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:43:47.5415035+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d02","stage":"proposal","turn":1,"elapsed_ms":16861}
+{"time":"2026-12-17T05:43:47.5415035+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d02","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:43:47.5415035+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d02","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:43:47.5420157+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d02","stage":"proposal","turn":1,"duration_ms":16863,"input_tokens":6245,"output_tokens":1193}
+{"time":"2026-12-17T05:43:47.5452309+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d02","stage":"proposal","kind":"complete","eligible_count":87,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:43:47.5458807+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d02","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":16872}
+{"time":"2026-12-17T05:43:47.5458807+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d02","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":63125}
+{"time":"2026-12-17T05:43:47.5475197+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:43:47.5475197+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":13123}
+{"time":"2026-12-17T05:43:47.5498517+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":1,"request_bytes":14414}
+{"time":"2026-12-17T05:43:47.5498517+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:43:47.5513168+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":1,"elapsed_ms":1,"succeeded":true}
+{"time":"2026-12-17T05:43:49.4737893+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":1,"elapsed_ms":1923}
+{"time":"2026-12-17T05:43:49.4749716+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:43:49.4749716+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":1,"finish_reason":"tool_calls"}
+{"time":"2026-12-17T05:43:49.4749716+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":1,"duration_ms":1927,"input_tokens":6077,"output_tokens":29}
+{"time":"2026-12-17T05:43:49.4749716+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d02","stage":"generation","repair":0,"event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":61195}
+{"time":"2026-12-17T05:43:49.47726+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":2}
+{"time":"2026-12-17T05:43:49.47726+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":2,"event":9,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":11192}
+{"time":"2026-12-17T05:43:49.4805654+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":2,"request_bytes":18173}
+{"time":"2026-12-17T05:43:49.4805654+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":2,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:43:49.4805654+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":2,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:44:02.6370987+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":2,"elapsed_ms":13156}
+{"time":"2026-12-17T05:44:02.6370987+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":2,"http_status":200}
+{"time":"2026-12-17T05:44:02.6370987+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":2,"finish_reason":"stop"}
+{"time":"2026-12-17T05:44:02.6370987+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d02","stage":"generation","repair":0,"turn":2,"duration_ms":13159,"input_tokens":7490,"output_tokens":971}
+{"time":"2026-12-17T05:44:02.6376072+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d02","stage":"generation","event":10,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":48031}
+{"time":"2026-12-17T05:44:02.6376072+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d02","stage":"generation","event":11,"tool_attempts_left":4,"repairs_left":2,"unreserved_processing_ms":48031}
+{"time":"2026-12-17T05:44:02.638176+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d02","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:44:02.638176+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d02","stage":"generation","state":"completed","outcome":"","duration_ms":15092}
+{"time":"2026-12-17T05:44:02.6406799+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:44:02.6411974+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":79999}
+{"time":"2026-12-17T05:44:02.6417417+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d03","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:44:02.6417417+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29998}
+{"time":"2026-12-17T05:44:02.64253+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d03","stage":"proposal","turn":1,"request_bytes":15975}
+{"time":"2026-12-17T05:44:02.64253+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d03","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:44:02.6430485+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d03","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:44:24.3812443+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d03","stage":"proposal","turn":1,"elapsed_ms":21738}
+{"time":"2026-12-17T05:44:24.3812443+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d03","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:44:24.3812443+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d03","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:44:24.381756+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d03","stage":"proposal","turn":1,"duration_ms":21740,"input_tokens":6308,"output_tokens":1685}
+{"time":"2026-12-17T05:44:24.3867499+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d03","stage":"proposal","kind":"complete","eligible_count":87,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:44:24.3867499+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d03","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":21746}
+{"time":"2026-12-17T05:44:24.3874313+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":58252}
+{"time":"2026-12-17T05:44:24.3893056+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:44:24.3893056+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":8250}
+{"time":"2026-12-17T05:44:24.3898098+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":1,"request_bytes":15097}
+{"time":"2026-12-17T05:44:24.3898098+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:44:24.3918133+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":1,"elapsed_ms":2,"succeeded":true}
+{"time":"2026-12-17T05:44:26.3619431+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":1,"elapsed_ms":1972}
+{"time":"2026-12-17T05:44:26.3619431+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:44:26.3619431+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":1,"finish_reason":"tool_calls"}
+{"time":"2026-12-17T05:44:26.3619431+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":1,"duration_ms":1972,"input_tokens":6354,"output_tokens":29}
+{"time":"2026-12-17T05:44:26.3619431+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"generation","repair":0,"event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":56277}
+{"time":"2026-12-17T05:44:26.3626377+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":2}
+{"time":"2026-12-17T05:44:26.3626377+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":2,"event":9,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":6276}
+{"time":"2026-12-17T05:44:26.3638915+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":2,"request_bytes":19104}
+{"time":"2026-12-17T05:44:26.3638915+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":2,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:44:26.3638915+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":2,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:44:28.3872394+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":2,"elapsed_ms":2023}
+{"time":"2026-12-17T05:44:28.3872394+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":2,"http_status":200}
+{"time":"2026-12-17T05:44:28.3872394+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":2,"finish_reason":"tool_calls"}
+{"time":"2026-12-17T05:44:28.3872394+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":2,"duration_ms":2024,"input_tokens":7842,"output_tokens":39}
+{"time":"2026-12-17T05:44:28.3872394+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"generation","repair":0,"event":10,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":54251}
+{"time":"2026-12-17T05:44:28.3888651+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":3}
+{"time":"2026-12-17T05:44:28.3888651+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":3,"event":11,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":4249}
+{"time":"2026-12-17T05:44:28.3931126+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":3,"request_bytes":23067}
+{"time":"2026-12-17T05:44:28.3931126+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":3,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:44:28.3937711+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":3,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:44:40.5438106+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":3,"elapsed_ms":12150}
+{"time":"2026-12-17T05:44:40.5438106+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":3,"http_status":200}
+{"time":"2026-12-17T05:44:40.5438106+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":3,"finish_reason":"stop"}
+{"time":"2026-12-17T05:44:40.5438106+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d03","stage":"generation","repair":0,"turn":3,"duration_ms":12154,"input_tokens":9420,"output_tokens":764}
+{"time":"2026-12-17T05:44:40.5443212+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"generation","event":12,"tool_attempts_left":4,"repairs_left":2,"unreserved_processing_ms":42093}
+{"time":"2026-12-17T05:44:40.5468643+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d03","stage":"generation","event":13,"tool_attempts_left":3,"repairs_left":2,"unreserved_processing_ms":42089}
+{"time":"2026-12-17T05:44:40.5478676+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d03","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:44:40.5478676+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d03","stage":"generation","state":"completed","outcome":"","duration_ms":16160}
+{"time":"2026-12-17T05:44:40.5555686+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d04","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:44:40.5611501+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d04","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":79994}
+{"time":"2026-12-17T05:44:40.562253+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d04","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:44:40.562253+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d04","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29992}
+{"time":"2026-12-17T05:44:40.5643483+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d04","stage":"proposal","turn":1,"request_bytes":17401}
+{"time":"2026-12-17T05:44:40.5643483+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d04","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:44:40.5648569+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d04","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:45:12.8097718+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d04","stage":"proposal","turn":1,"elapsed_ms":32245}
+{"time":"2026-12-17T05:45:12.8097718+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d04","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:45:12.8102822+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d04","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:45:12.8102822+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d04","stage":"proposal","turn":1,"duration_ms":32248,"input_tokens":7023,"output_tokens":2561}
+{"time":"2026-12-17T05:45:12.8202823+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d04","stage":"proposal","kind":"complete","eligible_count":87,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:45:12.8202823+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d04","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":32264}
+{"time":"2026-12-17T05:45:12.8202823+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d04","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":47732}
+{"time":"2026-12-17T05:45:12.8223179+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d04","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:45:12.8223179+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d04","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":0}
+{"time":"2026-12-17T05:45:12.8256637+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d04","stage":"generation","repair":0,"turn":1,"request_bytes":17885}
+{"time":"2026-12-17T05:45:12.8256637+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d04","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:45:12.8265175+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d04","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:45:26.2201137+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d04","stage":"generation","repair":0,"turn":1,"elapsed_ms":13394}
+{"time":"2026-12-17T05:45:26.2201137+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d04","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:45:26.2201137+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d04","stage":"generation","repair":0,"turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:45:26.2201137+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d04","stage":"generation","repair":0,"turn":1,"duration_ms":13397,"input_tokens":7484,"output_tokens":975}
+{"time":"2026-12-17T05:45:26.2201137+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d04","stage":"generation","event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":34331}
+{"time":"2026-12-17T05:45:26.2206194+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d04","stage":"generation","event":9,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":34330}
+{"time":"2026-12-17T05:45:26.2206194+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d04","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:45:26.2206194+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d04","stage":"generation","state":"completed","outcome":"","duration_ms":13400}
+{"time":"2026-12-17T05:45:26.230637+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d05","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:45:26.2325349+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d05","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":79998}
+{"time":"2026-12-17T05:45:26.2336207+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d05","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:45:26.2336207+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d05","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29996}
+{"time":"2026-12-17T05:45:26.235093+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d05","stage":"proposal","turn":1,"request_bytes":15072}
+{"time":"2026-12-17T05:45:26.235093+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d05","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:45:26.2358213+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d05","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:45:42.4727424+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d05","stage":"proposal","turn":1,"elapsed_ms":16237}
+{"time":"2026-12-17T05:45:42.4727424+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d05","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:45:42.4732628+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d05","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:45:42.4732628+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d05","stage":"proposal","turn":1,"duration_ms":16239,"input_tokens":5988,"output_tokens":1227}
+{"time":"2026-12-17T05:45:42.4759113+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d05","stage":"proposal","kind":"complete","eligible_count":69,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:45:42.4759113+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d05","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":16245}
+{"time":"2026-12-17T05:45:42.4759113+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d05","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":63753}
+{"time":"2026-12-17T05:45:42.4783572+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d05","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:45:42.4783572+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d05","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":13750}
+{"time":"2026-12-17T05:45:42.4814002+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d05","stage":"generation","repair":0,"turn":1,"request_bytes":15030}
+{"time":"2026-12-17T05:45:42.4814002+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d05","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:45:42.4814002+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d05","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:45:54.4069762+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d05","stage":"generation","repair":0,"turn":1,"elapsed_ms":11925}
+{"time":"2026-12-17T05:45:54.4069762+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d05","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:45:54.4069762+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d05","stage":"generation","repair":0,"turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:45:54.4069762+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d05","stage":"generation","repair":0,"turn":1,"duration_ms":11928,"input_tokens":6140,"output_tokens":788}
+{"time":"2026-12-17T05:45:54.4074805+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d05","stage":"generation","event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":51820}
+{"time":"2026-12-17T05:45:54.4074805+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d05","stage":"generation","event":9,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":51820}
+{"time":"2026-12-17T05:45:54.4074805+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d05","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:45:54.4074805+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d05","stage":"generation","state":"completed","outcome":"","duration_ms":11931}
+{"time":"2026-12-17T05:45:54.4116654+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d06","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:45:54.4116654+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d06","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:45:54.4116654+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d06","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:45:54.4116654+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d06","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":30000}
+{"time":"2026-12-17T05:45:54.4136787+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d06","stage":"proposal","turn":1,"request_bytes":15883}
+{"time":"2026-12-17T05:45:54.4136787+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d06","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:45:54.4136787+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d06","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:46:18.0035708+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d06","stage":"proposal","turn":1,"elapsed_ms":23589}
+{"time":"2026-12-17T05:46:18.0035708+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d06","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:46:18.0035708+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d06","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:46:18.0035708+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d06","stage":"proposal","turn":1,"duration_ms":23591,"input_tokens":6276,"output_tokens":1827}
+{"time":"2026-12-17T05:46:18.0072938+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d06","stage":"proposal","kind":"complete","eligible_count":80,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:46:18.0072938+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d06","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":23595}
+{"time":"2026-12-17T05:46:18.0072938+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d06","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":56404}
+{"time":"2026-12-17T05:46:18.0106142+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d06","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:46:18.0106142+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d06","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":6400}
+{"time":"2026-12-17T05:46:18.0123131+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d06","stage":"generation","repair":0,"turn":1,"request_bytes":14575}
+{"time":"2026-12-17T05:46:18.0123131+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d06","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:46:18.0123131+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d06","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:46:25.5127767+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d06","stage":"generation","repair":0,"turn":1,"elapsed_ms":7500}
+{"time":"2026-12-17T05:46:25.5127767+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d06","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:46:25.5127767+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d06","stage":"generation","repair":0,"turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:46:25.5127767+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d06","stage":"generation","repair":0,"turn":1,"duration_ms":7502,"input_tokens":6162,"output_tokens":480}
+{"time":"2026-12-17T05:46:25.5127767+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d06","stage":"generation","event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":48897}
+{"time":"2026-12-17T05:46:25.5134399+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d06","stage":"generation","event":9,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":48896}
+{"time":"2026-12-17T05:46:25.5134399+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d06","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:46:25.5134399+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d06","stage":"generation","state":"completed","outcome":"","duration_ms":7506}
+{"time":"2026-12-17T05:46:25.5189064+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d07","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:46:25.5202309+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d07","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":79998}
+{"time":"2026-12-17T05:46:25.5202309+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d07","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:46:25.5202309+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d07","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29998}
+{"time":"2026-12-17T05:46:25.5211979+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d07","stage":"proposal","turn":1,"request_bytes":15822}
+{"time":"2026-12-17T05:46:25.5211979+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d07","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:46:25.5211979+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d07","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:46:39.8633344+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d07","stage":"proposal","turn":1,"elapsed_ms":14342}
+{"time":"2026-12-17T05:46:39.8639879+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d07","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:46:39.8639879+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d07","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:46:39.8639879+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d07","stage":"proposal","turn":1,"duration_ms":14343,"input_tokens":6245,"output_tokens":1067}
+{"time":"2026-12-17T05:46:39.8690515+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d07","stage":"proposal","kind":"complete","eligible_count":83,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:46:39.8690515+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d07","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":14350}
+{"time":"2026-12-17T05:46:39.8695846+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d07","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":65647}
+{"time":"2026-12-17T05:46:39.8716667+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d07","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:46:39.8716667+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d07","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":15644}
+{"time":"2026-12-17T05:46:39.8762691+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d07","stage":"generation","repair":0,"turn":1,"request_bytes":15123}
+{"time":"2026-12-17T05:46:39.8762691+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d07","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:46:39.8768182+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d07","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:46:44.6748119+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d07","stage":"generation","repair":0,"turn":1,"elapsed_ms":4798}
+{"time":"2026-12-17T05:46:44.6748119+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d07","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:46:44.6748119+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d07","stage":"generation","repair":0,"turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:46:44.6748119+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d07","stage":"generation","repair":0,"turn":1,"duration_ms":4803,"input_tokens":6302,"output_tokens":275}
+{"time":"2026-12-17T05:46:44.6753236+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d07","stage":"generation","event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":60839}
+{"time":"2026-12-17T05:46:44.6753236+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d07","stage":"generation","event":9,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":60839}
+{"time":"2026-12-17T05:46:44.6759262+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d07","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:46:44.6759262+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d07","stage":"generation","state":"completed","outcome":"","duration_ms":4806}
+{"time":"2026-12-17T05:46:44.6812154+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d08","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:46:44.6824126+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d08","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":79998}
+{"time":"2026-12-17T05:46:44.6824126+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d08","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:46:44.6824126+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d08","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29998}
+{"time":"2026-12-17T05:46:44.6829265+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d08","stage":"proposal","turn":1,"request_bytes":16118}
+{"time":"2026-12-17T05:46:44.6829265+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d08","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:46:44.683608+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d08","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:47:20.5618165+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d08","stage":"proposal","turn":1,"elapsed_ms":35878}
+{"time":"2026-12-17T05:47:20.5618165+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d08","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:47:20.5623236+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d08","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:47:20.5623236+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d08","stage":"proposal","turn":1,"duration_ms":35879,"input_tokens":6362,"output_tokens":2736}
+{"time":"2026-12-17T05:47:20.5706751+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d08","stage":"proposal","kind":"complete","eligible_count":84,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:47:20.5706751+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d08","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":35889}
+{"time":"2026-12-17T05:47:20.5717614+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d08","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":44108}
+{"time":"2026-12-17T05:47:20.5746123+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d08","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:47:20.5746123+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d08","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":0}
+{"time":"2026-12-17T05:47:20.5762163+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d08","stage":"generation","repair":0,"turn":1,"request_bytes":15498}
+{"time":"2026-12-17T05:47:20.5762163+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d08","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:47:20.5762163+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d08","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:47:32.155162+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d08","stage":"generation","repair":0,"turn":1,"elapsed_ms":11578}
+{"time":"2026-12-17T05:47:32.1561689+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d08","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:47:32.1561689+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d08","stage":"generation","repair":0,"turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:47:32.1561689+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d08","stage":"generation","repair":0,"turn":1,"duration_ms":11581,"input_tokens":6561,"output_tokens":831}
+{"time":"2026-12-17T05:47:32.1569762+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d08","stage":"generation","event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":32522}
+{"time":"2026-12-17T05:47:32.1569762+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d08","stage":"generation","event":9,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":32522}
+{"time":"2026-12-17T05:47:32.1579484+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d08","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:47:32.1579484+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d08","stage":"generation","state":"completed","outcome":"","duration_ms":11586}
+{"time":"2026-12-17T05:47:32.1670709+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d09","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:47:32.1691871+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d09","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":79997}
+{"time":"2026-12-17T05:47:32.1704558+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d09","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:47:32.1704558+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d09","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29995}
+{"time":"2026-12-17T05:47:32.1727467+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d09","stage":"proposal","turn":1,"request_bytes":15826}
+{"time":"2026-12-17T05:47:32.1727467+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d09","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:47:32.1734986+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d09","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:47:46.7663211+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d09","stage":"proposal","turn":1,"elapsed_ms":14593}
+{"time":"2026-12-17T05:47:46.7673615+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d09","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:47:46.7673615+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d09","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:47:46.7673615+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d09","stage":"proposal","turn":1,"duration_ms":14596,"input_tokens":6248,"output_tokens":1082}
+{"time":"2026-12-17T05:47:46.769432+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d09","stage":"proposal","kind":"complete","eligible_count":87,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:47:46.769432+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d09","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":14602}
+{"time":"2026-12-17T05:47:46.7701792+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d09","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":65395}
+{"time":"2026-12-17T05:47:46.772677+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d09","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:47:46.7733011+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d09","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":15391}
+{"time":"2026-12-17T05:47:46.775308+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d09","stage":"generation","repair":0,"turn":1,"request_bytes":14167}
+{"time":"2026-12-17T05:47:46.7772603+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d09","stage":"generation","repair":0,"turn":1,"elapsed_ms":1,"reused":true}
+{"time":"2026-12-17T05:47:46.7772603+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d09","stage":"generation","repair":0,"turn":1,"elapsed_ms":1,"succeeded":true}
+{"time":"2026-12-17T05:47:55.983831+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d09","stage":"generation","repair":0,"turn":1,"elapsed_ms":9208}
+{"time":"2026-12-17T05:47:55.9846688+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d09","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:47:55.9846688+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d09","stage":"generation","repair":0,"turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:47:55.9846688+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d09","stage":"generation","repair":0,"turn":1,"duration_ms":9211,"input_tokens":5979,"output_tokens":635}
+{"time":"2026-12-17T05:47:55.9846688+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d09","stage":"generation","event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":56179}
+{"time":"2026-12-17T05:47:55.9846688+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d09","stage":"generation","event":9,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":56179}
+{"time":"2026-12-17T05:47:55.9852357+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d09","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:47:55.9852357+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d09","stage":"generation","state":"completed","outcome":"","duration_ms":9215}
+{"time":"2026-12-17T05:47:55.9967123+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:47:55.9967123+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:47:55.999295+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d10","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:47:55.999295+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29997}
+{"time":"2026-12-17T05:47:56.0015937+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d10","stage":"proposal","turn":1,"request_bytes":16886}
+{"time":"2026-12-17T05:47:56.0015937+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d10","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:47:56.0015937+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d10","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:48:11.3744021+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d10","stage":"proposal","turn":1,"elapsed_ms":15372}
+{"time":"2026-12-17T05:48:11.3744021+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d10","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:48:11.3744021+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d10","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:48:11.3744021+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d10","stage":"proposal","turn":1,"duration_ms":15375,"input_tokens":6788,"output_tokens":1130}
+{"time":"2026-12-17T05:48:11.3781598+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d10","stage":"proposal","kind":"complete","eligible_count":83,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:48:11.3781598+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d10","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":15381}
+{"time":"2026-12-17T05:48:11.3786949+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":64616}
+{"time":"2026-12-17T05:48:11.3807924+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:48:11.3807924+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":14613}
+{"time":"2026-12-17T05:48:11.3856017+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":1,"request_bytes":15279}
+{"time":"2026-12-17T05:48:11.3856017+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:48:11.3866413+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":1,"elapsed_ms":1,"succeeded":true}
+{"time":"2026-12-17T05:48:13.4550336+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":1,"elapsed_ms":2069}
+{"time":"2026-12-17T05:48:13.4550336+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:48:13.4550336+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":1,"finish_reason":"tool_calls"}
+{"time":"2026-12-17T05:48:13.4550336+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":1,"duration_ms":2074,"input_tokens":6470,"output_tokens":39}
+{"time":"2026-12-17T05:48:13.4550336+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"generation","repair":0,"event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":62538}
+{"time":"2026-12-17T05:48:13.4555435+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":2}
+{"time":"2026-12-17T05:48:13.4555435+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":2,"event":9,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":12537}
+{"time":"2026-12-17T05:48:13.4575282+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":2,"request_bytes":18423}
+{"time":"2026-12-17T05:48:13.4575282+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":2,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:48:13.4580665+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":2,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:48:22.1446995+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":2,"elapsed_ms":8687}
+{"time":"2026-12-17T05:48:22.1453501+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":2,"http_status":200}
+{"time":"2026-12-17T05:48:22.1453501+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":2,"finish_reason":"stop"}
+{"time":"2026-12-17T05:48:22.1453501+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d10","stage":"generation","repair":0,"turn":2,"duration_ms":8689,"input_tokens":7712,"output_tokens":602}
+{"time":"2026-12-17T05:48:22.1453501+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"generation","event":10,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":53847}
+{"time":"2026-12-17T05:48:22.1458643+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"generation","event":11,"tool_attempts_left":4,"repairs_left":2,"unreserved_processing_ms":53846}
+{"time":"2026-12-17T05:48:22.1458643+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d10","stage":"generation","validation":"invalid","violation_codes":["travelGap"]}
+{"time":"2026-12-17T05:48:22.1458643+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"generation","event":12,"tool_attempts_left":4,"repairs_left":1,"unreserved_processing_ms":53846}
+{"time":"2026-12-17T05:48:22.1458643+07:00","level":"INFO","msg":"repair started","run_id":"evaluation-d10","stage":"generation","repair":1}
+{"time":"2026-12-17T05:48:22.1458643+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d10","stage":"generation","repair":1,"turn":1}
+{"time":"2026-12-17T05:48:22.1458643+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"generation","repair":1,"turn":1,"event":13,"tool_attempts_left":4,"repairs_left":1,"unreserved_processing_ms":3846}
+{"time":"2026-12-17T05:48:22.1471303+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d10","stage":"generation","repair":1,"turn":1,"request_bytes":19426}
+{"time":"2026-12-17T05:48:22.1471303+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d10","stage":"generation","repair":1,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:48:22.1471303+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d10","stage":"generation","repair":1,"turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:48:29.8864617+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d10","stage":"generation","repair":1,"turn":1,"elapsed_ms":7739}
+{"time":"2026-12-17T05:48:29.8864617+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d10","stage":"generation","repair":1,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:48:29.8864617+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d10","stage":"generation","repair":1,"turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:48:29.8869669+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d10","stage":"generation","repair":1,"turn":1,"duration_ms":7741,"input_tokens":8168,"output_tokens":515}
+{"time":"2026-12-17T05:48:29.8873381+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"generation","event":14,"tool_attempts_left":3,"repairs_left":1,"unreserved_processing_ms":46103}
+{"time":"2026-12-17T05:48:29.8878615+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d10","stage":"generation","event":15,"tool_attempts_left":2,"repairs_left":1,"unreserved_processing_ms":46102}
+{"time":"2026-12-17T05:48:29.8878615+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d10","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:48:29.8884245+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d10","stage":"generation","state":"completed","outcome":"","duration_ms":18510}
+{"time":"2026-12-17T05:48:29.8976547+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d11","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":79999}
+{"time":"2026-12-17T05:48:29.8995097+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d11","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":79997}
+{"time":"2026-12-17T05:48:29.9007367+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d11","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:48:29.9007367+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d11","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29995}
+{"time":"2026-12-17T05:48:29.9020426+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d11","stage":"proposal","turn":1,"request_bytes":15528}
+{"time":"2026-12-17T05:48:29.9020426+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d11","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:48:29.902602+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d11","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:48:55.9592204+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d11","stage":"proposal","turn":1,"elapsed_ms":26057}
+{"time":"2026-12-17T05:48:55.9688705+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d11","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:48:55.9688705+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d11","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:48:55.9688705+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d11","stage":"proposal","turn":1,"duration_ms":26068,"input_tokens":6155,"output_tokens":2033}
+{"time":"2026-12-17T05:48:55.9742837+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d11","stage":"proposal","kind":"complete","eligible_count":70,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:48:55.9742837+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d11","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":26076}
+{"time":"2026-12-17T05:48:55.9750298+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d11","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":53919}
+{"time":"2026-12-17T05:48:55.9792165+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d11","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:48:55.9798787+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d11","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":3913}
+{"time":"2026-12-17T05:48:55.9850068+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d11","stage":"generation","repair":0,"turn":1,"request_bytes":14827}
+{"time":"2026-12-17T05:48:55.9850068+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d11","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:48:55.9856883+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d11","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:49:08.4317464+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d11","stage":"generation","repair":0,"turn":1,"elapsed_ms":12446}
+{"time":"2026-12-17T05:49:08.4337531+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d11","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:49:08.4337531+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d11","stage":"generation","repair":0,"turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:49:08.4337531+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d11","stage":"generation","repair":0,"turn":1,"duration_ms":12454,"input_tokens":6116,"output_tokens":903}
+{"time":"2026-12-17T05:49:08.4337531+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d11","stage":"generation","event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":41459}
+{"time":"2026-12-17T05:49:08.4344372+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d11","stage":"generation","event":9,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":41458}
+{"time":"2026-12-17T05:49:08.4344372+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d11","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:49:08.4344372+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d11","stage":"generation","state":"completed","outcome":"","duration_ms":12460}
+{"time":"2026-12-17T05:49:08.4452087+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d12","stage":"proposal","event":1,"tool_attempts_left":10,"repairs_left":2,"unreserved_processing_ms":80000}
+{"time":"2026-12-17T05:49:08.4487723+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d12","stage":"proposal","event":3,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":79996}
+{"time":"2026-12-17T05:49:08.4502524+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d12","stage":"proposal","turn":1}
+{"time":"2026-12-17T05:49:08.4502524+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d12","stage":"proposal","turn":1,"event":4,"tool_attempts_left":9,"repairs_left":2,"unreserved_processing_ms":29994}
+{"time":"2026-12-17T05:49:08.4508466+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d12","stage":"proposal","turn":1,"request_bytes":16171}
+{"time":"2026-12-17T05:49:08.4508466+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d12","stage":"proposal","turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:49:08.4508466+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d12","stage":"proposal","turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:49:23.6276368+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d12","stage":"proposal","turn":1,"elapsed_ms":15176}
+{"time":"2026-12-17T05:49:23.6276368+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d12","stage":"proposal","turn":1,"http_status":200}
+{"time":"2026-12-17T05:49:23.6276368+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d12","stage":"proposal","turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:49:23.6276368+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d12","stage":"proposal","turn":1,"duration_ms":15177,"input_tokens":6383,"output_tokens":1134}
+{"time":"2026-12-17T05:49:23.6304241+07:00","level":"INFO","msg":"proposal checked","run_id":"evaluation-d12","stage":"proposal","kind":"complete","eligible_count":79,"candidate_count":8,"reason_codes":null}
+{"time":"2026-12-17T05:49:23.6304241+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d12","stage":"proposal","state":"awaiting_confirmation","outcome":"","duration_ms":15185}
+{"time":"2026-12-17T05:49:23.6314309+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d12","stage":"generation","event":5,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":64811}
+{"time":"2026-12-17T05:49:23.6324301+07:00","level":"INFO","msg":"model turn started","run_id":"evaluation-d12","stage":"generation","repair":0,"turn":1}
+{"time":"2026-12-17T05:49:23.6324301+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d12","stage":"generation","repair":0,"turn":1,"event":7,"tool_attempts_left":7,"repairs_left":2,"unreserved_processing_ms":14810}
+{"time":"2026-12-17T05:49:23.6347543+07:00","level":"INFO","msg":"model request encoded","run_id":"evaluation-d12","stage":"generation","repair":0,"turn":1,"request_bytes":14203}
+{"time":"2026-12-17T05:49:23.6355757+07:00","level":"INFO","msg":"model connection acquired","run_id":"evaluation-d12","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"reused":true}
+{"time":"2026-12-17T05:49:23.6355757+07:00","level":"INFO","msg":"model request write completed","run_id":"evaluation-d12","stage":"generation","repair":0,"turn":1,"elapsed_ms":0,"succeeded":true}
+{"time":"2026-12-17T05:49:28.9441067+07:00","level":"INFO","msg":"model first response byte","run_id":"evaluation-d12","stage":"generation","repair":0,"turn":1,"elapsed_ms":5309}
+{"time":"2026-12-17T05:49:28.9441067+07:00","level":"INFO","msg":"model response received","run_id":"evaluation-d12","stage":"generation","repair":0,"turn":1,"http_status":200}
+{"time":"2026-12-17T05:49:28.9441067+07:00","level":"INFO","msg":"model turn finished","run_id":"evaluation-d12","stage":"generation","repair":0,"turn":1,"finish_reason":"stop"}
+{"time":"2026-12-17T05:49:28.9441067+07:00","level":"INFO","msg":"model turn settled","run_id":"evaluation-d12","stage":"generation","repair":0,"turn":1,"duration_ms":5311,"input_tokens":5981,"output_tokens":296}
+{"time":"2026-12-17T05:49:28.9446142+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d12","stage":"generation","event":8,"tool_attempts_left":6,"repairs_left":2,"unreserved_processing_ms":59497}
+{"time":"2026-12-17T05:49:28.9483453+07:00","level":"INFO","msg":"planning dispatch reserved","run_id":"evaluation-d12","stage":"generation","event":9,"tool_attempts_left":5,"repairs_left":2,"unreserved_processing_ms":59493}
+{"time":"2026-12-17T05:49:28.9483453+07:00","level":"INFO","msg":"draft checked","run_id":"evaluation-d12","stage":"generation","validation":"valid","violation_codes":[]}
+{"time":"2026-12-17T05:49:28.9483453+07:00","level":"INFO","msg":"planning stage ended","run_id":"evaluation-d12","stage":"generation","state":"completed","outcome":"","duration_ms":5317}

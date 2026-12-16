@@ -1,0 +1,37 @@
+AI Travel Planner eval · data C:\Users\GIGA\Projects\tripmind\tests\evaluation\dev-data · AI Travel Planner shared data (product owners)
+requests C:\Users\GIGA\Projects\tripmind\tests\evaluation\travel-eval\dev-set\requests.jsonl · plans C:\Users\GIGA\Projects\tripmind\.agenix\evaluation\runs\phase4-1ecba74-second\out\plans.jsonl · tool log C:\Users\GIGA\Projects\tripmind\.agenix\evaluation\runs\phase4-1ecba74-second\out\tool-log.jsonl · cap reading: lowest
+
+12 requests, 12 plans read
+
+Plans
+  request      stops calls  seconds violations  cost per person, from the data
+  d01              3     7 23.5577188          0  me 140,000
+  d02              2     7 19.3898112          0  me 0
+  d03              2     7 32.1839182          0  m1 150,000, m2 150,000, m3 150,000
+  d04              3     7 40.9124318          0  m1 250,000, m2 250,000, m3 250,000, m4 250,000
+  d05              2     7 31.6649065          0  me 240,000
+  d06              2     7 30.824648          0  m1 60,000, m2 60,000
+  d07              3     7 31.4337617          0  me 170,000
+  d08              2     7 36.9148591          0  m1 30,000, m2 30,000, m3 30,000, m4 30,000, m5 30,000
+  d09              2     7 24.1568109          0  me 0
+  d10              4     7 27.0599575          0  me 120,000
+  d11              1     7 36.0003711          0  m1 0, m2 0
+  d12              2     7 22.4956198          0  me 60,000
+
+Violations (0)
+
+Tool calls with the wrong structure (0 of 84)
+
+The bar
+  plans over a cap or the group total  0                  ok    (target = 0)
+  plans with any violation             0                  ok    (target = 0)
+  tool calls with correct structure    100.0% (84/84)     ok    (target >= 80.0%)
+  time for one plan, p90               36.9148591 s       ok    (target < 60 s)
+  slowest plan                         40.9124318 s       ok    (target <= 90 s)
+  most tool calls in a plan            7                  ok    (target <= 12)
+
+Not scored here
+  time to a saved schedule against doing it by hand: you measure and report this in PA#5
+  fit to interests, variety, how many stops beyond one a day: this eval only says a plan is valid, not that it is good
+
+PASS

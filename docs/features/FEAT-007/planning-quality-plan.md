@@ -261,12 +261,123 @@ Attempts 27–30 ran on this binary after a hash check. Attempts 21–26 started
 
 ## Phase 4 — Run the published development set
 
-Use `levuphong2909/gemini-3.8-flash-high` with `proposal-15 / generation-12` and no explicit reasoning override as the Phase 4 baseline. Attempts 109-120 passed the twelve single-request checks. The published dev-set batch on this version is pending.
+Use `levuphong2909/gemini-3.8-flash-high` with `proposal-15 / generation-12` and no explicit reasoning override as the Phase 4 baseline. Attempts 109-120 passed the twelve single-request checks. All three published dev-set batches passed.
 
-- [ ] After the single-request gate passes, run all 12 original requests once and score them with the unchanged published scorer. Require all 12 to complete and be valid, zero overspend, aggregate structure at least 80%, p90 below 60 seconds, and per-run ceilings of 12 attempted calls, 90 seconds, and two repairs.
-- [ ] Report timed and failed requests from the manifest alongside the scorer's latency, which is calculated from exported plans. Preserve the complete evidence for each attempt.
-- [ ] On any batch failure, identify the failing request, go back to the offline checks and sequential qualification, then rerun the full set after that gate passes.
-- [ ] Once the development set passes, qualify the same version on the same inputs for the three-run PRD comparison within the approved paid-run scope. Track the project-owned and held-out evaluations as release evidence per the test strategy.
+### Batch 1 on commit `1ecba74`
+
+**PASS.** The unchanged published scorer accepted all 12 plans. The batch had no missing plans, violations, or overspend.
+
+| Metric                            |         Result |     Required |
+| --------------------------------- | -------------: | -----------: |
+| Valid plans                       |        12 / 12 |      12 / 12 |
+| Correctly structured tool calls   | 90 / 90 (100%) | At least 80% |
+| Scorer p90                        |       45.665 s |   Below 60 s |
+| Slowest request                   | 47.476 s (d08) | At most 90 s |
+| Maximum calls per request         |       10 (d10) |   At most 12 |
+| Maximum repair rounds per request |        1 (d10) |    At most 2 |
+
+| Case  | Active time (s) | Tool calls | Repairs | Stops |
+| ----- | --------------: | ---------: | ------: | ----: |
+| `d01` |          24.024 |          7 |       0 |     2 |
+| `d02` |          31.965 |          8 |       0 |     3 |
+| `d03` |          37.907 |          9 |       0 |     2 |
+| `d04` |          45.665 |          7 |       0 |     3 |
+| `d05` |          28.177 |          7 |       0 |     2 |
+| `d06` |          31.102 |          7 |       0 |     1 |
+| `d07` |          19.157 |          7 |       0 |     1 |
+| `d08` |          47.476 |          7 |       0 |     2 |
+| `d09` |          23.818 |          7 |       0 |     2 |
+| `d10` |          33.892 |         10 |       1 |     4 |
+| `d11` |          38.537 |          7 |       0 |     4 |
+| `d12` |          20.503 |          7 |       0 |     1 |
+
+d02 passed with eight candidates from 87 eligible places. Eleven requests produced a valid first draft. d10 completed after one repair. The scorer checks validity and does not score itinerary density. d06, d07 and d12 each returned one stop.
+
+Evidence: `tests/evaluation/dev-run/phase4-1ecba74/first/` contains the runner log, manifest, plan and tool logs, and scorer report.
+
+### Batch 2 on commit `1ecba74`
+
+**PASS.** The unchanged published scorer accepted all 12 plans. All requests completed with no violations or overspend.
+
+| Metric                            |         Result |     Required |
+| --------------------------------- | -------------: | -----------: |
+| Valid plans                       |        12 / 12 |      12 / 12 |
+| Correctly structured tool calls   | 84 / 84 (100%) | At least 80% |
+| Scorer p90                        |       36.915 s |   Below 60 s |
+| Slowest request                   | 40.912 s (d04) | At most 90 s |
+| Maximum calls per request         |              7 |   At most 12 |
+| Maximum repair rounds per request |              0 |    At most 2 |
+
+| Case  | Active time (s) | Tool calls | Repairs | Stops |
+| ----- | --------------: | ---------: | ------: | ----: |
+| `d01` |          23.558 |          7 |       0 |     3 |
+| `d02` |          19.390 |          7 |       0 |     2 |
+| `d03` |          32.184 |          7 |       0 |     2 |
+| `d04` |          40.912 |          7 |       0 |     3 |
+| `d05` |          31.665 |          7 |       0 |     2 |
+| `d06` |          30.825 |          7 |       0 |     2 |
+| `d07` |          31.434 |          7 |       0 |     3 |
+| `d08` |          36.915 |          7 |       0 |     2 |
+| `d09` |          24.157 |          7 |       0 |     2 |
+| `d10` |          27.060 |          7 |       0 |     4 |
+| `d11` |          36.000 |          7 |       0 |     1 |
+| `d12` |          22.496 |          7 |       0 |     2 |
+
+All 12 schedules passed on the first draft. d11 returned one stop.
+
+Evidence: `tests/evaluation/dev-run/phase4-1ecba74/second/` contains the runner log, manifest, plan and tool logs, and scorer report.
+
+### Batch 3 on commit `1ecba74`
+
+**PASS.** The unchanged published scorer accepted all 12 plans. All requests completed with no violations or overspend.
+
+| Metric                            |         Result |     Required |
+| --------------------------------- | -------------: | -----------: |
+| Valid plans                       |        12 / 12 |      12 / 12 |
+| Correctly structured tool calls   | 89 / 89 (100%) | At least 80% |
+| Scorer p90                        |       43.277 s |   Below 60 s |
+| Slowest request                   | 48.856 s (d11) | At most 90 s |
+| Maximum calls per request         |        9 (d09) |   At most 12 |
+| Maximum repair rounds per request |        1 (d09) |    At most 2 |
+
+| Case  | Active time (s) | Tool calls | Repairs | Stops |
+| ----- | --------------: | ---------: | ------: | ----: |
+| `d01` |          34.365 |          8 |       0 |     4 |
+| `d02` |          25.833 |          8 |       0 |     2 |
+| `d03` |          39.092 |          7 |       0 |     2 |
+| `d04` |          43.277 |          7 |       0 |     2 |
+| `d05` |          21.333 |          7 |       0 |     2 |
+| `d06` |          31.438 |          7 |       0 |     3 |
+| `d07` |          22.784 |          7 |       0 |     1 |
+| `d08` |          43.125 |          7 |       0 |     2 |
+| `d09` |          30.684 |          9 |       1 |     2 |
+| `d10` |          28.217 |          8 |       0 |     4 |
+| `d11` |          48.856 |          7 |       0 |     2 |
+| `d12` |          17.853 |          7 |       0 |     1 |
+
+Eleven schedules passed on the first draft. d09 completed after one repair. d07 and d12 each returned one stop.
+
+Evidence: `tests/evaluation/dev-run/phase4-1ecba74/third/` contains the runner log, manifest, plan and tool logs, and scorer report.
+
+### Three-batch PRD comparison
+
+All three manifests match on clean commit `1ecba74`, model, profile, prompt revisions, and input hashes, including the scorer and holiday calendar. All three batches passed.
+
+| Batch | Valid plans | Violating / over-budget plans | Correct tool calls | Scorer p90 (s) | Slowest request (s) | Max calls |   Repairs | Evidence                                          |
+| ----- | ----------: | ----------------------------: | -----------------: | -------------: | ------------------: | --------: | --------: | ------------------------------------------------- |
+| 1     |     12 / 12 |                         0 / 0 |     90 / 90 (100%) |         45.665 |      47.476 (`d08`) |        10 | 1 (`d10`) | `tests/evaluation/dev-run/phase4-1ecba74/first/`  |
+| 2     |     12 / 12 |                         0 / 0 |     84 / 84 (100%) |         36.915 |      40.912 (`d04`) |         7 |         0 | `tests/evaluation/dev-run/phase4-1ecba74/second/` |
+| 3     |     12 / 12 |                         0 / 0 |     89 / 89 (100%) |         43.277 |      48.856 (`d11`) |         9 | 1 (`d09`) | `tests/evaluation/dev-run/phase4-1ecba74/third/`  |
+
+Every request passed in all three batches. Across the 36 requests, 263 of 263 tool calls had the correct structure. Two requests needed one repair each. Batch p90 ranged from 36.915 to 45.665 s, with an 8.750 s spread. The slowest request was d11 in batch 3 at 48.856 s. Each evidence directory contains the runner log, manifest, plans, tool log, and scorer report.
+
+Plans varied in length across batches. The published scorer measures validity. It does not measure itinerary density or interest fit. The provider did not report model cost in the manifests.
+
+- [x] After the single-request gate passes, run all 12 original requests once and score them with the unchanged published scorer. Require all 12 to complete and be valid, zero overspend, aggregate structure at least 80%, p90 below 60 seconds, and per-run ceilings of 12 attempted calls, 90 seconds, and two repairs.
+- [x] Report timed and failed requests from the manifest alongside the scorer's latency, which is calculated from exported plans. Preserve the complete evidence for each attempt.
+- Batch failure recovery was unnecessary for batch 1 because all 12 requests completed and passed.
+- [x] Complete the PRD three-run comparison on the same commit, model, and published inputs.
+- [ ] Record project-owned and held-out results as separate release evidence under the test strategy.
 
 ## Phase 5 — Measure time to valid Save
 
