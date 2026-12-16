@@ -54,15 +54,12 @@ test("routes changes to the owning workspace and its CI consumers", () => {
       ["backend", "data"],
       ["data"],
     ],
-    ["data/vn-public-holidays/README.md", ["data"], ["data"]],
     ["data/checked-data/hcm-r1/places.json", ["backend", "data"], ["data"]],
     [
       "data/release-inputs/hcm-r9/price-evidence.json",
       ["backend", "data"],
       ["data"],
     ],
-    ["data/checked-data/README.md", ["data"], ["data"]],
-    ["data/release-inputs/hcm-r9/QUALIFICATION.md", ["data"], ["data"]],
     ["scripts/holidays/testdata/official.json", ["holidays"], ["holidays"]],
   ];
   for (const [path, ci, local] of cases) {
@@ -71,45 +68,92 @@ test("routes changes to the owning workspace and its CI consumers", () => {
   }
 });
 
-test("documentation and secret-scan changes need no application jobs", () => {
+test("markdown documentation anywhere in the repository triggers no application jobs", () => {
+  const markdownPaths = [
+    "README.md",
+    "AI-LOG.md",
+    "PA3.md",
+    "SELF_ASSESSMENT_REPORT.md",
+    "NOTES.MD",
+    "apps/web/README.md",
+    "apps/web/tests/e2e/manual/discover-sign-off.md",
+    "apps/backend/README.md",
+    "apps/backend/tests/integration/README.md",
+    "docs/contracts/README.md",
+    "docs/blueprint/test-strategy.md",
+    "docs/features/FEAT-007/spec.md",
+    "data/README.md",
+    "data/checked-data/README.md",
+    "data/vn-public-holidays/README.md",
+    "data/release-inputs/hcm-r9/QUALIFICATION.md",
+    "scripts/holidays/README.md",
+    "tests/evaluation/README.md",
+    "tests/evaluation/travel-eval/README.md",
+    "tests/evaluation/project-set/README.md",
+  ];
+  assert.deepEqual(active(selectUnits(markdownPaths)), []);
+  assert.deepEqual(active(selectUnits(markdownPaths, { local: true })), []);
+});
+
+test("unowned root files, metadata, and non-orchestration CI files trigger no application jobs", () => {
+  const ignoredPaths = [
+    "LICENSE",
+    "AI-LOG",
+    "SELF_ASSESSMENT_REPORT",
+    "PA3",
+    "new-root-config.toml",
+    "config.agenix.json",
+    "environment.agenix.json",
+    "lefthook.yml",
+    ".gitleaks.toml",
+    ".gitignore",
+    ".github/workflows/agenix-artifacts.yml",
+    ".github/workflows/ci-security.yml",
+    "scripts/ci/detect-changes.test.mjs",
+    "scripts/ci/pre-push.mjs",
+    "scripts/ci/check-go-format.mjs",
+    "docs/features/FEAT-007/feature.agenix.json",
+    "tests/evaluation/evidence/report.json",
+    "tests/evaluation-other/input.json",
+  ];
+  assert.deepEqual(active(selectUnits(ignoredPaths)), []);
+  assert.deepEqual(active(selectUnits(ignoredPaths, { local: true })), []);
   assert.deepEqual(
-    active(
-      selectUnits([
-        "README.md",
-        "apps/web/README.md",
-        "docs/blueprint/test-strategy.md",
-        "docs/features/FEAT-007/evaluation-cli-contract.md",
-        "docs/features/FEAT-007/feature.agenix.json",
-        "docs/features/FEAT-007/spec.md",
-        "tests/evaluation/README.md",
-        ".github/workflows/agenix-artifacts.yml",
-        ".gitleaks.toml",
-      ]),
-    ),
-    [],
+    active(selectUnits([...ignoredPaths, "apps/web/src/App.tsx"])),
+    ["web", "e2e"],
   );
 });
 
-test("individual workflows select their jobs and shared or unknown CI inputs select all", () => {
-  assert.deepEqual(active(selectUnits([".github/workflows/ci-web.yml"])), [
-    "web",
-  ]);
-  assert.deepEqual(active(selectUnits([".github/workflows/ci-tools.yml"])), [
-    "data",
-    "holidays",
-  ]);
-  for (const path of [
-    "scripts/ci/detect-changes.mjs",
-    ".github/workflows/ci-orchestration.yml",
-    "tests/evaluation-other/input.json",
-    "new-root-config.toml",
-  ]) {
-    assert.deepEqual(active(selectUnits([path])), units, path);
+test("individual workflows select only their own jobs in CI", () => {
+  const cases = [
+    [".github/workflows/ci-web.yml", ["web"]],
+    [".github/workflows/ci-backend.yml", ["backend"]],
+    [".github/workflows/ci-contract.yml", ["contract"]],
+    [".github/workflows/ci-e2e.yml", ["e2e"]],
+    [".github/workflows/ci-tools.yml", ["data", "holidays"]],
+  ];
+  for (const [path, expected] of cases) {
+    assert.deepEqual(active(selectUnits([path])), expected, path);
     assert.deepEqual(active(selectUnits([path], { local: true })), [], path);
   }
 });
 
-test("evaluation inputs and retained runs select the backend checks in CI", () => {
+test("shared CI orchestration files select all jobs in CI and none locally", () => {
+  for (const path of [
+    "scripts/ci/detect-changes.mjs",
+    ".github/workflows/ci-orchestration.yml",
+  ]) {
+    assert.deepEqual(active(selectUnits([path])), units, path);
+    assert.deepEqual(
+      active(selectUnits(["README.md", path, "apps/web/src/main.tsx"])),
+      units,
+      path,
+    );
+    assert.deepEqual(active(selectUnits([path], { local: true })), [], path);
+  }
+});
+
+test("evaluation inputs and retained runs select only backend checks in CI", () => {
   for (const path of [
     "tests/evaluation/dev-data/places.json",
     "tests/evaluation/dev-run/report.json",
@@ -124,17 +168,17 @@ test("evaluation inputs and retained runs select the backend checks in CI", () =
   }
 });
 
-test("other evaluation files do not select application jobs or suppress other changes", () => {
-  const paths = [
-    "tests/evaluation/README.md",
-    "tests/evaluation/travel-eval/README.md",
-    "tests/evaluation/project-set/README.md",
-    "tests/evaluation/evidence/report.json",
-  ];
-  assert.deepEqual(active(selectUnits(paths)), []);
+test("mixed changes across workspaces combine only their affected units", () => {
   assert.deepEqual(
-    active(selectUnits([...paths, "apps/backend/cmd/eval/main.go"])),
-    ["backend", "contract"],
+    active(
+      selectUnits([
+        "AI-LOG.md",
+        "PA3.md",
+        "apps/backend/cmd/eval/main.go",
+        "scripts/holidays/main.go",
+      ]),
+    ),
+    ["backend", "contract", "holidays"],
   );
 });
 
@@ -160,6 +204,7 @@ test("push and merge queue use their before and after commits", () => {
     }),
     [base, head],
   );
+  assert.deepEqual(comparisonForEvent("workflow_dispatch", {}, candidate), []);
 });
 
 test("CI checks everything for missing, invalid, zero or unavailable revisions", () => {
@@ -189,7 +234,7 @@ test("CI secret scan retains the complete commit range even for an empty tree di
   assert.equal(gitleaksLogOpts, `${base}..${candidate}`);
 });
 
-test("Git diff preserves both sides of a cross-workspace rename and a deletion", (t) => {
+test("Git diff preserves both sides of a cross-workspace rename, root move, and deletion", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "tripmind-ci-"));
   const previous = process.cwd();
   t.after(() => {
@@ -219,13 +264,15 @@ test("Git diff preserves both sides of a cross-workspace rename and a deletion",
     "apps/backend/file with spaces.txt",
   );
   rmSync("docs/contracts/obsolete.yaml");
+  writeFileSync("PA3.md", "report");
   git("add", "-A");
-  git("commit", "-qm", "Move and remove fixtures");
+  git("commit", "-qm", "Move, remove, and add root doc");
   const paths = changedPaths(
     git("rev-parse", "HEAD^"),
     git("rev-parse", "HEAD"),
   );
   assert.deepEqual(paths, [
+    "PA3.md",
     "apps/backend/file with spaces.txt",
     "apps/web/file with spaces.txt",
     "docs/contracts/obsolete.yaml",
