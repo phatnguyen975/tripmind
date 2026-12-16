@@ -7,6 +7,26 @@ export const units = ["web", "backend", "contract", "e2e", "data", "holidays"];
 const allUnits = () => Object.fromEntries(units.map((unit) => [unit, true]));
 const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 
+// Shared CI orchestration files whose changes affect every unit in CI.
+const fullCiTriggers = new Set([
+  ".github/workflows/ci-orchestration.yml",
+  "scripts/ci/detect-changes.mjs",
+]);
+
+// Individual reusable workflow files map directly to the units they verify.
+const workflowUnits = new Map([
+  [".github/workflows/ci-web.yml", ["web"]],
+  [".github/workflows/ci-backend.yml", ["backend"]],
+  [".github/workflows/ci-contract.yml", ["contract"]],
+  [".github/workflows/ci-e2e.yml", ["e2e"]],
+  [".github/workflows/ci-tools.yml", ["data", "holidays"]],
+]);
+
+const backendDataInputPattern =
+  /^data\/(?:vn-public-holidays|checked-data|release-inputs)\/[^/]+\/[^/]+\.json$/;
+const backendEvaluationInputPattern =
+  /^tests\/evaluation\/(?:dev-data|dev-run|project-set|travel-eval)\//;
+
 export function comparisonForEvent(eventName, event, candidate) {
   if (eventName === "pull_request")
     return [event.pull_request?.base?.sha, candidate];
@@ -30,75 +50,51 @@ export function changedPaths(base, head) {
     .filter(Boolean);
 }
 
-// Local checks follow folder ownership. CI additionally checks consumers of
-// shared inputs and uses a full run when a path has no known owner.
+// Local checks follow folder ownership. CI additionally checks cross-unit
+// consumers and runs all units only when shared CI orchestration files change.
+// Unowned paths (root files, docs, notes, etc.) are ignored by default.
 export function selectUnits(paths, { local = false } = {}) {
   const selected = Object.fromEntries(units.map((unit) => [unit, false]));
+  const enable = (...names) => {
+    for (const name of names) selected[name] = true;
+  };
+
   for (const path of paths) {
-    if (path === "apps/web/README.md") continue;
-    if (path.startsWith("apps/web/")) {
-      selected.web = true;
-      if (!local) selected.e2e = true;
-    } else if (path === "apps/backend/README.md") {
-      continue;
-    } else if (path.startsWith("apps/backend/")) {
-      selected.backend = true;
-      if (!local) selected.contract = true;
-    } else if (path.startsWith("docs/contracts/")) {
-      selected.contract = true;
-    } else if (path.startsWith("data/")) {
-      selected.data = true;
-      // Backend tests read the calendars, checked releases and review inputs.
-      if (
-        !local &&
-        /^data\/(?:vn-public-holidays|checked-data|release-inputs)\/[^/]+\/[^/]+\.json$/.test(
-          path,
-        )
-      ) {
-        selected.backend = true;
-      }
-    } else if (path.startsWith("scripts/holidays/")) {
-      selected.holidays = true;
-    } else if (
-      // Backend tests pin the evaluation inputs and replay the retained run.
-      !local &&
-      /^tests\/evaluation\/(?:dev-data|dev-run|project-set|travel-eval)\//.test(
-        path,
-      ) &&
-      !path.endsWith(".md")
-    ) {
-      selected.backend = true;
-    } else if (local) {
-      continue;
-    } else if (path === ".github/workflows/ci-tools.yml") {
-      selected.data = true;
-      selected.holidays = true;
-    } else if (
-      /^\.github\/workflows\/ci-(web|backend|contract|e2e)\.yml$/.test(path)
-    ) {
-      selected[path.slice(".github/workflows/ci-".length, -".yml".length)] =
-        true;
-    } else if (
-      [
-        ".github/workflows/agenix-artifacts.yml",
-        ".github/workflows/ci-security.yml",
-        ".gitleaks.toml",
-        "AGENTS.md",
-        "CLAUDE.md",
-        "LICENSE",
-        "README.md",
-        "config.agenix.json",
-        "environment.agenix.json",
-        "lefthook.yml",
-      ].includes(path) ||
-      /^docs\/(?:blueprint\/|features\/|PRD\.md$|PROPOSAL\.md$)/.test(path) ||
-      path.startsWith("tests/evaluation/")
-    ) {
-      continue;
-    } else {
+    if (!local && fullCiTriggers.has(path)) {
       return allUnits();
     }
+
+    if (/\.md$/i.test(path)) {
+      continue;
+    }
+
+    if (!local && workflowUnits.has(path)) {
+      enable(...workflowUnits.get(path));
+      continue;
+    }
+
+    if (path.startsWith("apps/web/")) {
+      enable("web");
+      if (!local) enable("e2e");
+    } else if (path.startsWith("apps/backend/")) {
+      enable("backend");
+      if (!local) enable("contract");
+    } else if (path.startsWith("docs/contracts/")) {
+      enable("contract");
+    } else if (path.startsWith("data/")) {
+      enable("data");
+      // Backend tests read the calendars, checked releases and review inputs.
+      if (!local && backendDataInputPattern.test(path)) {
+        enable("backend");
+      }
+    } else if (path.startsWith("scripts/holidays/")) {
+      enable("holidays");
+    } else if (!local && backendEvaluationInputPattern.test(path)) {
+      // Backend tests pin the evaluation inputs and replay the retained run.
+      enable("backend");
+    }
   }
+
   return selected;
 }
 
