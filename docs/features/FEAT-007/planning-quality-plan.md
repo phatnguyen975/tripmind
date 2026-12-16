@@ -171,6 +171,66 @@ Attempts 1–12 used base revision `6d08281` with a modified worktree. Attempts 
 |  79 | `d10` | proposal-12 / generation-10 | `e94a31239823e364` | PASS — 8 stops, ending at 17:00                                            |   14.461 |               7 / 7 |       0 |               0 / 789 | `request-9X0LNV` |
 |  80 | `d11` | proposal-12 / generation-10 | `e94a31239823e364` | PASS — 5 stops, ending at 22:00                                            |   17.853 |               7 / 7 |       0 |              0 / 1914 | `request-UBCYK4` |
 |  81 | `d12` | proposal-12 / generation-10 | `e94a31239823e364` | PASS — 3 stops, ending at 11:30                                            |   20.214 |               7 / 7 |       0 |              0 / 1499 | `request-mQoIsO` |
+|  82 | `d01` | proposal-12 / generation-10 | `db71eaa571a1287b` | PASS — 5 stops after opening-hours repair                                  |   10.462 |               9 / 9 |       1 |          15,398 / 942 | `request-skdoXA` |
+|  83 | `d08` | proposal-12 / generation-10 | `db71eaa571a1287b` | FAIL — per-person cap exceeded after two repairs                           |   14.723 |             11 / 11 |       2 |        19,072 / 2,004 | `request-tHug9J` |
+|  84 | `d01` | proposal-13 / generation-11 | `7b79c5c6eb848991` | PASS — 6 stops after two opening-hours repairs                             |   12.659 |             11 / 11 |       2 |        16,735 / 1,270 | `request-2WyxI2` |
+|  85 | `d01` | proposal-13 / generation-12 | `3ae718f93d9eb655` | FAIL — opening-hours violation after two repairs                           |   11.719 |             11 / 11 |       2 |        19,747 / 1,327 | `request-ebEvkp` |
+|  86 | `d01` | proposal-13 / generation-12 | `4c78ea6b495ce183` | PASS — 4 stops; valid first draft                                          |   22.318 |               7 / 7 |       0 |        12,119 / 1,540 | `request-bjjFC1` |
+|  87 | `d08` | proposal-13 / generation-12 | `4c78ea6b495ce183` | PASS — 2 stops; valid first draft ending at 14:30                          |   41.574 |               7 / 7 |       0 |        12,647 / 3,129 | `request-AxrAz3` |
+|  88 | `d01` | proposal-13 / generation-12 | `d25757ce65b09dea` | FAIL - invalid generation JSON after two repairs; missing plan             |   11.176 |               5 / 5 |       2 |        17,746 / 1,803 | `request-o7vHAD` |
+|  89 | `d08` | proposal-13 / generation-12 | `d25757ce65b09dea` | FAIL - invalid generation JSON after two repairs; missing plan             |   13.460 |               5 / 5 |       2 |        18,367 / 2,687 | `request-p4HmSf` |
+|  90 | `d01` | proposal-13 / generation-12 | `d25757ce65b09dea` | PASS — 4 stops; valid first draft                                          |   13.523 |               7 / 7 |       0 |         8,590 / 5,023 | `request-3CseNh` |
+|  91 | `d08` | proposal-13 / generation-12 | `d25757ce65b09dea` | PASS — 2 stops; valid first draft ending at 15:00                          |   17.570 |               7 / 7 |       0 |         8,805 / 6,306 | `request-4XT7Ot` |
+|  92 | `d04` | proposal-13 / generation-12 | `d25757ce65b09dea` | FAIL — ungrounded proposal rationale; missing plan                         |    6.581 |               3 / 3 |       0 |         4,666 / 2,280 | `request-iTTKe1` |
+|  93 | `d04` | proposal-14 / generation-12 | `d7a0b222ff3d131a` | FAIL — ungrounded proposal rationale; missing plan                         |    6.526 |               3 / 3 |       0 |         4,767 / 1,665 | `request-vtYfoU` |
+|  94 | `d04` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS — 5 stops over two days; valid first draft                            |   50.302 |               7 / 7 |       0 |        14,491 / 3,842 | `request-7c4nZb` |
+|  95 | `d10` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS — 4 stops over two days; valid first draft                            |   32.214 |               7 / 7 |       0 |        15,344 / 2,105 | `request-v65nH6` |
+|  96 | `d01` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   25.296 |               7 / 7 |       0 |        12,499 / 1,733 | `request-dHzhFl` |
+|  97 | `d02` | proposal-14 / generation-12 | `a054304d83e95f9e` | FAIL — insufficient proposal candidates                                    |    9.704 |               3 / 3 |       0 |           6,171 / 629 | `request-a0Dt2s` |
+|  98 | `d03` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   42.391 |               7 / 7 |       0 |        12,588 / 3,189 | `request-U3ZFR1` |
+|  99 | `d04` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   47.657 |               7 / 7 |       0 |        14,044 / 3,635 | `request-WylM5k` |
+| 100 | `d05` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   23.388 |               7 / 7 |       0 |        12,149 / 1,646 | `request-rX9O7M` |
+| 101 | `d06` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   24.929 |               7 / 7 |       0 |        12,365 / 1,763 | `request-TUJBtd` |
+| 102 | `d07` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   29.810 |               7 / 7 |       0 |        12,747 / 1,954 | `request-uyDsjf` |
+| 103 | `d08` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   48.770 |               7 / 7 |       0 |        12,848 / 3,727 | `request-VEXLU8` |
+| 104 | `d09` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   21.746 |               7 / 7 |       0 |        12,204 / 1,513 | `request-n8rA44` |
+| 105 | `d10` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   28.038 |               7 / 7 |       0 |        15,470 / 1,999 | `request-ouVy67` |
+| 106 | `d11` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   45.828 |               7 / 7 |       0 |        12,204 / 3,390 | `request-OG8hCt` |
+| 107 | `d12` | proposal-14 / generation-12 | `a054304d83e95f9e` | PASS                                                                       |   32.895 |               7 / 7 |       0 |        12,237 / 1,268 | `request-GMTaUm` |
+| 108 | `d02` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS; 8 candidates and valid first draft                                   |   28.459 |               7 / 7 |       0 |        12,322 / 1,993 | `request-bidhdy` |
+| 109 | `d01` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   27.505 |               7 / 7 |       0 |        14,355 / 1,789 | `request-bQy9U4` |
+| 110 | `d02` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   23.678 |               7 / 7 |       0 |        12,322 / 1,652 | `request-1aEc3e` |
+| 111 | `d03` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   35.094 |               7 / 7 |       0 |        12,662 / 2,601 | `request-1GRoxp` |
+| 112 | `d04` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   52.207 |               7 / 7 |       0 |        14,547 / 3,956 | `request-JrdHAO` |
+| 113 | `d05` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   26.562 |               7 / 7 |       0 |        12,128 / 1,867 | `request-l1qRoK` |
+| 114 | `d06` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   30.056 |               8 / 8 |       0 |        19,641 / 2,015 | `request-zavxlJ` |
+| 115 | `d07` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   25.405 |               7 / 7 |       0 |        12,509 / 1,554 | `request-DUe4bU` |
+| 116 | `d08` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   47.965 |               9 / 9 |       0 |        30,535 / 3,394 | `request-mflfWh` |
+| 117 | `d09` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   28.114 |               7 / 7 |       0 |        12,289 / 2,015 | `request-fXg0dM` |
+| 118 | `d10` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   28.394 |               7 / 7 |       0 |        13,150 / 2,020 | `request-2of3CH` |
+| 119 | `d11` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   37.936 |               7 / 7 |       0 |        12,247 / 2,837 | `request-CQ4YNe` |
+| 120 | `d12` | proposal-15 / generation-12 | `e17868d9f119a55a` | PASS                                                                       |   17.164 |               7 / 7 |       0 |        12,367 / 1,094 | `request-qBmQ0T` |
+
+**Model and request settings for attempts 82-120**
+
+All these attempts ran outside the sandbox. The model IDs below are from the run manifests. An explicit reasoning override means the backend included `reasoning_effort` in the request. The provider did not report the effective upstream reasoning level.
+
+- **82-85** used `deepseek-v4.1-flash` with no explicit reasoning override. Attempts 82-83 used the clean `1acc470` binary. Attempts 84-85 used builds with uncommitted prompt changes.
+- **86-87 and 94-120** used `levuphong2909/gemini-3.8-flash-high` with no explicit reasoning override. The `-high` suffix is part of the provider model ID. Attempts 86-87 used proposal-13. Attempts 94-107 used proposal-14. Attempts 108-120 used proposal-15.
+- **88-89** used `phamhuyhoang28072005/gemini-3.8-flash` with no explicit reasoning override. Both proposals completed, but all generation responses, including both repairs, failed JSON decoding.
+- **90-93** used `phamhuyhoang28072005/gemini-3.8-flash` with an explicit `reasoning_effort: high` from a temporary binary. Attempts 90-92 used proposal-13. Attempt 93 used proposal-14. The adapter source was restored and each temporary binary was removed.
+
+**Stage timings and validation notes**
+
+- **84-85:** Attempt 84 proposed eight candidates and needed two opening-hours repairs. In attempt 85, the first draft and first repair placed a stop during a midday closure. The second repair fixed that stop but moved a later stop past closing.
+- **86-87:** Proposal and generation took 12.375 s and 9.941 s for d01, and 30.397 s and 11.176 s for d08.
+- **88-89:** Proposal took 4.736 s for d01 and 5.257 s for d08.
+- **90-91:** Proposal and generation took 3.218 s and 10.303 s for d01, and 6.882 s and 10.686 s for d08.
+- **92-94:** Attempts 92 and 93 returned 12 and eight candidates respectively and failed rationale grounding before generation. Attempt 94 returned eight candidates in 35.081 s and completed generation in 15.220 s.
+- **95:** d10 returned 12 candidates in 19.622 s and completed generation in 12.590 s.
+- **96-107:** Ran d01 through d12 sequentially on the same binary and model as attempt 95, without a reasoning override. Eleven passed. d02 returned one candidate and failed proposal validation with insufficientCandidates.
+- **108:** Repeated d02 with proposal-15. Of 87 eligible places, the model proposed eight and passed proposal validation in 17.000 s. Generation took 11.457 s.
+- **109-120:** Ran d01 through d12 sequentially with the same model and binary as attempt 108. All twelve passed, including d02. All eleven cases that passed attempts 96-107 passed again.
 
 ### Proposal tool order and latency
 
@@ -200,6 +260,8 @@ Attempts 27–30 ran on this binary after a hash check. Attempts 21–26 started
 - **Sparse `d08` plans:** all four passing plans visit only `p005` and `p012`, and end between 13:18 and 15:00 of a 10:00–19:00 window. In attempts 24, 26, 28 and 30, each traveler spends 50,000 VND against a lowest cap of 100,000 VND. The scorer requires at least one stop per day and does not measure how full a day is. The generation-6 instruction to leave out a stop that does not fit is a possible cause and remains untested.
 
 ## Phase 4 — Run the published development set
+
+Use `levuphong2909/gemini-3.8-flash-high` with `proposal-15 / generation-12` and no explicit reasoning override as the Phase 4 baseline. Attempts 109-120 passed the twelve single-request checks. The published dev-set batch on this version is pending.
 
 - [ ] After the single-request gate passes, run all 12 original requests once and score them with the unchanged published scorer. Require all 12 to complete and be valid, zero overspend, aggregate structure at least 80%, p90 below 60 seconds, and per-run ceilings of 12 attempted calls, 90 seconds, and two repairs.
 - [ ] Report timed and failed requests from the manifest alongside the scorer's latency, which is calculated from exported plans. Preserve the complete evidence for each attempt.

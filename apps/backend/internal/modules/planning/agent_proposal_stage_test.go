@@ -272,19 +272,22 @@ func TestAgentProposalStageReadsScopedEvidenceBeforeAskingForScores(t *testing.T
 // other instructions under the same pinned profile.
 func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 	digest := sha256.Sum256([]byte(agentProposalInstructions))
-	const pinned = "e8d8d1892840a33c33b9f94b428faf4bdabe6e67affc58e037fbff0a077d24d3"
-	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-12" || got != pinned {
+	const pinned = "3f84074d3a5914c23057abd8e79614e594ae2bda314d234fcbff2d2444b3bd8e"
+	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-15" || got != pinned {
 		t.Errorf("instructions of %s have digest %s, pinned %s", AgentProposalPromptRevision, got, pinned)
 	}
 }
 
 func TestAgentProposalInstructionsUsePrefetchedEvidence(t *testing.T) {
 	for _, want := range []string{
-		"The backend has already read the selected travelers' profile",
-		"Do not call proposal tools again; proceed directly to the",
-		"For groups, prefer exactly 8",
-		"Propose 8 to 12 different places.",
-		"Give each score a rationale of exactly one plain-text sentence",
+		"Use the prefetched get_profile, search_places and get_menu results as evidence",
+		"Return the proposal directly without calling tools",
+		"Prefer 8 for groups",
+		"return 8 to 12 distinct IDs from search_places.candidates",
+		"Include lower-scoring eligible places when needed to reach 8",
+		"Write each rationale as one short plain-text sentence",
+		"Omit setting claims even if they appear in an interest tag.",
+		"Rewrite any setting claim as a category-to-interest match.",
 	} {
 		if !strings.Contains(agentProposalInstructions, want) {
 			t.Errorf("instructions lack %q", want)
