@@ -104,7 +104,8 @@ func TestAgentGenerationStageRepairsARejectedOutput(t *testing.T) {
 
 			result := completedResult(t, run.run(t))
 
-			wantLog := []string{"reserve", "model", "settle", "reserve repair", "settle", "reserve", "model", "settle",
+			wantLog := []string{"reserve", "settle backend:get_travel_time backend:get_weather",
+				"reserve", "model", "settle", "reserve repair", "settle", "reserve", "model", "settle",
 				"reserve", "settle backend:compute_cost", "reserve", "settle backend:validate_plan"}
 			if !slices.Equal(run.log, wantLog) || run.store.input.Usage.RepairRounds != 1 {
 				t.Errorf("%d rounds as %q, want %q", run.store.input.Usage.RepairRounds, run.log, wantLog)
@@ -144,9 +145,13 @@ func TestAgentGenerationStageRepairsACheckedInvalidDraft(t *testing.T) {
 	if first := outcome.data.Results[0].Value.Projection.Stops; err != nil || !reflect.DeepEqual(restated.Stops, first) {
 		t.Errorf("repair draft = %s, %v; want the stops %+v", prompt.Repair.Draft, err, first)
 	}
-	if len(prompt.ToolResults) != 1 || prompt.ToolResults[0].Tool != "get_menu" ||
-		!strings.Contains(string(prompt.ToolResults[0].Result), "p1-t") {
-		t.Errorf("tool results = %+v, want the menu already read", prompt.ToolResults)
+	var read []string
+	for _, result := range prompt.ToolResults {
+		read = append(read, result.Tool)
+	}
+	if !slices.Equal(read, []string{"get_travel_time", "get_weather", "get_menu"}) ||
+		!strings.Contains(string(prompt.ToolResults[2].Result), "p1-t") {
+		t.Errorf("tool results = %+v, want the facts already read", prompt.ToolResults)
 	}
 	// Each check is saved before the next round starts.
 	invalid := slices.IndexFunc(run.store.commits, func(c recordedCommit) bool {
@@ -173,7 +178,9 @@ func TestAgentGenerationStageNeverKeepsARejectedDraft(t *testing.T) {
 	if outcome.data.Result != nil || len(outcome.data.Results) != 0 {
 		t.Errorf("a rejected draft became a result: %+v", outcome.data)
 	}
-	if slices.ContainsFunc(run.log, func(e string) bool { return strings.Contains(e, "backend:") }) {
+	if slices.ContainsFunc(run.log, func(e string) bool {
+		return strings.Contains(e, "compute_cost") || strings.Contains(e, "validate_plan")
+	}) {
 		t.Errorf("a rejected draft was checked: %q", run.log)
 	}
 	for i, want := range [][]AgentDraftReason{
@@ -221,7 +228,7 @@ func TestAgentGenerationStageOffersTheDraftOverEmptyRepairs(t *testing.T) {
 func TestAgentGenerationStageHoldsTheChecksBeforeOptionalCalls(t *testing.T) {
 	menu := call("a", "get_menu", `{"place":"p1"}`)
 	other := call("b", "get_menu", `{"place":"p3"}`)
-	run := newGenerationRun(AgentUsage{ToolAttempts: 7}, rainy(t), asks(menu, other), bothPlaces(t))
+	run := newGenerationRun(AgentUsage{ToolAttempts: 5}, rainy(t), asks(menu, other), bothPlaces(t))
 
 	outcome := run.run(t)
 
@@ -248,7 +255,7 @@ func TestAgentGenerationStageStopsAtEachLimit(t *testing.T) {
 		order, requests int
 		violations      []int
 	}{
-		"twelve counted calls": {8, []scriptedTurn{closed(t), triple(t)}, "", "toolLimit", "invalid", 1, 2, []int{1, 3}},
+		"twelve counted calls": {6, []scriptedTurn{closed(t), triple(t)}, "", "toolLimit", "invalid", 1, 2, []int{1, 3}},
 		"ninety active seconds": {0, []scriptedTurn{bothPlaces(t)}, "settle backend:compute_cost",
 			"processingLimit", "unchecked", 1, 1, []int{0}},
 		"both repair rounds":  {0, []scriptedTurn{rainy(t), closed(t), rainy(t)}, "", "repairLimit", "invalid", 3, 3, []int{1, 1, 1}},

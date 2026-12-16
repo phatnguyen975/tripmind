@@ -182,9 +182,9 @@ func TestAgentGenerationStageChecksAConformingDraft(t *testing.T) {
 	outcome := run.run(t)
 
 	result := completedResult(t, outcome)
-	wantLog := []string{"reserve", "model", "settle",
+	wantLog := []string{"reserve", "settle backend:get_travel_time backend:get_weather", "reserve", "model", "settle",
 		"reserve", "settle backend:compute_cost", "reserve", "settle backend:validate_plan"}
-	if !slices.Equal(run.log, wantLog) || run.store.input.Usage.ToolAttempts != 2 {
+	if !slices.Equal(run.log, wantLog) || run.store.input.Usage.ToolAttempts != 4 {
 		t.Errorf("accounted %d attempts as %q, want %q", run.store.input.Usage.ToolAttempts, run.log, wantLog)
 	}
 	projection := result.Projection
@@ -254,7 +254,7 @@ func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantKeys := []string{"budgetVnd", "candidates", "dayFrame", "days", "language", "perTravelerCapVnd", "pinnedPlaces", "removedPlaces",
-		"startingPlace", "travelers"}
+		"startingPlace", "toolResults", "travelers"}
 	if got := slices.Sorted(maps.Keys(input)); !slices.Equal(got, wantKeys) {
 		t.Errorf("input fields = %q, want %q", got, wantKeys)
 	}
@@ -303,6 +303,61 @@ func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 	}
 }
 
+// The backend reads the routes and the forecast before the first model turn.
+func TestAgentGenerationStageReadsTravelAndWeatherFirst(t *testing.T) {
+	run := newGenerationRun(AgentUsage{}, bothPlaces(t))
+
+	completedResult(t, run.run(t))
+
+	if want := []string{"reserve", "settle backend:get_travel_time backend:get_weather", "reserve", "model"}; len(run.log) < 4 || !slices.Equal(run.log[:4], want) {
+		t.Errorf("started with %q, want %q", run.log, want)
+	}
+	var input struct{ ToolResults []agentEarlierResult }
+	if err := json.Unmarshal([]byte(run.model.requests[0].Input), &input); err != nil {
+		t.Fatal(err)
+	}
+	if len(input.ToolResults) != 2 || input.ToolResults[0].Tool != "get_travel_time" || input.ToolResults[1].Tool != "get_weather" {
+		t.Fatalf("tool results = %+v", input.ToolResults)
+	}
+	var travel struct{ Legs []agentLeg }
+	if err := json.Unmarshal(input.ToolResults[0].Result, &travel); err != nil {
+		t.Fatal(err)
+	}
+	for _, leg := range [][2]string{{"p9", "p1"}, {"p1", "p3"}, {"p3", "p1"}} {
+		if !slices.ContainsFunc(travel.Legs, func(l agentLeg) bool { return l.From == leg[0] && l.To == leg[1] }) {
+			t.Errorf("no leg %v in %+v", leg, travel.Legs)
+		}
+	}
+	for _, date := range []string{"2026-12-20", "2026-12-21"} {
+		if !strings.Contains(string(input.ToolResults[1].Result), date) {
+			t.Errorf("no forecast for %s", date)
+		}
+	}
+}
+
+// A draft with a reversed stop is repaired without spending a check on it.
+func TestAgentGenerationStageRepairsAReversedStopBeforeTheChecks(t *testing.T) {
+	reversed := answers(t, json.RawMessage(draftJSON(
+		stopJSON("2026-12-20", "p1", "15:10", "15:00", `{"item":"p1-t"}`))))
+	run := newGenerationRun(AgentUsage{}, reversed, bothPlaces(t))
+
+	completedResult(t, run.run(t))
+
+	checks := 0
+	for _, entry := range run.log {
+		if strings.Contains(entry, "compute_cost") || strings.Contains(entry, "validate_plan") {
+			checks++
+		}
+	}
+	if checks != 2 || run.store.input.Usage.RepairRounds != 1 {
+		t.Errorf("%d checks and %d repairs, want 2 and 1", checks, run.store.input.Usage.RepairRounds)
+	}
+	if repair := run.model.requests[1].Input; !strings.Contains(repair, `"endNotAfterStart"`) ||
+		!strings.Contains(repair, `"get_travel_time"`) || !strings.Contains(repair, `"get_weather"`) {
+		t.Errorf("repair prompt lacks the reason or the evidence: %s", repair)
+	}
+}
+
 // FEAT-006-T06.3-AC-03
 func TestAgentGenerationStageCompletesOnTheLastTwoAttempts(t *testing.T) {
 	run := newGenerationRun(AgentUsage{ToolAttempts: 10}, bothPlaces(t))
@@ -323,7 +378,8 @@ func TestAgentGenerationStageStaysInTheRemainingAllowance(t *testing.T) {
 		}
 		return asks(calls...)
 	}
-	carried := AgentUsage{ToolAttempts: 4, Processing: 10 * time.Second}
+	// The two reads of the backend make it four before the first lookup.
+	carried := AgentUsage{ToolAttempts: 2, Processing: 10 * time.Second}
 	for name, tc := range map[string]struct {
 		calls              int
 		wantState          string

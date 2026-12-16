@@ -53,9 +53,13 @@ const OutputSchemaLead = "Answer with one JSON object, without markup, that conf
 // payload builds the body of one turn. It declares only the stage's functions,
 // so no tool of the provider is ever enabled.
 func payload(request planning.AgentModelRequest) ([]byte, error) {
-	declarations, err := planning.AgentToolDeclarations(request.Stage, request.AdvertisesChecks)
-	if err != nil {
-		return nil, err
+	var declarations []planning.AgentToolDeclaration
+	if !request.ToolsDisabled {
+		var err error
+		declarations, err = planning.AgentToolDeclarations(request.Stage, request.AdvertisesChecks)
+		if err != nil {
+			return nil, err
+		}
 	}
 	_, schema, err := planning.AgentStageOutputSchema(request.Stage)
 	if err != nil {

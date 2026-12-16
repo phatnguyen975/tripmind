@@ -22,6 +22,7 @@ const (
 	AgentDraftUncheckedOption    AgentDraftReason = "uncheckedOption"
 	AgentDraftRepeatedOption     AgentDraftReason = "repeatedOption"
 	AgentDraftNoStops            AgentDraftReason = "noStops"
+	AgentDraftEndNotAfterStart   AgentDraftReason = "endNotAfterStart"
 )
 
 // AgentDraftProblem locates one broken rule by stop and item position. Place is
@@ -153,6 +154,12 @@ func agentDraftProblems(stops []agentDraftStop, evidence AgentDraftEvidence) []A
 			}
 			problems = append(problems, problem)
 			continue
+		}
+		// The schema has checked both clocks, so neither fails to parse here.
+		start, startErr := agentMinute(stop.Start, stop.StartDayOffset)
+		end, endErr := agentMinute(stop.End, stop.EndDayOffset)
+		if startErr == nil && endErr == nil && end <= start {
+			problems = append(problems, AgentDraftProblem{Reason: AgentDraftEndNotAfterStart, StopIndex: &i})
 		}
 		named := map[[2]string]bool{}
 		for j, item := range stop.Items {

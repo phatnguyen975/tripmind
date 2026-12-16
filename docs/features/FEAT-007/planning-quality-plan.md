@@ -65,7 +65,7 @@ Each pass requires a completed plan, zero scorer violations and overspend, at le
 
 ### Attempts
 
-All runs used base revision `6d08281` with a modified worktree. Bundle IDs below are suffixes of `agent-planning-gemini-v2-ckey+`. Tokens are provider-reported input / output, including reported zeros. The provider reported no cost for any attempt. Evidence directory names are relative to `.agenix/evaluation/single/`.
+Attempts 1–12 used base revision `6d08281` with a modified worktree. Attempts 13–30 used `6ef7c33`, with a clean worktree for 13–14 and a modified one for 15–30. Attempts 13–22 used `phamhuyhoang28072005/gemini-3.8-flash` and 23–30 used `devdoclang/gemini-3.8-flash`. Bundle IDs below are suffixes of `agent-planning-gemini-v2-ckey+`. Tokens are provider-reported input / output, including reported zeros. The provider reported no cost for any attempt. Evidence directory names are relative to `.agenix/evaluation/single/`.
 
 |   # | Case  | Prompt revisions           | Bundle suffix      | Verdict and primary finding                                      | Active s | Correct / attempted | Repairs | Input / output tokens | Evidence         |
 | --: | ----- | -------------------------- | ------------------ | ---------------------------------------------------------------- | -------: | ------------------: | ------: | --------------------: | ---------------- |
@@ -81,12 +81,49 @@ All runs used base revision `6d08281` with a modified worktree. Bundle IDs below
 |  10 | `d08` | proposal-8 / generation-5  | `032a03d8e51a4c1f` | Fail — tool limit; missing plan                                  |   48.238 |               9 / 9 |       0 |             0 / 2,406 | `request-2wqDuT` |
 |  11 | `d08` | proposal-9 / generation-5  | `6fddfa0e8bbdd013` | Fail — valid plan; 77.8% tool structure and latency above target |   66.592 |               7 / 9 |       0 |             0 / 4,833 | `request-SOWeBy` |
 |  12 | `d08` | proposal-10 / generation-5 | `843485d5d5363927` | Fail — valid plan; latency above target                          |   68.105 |               7 / 7 |       0 |        11,828 / 4,413 | `request-Kwsd8I` |
+|  13 | `d01` | proposal-10 / generation-5 | `592c1e3ec2cbec57` | Pass — one repair                                                |   16.088 |               9 / 9 |       1 |        38,075 / 1,699 | `request-TeavGT` |
+|  14 | `d08` | proposal-10 / generation-5 | `592c1e3ec2cbec57` | Fail — tool limit after three calls; missing plan                |   11.384 |               3 / 3 |       0 |        14,251 / 2,178 | `request-rF1gZq` |
+|  15 | `d01` | proposal-11 / generation-5 | `b9946c241b905e3f` | Fail — invalid model output; missing plan                        |   24.957 |               3 / 3 |       0 |           4,678 / 829 | `request-xk8Cyl` |
+|  16 | `d08` | proposal-11 / generation-5 | `b9946c241b905e3f` | Fail — processing limit; missing plan                            |   60.003 |               3 / 3 |       0 |                     — | `request-lVdpqZ` |
+|  17 | `d01` | proposal-11 / generation-5 | `b9946c241b905e3f` | Pass — one repair                                                |   14.250 |             10 / 10 |       1 |        30,063 / 2,403 | `request-XjLkDc` |
+|  18 | `d08` | proposal-11 / generation-5 | `b9946c241b905e3f` | Fail — processing limit; two stops end before they start         |   89.973 |               6 / 8 |       1 |        26,887 / 1,504 | `request-as7WZL` |
+|  19 | `d01` | proposal-11 / generation-5 | `b9946c241b905e3f` | Pass — one repair                                                |   11.625 |               6 / 6 |       1 |        24,067 / 1,538 | `request-MAx8LA` |
+|  20 | `d08` | proposal-11 / generation-5 | `b9946c241b905e3f` | Fail — repair limit; closed place and short travel gap           |   44.977 |             12 / 12 |       2 |        49,157 / 1,931 | `request-RW2Y16` |
+|  21 | `d01` | proposal-11 / generation-6 | `98edf3e86a92a224` | Fail — repair limit; first stop ignores the 9-minute origin leg  |   11.441 |               7 / 7 |       2 |        27,994 / 1,894 | `request-FHHXul` |
+|  22 | `d08` | proposal-11 / generation-6 | `98edf3e86a92a224` | Fail — processing limit in proposal; missing plan                |   60.003 |               3 / 3 |       0 |                     — | `request-PSoKbh` |
+|  23 | `d01` | proposal-11 / generation-6 | `a0b25adffab06775` | Pass                                                             |   17.521 |               7 / 7 |       0 |               0 / 679 | `request-scjXnx` |
+|  24 | `d08` | proposal-11 / generation-6 | `a0b25adffab06775` | Pass — two stops, ending at 14:30 of a 19:00 window              |   21.944 |               7 / 7 |       0 |             0 / 1,459 | `request-6tokNI` |
+|  25 | `d01` | proposal-11 / generation-6 | `a0b25adffab06775` | Pass                                                             |   18.486 |               7 / 7 |       0 |               0 / 762 | `request-vv7djQ` |
+|  26 | `d08` | proposal-11 / generation-6 | `a0b25adffab06775` | Pass — two stops, ending at 15:00 of a 19:00 window              |   20.064 |               7 / 7 |       0 |             0 / 1,427 | `request-xZmXF6` |
+|  27 | `d01` | proposal-11 / generation-6 | `a0b25adffab06775` | Pass                                                             |   44.741 |               7 / 7 |       0 |             0 / 2,288 | `request-xaGo97` |
+|  28 | `d08` | proposal-11 / generation-6 | `a0b25adffab06775` | Pass — two stops, ending at 15:00 of a 19:00 window              |   19.802 |               7 / 7 |       0 |             0 / 1,464 | `request-2VoAoq` |
+|  29 | `d01` | proposal-11 / generation-6 | `a0b25adffab06775` | Pass                                                             |   24.162 |               7 / 7 |       0 |               0 / 779 | `request-TPMrZC` |
+|  30 | `d08` | proposal-11 / generation-6 | `a0b25adffab06775` | Pass — two stops, ending at 13:18 of a 19:00 window              |   26.936 |               7 / 7 |       0 |             0 / 1,449 | `request-ra6RRr` |
 
 ### Proposal tool order and latency
 
 The 11 attempts that reached the model all called `get_profile`, `search_places`, and `get_menu` during proposal. The exact order of the first three logged attempts was profile, search, menu in eight runs (2–8 and 12). Attempts 9–11 inserted extra search calls before the menu call, including two rejected argument shapes in attempt 11. Attempt 1 never reached a tool call.
 
-Attempt 12 spent 44.30 s on proposal and 23.81 s on generation. Proposal used two model turns to request data, then one to score it. The owner approved having the backend dispatch the three fixed reads through the gateway before asking the model to score. Preserve gateway authorization, real dispatch accounting, proposal grounding, confirmation and schedule validation. Measure the net latency on a new build. Implementation and paid runs remain pending a separate instruction after this checkpoint is pushed.
+Attempt 12 spent 44.30 s on proposal and 23.81 s on generation. Proposal used two model turns to request data, then one to score it. The owner approved having the backend dispatch the three fixed reads through the gateway before asking the model to score. Preserve gateway authorization, real dispatch accounting, proposal grounding, confirmation and schedule validation. The approved prefetch is implemented in the current candidate below; attempts 15–30 measure it.
+
+### Current candidate check
+
+The candidate adds two changes to the proposal prefetch. The backend reads the travel legs and the trip weather through the scoped gateway before the first draft. A draft with a stop that does not end after it starts goes to repair as `endNotAfterStart` before the mandatory checks.
+
+| Check                                  | Result                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Offline tests of the affected packages | Pass                                                                                                    |
+| Agent integration tests, PostgreSQL 18 | Pass — full Agent group on the final code                                                               |
+| Candidate binary SHA-256               | `c22c0803835c438c637fe1d620d4d107f3049c907255f5e726963f8dea85795e`                                      |
+| Source revision                        | `6ef7c33` with a modified worktree                                                                      |
+| `d01` live regression                  | 0 of 1 on the earlier model ID (attempt 21), 4 of 4 on the current one (23, 25, 27, 29)                 |
+| `d08` live regression                  | 0 of 1 on the earlier model ID (attempt 22), 4 of 4 on the current one (24, 26, 28, 30)                 |
+
+Attempts 27–30 ran on this binary after a hash check. Attempts 21–26 started after it was built at the same path, and their manifests do not record the binary hash. The current model ID is `devdoclang/gemini-3.8-flash`. Its eight runs each used no repair and no redundant tool call. Attempts 27–30 ran with `--debug` and show one model turn per stage, with 12.0–20.3 s on proposal and 5.1–25.8 s on generation. Three limits apply to this result:
+
+- **Model ID:** both cases failed on the earlier model ID with the same prompts, and both passed every time on the current one. The results therefore depend on the model ID, and the effect of the code change alone is not established.
+- **Sample:** four passes per case on one model ID are encouraging but do not show long-term stability.
+- **Sparse `d08` plans:** all four passing plans visit only `p005` and `p012`, and end between 13:18 and 15:00 of a 10:00–19:00 window. In attempts 24, 26, 28 and 30, each traveler spends 50,000 VND against a lowest cap of 100,000 VND. The scorer requires at least one stop per day and does not measure how full a day is. The generation-6 instruction to leave out a stop that does not fit is a possible cause and remains untested.
 
 ## Phase 4 — Run the published development set
 

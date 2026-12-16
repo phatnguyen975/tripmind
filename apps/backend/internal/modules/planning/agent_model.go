@@ -14,6 +14,7 @@ type AgentModelRequest struct {
 	Profile          AgentExecutionProfile
 	Stage            string
 	AdvertisesChecks bool
+	ToolsDisabled    bool
 	Instructions     string
 	Input            string
 	Rounds           []AgentModelRound

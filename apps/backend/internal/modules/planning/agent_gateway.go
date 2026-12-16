@@ -101,6 +101,18 @@ type AgentToolGateway struct {
 // the given order. It reserves the whole round first, and returns no replies
 // with an error, so that a stage cannot continue an incomplete round.
 func (g AgentToolGateway) RunRound(ctx context.Context, stage AgentStage, advertisesChecks bool, calls []AgentToolCall) ([]AgentToolReply, error) {
+	return g.runRound(ctx, stage, advertisesChecks, "model", calls)
+}
+
+// RunBackendRound executes one complete optional tool round on the backend's
+// behalf, through the same accounting and validation boundary as model calls.
+func (g AgentToolGateway) RunBackendRound(ctx context.Context, stage AgentStage, calls []AgentToolCall) ([]AgentToolReply, error) {
+	return g.runRound(ctx, stage, false, "backend", calls)
+}
+
+func (g AgentToolGateway) runRound(ctx context.Context, stage AgentStage, advertisesChecks bool,
+	origin string, calls []AgentToolCall,
+) ([]AgentToolReply, error) {
 	refs := map[string]bool{}
 	for _, call := range calls {
 		if call.Ref != "" {
@@ -111,7 +123,7 @@ func (g AgentToolGateway) RunRound(ctx context.Context, stage AgentStage, advert
 		return nil, errors.New("an agent tool round needs calls with distinct references")
 	}
 	request := AgentDispatchRequest{Operation: AgentOptionalToolBatch, BatchSize: len(calls), Window: g.Window}
-	return g.dispatch(ctx, stage, request, "model", advertisesChecks, calls)
+	return g.dispatch(ctx, stage, request, origin, advertisesChecks, calls)
 }
 
 // RunCheck executes one of the mandatory checks of a drafting stage on the

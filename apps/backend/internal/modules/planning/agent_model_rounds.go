@@ -78,6 +78,11 @@ func (t agentModelTurns) answer(ctx context.Context, stage AgentStage, request A
 		if len(turn.Calls) == 0 {
 			return turn.Output, nil, nil
 		}
+		if request.ToolsDisabled {
+			AgentDebug(ctx, "model requested an unavailable tool", slog.Int("turn", turnNumber))
+			end := agentInvalidOutput
+			return nil, &end, nil
+		}
 		replies, err := run(turn.Calls)
 		if err != nil {
 			return nil, nil, err

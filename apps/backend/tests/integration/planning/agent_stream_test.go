@@ -194,7 +194,7 @@ func TestAgentProgressStreamDeliversTheRunnersRevisions(t *testing.T) {
 		candidates = append(candidates, map[string]any{"place": fmt.Sprintf("p%03d", i), "scores": []any{
 			map[string]any{"member": "traveler-1", "score": 8, "rationale": "Fits the trip."}}})
 	}
-	provider := newFakeModel(t, toolRound(),
+	provider := newFakeModel(t,
 		answer(t, map[string]any{"candidates": candidates, "dayFrame": []any{
 			map[string]any{"date": date, "period": "morning", "placeIds": []string{"p001"}}}}))
 

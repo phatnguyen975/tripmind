@@ -136,18 +136,10 @@ func content(t *testing.T, value any) string {
 	return completion(t, "stop", map[string]any{"role": "assistant", "content": asJSON(t, value)})
 }
 
-// proposalAnswers call each proposal tool once and propose every place.
+// proposalAnswers emits a proposal from the backend-prefetched evidence.
 func proposalAnswers(t *testing.T, ids []string) []string {
 	t.Helper()
-	var calls, candidates []any
-	for _, call := range [][2]string{
-		{"get_profile", `{"members":["m1","m2"]}`},
-		{"search_places", `{}`},
-		{"get_menu", asJSON(t, map[string]any{"places": ids})},
-	} {
-		calls = append(calls, map[string]any{"id": "call-" + call[0], "type": "function",
-			"function": map[string]string{"name": call[0], "arguments": call[1]}})
-	}
+	var candidates []any
 	for _, id := range ids {
 		var scores []any
 		for _, member := range []string{"m1", "m2"} {
@@ -155,11 +147,8 @@ func proposalAnswers(t *testing.T, ids []string) []string {
 		}
 		candidates = append(candidates, map[string]any{"place": id, "scores": scores})
 	}
-	return []string{
-		completion(t, "tool_calls", map[string]any{"role": "assistant", "tool_calls": calls}),
-		content(t, map[string]any{"candidates": candidates,
-			"dayFrame": []any{map[string]any{"date": "2026-12-15", "period": "morning", "placeIds": ids}}}),
-	}
+	return []string{content(t, map[string]any{"candidates": candidates,
+		"dayFrame": []any{map[string]any{"date": "2026-12-15", "period": "morning", "placeIds": ids}}})}
 }
 
 // draftAnswer schedules p001 with two teas for m1 only, so that the scorer

@@ -63,9 +63,9 @@ func TestExportWritesTheManifestOverTheWrittenOutputs(t *testing.T) {
 		`"outputs":{"plans.jsonl":"` + hashOf(t, at("plans.jsonl")) + `","tool-log.jsonl":"` + hashOf(t, at("tool-log.jsonl")) + `"},` +
 		`"requests":[` +
 		`{"requestId":"first","runId":"evaluation-first","outcome":"completed","reason":null,"planWritten":true,` +
-		`"toolCalls":5,"seconds":15,"usage":{"inputTokens":300,"outputTokens":30,"costMicros":null}},` +
+		`"toolCalls":7,"seconds":10,"usage":{"inputTokens":200,"outputTokens":20,"costMicros":null}},` +
 		`{"requestId":"second","runId":"evaluation-second","outcome":"failed","reason":"providerUnavailable","planWritten":false,` +
-		`"toolCalls":0,"seconds":5,"usage":null}]}` + "\n"
+		`"toolCalls":5,"seconds":10,"usage":{"inputTokens":100,"outputTokens":10,"costMicros":null}}]}` + "\n"
 	if got := read(t, at("manifest.json")); got != want {
 		t.Errorf("manifest:\n%s\nwant:\n%s", got, want)
 	}
@@ -74,9 +74,9 @@ func TestExportWritesTheManifestOverTheWrittenOutputs(t *testing.T) {
 	}
 	evidence := strings.Split(strings.TrimSpace(read(t, at("run-evidence.jsonl"))), "\n")
 	if want := []string{
-		`{"requestId":"first","runId":"evaluation-first","repairRounds":0,"finalValidation":"valid","usage":{"inputTokens":300,"outputTokens":30,"costMicros":null}}`,
-		`{"requestId":"second","runId":"evaluation-second","repairRounds":0,"finalValidation":null,"usage":null}`,
-	}; len(evidence) != 7 || !slices.Equal(evidence[5:], want) {
+		`{"requestId":"first","runId":"evaluation-first","repairRounds":0,"finalValidation":"valid","usage":{"inputTokens":200,"outputTokens":20,"costMicros":null}}`,
+		`{"requestId":"second","runId":"evaluation-second","repairRounds":0,"finalValidation":null,"usage":{"inputTokens":100,"outputTokens":10,"costMicros":null}}`,
+	}; len(evidence) != 14 || !slices.Equal(evidence[12:], want) {
 		t.Errorf("evidence = %d lines:\n%s", len(evidence), strings.Join(evidence, "\n"))
 	}
 }
@@ -93,7 +93,7 @@ func TestManifestOutcomesStayDistinct(t *testing.T) {
 		},
 		"a limited result": {
 			places: 9, change: func(m *scriptedModel, p evaluation.Planner) evaluation.Planner { m.refused = 3; return p },
-			record: `"outcome":"limited","reason":"repairLimit","planWritten":true,"toolCalls":9`,
+			record: `"outcome":"limited","reason":"repairLimit","planWritten":true,"toolCalls":11`,
 		},
 		"a rejected confirmation": {
 			places: 9, change: func(_ *scriptedModel, p evaluation.Planner) evaluation.Planner {
@@ -174,7 +174,7 @@ func TestABatchCancelledDuringItsLastRequestIsIncomplete(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	planner := evaluation.Intercepting(model.planner(),
 		func(_ planning.AgentDispatchRequest, reports []planning.AgentAttemptReport) []planning.AgentAttemptReport {
-			if len(model.stages) == 2 {
+			if len(model.stages) == 1 {
 				cancel()
 			}
 			return reports

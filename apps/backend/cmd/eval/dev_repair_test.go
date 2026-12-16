@@ -73,13 +73,11 @@ func TestRetainedDevDraftsSupplyBudgetAndTravelRepairEvidence(t *testing.T) {
 			gen := 0
 			model := modelFunc(func(_ context.Context, input planning.AgentModelRequest) (planning.AgentModelTurn, error) {
 				if input.Stage == "proposal" {
-					if len(input.Rounds) == 0 {
-						return planning.AgentModelTurn{Calls: []planning.AgentToolCall{
-							{Ref: "search", Name: "search_places", Arguments: json.RawMessage(`{}`)},
-						}}, nil
+					if len(input.Rounds) != 2 || len(input.Rounds[0].Replies) != 2 {
+						t.Fatalf("proposal evidence rounds = %+v", input.Rounds)
 					}
 					var search struct{ Candidates []struct{ Place string } }
-					if err := json.Unmarshal(input.Rounds[0].Replies[0].Content, &search); err != nil {
+					if err := json.Unmarshal(input.Rounds[0].Replies[1].Content, &search); err != nil {
 						t.Fatal(err)
 					}
 					var ids []string

@@ -103,7 +103,7 @@ func TestAgentComposedServerGeneratesAConfirmedRun(t *testing.T) {
 		candidates = append(candidates, map[string]any{"place": fmt.Sprintf("p%03d", i), "scores": []any{
 			map[string]any{"member": "traveler-1", "score": 8, "rationale": "Fits the trip."}}})
 	}
-	provider := newFakeModel(t, toolRound(),
+	provider := newFakeModel(t,
 		answer(t, map[string]any{"candidates": candidates, "dayFrame": []any{
 			map[string]any{"date": date, "period": "morning", "placeIds": []string{"p001"}}}}),
 		scheduleOfPin(t, date, "09:00", "10:30"),
@@ -182,8 +182,8 @@ func TestAgentComposedServerGeneratesAConfirmedRun(t *testing.T) {
 		p.completes(t)
 
 		_, bodies := provider.received()
-		if len(bodies) != 3 || !strings.Contains(bodies[2], `pinnedPlaces\":[\"p001`) ||
-			!strings.Contains(bodies[2], `removedPlaces\":[\"p002`) || strings.Count(bodies[2], "p002") != 1 {
+		if len(bodies) != 2 || !strings.Contains(bodies[1], `pinnedPlaces\":[\"p001`) ||
+			!strings.Contains(bodies[1], `removedPlaces\":[\"p002`) || strings.Count(bodies[1], "p002") != 1 {
 			t.Errorf("model requests = %d, generation request = %s", len(bodies), bodies[len(bodies)-1])
 		}
 		draft := p.draft(t)
@@ -191,8 +191,8 @@ func TestAgentComposedServerGeneratesAConfirmedRun(t *testing.T) {
 			len(draft.Itinerary) != 1 || len(draft.Itinerary[0].Stops) != 1 || draft.Itinerary[0].Stops[0].PlaceID != "p001" {
 			t.Errorf("draft = %+v", draft)
 		}
-		// The two checks are added and the wait is not charged.
-		if attempts, repairs, processing := p.charges(t); attempts != 6 || repairs != 0 || processing < 10000 || processing >= 90000 {
+		// The two evidence reads and the two checks are added, and the wait is not charged.
+		if attempts, repairs, processing := p.charges(t); attempts != 8 || repairs != 0 || processing < 10000 || processing >= 90000 {
 			t.Errorf("charges = %d attempts, %d repairs, %d ms", attempts, repairs, processing)
 		}
 	})
@@ -212,7 +212,7 @@ func TestAgentComposedServerGeneratesAConfirmedRun(t *testing.T) {
 		p.runID).Scan(&state, &runs); err != nil {
 		t.Fatal(err)
 	}
-	if attempts, _, processing := p.charges(t); state != "queued" || runs != 1 || attempts != 6 || processing != spent {
+	if attempts, _, processing := p.charges(t); state != "queued" || runs != 1 || attempts != 8 || processing != spent {
 		t.Errorf("reselected run = %s of %d runs, %d attempts, %d ms", state, runs, attempts, processing)
 	}
 	if got := p.workspace(t); got != applied {
@@ -222,14 +222,15 @@ func TestAgentComposedServerGeneratesAConfirmedRun(t *testing.T) {
 	t.Run("resumed generation", func(t *testing.T) {
 		composeAgentServer(t, s.store, model)
 		p.completes(t)
-		// The first answer is unusable, so one repair round is reserved, and the
-		// checks of the repaired schedule fit the same allowance.
+		// The first answer is unusable, so one repair round is reserved. The
+		// evidence read again and the checks of the repaired schedule take the
+		// rest of the same allowance.
 		draft := p.draft(t)
 		if draft.Provenance == nil || draft.Provenance.SelectionRevision != 3 || len(draft.Itinerary) != 1 ||
 			draft.Itinerary[0].Stops[0].StartMinute != 600 {
 			t.Errorf("draft = %+v", draft)
 		}
-		if attempts, repairs, processing := p.charges(t); attempts != 8 || repairs != 1 || processing <= spent || processing >= 90000 {
+		if attempts, repairs, processing := p.charges(t); attempts != 12 || repairs != 1 || processing <= spent || processing >= 90000 {
 			t.Errorf("charges = %d attempts, %d repairs, %d ms", attempts, repairs, processing)
 		}
 	})

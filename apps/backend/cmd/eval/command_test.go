@@ -244,7 +244,7 @@ func TestCommandDebugRedactsProviderHeadersURLAndRejectedArguments(t *testing.T)
 	defer server.Close()
 	out := at(root, "out")
 	got, forecast := runAgainst(t, executable, append(arguments(root, out), "--debug"), server.URL+"/"+privateURL)
-	if got.code != 0 || hits.Load() != 4 || forecast != 0 {
+	if got.code != 0 || hits.Load() != 2 || forecast != 0 {
 		t.Fatalf("exit = %d, model hits = %d, forecast hits = %d", got.code, hits.Load(), forecast)
 	}
 	for _, marker := range []string{privateHeader, privateURL, privateArg} {
@@ -253,8 +253,8 @@ func TestCommandDebugRedactsProviderHeadersURLAndRejectedArguments(t *testing.T)
 		}
 	}
 	log, err := os.ReadFile(at(out, "tool-log.jsonl"))
-	if err != nil || !strings.Contains(string(log), privateArg) {
-		t.Fatal("the scorer input must retain the rejected argument as sent")
+	if err != nil || strings.Contains(string(log), privateArg) {
+		t.Fatal("an unadvertised tool argument must not reach the scorer input")
 	}
 	for _, marker := range []string{`"stage":"proposal"`, "proposal schema rejected", `"field":"candidates"`, `"rule":"type"`} {
 		if !strings.Contains(got.stderr, marker) {

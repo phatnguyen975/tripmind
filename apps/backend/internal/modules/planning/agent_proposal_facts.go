@@ -9,9 +9,10 @@ import (
 // agentProposalFacts are the checked values a stage's tool results gave, and
 // the places they were about. A rationale is grounded only in these.
 type agentProposalFacts struct {
-	places    []string
-	retrieved map[string]AgentRetrievedFacts
-	menus     []agentMenu
+	places       []string
+	searchPlaces []string
+	retrieved    map[string]AgentRetrievedFacts
+	menus        []agentMenu
 }
 
 // newAgentProposalFacts starts from the places an earlier attempt checked. Their
@@ -59,6 +60,7 @@ func (f *agentProposalFacts) addSearch(content json.RawMessage) error {
 			}
 		}
 		// The price level is a tier, not an amount a rationale may state.
+		f.searchPlaces = append(f.searchPlaces, candidate.Place)
 		f.place(candidate.Place, clocks, nil)
 	}
 	return nil

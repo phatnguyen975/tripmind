@@ -85,6 +85,28 @@ func TestCheckAgentDraftRejectsWhatBreaksTheSelection(t *testing.T) {
 	}
 }
 
+// A stop that does not end after it starts cannot be priced or validated.
+func TestCheckAgentDraftRejectsAStopThatDoesNotEndAfterItStarts(t *testing.T) {
+	stop := func(start, end string) string {
+		return stopJSON("2026-12-20", "p1", start, end, `{"item":"p1-t"}`)
+	}
+	for name, tc := range map[string]struct {
+		raw  string
+		want []AgentDraftProblem
+	}{
+		"ends before it starts": {draftJSON(stop("09:00", "10:00"), stop("15:10", "15:00")),
+			[]AgentDraftProblem{{Reason: "endNotAfterStart", StopIndex: at(1)}}},
+		"ends when it starts": {draftJSON(stop("15:00", "15:00")),
+			[]AgentDraftProblem{{Reason: "endNotAfterStart", StopIndex: at(0)}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := draftProblems(t, tc.raw); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("problems = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
 // An empty schedule is no draft, also when the selection pins no place.
 func TestCheckAgentDraftRejectsAScheduleWithoutStops(t *testing.T) {
 	evidence := draftEvidence()

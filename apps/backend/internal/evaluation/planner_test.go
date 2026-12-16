@@ -17,7 +17,8 @@ import (
 
 const (
 	turnTime     = 5 * time.Second
-	proposalTool = 3 // get_profile, search_places and get_menu
+	proposalTool = 3 // backend reads get_profile, search_places and get_menu
+	evidenceTool = 2 // backend reads get_travel_time and get_weather
 	backendTool  = 2 // compute_cost and validate_plan
 )
 
@@ -26,7 +27,7 @@ const (
 type scriptedModel struct {
 	places int
 	now    time.Time
-	// turns is the duration of each proposal turn that differs from turnTime.
+	// turns is the duration of each model turn that differs from turnTime.
 	turns []time.Duration
 	// stages lists the stage of every turn.
 	stages []string
@@ -41,14 +42,14 @@ type scriptedModel struct {
 	failures map[int]planning.AgentProviderFailure
 	// tokens is what each turn states that it read; it wrote a tenth of it.
 	tokens int64
-	// rounds are the tool rounds of a proposal, in place of the default one.
-	rounds [][]planning.AgentToolCall
 	// members are the participants each candidate is scored for.
 	members []string
 	// proposal replaces the output of a proposal turn.
 	proposal string
 	// generation holds the answers of the first generation turns, in order.
 	generation []planning.AgentModelTurn
+	// generationRounds repeats the same tool rounds for each request.
+	generationRounds [][]planning.AgentToolCall
 	// requests are what every turn was asked.
 	requests []planning.AgentModelRequest
 }
@@ -82,6 +83,9 @@ func (m *scriptedModel) answer(request planning.AgentModelRequest) (planning.Age
 			m.generation = m.generation[1:]
 			return turn, nil
 		}
+		if len(request.Rounds) < len(m.generationRounds) {
+			return planning.AgentModelTurn{Calls: m.generationRounds[len(request.Rounds)]}, nil
+		}
 		if m.outage && m.refused == 0 {
 			return planning.AgentModelTurn{}, &planning.AgentModelError{Failure: planning.AgentProviderUnavailable}
 		}
@@ -104,18 +108,6 @@ func (m *scriptedModel) answer(request planning.AgentModelRequest) (planning.Age
 			scores = append(scores, map[string]any{"member": member, "score": 8, "rationale": "A quiet place to visit."})
 		}
 		candidates = append(candidates, map[string]any{"place": placeNo(i), "scores": scores})
-	}
-	if len(request.Rounds) < len(m.rounds) {
-		return planning.AgentModelTurn{Calls: m.rounds[len(request.Rounds)]}, nil
-	}
-	if len(request.Rounds) == 0 && m.rounds == nil {
-		menu, _ := json.Marshal(map[string]any{"place": placeNo(1)})
-		member, _ := json.Marshal(map[string]any{"member": strings.Fields(cmp.Or(strings.Join(m.members, " "), "me"))[0]})
-		return planning.AgentModelTurn{Calls: []planning.AgentToolCall{
-			{Ref: "1", Name: "get_profile", Arguments: member},
-			{Ref: "2", Name: "search_places", Arguments: json.RawMessage(`{}`)},
-			{Ref: "3", Name: "get_menu", Arguments: menu},
-		}}, nil
 	}
 	if m.proposal != "" {
 		return planning.AgentModelTurn{Output: json.RawMessage(m.proposal)}, nil
@@ -191,8 +183,8 @@ func runPlanner(t *testing.T, planner evaluation.Planner, batch evaluation.Batch
 }
 
 var (
-	proposed  = []string{"proposal", "proposal"}
-	generated = []string{"proposal", "proposal", "generation"}
+	proposed  = []string{"proposal"}
+	generated = []string{"proposal", "generation"}
 )
 
 func TestPlannerConfirmsACompleteProposalWithEveryCandidate(t *testing.T) {
@@ -233,22 +225,25 @@ func TestPlannerEndsAShortfallWithoutConfirmationAndRunsTheNextRequest(t *testin
 
 func TestPlannerDispatchesNoGenerationForARejectedConfirmation(t *testing.T) {
 	tests := map[string]struct {
-		change func(m *scriptedModel, p evaluation.Planner) evaluation.Planner
-		want   string
+		change      func(m *scriptedModel, p evaluation.Planner) evaluation.Planner
+		state, want string
+		wantStages  []string
 	}{
 		"stale revision": {
 			change: func(_ *scriptedModel, p evaluation.Planner) evaluation.Planner {
 				return evaluation.Reviewing(p, func(current int64) int64 { return current + 1 })
 			},
-			want: "agent-selection-stale",
+			state: "awaiting_confirmation", want: "agent-selection-stale",
+			wantStages: slices.Concat(proposed, proposed),
 		},
-		// The proposal spends the whole processing allowance.
-		"no allowance for another generation": {
+		// The proposal spends the whole processing allowance before confirmation.
+		"proposal exhausts the processing allowance": {
 			change: func(m *scriptedModel, p evaluation.Planner) evaluation.Planner {
-				m.turns = []time.Duration{60 * time.Second, 30 * time.Second, 60 * time.Second, 30 * time.Second}
+				m.turns = []time.Duration{90 * time.Second}
 				return p
 			},
-			want: "agent-run-limit-reached",
+			state: "limited", want: "processingLimit",
+			wantStages: slices.Concat(proposed, generated),
 		},
 	}
 	for name, tc := range tests {
@@ -256,12 +251,12 @@ func TestPlannerDispatchesNoGenerationForARejectedConfirmation(t *testing.T) {
 			batch, model := plannerBatch(t, 9)
 			runs := runPlanner(t, tc.change(model, model.planner()), batch)
 
-			if got := runs[0]; got.State != "awaiting_confirmation" || got.Outcome != tc.want ||
+			if got := runs[0]; got.State != tc.state || got.Outcome != tc.want ||
 				got.Selection != nil || got.Result != nil {
-				t.Errorf("run = %+v, want the confirmation rejected with %s", got, tc.want)
+				t.Errorf("run = %+v, want %s/%s", got, tc.state, tc.want)
 			}
-			if want := slices.Concat(proposed, proposed); !slices.Equal(model.stages, want) {
-				t.Errorf("model turns = %v, want %v", model.stages, want)
+			if !slices.Equal(model.stages, tc.wantStages) {
+				t.Errorf("model turns = %v, want %v", model.stages, tc.wantStages)
 			}
 		})
 	}
@@ -275,7 +270,7 @@ func TestPlannerCarriesUsageIntoGenerationAndStartsEachRequestFromZero(t *testin
 		return current
 	})
 
-	want := planning.AgentUsage{ToolAttempts: proposalTool + backendTool, Processing: 3 * turnTime}
+	want := planning.AgentUsage{ToolAttempts: proposalTool + evidenceTool + backendTool, Processing: 2 * turnTime}
 	for i, got := range runPlanner(t, planner, batch) {
 		if got.State != "completed" || got.Usage != want {
 			t.Errorf("run %d = %s with %+v, want completed with %+v", i, got.State, got.Usage, want)
