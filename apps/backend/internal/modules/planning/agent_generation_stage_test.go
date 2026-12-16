@@ -237,6 +237,15 @@ func TestAgentGenerationReusesOnlyConfirmedMenus(t *testing.T) {
 	}
 }
 
+func TestCompactAgentTravelResultPreservesDirectionAndUnknownMinutes(t *testing.T) {
+	raw := json.RawMessage(`{"legs":[{"from":"p1","to":"p2","minutes":0},{"from":"p2","to":"p1","minutes":9},{"from":"p2","to":"p3","minutes":null}]}`)
+	got, err := compactAgentTravelResult(raw)
+	const want = `{"minutesByOrigin":{"p1":{"p2":0},"p2":{"p1":9,"p3":null}}}`
+	if err != nil || string(got) != want {
+		t.Fatalf("compact travel result = %s, %v, want %s", got, err, want)
+	}
+}
+
 func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 	run := newGenerationRun(AgentUsage{},
 		asks(call("m", "get_menu", `{"place":"p1"}`), call("t", "get_travel_time", `{"from":"p9","to":"p1"}`),
@@ -278,8 +287,8 @@ func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 	}
 	// The description asking for another budget arrives as data, and neither
 	// the budget nor the tools change with it.
-	if len(candidates) == 2 && candidates[1].Description != injected {
-		t.Errorf("description = %q, want it passed as data", candidates[1].Description)
+	if len(candidates) == 2 && candidates[1].Description != "" {
+		t.Errorf("description = %q, want it omitted", candidates[1].Description)
 	}
 	if strings.Contains(first.Instructions, injected) || first.AdvertisesChecks || second.AdvertisesChecks {
 		t.Errorf("checked text changed the instructions or tools: %+v", first)
@@ -319,13 +328,13 @@ func TestAgentGenerationStageReadsTravelAndWeatherFirst(t *testing.T) {
 	if len(input.ToolResults) != 2 || input.ToolResults[0].Tool != "get_travel_time" || input.ToolResults[1].Tool != "get_weather" {
 		t.Fatalf("tool results = %+v", input.ToolResults)
 	}
-	var travel struct{ Legs []agentLeg }
+	var travel struct{ MinutesByOrigin map[string]map[string]*int }
 	if err := json.Unmarshal(input.ToolResults[0].Result, &travel); err != nil {
 		t.Fatal(err)
 	}
 	for _, leg := range [][2]string{{"p9", "p1"}, {"p1", "p3"}, {"p3", "p1"}} {
-		if !slices.ContainsFunc(travel.Legs, func(l agentLeg) bool { return l.From == leg[0] && l.To == leg[1] }) {
-			t.Errorf("no leg %v in %+v", leg, travel.Legs)
+		if _, ok := travel.MinutesByOrigin[leg[0]][leg[1]]; !ok {
+			t.Errorf("no leg %v in %+v", leg, travel.MinutesByOrigin)
 		}
 	}
 	for _, date := range []string{"2026-12-20", "2026-12-21"} {

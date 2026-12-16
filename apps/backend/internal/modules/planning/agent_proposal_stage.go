@@ -20,7 +20,7 @@ import (
 // Revision 3 limits searching: one search usually returns enough eligible
 // places, so the model searches again only when it must. Revision 4 gives the
 // model the backend's checked evidence before its first turn.
-const AgentProposalPromptRevision = "proposal-11"
+const AgentProposalPromptRevision = "proposal-12"
 
 const agentProposalInstructions = `You propose places for a short trip. The user message is JSON with the trip
 dates and daily time windows, the starting place, the run language and the
@@ -47,6 +47,9 @@ Then answer with the proposal.
   for a museum and an interest in history write "The museum suits your
   interest in history." In Vietnamese write "Bảo tàng phù hợp với sở thích
   tìm hiểu lịch sử của bạn."
+- Use activity or category words for nature and photography interests. Do not
+  describe the setting, even when a tool result confirms it. Avoid phrases
+  such as "outdoor", "indoor", "ngoài trời", or "trong nhà".
 - Before answering, check every rationale string for digits. If any has a
   digit, replace the whole sentence with a short reason based on the
   checked category and the traveler's interests. Place IDs belong only in

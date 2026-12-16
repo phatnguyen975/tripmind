@@ -272,8 +272,8 @@ func TestAgentProposalStageReadsScopedEvidenceBeforeAskingForScores(t *testing.T
 // other instructions under the same pinned profile.
 func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 	digest := sha256.Sum256([]byte(agentProposalInstructions))
-	const pinned = "fcd5e94c5378c04cd7dc1a3127ce4974fbbd0445e91e5fff3f2d6ad1451591e0"
-	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-11" || got != pinned {
+	const pinned = "e8d8d1892840a33c33b9f94b428faf4bdabe6e67affc58e037fbff0a077d24d3"
+	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-12" || got != pinned {
 		t.Errorf("instructions of %s have digest %s, pinned %s", AgentProposalPromptRevision, got, pinned)
 	}
 }
