@@ -55,10 +55,38 @@ Phase 1 verification on Windows passed the backend unit tests, Go vet, and all 2
 
 ## Phase 3 — Qualify one live request at a time
 
-- [ ] Verify the selected deployment profile and safe run metadata locally. Use the configured model and gateway. One request here means one planning journey from proposal through confirmation and generation. Its internal model turns and any repairs remain accounted for.
-- [ ] Start with one individual case, such as `d01`. Require a completed run with a valid plan, zero violations and overspend, at least 80% structurally correct tool calls, fewer than 60 seconds active time, at most 12 calls, and at most two repair rounds. Use the manifest and restricted evidence to verify the counters, including the hard 90-second ceiling.
-- [ ] After a failure, inspect the single-run evidence, reproduce the contributing behavior offline, fix it, run relevant tests, and run one case again. Record the revision/profile, outcome, timing, call and repair counts, and available usage or cost for each attempt.
-- [ ] Once an attempt passes, run another four to five single requests sequentially on the same revision/profile. Repeat the anchor and cover a low-cap group such as `d08`, a multi-day trip such as `d04` or `d10`, and an origin-leg or repair case such as `d12` or `d05`. Restart the qualifying streak after a material change. Investigate intermittent failures before launching a batch.
+- [x] Verify the configured Gemini 3.8 Flash bundle. The owner corrected the model ID after attempt 1. Stop and report any new HTTP 404 before another paid request.
+- [x] Establish the individual anchor. Attempts 7 and 8 passed on the same bundle. Recheck this anchor on each subsequent build.
+- [ ] After every behavior change, run relevant offline tests and build once. Run `d01` and `d08` as separate sequential invocations against that same build and profile. Record both results, including failures. Complete these regression checks before qualifying a new request.
+- [ ] When introducing another case such as `d04` or `d12`, first rerun `d01`, `d08`, and any other previously qualified case individually. Then run the new case. A failure blocks promotion of that build and restarts qualification after the next fix. On HTTP 404, stop immediately, even if another required case is pending.
+- [ ] Once the latest build passes the required cases, complete four to five follow-up single-request runs on the same bundle. Cover the individual anchor, low-cap group, multi-day trip, and origin-leg or repair case before Phase 4.
+
+Each pass requires a completed plan, zero scorer violations and overspend, at least 80% structurally correct calls, and active time below 60 s. Verify the hard limits of 90 s, 12 tool attempts, and two repairs separately. Use the manifest for active time even when there is no plan.
+
+### Attempts
+
+All runs used base revision `6d08281` with a modified worktree. Bundle IDs below are suffixes of `agent-planning-gemini-v2-ckey+`. Tokens are provider-reported input / output, including reported zeros. The provider reported no cost for any attempt. Evidence directory names are relative to `.agenix/evaluation/single/`.
+
+|   # | Case  | Prompt revisions           | Bundle suffix      | Verdict and primary finding                                      | Active s | Correct / attempted | Repairs | Input / output tokens | Evidence         |
+| --: | ----- | -------------------------- | ------------------ | ---------------------------------------------------------------- | -------: | ------------------: | ------: | --------------------: | ---------------- |
+|   1 | `d01` | proposal-4 / generation-4  | `78f526f6048d8bdc` | Fail — HTTP 404 on first proposal turn; missing plan             |    0.887 |               0 / 0 |       0 |                     — | `request-zWqAqR` |
+|   2 | `d01` | proposal-4 / generation-4  | `d1a3cf97a0454984` | Fail — ungrounded rationale; missing plan                        |   27.351 |               3 / 3 |       0 |         1,549 / 2,855 | `request-jBCuT3` |
+|   3 | `d01` | proposal-5 / generation-4  | `4aac68941b488a4a` | Pass                                                             |   49.471 |               9 / 9 |       0 |        19,644 / 2,951 | `request-Cqw8Ty` |
+|   4 | `d01` | proposal-5 / generation-4  | `4aac68941b488a4a` | Fail — ungrounded rationale; missing plan                        |   21.446 |               3 / 3 |       0 |             0 / 1,583 | `request-2bgRTP` |
+|   5 | `d01` | proposal-6 / generation-4  | `2e760ce0abbd5d85` | Pass                                                             |   29.635 |               7 / 7 |       0 |        23,611 / 1,423 | `request-Tb5Ypk` |
+|   6 | `d01` | proposal-6 / generation-4  | `2e760ce0abbd5d85` | Fail — unsupported number in rationale; missing plan             |   10.385 |               3 / 3 |       0 |               0 / 849 | `request-hjBCng` |
+|   7 | `d01` | proposal-7 / generation-4  | `e5157d19f1f62dc2` | Pass — opening-period violation repaired                         |   51.186 |               9 / 9 |       1 |        33,657 / 5,317 | `request-iXlBpY` |
+|   8 | `d01` | proposal-7 / generation-4  | `e5157d19f1f62dc2` | Pass                                                             |   41.498 |               9 / 9 |       0 |        20,403 / 3,981 | `request-y4zB91` |
+|   9 | `d08` | proposal-7 / generation-4  | `e5157d19f1f62dc2` | Fail — processing limit; missing plan                            |   89.996 |             10 / 10 |       0 |        17,177 / 2,587 | `request-6ZnRAh` |
+|  10 | `d08` | proposal-8 / generation-5  | `032a03d8e51a4c1f` | Fail — tool limit; missing plan                                  |   48.238 |               9 / 9 |       0 |             0 / 2,406 | `request-2wqDuT` |
+|  11 | `d08` | proposal-9 / generation-5  | `6fddfa0e8bbdd013` | Fail — valid plan; 77.8% tool structure and latency above target |   66.592 |               7 / 9 |       0 |             0 / 4,833 | `request-SOWeBy` |
+|  12 | `d08` | proposal-10 / generation-5 | `843485d5d5363927` | Fail — valid plan; latency above target                          |   68.105 |               7 / 7 |       0 |        11,828 / 4,413 | `request-Kwsd8I` |
+
+### Proposal tool order and latency
+
+The 11 attempts that reached the model all called `get_profile`, `search_places`, and `get_menu` during proposal. The exact order of the first three logged attempts was profile, search, menu in eight runs (2–8 and 12). Attempts 9–11 inserted extra search calls before the menu call, including two rejected argument shapes in attempt 11. Attempt 1 never reached a tool call.
+
+Attempt 12 spent 44.30 s on proposal and 23.81 s on generation. Proposal used two model turns to request data, then one to score it. The owner approved having the backend dispatch the three fixed reads through the gateway before asking the model to score. Preserve gateway authorization, real dispatch accounting, proposal grounding, confirmation and schedule validation. Measure the net latency on a new build. Implementation and paid runs remain pending a separate instruction after this checkpoint is pushed.
 
 ## Phase 4 — Run the published development set
 

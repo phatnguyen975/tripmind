@@ -129,7 +129,6 @@ if (
         },
         (command, args) => {
           const child = spawnSync(command, args, {
-            cwd: root,
             stdio: "inherit",
           });
           if (child.error || child.status === null) {

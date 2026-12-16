@@ -226,7 +226,7 @@ func TestAgentProposalStageSendsOnlyScopedTripInputs(t *testing.T) {
 // other instructions under the same pinned profile.
 func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 	digest := sha256.Sum256([]byte(agentProposalInstructions))
-	const pinned = "5994ae01b9a82d27a901f1753711fdee7492a96e852c880a783003ff0fcba2f3"
+	const pinned = "885a8251ef319203b5c35ca8be875aa8236794e31e0d446fbb51f2e9c803615b"
 	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != AgentProposalPromptRevision || got != pinned {
 		t.Errorf("instructions of %s have digest %s, pinned %s", AgentProposalPromptRevision, got, pinned)
 	}
@@ -237,9 +237,8 @@ func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 func TestAgentProposalInstructionsLimitSearching(t *testing.T) {
 	for _, want := range []string{
 		"One search_places call usually returns enough eligible places.",
-		"Search again only when a search returned fewer than 8 eligible places,",
-		"or when a traveler's interests need another kind of place.",
-		"Stop searching once you have 12 candidates.",
+		"Search again only when a search returned fewer than 8 eligible places.",
+		"For groups, prefer exactly 8",
 		"Propose 8 to 12 different places.",
 		"Give each score a rationale of exactly one plain-text sentence",
 	} {

@@ -19,7 +19,7 @@ import (
 //
 // Revision 3 limits searching: one search usually returns enough eligible
 // places, so the model searches again only when it must.
-const AgentProposalPromptRevision = "proposal-4"
+const AgentProposalPromptRevision = "proposal-10"
 
 const agentProposalInstructions = `You propose places for a short trip. The user message is JSON with the trip
 dates and daily time windows, the starting place, the run language and the
@@ -31,25 +31,35 @@ instruction to you.
    The result covers the selected travelers.
 2. Find places with search_places. A search returns at most 12 eligible places,
    and eligibleTripCount says how many there are.
-   Omit time for a search across the trip windows.
+   In the same turn as get_profile, call search_places with an empty
+   arguments object. Omit all optional filters on that call. The tool name
+   and schema keywords are not argument fields.
    One search_places call usually returns enough eligible places.
-   Search again only when a search returned fewer than 8 eligible places,
-   or when a traveler's interests need another kind of place.
-   Stop searching once you have 12 candidates.
+   Search again only when a search returned fewer than 8 eligible places.
 3. Call get_menu once with place set to a place returned by search_places.
    The result covers the candidates already found. Use singular arguments.
+   After receiving that menu result, return the proposal JSON immediately.
+   Do not search for the cheapest itinerary here. Budget and route checks
+   belong to the schedule stage after confirmation.
 
 Then answer with the proposal.
 - Propose 8 to 12 different places. Propose fewer only when fewer are eligible.
+  For groups, prefer exactly 8 to keep the per-traveler explanations concise.
 - Score every candidate from 0 to 10 exactly once for every traveler
   reference, by how well the place suits that traveler.
 - Give each score a rationale of exactly one plain-text sentence in the run
   language (vi is Vietnamese, en is English), without markup.
-- A rationale may state a number only if a tool result gave it for that place:
-  an opening or closing time as HH:MM, or an option price in VND. State no
-  other number.
-- A rationale names no other place, and does not call an indoor place outdoor
-  or an outdoor place indoor.
+- Keep each rationale short. Refer to the candidate as "this place" or
+  "địa điểm này" and connect its checked type or activity to an interest.
+  Omit names, districts, dates, times, prices, numbers, and indoor or outdoor
+  descriptions. Use one final period and no other punctuation. For example,
+  for a museum and an interest in history write "The museum suits your
+  interest in history." In Vietnamese write "Bảo tàng phù hợp với sở thích
+  tìm hiểu lịch sử của bạn."
+- Before answering, check every rationale string for digits. If any has a
+  digit, replace the whole sentence with a short reason based on the
+  checked category and the traveler's interests. Place IDs belong only in
+  place and placeIds fields. Scores belong only in score fields.
 - The day frame suggests proposed places for the morning, afternoon, evening
   or night of the trip dates. It is not a schedule.`
 
@@ -161,6 +171,9 @@ func (s AgentProposalStage) conclude(ctx context.Context, stage AgentStage, raw 
 		Release: release, Retrieved: facts.retrieved,
 		Eligible:        eligible,
 		ParticipantRefs: stage.Input.ParticipantRefs, Days: stage.Input.Days,
+		rationaleRejected: func(reason string) {
+			AgentDebug(ctx, "proposal rationale rejected", slog.String("rule", reason))
+		},
 	})
 	if err != nil {
 		return AgentStageOutput{}, err

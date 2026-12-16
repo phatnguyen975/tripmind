@@ -82,6 +82,8 @@ node tests/evaluation/run-one.mjs apps/backend/bin/tripmind-eval d01 tests/evalu
 
 Use `apps/backend/bin/tripmind-eval.exe`. Omit `--debug` for standard diagnostics. From the repository root, the helper writes a fresh directory under `.agenix/evaluation/single/` containing the selected request, runner artifacts in `out/`, and `report.json` once the scorer runs. Exit zero requires both a passing scorer verdict and a single completed manifest record with a plan. An incomplete runner invocation retains any artifacts it produced and skips scoring.
 
+The runner loads `.env` from the current directory. For a model configured in `apps/backend/.env`, run the helper from `apps/backend` with paths relative to that directory. Artifacts still go to the repository's `.agenix/evaluation/single/`.
+
 ## Score generated output
 
 Score only a directory that holds a `manifest.json`.

@@ -53,9 +53,10 @@ type AgentProposalEvidence struct {
 	Release  []AgentPlace
 	Eligible []AgentPlace
 	// Retrieved holds, by place ID, the checked values the run retrieved.
-	Retrieved       map[string]AgentRetrievedFacts
-	ParticipantRefs []string
-	Days            []DayDocument
+	Retrieved         map[string]AgentRetrievedFacts
+	rationaleRejected func(string)
+	ParticipantRefs   []string
+	Days              []DayDocument
 }
 
 // AgentProposalScore is one participant's suitability score for a candidate.
@@ -127,7 +128,13 @@ func CheckAgentProposal(output json.RawMessage, evidence AgentProposalEvidence) 
 		proposed[candidate.Place] = true
 		if eligible[candidate.Place] {
 			candidate.Scores = checked.scores(candidate.Scores, evidence.ParticipantRefs,
-				func(rationale string) bool { return grounds.grounded(candidate.Place, rationale) })
+				func(rationale string) bool {
+					reason := grounds.rejection(candidate.Place, rationale)
+					if reason != "" && evidence.rationaleRejected != nil {
+						evidence.rationaleRejected(reason)
+					}
+					return reason == ""
+				})
 			checked.Candidates = append(checked.Candidates, candidate)
 		}
 	}
