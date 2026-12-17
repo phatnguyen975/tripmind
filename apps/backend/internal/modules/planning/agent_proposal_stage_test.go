@@ -194,7 +194,8 @@ func sevenPlaces() proposalOutput {
 }
 
 func TestAgentProposalStageSendsOnlyScopedTripInputs(t *testing.T) {
-	run := newProposalStageRun(newStageRelease(), answers(t, proposalOutput{Candidates: []AgentProposalCandidate{}, DayFrame: []AgentDayFrameEntry{}}))
+	emptyOut := answers(t, proposalOutput{Candidates: []AgentProposalCandidate{}, DayFrame: []AgentDayFrameEntry{}})
+	run := newProposalStageRun(newStageRelease(), emptyOut, emptyOut)
 	run.store.input.Language = English
 	run.store.input.Days = []DayDocument{{Date: "2026-12-20", OpensAtMinute: 480, ClosesAtMinute: 1560}}
 	if err := run.run(t); err != nil {
@@ -272,8 +273,8 @@ func TestAgentProposalStageReadsScopedEvidenceBeforeAskingForScores(t *testing.T
 // other instructions under the same pinned profile.
 func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 	digest := sha256.Sum256([]byte(agentProposalInstructions))
-	const pinned = "afd56a90fd616ebd20dc041becc069b50f5dacd137f54a9190e1f2d538204532"
-	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-20" || got != pinned {
+	const pinned = "05a9e2c00ef7ee2aafc35d2afffc05264f75a7cc694bb10a5b2c20901dcf3d2b"
+	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-21" || got != pinned {
 		t.Errorf("instructions of %s have digest %s, pinned %s", AgentProposalPromptRevision, got, pinned)
 	}
 }
@@ -282,8 +283,7 @@ func TestAgentProposalInstructionsUsePrefetchedEvidence(t *testing.T) {
 	for _, want := range []string{
 		"Use the prefetched get_profile, search_places and get_menu results as evidence",
 		"Return the proposal directly without calling tools",
-		"For groups, return exactly 8",
-		"return 8 to 12 distinct IDs from search_places.candidates",
+		"return exactly 8 distinct IDs from search_places.candidates",
 		"Include lower-scoring eligible places when needed to reach 8",
 		"Write each rationale as one short plain-text sentence",
 		"Omit setting claims even if they appear in an interest tag.",
@@ -340,16 +340,16 @@ func TestAgentProposalStageVerifiesTheFinalOutput(t *testing.T) {
 		{"seven eligible places", newStageRelease("p08", "p09", "p10"), []scriptedTurn{answers(t, sevenPlaces())},
 			shortfall, AgentProposalPartial, 7, AgentProposalInsufficientCandidates},
 		// Ten places qualify, so proposing seven is not a shortfall of the release.
-		{"seven proposed of ten eligible", newStageRelease(), []scriptedTurn{answers(t, sevenPlaces())},
+		{"seven proposed of ten eligible", newStageRelease(), []scriptedTurn{answers(t, sevenPlaces()), answers(t, sevenPlaces())},
 			broken, AgentProposalInvalid, 7, AgentProposalInsufficientCandidates},
-		{"a missing score", newStageRelease(), []scriptedTurn{answers(t, missingScore)},
+		{"a missing score", newStageRelease(), []scriptedTurn{answers(t, missingScore), answers(t, missingScore)},
 			broken, AgentProposalInvalid, 10, AgentProposalMissingScore},
-		{"an invented price", newStageRelease(), []scriptedTurn{answers(t, invented)},
+		{"an invented price", newStageRelease(), []scriptedTurn{answers(t, invented), answers(t, invented)},
 			broken, AgentProposalInvalid, 10, AgentProposalUngroundedRationale},
 		// Malformed output never reaches verification, so nothing is kept.
-		{"a score out of range", newStageRelease(), []scriptedTurn{answers(t, outOfRange)},
+		{"a score out of range", newStageRelease(), []scriptedTurn{answers(t, outOfRange), answers(t, outOfRange)},
 			broken, "", 0, ""},
-		{"a missing day frame field", newStageRelease(), []scriptedTurn{answers(t, map[string]any{"candidates": []any{}})},
+		{"a missing day frame field", newStageRelease(), []scriptedTurn{answers(t, map[string]any{"candidates": []any{}}), answers(t, map[string]any{"candidates": []any{}})},
 			broken, "", 0, ""},
 		{"an unusable response", newStageRelease(), []scriptedTurn{{turn: AgentModelTurn{InvalidOutput: true}}},
 			broken, "", 0, ""},
@@ -378,8 +378,24 @@ func TestAgentProposalStageVerifiesTheFinalOutput(t *testing.T) {
 	}
 }
 
+func TestAgentProposalStageRepairsInvalidOutputOnce(t *testing.T) {
+	invented := tenPlaces()
+	invented.Candidates[0].Scores[0].Rationale = "Vé vào cửa 70.000 đồng."
+	run := newProposalStageRun(newStageRelease(), answers(t, invented), answers(t, tenPlaces()))
+	if err := run.run(t); err != nil {
+		t.Fatal(err)
+	}
+	got := run.store.outcome(t)
+	if got.progress != (AgentProgress{Milestone: "findingCandidates", State: "awaiting_confirmation"}) {
+		t.Fatalf("outcome = %+v, want awaiting_confirmation", got.progress)
+	}
+	if len(run.model.requests) != 2 || !strings.Contains(run.model.requests[1].Instructions, "Previous proposal was rejected") {
+		t.Errorf("model requests = %d, want 2 with repair feedback", len(run.model.requests))
+	}
+}
+
 func TestAgentProposalStageRejectsRationalesWithoutRetrievedMenuFacts(t *testing.T) {
-	run := newProposalStageRun(newStageRelease(), answers(t, tenPlaces()))
+	run := newProposalStageRun(newStageRelease(), answers(t, tenPlaces()), answers(t, tenPlaces()))
 	run.stage.Tools.Handlers["get_menu"] = func(context.Context, AgentToolScope, json.RawMessage) (json.RawMessage, AgentToolRejection, error) {
 		return nil, AgentToolEvidenceUnavailable, nil
 	}
