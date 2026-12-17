@@ -134,7 +134,7 @@ func TestScheduleQuantityPopulatedUpgrade(t *testing.T) {
 		got.Stops[i].StartsAt, got.Stops[i].EndsAt = got.Stops[i].StartsAt.UTC(), got.Stops[i].EndsAt.UTC()
 	}
 	want := planning.StoredSchedule{
-		ID: scheduleOne, CreatorID: linhID, CreatorDisplayName: "Linh", Mode: "manual",
+		ID: scheduleOne, RevisionNo: 1, CreatorID: linhID, CreatorDisplayName: "Linh", Mode: "manual",
 		SavedAt: time.Date(2026, 12, 7, 4, 0, 0, 0, time.UTC), ReleaseID: s.releaseID("hcm-r1"), ReleaseVersion: "hcm-r1",
 		StartingPlaceID: "p001", BudgetVnd: 1_000_000, Warnings: []planning.StoredWarning{},
 		Days:         []planning.DayDocument{{Date: "2026-12-12", OpensAtMinute: 480, ClosesAtMinute: 1320}},
