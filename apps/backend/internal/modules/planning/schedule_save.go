@@ -205,9 +205,10 @@ type StoredParticipant struct {
 	EstimateVnd int64
 }
 
-// StoredSchedule is a schedule as its rows say it, current revision only.
+// StoredSchedule is a schedule as its rows say it at a pinned revision.
 type StoredSchedule struct {
 	ID                 string
+	RevisionNo         int64
 	CreatorID          string
 	CreatorDisplayName string
 	GroupID            *string
@@ -240,9 +241,12 @@ type ScheduleStore interface {
 	// session's move to saved. When a concurrent Save bound the key first, it
 	// rolls back and runs the transaction once more.
 	SaveSchedule(ctx context.Context, command SaveCommand, decide DecideSave) (SavedSchedule, error)
-	// ReadSchedule returns the stored schedule, or ErrScheduleNotFound when no
-	// schedule has the identifier.
+	// ReadSchedule returns the stored schedule at its current revision, or
+	// ErrScheduleNotFound when no schedule has the identifier.
 	ReadSchedule(ctx context.Context, scheduleID string) (StoredSchedule, error)
+	// ReadScheduleRevision returns the stored schedule at an explicit accepted
+	// revision, or ErrScheduleNotFound when no matching revision exists.
+	ReadScheduleRevision(ctx context.Context, scheduleID string, revisionNo int64) (StoredSchedule, error)
 	// ListSchedules returns up to request.Limit schedules of the list.
 	ListSchedules(ctx context.Context, request ScheduleListRequest) ([]ScheduleListRow, error)
 	// RecordRejectedSave records a rejected Save in a transaction of its own,
@@ -254,6 +258,7 @@ type ScheduleStore interface {
 // SaveMapping is the accepted Save an idempotency key is bound to.
 type SaveMapping struct {
 	ScheduleID    string
+	RevisionNo    int64
 	RequestDigest [32]byte
 }
 
@@ -264,6 +269,7 @@ func (m SaveMapping) Matches(digest [32]byte) bool { return m.RequestDigest == d
 // SavedSchedule is the schedule a Save transaction answers with.
 type SavedSchedule struct {
 	ScheduleID string
+	RevisionNo int64
 	// Replayed is true when the key was already bound to this submission and the
 	// transaction stored nothing.
 	Replayed bool

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -194,7 +195,7 @@ func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCo
 			if !saveMapping(mapping).Matches(command.RequestDigest) {
 				return &planning.KeyReusedError{Session: record}
 			}
-			saved = planning.SavedSchedule{ScheduleID: mapping.ScheduleID.String(), Replayed: true}
+			saved = planning.SavedSchedule{ScheduleID: mapping.ScheduleID.String(), RevisionNo: int64(mapping.RevisionNo), Replayed: true}
 			return nil
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
@@ -250,7 +251,7 @@ func (s PlanningSchedules) FindSaveRequest(ctx context.Context, creatorID, key s
 // saveMapping is the stored binding of a key as the module sees it. The column
 // holds exactly 32 bytes.
 func saveMapping(row planningsql.GetScheduleSaveRequestRow) planning.SaveMapping {
-	mapping := planning.SaveMapping{ScheduleID: row.ScheduleID.String()}
+	mapping := planning.SaveMapping{ScheduleID: row.ScheduleID.String(), RevisionNo: int64(row.RevisionNo)}
 	copy(mapping.RequestDigest[:], row.RequestDigest)
 	return mapping
 }
@@ -470,7 +471,7 @@ func nonNil[T any](items []T) []T {
 	return items
 }
 
-// ReadSchedule returns the stored schedule, current revision only. A missing
+// ReadSchedule returns the stored schedule at its current revision. A missing
 // schedule is planning.ErrScheduleNotFound, not a value.
 func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) (planning.StoredSchedule, error) {
 	id, err := parseUUID(scheduleID)
@@ -485,8 +486,35 @@ func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) 
 	if err != nil {
 		return planning.StoredSchedule{}, fmt.Errorf("read schedule %s: %w", scheduleID, err)
 	}
+	return readScheduleDetail(ctx, queries, scheduleID, id, row)
+}
+
+// ReadScheduleRevision returns the stored schedule at an explicit accepted
+// revision. A missing schedule or revision is planning.ErrScheduleNotFound.
+func (s PlanningSchedules) ReadScheduleRevision(ctx context.Context, scheduleID string, revisionNo int64) (planning.StoredSchedule, error) {
+	if revisionNo < 1 || revisionNo > math.MaxInt32 {
+		return planning.StoredSchedule{}, planning.ErrScheduleNotFound
+	}
+	id, err := parseUUID(scheduleID)
+	if err != nil {
+		return planning.StoredSchedule{}, fmt.Errorf("schedule identifier: %w", err)
+	}
+	queries := planningsql.New(s.Pool)
+	row, err := queries.GetScheduleRevision(ctx, planningsql.GetScheduleRevisionParams{
+		ScheduleID: id, RevisionNo: revisionNo,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return planning.StoredSchedule{}, planning.ErrScheduleNotFound
+	}
+	if err != nil {
+		return planning.StoredSchedule{}, fmt.Errorf("read schedule %s revision %d: %w", scheduleID, revisionNo, err)
+	}
+	return readScheduleDetail(ctx, queries, scheduleID, id, planningsql.GetScheduleRow(row))
+}
+
+func readScheduleDetail(ctx context.Context, queries *planningsql.Queries, scheduleID string, id pgtype.UUID, row planningsql.GetScheduleRow) (planning.StoredSchedule, error) {
 	stored := planning.StoredSchedule{
-		ID: row.ID.String(), CreatorID: row.CreatorID.String(), CreatorDisplayName: row.CreatorDisplayName, Mode: row.Mode,
+		ID: row.ID.String(), RevisionNo: int64(row.RevisionNo), CreatorID: row.CreatorID.String(), CreatorDisplayName: row.CreatorDisplayName, Mode: row.Mode,
 		SavedAt: row.CreatedAt.Time, ReleaseID: row.CheckedReleaseID.String(), ReleaseVersion: row.ReleaseVersion,
 		StartingPlaceID: row.OriginPlaceID, BudgetVnd: row.BudgetVnd,
 	}
@@ -504,7 +532,9 @@ func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) 
 	if err := json.Unmarshal(row.Warnings, &stored.Warnings); err != nil {
 		return planning.StoredSchedule{}, fmt.Errorf("decode the warnings of schedule %s: %w", scheduleID, err)
 	}
-	participants, err := queries.ListScheduleParticipants(ctx, id)
+	participants, err := queries.ListScheduleParticipants(ctx, planningsql.ListScheduleParticipantsParams{
+		ScheduleID: id, RevisionNo: row.RevisionNo,
+	})
 	if err != nil {
 		return planning.StoredSchedule{}, fmt.Errorf("read participants of schedule %s: %w", scheduleID, err)
 	}
@@ -513,11 +543,15 @@ func (s PlanningSchedules) ReadSchedule(ctx context.Context, scheduleID string) 
 			AccountID: participant.AccountID.String(), DisplayName: participant.DisplayName, EstimateVnd: participant.EstimatedSpendVnd,
 		})
 	}
-	stops, err := queries.ListScheduleStops(ctx, id)
+	stops, err := queries.ListScheduleStops(ctx, planningsql.ListScheduleStopsParams{
+		ScheduleID: id, RevisionNo: row.RevisionNo,
+	})
 	if err != nil {
 		return planning.StoredSchedule{}, fmt.Errorf("read stops of schedule %s: %w", scheduleID, err)
 	}
-	options, err := queries.ListScheduleStopOptions(ctx, id)
+	options, err := queries.ListScheduleStopOptions(ctx, planningsql.ListScheduleStopOptionsParams{
+		ScheduleID: id, RevisionNo: row.RevisionNo,
+	})
 	if err != nil {
 		return planning.StoredSchedule{}, fmt.Errorf("read options of schedule %s: %w", scheduleID, err)
 	}
@@ -579,6 +613,7 @@ func (s PlanningSchedules) ListSchedules(ctx context.Context, request planning.S
 
 	items := make([]planning.ScheduleListRow, len(rows))
 	ids := make([]pgtype.UUID, len(rows))
+	revisions := make([]int32, len(rows))
 	position := make(map[string]int, len(rows))
 	for i, row := range rows {
 		items[i] = planning.ScheduleListRow{
@@ -589,12 +624,14 @@ func (s PlanningSchedules) ListSchedules(ctx context.Context, request planning.S
 			group := row.GroupID.String()
 			items[i].GroupID = &group
 		}
-		ids[i], position[items[i].ID] = row.ID, i
+		ids[i], revisions[i], position[items[i].ID] = row.ID, int32(row.CurrentRevisionNo), i
 	}
 	if len(ids) == 0 {
 		return items, nil
 	}
-	participants, err := queries.ListSchedulesParticipants(ctx, ids)
+	participants, err := queries.ListSchedulesParticipants(ctx, planningsql.ListSchedulesParticipantsParams{
+		ScheduleIds: ids, RevisionNos: revisions,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("read the travelers of the list: %w", err)
 	}

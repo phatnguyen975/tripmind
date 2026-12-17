@@ -71,7 +71,7 @@ WHERE r.version = ANY(sqlc.arg(versions)::text[]);
 
 -- name: GetScheduleSaveRequest :one
 -- The accepted Save an idempotency key of the creator is bound to.
-SELECT schedule_id, request_digest
+SELECT schedule_id, revision_no, request_digest
 FROM schedule_save_requests
 WHERE actor_id = sqlc.arg(actor_id) AND save_key = sqlc.arg(save_key);
 
@@ -94,7 +94,7 @@ RETURNING input_revision, draft_revision;
 -- A schedule with its current revision, its creator's display name and the
 -- version of the release it was accepted with. The originating run is private
 -- to the server: no response carries it.
-SELECT s.id, s.creator_id, a.display_name AS creator_display_name, s.group_id, s.mode, s.created_at,
+SELECT s.id, r.revision_no, s.creator_id, a.display_name AS creator_display_name, s.group_id, s.mode, s.created_at,
        r.checked_release_id, c.version AS release_version, r.origin_place_id, r.day_windows, r.budget_vnd, r.warnings,
        r.originating_run_id
 FROM schedules s
@@ -103,28 +103,37 @@ JOIN checked_releases c ON c.id = r.checked_release_id
 JOIN accounts a ON a.id = s.creator_id
 WHERE s.id = sqlc.arg(schedule_id);
 
+-- name: GetScheduleRevision :one
+-- A schedule at an explicit accepted revision, used by initial Save replay so
+-- a saved key always returns the revision it accepted.
+SELECT s.id, r.revision_no, s.creator_id, a.display_name AS creator_display_name, s.group_id, s.mode, s.created_at,
+       r.checked_release_id, c.version AS release_version, r.origin_place_id, r.day_windows, r.budget_vnd, r.warnings,
+       r.originating_run_id
+FROM schedules s
+JOIN schedule_revisions r ON r.schedule_id = s.id AND r.revision_no = sqlc.arg(revision_no)
+JOIN checked_releases c ON c.id = r.checked_release_id
+JOIN accounts a ON a.id = s.creator_id
+WHERE s.id = sqlc.arg(schedule_id);
+
 -- name: ListScheduleParticipants :many
--- The travelers of the current revision with their display names. The cap is
+-- The travelers of an explicit revision with their display names. The cap is
 -- not selected: no read of a schedule returns it.
 SELECT p.account_id, a.display_name, p.estimated_spend_vnd
-FROM schedules s
-JOIN schedule_participants p ON p.schedule_id = s.id AND p.revision_no = s.current_revision_no
+FROM schedule_participants p
 JOIN accounts a ON a.id = p.account_id
-WHERE s.id = sqlc.arg(schedule_id)
+WHERE p.schedule_id = sqlc.arg(schedule_id) AND p.revision_no = sqlc.arg(revision_no)
 ORDER BY p.account_id;
 
 -- name: ListScheduleStops :many
 SELECT st.stop_id, st.day_date, st.position, st.starts_at, st.ends_at, st.place_id
-FROM schedules s
-JOIN schedule_stops st ON st.schedule_id = s.id AND st.revision_no = s.current_revision_no
-WHERE s.id = sqlc.arg(schedule_id)
+FROM schedule_stops st
+WHERE st.schedule_id = sqlc.arg(schedule_id) AND st.revision_no = sqlc.arg(revision_no)
 ORDER BY st.day_date, st.position;
 
 -- name: ListScheduleStopOptions :many
 SELECT o.stop_id, o.account_id, o.option_id, o.quantity
-FROM schedules s
-JOIN schedule_stop_options o ON o.schedule_id = s.id AND o.revision_no = s.current_revision_no
-WHERE s.id = sqlc.arg(schedule_id)
+FROM schedule_stop_options o
+WHERE o.schedule_id = sqlc.arg(schedule_id) AND o.revision_no = sqlc.arg(revision_no)
 ORDER BY o.stop_id, o.account_id, o.option_id;
 
 -- name: ListReadableSchedulesFirstPage :many
@@ -136,7 +145,7 @@ ORDER BY o.stop_id, o.account_id, o.option_id;
 -- stops at page_size rows, a group at a time, so a page never reads a whole
 -- history. The caller asks for one row more than a page to know whether another
 -- page follows. A schedule is read through its current revision.
-SELECT c.id, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
+SELECT c.id, c.current_revision_no, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
        r.start_date, r.end_date, r.budget_vnd
 FROM (
     (SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
@@ -162,7 +171,7 @@ LIMIT sqlc.arg(page_size)::integer;
 -- name: ListReadableSchedulesAfter :many
 -- The pages after a keyset position, in the same order: saved earlier than the
 -- position, or at the same instant with a later identifier.
-SELECT c.id, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
+SELECT c.id, c.current_revision_no, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
        r.start_date, r.end_date, r.budget_vnd
 FROM (
     (SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
@@ -190,12 +199,11 @@ ORDER BY c.created_at DESC, c.id
 LIMIT sqlc.arg(page_size)::integer;
 
 -- name: ListSchedulesParticipants :many
--- The travelers of the current revision of each listed schedule with their
--- accepted estimates, in account order as the single read lists them. The cap is
--- not selected: no read of a schedule returns it.
-SELECT s.id AS schedule_id, p.account_id, a.display_name, p.estimated_spend_vnd
-FROM schedules AS s
-JOIN schedule_participants AS p ON p.schedule_id = s.id AND p.revision_no = s.current_revision_no
+-- The travelers of each listed schedule at its pinned revision with their
+-- accepted estimates, in account order as the single read lists them. The cap
+-- is not selected: no read of a schedule returns it.
+SELECT target.schedule_id::uuid AS schedule_id, p.account_id, a.display_name, p.estimated_spend_vnd
+FROM ROWS FROM (unnest(sqlc.arg(schedule_ids)::uuid[]), unnest(sqlc.arg(revision_nos)::integer[])) AS target (schedule_id, revision_no)
+JOIN schedule_participants AS p ON p.schedule_id = target.schedule_id::uuid AND p.revision_no = target.revision_no::integer
 JOIN accounts AS a ON a.id = p.account_id
-WHERE s.id = ANY(sqlc.arg(schedule_ids)::uuid[])
-ORDER BY s.id, p.account_id;
+ORDER BY target.schedule_id, p.account_id;

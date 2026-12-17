@@ -12,7 +12,7 @@ import (
 )
 
 const getSchedule = `-- name: GetSchedule :one
-SELECT s.id, s.creator_id, a.display_name AS creator_display_name, s.group_id, s.mode, s.created_at,
+SELECT s.id, r.revision_no, s.creator_id, a.display_name AS creator_display_name, s.group_id, s.mode, s.created_at,
        r.checked_release_id, c.version AS release_version, r.origin_place_id, r.day_windows, r.budget_vnd, r.warnings,
        r.originating_run_id
 FROM schedules s
@@ -24,6 +24,7 @@ WHERE s.id = $1
 
 type GetScheduleRow struct {
 	ID                 pgtype.UUID
+	RevisionNo         int64
 	CreatorID          pgtype.UUID
 	CreatorDisplayName string
 	GroupID            pgtype.UUID
@@ -46,6 +47,64 @@ func (q *Queries) GetSchedule(ctx context.Context, scheduleID pgtype.UUID) (GetS
 	var i GetScheduleRow
 	err := row.Scan(
 		&i.ID,
+		&i.RevisionNo,
+		&i.CreatorID,
+		&i.CreatorDisplayName,
+		&i.GroupID,
+		&i.Mode,
+		&i.CreatedAt,
+		&i.CheckedReleaseID,
+		&i.ReleaseVersion,
+		&i.OriginPlaceID,
+		&i.DayWindows,
+		&i.BudgetVnd,
+		&i.Warnings,
+		&i.OriginatingRunID,
+	)
+	return i, err
+}
+
+const getScheduleRevision = `-- name: GetScheduleRevision :one
+SELECT s.id, r.revision_no, s.creator_id, a.display_name AS creator_display_name, s.group_id, s.mode, s.created_at,
+       r.checked_release_id, c.version AS release_version, r.origin_place_id, r.day_windows, r.budget_vnd, r.warnings,
+       r.originating_run_id
+FROM schedules s
+JOIN schedule_revisions r ON r.schedule_id = s.id AND r.revision_no = $1
+JOIN checked_releases c ON c.id = r.checked_release_id
+JOIN accounts a ON a.id = s.creator_id
+WHERE s.id = $2
+`
+
+type GetScheduleRevisionParams struct {
+	RevisionNo int64
+	ScheduleID pgtype.UUID
+}
+
+type GetScheduleRevisionRow struct {
+	ID                 pgtype.UUID
+	RevisionNo         int64
+	CreatorID          pgtype.UUID
+	CreatorDisplayName string
+	GroupID            pgtype.UUID
+	Mode               string
+	CreatedAt          pgtype.Timestamptz
+	CheckedReleaseID   pgtype.UUID
+	ReleaseVersion     string
+	OriginPlaceID      string
+	DayWindows         []byte
+	BudgetVnd          int64
+	Warnings           []byte
+	OriginatingRunID   pgtype.UUID
+}
+
+// A schedule at an explicit accepted revision, used by initial Save replay so
+// a saved key always returns the revision it accepted.
+func (q *Queries) GetScheduleRevision(ctx context.Context, arg GetScheduleRevisionParams) (GetScheduleRevisionRow, error) {
+	row := q.db.QueryRow(ctx, getScheduleRevision, arg.RevisionNo, arg.ScheduleID)
+	var i GetScheduleRevisionRow
+	err := row.Scan(
+		&i.ID,
+		&i.RevisionNo,
 		&i.CreatorID,
 		&i.CreatorDisplayName,
 		&i.GroupID,
@@ -63,7 +122,7 @@ func (q *Queries) GetSchedule(ctx context.Context, scheduleID pgtype.UUID) (GetS
 }
 
 const getScheduleSaveRequest = `-- name: GetScheduleSaveRequest :one
-SELECT schedule_id, request_digest
+SELECT schedule_id, revision_no, request_digest
 FROM schedule_save_requests
 WHERE actor_id = $1 AND save_key = $2
 `
@@ -75,6 +134,7 @@ type GetScheduleSaveRequestParams struct {
 
 type GetScheduleSaveRequestRow struct {
 	ScheduleID    pgtype.UUID
+	RevisionNo    int64
 	RequestDigest []byte
 }
 
@@ -82,7 +142,7 @@ type GetScheduleSaveRequestRow struct {
 func (q *Queries) GetScheduleSaveRequest(ctx context.Context, arg GetScheduleSaveRequestParams) (GetScheduleSaveRequestRow, error) {
 	row := q.db.QueryRow(ctx, getScheduleSaveRequest, arg.ActorID, arg.SaveKey)
 	var i GetScheduleSaveRequestRow
-	err := row.Scan(&i.ScheduleID, &i.RequestDigest)
+	err := row.Scan(&i.ScheduleID, &i.RevisionNo, &i.RequestDigest)
 	return i, err
 }
 
@@ -292,7 +352,7 @@ func (q *Queries) InsertScheduleStopOption(ctx context.Context, arg InsertSchedu
 }
 
 const listReadableSchedulesAfter = `-- name: ListReadableSchedulesAfter :many
-SELECT c.id, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
+SELECT c.id, c.current_revision_no, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
        r.start_date, r.end_date, r.budget_vnd
 FROM (
     (SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
@@ -331,6 +391,7 @@ type ListReadableSchedulesAfterParams struct {
 
 type ListReadableSchedulesAfterRow struct {
 	ID                 pgtype.UUID
+	CurrentRevisionNo  int64
 	GroupID            pgtype.UUID
 	Mode               string
 	CreatedAt          pgtype.Timestamptz
@@ -360,6 +421,7 @@ func (q *Queries) ListReadableSchedulesAfter(ctx context.Context, arg ListReadab
 		var i ListReadableSchedulesAfterRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.CurrentRevisionNo,
 			&i.GroupID,
 			&i.Mode,
 			&i.CreatedAt,
@@ -379,7 +441,7 @@ func (q *Queries) ListReadableSchedulesAfter(ctx context.Context, arg ListReadab
 }
 
 const listReadableSchedulesFirstPage = `-- name: ListReadableSchedulesFirstPage :many
-SELECT c.id, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
+SELECT c.id, c.current_revision_no, c.group_id, c.mode, c.created_at, a.display_name AS creator_display_name,
        r.start_date, r.end_date, r.budget_vnd
 FROM (
     (SELECT s.id, s.group_id, s.creator_id, s.mode, s.current_revision_no, s.created_at
@@ -412,6 +474,7 @@ type ListReadableSchedulesFirstPageParams struct {
 
 type ListReadableSchedulesFirstPageRow struct {
 	ID                 pgtype.UUID
+	CurrentRevisionNo  int64
 	GroupID            pgtype.UUID
 	Mode               string
 	CreatedAt          pgtype.Timestamptz
@@ -445,6 +508,7 @@ func (q *Queries) ListReadableSchedulesFirstPage(ctx context.Context, arg ListRe
 		var i ListReadableSchedulesFirstPageRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.CurrentRevisionNo,
 			&i.GroupID,
 			&i.Mode,
 			&i.CreatedAt,
@@ -465,12 +529,16 @@ func (q *Queries) ListReadableSchedulesFirstPage(ctx context.Context, arg ListRe
 
 const listScheduleParticipants = `-- name: ListScheduleParticipants :many
 SELECT p.account_id, a.display_name, p.estimated_spend_vnd
-FROM schedules s
-JOIN schedule_participants p ON p.schedule_id = s.id AND p.revision_no = s.current_revision_no
+FROM schedule_participants p
 JOIN accounts a ON a.id = p.account_id
-WHERE s.id = $1
+WHERE p.schedule_id = $1 AND p.revision_no = $2
 ORDER BY p.account_id
 `
+
+type ListScheduleParticipantsParams struct {
+	ScheduleID pgtype.UUID
+	RevisionNo int64
+}
 
 type ListScheduleParticipantsRow struct {
 	AccountID         pgtype.UUID
@@ -478,10 +546,10 @@ type ListScheduleParticipantsRow struct {
 	EstimatedSpendVnd int64
 }
 
-// The travelers of the current revision with their display names. The cap is
+// The travelers of an explicit revision with their display names. The cap is
 // not selected: no read of a schedule returns it.
-func (q *Queries) ListScheduleParticipants(ctx context.Context, scheduleID pgtype.UUID) ([]ListScheduleParticipantsRow, error) {
-	rows, err := q.db.Query(ctx, listScheduleParticipants, scheduleID)
+func (q *Queries) ListScheduleParticipants(ctx context.Context, arg ListScheduleParticipantsParams) ([]ListScheduleParticipantsRow, error) {
+	rows, err := q.db.Query(ctx, listScheduleParticipants, arg.ScheduleID, arg.RevisionNo)
 	if err != nil {
 		return nil, err
 	}
@@ -502,11 +570,15 @@ func (q *Queries) ListScheduleParticipants(ctx context.Context, scheduleID pgtyp
 
 const listScheduleStopOptions = `-- name: ListScheduleStopOptions :many
 SELECT o.stop_id, o.account_id, o.option_id, o.quantity
-FROM schedules s
-JOIN schedule_stop_options o ON o.schedule_id = s.id AND o.revision_no = s.current_revision_no
-WHERE s.id = $1
+FROM schedule_stop_options o
+WHERE o.schedule_id = $1 AND o.revision_no = $2
 ORDER BY o.stop_id, o.account_id, o.option_id
 `
+
+type ListScheduleStopOptionsParams struct {
+	ScheduleID pgtype.UUID
+	RevisionNo int64
+}
 
 type ListScheduleStopOptionsRow struct {
 	StopID    pgtype.UUID
@@ -515,8 +587,8 @@ type ListScheduleStopOptionsRow struct {
 	Quantity  int64
 }
 
-func (q *Queries) ListScheduleStopOptions(ctx context.Context, scheduleID pgtype.UUID) ([]ListScheduleStopOptionsRow, error) {
-	rows, err := q.db.Query(ctx, listScheduleStopOptions, scheduleID)
+func (q *Queries) ListScheduleStopOptions(ctx context.Context, arg ListScheduleStopOptionsParams) ([]ListScheduleStopOptionsRow, error) {
+	rows, err := q.db.Query(ctx, listScheduleStopOptions, arg.ScheduleID, arg.RevisionNo)
 	if err != nil {
 		return nil, err
 	}
@@ -542,11 +614,15 @@ func (q *Queries) ListScheduleStopOptions(ctx context.Context, scheduleID pgtype
 
 const listScheduleStops = `-- name: ListScheduleStops :many
 SELECT st.stop_id, st.day_date, st.position, st.starts_at, st.ends_at, st.place_id
-FROM schedules s
-JOIN schedule_stops st ON st.schedule_id = s.id AND st.revision_no = s.current_revision_no
-WHERE s.id = $1
+FROM schedule_stops st
+WHERE st.schedule_id = $1 AND st.revision_no = $2
 ORDER BY st.day_date, st.position
 `
+
+type ListScheduleStopsParams struct {
+	ScheduleID pgtype.UUID
+	RevisionNo int64
+}
 
 type ListScheduleStopsRow struct {
 	StopID   pgtype.UUID
@@ -557,8 +633,8 @@ type ListScheduleStopsRow struct {
 	PlaceID  string
 }
 
-func (q *Queries) ListScheduleStops(ctx context.Context, scheduleID pgtype.UUID) ([]ListScheduleStopsRow, error) {
-	rows, err := q.db.Query(ctx, listScheduleStops, scheduleID)
+func (q *Queries) ListScheduleStops(ctx context.Context, arg ListScheduleStopsParams) ([]ListScheduleStopsRow, error) {
+	rows, err := q.db.Query(ctx, listScheduleStops, arg.ScheduleID, arg.RevisionNo)
 	if err != nil {
 		return nil, err
 	}
@@ -585,13 +661,17 @@ func (q *Queries) ListScheduleStops(ctx context.Context, scheduleID pgtype.UUID)
 }
 
 const listSchedulesParticipants = `-- name: ListSchedulesParticipants :many
-SELECT s.id AS schedule_id, p.account_id, a.display_name, p.estimated_spend_vnd
-FROM schedules AS s
-JOIN schedule_participants AS p ON p.schedule_id = s.id AND p.revision_no = s.current_revision_no
+SELECT target.schedule_id::uuid AS schedule_id, p.account_id, a.display_name, p.estimated_spend_vnd
+FROM ROWS FROM (unnest($1::uuid[]), unnest($2::integer[])) AS target (schedule_id, revision_no)
+JOIN schedule_participants AS p ON p.schedule_id = target.schedule_id::uuid AND p.revision_no = target.revision_no::integer
 JOIN accounts AS a ON a.id = p.account_id
-WHERE s.id = ANY($1::uuid[])
-ORDER BY s.id, p.account_id
+ORDER BY target.schedule_id, p.account_id
 `
+
+type ListSchedulesParticipantsParams struct {
+	ScheduleIds []pgtype.UUID
+	RevisionNos []int32
+}
 
 type ListSchedulesParticipantsRow struct {
 	ScheduleID        pgtype.UUID
@@ -600,11 +680,11 @@ type ListSchedulesParticipantsRow struct {
 	EstimatedSpendVnd int64
 }
 
-// The travelers of the current revision of each listed schedule with their
-// accepted estimates, in account order as the single read lists them. The cap is
-// not selected: no read of a schedule returns it.
-func (q *Queries) ListSchedulesParticipants(ctx context.Context, scheduleIds []pgtype.UUID) ([]ListSchedulesParticipantsRow, error) {
-	rows, err := q.db.Query(ctx, listSchedulesParticipants, scheduleIds)
+// The travelers of each listed schedule at its pinned revision with their
+// accepted estimates, in account order as the single read lists them. The cap
+// is not selected: no read of a schedule returns it.
+func (q *Queries) ListSchedulesParticipants(ctx context.Context, arg ListSchedulesParticipantsParams) ([]ListSchedulesParticipantsRow, error) {
+	rows, err := q.db.Query(ctx, listSchedulesParticipants, arg.ScheduleIds, arg.RevisionNos)
 	if err != nil {
 		return nil, err
 	}
