@@ -11,6 +11,35 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const advanceScheduleRevision = `-- name: AdvanceScheduleRevision :execrows
+UPDATE schedules
+SET current_revision_no = $1,
+    updated_at = $2
+WHERE id = $3 AND current_revision_no = $4
+`
+
+type AdvanceScheduleRevisionParams struct {
+	NextRevisionNo     int64
+	At                 pgtype.Timestamptz
+	ScheduleID         pgtype.UUID
+	ExpectedRevisionNo int64
+}
+
+// Moves the current revision pointer and updated_at to the newly inserted
+// successor revision when the expected revision still matches.
+func (q *Queries) AdvanceScheduleRevision(ctx context.Context, arg AdvanceScheduleRevisionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, advanceScheduleRevision,
+		arg.NextRevisionNo,
+		arg.At,
+		arg.ScheduleID,
+		arg.ExpectedRevisionNo,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getSchedule = `-- name: GetSchedule :one
 SELECT s.id, r.revision_no, s.creator_id, a.display_name AS creator_display_name, s.group_id, s.mode, s.created_at,
        r.checked_release_id, c.version AS release_version, r.origin_place_id, r.day_windows, r.budget_vnd, r.warnings,
@@ -148,20 +177,21 @@ func (q *Queries) GetScheduleSaveRequest(ctx context.Context, arg GetScheduleSav
 
 const insertPlanningCalendarUses = `-- name: InsertPlanningCalendarUses :exec
 INSERT INTO planning_calendar_uses (id, schedule_id, revision_no, calendar_release_id, calendar_year)
-SELECT gen_random_uuid(), $1, 1, r.id, r.calendar_year
+SELECT gen_random_uuid(), $1, $2, r.id, r.calendar_year
 FROM holiday_calendar_releases r
-WHERE r.version = ANY($2::text[])
+WHERE r.version = ANY($3::text[])
 `
 
 type InsertPlanningCalendarUsesParams struct {
 	ScheduleID pgtype.UUID
+	RevisionNo *int64
 	Versions   []string
 }
 
 // Records the holiday calendar releases the revision relied on, one per covered
 // year that has a release. The year comes from the release itself.
 func (q *Queries) InsertPlanningCalendarUses(ctx context.Context, arg InsertPlanningCalendarUsesParams) error {
-	_, err := q.db.Exec(ctx, insertPlanningCalendarUses, arg.ScheduleID, arg.Versions)
+	_, err := q.db.Exec(ctx, insertPlanningCalendarUses, arg.ScheduleID, arg.RevisionNo, arg.Versions)
 	return err
 }
 
@@ -196,22 +226,24 @@ func (q *Queries) InsertSchedule(ctx context.Context, arg InsertScheduleParams) 
 
 const insertScheduleParticipant = `-- name: InsertScheduleParticipant :exec
 INSERT INTO schedule_participants (schedule_id, revision_no, account_id, personal_cap_vnd, estimated_spend_vnd)
-VALUES ($1, 1, $2, $3, $4)
+VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertScheduleParticipantParams struct {
 	ScheduleID        pgtype.UUID
+	RevisionNo        int64
 	AccountID         pgtype.UUID
 	CapAtAcceptance   *int64
 	EstimatedSpendVnd int64
 }
 
-// One traveler of revision 1 with the accepted estimate and the traveler's own
-// cap at acceptance, null for none. This is the schedule's own snapshot: the
-// caps themselves are read only through the Travel Groups locked read.
+// One traveler of an accepted revision with the accepted estimate and the
+// traveler's own cap at acceptance, null for none. This is the schedule's own
+// snapshot: the caps themselves are read only through the Travel Groups locked read.
 func (q *Queries) InsertScheduleParticipant(ctx context.Context, arg InsertScheduleParticipantParams) error {
 	_, err := q.db.Exec(ctx, insertScheduleParticipant,
 		arg.ScheduleID,
+		arg.RevisionNo,
 		arg.AccountID,
 		arg.CapAtAcceptance,
 		arg.EstimatedSpendVnd,
@@ -223,13 +255,14 @@ const insertScheduleRevision = `-- name: InsertScheduleRevision :exec
 INSERT INTO schedule_revisions
     (schedule_id, revision_no, accepted_by, accepted_at, checked_release_id, origin_place_id,
      start_date, end_date, day_windows, budget_vnd, warnings, weather_evidence, originating_run_id)
-VALUES ($1, 1, $2, $3, $4, $5,
-        $6, $7, $8::jsonb, $9,
-        $10::jsonb, $11::jsonb, $12)
+VALUES ($1, $2, $3, $4, $5, $6,
+        $7, $8, $9::jsonb, $10,
+        $11::jsonb, $12::jsonb, $13)
 `
 
 type InsertScheduleRevisionParams struct {
 	ScheduleID       pgtype.UUID
+	RevisionNo       int64
 	AcceptedBy       pgtype.UUID
 	At               pgtype.Timestamptz
 	CheckedReleaseID pgtype.UUID
@@ -246,6 +279,7 @@ type InsertScheduleRevisionParams struct {
 func (q *Queries) InsertScheduleRevision(ctx context.Context, arg InsertScheduleRevisionParams) error {
 	_, err := q.db.Exec(ctx, insertScheduleRevision,
 		arg.ScheduleID,
+		arg.RevisionNo,
 		arg.AcceptedBy,
 		arg.At,
 		arg.CheckedReleaseID,
@@ -292,12 +326,13 @@ func (q *Queries) InsertScheduleSaveRequest(ctx context.Context, arg InsertSched
 const insertScheduleStop = `-- name: InsertScheduleStop :exec
 INSERT INTO schedule_stops
     (schedule_id, revision_no, stop_id, day_date, position, starts_at, ends_at, checked_release_id, place_id)
-VALUES ($1, 1, $2, $3, $4, $5,
-        $6, $7, $8)
+VALUES ($1, $2, $3, $4, $5, $6,
+        $7, $8, $9)
 `
 
 type InsertScheduleStopParams struct {
 	ScheduleID       pgtype.UUID
+	RevisionNo       int64
 	StopID           pgtype.UUID
 	DayDate          pgtype.Date
 	Position         int32
@@ -310,6 +345,7 @@ type InsertScheduleStopParams struct {
 func (q *Queries) InsertScheduleStop(ctx context.Context, arg InsertScheduleStopParams) error {
 	_, err := q.db.Exec(ctx, insertScheduleStop,
 		arg.ScheduleID,
+		arg.RevisionNo,
 		arg.StopID,
 		arg.DayDate,
 		arg.Position,
@@ -324,12 +360,13 @@ func (q *Queries) InsertScheduleStop(ctx context.Context, arg InsertScheduleStop
 const insertScheduleStopOption = `-- name: InsertScheduleStopOption :exec
 INSERT INTO schedule_stop_options
     (schedule_id, revision_no, stop_id, account_id, option_id, checked_release_id, place_id, quantity)
-VALUES ($1, 1, $2, $3, $4,
-        $5, $6, $7)
+VALUES ($1, $2, $3, $4, $5,
+        $6, $7, $8)
 `
 
 type InsertScheduleStopOptionParams struct {
 	ScheduleID       pgtype.UUID
+	RevisionNo       int64
 	StopID           pgtype.UUID
 	AccountID        pgtype.UUID
 	OptionID         string
@@ -341,6 +378,7 @@ type InsertScheduleStopOptionParams struct {
 func (q *Queries) InsertScheduleStopOption(ctx context.Context, arg InsertScheduleStopOptionParams) error {
 	_, err := q.db.Exec(ctx, insertScheduleStopOption,
 		arg.ScheduleID,
+		arg.RevisionNo,
 		arg.StopID,
 		arg.AccountID,
 		arg.OptionID,
@@ -780,6 +818,36 @@ SELECT pg_advisory_xact_lock_shared(1414547780, $1::integer)
 func (q *Queries) LockPublicationShared(ctx context.Context, scope int32) error {
 	_, err := q.db.Exec(ctx, lockPublicationShared, scope)
 	return err
+}
+
+const lockScheduleForUpdate = `-- name: LockScheduleForUpdate :one
+SELECT id, creator_id, group_id, mode, current_revision_no
+FROM schedules
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockScheduleForUpdateRow struct {
+	ID                pgtype.UUID
+	CreatorID         pgtype.UUID
+	GroupID           pgtype.UUID
+	Mode              string
+	CurrentRevisionNo int64
+}
+
+// Locks the saved schedule header row until the transaction ends so concurrent
+// shared updates serialize on the pointer check and successor insert.
+func (q *Queries) LockScheduleForUpdate(ctx context.Context, scheduleID pgtype.UUID) (LockScheduleForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, lockScheduleForUpdate, scheduleID)
+	var i LockScheduleForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatorID,
+		&i.GroupID,
+		&i.Mode,
+		&i.CurrentRevisionNo,
+	)
+	return i, err
 }
 
 const markPlanningSessionSaved = `-- name: MarkPlanningSessionSaved :one
