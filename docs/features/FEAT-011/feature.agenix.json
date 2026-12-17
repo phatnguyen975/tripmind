@@ -49,6 +49,17 @@
       "revision": "0e1a3ca897cf4b24fa94e50a32b5e22feed8b9b2"
     }
   ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver separately verifiable Go backend and React web tracks coordinated by the pinned Stop Feedback OpenAPI contract and additive Schedule.revision field. The backend track owns migration 00019+ (stop_reports with scoped FK, reason check, uniqueness constraint, and pagination indexes), sqlc queries in stopfeedbacksql, consumer-owned ports to planning/groups/accounts, additive sanitized violations on validation events in agent_run_events (with legacy checkpoint fallback), and the five HTTP operations with Cache-Control: no-store and RFC 9457 problems. Verify the backend with deterministic unit/application tests (TS-14), in-process HTTP contract tests (TS-03), and Testcontainers PostgreSQL 18 integration tests (TS-02) covering concurrent duplicate prevention, stale revisions, revoked access, and durable run evidence. The web track owns features/stop-feedback (API queries, My Stop Reports, Admin Stop Reports, Admin Run Evidence Detail), Report stop modal and schedule-scoped reports on SchedulePage, /plans entry link, and admin nav in AppShell. Verify the web track with Vitest component tests using contract-aligned responses (TS-07) and Chromium accessibility/reflow checks (TS-08). A dedicated integration ticket depends on both tracks and proves UJ-06 end-to-end through Chromium, the running Go API, Postman CLI (TS-15), and isolated PostgreSQL.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-011/spec.md#nfr-004-integrated-acceptance-and-exposure-boundary",
+        "revision": "b04f3af4c7208bb7af2f6c7d84b8e2f353be1341"
+      }
+    ],
+    "exposure-boundary": "Keep unfinished stop-feedback routes, UI controls, and HTTP operations confined to isolated development, CI, and authorized release verification until both tracks, integrated UJ-06 journeys (TS-06, TS-08, TS-15), and release checks pass and separate release authorization is obtained."
+  },
   "quality-allocations": [
     {
       "requirement-ref": {
