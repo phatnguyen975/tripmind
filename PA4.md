@@ -147,4 +147,4 @@ Verified directly against `https://tripmind-backend-ioks.onrender.com` (with `Or
 
 ## Red-team report
 
-Our team was not assigned a target team, so no red-team report was written. [docs/red-team](docs/red-team/README.md) records this.
+Our team had not received a red-team target by the deadline, so no report was written. [docs/red-team](docs/red-team/README.md) describes the situation.
