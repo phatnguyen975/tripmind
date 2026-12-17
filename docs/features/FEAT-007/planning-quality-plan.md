@@ -377,7 +377,21 @@ Plans varied in length across batches. The published scorer measures validity. I
 - [x] Report timed and failed requests from the manifest alongside the scorer's latency, which is calculated from exported plans. Preserve the complete evidence for each attempt.
 - Batch failure recovery was unnecessary for batch 1 because all 12 requests completed and passed.
 - [x] Complete the PRD three-run comparison on the same commit, model, and published inputs.
-- [ ] Record project-owned and held-out results as separate release evidence under the test strategy.
+- [x] Record the passing project-owned CI result separately from the development baseline.
+- [ ] Record held-out results as separate release evidence under the test strategy.
+
+### PR 791 evaluation gate
+
+The required Application CI Gate blocked PR 791 at head `f661c93`. The project scorer reported a missing plan for o09 after the proposal reached its processing limit. The [blocked run snapshot](../../../tests/evaluation/dev-run/pr791-f661c93/blocked-run.json) preserves the verdict.
+
+Commit `3baa785` compacted proposal scoring for groups above eight travelers. Its [CI run](https://github.com/phatnguyen975/tripmind/actions/runs/50000947272) evaluated merge revision `0241a11` with `proposal-20 / generation-12` and `levuphong2909/gemini-3.8-flash-high`. The backend check and required gate both passed.
+
+| Workload | Valid plans | Correct calls | p90 (s) | Slowest (s) | Max calls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Published development | 12 / 12 | 87 / 87 | 46.343 | 50.066 | 9 |
+| Project-owned | 10 / 10 | 72 / 72 | 44.878 | 50.657 | 9 |
+
+Both sets had zero violations and zero over-budget plans. o09 completed in 50.657 s with seven tool calls. See the [passing run snapshot](../../../tests/evaluation/dev-run/pr791-3baa785/passing-run.json). This CI result covers the newer planner revision. The earlier three-batch comparison remains attributed to `1ecba74`.
 
 ## Phase 5 — Measure time to valid Save
 
