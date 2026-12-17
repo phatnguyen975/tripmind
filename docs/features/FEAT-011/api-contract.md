@@ -1,0 +1,45 @@
+# FEAT-011 — API Contract Notes
+
+The [OpenAPI document](../../contracts/openapi.yaml) owns the HTTP wire contract. FEAT-011 adds five operations under the `Stop Feedback` tag and adds one optional additive `revision` field to the existing `Schedule` schema. Behavior and acceptance stay in the [behavior specification](spec.md).
+
+| Operation                                                                                      | Contract                                                                                     | Spec                           |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------ |
+| `POST /schedules/{scheduleId}/stop-reports` — submit an immutable stop report                  | [schedule-stop-reports.yaml](../../contracts/paths/stop-feedback/schedule-stop-reports.yaml) | FR-001, FR-005, BR-001–BR-003  |
+| `GET /schedules/{scheduleId}/stop-reports` — list reports for one accessible schedule          | [schedule-stop-reports.yaml](../../contracts/paths/stop-feedback/schedule-stop-reports.yaml) | FR-002, FR-005, BR-004, BR-005 |
+| `GET /stop-reports` — list the member's own reports across accessible schedules                | [stop-reports.yaml](../../contracts/paths/stop-feedback/stop-reports.yaml)                   | FR-002, FR-005, BR-004, BR-005 |
+| `GET /admin/stop-reports` — list and filter all stop reports                                   | [admin-stop-reports.yaml](../../contracts/paths/stop-feedback/admin-stop-reports.yaml)       | FR-003, FR-005, BR-004, BR-005 |
+| `GET /admin/stop-reports/{reportId}` — inspect report details and sanitized agent run evidence | [admin-stop-report.yaml](../../contracts/paths/stop-feedback/admin-stop-report.yaml)         | FR-004, FR-005, BR-004, BR-005 |
+| `GET /schedules/{scheduleId}` (additive `revision` field on `Schedule`)                        | [schedule.yaml](../../contracts/components/schemas/planning/schedule.yaml)                   | FR-001, BR-002                 |
+
+## Interface Decisions
+
+- **Unified `revision` on `Schedule` for Web Consumers:** `Schedule` gains an optional top-level `revision` (`1` for individual schedules, equal to `sharedEdit.revision` for group schedules) so the web client has a single consistent revision source when calling `POST /schedules/{scheduleId}/stop-reports`. While rolling out against older backends that omit `revision`, the web client falls back to `schedule.sharedEdit?.revision ?? 1`.
+- **Two Distinct `409` Conflict Types on Report Submission:**
+  - `urn:tripmind:problem:stop-report-revision-stale` carries `currentRevision` so the web client can immediately prompt the traveler to reload the latest schedule revision after a FEAT-014 shared update.
+  - `urn:tripmind:problem:stop-report-duplicate` signals that the same member already reported `(scheduleId, revision, stopId, reason)` (including concurrent duplicate retries) while leaving the existing report intact.
+- **Traveler vs Administrator Projections:** `TravelerStopReport` includes `isCurrentRevision`, `isOwnReport`, `group`, and bilingual `stop.place` facts (`nameVi`, `nameEn`) so the web client can render both "My Reports" and schedule-scoped report panels without N+1 schedule fetches, while strictly omitting `originatingRunId` and `runEvidence`. Only `AdminStopReportSummary` and `AdminStopReportDetail` expose `originatingRunId` and sanitized `runEvidence`.
+- **Order of Checks and Non-Disclosure:** Active members without read access to a schedule receive `404 schedule-not-found` on both `GET` and `POST /schedules/{scheduleId}/stop-reports`, indistinguishable from an unknown schedule or unsaved draft. Non-member roles and suspended accounts receive `403 access-denied` before any schedule lookup.
+
+## Compatibility
+
+All five `Stop Feedback` operations, new schemas/parameters/responses, and the `Stop Feedback` tag are strictly additive. Adding optional `revision` to [schedule.yaml](../../contracts/components/schemas/planning/schedule.yaml) is backward-compatible for all existing FEAT-004 and FEAT-014 consumers; no existing required fields, status codes, or error types change.
+
+## Persistence Handoff
+
+| API Requirement                                        | Database Baseline Today and Data-Step Impact                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stop_reports` storage and unique duplicate prevention | [`stop_reports`](../../blueprint/database-design.md#stop_reports) is defined in Database Design but has no migration yet (next additive migration `00019+`). Add a unique constraint/index on `(reporter_id, schedule_id, revision_no, stop_id, reason)` to enforce `BR-003` atomically under concurrent writes.                  |
+| Traveler and administrator newest-first pagination     | Use `stop_reports(reporter_id, reported_at DESC, id)` and `stop_reports(schedule_id, revision_no, stop_id, reported_at DESC, id)`, plus an admin newest-first access path `(reported_at DESC, id)` (assessed in `agx-spec FEAT-011 data`).                                                                                        |
+| `runEvidence.blockedViolations` across repair rounds   | `agent_runs.stage_data` currently retains the kept/final `Violations`, while `agent_run_events` stores `tool`, `origin`, `argumentsValid`, and timing. Assess additive sanitized `violations` metadata on `validation` events in `agx-spec FEAT-011 data` so blocked violations from earlier repair rounds are preserved durably. |
+
+## Conformance Handoff
+
+| Behavior Acceptance | Contract Boundary to Exercise                                                                                                                                                                                                                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AC-001`–`AC-003`   | `POST /schedules/{scheduleId}/stop-reports` `201`, `401`, `403`, and `404` across individual creator, non-participant group member (after creator suspension), outside member, business, admin, suspended account, and unsaved draft.                                                                                                           |
+| `AC-004`–`AC-006`   | All four `reason` values on past schedules without an active checked release; `422 invalid-input` for unsupported reason, unexpected `note` field, or unknown `stopId`; `409 stop-report-revision-stale` with `currentRevision` and preservation of prior-revision reports.                                                                     |
+| `AC-007`–`AC-008`   | Concurrent identical `POST` yields one `201` and one `409 stop-report-duplicate`; distinct reasons or distinct group members return `201`; fresh reads confirm unchanged checked places and schedules.                                                                                                                                          |
+| `AC-009`–`AC-011`   | `GET /stop-reports` and `GET /schedules/{scheduleId}/stop-reports` newest-first cursor pagination, `reason`/`stopId`/`revision` filters, `400 invalid-stop-report-query`, revoked group exclusion, `403` for business accounts, `Cache-Control: no-store`, and absence of `originatingRunId`/`runEvidence`.                                     |
+| `AC-012`–`AC-014`   | `GET /admin/stop-reports` filtering (`reason`, `mode`, `scheduleId`, `runId`, `400 invalid-stop-report-query`) and `GET /admin/stop-reports/{reportId}` (`200` with sanitized `runEvidence` for Agent Mode after edits/telemetry expiry, `runEvidence: null` for Manual Mode, `404 stop-report-not-found`, `401`/`403` for non-administrators). |
+
+Contract tests belong under `docs/contracts/tests/contract/stop-feedback/` and Postman API scenarios under `docs/contracts/tests/api/stop-feedback/`, run against an isolated backend per [docs/contracts/README.md](../../contracts/README.md). None of these live checks has run yet because the endpoints are not implemented.

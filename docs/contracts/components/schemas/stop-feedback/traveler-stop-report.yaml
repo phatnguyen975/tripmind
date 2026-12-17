@@ -1,0 +1,94 @@
+type: object
+additionalProperties: false
+description: Traveler-facing projection of an immutable stop report. Omits internal agent run provenance, privileged logs, email addresses, and personal caps.
+required:
+  - reportId
+  - scheduleId
+  - revision
+  - isCurrentRevision
+  - mode
+  - scope
+  - group
+  - stop
+  - reason
+  - reporter
+  - isOwnReport
+  - reportedAt
+properties:
+  reportId:
+    $ref: ./report-id.yaml
+  scheduleId:
+    $ref: ../planning/schedule-id.yaml
+  revision:
+    $ref: ../planning/revision.yaml
+  isCurrentRevision:
+    type: boolean
+    description: True when `revision` matches the schedule's current accepted revision. Helps the web client distinguish historical reports from earlier revisions.
+    examples:
+      - true
+  mode:
+    $ref: ../planning/planning-mode.yaml
+  scope:
+    $ref: ../planning/trip-scope.yaml
+  group:
+    description: Group metadata for a group schedule, or `null` for an individual schedule.
+    oneOf:
+      - $ref: ../planning/group-ref.yaml
+      - type: "null"
+  stop:
+    $ref: ./stop-report-stop.yaml
+  reason:
+    $ref: ./report-reason.yaml
+  reporter:
+    type: object
+    additionalProperties: false
+    description: Public member identity of the traveler who submitted the report.
+    required:
+      - memberId
+      - displayName
+    properties:
+      memberId:
+        $ref: ../groups/member-id.yaml
+      displayName:
+        type: string
+        minLength: 1
+        examples:
+          - Linh
+  isOwnReport:
+    type: boolean
+    description: True when the authenticated member submitted this report.
+    examples:
+      - true
+  reportedAt:
+    type: string
+    format: date-time
+    description: Server timestamp when the report was recorded.
+    examples:
+      - "2026-12-18T03:15:00Z"
+examples:
+  - reportId: 8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e
+    scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+    revision: 1
+    isCurrentRevision: true
+    mode: manual
+    scope: group
+    group:
+      groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+      name: Saigon Weekend
+    stop:
+      stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+      dayDate: "2027-01-01"
+      startMinute: 540
+      endMinute: 630
+      place:
+        placeId: p015
+        nameVi: Nhà thờ Đức Bà Sài Gòn
+        nameEn: Saigon Notre-Dame Cathedral Basilica
+        indoorOutdoor: outdoor
+        available: true
+    reason: closed
+    reporter:
+      memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+      displayName: Linh
+    isOwnReport: true
+    reportedAt: "2026-12-18T03:15:00Z"

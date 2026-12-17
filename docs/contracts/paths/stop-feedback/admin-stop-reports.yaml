@@ -1,0 +1,141 @@
+get:
+  operationId: listAdminStopReports
+  tags:
+    - Stop Feedback
+  summary: List and filter all stop reports for administrators
+  description: |-
+    ### Access
+
+    Requires an active `admin` account (`BR-004`). Signed-out callers receive `401 invalid-access-token`; `member`, `business`, and pending or suspended accounts receive `403 access-denied`.
+
+    ### Content and Provenance
+
+    Returns stop reports across all individual and group schedules, regardless of reporter or group membership. Each item indicates whether agent run provenance exists via `originatingRunId` (a UUID for Agent Mode schedules, preserved even after manual edits before Save or later shared updates; `null` for Manual Mode schedules). Use `GET /admin/stop-reports/{reportId}` to inspect the full sanitized `runEvidence` (`FR-004`).
+
+    This list does not depend on an active checked release (`FR-005`).
+
+    ### Filters and Pagination
+
+    - Optional filters: `reason`, `mode` (`manual` or `agent`), `scheduleId`, and `runId`.
+    - Ordering: newest `reportedAt` first, tie-broken deterministically by `reportId`.
+    - Follow `nextCursor` unchanged with the same filter parameters; `limit` (`1`–`50`, default `20`) may change. `nextCursor` is `null` on the last page. An empty `items` array is valid.
+    - Unknown, repeated, or malformed parameters return `400 invalid-stop-report-query`.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-011 `AC-010`, `AC-012`, and `AC-014`.
+  security:
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/stop-feedback/reason.yaml
+    - name: mode
+      in: query
+      description: Filter reports by the schedule's original planning mode (`manual` or `agent`).
+      schema:
+        $ref: ../../components/schemas/planning/planning-mode.yaml
+    - name: scheduleId
+      in: query
+      description: Filter reports belonging to a specific saved schedule.
+      schema:
+        $ref: ../../components/schemas/planning/schedule-id.yaml
+    - name: runId
+      in: query
+      description: Filter reports linked to a specific originating Agent Mode run.
+      schema:
+        $ref: ../../components/schemas/planning/agent-run-id.yaml
+    - $ref: ../../components/parameters/stop-feedback/limit.yaml
+    - $ref: ../../components/parameters/stop-feedback/cursor.yaml
+  responses:
+    "200":
+      description: One page of stop reports for administrator inspection.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Stop reports on this page.
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/stop-feedback/admin-stop-report-summary.yaml
+                examples:
+                  - - reportId: 8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e
+                      scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+                      revision: 2
+                      isCurrentRevision: true
+                      mode: agent
+                      scope: group
+                      group:
+                        groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+                        name: Saigon Weekend
+                      stop:
+                        stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                        dayDate: "2027-01-01"
+                        startMinute: 540
+                        endMinute: 630
+                        place:
+                          placeId: p015
+                          nameVi: Nhà thờ Đức Bà Sài Gòn
+                          nameEn: Saigon Notre-Dame Cathedral Basilica
+                          indoorOutdoor: outdoor
+                          available: true
+                      reason: too_far
+                      reporter:
+                        accountId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                        displayName: Linh
+                      reportedAt: "2026-12-18T03:15:00Z"
+                      originatingRunId: 5a7b9c1d-3e5f-4a7b-9c1d-3e5f7a9b1c3d
+              nextCursor:
+                description: Cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - null
+          example:
+            items:
+              - reportId: 8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e
+                scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+                revision: 2
+                isCurrentRevision: true
+                mode: agent
+                scope: group
+                group:
+                  groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+                  name: Saigon Weekend
+                stop:
+                  stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                  dayDate: "2027-01-01"
+                  startMinute: 540
+                  endMinute: 630
+                  place:
+                    placeId: p015
+                    nameVi: Nhà thờ Đức Bà Sài Gòn
+                    nameEn: Saigon Notre-Dame Cathedral Basilica
+                    indoorOutdoor: outdoor
+                    available: true
+                reason: too_far
+                reporter:
+                  accountId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                  displayName: Linh
+                reportedAt: "2026-12-18T03:15:00Z"
+                originatingRunId: 5a7b9c1d-3e5f-4a7b-9c1d-3e5f7a9b1c3d
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/stop-feedback/invalid-list-query.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/stop-feedback/admin-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -1,0 +1,19 @@
+description: Problem returned when a stop-report submission targets a stale schedule revision.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    required:
+      - currentRevision
+    properties:
+      type:
+        const: urn:tripmind:problem:stop-report-revision-stale
+      status:
+        const: 409
+      currentRevision:
+        $ref: ../planning/revision.yaml
+examples:
+  - type: urn:tripmind:problem:stop-report-revision-stale
+    title: This itinerary changed
+    status: 409
+    detail: Reload the latest itinerary revision before reporting this stop.
+    currentRevision: 2

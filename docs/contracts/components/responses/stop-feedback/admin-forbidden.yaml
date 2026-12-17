@@ -1,0 +1,13 @@
+description: Only active administrator accounts can list all stop reports or inspect linked agent run evidence. Members, business accounts, and pending or suspended accounts receive `access-denied` without revealing report or run data.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:access-denied
+      title: Administrator access required
+      status: 403
+      detail: Only active administrators can inspect all stop reports and agent run evidence.

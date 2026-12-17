@@ -33,6 +33,9 @@ properties:
         description: Eligibility of the saved first date in Ho Chi Minh City. Preview and update recheck current authority, evidence, and limits.
   scheduleId:
     $ref: ./schedule-id.yaml
+  revision:
+    $ref: ./revision.yaml
+    description: Current accepted revision number of this schedule. Always `1` for individual schedules and equal to `sharedEdit.revision` for group schedules. Older servers may omit it.
   mode:
     $ref: ./planning-mode.yaml
   scope:
@@ -114,6 +117,7 @@ properties:
       - type: "null"
 examples:
   - scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+    revision: 4
     sharedEdit:
       revision: 4
       state: editable

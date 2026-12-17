@@ -29,6 +29,8 @@ tags:
     description: Administrator daily Agent Mode limits and their change history.
   - name: Promotional Moderation
     description: Administrator moderation queue, inspection, approval, rejection and removal of business promotional posts.
+  - name: Stop Feedback
+    description: Traveler stop reports on saved schedules and administrator inspection of linked sanitized agent run evidence.
 paths:
   /health:
     $ref: ./paths/system/health.yaml
@@ -140,6 +142,10 @@ paths:
     $ref: ./paths/planning/schedule.yaml
   /schedules/{scheduleId}/evaluation:
     $ref: ./paths/planning/shared-schedule-evaluation.yaml
+  /schedules/{scheduleId}/stop-reports:
+    $ref: ./paths/stop-feedback/schedule-stop-reports.yaml
+  /stop-reports:
+    $ref: ./paths/stop-feedback/stop-reports.yaml
   /posts:
     $ref: ./paths/publishing/posts.yaml
   /posts/{postId}:
@@ -174,6 +180,10 @@ paths:
     $ref: ./paths/publishing/admin-promotion-rejection.yaml
   /admin/promotions/{postId}/removal:
     $ref: ./paths/publishing/admin-promotion-removal.yaml
+  /admin/stop-reports:
+    $ref: ./paths/stop-feedback/admin-stop-reports.yaml
+  /admin/stop-reports/{reportId}:
+    $ref: ./paths/stop-feedback/admin-stop-report.yaml
 components:
   securitySchemes:
     accessToken:

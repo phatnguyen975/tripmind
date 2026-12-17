@@ -1,0 +1,7 @@
+name: cursor
+in: query
+description: Opaque `nextCursor` returned by the previous page. Send unchanged with the same filter parameters.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 512

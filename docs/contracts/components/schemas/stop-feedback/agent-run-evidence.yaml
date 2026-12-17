@@ -1,0 +1,264 @@
+type: object
+additionalProperties: false
+description: |-
+  Sanitized, durable execution evidence for the originating Agent Mode run. Retained in PostgreSQL so stop reports remain traceable after short-lived telemetry expires.
+
+  Excludes raw model prompts and responses, provider credentials, privileged operational logs, personal caps, member names, and email addresses.
+required:
+  - runId
+  - status
+  - toolAttemptCount
+  - repairRoundsUsed
+  - processingMs
+  - toolCalls
+  - repairs
+  - blockedViolations
+properties:
+  runId:
+    $ref: ../planning/agent-run-id.yaml
+  status:
+    type: string
+    minLength: 1
+    description: Recorded status of the originating agent run.
+    examples:
+      - completed
+  toolAttemptCount:
+    type: integer
+    minimum: 0
+    description: Cumulative tool attempts accounted for this run, including rejected attempts.
+    examples:
+      - 7
+  repairRoundsUsed:
+    type: integer
+    minimum: 0
+    description: Number of repair rounds executed by this run.
+    examples:
+      - 1
+  processingMs:
+    type: integer
+    minimum: 0
+    description: Cumulative active processing duration in milliseconds, excluding time waiting for candidate confirmation.
+    examples:
+      - 18420
+  toolCalls:
+    type: array
+    description: Sanitized tool-call and validation attempts recorded for this run, ordered by `eventNo`.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - eventNo
+        - stageRevision
+        - tool
+        - origin
+        - argumentsValid
+        - outcome
+        - recordedAt
+        - durationMs
+      properties:
+        eventNo:
+          type: integer
+          minimum: 1
+          description: Stable event sequence number within the run.
+          examples:
+            - 4
+        stageRevision:
+          type: integer
+          minimum: 1
+          description: Execution stage revision that recorded this attempt.
+          examples:
+            - 2
+        tool:
+          description: Tool name from the approved seven-tool catalog, or `null` when an unknown tool was rejected.
+          oneOf:
+            - type: string
+              enum:
+                - get_profile
+                - search_places
+                - get_menu
+                - get_travel_time
+                - get_weather
+                - compute_cost
+                - validate_plan
+            - type: "null"
+          examples:
+            - validate_plan
+        origin:
+          description: Whether the call originated from the model or the backend's mandatory check, or `null` if unavailable.
+          oneOf:
+            - type: string
+              enum:
+                - model
+                - backend
+            - type: "null"
+          examples:
+            - backend
+        argumentsValid:
+          description: Whether the tool call's arguments passed JSON schema validation, or `null` when not applicable.
+          oneOf:
+            - type: boolean
+            - type: "null"
+          examples:
+            - true
+        outcome:
+          type: string
+          enum:
+            - reserved
+            - succeeded
+            - rejected
+            - interrupted
+            - failed
+          description: Recorded attempt outcome.
+          examples:
+            - succeeded
+        recordedAt:
+          type: string
+          format: date-time
+          description: Server timestamp when the event was recorded.
+          examples:
+            - "2026-12-17T09:12:04Z"
+        durationMs:
+          description: Elapsed execution time in milliseconds when settled, or `null` if unavailable.
+          oneOf:
+            - type: integer
+              minimum: 0
+            - type: "null"
+          examples:
+            - 42
+  repairs:
+    type: array
+    description: Repair round events executed during this run, ordered by `eventNo`.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - eventNo
+        - stageRevision
+        - round
+        - outcome
+        - recordedAt
+        - durationMs
+      properties:
+        eventNo:
+          type: integer
+          minimum: 1
+          examples:
+            - 9
+        stageRevision:
+          type: integer
+          minimum: 1
+          examples:
+            - 3
+        round:
+          type: integer
+          minimum: 1
+          description: 1-based repair round number within the run.
+          examples:
+            - 1
+        outcome:
+          type: string
+          enum:
+            - reserved
+            - succeeded
+            - rejected
+            - interrupted
+            - failed
+          examples:
+            - succeeded
+        recordedAt:
+          type: string
+          format: date-time
+          examples:
+            - "2026-12-17T09:12:10Z"
+        durationMs:
+          oneOf:
+            - type: integer
+              minimum: 0
+            - type: "null"
+          examples:
+            - 3150
+  blockedViolations:
+    type: array
+    description: Blocked schedule-validation violations recorded during generation, repair, or final validation of this run.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - eventNo
+        - code
+        - date
+        - placeId
+        - stopId
+      properties:
+        eventNo:
+          description: Originating validation event sequence number, or `null` when derived from a run checkpoint summary.
+          oneOf:
+            - type: integer
+              minimum: 1
+            - type: "null"
+          examples:
+            - 8
+        code:
+          type: string
+          minLength: 1
+          description: Stable schedule-validation rule code that blocked acceptance.
+          examples:
+            - outdoorRain
+        date:
+          description: Local trip date affected by the violation, or `null` if not date-specific.
+          oneOf:
+            - $ref: ../planning/local-date.yaml
+            - type: "null"
+          examples:
+            - "2027-01-01"
+        placeId:
+          description: Affected checked place identifier when recorded, or `null`.
+          oneOf:
+            - $ref: ../places/place-id.yaml
+            - type: "null"
+          examples:
+            - p015
+        stopId:
+          description: Affected stop identifier when recorded, or `null`.
+          oneOf:
+            - type: string
+              format: uuid
+            - type: "null"
+          examples:
+            - null
+examples:
+  - runId: 5a7b9c1d-3e5f-4a7b-9c1d-3e5f7a9b1c3d
+    status: completed
+    toolAttemptCount: 7
+    repairRoundsUsed: 1
+    processingMs: 18420
+    toolCalls:
+      - eventNo: 4
+        stageRevision: 2
+        tool: search_places
+        origin: model
+        argumentsValid: true
+        outcome: succeeded
+        recordedAt: "2026-12-17T09:12:01Z"
+        durationMs: 35
+      - eventNo: 8
+        stageRevision: 2
+        tool: validate_plan
+        origin: backend
+        argumentsValid: true
+        outcome: succeeded
+        recordedAt: "2026-12-17T09:12:04Z"
+        durationMs: 18
+    repairs:
+      - eventNo: 9
+        stageRevision: 3
+        round: 1
+        outcome: succeeded
+        recordedAt: "2026-12-17T09:12:10Z"
+        durationMs: 3150
+    blockedViolations:
+      - eventNo: 8
+        code: outdoorRain
+        date: "2027-01-01"
+        placeId: p015
+        stopId: null

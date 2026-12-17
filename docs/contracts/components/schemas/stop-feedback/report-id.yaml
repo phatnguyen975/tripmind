@@ -1,0 +1,5 @@
+type: string
+format: uuid
+description: Server-assigned identifier for an immutable stop report.
+examples:
+  - 8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e
