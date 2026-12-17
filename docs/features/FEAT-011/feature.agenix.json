@@ -75,5 +75,42 @@
       },
       "responsibility": "NFR-06. Trace agent-stop reports to the corresponding run ID and searchable evidence."
     }
+  ],
+  "tickets": [
+    {
+      "id": "FEAT-011-T01",
+      "native-ref": {
+        "number": 805,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/805"
+      }
+    },
+    {
+      "id": "FEAT-011-T02",
+      "native-ref": {
+        "number": 806,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/806"
+      }
+    },
+    {
+      "id": "FEAT-011-T03",
+      "native-ref": {
+        "number": 807,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/807"
+      }
+    },
+    {
+      "id": "FEAT-011-T04",
+      "native-ref": {
+        "number": 808,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/808"
+      }
+    },
+    {
+      "id": "FEAT-011-T05",
+      "native-ref": {
+        "number": 809,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/809"
+      }
+    }
   ]
 }
