@@ -1,0 +1,279 @@
+parameters:
+  - name: scheduleId
+    in: path
+    required: true
+    description: Saved schedule identifier from `GET /schedules` or `GET /schedules/{scheduleId}`.
+    schema:
+      $ref: ../../components/schemas/planning/schedule-id.yaml
+get:
+  operationId: listScheduleStopReports
+  tags:
+    - Stop Feedback
+  summary: List stop reports for an accessible saved schedule
+  description: |-
+    ### Access
+
+    Requires an active `member` account with current read access to the saved schedule (`BR-004`).
+
+    - Individual schedule: readable only by its creator.
+    - Group schedule: readable by any currently eligible member of the schedule's group, including non-participants and when the original creator is suspended.
+    - An unknown schedule and an inaccessible schedule both return `404 schedule-not-found` so nothing is revealed to an eligible member.
+    - Signed-out callers receive `401 invalid-access-token`; `business`, `admin`, and pending or suspended accounts receive `403 access-denied` before any schedule lookup.
+
+    ### Content and Privacy
+
+    Returns reports submitted across all accepted revisions of the schedule, including fellow group members' reports on a group schedule. Each item includes `isCurrentRevision` and `isOwnReport` so the web client can badge prior-revision reports and prevent duplicate submissions. Internal agent run provenance (`originatingRunId`, `runEvidence`), privileged logs, email addresses, and personal caps are never returned (`BR-005`).
+
+    This read resolves stop facts from each report's accepted schedule revision and does not depend on an active checked release (`FR-005`).
+
+    ### Filters and Pagination
+
+    - Optional filters: `reason`, `stopId`, and `revision`.
+    - Ordering: newest `reportedAt` first, tie-broken deterministically by `reportId`.
+    - Follow `nextCursor` unchanged with the same filter parameters; `limit` (`1`–`50`, default `20`) may change. `nextCursor` is `null` on the last page. An empty `items` array is valid.
+    - Unknown, repeated, or malformed parameters return `400 invalid-stop-report-query`.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-011 `AC-002`, `AC-006`, `AC-009`, `AC-010`, and `AC-011`.
+  security:
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/stop-feedback/reason.yaml
+    - name: stopId
+      in: query
+      description: Filter reports to a single stop identity within this schedule.
+      schema:
+        type: string
+        format: uuid
+    - name: revision
+      in: query
+      description: Filter reports to a single accepted revision number of this schedule.
+      schema:
+        $ref: ../../components/schemas/planning/revision.yaml
+    - $ref: ../../components/parameters/stop-feedback/limit.yaml
+    - $ref: ../../components/parameters/stop-feedback/cursor.yaml
+  responses:
+    "200":
+      description: One page of stop reports for the saved schedule.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Stop reports on this page.
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/stop-feedback/traveler-stop-report.yaml
+                examples:
+                  - - reportId: 8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e
+                      scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+                      revision: 2
+                      isCurrentRevision: true
+                      mode: agent
+                      scope: group
+                      group:
+                        groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+                        name: Saigon Weekend
+                      stop:
+                        stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                        dayDate: "2027-01-01"
+                        startMinute: 540
+                        endMinute: 630
+                        place:
+                          placeId: p015
+                          nameVi: Nhà thờ Đức Bà Sài Gòn
+                          nameEn: Saigon Notre-Dame Cathedral Basilica
+                          indoorOutdoor: outdoor
+                          available: true
+                      reason: wrong_price
+                      reporter:
+                        memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                        displayName: Linh
+                      isOwnReport: true
+                      reportedAt: "2026-12-18T03:15:00Z"
+              nextCursor:
+                description: Cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - null
+          example:
+            items:
+              - reportId: 8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e
+                scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+                revision: 2
+                isCurrentRevision: true
+                mode: agent
+                scope: group
+                group:
+                  groupId: 0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51
+                  name: Saigon Weekend
+                stop:
+                  stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                  dayDate: "2027-01-01"
+                  startMinute: 540
+                  endMinute: 630
+                  place:
+                    placeId: p015
+                    nameVi: Nhà thờ Đức Bà Sài Gòn
+                    nameEn: Saigon Notre-Dame Cathedral Basilica
+                    indoorOutdoor: outdoor
+                    available: true
+                reason: wrong_price
+                reporter:
+                  memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                  displayName: Linh
+                isOwnReport: true
+                reportedAt: "2026-12-18T03:15:00Z"
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/stop-feedback/invalid-list-query.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/schedule-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+post:
+  operationId: createStopReport
+  tags:
+    - Stop Feedback
+  summary: Submit an immutable stop report on the schedule's current revision
+  description: |-
+    ### Access
+
+    Requires an active `member` account with current read access to the saved schedule (`BR-001`). Business accounts, administrators, pending or suspended accounts, and signed-out callers cannot submit stop reports. Unsaved private planning drafts cannot be reported (`404 schedule-not-found`).
+
+    ### Submission
+
+    Send the schedule's current `revision` (from `GET /schedules/{scheduleId}` top-level `revision`, or `sharedEdit.revision` on group schedules / `1` on individual schedules), the accepted `stopId`, and one supported `reason` (`closed`, `wrong_price`, `too_far`, or `poor_fit`). Free-text notes and unknown fields are rejected (`additionalProperties: false`).
+
+    Reporting works for past, ongoing, and future saved schedules and does not require an active checked release (`BR-002`, `FR-005`).
+
+    ### Effect and Uniqueness
+
+    - Creates one immutable stop report bound to `(scheduleId, revision, stopId)` with a server-assigned `reportId` and `reportedAt`.
+    - Enforces uniqueness per `(reporter, scheduleId, revision, stopId, reason)`, including under concurrent identical requests (`BR-003`). The same member may submit separate reports with different reasons for the same stop, and different group members may submit the same reason.
+    - Never modifies checked place data, place availability, or any saved schedule revision (`BR-003`).
+
+    ### Order of Checks
+
+    1. Access: `401 invalid-access-token`, then `403 access-denied`.
+    2. Request format: `415 unsupported-media-type`, `400 invalid-json`, then `422 invalid-input` for malformed or unexpected body fields.
+    3. Schedule authority: `404 schedule-not-found` for unknown or inaccessible schedules.
+    4. Revision currency: `409 stop-report-revision-stale` with `currentRevision` when `revision` does not match the schedule's current accepted revision.
+    5. Stop membership: `422 invalid-input` (pointer `/stopId`) when `stopId` does not exist on the current revision.
+    6. Duplicate check: `409 stop-report-duplicate` when the member already reported `(scheduleId, revision, stopId, reason)`.
+
+    ### Rejection and Recovery
+
+    - `409 stop-report-revision-stale`: reload `GET /schedules/{scheduleId}` to inspect `currentRevision`, then report the stop if it still exists on the latest revision. Earlier-revision reports remain preserved.
+    - `409 stop-report-duplicate`: refresh `GET /schedules/{scheduleId}/stop-reports`; the existing report remains intact.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-011 `AC-001`–`AC-008`.
+  security:
+    - accessToken: []
+  requestBody:
+    required: true
+    description: Target revision, stop identifier, and standardized problem reason.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - revision
+            - stopId
+            - reason
+          properties:
+            revision:
+              $ref: ../../components/schemas/planning/revision.yaml
+            stopId:
+              type: string
+              format: uuid
+              description: Accepted stop identity on the schedule's current revision.
+              examples:
+                - 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+            reason:
+              $ref: ../../components/schemas/stop-feedback/report-reason.yaml
+        example:
+          revision: 1
+          stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+          reason: closed
+  responses:
+    "201":
+      description: Immutable stop report recorded.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/stop-feedback/traveler-stop-report.yaml
+    "400":
+      $ref: ../../components/responses/accounts/invalid-json.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/planning/schedule-not-found.yaml
+    "409":
+      description: |-
+        The stop report was not recorded. Existing reports and schedules remain unchanged.
+
+        - `stop-report-revision-stale`: the submitted `revision` is no longer current; inspect `currentRevision` and reload the latest schedule.
+        - `stop-report-duplicate`: the authenticated member already submitted a report for this `(scheduleId, revision, stopId, reason)`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            oneOf:
+              - $ref: ../../components/schemas/stop-feedback/stale-revision-problem.yaml
+              - allOf:
+                  - $ref: ../../components/schemas/accounts/problem.yaml
+                  - type: object
+                    properties:
+                      type:
+                        const: urn:tripmind:problem:stop-report-duplicate
+                      status:
+                        const: 409
+          examples:
+            staleRevision:
+              value:
+                type: urn:tripmind:problem:stop-report-revision-stale
+                title: This itinerary changed
+                status: 409
+                detail: Reload the latest itinerary revision before reporting this stop.
+                currentRevision: 2
+            duplicate:
+              value:
+                type: urn:tripmind:problem:stop-report-duplicate
+                title: Stop already reported for this reason
+                status: 409
+                detail: You already submitted this reason for the selected stop on this revision.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      $ref: ../../components/responses/stop-feedback/invalid-input.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -1,0 +1,127 @@
+get:
+  operationId: listMyStopReports
+  tags:
+    - Stop Feedback
+  summary: List stop reports submitted by the authenticated member
+  description: |-
+    ### Access
+
+    Requires an active `member` account (`BR-004`). Signed-out callers receive `401 invalid-access-token`; `business`, `admin`, and pending or suspended accounts receive `403 access-denied`.
+
+    ### Visibility and Privacy
+
+    Returns only stop reports submitted by the authenticated member whose underlying schedule the member **currently** has read access to:
+
+    - Reports on the member's own saved individual schedules.
+    - Reports on saved group schedules of groups where the member is still currently eligible.
+
+    If the member loses access to a group schedule, reports on that schedule are automatically excluded from this list (`BR-004`). Internal agent run provenance (`originatingRunId`, `runEvidence`), privileged logs, email addresses, and personal caps are never returned (`BR-005`).
+
+    This list does not depend on an active checked release (`FR-005`).
+
+    ### Filters and Pagination
+
+    - Optional filter: `reason` (`closed`, `wrong_price`, `too_far`, or `poor_fit`).
+    - Ordering: newest `reportedAt` first, tie-broken deterministically by `reportId`.
+    - Follow `nextCursor` unchanged with the same `reason`; `limit` (`1`–`50`, default `20`) may change. `nextCursor` is `null` on the last page. An empty `items` array is valid.
+    - Unknown, repeated, or malformed parameters return `400 invalid-stop-report-query`.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-011 `AC-001`, `AC-009`, `AC-010`, and `AC-011`.
+  security:
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/stop-feedback/reason.yaml
+    - $ref: ../../components/parameters/stop-feedback/limit.yaml
+    - $ref: ../../components/parameters/stop-feedback/cursor.yaml
+  responses:
+    "200":
+      description: One page of the member's stop reports on currently accessible schedules.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Stop reports on this page.
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/stop-feedback/traveler-stop-report.yaml
+                examples:
+                  - - reportId: 8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e
+                      scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+                      revision: 1
+                      isCurrentRevision: true
+                      mode: manual
+                      scope: individual
+                      group: null
+                      stop:
+                        stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                        dayDate: "2027-01-01"
+                        startMinute: 540
+                        endMinute: 630
+                        place:
+                          placeId: p015
+                          nameVi: Nhà thờ Đức Bà Sài Gòn
+                          nameEn: Saigon Notre-Dame Cathedral Basilica
+                          indoorOutdoor: outdoor
+                          available: true
+                      reason: closed
+                      reporter:
+                        memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                        displayName: Linh
+                      isOwnReport: true
+                      reportedAt: "2026-12-18T03:15:00Z"
+              nextCursor:
+                description: Cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - null
+          example:
+            items:
+              - reportId: 8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e
+                scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
+                revision: 1
+                isCurrentRevision: true
+                mode: manual
+                scope: individual
+                group: null
+                stop:
+                  stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+                  dayDate: "2027-01-01"
+                  startMinute: 540
+                  endMinute: 630
+                  place:
+                    placeId: p015
+                    nameVi: Nhà thờ Đức Bà Sài Gòn
+                    nameEn: Saigon Notre-Dame Cathedral Basilica
+                    indoorOutdoor: outdoor
+                    available: true
+                reason: closed
+                reporter:
+                  memberId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                  displayName: Linh
+                isOwnReport: true
+                reportedAt: "2026-12-18T03:15:00Z"
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/stop-feedback/invalid-list-query.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/planning/account-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

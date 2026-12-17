@@ -1,0 +1,13 @@
+description: No stop report exists with this identifier.
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:stop-report-not-found
+      title: Stop report not found
+      status: 404
+      detail: No stop report matches the requested identifier.

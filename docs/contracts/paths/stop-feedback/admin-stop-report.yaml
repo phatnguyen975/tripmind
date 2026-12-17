@@ -1,0 +1,47 @@
+parameters:
+  - name: reportId
+    in: path
+    required: true
+    description: Stop report identifier from `GET /admin/stop-reports`.
+    schema:
+      $ref: ../../components/schemas/stop-feedback/report-id.yaml
+get:
+  operationId: getAdminStopReport
+  tags:
+    - Stop Feedback
+  summary: Inspect a stop report and its linked sanitized agent run evidence
+  description: |-
+    ### Access
+
+    Requires an active `admin` account (`BR-004`, `BR-005`). Signed-out callers receive `401 invalid-access-token`; `member` (including the report submitter or schedule creator), `business`, and pending or suspended accounts receive `403 access-denied`.
+
+    ### Run Evidence and Privacy
+
+    - For an **Agent Mode** schedule revision carrying an `originatingRunId`, `runEvidence` contains durable, sanitized execution facts retained in PostgreSQL: `runId`, run `status`, cumulative counters (`toolAttemptCount`, `repairRoundsUsed`, `processingMs`), `toolCalls` (tool name, call origin, argument validity, outcome, and timing), `repairs`, and `blockedViolations` (stable rule codes and affected stop/place/date references where recorded).
+    - For a **Manual Mode** schedule, `originatingRunId` and `runEvidence` are both `null` (`FR-004`).
+    - `runEvidence` excludes raw model prompts and responses, provider credentials, privileged operational logs, personal caps, member names, and email addresses (`BR-005`, `NFR-002`).
+    - Remains readable after short-lived telemetry expires and without requiring an active checked release (`FR-005`, `NFR-002`).
+
+    ### Acceptance Coverage
+
+    Supports FEAT-011 `AC-012`, `AC-013`, and `AC-014`.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Stop report details and linked sanitized agent run evidence when applicable.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/planning/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/stop-feedback/admin-stop-report-detail.yaml
+    "401":
+      $ref: ../../components/responses/planning/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/stop-feedback/admin-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/stop-feedback/report-not-found.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

@@ -1,0 +1,20 @@
+description: |-
+  The list query could not be accepted.
+
+  `invalid-stop-report-query` lists each rejected parameter: unknown parameters, repeated parameters, `limit` outside `1`–`50`, malformed `cursor`, or invalid filter values (`reason`, `stopId`, `revision`, `mode`, `scheduleId`, `runId`).
+headers:
+  Cache-Control:
+    $ref: ../../headers/planning/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/stop-feedback/query-problem.yaml
+    example:
+      type: urn:tripmind:problem:invalid-stop-report-query
+      title: List parameters could not be accepted
+      status: 400
+      detail: Correct the listed parameters and try again.
+      invalidParameters:
+        - name: reason
+          code: invalidFormat
+          message: Choose one of closed, wrong_price, too_far, or poor_fit.

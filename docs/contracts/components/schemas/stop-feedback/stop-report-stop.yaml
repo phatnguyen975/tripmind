@@ -1,0 +1,45 @@
+type: object
+additionalProperties: false
+description: Snapshot of the reported stop from its accepted schedule revision. Remains readable even if later revisions remove or replace the stop or if no checked release is active.
+required:
+  - stopId
+  - dayDate
+  - startMinute
+  - endMinute
+  - place
+properties:
+  stopId:
+    type: string
+    format: uuid
+    description: Server-assigned stop identity on the reported revision.
+    examples:
+      - 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+  dayDate:
+    $ref: ../planning/local-date.yaml
+  startMinute:
+    type: integer
+    minimum: 0
+    maximum: 2879
+    description: Visit start offset in minutes from local midnight of `dayDate`. Values above 1440 fall on the next local date.
+    examples:
+      - 540
+  endMinute:
+    type: integer
+    minimum: 1
+    maximum: 2880
+    description: Visit end offset in minutes from local midnight of `dayDate`. Later than `startMinute`.
+    examples:
+      - 630
+  place:
+    $ref: ../planning/place-ref.yaml
+examples:
+  - stopId: 6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24
+    dayDate: "2027-01-01"
+    startMinute: 540
+    endMinute: 630
+    place:
+      placeId: p015
+      nameVi: Nhà thờ Đức Bà Sài Gòn
+      nameEn: Saigon Notre-Dame Cathedral Basilica
+      indoorOutdoor: outdoor
+      available: true

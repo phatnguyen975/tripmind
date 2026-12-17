@@ -39,6 +39,8 @@ Daily Agent Mode limits are managed under `/admin/agent-usage-limits`, and a ses
 
 For shared itinerary editing, read and update the [saved schedule](paths/planning/schedule.yaml) and review a proposed itinerary with the [shared edit evaluation](paths/planning/shared-schedule-evaluation.yaml). The [FEAT-014 specification](../features/FEAT-014/spec.md) owns the behavior and acceptance scenarios.
 
+For scheduled stop reports, travelers submit and list schedule-scoped reports under [schedule stop reports](paths/stop-feedback/schedule-stop-reports.yaml) and list their own accessible reports under [my stop reports](paths/stop-feedback/stop-reports.yaml). Administrators list all reports under [admin stop reports](paths/stop-feedback/admin-stop-reports.yaml) and inspect linked sanitized agent run evidence at [admin stop report detail](paths/stop-feedback/admin-stop-report.yaml). See the [FEAT-011 interface notes](../features/FEAT-011/api-contract.md) and [FEAT-011 specification](../features/FEAT-011/spec.md).
+
 ## Run Against the Backend
 
 Contract tests use `API_BASE_URL`, or the server URL in OpenAPI if unset. Start an isolated backend using the [backend guide](../../apps/backend/README.md), then run:

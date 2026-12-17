@@ -1,0 +1,9 @@
+type: string
+enum:
+  - closed
+  - wrong_price
+  - too_far
+  - poor_fit
+description: Standardized traveler classification of a scheduled stop problem.
+examples:
+  - closed

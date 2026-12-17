@@ -1,0 +1,6 @@
+name: reason
+in: query
+description: Filter reports by a single standardized problem reason.
+schema:
+  $ref: ../../schemas/stop-feedback/report-reason.yaml
+example: closed
