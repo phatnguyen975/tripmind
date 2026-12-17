@@ -110,12 +110,14 @@ async function generate(
   {
     day = date,
     places = FREE_PLACES,
+    expectedCount = places.length,
     travelers = ["traveler-1"],
     turns,
     decide,
   }: {
     day?: string;
     places?: readonly string[];
+    expectedCount?: number;
     travelers?: string[];
     turns: ModelTurn[];
     /** Pins and removals on the proposal, before it is confirmed. */
@@ -128,7 +130,7 @@ async function generate(
   await page.goto(`/plans/${sessionId}/agent`);
   await expect(
     page.getByRole("list", { name: "Địa điểm đề xuất" }).locator(":scope > li"),
-  ).toHaveCount(places.length);
+  ).toHaveCount(expectedCount);
   await decide?.();
   await queueModelTurns(...turns);
   await page.getByRole("button", { name: "Xác nhận và tạo lịch" }).click();
@@ -507,6 +509,7 @@ test.describe("Spending and Save rules on edited Agent drafts (FEAT-006-T12.7)",
     await generate(page, sessionId, {
       day: holiday,
       places: WITH_PALACE,
+      expectedCount: WITH_PALACE.length - 1,
       turns: [draft(holiday, [palaceVisit("p013-m1")])],
     });
     const reviewed = await waitForViolations(token, sessionId, []);

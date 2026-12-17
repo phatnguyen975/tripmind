@@ -190,7 +190,7 @@ test.describe("Agent planning accessibility, localization and layout (FEAT-006-T
     await test.step("proposal", async () => {
       await checkScreen(
         page,
-        () => expect(candidateCards(page)).toHaveCount(FREE_PLACES.length),
+        () => expect(candidateCards(page)).toHaveCount(FREE_PLACES.length - 1),
         (width) => expectCandidatesLayout(page, width),
       );
     });

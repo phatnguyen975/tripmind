@@ -6,7 +6,6 @@ import {
   proposalTurn,
   queueModelTurns,
   resetModel,
-  toolRoundTurn,
   waitForRunState,
   type ModelTurn,
 } from "../support/agentHarness.js";
@@ -88,10 +87,7 @@ async function generate(
   drafts: ModelTurn[],
   outcome = "completed",
 ): Promise<PlanningState> {
-  await queueModelTurns(
-    toolRoundTurn(travelers),
-    proposalTurn({ date, travelers }),
-  );
+  await queueModelTurns(proposalTurn({ date, travelers }));
   await page.getByRole("button", { name: "Tìm địa điểm" }).click();
   await waitForRunState(sessionId, "awaiting_confirmation");
   await page.goto(`/plans/${sessionId}/agent`);
@@ -339,7 +335,7 @@ test.describe("Comparable planning events and sanitized run evidence (FEAT-006-T
       const { requests } = await getModelState();
       const bodies = requests.map((request) => request.body).join("\n");
       // Both stages of both runs were captured, with the profiles read.
-      expect(requests.length).toBeGreaterThanOrEqual(9);
+      expect(requests.length).toBeGreaterThanOrEqual(7);
       expect(bodies).toContain("traveler-2");
       expect(accessTokens.size).toBeGreaterThan(2);
 

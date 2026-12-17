@@ -8,7 +8,6 @@ import {
   queueModelTurns,
   releaseModelTurn,
   resetModel,
-  toolRoundTurn,
   waitForHeldTurn,
   waitForRunState,
   type ModelTurn,
@@ -61,7 +60,7 @@ const confirmButton = (page: Page) =>
 /** Linh starts an Agent plan through the form and reviews its proposal. */
 async function proposeInPlanner(page: Page): Promise<string> {
   const sessionId = await startPlanThroughForm(page, { agent: true, date });
-  await queueModelTurns(toolRoundTurn(["traveler-1"]), proposalTurn({ date }));
+  await queueModelTurns(proposalTurn({ date }));
   await page.getByRole("button", { name: "Tìm địa điểm" }).click();
   await waitForRunState(sessionId, "awaiting_confirmation");
   await openRun(page, sessionId);
@@ -217,7 +216,7 @@ test.describe("Agent regeneration, cancellation and stale work (FEAT-006-T12.5)"
     const { page } = await sessions.open(linh);
     const { sessionId, state: first } = await generateDraft(page);
     const [run] = first.runs;
-    expect(run!.toolAttempts).toBe(5);
+    expect(run!.toolAttempts).toBe(7);
 
     await reviseSelection(page, sessionId);
     await confirmWith(page, { ...cathedralTurn, hold: "again" });
@@ -279,10 +278,7 @@ test.describe("Agent regeneration, cancellation and stale work (FEAT-006-T12.5)"
       }),
     ).toBeVisible();
 
-    await queueModelTurns(
-      toolRoundTurn(["traveler-1"]),
-      proposalTurn({ date }),
-    );
+    await queueModelTurns(proposalTurn({ date }));
     await page.getByRole("button", { name: "Tìm đề xuất mới" }).click();
     await expect
       .poll(async () => (await getPlanningSessionState(sessionId))!.runs.length)

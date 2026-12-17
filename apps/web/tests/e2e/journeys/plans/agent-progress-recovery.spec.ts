@@ -11,7 +11,6 @@ import {
   releaseModelTurn,
   resetModel,
   restartApi,
-  toolRoundTurn,
   waitForHeldTurn,
   waitForRunState,
   type ModelTurn,
@@ -50,11 +49,7 @@ async function startedRun(name: string, ...turns: ModelTurn[]) {
 
 /** Takes a run to its proposal and confirms it, so it generates with the turns. */
 async function generatingRun(name: string, ...turns: ModelTurn[]) {
-  const started = await startedRun(
-    name,
-    toolRoundTurn(["traveler-1"]),
-    proposalTurn({ date }),
-  );
+  const started = await startedRun(name, proposalTurn({ date }));
   await waitForRunState(started.sessionId, "awaiting_confirmation");
   await queueModelTurns(...turns);
   const confirmed = await confirmAgentRun(
@@ -202,16 +197,15 @@ test.describe("Agent progress recovery and access loss (FEAT-006-T12.4)", () => 
       state: "completed",
       repairRounds: 1,
     });
-    expect((await getModelState()).requests).toHaveLength(4);
+    expect((await getModelState()).requests).toHaveLength(3);
   });
 
   test("T12.4-AC-02: Linh's access token expires while she watches, and the same run resumes after renewal", async () => {
     test.slow();
-    const linh = await startedRun(
-      "Linh Expiry",
-      toolRoundTurn(["traveler-1"]),
-      { ...proposalTurn({ date }), hold: "watched" },
-    );
+    const linh = await startedRun("Linh Expiry", {
+      ...proposalTurn({ date }),
+      hold: "watched",
+    });
     await waitForHeldTurn("watched");
     const held = await onlyRun(linh.sessionId);
     expect(held.toolAttempts).toBe(3);
@@ -302,7 +296,7 @@ test.describe("Agent progress recovery and access loss (FEAT-006-T12.4)", () => 
     expect(held).toMatchObject({
       runId: linh.runId,
       stage: "generation",
-      toolAttempts: 3,
+      toolAttempts: 5,
     });
 
     await restartApi();
@@ -329,11 +323,10 @@ test.describe("Agent progress recovery and access loss (FEAT-006-T12.4)", () => 
     test.slow();
     const admin = await seedAccount("An Admin", "admin");
     const adminToken = await apiAccessToken(admin);
-    const linh = await startedRun(
-      "Linh Suspended",
-      toolRoundTurn(["traveler-1"]),
-      { ...proposalTurn({ date }), hold: "suspended" },
-    );
+    const linh = await startedRun("Linh Suspended", {
+      ...proposalTurn({ date }),
+      hold: "suspended",
+    });
     await waitForHeldTurn("suspended");
     const sessionPath = `/planning-sessions/${linh.sessionId}`;
     const runPath = `${sessionPath}/agent-runs/${linh.runId}`;
