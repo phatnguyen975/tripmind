@@ -41,6 +41,9 @@ const (
 	// SavePointBeforeReplayMapping is reached after the schedule rows are
 	// written and before the replay mapping is.
 	SavePointBeforeReplayMapping SavePoint = "before-replay-mapping"
+	// SavePointBeforePointerAdvance is reached after successor revision rows
+	// are inserted and before schedules.current_revision_no is advanced.
+	SavePointBeforePointerAdvance SavePoint = "before-pointer-advance"
 )
 
 // The kinds of event a Save records.
@@ -352,86 +355,23 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 	if err != nil {
 		return fmt.Errorf("schedule identifier: %w", err)
 	}
-	release, err := parseUUID(accepted.ReleaseID)
-	if err != nil {
-		return fmt.Errorf("release identifier: %w", err)
-	}
 	var group pgtype.UUID
 	if accepted.GroupID != nil {
 		if group, err = parseUUID(*accepted.GroupID); err != nil {
 			return fmt.Errorf("group identifier: %w", err)
 		}
 	}
-	var run pgtype.UUID
-	if accepted.OriginatingRunID != nil {
-		if run, err = parseUUID(*accepted.OriginatingRunID); err != nil {
-			return fmt.Errorf("originating run identifier: %w", err)
-		}
-	}
 	at := pgtype.Timestamptz{Time: accepted.AcceptedAt, Valid: true}
-	windows, err := json.Marshal(accepted.Days)
-	if err != nil {
-		return fmt.Errorf("encode day windows: %w", err)
-	}
-	warnings, err := json.Marshal(nonNil(accepted.Warnings))
-	if err != nil {
-		return fmt.Errorf("encode warnings: %w", err)
-	}
-	weather, err := json.Marshal(accepted.Weather)
-	if err != nil {
-		return fmt.Errorf("encode weather evidence: %w", err)
-	}
-
 	if err := queries.InsertSchedule(ctx, planningsql.InsertScheduleParams{ID: schedule, SessionID: session, CreatorID: creator, GroupID: group, Mode: accepted.Mode, At: at}); err != nil {
 		return err
 	}
-	if err := queries.InsertScheduleRevision(ctx, planningsql.InsertScheduleRevisionParams{
-		ScheduleID: schedule, AcceptedBy: creator, At: at, CheckedReleaseID: release, OriginPlaceID: accepted.StartingPlaceID,
-		StartDate: pgDate(accepted.StartDate.String()), EndDate: pgDate(accepted.EndDate.String()), DayWindows: windows,
-		BudgetVnd: accepted.BudgetVnd, Warnings: warnings, WeatherEvidence: weather, OriginatingRunID: run,
+	if err := insertRevisionContent(ctx, queries, schedule, 1, creator, revisionContent{
+		AcceptedAt: accepted.AcceptedAt, ReleaseID: accepted.ReleaseID, OriginPlaceID: accepted.StartingPlaceID,
+		StartDate: accepted.StartDate, EndDate: accepted.EndDate, Days: accepted.Days, BudgetVnd: accepted.BudgetVnd,
+		Warnings: accepted.Warnings, Weather: accepted.Weather, OriginatingRunID: accepted.OriginatingRunID,
+		Participants: accepted.Participants, Stops: accepted.Stops, CalendarVersions: accepted.CalendarVersions,
 	}); err != nil {
 		return err
-	}
-	for _, participant := range accepted.Participants {
-		account, err := parseUUID(participant.AccountID)
-		if err != nil {
-			return fmt.Errorf("participant identifier: %w", err)
-		}
-		if err := queries.InsertScheduleParticipant(ctx, planningsql.InsertScheduleParticipantParams{
-			ScheduleID: schedule, AccountID: account, CapAtAcceptance: participant.CapVnd, EstimatedSpendVnd: participant.EstimateVnd,
-		}); err != nil {
-			return err
-		}
-	}
-	for _, stop := range accepted.Stops {
-		stopID, err := parseUUID(stop.StopID)
-		if err != nil {
-			return fmt.Errorf("stop identifier: %w", err)
-		}
-		if err := queries.InsertScheduleStop(ctx, planningsql.InsertScheduleStopParams{
-			ScheduleID: schedule, StopID: stopID, DayDate: pgDate(stop.Date.String()), Position: int32(stop.Position),
-			StartsAt: pgtype.Timestamptz{Time: stop.StartsAt, Valid: true}, EndsAt: pgtype.Timestamptz{Time: stop.EndsAt, Valid: true},
-			CheckedReleaseID: release, PlaceID: stop.PlaceID,
-		}); err != nil {
-			return err
-		}
-		for _, option := range stop.Options {
-			account, err := parseUUID(option.AccountID)
-			if err != nil {
-				return fmt.Errorf("option chooser identifier: %w", err)
-			}
-			if err := queries.InsertScheduleStopOption(ctx, planningsql.InsertScheduleStopOptionParams{
-				ScheduleID: schedule, StopID: stopID, AccountID: account, OptionID: option.OptionID,
-				CheckedReleaseID: release, PlaceID: stop.PlaceID, Quantity: option.Quantity,
-			}); err != nil {
-				return err
-			}
-		}
-	}
-	if len(accepted.CalendarVersions) > 0 {
-		if err := queries.InsertPlanningCalendarUses(ctx, planningsql.InsertPlanningCalendarUsesParams{ScheduleID: schedule, Versions: accepted.CalendarVersions}); err != nil {
-			return err
-		}
 	}
 
 	if err := s.reach(ctx, SavePointBeforeReplayMapping); err != nil {
@@ -461,6 +401,253 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 		SessionID: session, Kind: eventSaveAccepted, OccurredAt: at,
 		InputRevision: revisions.InputRevision, DraftRevision: revisions.DraftRevision, Detail: []byte(`{}`),
 	})
+}
+
+// revisionContent holds the revision-scoped rows shared by initial Save and
+// shared schedule updates.
+type revisionContent struct {
+	AcceptedAt       time.Time
+	ReleaseID        string
+	OriginPlaceID    string
+	StartDate        planning.LocalDate
+	EndDate          planning.LocalDate
+	Days             []planning.DayDocument
+	BudgetVnd        int64
+	Warnings         []planning.StoredWarning
+	Weather          planning.WeatherEvidence
+	OriginatingRunID *string
+	Participants     []planning.AcceptedParticipant
+	Stops            []planning.AcceptedStop
+	CalendarVersions []string
+}
+
+func insertRevisionContent(ctx context.Context, queries *planningsql.Queries, schedule pgtype.UUID, revisionNo int64, acceptedBy pgtype.UUID, content revisionContent) error {
+	release, err := parseUUID(content.ReleaseID)
+	if err != nil {
+		return fmt.Errorf("release identifier: %w", err)
+	}
+	var run pgtype.UUID
+	if content.OriginatingRunID != nil {
+		if run, err = parseUUID(*content.OriginatingRunID); err != nil {
+			return fmt.Errorf("originating run identifier: %w", err)
+		}
+	}
+	at := pgtype.Timestamptz{Time: content.AcceptedAt, Valid: true}
+	windows, err := json.Marshal(content.Days)
+	if err != nil {
+		return fmt.Errorf("encode day windows: %w", err)
+	}
+	warnings, err := json.Marshal(nonNil(content.Warnings))
+	if err != nil {
+		return fmt.Errorf("encode warnings: %w", err)
+	}
+	weather, err := json.Marshal(content.Weather)
+	if err != nil {
+		return fmt.Errorf("encode weather evidence: %w", err)
+	}
+	if err := queries.InsertScheduleRevision(ctx, planningsql.InsertScheduleRevisionParams{
+		ScheduleID: schedule, RevisionNo: revisionNo, AcceptedBy: acceptedBy, At: at, CheckedReleaseID: release, OriginPlaceID: content.OriginPlaceID,
+		StartDate: pgDate(content.StartDate.String()), EndDate: pgDate(content.EndDate.String()), DayWindows: windows,
+		BudgetVnd: content.BudgetVnd, Warnings: warnings, WeatherEvidence: weather, OriginatingRunID: run,
+	}); err != nil {
+		return err
+	}
+	for _, participant := range content.Participants {
+		account, err := parseUUID(participant.AccountID)
+		if err != nil {
+			return fmt.Errorf("participant identifier: %w", err)
+		}
+		if err := queries.InsertScheduleParticipant(ctx, planningsql.InsertScheduleParticipantParams{
+			ScheduleID: schedule, RevisionNo: revisionNo, AccountID: account, CapAtAcceptance: participant.CapVnd, EstimatedSpendVnd: participant.EstimateVnd,
+		}); err != nil {
+			return err
+		}
+	}
+	for _, stop := range content.Stops {
+		stopID, err := parseUUID(stop.StopID)
+		if err != nil {
+			return fmt.Errorf("stop identifier: %w", err)
+		}
+		if err := queries.InsertScheduleStop(ctx, planningsql.InsertScheduleStopParams{
+			ScheduleID: schedule, RevisionNo: revisionNo, StopID: stopID, DayDate: pgDate(stop.Date.String()), Position: int32(stop.Position),
+			StartsAt: pgtype.Timestamptz{Time: stop.StartsAt, Valid: true}, EndsAt: pgtype.Timestamptz{Time: stop.EndsAt, Valid: true},
+			CheckedReleaseID: release, PlaceID: stop.PlaceID,
+		}); err != nil {
+			return err
+		}
+		for _, option := range stop.Options {
+			account, err := parseUUID(option.AccountID)
+			if err != nil {
+				return fmt.Errorf("option chooser identifier: %w", err)
+			}
+			if err := queries.InsertScheduleStopOption(ctx, planningsql.InsertScheduleStopOptionParams{
+				ScheduleID: schedule, RevisionNo: revisionNo, StopID: stopID, AccountID: account, OptionID: option.OptionID,
+				CheckedReleaseID: release, PlaceID: stop.PlaceID, Quantity: option.Quantity,
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	if len(content.CalendarVersions) > 0 {
+		if err := queries.InsertPlanningCalendarUses(ctx, planningsql.InsertPlanningCalendarUsesParams{
+			ScheduleID: schedule, RevisionNo: &revisionNo, Versions: content.CalendarVersions,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// UpdateSharedSchedule runs one conditional revision write in a single
+// transaction using the ordered publication, account, group, and schedule
+// locks, inserting the successor revision and advancing current_revision_no.
+func (s PlanningSchedules) UpdateSharedSchedule(ctx context.Context, command planning.SharedScheduleUpdateCommand, decide planning.DecideSharedScheduleUpdate) (planning.StoredSchedule, error) {
+	if command.ExpectedRevision < 1 || command.ExpectedRevision >= math.MaxInt32 {
+		return planning.StoredSchedule{}, planning.ErrSharedScheduleRevisionStale
+	}
+	schedule, err := parseUUID(command.ScheduleID)
+	if err != nil {
+		return planning.StoredSchedule{}, planning.ErrScheduleNotFound
+	}
+	groupUUID, err := parseUUID(command.GroupID)
+	if err != nil {
+		return planning.StoredSchedule{}, planning.ErrScheduleNotFound
+	}
+	editor, err := parseUUID(command.EditorID)
+	if err != nil {
+		return planning.StoredSchedule{}, planning.ErrAccessDenied
+	}
+	accounts := make([]pgtype.UUID, len(command.AccountIDs))
+	for i, id := range command.AccountIDs {
+		if accounts[i], err = parseUUID(id); err != nil {
+			return planning.StoredSchedule{}, fmt.Errorf("account identifier: %w", err)
+		}
+	}
+	for transientRetries := 0; ; {
+		updated, err := s.updateOnce(ctx, command, decide, schedule, groupUUID, editor, accounts)
+		if retryable(err) && transientRetries < maxTransientRetries {
+			transientRetries++
+			select {
+			case <-time.After(time.Duration(transientRetries) * transientPause):
+			case <-ctx.Done():
+				return planning.StoredSchedule{}, err
+			}
+			continue
+		}
+		return updated, err
+	}
+}
+
+func (s PlanningSchedules) updateOnce(ctx context.Context, command planning.SharedScheduleUpdateCommand, decide planning.DecideSharedScheduleUpdate, schedule, groupUUID, editor pgtype.UUID, accounts []pgtype.UUID) (planning.StoredSchedule, error) {
+	var updated planning.StoredSchedule
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		queries := planningsql.New(tx)
+		if err := lockPlanningPublications(ctx, queries, command.CoveredYears); err != nil {
+			return err
+		}
+		lockedAccounts, err := queries.LockPlanningAccounts(ctx, accounts)
+		if err != nil {
+			return err
+		}
+		eligibility := make(map[string]bool, len(lockedAccounts))
+		for _, row := range lockedAccounts {
+			eligibility[row.ID.String()] = row.Eligible
+		}
+		if !eligibility[command.EditorID] {
+			return planning.ErrAccessDenied
+		}
+		inputs, err := LockedGroupPlanningInputs(ctx, tx, command.GroupID, command.EditorID)
+		if errors.Is(err, groups.ErrGroupNotFound) {
+			return planning.ErrScheduleNotFound
+		} else if err != nil {
+			return err
+		}
+		group := planningGroupInputs(inputs)
+
+		header, err := queries.LockScheduleForUpdate(ctx, schedule)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return planning.ErrScheduleNotFound
+		} else if err != nil {
+			return err
+		}
+		if !header.GroupID.Valid {
+			return planning.ErrSharedScheduleRequired
+		}
+		if header.GroupID != groupUUID {
+			return planning.ErrScheduleNotFound
+		}
+		if int64(header.CurrentRevisionNo) != command.ExpectedRevision {
+			return planning.ErrSharedScheduleRevisionStale
+		}
+		currentRow, err := queries.GetScheduleRevision(ctx, planningsql.GetScheduleRevisionParams{
+			ScheduleID: schedule, RevisionNo: int64(header.CurrentRevisionNo),
+		})
+		if err != nil {
+			return err
+		}
+		currentStored, err := readScheduleDetail(ctx, queries, command.ScheduleID, schedule, planningsql.GetScheduleRow(currentRow))
+		if err != nil {
+			return err
+		}
+		if err := s.reach(ctx, SavePointAfterLocks); err != nil {
+			return err
+		}
+		accepted, err := decide(ctx, planning.LockedSharedScheduleUpdate{
+			Current:            currentStored,
+			Evidence:           planning.Evidence{Releases: places.PlanningFacts{Store: PlaceCatalog{tx: tx}}, Calendars: PlanningCalendars{tx: tx}},
+			Group:              group,
+			AccountEligibility: eligibility,
+		})
+		if err != nil {
+			return err
+		}
+		nextRevision := accepted.NextRevisionNo
+		acceptedBy := editor
+		if accepted.AcceptedBy != "" && accepted.AcceptedBy != command.EditorID {
+			if acceptedBy, err = parseUUID(accepted.AcceptedBy); err != nil {
+				return fmt.Errorf("editor identifier: %w", err)
+			}
+		}
+		if err := insertRevisionContent(ctx, queries, schedule, nextRevision, acceptedBy, revisionContent{
+			AcceptedAt: accepted.AcceptedAt, ReleaseID: accepted.ReleaseID, OriginPlaceID: accepted.OriginPlaceID,
+			StartDate: accepted.StartDate, EndDate: accepted.EndDate, Days: accepted.Days, BudgetVnd: accepted.BudgetVnd,
+			Warnings: accepted.Warnings, Weather: accepted.Weather, OriginatingRunID: accepted.OriginatingRunID,
+			Participants: accepted.Participants, Stops: accepted.Stops, CalendarVersions: accepted.CalendarVersions,
+		}); err != nil {
+			return err
+		}
+		if err := s.reach(ctx, SavePointBeforePointerAdvance); err != nil {
+			return err
+		}
+		advanced, err := queries.AdvanceScheduleRevision(ctx, planningsql.AdvanceScheduleRevisionParams{
+			ScheduleID: schedule, ExpectedRevisionNo: command.ExpectedRevision, NextRevisionNo: nextRevision,
+			At: pgtype.Timestamptz{Time: accepted.AcceptedAt, Valid: true},
+		})
+		if err != nil {
+			return err
+		}
+		if advanced != 1 {
+			return planning.ErrSharedScheduleRevisionStale
+		}
+		committedRow, err := queries.GetScheduleRevision(ctx, planningsql.GetScheduleRevisionParams{
+			ScheduleID: schedule, RevisionNo: nextRevision,
+		})
+		if err != nil {
+			return err
+		}
+		updated, err = readScheduleDetail(ctx, queries, command.ScheduleID, schedule, planningsql.GetScheduleRow(committedRow))
+		return err
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, planning.ErrAccessDenied), errors.Is(err, planning.ErrScheduleNotFound),
+			errors.Is(err, planning.ErrSharedScheduleRequired), errors.Is(err, planning.ErrSharedScheduleRevisionStale):
+			return planning.StoredSchedule{}, err
+		}
+		return planning.StoredSchedule{}, fmt.Errorf("update shared schedule: %w", err)
+	}
+	_ = s.reach(ctx, SavePointAfterCommit)
+	return updated, nil
 }
 
 // nonNil keeps an empty list a JSON array and not null.

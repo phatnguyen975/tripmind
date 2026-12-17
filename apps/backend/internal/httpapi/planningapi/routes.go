@@ -71,6 +71,12 @@ type Services struct {
 	// ScheduleList lists the saved schedules the requester can read. Without it
 	// GET /schedules has no route.
 	ScheduleList ScheduleLister
+	// SharedScheduleEvaluations evaluates proposed updates to saved group
+	// schedules. Without it POST /schedules/{scheduleId}/evaluation has no route.
+	SharedScheduleEvaluations SharedScheduleEvaluator
+	// SharedScheduleUpdates atomically accepts reviewed updates to saved group
+	// schedules. Without it PATCH /schedules/{scheduleId} has no route.
+	SharedScheduleUpdates SharedScheduleUpdater
 }
 
 // RegisterRoutes composes every planning endpoint on the shared router.
@@ -117,6 +123,12 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.ScheduleViews != nil {
 		registerViewSchedule(router, services.Authorization, services.ScheduleViews)
+	}
+	if services.SharedScheduleEvaluations != nil {
+		registerEvaluateSharedSchedule(router, services.Authorization, services.SharedScheduleEvaluations)
+	}
+	if services.SharedScheduleUpdates != nil {
+		registerUpdateSharedSchedule(router, services.Authorization, services.SharedScheduleUpdates)
 	}
 }
 

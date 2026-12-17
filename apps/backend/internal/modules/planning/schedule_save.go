@@ -253,6 +253,10 @@ type ScheduleStore interface {
 	// after the Save's transaction rolled back. It takes the session row and
 	// records nothing unless the session is still open.
 	RecordRejectedSave(ctx context.Context, rejected RejectedSave) error
+	// UpdateSharedSchedule runs one conditional revision write in a single
+	// transaction using the ordered publication, account, group, and schedule
+	// locks, inserting the successor revision and advancing current_revision_no.
+	UpdateSharedSchedule(ctx context.Context, command SharedScheduleUpdateCommand, decide DecideSharedScheduleUpdate) (StoredSchedule, error)
 }
 
 // SaveMapping is the accepted Save an idempotency key is bound to.

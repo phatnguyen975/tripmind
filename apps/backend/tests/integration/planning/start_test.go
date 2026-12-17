@@ -115,12 +115,14 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 		MemberGroups: bootstrap.PlanningMemberGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: s.pool}}),
 	}
 	services := planningapi.Services{
-		Authorization: accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: s.pool}},
-		Start:         planning.SessionStart{Evaluator: evaluator, Store: sessions, Choices: choices, AgentModeEnabled: cfg.agentMode},
-		Sessions:      planning.Sessions{Evaluator: evaluator, Store: sessions, Choices: choices},
-		Schedules:     saves,
-		ScheduleViews: saves,
-		ScheduleList:  saves,
+		Authorization:             accounts.Authorization{Tokens: tokens, Store: postgres.AccountSessions{Pool: s.pool}},
+		Start:                     planning.SessionStart{Evaluator: evaluator, Store: sessions, Choices: choices, AgentModeEnabled: cfg.agentMode},
+		Sessions:                  planning.Sessions{Evaluator: evaluator, Store: sessions, Choices: choices},
+		Schedules:                 saves,
+		ScheduleViews:             saves,
+		ScheduleList:              saves,
+		SharedScheduleEvaluations: saves,
+		SharedScheduleUpdates:     saves,
 	}
 	if cfg.agentMode {
 		services.AgentStart = planning.AgentAdmissions{

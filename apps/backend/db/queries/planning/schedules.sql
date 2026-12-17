@@ -38,36 +38,52 @@ VALUES (sqlc.arg(id), sqlc.arg(session_id), sqlc.arg(creator_id), sqlc.narg(grou
 INSERT INTO schedule_revisions
     (schedule_id, revision_no, accepted_by, accepted_at, checked_release_id, origin_place_id,
      start_date, end_date, day_windows, budget_vnd, warnings, weather_evidence, originating_run_id)
-VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(accepted_by), sqlc.arg(at), sqlc.arg(checked_release_id), sqlc.arg(origin_place_id),
+VALUES (sqlc.arg(schedule_id), sqlc.arg(revision_no), sqlc.arg(accepted_by), sqlc.arg(at), sqlc.arg(checked_release_id), sqlc.arg(origin_place_id),
         sqlc.arg(start_date), sqlc.arg(end_date), sqlc.arg(day_windows)::jsonb, sqlc.arg(budget_vnd),
         sqlc.arg(warnings)::jsonb, sqlc.arg(weather_evidence)::jsonb, sqlc.narg(originating_run_id));
 
 -- name: InsertScheduleParticipant :exec
--- One traveler of revision 1 with the accepted estimate and the traveler's own
--- cap at acceptance, null for none. This is the schedule's own snapshot: the
--- caps themselves are read only through the Travel Groups locked read.
+-- One traveler of an accepted revision with the accepted estimate and the
+-- traveler's own cap at acceptance, null for none. This is the schedule's own
+-- snapshot: the caps themselves are read only through the Travel Groups locked read.
 INSERT INTO schedule_participants (schedule_id, revision_no, account_id, personal_cap_vnd, estimated_spend_vnd)
-VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(account_id), sqlc.narg(cap_at_acceptance), sqlc.arg(estimated_spend_vnd));
+VALUES (sqlc.arg(schedule_id), sqlc.arg(revision_no), sqlc.arg(account_id), sqlc.narg(cap_at_acceptance), sqlc.arg(estimated_spend_vnd));
 
 -- name: InsertScheduleStop :exec
 INSERT INTO schedule_stops
     (schedule_id, revision_no, stop_id, day_date, position, starts_at, ends_at, checked_release_id, place_id)
-VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(stop_id), sqlc.arg(day_date), sqlc.arg(position), sqlc.arg(starts_at),
+VALUES (sqlc.arg(schedule_id), sqlc.arg(revision_no), sqlc.arg(stop_id), sqlc.arg(day_date), sqlc.arg(position), sqlc.arg(starts_at),
         sqlc.arg(ends_at), sqlc.arg(checked_release_id), sqlc.arg(place_id));
 
 -- name: InsertScheduleStopOption :exec
 INSERT INTO schedule_stop_options
     (schedule_id, revision_no, stop_id, account_id, option_id, checked_release_id, place_id, quantity)
-VALUES (sqlc.arg(schedule_id), 1, sqlc.arg(stop_id), sqlc.arg(account_id), sqlc.arg(option_id),
+VALUES (sqlc.arg(schedule_id), sqlc.arg(revision_no), sqlc.arg(stop_id), sqlc.arg(account_id), sqlc.arg(option_id),
         sqlc.arg(checked_release_id), sqlc.arg(place_id), sqlc.arg(quantity));
 
 -- name: InsertPlanningCalendarUses :exec
 -- Records the holiday calendar releases the revision relied on, one per covered
 -- year that has a release. The year comes from the release itself.
 INSERT INTO planning_calendar_uses (id, schedule_id, revision_no, calendar_release_id, calendar_year)
-SELECT gen_random_uuid(), sqlc.arg(schedule_id), 1, r.id, r.calendar_year
+SELECT gen_random_uuid(), sqlc.arg(schedule_id), sqlc.arg(revision_no), r.id, r.calendar_year
 FROM holiday_calendar_releases r
 WHERE r.version = ANY(sqlc.arg(versions)::text[]);
+
+-- name: LockScheduleForUpdate :one
+-- Locks the saved schedule header row until the transaction ends so concurrent
+-- shared updates serialize on the pointer check and successor insert.
+SELECT id, creator_id, group_id, mode, current_revision_no
+FROM schedules
+WHERE id = sqlc.arg(schedule_id)
+FOR UPDATE;
+
+-- name: AdvanceScheduleRevision :execrows
+-- Moves the current revision pointer and updated_at to the newly inserted
+-- successor revision when the expected revision still matches.
+UPDATE schedules
+SET current_revision_no = sqlc.arg(next_revision_no),
+    updated_at = sqlc.arg(at)
+WHERE id = sqlc.arg(schedule_id) AND current_revision_no = sqlc.arg(expected_revision_no);
 
 -- name: GetScheduleSaveRequest :one
 -- The accepted Save an idempotency key of the creator is bound to.
