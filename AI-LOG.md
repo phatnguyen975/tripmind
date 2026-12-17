@@ -403,3 +403,63 @@ Changed: updated OpenAPI contract specs (`session-cookie.yaml`, `google-session.
 Rejected: AI suggestion to put `AGENT_MODEL_API_KEY` or debug flags in frontend environment variables — kept all secrets strictly on Render backend and seeded 4 isolated test accounts (`PA3 Demo Group`) directly in Neon PostgreSQL.
 By hand: configured Render, Cloudflare Pages, Google OAuth origins, and verified live deployment behavior.
 ```
+
+---
+
+## 2026-12-16 — Live Agent Evaluation and Slow-Run Diagnosis (`FEAT-007`, Phase 3)
+
+- **Member:** Nguyễn Thành Tiến
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: run each development case twice and the development set as two batches on the handoff build, then find out from the debug logs why batch 2 failed on p90.
+Kept: debug-only diagnostics that log the provider's reasoning and total token counts and the form of a non-JSON answer (length, first and last character, code fence), never its text (`e1dfe25`).
+Changed: the assistant first wrote that most model turns took 5–12 ms per output token. Rechecking all 48 runs showed a median proposal turn of 10.0 s, and that its first summary had silently read only part of the logs. Both were corrected before the commit.
+Rejected: rerunning batches until two passed in a row. Batch 2 failed on p90 at 68.991 s, and it was recorded as a failure.
+By hand: approved every paid run. The waiting script ran nothing more once the provider started to answer HTTP 522.
+```
+
+---
+
+## 2026-12-17 — Travel-Gap Settling Candidate (dropped)
+
+- **Member:** Nguyễn Thành Tiến
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: let the backend move a stop later when a draft leaves too little travel time, before the cost and plan checks.
+Kept: nothing on main. The team chose the prompt fixes of `fix/agent-planning-eval`, which passed three development batches, and this branch was dropped.
+Changed: the first version skipped a stop that a moved stop before it now overlapped, so it would have created a stopOverlap violation that the draft did not have. Review caught it, and a unit test on that branch covers the case.
+Rejected: relaxing the retained-draft test when d05 still needed a travelGap repair. The draft's last stop ends at the 23:30 window close, so the expected repair stayed in the test.
+By hand: stopped the branch when the team chose to continue on fix/agent-planning-eval.
+```
+
+---
+
+## 2026-12-17 — Real-Model Evaluation Gate in CI (PR #791)
+
+- **Member:** Nguyễn Thành Tiến
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: a CI job that runs the agent with the real model on the development and project-owned requests, scores the fresh output with eval.mjs and blocks the merge on failure.
+Kept: two evaluation jobs required through the existing Application CI Gate, published-byte checks before any paid call, a failure when a model secret is missing, outputs kept as artifacts with the reported tokens, and a release workflow for the pa4 tag.
+Changed: the request-set input was passed through an environment variable instead of being expanded inside the shell script. The branch was moved from main onto fix/agent-planning-eval after the team chose that base.
+Rejected: a per-PR subset of the development set. With fewer than 10 plans, nearest-rank p90 is the slowest plan, so one slow provider turn would turn the gate red. Also rejected: any `|| true` or `continue-on-error` in the gate.
+By hand: Nguyễn Tấn Phát added the repository secrets. The gate blocked the PR at f661c93 when o09 had no plan, and commit 3baa785 fixed the agent.
+```
+
+---
+
+## 2026-12-17 — PA4 Evidence and Held-Out Command (`PA4.md`, `README.md`)
+
+- **Member:** Nguyễn Thành Tiến
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: compare PA4.md with the rubric, map the fixed rules and the direct requests to tests, give the cost of one CI run in tokens, and write the agent command for the held-out run.
+Kept: three sampled check removals that each failed their tests, the commit order of the injection cases from git, the token table of the green CI run, and a README command that downloads the Go modules first and passes the 2026 and 2027 holiday calendars.
+Changed: the first draft said that every test fails when its check is removed, although only three checks were tried. It now says the removals are a sample. The test-only tables for the fixed rules and the direct requests were dropped, because Nguyễn Tấn Phát recorded the same rules with requests sent to the deployment.
+Rejected: claiming that the injection cases were committed before the code that handles them. Git shows o08 and o09 landed on December 15, after that code, and PA4.md says so.
+By hand: chose to continue on Nguyễn Tấn Phát's branch and drop the earlier draft branch.
+```

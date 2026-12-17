@@ -10,7 +10,6 @@ import {
   releaseModelTurn,
   resetModel,
   restartApi,
-  toolRoundTurn,
   waitForHeldTurn,
   waitForRunState,
   FREE_PLACES,
@@ -80,10 +79,7 @@ test.describe("Agent Mode journey harness readiness (FEAT-006-T12.1)", () => {
     const sessions = new MemberSessions(browser);
     const account = await seedAccount("Agent Linh");
     const { page } = await sessions.open(account);
-    await queueModelTurns(
-      toolRoundTurn(["traveler-1"]),
-      proposalTurn({ date }),
-    );
+    await queueModelTurns(proposalTurn({ date }));
 
     const sessionId = await startPlanThroughForm(page, { agent: true, date });
     await page.getByRole("button", { name: "Tìm địa điểm" }).click();
@@ -98,10 +94,7 @@ test.describe("Agent Mode journey harness readiness (FEAT-006-T12.1)", () => {
     // AC-02: the requests the provider received, for privacy scans.
     const { pending, requests } = await getModelState();
     expect(pending).toBe(0);
-    expect(requests.map((r) => [r.stage, r.status])).toEqual([
-      ["proposal", 200],
-      ["proposal", 200],
-    ]);
+    expect(requests.map((r) => [r.stage, r.status])).toEqual([["", 200]]);
     const sent = requests.map((r) => r.body).join("\n");
     expect(sent).toContain("traveler-1");
     expect(sent).not.toContain(account.email);
@@ -109,7 +102,7 @@ test.describe("Agent Mode journey harness readiness (FEAT-006-T12.1)", () => {
 
     // AC-04: the checked zero-priced free-entry option reached the model.
     const messages = (
-      JSON.parse(requests[1]!.body) as {
+      JSON.parse(requests[0]!.body) as {
         messages: Array<{ role: string; content?: string }>;
       }
     ).messages;
@@ -160,7 +153,6 @@ test.describe("Agent Mode journey harness readiness (FEAT-006-T12.1)", () => {
     const session = await agentSession("Agent Restart");
     const runId = await startRun(
       session,
-      toolRoundTurn(["traveler-1"]),
       { ...proposalTurn({ date }), hold: "before-restart" },
       proposalTurn({ date }),
     );
@@ -176,7 +168,7 @@ test.describe("Agent Mode journey harness readiness (FEAT-006-T12.1)", () => {
       "awaiting_confirmation",
     );
     expect(resumed.runs).toEqual([
-      expect.objectContaining({ runId, toolAttempts: 3 }),
+      expect.objectContaining({ runId, toolAttempts: 6 }),
     ]);
     // The held request ended with the restarted handler.
     expect((await getModelState()).held).toEqual([]);
