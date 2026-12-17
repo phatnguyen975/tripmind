@@ -10,6 +10,7 @@ import (
 // personal cap, so no response carries one.
 type scheduleResponse struct {
 	ScheduleID            string                        `json:"scheduleId"`
+	SharedEdit            *sharedEditResponse           `json:"sharedEdit,omitempty"`
 	Mode                  string                        `json:"mode"`
 	Scope                 string                        `json:"scope"`
 	Group                 *groupRefResponse             `json:"group"`
@@ -36,6 +37,11 @@ type budgetStatusResponse struct {
 	ParticipantsOverCap   []string `json:"participantsOverCap"`
 }
 
+type sharedEditResponse struct {
+	Revision int64  `json:"revision"`
+	State    string `json:"state"`
+}
+
 type scheduleParticipantResponse struct {
 	ParticipantID string `json:"participantId"`
 	DisplayName   string `json:"displayName"`
@@ -54,6 +60,12 @@ func scheduleBody(schedule planning.Schedule) scheduleResponse {
 		Itinerary:     itineraryBody(schedule.Itinerary),
 		TotalVnd:      int64(schedule.TotalVnd), BudgetAtAcceptanceVnd: schedule.BudgetAtAcceptanceVnd,
 		Warnings: make([]warningResponse, len(schedule.Warnings)),
+	}
+	if schedule.SharedEdit != nil {
+		response.SharedEdit = &sharedEditResponse{
+			Revision: schedule.SharedEdit.Revision,
+			State:    string(schedule.SharedEdit.State),
+		}
 	}
 	if schedule.Group != nil {
 		response.Group = &groupRefResponse{GroupID: schedule.Group.ID, Name: schedule.Group.Name}
