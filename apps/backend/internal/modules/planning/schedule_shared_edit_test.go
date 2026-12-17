@@ -344,6 +344,222 @@ func (f sharedForecastStub) Forecast(context.Context, float64, float64) (CellFor
 	return CellForecast{}, f.err
 }
 
+type updateStoreStub struct {
+	viewStoreStub
+	releasesStub  sharedReleaseStub
+	lastCmd       SharedScheduleUpdateCommand
+	lastAccepted  AcceptedSharedUpdate
+	updateCalls   int
+	committed     StoredSchedule
+	updateErr     error
+	lockedAccount map[string]bool
+	lockedGroup   *GroupInputs
+}
+
+func (u *updateStoreStub) UpdateSharedSchedule(ctx context.Context, cmd SharedScheduleUpdateCommand, decide DecideSharedScheduleUpdate) (StoredSchedule, error) {
+	u.updateCalls++
+	u.lastCmd = cmd
+	if u.updateErr != nil {
+		return StoredSchedule{}, u.updateErr
+	}
+	elig := u.lockedAccount
+	if elig == nil {
+		elig = map[string]bool{}
+		for _, id := range cmd.AccountIDs {
+			elig[id] = true
+		}
+	}
+	accepted, err := decide(ctx, LockedSharedScheduleUpdate{
+		Current:            u.stored,
+		Evidence:           u.viewReleaseEvidence(),
+		Group:              u.lockedGroup,
+		AccountEligibility: elig,
+	})
+	if err != nil {
+		return StoredSchedule{}, err
+	}
+	u.lastAccepted = accepted
+	committed := u.stored
+	committed.RevisionNo = accepted.NextRevisionNo
+	committed.BudgetVnd = accepted.BudgetVnd
+	committed.Warnings = accepted.Warnings
+	committed.Stops = accepted.Stops
+	for i := range committed.Participants {
+		for _, ap := range accepted.Participants {
+			if committed.Participants[i].AccountID == ap.AccountID {
+				committed.Participants[i].EstimateVnd = ap.EstimateVnd
+			}
+		}
+	}
+	u.committed = committed
+	return committed, nil
+}
+
+func (u *updateStoreStub) viewReleaseEvidence() Evidence {
+	return Evidence{
+		Releases:  u.releasesStub,
+		Calendars: sharedCalendarStub{},
+		Display:   u.releasesStub,
+	}
+}
+
+type releaseByIDStub struct{ result places.PlanningFactsResult }
+
+func (r releaseByIDStub) ReadRelease(context.Context, string, places.PlanningFactsRequest) (places.PlanningFactsResult, error) {
+	return r.result, nil
+}
+
+type groupChoicesStub struct{ name string }
+
+func (g groupChoicesStub) Read(context.Context, Actor, string) (GroupChoices, error) {
+	return GroupChoices{Name: g.name}, nil
+}
+
+func TestUpdateSharedScheduleValidationDigestAndAcceptance(t *testing.T) {
+	day := NewLocalDate(2027, 1, 1)
+	now := func() time.Time { return time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC) }
+	enOrigin := "Origin"
+	enCathedral := "Cathedral"
+	freeCharge := int64(0)
+	facts := places.PlanningFactsResult{
+		Release: places.Release{ID: "00000000-0000-0000-0000-0000000000r1", Version: "hcm-r1"},
+		Places: map[string]places.PlanningPlace{
+			"p017": {ID: "p017", NameVI: "Origin", NameEN: &enOrigin, Latitude: 10.77, Longitude: 106.70},
+			"p015": {
+				ID: "p015", NameVI: "Cathedral", NameEN: &enCathedral, Outdoor: true,
+				Latitude: 10.78, Longitude: 106.69,
+				WeeklyHours:           [7][]places.Period{4: {{OpensAt: 480, ClosesAt: 1200}}},
+				DefaultVisitChargeVND: &freeCharge,
+			},
+		},
+		Options: map[string]places.PlanningOption{
+			"p015-m2": {ID: "p015-m2", PlaceID: "p015", Name: "Parking", PriceVND: 5_000, VisitChargeRelation: "addOn"},
+		},
+		TravelMinutes: map[places.TravelLeg]int{
+			{From: "p017", To: "p015"}: 10,
+			{From: "p015", To: "p017"}: 10,
+		},
+	}
+
+	makeSaves := func(stored StoredSchedule, budget int64, lockedBudget *int64) (Saves, *updateStoreStub) {
+		rel := sharedReleaseStub{result: facts}
+		members := []GroupMember{{AccountID: viewCreatorID, DisplayName: "An", Eligible: true}}
+		if lockedBudget == nil {
+			lockedBudget = &budget
+		}
+		store := &updateStoreStub{
+			viewStoreStub: viewStoreStub{stored: stored},
+			releasesStub:  rel,
+			lockedGroup:   &GroupInputs{GroupBudgetVnd: lockedBudget, Members: members},
+		}
+		saves := Saves{
+			Store:    store,
+			Releases: releaseByIDStub{result: facts},
+			Choices:  groupChoicesStub{name: "Saigon Weekend"},
+			Evaluator: Evaluator{
+				Evidence:  Evidence{Releases: rel, Calendars: sharedCalendarStub{}, Display: rel},
+				Groups:    groupLimitsStub{inputs: GroupInputs{GroupBudgetVnd: &budget, Members: members}},
+				Forecasts: sharedForecastStub{err: errors.New("forecast unavailable")},
+				Now:       now,
+			},
+			NewScheduleID: func() string { return "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+		}
+		return saves, store
+	}
+
+	retainedStopID := "6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24"
+	addedStopClientID := "99999999-9999-4999-8999-999999999999"
+	editReq := SharedScheduleEditRequest{
+		Revision: 3,
+		Itinerary: []SharedScheduleDayInput{
+			{
+				Date: day,
+				Stops: []SharedScheduleStopInput{
+					{
+						StopID: retainedStopID, PlaceID: "p015", StartMinute: 540, EndMinute: 600,
+						Selections: []SharedScheduleSelectionInput{{ParticipantID: viewCreatorID, Options: []SharedScheduleOptionInput{{OptionID: "p015-m2", Quantity: 1}}}},
+					},
+					{
+						StopID: addedStopClientID, PlaceID: "p015", StartMinute: 630, EndMinute: 690,
+						Selections: []SharedScheduleSelectionInput{{ParticipantID: viewCreatorID, Options: []SharedScheduleOptionInput{{OptionID: "p015-m2", Quantity: 1}}}},
+					},
+				},
+			},
+		},
+	}
+
+	runID := "00000000-0000-0000-0000-0000000000f1"
+	stored := sampleStoredGroupSchedule(ManualMode)
+	stored.OriginatingRunID = &runID
+	saves, store := makeSaves(stored, 200_000, nil)
+	eval, err := saves.EvaluateSharedEdit(context.Background(), viewActor(viewOtherID), viewedScheduleID, editReq, English)
+	if err != nil || eval.ReviewDigest == nil {
+		t.Fatalf("EvaluateSharedEdit = (%+v, %v), want valid digest", eval, err)
+	}
+
+	t.Run("rejects mismatched reviewDigest without calling store write", func(t *testing.T) {
+		_, err := saves.UpdateSharedSchedule(context.Background(), viewActor(viewOtherID), viewedScheduleID, SharedScheduleUpdateRequest{
+			SharedScheduleEditRequest: editReq,
+			ReviewDigest:              "r1.00000000000000000000000000000000",
+			Language:                  English,
+		})
+		var reviewReq *SharedScheduleReviewRequiredError
+		if !errors.As(err, &reviewReq) || store.updateCalls != 0 {
+			t.Fatalf("err = %v, updateCalls = %d; want *SharedScheduleReviewRequiredError and 0 store calls", err, store.updateCalls)
+		}
+	})
+
+	t.Run("rejects invalid proposal without calling store write", func(t *testing.T) {
+		bad := editReq
+		bad.Itinerary = []SharedScheduleDayInput{}
+		_, err := saves.UpdateSharedSchedule(context.Background(), viewActor(viewOtherID), viewedScheduleID, SharedScheduleUpdateRequest{
+			SharedScheduleEditRequest: bad,
+			ReviewDigest:              *eval.ReviewDigest,
+			Language:                  English,
+		})
+		var invalid *SharedScheduleInvalidError
+		if !errors.As(err, &invalid) || store.updateCalls != 0 {
+			t.Fatalf("err = %v, updateCalls = %d; want *SharedScheduleInvalidError and 0 store calls", err, store.updateCalls)
+		}
+	})
+
+	t.Run("rechecks lowered budget inside transaction and rejects", func(t *testing.T) {
+		tightSaves, tightStore := makeSaves(stored, 200_000, ptrInt64(5_000))
+		_, err := tightSaves.UpdateSharedSchedule(context.Background(), viewActor(viewOtherID), viewedScheduleID, SharedScheduleUpdateRequest{
+			SharedScheduleEditRequest: editReq,
+			ReviewDigest:              *eval.ReviewDigest,
+			Language:                  English,
+		})
+		var invalid *SharedScheduleInvalidError
+		if !errors.As(err, &invalid) || tightStore.updateCalls != 1 {
+			t.Fatalf("err = %v, updateCalls = %d; want *SharedScheduleInvalidError after tx recheck", err, tightStore.updateCalls)
+		}
+	})
+
+	t.Run("accepts valid update, retains same-place stopId, assigns new stopId to added stop, preserves originatingRunId", func(t *testing.T) {
+		got, err := saves.UpdateSharedSchedule(context.Background(), viewActor(viewOtherID), viewedScheduleID, SharedScheduleUpdateRequest{
+			SharedScheduleEditRequest: editReq,
+			ReviewDigest:              *eval.ReviewDigest,
+			Language:                  English,
+		})
+		if err != nil {
+			t.Fatalf("UpdateSharedSchedule: %v", err)
+		}
+		if got.SharedEdit == nil || got.SharedEdit.Revision != 4 || got.SharedEdit.State != SharedEditEditable {
+			t.Errorf("SharedEdit = %+v, want {Revision:4 State:editable}", got.SharedEdit)
+		}
+		if store.lastAccepted.OriginatingRunID == nil || *store.lastAccepted.OriginatingRunID != runID {
+			t.Errorf("OriginatingRunID = %v, want %s", store.lastAccepted.OriginatingRunID, runID)
+		}
+		if store.lastAccepted.Stops[0].StopID != retainedStopID {
+			t.Errorf("retained stopId = %s, want %s", store.lastAccepted.Stops[0].StopID, retainedStopID)
+		}
+		if store.lastAccepted.Stops[1].StopID != "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" {
+			t.Errorf("added stopId = %s, want server-assigned UUID", store.lastAccepted.Stops[1].StopID)
+		}
+	})
+}
+
 type groupLimitsStub struct {
 	inputs GroupInputs
 	err    error

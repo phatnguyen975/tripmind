@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning/internal/domain"
@@ -113,6 +115,266 @@ type SharedScheduleEvaluation struct {
 	Result                EvaluationResult
 	// ReviewDigest is non-nil when Result.Violations is empty.
 	ReviewDigest *string
+}
+
+// SharedScheduleUpdateRequest is a reviewed update submission to a saved group
+// schedule.
+type SharedScheduleUpdateRequest struct {
+	SharedScheduleEditRequest
+	ReviewDigest string
+	Language     Language
+}
+
+// SharedScheduleInvalidError reports a shared schedule update whose exact
+// submitted proposal failed validation. Nothing was saved.
+type SharedScheduleInvalidError struct {
+	Evaluation SharedScheduleEvaluation
+}
+
+func (e *SharedScheduleInvalidError) Error() string {
+	return "the submitted shared schedule is invalid"
+}
+
+// SharedScheduleReviewRequiredError reports a shared schedule update whose
+// reviewDigest does not match the current evaluation of the submitted proposal.
+type SharedScheduleReviewRequiredError struct {
+	Evaluation SharedScheduleEvaluation
+}
+
+func (e *SharedScheduleReviewRequiredError) Error() string {
+	return "a fresh review is required before updating this schedule"
+}
+
+// UpdateSharedSchedule validates, checks the review digest, and atomically
+// accepts a successor revision of a saved group schedule.
+func (s Saves) UpdateSharedSchedule(ctx context.Context, actor Actor, scheduleID string, request SharedScheduleUpdateRequest) (Schedule, error) {
+	stored, err := s.authorizeSharedEdit(ctx, actor, scheduleID)
+	if err != nil {
+		return Schedule{}, err
+	}
+	canonicalDays, err := validateSharedScheduleEdit(stored, request.SharedScheduleEditRequest)
+	if err != nil {
+		if request.ReviewDigest == "" {
+			var invalid *InvalidInputError
+			if errors.As(err, &invalid) {
+				invalid.Issues = append(invalid.Issues, FieldIssue{Pointer: "/reviewDigest", Code: IssueRequired})
+			}
+		}
+		return Schedule{}, err
+	}
+	if request.ReviewDigest == "" {
+		return Schedule{}, &InvalidInputError{Issues: []FieldIssue{{Pointer: "/reviewDigest", Code: IssueRequired}}}
+	}
+	if request.Revision != stored.RevisionNo {
+		return Schedule{}, ErrSharedScheduleRevisionStale
+	}
+	evalReq, err := buildSharedEvaluationRequest(actor, stored, canonicalDays, request.Language)
+	if err != nil {
+		return Schedule{}, err
+	}
+
+	// Fetch forecast evidence outside the write transaction and cache it so the
+	// locked re-evaluation makes zero network calls.
+	cachedForecasts := &cachedForecastSource{inner: s.Evaluator.Forecasts, entries: map[[2]float64]cachedForecastEntry{}}
+	preEvalRunner := s.Evaluator
+	preEvalRunner.Forecasts = cachedForecasts
+	preEval, _, err := preEvalRunner.evaluate(ctx, evalReq)
+	if errors.Is(err, ErrGroupNotFound) {
+		return Schedule{}, ErrScheduleNotFound
+	}
+	if err != nil {
+		return Schedule{}, err
+	}
+	if len(preEval.overflows) > 0 {
+		return Schedule{}, &InvalidInputError{Issues: overflowIssues(preEval.overflows)}
+	}
+	preSharedEval := buildSharedScheduleEvaluation(stored.ID, stored.RevisionNo, canonicalDays, preEval)
+	if len(preEval.Violations) > 0 {
+		return Schedule{}, &SharedScheduleInvalidError{Evaluation: preSharedEval}
+	}
+	if preSharedEval.ReviewDigest == nil || *preSharedEval.ReviewDigest != request.ReviewDigest {
+		return Schedule{}, &SharedScheduleReviewRequiredError{Evaluation: preSharedEval}
+	}
+
+	accountIDs := sharedUpdateAccountIDs(actor.AccountID, stored.Participants)
+	years := coveredYears(EvidenceRequest{Days: evalReq.Days, Itinerary: evalReq.Itinerary, StartPlaceID: evalReq.StartPlaceID})
+	cmd := SharedScheduleUpdateCommand{
+		ScheduleID:       stored.ID,
+		GroupID:          *stored.GroupID,
+		EditorID:         actor.AccountID,
+		ExpectedRevision: stored.RevisionNo,
+		AccountIDs:       accountIDs,
+		CoveredYears:     years,
+		At:               s.now().UTC(),
+	}
+
+	committed, err := s.Store.UpdateSharedSchedule(ctx, cmd, func(txCtx context.Context, locked LockedSharedScheduleUpdate) (AcceptedSharedUpdate, error) {
+		if locked.Current.RevisionNo != request.Revision {
+			return AcceptedSharedUpdate{}, ErrSharedScheduleRevisionStale
+		}
+		if locked.Group == nil {
+			return AcceptedSharedUpdate{}, ErrScheduleNotFound
+		}
+		groupInputs := applyAccountEligibility(*locked.Group, locked.AccountEligibility)
+		txEvalRunner := s.Evaluator
+		txEvalRunner.Evidence = locked.Evidence
+		txEvalRunner.Groups = lockedGroup{inputs: groupInputs}
+		txEvalRunner.Forecasts = cachedForecasts
+		txEvalRunner.Now = func() time.Time { return cmd.At }
+
+		txEval, txEvidence, err := txEvalRunner.evaluate(txCtx, evalReq)
+		if err != nil {
+			return AcceptedSharedUpdate{}, err
+		}
+		if len(txEval.overflows) > 0 {
+			return AcceptedSharedUpdate{}, &InvalidInputError{Issues: overflowIssues(txEval.overflows)}
+		}
+		txSharedEval := buildSharedScheduleEvaluation(locked.Current.ID, locked.Current.RevisionNo, canonicalDays, txEval)
+		if len(txEval.Violations) > 0 {
+			return AcceptedSharedUpdate{}, &SharedScheduleInvalidError{Evaluation: txSharedEval}
+		}
+		if txSharedEval.ReviewDigest == nil || *txSharedEval.ReviewDigest != request.ReviewDigest {
+			return AcceptedSharedUpdate{}, &SharedScheduleReviewRequiredError{Evaluation: txSharedEval}
+		}
+		if txEval.Budget == nil {
+			return AcceptedSharedUpdate{}, errors.New("an accepted shared update needs an applicable budget")
+		}
+		return s.buildAcceptedSharedUpdate(actor.AccountID, locked.Current, groupInputs, canonicalDays, txEval, txEvidence), nil
+	})
+	if err != nil {
+		return Schedule{}, err
+	}
+	return s.project(ctx, actor, committed, request.Language)
+}
+
+func (s Saves) buildAcceptedSharedUpdate(editorID string, current StoredSchedule, group GroupInputs, canonicalDays []SharedScheduleDayInput, eval EvaluationResult, evidence EvidenceResult) AcceptedSharedUpdate {
+	acceptedStopsByID := make(map[string]string, len(current.Stops))
+	for _, st := range current.Stops {
+		acceptedStopsByID[st.StopID] = st.PlaceID
+	}
+	startDate := current.Stops[0].Date
+	endDate := current.Stops[len(current.Stops)-1].Date
+	if len(current.Days) > 0 {
+		if d0, err := parseLocalDate(current.Days[0].Date); err == nil {
+			startDate = d0
+		}
+		if dn, err := parseLocalDate(current.Days[len(current.Days)-1].Date); err == nil {
+			endDate = dn
+		}
+	}
+	accepted := AcceptedSharedUpdate{
+		NextRevisionNo:   current.RevisionNo + 1,
+		AcceptedAt:       eval.EvaluatedAt,
+		AcceptedBy:       editorID,
+		ReleaseID:        evidence.ReleaseID,
+		OriginPlaceID:    current.StartingPlaceID,
+		StartDate:        startDate,
+		EndDate:          endDate,
+		Days:             current.Days,
+		BudgetVnd:        int64(eval.Budget.AmountVnd),
+		Weather:          weatherEvidence(eval.Forecasts),
+		OriginatingRunID: current.OriginatingRunID,
+	}
+	for _, w := range eval.Warnings {
+		accepted.Warnings = append(accepted.Warnings, storedWarning(w.Warning))
+	}
+	for _, p := range eval.Participants {
+		accepted.Participants = append(accepted.Participants, AcceptedParticipant{
+			AccountID:   string(p.ParticipantID),
+			EstimateVnd: int64(p.EstimateVnd),
+			CapVnd:      group.capOf(p.ParticipantID),
+		})
+	}
+	for _, day := range canonicalDays {
+		midnight := time.Date(day.Date.Year, day.Date.Month, day.Date.Day, 0, 0, 0, 0, localZone)
+		for pos, stop := range day.Stops {
+			stopID := stop.StopID
+			if prevPlace, ok := acceptedStopsByID[stopID]; !ok || prevPlace != stop.PlaceID {
+				stopID = s.newScheduleID()
+			}
+			var options []AcceptedOption
+			for _, sel := range stop.Selections {
+				for _, opt := range sel.Options {
+					options = append(options, AcceptedOption{
+						AccountID: sel.ParticipantID,
+						OptionID:  opt.OptionID,
+						Quantity:  opt.Quantity,
+					})
+				}
+			}
+			accepted.Stops = append(accepted.Stops, AcceptedStop{
+				StopID:   stopID,
+				Date:     day.Date,
+				Position: pos + 1,
+				StartsAt: midnight.Add(time.Duration(stop.StartMinute) * time.Minute).UTC(),
+				EndsAt:   midnight.Add(time.Duration(stop.EndMinute) * time.Minute).UTC(),
+				PlaceID:  stop.PlaceID,
+				Options:  options,
+			})
+		}
+	}
+	for _, cal := range evidence.Calendars {
+		accepted.CalendarVersions = append(accepted.CalendarVersions, cal.Version)
+	}
+	return accepted
+}
+
+func sharedUpdateAccountIDs(editorID string, participants []StoredParticipant) []string {
+	seen := make(map[string]struct{}, len(participants)+1)
+	seen[editorID] = struct{}{}
+	for _, p := range participants {
+		seen[p.AccountID] = struct{}{}
+	}
+	ids := make([]string, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+func applyAccountEligibility(group GroupInputs, eligibility map[string]bool) GroupInputs {
+	if len(eligibility) == 0 {
+		return group
+	}
+	members := make([]GroupMember, len(group.Members))
+	for i, m := range group.Members {
+		if ok, seen := eligibility[m.AccountID]; seen && !ok {
+			m.Eligible = false
+		}
+		members[i] = m
+	}
+	group.Members = members
+	return group
+}
+
+type cachedForecastEntry struct {
+	forecast CellForecast
+	err      error
+}
+
+type cachedForecastSource struct {
+	inner   ForecastSource
+	mu      sync.Mutex
+	entries map[[2]float64]cachedForecastEntry
+}
+
+func (c *cachedForecastSource) Forecast(ctx context.Context, lat, lon float64) (CellForecast, error) {
+	key := [2]float64{lat, lon}
+	c.mu.Lock()
+	if entry, ok := c.entries[key]; ok {
+		c.mu.Unlock()
+		return entry.forecast, entry.err
+	}
+	c.mu.Unlock()
+
+	forecast, err := c.inner.Forecast(ctx, lat, lon)
+	if err == nil || !errors.Is(err, context.Canceled) {
+		c.mu.Lock()
+		c.entries[key] = cachedForecastEntry{forecast: forecast, err: err}
+		c.mu.Unlock()
+	}
+	return forecast, err
 }
 
 // EvaluateSharedEdit evaluates a proposed update to a saved group schedule
