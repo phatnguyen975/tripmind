@@ -250,7 +250,7 @@ func TestUnchangedScorerReadsTheOutputsOfABatch(t *testing.T) {
 	// although enough are eligible, so it ends without one.
 	root, ids := scorerPlaces(t, 9)
 	write(t, root, "requests.jsonl", groupLine("planned")+groupLine("unplanned"))
-	manifest := runBatch(t, root, append(proposalAnswers(t, ids), draftAnswer(t), emptyProposal))
+	manifest := runBatch(t, root, append(proposalAnswers(t, ids), draftAnswer(t), emptyProposal, emptyProposal))
 	if len(manifest.Requests) != 2 || !manifest.Requests[0].PlanWritten || manifest.Requests[1].PlanWritten {
 		t.Fatalf("requests = %+v, want one plan", manifest.Requests)
 	}

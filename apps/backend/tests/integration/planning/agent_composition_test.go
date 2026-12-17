@@ -166,6 +166,7 @@ func TestAgentComposedServerRunsAnAdmittedRunOnItsBundle(t *testing.T) {
 		`","opensAtMinute":480,"closesAtMinute":1260}],"startingPlaceId":"p017","individualBudgetVnd":1000000,` +
 		`"participantIds":["` + linhID + `"]}`})
 	provider := newFakeModel(t,
+		completion("stop", map[string]any{"role": "assistant", "content": "not a proposal"}),
 		completion("stop", map[string]any{"role": "assistant", "content": "not a proposal"}))
 	model := modelSettings(provider.url, "fake-model")
 	// The runner reads its tracer and logger when the server is composed.
@@ -199,7 +200,7 @@ func TestAgentComposedServerRunsAnAdmittedRunOnItsBundle(t *testing.T) {
 		t.Fatalf("run = %s/%s, want failed/invalidModelOutput", state, outcome)
 	}
 	credentials, bodies := provider.received()
-	if len(credentials) != 1 || credentials[0] != "Bearer "+modelKey {
+	if len(credentials) != 2 || credentials[0] != "Bearer "+modelKey || credentials[1] != "Bearer "+modelKey {
 		t.Fatalf("provider credentials = %d requests", len(credentials))
 	}
 	// A tool without a handler or a source would end the run before this turn,

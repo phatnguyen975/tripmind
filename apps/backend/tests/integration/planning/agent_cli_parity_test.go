@@ -358,7 +358,7 @@ func TestAgentCLIAndApplicationStoresBoundARunAlike(t *testing.T) {
 	}{
 		{name: "completed", steps: quick(proposal(9), valid), state: "completed"},
 		{name: "rejected calls and a repair", steps: quick(proposal(9), added, refused, valid), state: "completed"},
-		{name: "fewer candidates than eligible places", steps: quick(proposal(7)),
+		{name: "fewer candidates than eligible places", steps: quick(proposal(7), proposal(7)),
 			state: "failed", outcome: "invalidModelOutput"},
 		{name: "candidate shortfall", steps: quick(proposal(7)),
 			state: "failed", outcome: "candidateShortfall", scarce: true},
