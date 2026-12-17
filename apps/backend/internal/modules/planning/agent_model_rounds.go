@@ -14,6 +14,10 @@ const agentThrottlePause = time.Second
 // agentInvalidOutput ends a stage whose model output cannot be used.
 var agentInvalidOutput = AgentProgress{Milestone: "finished", State: "failed", Outcome: "invalidModelOutput"}
 
+// agentDisallowedToolCall ends a stage when the model requests a tool while
+// tools are disabled. It shares the external invalidModelOutput outcome.
+var agentDisallowedToolCall = agentInvalidOutput
+
 // AgentModel exchanges one turn with the model of a pinned profile.
 type AgentModel interface {
 	Turn(context.Context, AgentModelRequest) (AgentModelTurn, error)
@@ -80,8 +84,7 @@ func (t agentModelTurns) answer(ctx context.Context, stage AgentStage, request A
 		}
 		if request.ToolsDisabled {
 			AgentDebug(ctx, "model requested an unavailable tool", slog.Int("turn", turnNumber))
-			end := agentInvalidOutput
-			return nil, &end, nil
+			return nil, &agentDisallowedToolCall, nil
 		}
 		replies, err := run(turn.Calls)
 		if err != nil {

@@ -273,8 +273,8 @@ func TestAgentProposalStageReadsScopedEvidenceBeforeAskingForScores(t *testing.T
 // other instructions under the same pinned profile.
 func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 	digest := sha256.Sum256([]byte(agentProposalInstructions))
-	const pinned = "05a9e2c00ef7ee2aafc35d2afffc05264f75a7cc694bb10a5b2c20901dcf3d2b"
-	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-21" || got != pinned {
+	const pinned = "139d5d2cef8f0e4875a2a4a1c112d1fb89eba4c38bf6773ac39c0ecdaa594875"
+	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-22" || got != pinned {
 		t.Errorf("instructions of %s have digest %s, pinned %s", AgentProposalPromptRevision, got, pinned)
 	}
 }
@@ -351,7 +351,7 @@ func TestAgentProposalStageVerifiesTheFinalOutput(t *testing.T) {
 			broken, "", 0, ""},
 		{"a missing day frame field", newStageRelease(), []scriptedTurn{answers(t, map[string]any{"candidates": []any{}}), answers(t, map[string]any{"candidates": []any{}})},
 			broken, "", 0, ""},
-		{"an unusable response", newStageRelease(), []scriptedTurn{{turn: AgentModelTurn{InvalidOutput: true}}},
+		{"an unusable response", newStageRelease(), []scriptedTurn{{turn: AgentModelTurn{InvalidOutput: true}}, {turn: AgentModelTurn{InvalidOutput: true}}},
 			broken, "", 0, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
