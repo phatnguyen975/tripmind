@@ -1,9 +1,16 @@
 package planning
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning/internal/domain"
 )
 
 var (
@@ -64,3 +71,361 @@ type AcceptedSharedUpdate struct {
 // DecideSharedScheduleUpdate runs inside the update transaction after all
 // locks are held. It returns the successor revision or an error to roll back.
 type DecideSharedScheduleUpdate func(ctx context.Context, locked LockedSharedScheduleUpdate) (AcceptedSharedUpdate, error)
+
+// SharedScheduleOptionInput is one option selection in a proposed shared edit.
+type SharedScheduleOptionInput struct {
+	OptionID string
+	Quantity int64
+}
+
+// SharedScheduleSelectionInput is one participant's option selections at a stop.
+type SharedScheduleSelectionInput struct {
+	ParticipantID string
+	Options       []SharedScheduleOptionInput
+}
+
+// SharedScheduleStopInput is one stop in a proposed shared edit.
+type SharedScheduleStopInput struct {
+	StopID      string
+	PlaceID     string
+	StartMinute int
+	EndMinute   int
+	Selections  []SharedScheduleSelectionInput
+}
+
+// SharedScheduleDayInput is one trip day's proposed stops in visit order.
+type SharedScheduleDayInput struct {
+	Date  LocalDate
+	Stops []SharedScheduleStopInput
+}
+
+// SharedScheduleEditRequest is a proposed replacement itinerary against an
+// expected saved revision.
+type SharedScheduleEditRequest struct {
+	Revision  int64
+	Itinerary []SharedScheduleDayInput
+}
+
+// SharedScheduleEvaluation is the backend evaluation of a proposed shared edit.
+type SharedScheduleEvaluation struct {
+	Revision              int64
+	CurrentGroupBudgetVnd int64
+	Result                EvaluationResult
+	// ReviewDigest is non-nil when Result.Violations is empty.
+	ReviewDigest *string
+}
+
+// EvaluateSharedEdit evaluates a proposed update to a saved group schedule
+// using the active checked release, applicable holiday calendars, forecast,
+// current group budget and participant caps, and the schedule's original mode.
+func (s Saves) EvaluateSharedEdit(ctx context.Context, actor Actor, scheduleID string, request SharedScheduleEditRequest, language Language) (SharedScheduleEvaluation, error) {
+	stored, err := s.authorizeSharedEdit(ctx, actor, scheduleID)
+	if err != nil {
+		return SharedScheduleEvaluation{}, err
+	}
+	canonicalDays, err := validateSharedScheduleEdit(stored, request)
+	if err != nil {
+		return SharedScheduleEvaluation{}, err
+	}
+	if request.Revision != stored.RevisionNo {
+		return SharedScheduleEvaluation{}, ErrSharedScheduleRevisionStale
+	}
+	evalReq, err := buildSharedEvaluationRequest(actor, stored, canonicalDays, language)
+	if err != nil {
+		return SharedScheduleEvaluation{}, err
+	}
+	eval, _, err := s.Evaluator.evaluate(ctx, evalReq)
+	if errors.Is(err, ErrGroupNotFound) {
+		return SharedScheduleEvaluation{}, ErrScheduleNotFound
+	}
+	if err != nil {
+		return SharedScheduleEvaluation{}, err
+	}
+	if len(eval.overflows) > 0 {
+		return SharedScheduleEvaluation{}, &InvalidInputError{Issues: overflowIssues(eval.overflows)}
+	}
+	return buildSharedScheduleEvaluation(stored.ID, stored.RevisionNo, canonicalDays, eval), nil
+}
+
+func (s Saves) authorizeSharedEdit(ctx context.Context, actor Actor, scheduleID string) (StoredSchedule, error) {
+	if !Eligible(actor) {
+		return StoredSchedule{}, ErrAccessDenied
+	}
+	if s.Store == nil {
+		return StoredSchedule{}, errors.New("planning schedule store is not configured")
+	}
+	id, ok := canonicalSessionID(scheduleID)
+	if !ok {
+		return StoredSchedule{}, ErrScheduleNotFound
+	}
+	stored, err := s.Store.ReadSchedule(ctx, id)
+	if err != nil {
+		return StoredSchedule{}, err
+	}
+	if stored.GroupID == nil {
+		if stored.CreatorID == actor.AccountID {
+			return StoredSchedule{}, ErrSharedScheduleRequired
+		}
+		return StoredSchedule{}, ErrScheduleNotFound
+	}
+	if s.Evaluator.Groups == nil {
+		return StoredSchedule{}, errors.New("planning group source is not configured")
+	}
+	if _, err := s.Evaluator.Groups.Read(ctx, actor, *stored.GroupID); errors.Is(err, ErrGroupNotFound) {
+		return StoredSchedule{}, ErrScheduleNotFound
+	} else if err != nil {
+		return StoredSchedule{}, fmt.Errorf("read group limits for schedule %s: %w", stored.ID, err)
+	}
+	return stored, nil
+}
+
+func validateSharedScheduleEdit(stored StoredSchedule, request SharedScheduleEditRequest) ([]SharedScheduleDayInput, error) {
+	var issues []FieldIssue
+	if request.Revision < 1 {
+		issues = append(issues, FieldIssue{Pointer: "/revision", Code: IssueInvalid})
+	}
+	allowedDates := make(map[string]bool, len(stored.Days))
+	for _, day := range stored.Days {
+		allowedDates[day.Date] = true
+	}
+	acceptedStops := make(map[string]string, len(stored.Stops))
+	for _, stop := range stored.Stops {
+		acceptedStops[stop.StopID] = stop.PlaceID
+	}
+	savedParticipants := make(map[string]bool, len(stored.Participants))
+	for _, p := range stored.Participants {
+		savedParticipants[p.AccountID] = true
+	}
+
+	seenDates := make(map[string]bool, len(request.Itinerary))
+	seenStops := make(map[string]bool)
+	prevDate := ""
+	canonical := make([]SharedScheduleDayInput, len(request.Itinerary))
+
+	for i, day := range request.Itinerary {
+		dateStr := day.Date.String()
+		if !allowedDates[dateStr] || seenDates[dateStr] || (i > 0 && dateStr <= prevDate) {
+			issues = append(issues, FieldIssue{Pointer: fmt.Sprintf("/itinerary/%d/date", i), Code: IssueInvalid})
+		}
+		seenDates[dateStr] = true
+		prevDate = dateStr
+
+		if len(day.Stops) == 0 {
+			issues = append(issues, FieldIssue{Pointer: fmt.Sprintf("/itinerary/%d/stops", i), Code: IssueInvalid})
+		}
+		stops := make([]SharedScheduleStopInput, len(day.Stops))
+		for j, stop := range day.Stops {
+			canonStopID, ok := canonicalSessionID(stop.StopID)
+			if !ok || seenStops[canonStopID] {
+				issues = append(issues, FieldIssue{Pointer: fmt.Sprintf("/itinerary/%d/stops/%d/stopId", i, j), Code: IssueInvalid})
+			} else {
+				seenStops[canonStopID] = true
+			}
+			if acceptedPlace, exists := acceptedStops[canonStopID]; exists && acceptedPlace != stop.PlaceID {
+				issues = append(issues, FieldIssue{Pointer: fmt.Sprintf("/itinerary/%d/stops/%d/placeId", i, j), Code: IssueInvalid})
+			}
+			if stop.StartMinute < 0 || stop.StartMinute >= 2880 {
+				issues = append(issues, FieldIssue{Pointer: fmt.Sprintf("/itinerary/%d/stops/%d/startMinute", i, j), Code: IssueInvalid})
+			}
+			if stop.EndMinute <= stop.StartMinute || stop.EndMinute > 2880 {
+				issues = append(issues, FieldIssue{Pointer: fmt.Sprintf("/itinerary/%d/stops/%d/endMinute", i, j), Code: IssueInvalid})
+			}
+			seenParticipants := make(map[string]bool, len(stop.Selections))
+			selections := make([]SharedScheduleSelectionInput, len(stop.Selections))
+			for k, sel := range stop.Selections {
+				canonPartID, ok := canonicalSessionID(sel.ParticipantID)
+				if !ok || !savedParticipants[canonPartID] || seenParticipants[canonPartID] {
+					issues = append(issues, FieldIssue{Pointer: fmt.Sprintf("/itinerary/%d/stops/%d/selections/%d/participantId", i, j, k), Code: IssueInvalid})
+				} else {
+					seenParticipants[canonPartID] = true
+				}
+				if len(sel.Options) == 0 {
+					issues = append(issues, FieldIssue{Pointer: fmt.Sprintf("/itinerary/%d/stops/%d/selections/%d/options", i, j, k), Code: IssueInvalid})
+				}
+				seenOptions := make(map[string]bool, len(sel.Options))
+				options := make([]SharedScheduleOptionInput, len(sel.Options))
+				for m, opt := range sel.Options {
+					if opt.OptionID == "" || seenOptions[opt.OptionID] {
+						issues = append(issues, FieldIssue{Pointer: fmt.Sprintf("/itinerary/%d/stops/%d/selections/%d/options/%d/optionId", i, j, k, m), Code: IssueInvalid})
+					} else {
+						seenOptions[opt.OptionID] = true
+					}
+					if opt.Quantity < 1 || (stored.Mode == ManualMode && opt.Quantity != 1) {
+						issues = append(issues, FieldIssue{Pointer: fmt.Sprintf("/itinerary/%d/stops/%d/selections/%d/options/%d/quantity", i, j, k, m), Code: IssueInvalid})
+					}
+					options[m] = opt
+				}
+				selections[k] = SharedScheduleSelectionInput{ParticipantID: canonPartID, Options: options}
+			}
+			stops[j] = SharedScheduleStopInput{
+				StopID: canonStopID, PlaceID: stop.PlaceID,
+				StartMinute: stop.StartMinute, EndMinute: stop.EndMinute, Selections: selections,
+			}
+		}
+		canonical[i] = SharedScheduleDayInput{Date: day.Date, Stops: stops}
+	}
+	if len(issues) > 0 {
+		return nil, &InvalidInputError{Issues: issues}
+	}
+	return canonical, nil
+}
+
+func buildSharedEvaluationRequest(actor Actor, stored StoredSchedule, canonicalDays []SharedScheduleDayInput, language Language) (EvaluationRequest, error) {
+	days := make([]TripDay, len(stored.Days))
+	for i, d := range stored.Days {
+		date, err := parseLocalDate(d.Date)
+		if err != nil {
+			return EvaluationRequest{}, fmt.Errorf("stored day date of schedule %s: %w", stored.ID, err)
+		}
+		days[i] = TripDay{Date: date, OpensAtMinute: d.OpensAtMinute, ClosesAtMinute: d.ClosesAtMinute}
+	}
+	participants := make([]ParticipantID, len(stored.Participants))
+	for i, p := range stored.Participants {
+		participants[i] = ParticipantID(p.AccountID)
+	}
+	itinerary := make([]ItineraryDate, len(canonicalDays))
+	for i, day := range canonicalDays {
+		stops := make([]Stop, len(day.Stops))
+		for j, stop := range day.Stops {
+			selections := make(map[ParticipantID][]OptionID, len(stop.Selections))
+			quantities := make(map[ParticipantID]map[OptionID]domain.Quantity, len(stop.Selections))
+			for _, sel := range stop.Selections {
+				pid := ParticipantID(sel.ParticipantID)
+				optIDs := make([]OptionID, len(sel.Options))
+				qtyMap := make(map[OptionID]domain.Quantity, len(sel.Options))
+				for m, opt := range sel.Options {
+					oid := OptionID(opt.OptionID)
+					optIDs[m] = oid
+					qtyMap[oid] = domain.Quantity(opt.Quantity)
+				}
+				selections[pid] = optIDs
+				quantities[pid] = qtyMap
+			}
+			stops[j] = Stop{
+				ID:          StopID(stop.StopID),
+				PlaceID:     PlaceID(stop.PlaceID),
+				StartMinute: stop.StartMinute,
+				EndMinute:   stop.EndMinute,
+				Selections:  selections,
+				Quantities:  quantities,
+			}
+		}
+		itinerary[i] = ItineraryDate{Date: day.Date, Stops: stops}
+	}
+	return EvaluationRequest{
+		Actor:        actor,
+		Mode:         GroupTrip,
+		GroupID:      *stored.GroupID,
+		PlanningMode: stored.Mode,
+		Days:         days,
+		StartPlaceID: PlaceID(stored.StartingPlaceID),
+		Participants: participants,
+		Itinerary:    itinerary,
+		Language:     language,
+	}, nil
+}
+
+func overflowIssues(overflows []domain.Overflow) []FieldIssue {
+	issues := make([]FieldIssue, 0, len(overflows))
+	for range overflows {
+		issues = append(issues, FieldIssue{Pointer: "/itinerary", Code: IssueInvalid})
+	}
+	return issues
+}
+
+func buildSharedScheduleEvaluation(scheduleID string, revision int64, canonicalDays []SharedScheduleDayInput, eval EvaluationResult) SharedScheduleEvaluation {
+	var budgetVnd int64
+	if eval.Budget != nil {
+		budgetVnd = int64(eval.Budget.AmountVnd)
+	}
+	var digest *string
+	if len(eval.Violations) == 0 {
+		d := sharedEditReviewDigest(scheduleID, revision, eval.ReleaseVersion, canonicalDays, eval.TotalVnd, eval.Participants)
+		digest = &d
+	}
+	return SharedScheduleEvaluation{
+		Revision:              revision,
+		CurrentGroupBudgetVnd: budgetVnd,
+		Result:                eval,
+		ReviewDigest:          digest,
+	}
+}
+
+type sharedDigestDay struct {
+	Date  string             `json:"date"`
+	Stops []sharedDigestStop `json:"stops"`
+}
+
+type sharedDigestStop struct {
+	EndMinute   int                     `json:"endMinute"`
+	PlaceID     string                  `json:"placeId"`
+	Selections  []sharedDigestSelection `json:"selections"`
+	StartMinute int                     `json:"startMinute"`
+	StopID      string                  `json:"stopId"`
+}
+
+type sharedDigestSelection struct {
+	Options       []sharedDigestOption `json:"options"`
+	ParticipantID string               `json:"participantId"`
+}
+
+type sharedDigestOption struct {
+	OptionID string `json:"optionId"`
+	Quantity int64  `json:"quantity"`
+}
+
+type sharedDigestParticipant struct {
+	EstimateVnd   int64  `json:"estimateVnd"`
+	ParticipantID string `json:"participantId"`
+}
+
+type sharedDigestDocument struct {
+	Itinerary    []sharedDigestDay         `json:"itinerary"`
+	Participants []sharedDigestParticipant `json:"participants"`
+	Release      string                    `json:"release"`
+	Revision     int64                     `json:"revision"`
+	ScheduleID   string                    `json:"scheduleId"`
+	TotalVnd     int64                     `json:"totalVnd"`
+}
+
+func sharedEditReviewDigest(scheduleID string, revision int64, releaseVersion string, days []SharedScheduleDayInput, totalVnd Vnd, participants []ParticipantEstimate) string {
+	doc := sharedDigestDocument{
+		Itinerary:    make([]sharedDigestDay, len(days)),
+		Participants: make([]sharedDigestParticipant, len(participants)),
+		Release:      releaseVersion,
+		Revision:     revision,
+		ScheduleID:   scheduleID,
+		TotalVnd:     int64(totalVnd),
+	}
+	for i, d := range days {
+		stops := make([]sharedDigestStop, len(d.Stops))
+		for j, s := range d.Stops {
+			sels := make([]sharedDigestSelection, len(s.Selections))
+			for k, sel := range s.Selections {
+				opts := make([]sharedDigestOption, len(sel.Options))
+				for m, opt := range sel.Options {
+					opts[m] = sharedDigestOption{OptionID: opt.OptionID, Quantity: opt.Quantity}
+				}
+				sels[k] = sharedDigestSelection{Options: opts, ParticipantID: sel.ParticipantID}
+			}
+			stops[j] = sharedDigestStop{
+				EndMinute: s.EndMinute, PlaceID: s.PlaceID, Selections: sels,
+				StartMinute: s.StartMinute, StopID: s.StopID,
+			}
+		}
+		doc.Itinerary[i] = sharedDigestDay{Date: d.Date.String(), Stops: stops}
+	}
+	for i, p := range participants {
+		doc.Participants[i] = sharedDigestParticipant{
+			EstimateVnd: int64(p.EstimateVnd), ParticipantID: string(p.ParticipantID),
+		}
+	}
+	var canonical bytes.Buffer
+	encoder := json.NewEncoder(&canonical)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(doc); err != nil {
+		panic("shared edit review digest: " + err.Error())
+	}
+	sum := sha256.Sum256(bytes.TrimSuffix(canonical.Bytes(), []byte("\n")))
+	return "r1." + hex.EncodeToString(sum[:16])
+}
