@@ -125,7 +125,15 @@ func (c *Client) Turn(ctx context.Context, request planning.AgentModelRequest) (
 		planning.AgentDebug(ctx, "model response exceeded size limit")
 		return none, unavailable()
 	}
-	return parseTurn(ctx, raw)
+	turn, err := parseTurn(ctx, raw)
+	if err == nil && len(request.ProposalTravelers) > 0 && len(turn.Output) > 0 {
+		turn.Output = expandProposal(turn.Output, request.ProposalTravelers)
+		if turn.Output == nil {
+			turn.InvalidOutput = true
+			planning.AgentDebug(ctx, "compact proposal could not be decoded")
+		}
+	}
+	return turn, err
 }
 
 // lost reports a request without a usable response. Transport errors are not

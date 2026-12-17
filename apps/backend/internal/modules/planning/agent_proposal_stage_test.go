@@ -272,8 +272,8 @@ func TestAgentProposalStageReadsScopedEvidenceBeforeAskingForScores(t *testing.T
 // other instructions under the same pinned profile.
 func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 	digest := sha256.Sum256([]byte(agentProposalInstructions))
-	const pinned = "3f84074d3a5914c23057abd8e79614e594ae2bda314d234fcbff2d2444b3bd8e"
-	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-15" || got != pinned {
+	const pinned = "afd56a90fd616ebd20dc041becc069b50f5dacd137f54a9190e1f2d538204532"
+	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-20" || got != pinned {
 		t.Errorf("instructions of %s have digest %s, pinned %s", AgentProposalPromptRevision, got, pinned)
 	}
 }
@@ -282,7 +282,7 @@ func TestAgentProposalInstructionsUsePrefetchedEvidence(t *testing.T) {
 	for _, want := range []string{
 		"Use the prefetched get_profile, search_places and get_menu results as evidence",
 		"Return the proposal directly without calling tools",
-		"Prefer 8 for groups",
+		"For groups, return exactly 8",
 		"return 8 to 12 distinct IDs from search_places.candidates",
 		"Include lower-scoring eligible places when needed to reach 8",
 		"Write each rationale as one short plain-text sentence",

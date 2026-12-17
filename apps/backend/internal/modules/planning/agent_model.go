@@ -18,6 +18,8 @@ type AgentModelRequest struct {
 	Instructions     string
 	Input            string
 	Rounds           []AgentModelRound
+	// ProposalTravelers defines the order of scores in the provider's compact proposal.
+	ProposalTravelers []string
 }
 
 // AgentModelRound is a turn that asked for tools and the gateway's replies to it.
