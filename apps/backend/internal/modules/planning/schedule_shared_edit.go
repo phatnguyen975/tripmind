@@ -666,7 +666,7 @@ func sharedEditReviewDigest(scheduleID string, revision int64, releaseVersion st
 			for k, sel := range s.Selections {
 				opts := make([]sharedDigestOption, len(sel.Options))
 				for m, opt := range sel.Options {
-					opts[m] = sharedDigestOption{OptionID: opt.OptionID, Quantity: opt.Quantity}
+					opts[m] = sharedDigestOption(opt)
 				}
 				sels[k] = sharedDigestSelection{Options: opts, ParticipantID: sel.ParticipantID}
 			}
