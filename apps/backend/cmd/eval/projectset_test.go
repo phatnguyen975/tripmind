@@ -362,8 +362,8 @@ func TestCommandRunsTheProjectSet(t *testing.T) {
 		t.Fatalf("code = %d with %d forecast requests, stderr = %q", got.code, forecastHits, got.stderr)
 	}
 	want := projectIDs()
-	if int(hits.Load()) != len(want) {
-		t.Errorf("model requests = %d, want one for each of %d", hits.Load(), len(want))
+	if int(hits.Load()) != 2*len(want) {
+		t.Errorf("model requests = %d, want two for each of %d", hits.Load(), len(want))
 	}
 	var ids []string
 	for _, request := range requireExport(t, out).Requests {

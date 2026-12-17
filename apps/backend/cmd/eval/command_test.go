@@ -244,7 +244,7 @@ func TestCommandDebugRedactsProviderHeadersURLAndRejectedArguments(t *testing.T)
 	defer server.Close()
 	out := at(root, "out")
 	got, forecast := runAgainst(t, executable, append(arguments(root, out), "--debug"), server.URL+"/"+privateURL)
-	if got.code != 0 || hits.Load() != 2 || forecast != 0 {
+	if got.code != 0 || hits.Load() != 3 || forecast != 0 {
 		t.Fatalf("exit = %d, model hits = %d, forecast hits = %d", got.code, hits.Load(), forecast)
 	}
 	for _, marker := range []string{privateHeader, privateURL, privateArg} {
