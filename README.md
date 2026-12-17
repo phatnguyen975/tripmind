@@ -29,17 +29,22 @@ go -C apps/backend run ./cmd/server
 
 Agent Mode is off by default. To turn it on, set `AGENT_MODE_ENABLED=true` and the `AGENT_MODEL_*` settings on the backend, and build the web application with `VITE_AGENT_MODE=true`. The [backend guide](apps/backend/README.md) describes each setting. The model key stays in the backend.
 
-**Run the agent on a file of requests.** Set `AGENT_MODEL_ENDPOINT`, `AGENT_MODEL_ID`, `AGENT_MODEL_API_KEY` and `AGENT_MODEL_PROFILE_VERSION`, then run from the repository root:
+**Run the agent on a file of requests.** This is the agent command for the held-out run. Download the Go modules while the network is available, then build the runner from the repository root:
 
 ```sh
+go -C apps/backend mod download
 go -C apps/backend build -o bin/tripmind-eval ./cmd/eval
-
-apps/backend/bin/tripmind-eval --data tests/evaluation/dev-data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl --calendar data/vn-public-holidays/2026/holidays-VN-2026-r1.json --out <new-output-folder>
 ```
 
-`--data` is the data folder, including its `weather.json`, and `--requests` is the requests file. The command writes `plans.jsonl` and `tool-log.jsonl` to the output folder, which must not exist yet.
+Put the four variables of `marking.env` in the environment: `AGENT_MODEL_ENDPOINT`, `AGENT_MODEL_ID`, `AGENT_MODEL_API_KEY` and `AGENT_MODEL_PROFILE_VERSION`. Then run from the repository root:
 
-**Model and cost.** The committed evaluation run used `gemini-3.5-flash-lite` on the Gemini free tier, so the billed cost of one plan is 0 USD. At the paid list rates read on 2026-12-15 (0.30 USD for 1,000,000 input tokens and 2.50 USD for 1,000,000 output tokens), its one completed plan would cost 25,361 × 0.30 / 1,000,000 + 1,546 × 2.50 / 1,000,000 = 0.011473 USD. The [evaluation guide](tests/evaluation/README.md#development-run) has the full result, which does not meet the scorer's bar.
+```sh
+apps/backend/bin/tripmind-eval --data <data-folder> --requests <requests.jsonl> --calendar data/vn-public-holidays/2026/holidays-VN-2026-r1.json --calendar data/vn-public-holidays/2027/holidays-VN-2027-r1.json --out <new-output-folder>
+```
+
+`--data` is the published data folder, including its `weather.json`, and `--requests` is the requests file. The two calendars cover trip dates in 2026 and 2027. The runner plans the requests one at a time and writes `plans.jsonl` and `tool-log.jsonl` to the output folder, which must not exist yet. After the build, the only host the run needs is the host of `AGENT_MODEL_ENDPOINT`, which [PA4.md](PA4.md#model-host) names. For the development set, use `--data tests/evaluation/dev-data --requests tests/evaluation/travel-eval/dev-set/requests.jsonl`.
+
+**Model and cost.** The submitted agent uses `levuphong2909/gemini-3.8-flash-high`. One CI evaluation of the 12 development and 10 project-owned requests reported 336,278 input and 51,332 output tokens. [PA4.md](PA4.md#cost-of-one-ci-run) gives the cost of one CI run.
 
 **Place data.** The evaluation uses the product owners' data at [revision `50d277c`](https://github.com/DuyITLOR/ai-travel-planner/tree/50d277c/data), which has no `dataset.json`. The application's latest checked release in this repository is [`hcm-r9`](data/checked-data/hcm-r9/), with the same 150 place IDs.
 

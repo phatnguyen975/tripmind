@@ -29,6 +29,16 @@ Zero requests changed between pass and fail. Tool correctness was 100% in all th
 
 ### Cost of one CI run
 
+One gate run plans 22 requests: the 12 development requests and the 10 project-owned requests, in two parallel jobs. In the [green CI run](https://github.com/phatnguyen975/tripmind/actions/runs/50000947272), the provider reported these tokens. The [passing evidence](tests/evaluation/dev-run/pr791-3baa785/passing-run.json) keeps them per request.
+
+| Workload              | Requests | Input tokens | Output tokens |
+| --------------------- | -------: | -----------: | ------------: |
+| Published development |       12 |      177,164 |        27,201 |
+| Project-owned         |       10 |      159,114 |        24,131 |
+| One CI run            |       22 |      336,278 |        51,332 |
+
+TODO(Phat): convert these tokens to money with the CKEY price per million input and output tokens, and give the source and date of the price.
+
 ### Tagged CI run
 
 ## Held-out evaluation
@@ -38,6 +48,15 @@ Zero requests changed between pass and fail. Tool correctness was 100% in all th
 CKEY (`ckey.vn`). The [evaluation runner instructions](tests/evaluation/README.md) document how to run and score requests.
 
 ### Held-out result
+
+The lecturer runs the held-out set, so no held-out result exists yet. The development runs give the expected band:
+
+- Every development request produced a plan in the three repeated batches, and every development and project-owned request produced one in the green CI run.
+- No plan broke a scorer rule, and no plan went over a cap or a group total.
+- Every tool call had the correct structure.
+- p90 was between 36.915 and 46.343 seconds on the development set, and 44.878 seconds on the project-owned set.
+
+If the held-out requests behave like these, the run lands in the 17–20 band at 18 points, with p90 below 50 seconds. This is an expectation, not a measurement. The main risk is the model host: an outage during the marking run leaves requests without plans.
 
 ## Fixed rules
 
