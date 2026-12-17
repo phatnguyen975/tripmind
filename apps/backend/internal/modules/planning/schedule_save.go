@@ -335,9 +335,25 @@ type ScheduleParticipant struct {
 	EstimateVnd Vnd
 }
 
+// SharedEditState reports whether the saved first date is still editable in
+// Ho Chi Minh City time.
+type SharedEditState string
+
+const (
+	SharedEditEditable     SharedEditState = "editable"
+	SharedEditTripDatePast SharedEditState = "tripDatePast"
+)
+
+// SharedEdit is group schedule metadata for shared editing.
+type SharedEdit struct {
+	Revision int64
+	State    SharedEditState
+}
+
 // Schedule is an accepted schedule as it is read. It never carries a cap.
 type Schedule struct {
 	ID                    string
+	SharedEdit            *SharedEdit
 	Mode                  string
 	Scope                 TripMode
 	Group                 *StartedGroup
@@ -533,7 +549,12 @@ func (s Saves) save(ctx context.Context, actor Actor, request SaveRequest) (Save
 	if err != nil {
 		return SaveOutcome{}, s.refuse(ctx, actor, request, at, err)
 	}
-	schedule, err := s.read(ctx, actor, stored.ScheduleID, request.Language)
+	var schedule Schedule
+	if stored.Replayed && stored.RevisionNo > 0 {
+		schedule, err = s.readRevision(ctx, actor, stored.ScheduleID, stored.RevisionNo, request.Language)
+	} else {
+		schedule, err = s.read(ctx, actor, stored.ScheduleID, request.Language)
+	}
 	if err != nil {
 		return SaveOutcome{}, err
 	}
@@ -547,7 +568,15 @@ func (s Saves) resolveKey(ctx context.Context, actor Actor, request SaveRequest,
 	if !mapping.Matches(request.RequestDigest()) {
 		return SaveOutcome{}, s.refuse(ctx, actor, request, at, &KeyReusedError{Session: record})
 	}
-	schedule, err := s.read(ctx, actor, mapping.ScheduleID, request.Language)
+	var (
+		schedule Schedule
+		err      error
+	)
+	if mapping.RevisionNo > 0 {
+		schedule, err = s.readRevision(ctx, actor, mapping.ScheduleID, mapping.RevisionNo, request.Language)
+	} else {
+		schedule, err = s.read(ctx, actor, mapping.ScheduleID, request.Language)
+	}
 	if err != nil {
 		return SaveOutcome{}, err
 	}
@@ -795,6 +824,15 @@ func (s Saves) read(ctx context.Context, actor Actor, scheduleID string, languag
 	return s.project(ctx, actor, stored, language)
 }
 
+// readRevision builds the schedule from an explicit accepted revision.
+func (s Saves) readRevision(ctx context.Context, actor Actor, scheduleID string, revisionNo int64, language Language) (Schedule, error) {
+	stored, err := s.Store.ReadScheduleRevision(ctx, scheduleID, revisionNo)
+	if err != nil {
+		return Schedule{}, err
+	}
+	return s.project(ctx, actor, stored, language)
+}
+
 // project describes a stored schedule as it is read. Names and prices come
 // from the release the schedule was accepted with, whichever release is active
 // now, and warning messages are made in the viewer's language. A group
@@ -824,16 +862,37 @@ func (s Saves) project(ctx context.Context, actor Actor, stored StoredSchedule, 
 		if err != nil {
 			return Schedule{}, fmt.Errorf("read the limits of the group of schedule %s: %w", stored.ID, err)
 		}
-		attachGroup(&schedule, group, current, stored.BudgetVnd)
+		attachGroup(&schedule, group, current, stored.BudgetVnd, stored.RevisionNo, s.now())
 	}
 	return schedule, nil
 }
 
-// attachGroup gives a group schedule its group and its status against the
-// group's current limits.
-func attachGroup(schedule *Schedule, group GroupChoices, current GroupInputs, acceptedBudgetVnd int64) {
+func (s Saves) now() time.Time {
+	if s.Evaluator.Now != nil {
+		return s.Evaluator.Now()
+	}
+	return time.Now()
+}
+
+// attachGroup gives a group schedule its group, shared-edit metadata, and its
+// status against the group's current limits.
+func attachGroup(schedule *Schedule, group GroupChoices, current GroupInputs, acceptedBudgetVnd, revisionNo int64, now time.Time) {
 	status := CurrentBudgetStatus(schedule.Participants, current, acceptedBudgetVnd)
 	schedule.Group, schedule.BudgetStatus = &StartedGroup{ID: group.GroupID, Name: group.Name}, &status
+	schedule.SharedEdit = sharedEditMetadata(revisionNo, schedule.Days, now)
+}
+
+func sharedEditMetadata(revisionNo int64, days []TripDay, now time.Time) *SharedEdit {
+	rev := max(revisionNo, 1)
+	state := SharedEditEditable
+	if len(days) > 0 {
+		local := now.In(localZone)
+		today := NewLocalDate(local.Year(), local.Month(), local.Day())
+		if days[0].Date.Before(today) {
+			state = SharedEditTripDatePast
+		}
+	}
+	return &SharedEdit{Revision: rev, State: state}
 }
 
 // projectBody describes a stored schedule without its group: the facts of the
@@ -1013,6 +1072,6 @@ func (s Saves) viewGroupSchedule(ctx context.Context, actor Actor, stored Stored
 		return Schedule{}, err
 	}
 	schedule.Scope = GroupTrip
-	attachGroup(&schedule, group, current, stored.BudgetVnd)
+	attachGroup(&schedule, group, current, stored.BudgetVnd, stored.RevisionNo, s.now())
 	return schedule, nil
 }

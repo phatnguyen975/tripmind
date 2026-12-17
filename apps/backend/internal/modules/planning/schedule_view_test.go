@@ -251,3 +251,121 @@ func TestViewShowsQuantitiesOnlyForAnAgentSchedule(t *testing.T) {
 		}
 	}
 }
+
+func TestViewAttachesSharedEditOnlyForGroupSchedulesAndChecksHoChiMinhDate(t *testing.T) {
+	firstDay := NewLocalDate(2026, time.December, 12)
+	groupSaves, _ := groupViewSources(viewGroupStub{
+		choice: GroupChoices{GroupID: viewGroupID, Name: "Saigon Weekend"},
+		limits: GroupInputs{Members: []GroupMember{{AccountID: viewCreatorID, Eligible: true}}},
+	})
+	store := groupSaves.Store.(*viewStoreStub)
+	store.stored.RevisionNo = 3
+	store.stored.Days = []DayDocument{{Date: firstDay.String(), OpensAtMinute: 480, ClosesAtMinute: 1260}}
+
+	groupSaves.Evaluator.Now = func() time.Time { return time.Date(2026, time.December, 12, 16, 59, 0, 0, time.UTC) } // 23:59 ICT on Dec 12
+	gotEditable, err := groupSaves.View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotEditable.SharedEdit == nil || *gotEditable.SharedEdit != (SharedEdit{Revision: 3, State: SharedEditEditable}) {
+		t.Errorf("SharedEdit at 23:59 ICT = %+v, want {Revision:3 State:editable}", gotEditable.SharedEdit)
+	}
+
+	groupSaves.Evaluator.Now = func() time.Time { return time.Date(2026, time.December, 12, 17, 0, 0, 0, time.UTC) } // 00:00 ICT on Dec 13
+	gotPast, err := groupSaves.View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotPast.SharedEdit == nil || *gotPast.SharedEdit != (SharedEdit{Revision: 3, State: SharedEditTripDatePast}) {
+		t.Errorf("SharedEdit at 00:00 ICT = %+v, want {Revision:3 State:tripDatePast}", gotPast.SharedEdit)
+	}
+
+	indivSaves := Saves{
+		Store: &viewStoreStub{stored: StoredSchedule{
+			ID: viewedScheduleID, RevisionNo: 1, CreatorID: viewCreatorID, Mode: ManualMode, StartingPlaceID: "p017",
+			Days: []DayDocument{{Date: firstDay.String(), OpensAtMinute: 480, ClosesAtMinute: 1260}},
+		}},
+		Releases:  orderedReleaseStub{calls: &[]string{}},
+		Evaluator: Evaluator{Now: groupSaves.Evaluator.Now},
+	}
+	gotIndiv, err := indivSaves.View(context.Background(), viewActor(viewCreatorID), viewedScheduleID, English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotIndiv.SharedEdit != nil {
+		t.Errorf("individual SharedEdit = %+v, want nil", gotIndiv.SharedEdit)
+	}
+}
+
+type replayStoreStub struct {
+	ScheduleStore
+	mapping    SaveMapping
+	byRevision map[int64]StoredSchedule
+	readRev    []int64
+}
+
+func (s *replayStoreStub) FindSaveRequest(context.Context, string, string) (SaveMapping, bool, error) {
+	return s.mapping, true, nil
+}
+
+func (s *replayStoreStub) ReadSchedule(context.Context, string) (StoredSchedule, error) {
+	return StoredSchedule{}, errors.New("replay must read the mapped revision, not current")
+}
+
+func (s *replayStoreStub) ReadScheduleRevision(_ context.Context, _ string, revisionNo int64) (StoredSchedule, error) {
+	s.readRev = append(s.readRev, revisionNo)
+	stored, ok := s.byRevision[revisionNo]
+	if !ok {
+		return StoredSchedule{}, ErrScheduleNotFound
+	}
+	return stored, nil
+}
+
+func TestSaveReplayReadsMappedRevisionWhenSuccessorExists(t *testing.T) {
+	req := SaveRequest{
+		SessionID: viewedScheduleID, InputRevision: 1, DraftRevision: 1,
+		EstimateDigest: "e1.digest", IdempotencyKey: "save-key-replay-test-0001", Language: English,
+	}
+	store := &replayStoreStub{
+		mapping: SaveMapping{ScheduleID: viewedScheduleID, RevisionNo: 1, RequestDigest: req.RequestDigest()},
+		byRevision: map[int64]StoredSchedule{
+			1: {
+				ID: viewedScheduleID, RevisionNo: 1, CreatorID: viewCreatorID, Mode: ManualMode, StartingPlaceID: "p017",
+				Days: []DayDocument{{Date: "2026-12-12", OpensAtMinute: 480, ClosesAtMinute: 1260}},
+			},
+			2: {
+				ID: viewedScheduleID, RevisionNo: 2, CreatorID: viewCreatorID, Mode: ManualMode, StartingPlaceID: "p017",
+				Days: []DayDocument{{Date: "2026-12-12", OpensAtMinute: 480, ClosesAtMinute: 1260}},
+			},
+		},
+	}
+	saves := Saves{
+		Sessions: fakeSessions{record: SessionRecord{ID: viewedScheduleID, CreatorID: viewCreatorID, Mode: ManualMode, State: StateSaved}},
+		Store:    store,
+		Releases: orderedReleaseStub{calls: &[]string{}},
+		Choices:  viewGroupStub{},
+		Evaluator: Evaluator{
+			Now: func() time.Time { return time.Date(2026, time.December, 7, 10, 0, 0, 0, time.UTC) },
+		},
+	}
+
+	outcome, err := saves.Save(context.Background(), viewActor(viewCreatorID), req)
+	if err != nil {
+		t.Fatalf("Save replay: %v", err)
+	}
+	if !outcome.Replayed {
+		t.Errorf("Replayed = false, want true")
+	}
+	if !slices.Equal(store.readRev, []int64{1}) {
+		t.Errorf("ReadScheduleRevision calls = %v, want [1]", store.readRev)
+	}
+}
+
+type fakeSessions struct {
+	SessionStore
+	record SessionRecord
+}
+
+func (f fakeSessions) FindSession(context.Context, string, string) (SessionRecord, error) {
+	return f.record, nil
+}
