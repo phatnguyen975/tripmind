@@ -451,15 +451,15 @@ By hand: Nguyễn Tấn Phát added the repository secrets. The gate blocked the
 
 ---
 
-## 2026-12-17 — PA4 Fixed Rules and Human Gate Evidence (`PA4.md`)
+## 2026-12-17 — PA4 Evidence and Held-Out Command (`PA4.md`, `README.md`)
 
 - **Member:** Nguyễn Thành Tiến
 
 ```text
 Tool: Claude Code (Claude Opus 5.5)
-Asked for: map each fixed rule of the brief and each direct request of the human gate to its tests and commits, check the deployed JavaScript for the key, and write the held-out run instructions.
-Kept: the test tables, the commit order from git, three sampled check removals that each failed their tests, and the key search of the deployed JavaScript with no matches.
-Changed: the first draft said that every test fails when its check is removed, although only three checks were tried. It now says the removals are a sample. A link without the apps/backend prefix was found by a link check, and a claim that nothing is stored after an outsider's Save was removed because no test shows it.
+Asked for: compare PA4.md with the rubric, map the fixed rules and the direct requests to tests, give the cost of one CI run in tokens, and write the agent command for the held-out run.
+Kept: three sampled check removals that each failed their tests, the commit order of the injection cases from git, the token table of the green CI run, and a README command that downloads the Go modules first and passes the 2026 and 2027 holiday calendars.
+Changed: the first draft said that every test fails when its check is removed, although only three checks were tried. It now says the removals are a sample. The test-only tables for the fixed rules and the direct requests were dropped, because Nguyễn Tấn Phát recorded the same rules with requests sent to the deployment.
 Rejected: claiming that the injection cases were committed before the code that handles them. Git shows o08 and o09 landed on December 15, after that code, and PA4.md says so.
-By hand: reviewed every table row against the test source before the commit.
+By hand: chose to continue on Nguyễn Tấn Phát's branch and drop the earlier draft branch.
 ```
