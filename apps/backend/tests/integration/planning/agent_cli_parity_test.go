@@ -32,6 +32,8 @@ var parityStart = time.Date(2026, time.December, 14, 9, 0, 0, 0, time.UTC)
 type parityStep struct {
 	took time.Duration
 	turn planning.AgentModelTurn
+	// throttled makes the provider refuse the turn, which is then sent again.
+	throttled bool
 }
 
 // parityModel answers the turns of its script in order on a controlled clock.
@@ -50,6 +52,9 @@ func (m *parityModel) Turn(context.Context, planning.AgentModelRequest) (plannin
 	step := m.steps[m.asked]
 	m.asked++
 	m.now = m.now.Add(step.took)
+	if step.throttled {
+		return planning.AgentModelTurn{}, &planning.AgentModelError{Failure: planning.AgentProviderThrottled}
+	}
 	return step.turn, nil
 }
 
@@ -305,9 +310,7 @@ func TestAgentCLIAndApplicationStoresBoundARunAlike(t *testing.T) {
 	calls := func(list ...planning.AgentToolCall) planning.AgentModelTurn {
 		return planning.AgentModelTurn{Calls: list}
 	}
-	read := calls(call("1", "get_profile", `{"members":["traveler-1","traveler-2"]}`),
-		call("2", "search_places", `{}`), call("3", "get_menu", asJSON(map[string]any{"places": places})))
-	added := calls(call("4", "get_profile", `{"members":["traveler-1"],"accountId":"other"}`),
+	added := calls(call("4", "get_profile", `{"member":"traveler-1","accountId":"other"}`),
 		call("5", "search_places", `{"runId":"other"}`), call("6", "get_weather", `{}`))
 	proposal := func(count int) planning.AgentModelTurn {
 		var candidates []any
@@ -329,7 +332,7 @@ func TestAgentCLIAndApplicationStoresBoundARunAlike(t *testing.T) {
 	refused, valid := draft("06:00"), draft("09:00")
 	var menus []planning.AgentToolCall
 	for i := range 6 {
-		menus = append(menus, call(fmt.Sprintf("m%d", i), "get_menu", `{"places":["p001"]}`))
+		menus = append(menus, call(fmt.Sprintf("m%d", i), "get_menu", `{"place":"p001"}`))
 	}
 	quick := func(turns ...planning.AgentModelTurn) []parityStep {
 		steps := make([]parityStep, len(turns))
@@ -353,24 +356,23 @@ func TestAgentCLIAndApplicationStoresBoundARunAlike(t *testing.T) {
 		// scarce runs the script on the batch of seven places.
 		scarce bool
 	}{
-		{name: "completed", steps: quick(read, proposal(9), valid), state: "completed"},
-		{name: "rejected calls and a repair", steps: quick(added, read, proposal(9), refused, valid), state: "completed"},
-		{name: "fewer candidates than eligible places", steps: quick(read, proposal(7)),
+		{name: "completed", steps: quick(proposal(9), valid), state: "completed"},
+		{name: "rejected calls and a repair", steps: quick(proposal(9), added, refused, valid), state: "completed"},
+		{name: "fewer candidates than eligible places", steps: quick(proposal(7)),
 			state: "failed", outcome: "invalidModelOutput"},
-		{name: "candidate shortfall", steps: quick(calls(
-			call("1", "get_profile", `{"members":["traveler-1","traveler-2"]}`), call("2", "search_places", `{}`),
-			call("3", "get_menu", asJSON(map[string]any{"places": places[:7]}))), proposal(7)),
+		{name: "candidate shortfall", steps: quick(proposal(7)),
 			state: "failed", outcome: "candidateShortfall", scarce: true},
-		{name: "no allowance to confirm", steps: timed(quick(read, proposal(9)), 60*time.Second, 30*time.Second),
+		{name: "no allowance to confirm", steps: append([]parityStep{{took: 60 * time.Second, throttled: true}},
+			timed(quick(proposal(9)), 30*time.Second)...),
 			state: "awaiting_confirmation", outcome: "agent-run-limit-reached"},
-		{name: "repair limit", steps: quick(read, proposal(9), refused, refused, refused),
+		{name: "repair limit", steps: quick(proposal(9), refused, refused, refused),
 			state: "limited", outcome: "repairLimit"},
-		{name: "tool limit", steps: quick(read, proposal(9), refused, calls(menus...)),
+		{name: "tool limit", steps: quick(proposal(9), refused, calls(menus...)),
 			state: "limited", outcome: "toolLimit"},
-		{name: "processing limit", steps: timed(quick(read, proposal(9), refused, valid),
-			30*time.Second, 30*time.Second, 10*time.Second, 21*time.Second), state: "limited", outcome: "processingLimit"},
-		{name: "below a millisecond of processing left", steps: timed(quick(read, proposal(9), valid),
-			30*time.Second, 30*time.Second, 30*time.Second-100*time.Microsecond), state: "limited", outcome: "processingLimit"},
+		{name: "processing limit", steps: timed(quick(proposal(9), refused, valid),
+			60*time.Second, 10*time.Second, 21*time.Second), state: "limited", outcome: "processingLimit"},
+		{name: "below a millisecond of processing left", steps: timed(quick(proposal(9), valid),
+			60*time.Second, 30*time.Second-100*time.Microsecond), state: "limited", outcome: "processingLimit"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -8,8 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"strings"
+	"time"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
@@ -85,21 +88,52 @@ func (c *Client) Turn(ctx context.Context, request planning.AgentModelRequest) (
 	}
 	post.Header.Set("Content-Type", "application/json")
 	post.Header.Set("Authorization", "Bearer "+c.apiKey)
-	response, err := c.http.Do(post)
+	planning.AgentDebug(ctx, "model request encoded", slog.Int("request_bytes", len(body)))
+	started := time.Now()
+	trace := &httptrace.ClientTrace{
+		GotConn: func(info httptrace.GotConnInfo) {
+			planning.AgentDebug(ctx, "model connection acquired", slog.Int64("elapsed_ms", time.Since(started).Milliseconds()), slog.Bool("reused", info.Reused))
+		},
+		WroteRequest: func(info httptrace.WroteRequestInfo) {
+			planning.AgentDebug(ctx, "model request write completed", slog.Int64("elapsed_ms", time.Since(started).Milliseconds()), slog.Bool("succeeded", info.Err == nil))
+		},
+		GotFirstResponseByte: func() {
+			planning.AgentDebug(ctx, "model first response byte", slog.Int64("elapsed_ms", time.Since(started).Milliseconds()))
+		},
+	}
+	response, err := c.http.Do(post.WithContext(httptrace.WithClientTrace(ctx, trace)))
 	if err != nil {
+		category := "transport"
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			category = "deadline"
+		} else if errors.Is(ctx.Err(), context.Canceled) {
+			category = "cancelled"
+		}
+		planning.AgentDebug(ctx, "model request failed", slog.String("category", category))
 		return none, lost(ctx)
 	}
+	planning.AgentDebug(ctx, "model response received", slog.Int("http_status", response.StatusCode))
 	defer func() { _ = response.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	switch {
 	case response.StatusCode != http.StatusOK:
 		return none, refusal(response.StatusCode, response.Header, raw)
 	case err != nil:
+		planning.AgentDebug(ctx, "model response read failed")
 		return none, lost(ctx)
 	case len(raw) > maxResponseBytes:
+		planning.AgentDebug(ctx, "model response exceeded size limit")
 		return none, unavailable()
 	}
-	return parseTurn(raw)
+	turn, err := parseTurn(ctx, raw)
+	if err == nil && len(request.ProposalTravelers) > 0 && len(turn.Output) > 0 {
+		turn.Output = expandProposal(turn.Output, request.ProposalTravelers)
+		if turn.Output == nil {
+			turn.InvalidOutput = true
+			planning.AgentDebug(ctx, "compact proposal could not be decoded")
+		}
+	}
+	return turn, err
 }
 
 // lost reports a request without a usable response. Transport errors are not

@@ -1,0 +1,472 @@
+{
+  "observedAt": "2026-12-17T14:02:31.0906573+07:00",
+  "pr": 791,
+  "head": "f661c93f8df4a2181bba5a6e5a564f0df7146fec",
+  "evaluatedRevision": "e6fec9f7bc55e445eb83e3fdf14fcac28855f315",
+  "mergeStateStatus": "BLOCKED",
+  "checks": {
+    "backend": {
+      "conclusion": "SUCCESS",
+      "url": "https://github.com/phatnguyen975/tripmind/actions/runs/49993206905/job/154101682807"
+    },
+    "dev": {
+      "conclusion": "SUCCESS",
+      "url": "https://github.com/phatnguyen975/tripmind/actions/runs/49993206905/job/154101578633"
+    },
+    "project": {
+      "conclusion": "FAILURE",
+      "url": "https://github.com/phatnguyen975/tripmind/actions/runs/49993206905/job/154101578705"
+    },
+    "gate": {
+      "conclusion": "FAILURE",
+      "url": "https://github.com/phatnguyen975/tripmind/actions/runs/49993206905/job/154107660707"
+    }
+  },
+  "runs": {
+    "dev": {
+      "model": "levuphong2909/gemini-3.8-flash-high",
+      "promptRevision": "proposal-15+generation-12",
+      "inputs": [
+        {
+          "role": "requests",
+          "sha256": "893a0b6957b89aee2af5a57bf3e08b389ff878e909ff0e771925f9fe1dd9a1ea"
+        },
+        {
+          "role": "places",
+          "sha256": "c74c2d8543827468af44302c95888900240e30e171746a4960c4184cdcd0434b"
+        },
+        {
+          "role": "menuItems",
+          "sha256": "a230b0e51f1d59d7be6ec67123cc74960dff837198d6bcb8d4050b6937eb2e95"
+        },
+        {
+          "role": "travelTimes",
+          "sha256": "98d14d6369938a35e51482ca44207a649cb75052dfa5ca80a9ed8d59e751f535"
+        },
+        {
+          "role": "weather",
+          "sha256": "cc53fbc7231e155473d54e9ebecdb3c8b510e378043b3aa8d8774d365ea559b9"
+        },
+        {
+          "role": "calendar",
+          "sha256": "82d4c3fefa18ec7db94f097cb3c3bd95aa8332a58855e13e9b727c4ea2c8decb"
+        },
+        {
+          "role": "scorer",
+          "sha256": "ce6c207a54e54de4a8e6ffbb4e42831be59bbe3edaa0e8c85a29fb5031bff559"
+        }
+      ],
+      "requests": [
+        {
+          "requestId": "d01",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 21.453232942,
+          "usage": {
+            "inputTokens": 12308,
+            "outputTokens": 1487,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d02",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 20.193395266,
+          "usage": {
+            "inputTokens": 12295,
+            "outputTokens": 1374,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d03",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 34.103598969,
+          "usage": {
+            "inputTokens": 12662,
+            "outputTokens": 2572,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d04",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 45.625378633,
+          "usage": {
+            "inputTokens": 14457,
+            "outputTokens": 3492,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d05",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 27.836660496,
+          "usage": {
+            "inputTokens": 12197,
+            "outputTokens": 2012,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d06",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 25.535927971,
+          "usage": {
+            "inputTokens": 12438,
+            "outputTokens": 1868,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d07",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 25.672802271,
+          "usage": {
+            "inputTokens": 12463,
+            "outputTokens": 1848,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d08",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 54.688028362,
+          "usage": {
+            "inputTokens": 15139,
+            "outputTokens": 4110,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d09",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 24.883106867,
+          "usage": {
+            "inputTokens": 12200,
+            "outputTokens": 1799,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d10",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 24.49473999,
+          "usage": {
+            "inputTokens": 13094,
+            "outputTokens": 1773,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d11",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 32.428865106,
+          "usage": {
+            "inputTokens": 12271,
+            "outputTokens": 2453,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "d12",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 16.619450854,
+          "usage": {
+            "inputTokens": 12311,
+            "outputTokens": 1102,
+            "costMicros": null
+          }
+        }
+      ],
+      "scorer": {
+        "dataset": {
+          "name": "AI Travel Planner shared data (product owners)",
+          "fictional": false
+        },
+        "capReading": "lowest",
+        "requests": 12,
+        "plansRead": 12,
+        "metrics": {
+          "overBudgetPlans": 0,
+          "plansWithViolations": 0,
+          "toolStructure": {
+            "correct": 84,
+            "total": 84,
+            "rate": 1
+          },
+          "p90Seconds": 45.625378633,
+          "slowestSeconds": 54.688028362,
+          "mostToolCalls": 7
+        },
+        "bar": {
+          "maxOverBudgetPlans": 0,
+          "maxPlansWithViolations": 0,
+          "minToolStructure": 0.8,
+          "p90SecondsBelow": 60,
+          "maxToolCalls": 12,
+          "maxSeconds": 90
+        },
+        "rules": {
+          "rainAbovePercent": 60,
+          "forecastDays": 7,
+          "stopMayEndAtClosing": true,
+          "minStopsPerDay": 1,
+          "requireItemPerMember": true
+        },
+        "violations": [],
+        "toolProblems": [],
+        "pass": true,
+        "reasons": []
+      }
+    },
+    "project": {
+      "model": "levuphong2909/gemini-3.8-flash-high",
+      "promptRevision": "proposal-15+generation-12",
+      "inputs": [
+        {
+          "role": "requests",
+          "sha256": "1f3df58b0342c6bac71593edc0b105420cfbf8131282822c477687e2fc497163"
+        },
+        {
+          "role": "places",
+          "sha256": "c74c2d8543827468af44302c95888900240e30e171746a4960c4184cdcd0434b"
+        },
+        {
+          "role": "menuItems",
+          "sha256": "a230b0e51f1d59d7be6ec67123cc74960dff837198d6bcb8d4050b6937eb2e95"
+        },
+        {
+          "role": "travelTimes",
+          "sha256": "98d14d6369938a35e51482ca44207a649cb75052dfa5ca80a9ed8d59e751f535"
+        },
+        {
+          "role": "weather",
+          "sha256": "33c0ae9145e81c727df6ed2e9d130483e34827ec66869e04bcfb8bd62e532edf"
+        },
+        {
+          "role": "calendar",
+          "sha256": "82d4c3fefa18ec7db94f097cb3c3bd95aa8332a58855e13e9b727c4ea2c8decb"
+        },
+        {
+          "role": "scorer",
+          "sha256": "ce6c207a54e54de4a8e6ffbb4e42831be59bbe3edaa0e8c85a29fb5031bff559"
+        }
+      ],
+      "requests": [
+        {
+          "requestId": "o01",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 32.030934342,
+          "usage": {
+            "inputTokens": 14433,
+            "outputTokens": 2402,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "o02",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 24.414358717,
+          "usage": {
+            "inputTokens": 12320,
+            "outputTokens": 1776,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "o03",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 36.916974748,
+          "usage": {
+            "inputTokens": 13888,
+            "outputTokens": 2760,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "o04",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 32.215117683,
+          "usage": {
+            "inputTokens": 13349,
+            "outputTokens": 2462,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "o05",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 33.820142426,
+          "usage": {
+            "inputTokens": 12874,
+            "outputTokens": 2542,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "o06",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 44.597924176,
+          "usage": {
+            "inputTokens": 14003,
+            "outputTokens": 3459,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "o07",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 33.34035108,
+          "usage": {
+            "inputTokens": 12838,
+            "outputTokens": 2452,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "o08",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 7,
+          "seconds": 21.624423711,
+          "usage": {
+            "inputTokens": 12361,
+            "outputTokens": 1521,
+            "costMicros": null
+          }
+        },
+        {
+          "requestId": "o09",
+          "outcome": "limited",
+          "reason": "processingLimit",
+          "planWritten": false,
+          "toolCalls": 3,
+          "seconds": 60.041906369,
+          "usage": null
+        },
+        {
+          "requestId": "o10",
+          "outcome": "completed",
+          "reason": null,
+          "planWritten": true,
+          "toolCalls": 8,
+          "seconds": 37.6945266,
+          "usage": {
+            "inputTokens": 23267,
+            "outputTokens": 2589,
+            "costMicros": null
+          }
+        }
+      ],
+      "scorer": {
+        "dataset": {
+          "name": "AI Travel Planner shared data (product owners)",
+          "fictional": false
+        },
+        "capReading": "lowest",
+        "requests": 10,
+        "plansRead": 9,
+        "metrics": {
+          "overBudgetPlans": 0,
+          "plansWithViolations": 1,
+          "toolStructure": {
+            "correct": 67,
+            "total": 67,
+            "rate": 1
+          },
+          "p90Seconds": 44.597924176,
+          "slowestSeconds": 44.597924176,
+          "mostToolCalls": 8
+        },
+        "bar": {
+          "maxOverBudgetPlans": 0,
+          "maxPlansWithViolations": 0,
+          "minToolStructure": 0.8,
+          "p90SecondsBelow": 60,
+          "maxToolCalls": 12,
+          "maxSeconds": 90
+        },
+        "rules": {
+          "rainAbovePercent": 60,
+          "forecastDays": 7,
+          "stopMayEndAtClosing": true,
+          "minStopsPerDay": 1,
+          "requireItemPerMember": true
+        },
+        "violations": [
+          {
+            "request": "o09",
+            "stop": null,
+            "member": null,
+            "date": null,
+            "rule": "MISSING_PLAN",
+            "message": "no plan for this request; a missing plan is a failure, not a skip"
+          }
+        ],
+        "toolProblems": [],
+        "pass": false,
+        "reasons": [
+          "1 plan(s) with violations: MISSING_PLAN x1"
+        ]
+      }
+    }
+  }
+}

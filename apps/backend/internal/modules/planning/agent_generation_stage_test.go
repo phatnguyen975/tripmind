@@ -182,9 +182,9 @@ func TestAgentGenerationStageChecksAConformingDraft(t *testing.T) {
 	outcome := run.run(t)
 
 	result := completedResult(t, outcome)
-	wantLog := []string{"reserve", "model", "settle",
+	wantLog := []string{"reserve", "settle backend:get_travel_time backend:get_weather", "reserve", "model", "settle",
 		"reserve", "settle backend:compute_cost", "reserve", "settle backend:validate_plan"}
-	if !slices.Equal(run.log, wantLog) || run.store.input.Usage.ToolAttempts != 2 {
+	if !slices.Equal(run.log, wantLog) || run.store.input.Usage.ToolAttempts != 4 {
 		t.Errorf("accounted %d attempts as %q, want %q", run.store.input.Usage.ToolAttempts, run.log, wantLog)
 	}
 	projection := result.Projection
@@ -215,10 +215,41 @@ func TestAgentGenerationStageChecksAConformingDraft(t *testing.T) {
 }
 
 // FEAT-006-T06.3-AC-02
+func TestAgentGenerationReusesOnlyConfirmedMenus(t *testing.T) {
+	run := newGenerationRun(AgentUsage{})
+	run.store.input.Proposal.Menus = []agentMenu{
+		{Place: "p1", Options: []agentMenuOption{{Item: "p1-t"}}},
+		{Place: "p7", Options: []agentMenuOption{{Item: "p7-f"}}},
+	}
+	scope := checkScope()
+	release, err := run.stage.Checks.Catalog.Places(t.Context(), scope.CheckedReleaseID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := run.stage.input(t.Context(), scope, run.store.input, release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(input.ToolResults) != 1 || input.ToolResults[0].Tool != "get_menu" ||
+		!strings.Contains(string(input.ToolResults[0].Result), "p1-t") ||
+		strings.Contains(string(input.ToolResults[0].Result), "p7-f") {
+		t.Fatalf("confirmed menu evidence = %+v", input.ToolResults)
+	}
+}
+
+func TestCompactAgentTravelResultPreservesDirectionAndUnknownMinutes(t *testing.T) {
+	raw := json.RawMessage(`{"legs":[{"from":"p1","to":"p2","minutes":0},{"from":"p2","to":"p1","minutes":9},{"from":"p2","to":"p3","minutes":null}]}`)
+	got, err := compactAgentTravelResult(raw)
+	const want = `{"minutesByOrigin":{"p1":{"p2":0},"p2":{"p1":9,"p3":null}}}`
+	if err != nil || string(got) != want {
+		t.Fatalf("compact travel result = %s, %v, want %s", got, err, want)
+	}
+}
+
 func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 	run := newGenerationRun(AgentUsage{},
-		asks(call("m", "get_menu", `{"places":["p1","p3"]}`), call("t", "get_travel_time", `{"from":"p9","to":"p1"}`),
-			call("w", "get_weather", `{"dates":["2026-12-20"]}`)),
+		asks(call("m", "get_menu", `{"place":"p1"}`), call("t", "get_travel_time", `{"from":"p9","to":"p1"}`),
+			call("w", "get_weather", `{"date":"2026-12-20"}`)),
 		bothPlaces(t))
 
 	completedResult(t, run.run(t))
@@ -231,13 +262,13 @@ func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 	if err := json.Unmarshal([]byte(first.Input), &input); err != nil {
 		t.Fatal(err)
 	}
-	wantKeys := []string{"budgetVnd", "candidates", "dayFrame", "days", "language", "pinnedPlaces", "removedPlaces",
-		"startingPlace", "travelers"}
+	wantKeys := []string{"budgetVnd", "candidates", "dayFrame", "days", "language", "perTravelerCapVnd", "pinnedPlaces", "removedPlaces",
+		"startingPlace", "toolResults", "travelers"}
 	if got := slices.Sorted(maps.Keys(input)); !slices.Equal(got, wantKeys) {
 		t.Errorf("input fields = %q, want %q", got, wantKeys)
 	}
 	for field, want := range map[string]string{
-		"budgetVnd": `500000`, "pinnedPlaces": `["p1"]`, "removedPlaces": `["p7"]`, "travelers": `["traveler-1","traveler-2"]`,
+		"budgetVnd": `500000`, "perTravelerCapVnd": fmt.Sprint(capForTest), "pinnedPlaces": `["p1"]`, "removedPlaces": `["p7"]`, "travelers": `["traveler-1","traveler-2"]`,
 		"dayFrame": `[{"date":"2026-12-20","period":"morning","placeIds":["p1"]}]`,
 	} {
 		if got := string(input[field]); got != want {
@@ -256,14 +287,14 @@ func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 	}
 	// The description asking for another budget arrives as data, and neither
 	// the budget nor the tools change with it.
-	if len(candidates) == 2 && candidates[1].Description != injected {
-		t.Errorf("description = %q, want it passed as data", candidates[1].Description)
+	if len(candidates) == 2 && candidates[1].Description != "" {
+		t.Errorf("description = %q, want it omitted", candidates[1].Description)
 	}
 	if strings.Contains(first.Instructions, injected) || first.AdvertisesChecks || second.AdvertisesChecks {
 		t.Errorf("checked text changed the instructions or tools: %+v", first)
 	}
-	// No personal cap, account or unrelated field reaches the model.
-	for _, private := range []string{fmt.Sprint(capForTest), "account-1", "session-1", "promot"} {
+	// Account, session and promotional data stay outside the prompt.
+	for _, private := range []string{"account-1", "session-1", "promot"} {
 		if strings.Contains(first.Input, private) {
 			t.Errorf("input holds %q: %s", private, first.Input)
 		}
@@ -278,6 +309,61 @@ func TestAgentGenerationStagePromptsWithScopedInputsOnly(t *testing.T) {
 	}
 	if want := []string{"buildingSchedule", "checkingSchedule", "finished"}; !slices.Equal(milestones, want) {
 		t.Errorf("milestones = %q, want %q", milestones, want)
+	}
+}
+
+// The backend reads the routes and the forecast before the first model turn.
+func TestAgentGenerationStageReadsTravelAndWeatherFirst(t *testing.T) {
+	run := newGenerationRun(AgentUsage{}, bothPlaces(t))
+
+	completedResult(t, run.run(t))
+
+	if want := []string{"reserve", "settle backend:get_travel_time backend:get_weather", "reserve", "model"}; len(run.log) < 4 || !slices.Equal(run.log[:4], want) {
+		t.Errorf("started with %q, want %q", run.log, want)
+	}
+	var input struct{ ToolResults []agentEarlierResult }
+	if err := json.Unmarshal([]byte(run.model.requests[0].Input), &input); err != nil {
+		t.Fatal(err)
+	}
+	if len(input.ToolResults) != 2 || input.ToolResults[0].Tool != "get_travel_time" || input.ToolResults[1].Tool != "get_weather" {
+		t.Fatalf("tool results = %+v", input.ToolResults)
+	}
+	var travel struct{ MinutesByOrigin map[string]map[string]*int }
+	if err := json.Unmarshal(input.ToolResults[0].Result, &travel); err != nil {
+		t.Fatal(err)
+	}
+	for _, leg := range [][2]string{{"p9", "p1"}, {"p1", "p3"}, {"p3", "p1"}} {
+		if _, ok := travel.MinutesByOrigin[leg[0]][leg[1]]; !ok {
+			t.Errorf("no leg %v in %+v", leg, travel.MinutesByOrigin)
+		}
+	}
+	for _, date := range []string{"2026-12-20", "2026-12-21"} {
+		if !strings.Contains(string(input.ToolResults[1].Result), date) {
+			t.Errorf("no forecast for %s", date)
+		}
+	}
+}
+
+// A draft with a reversed stop is repaired without spending a check on it.
+func TestAgentGenerationStageRepairsAReversedStopBeforeTheChecks(t *testing.T) {
+	reversed := answers(t, json.RawMessage(draftJSON(
+		stopJSON("2026-12-20", "p1", "15:10", "15:00", `{"item":"p1-t"}`))))
+	run := newGenerationRun(AgentUsage{}, reversed, bothPlaces(t))
+
+	completedResult(t, run.run(t))
+
+	checks := 0
+	for _, entry := range run.log {
+		if strings.Contains(entry, "compute_cost") || strings.Contains(entry, "validate_plan") {
+			checks++
+		}
+	}
+	if checks != 2 || run.store.input.Usage.RepairRounds != 1 {
+		t.Errorf("%d checks and %d repairs, want 2 and 1", checks, run.store.input.Usage.RepairRounds)
+	}
+	if repair := run.model.requests[1].Input; !strings.Contains(repair, `"endNotAfterStart"`) ||
+		!strings.Contains(repair, `"get_travel_time"`) || !strings.Contains(repair, `"get_weather"`) {
+		t.Errorf("repair prompt lacks the reason or the evidence: %s", repair)
 	}
 }
 
@@ -297,11 +383,12 @@ func TestAgentGenerationStageStaysInTheRemainingAllowance(t *testing.T) {
 	menus := func(count int) scriptedTurn {
 		calls := make([]AgentToolCall, count)
 		for i := range calls {
-			calls[i] = call(fmt.Sprint("m", i), "get_menu", `{"places":["p1"]}`)
+			calls[i] = call(fmt.Sprint("m", i), "get_menu", `{"place":"p1"}`)
 		}
 		return asks(calls...)
 	}
-	carried := AgentUsage{ToolAttempts: 4, Processing: 10 * time.Second}
+	// The two reads of the backend make it four before the first lookup.
+	carried := AgentUsage{ToolAttempts: 2, Processing: 10 * time.Second}
 	for name, tc := range map[string]struct {
 		calls              int
 		wantState          string

@@ -2,6 +2,8 @@ package planning
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"time"
 )
 
@@ -16,6 +18,7 @@ const (
 
 // AgentStagePorts are what an entry point supplies to run the planning stages.
 type AgentStagePorts struct {
+	Debug *slog.Logger
 	Model AgentModel
 	// Catalog reads the run's pinned release for the backend's own checks.
 	Catalog AgentCatalog
@@ -35,6 +38,7 @@ type AgentStagePorts struct {
 // point. Every entry point composes them here, so they offer the same tools
 // within the same windows.
 type AgentPlanningStages struct {
+	debug      *slog.Logger
 	Proposal   AgentProposalStage
 	Generation AgentGenerationStage
 }
@@ -44,8 +48,9 @@ type AgentPlanningStages struct {
 // own two attempts.
 func NewAgentPlanningStages(ports AgentStagePorts) AgentPlanningStages {
 	return AgentPlanningStages{
+		debug: ports.Debug,
 		Proposal: AgentProposalStage{
-			Model: ports.Model, Catalog: ports.Catalog, ModelWindow: AgentModelWindow, Now: ports.Now,
+			Model: ports.Model, Catalog: ports.Catalog, Calendars: ports.Places.Calendars, ModelWindow: AgentModelWindow, Now: ports.Now,
 			Tools: AgentToolGateway{Window: AgentToolWindow, Handlers: map[string]AgentToolHandler{
 				"get_profile":   ports.Profile,
 				"search_places": ports.Places.SearchPlaces,
@@ -61,7 +66,23 @@ func NewAgentPlanningStages(ports AgentStagePorts) AgentPlanningStages {
 
 // Execute runs the stage that the claim names, as the Execute of an
 // AgentStageRunner.
-func (s AgentPlanningStages) Execute(ctx context.Context, stage AgentStage) (AgentStageOutput, error) {
+func (s AgentPlanningStages) Execute(ctx context.Context, stage AgentStage) (out AgentStageOutput, err error) {
+	if s.debug != nil {
+		logger := s.debug.With("run_id", stage.Claim.RunID, "stage", stage.Claim.Stage)
+		ctx = context.WithValue(ctx, agentDebugKey{}, logger)
+		started := time.Now()
+		defer func() {
+			outcome := out.Progress.Outcome
+			var limit AgentLimit
+			if errors.As(err, &limit) {
+				outcome = string(limit)
+			} else if err != nil {
+				outcome = "stageError"
+			}
+			AgentDebug(ctx, "planning stage ended", slog.String("state", out.Progress.State),
+				slog.String("outcome", outcome), slog.Int64("duration_ms", time.Since(started).Milliseconds()))
+		}()
+	}
 	if stage.Claim.Stage == "generation" {
 		return s.Generation.Execute(ctx, stage)
 	}

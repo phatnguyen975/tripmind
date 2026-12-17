@@ -9,8 +9,10 @@ import (
 // agentProposalFacts are the checked values a stage's tool results gave, and
 // the places they were about. A rationale is grounded only in these.
 type agentProposalFacts struct {
-	places    []string
-	retrieved map[string]AgentRetrievedFacts
+	places       []string
+	searchPlaces []string
+	retrieved    map[string]AgentRetrievedFacts
+	menus        []agentMenu
 }
 
 // newAgentProposalFacts starts from the places an earlier attempt checked. Their
@@ -27,8 +29,6 @@ func (f *agentProposalFacts) add(replies []AgentToolReply) error {
 		}
 		var err error
 		switch reply.Name {
-		case "search_places":
-			err = f.addSearch(reply.Content)
 		case "get_menu":
 			err = f.addMenus(reply.Content)
 		}
@@ -60,6 +60,7 @@ func (f *agentProposalFacts) addSearch(content json.RawMessage) error {
 			}
 		}
 		// The price level is a tier, not an amount a rationale may state.
+		f.searchPlaces = append(f.searchPlaces, candidate.Place)
 		f.place(candidate.Place, clocks, nil)
 	}
 	return nil
@@ -73,6 +74,11 @@ func (f *agentProposalFacts) addMenus(content json.RawMessage) error {
 		return err
 	}
 	for _, menu := range result.Menus {
+		if i := slices.IndexFunc(f.menus, func(previous agentMenu) bool { return previous.Place == menu.Place }); i >= 0 {
+			f.menus[i] = menu
+		} else {
+			f.menus = append(f.menus, menu)
+		}
 		amounts := make([]int64, len(menu.Options))
 		for i, option := range menu.Options {
 			amounts[i] = option.PriceVnd

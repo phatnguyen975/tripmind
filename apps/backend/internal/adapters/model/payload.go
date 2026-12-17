@@ -53,9 +53,13 @@ const OutputSchemaLead = "Answer with one JSON object, without markup, that conf
 // payload builds the body of one turn. It declares only the stage's functions,
 // so no tool of the provider is ever enabled.
 func payload(request planning.AgentModelRequest) ([]byte, error) {
-	declarations, err := planning.AgentToolDeclarations(request.Stage, request.AdvertisesChecks)
-	if err != nil {
-		return nil, err
+	var declarations []planning.AgentToolDeclaration
+	if !request.ToolsDisabled {
+		var err error
+		declarations, err = planning.AgentToolDeclarations(request.Stage, request.AdvertisesChecks)
+		if err != nil {
+			return nil, err
+		}
 	}
 	_, schema, err := planning.AgentStageOutputSchema(request.Stage)
 	if err != nil {
@@ -64,6 +68,10 @@ func payload(request planning.AgentModelRequest) ([]byte, error) {
 	output, err := project(schema)
 	if err != nil {
 		return nil, err
+	}
+	if len(request.ProposalTravelers) > 0 {
+		output = compactProposalSchema(output, len(request.ProposalTravelers))
+		request.Instructions += "\nFor each candidate, list scores and reasonIndexes in travelers order. Both arrays have one entry per traveler. Each reasonIndexes entry points to a rationale, starting at 0. Reuse one short sentence for each shared category-to-interest match. For weak matches, give a short category-based reason. Keep all digits and IDs out of rationales, including numbers copied from interests or descriptions. Return compact JSON."
 	}
 	stated, err := json.Marshal(output)
 	if err != nil {

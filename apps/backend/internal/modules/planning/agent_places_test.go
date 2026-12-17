@@ -269,9 +269,25 @@ func TestSearchPlacesReturnsTwelveAtMost(t *testing.T) {
 
 // FEAT-006-T03.4-AC-02: a menu holds the selectable options and says whether a
 // visit charge must be covered.
+func TestTripEligibilityUsesOpeningOverlap(t *testing.T) {
+	tools, _ := evidenceTools()
+	scope := evidenceScope()
+	scope.Days = []DayDocument{{Date: "2026-12-20", OpensAtMinute: 17*60 + 30, ClosesAtMinute: 25 * 60}}
+	raw := answered(t, tools.SearchPlaces, scope, "search_places", `{}`)
+	var got searched
+	if err := json.Unmarshal([]byte(raw), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.ids() != "p3" || got.EligibleTripCount != 1 {
+		t.Fatalf("night candidates = %v of %d, want p3", got.ids(), got.EligibleTripCount)
+	}
+}
+
 func TestMenuReturnsSelectableOptions(t *testing.T) {
 	tools, _ := evidenceTools()
-	got := answered(t, tools.Menu, evidenceScope(), "get_menu", `{"places":["p3","p1"]}`)
+	scope := evidenceScope()
+	scope.CandidatePlaceIDs = []string{"p3", "p1"}
+	got := answered(t, tools.Menu, scope, "get_menu", `{"place":"p3"}`)
 	want := `{"menus":[{"place":"p3","admissionRequired":false,"options":[` +
 		`{"item":"p3-d","name":"Option p3-d","priceVnd":30000,"visitChargeRelation":"addOn"},` +
 		`{"item":"p3-f","name":"Option p3-f","priceVnd":0,"visitChargeRelation":"addOn"}]},` +
@@ -304,7 +320,9 @@ func TestMenuAndTravelRejectAPlaceThatIsNotEligible(t *testing.T) {
 // where the release has no checked route.
 func TestTravelTimeReturnsDirectedLegs(t *testing.T) {
 	tools, _ := evidenceTools()
-	got := answered(t, tools.TravelTime, evidenceScope(), "get_travel_time", `{"places":["p9","p1","p3"]}`)
+	scope := evidenceScope()
+	scope.CandidatePlaceIDs = []string{"p1", "p3"}
+	got := answered(t, tools.TravelTime, scope, "get_travel_time", `{"from":"p9","to":"p1"}`)
 	want := `{"legs":[{"from":"p9","to":"p1","minutes":12},{"from":"p9","to":"p3","minutes":null},` +
 		`{"from":"p1","to":"p9","minutes":15},{"from":"p1","to":"p3","minutes":0},` +
 		`{"from":"p3","to":"p9","minutes":null},{"from":"p3","to":"p1","minutes":null}]}`

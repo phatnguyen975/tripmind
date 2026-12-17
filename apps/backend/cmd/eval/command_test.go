@@ -184,8 +184,82 @@ func TestCommandCompletesAValidBatch(t *testing.T) {
 				t.Errorf("requests = %+v, want both with %s", manifest.Requests, tc.reason)
 			}
 			requireNoKey(t, got, root)
-			requireNoPath(t, got, root, out)
+			requireNoPath(t, got, out)
 		})
+	}
+}
+
+func TestCommandDebugReportsSafeProviderStatus(t *testing.T) {
+	for _, debug := range []bool{false, true} {
+		root := workspace(t)
+		args := arguments(root, at(root, "out"))
+		if debug {
+			args = append(args, "--debug")
+		}
+		const private = "private-provider-response"
+		got, hits, _ := runBuilt(t, executable, args, http.StatusBadGateway, private)
+		if got.code != 0 || hits == 0 {
+			t.Fatalf("debug=%t: code=%d, model calls=%d", debug, got.code, hits)
+		}
+		if strings.Contains(got.stderr, `"http_status":502`) != debug {
+			t.Errorf("debug=%t: provider diagnostic state differs", debug)
+		}
+		if strings.Contains(got.stdout+got.stderr, private) {
+			t.Error("provider response leaked")
+		}
+		requireNoKey(t, got, root)
+	}
+}
+
+func TestCommandDebugRedactsProviderFinishReasonAndOutput(t *testing.T) {
+	root := workspace(t)
+	args := append(arguments(root, at(root, "out")), "--debug")
+	const body = `{"choices":[{"finish_reason":"sentinel-provider-reason","message":{"content":"sentinel-raw-output"}}]}`
+	got, hits, _ := runBuilt(t, executable, args, http.StatusOK, body)
+	if got.code != 0 || hits == 0 || !strings.Contains(got.stderr, `"finish_reason":"other"`) {
+		t.Fatalf("expected a categorized provider diagnostic, exit=%d calls=%d", got.code, hits)
+	}
+	if strings.Contains(got.stderr+got.stdout, "sentinel-") {
+		t.Fatal("provider-supplied text leaked into diagnostics")
+	}
+}
+
+func TestCommandDebugRedactsProviderHeadersURLAndRejectedArguments(t *testing.T) {
+	root := workspace(t)
+	const privateHeader = "private-response-header"
+	const privateURL = "private-provider-path"
+	const privateArg = "private-tool-argument"
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/"+privateURL+"/") {
+			t.Error("fake provider request did not visit the sentinel path")
+		}
+		w.Header().Set("X-Provider-Detail", privateHeader)
+		if hits.Add(1)%2 == 1 {
+			_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"bad","type":"function","function":{"name":"get_profile","arguments":"{\"unexpected\":\"private-tool-argument\"}"}}]}}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{\"candidates\":123,\"dayFrame\":[]}"}}]}`))
+	}))
+	defer server.Close()
+	out := at(root, "out")
+	got, forecast := runAgainst(t, executable, append(arguments(root, out), "--debug"), server.URL+"/"+privateURL)
+	if got.code != 0 || hits.Load() != 2 || forecast != 0 {
+		t.Fatalf("exit = %d, model hits = %d, forecast hits = %d", got.code, hits.Load(), forecast)
+	}
+	for _, marker := range []string{privateHeader, privateURL, privateArg} {
+		if strings.Contains(got.stdout+got.stderr, marker) {
+			t.Error("a private sentinel reached diagnostic output")
+		}
+	}
+	log, err := os.ReadFile(at(out, "tool-log.jsonl"))
+	if err != nil || strings.Contains(string(log), privateArg) {
+		t.Fatal("an unadvertised tool argument must not reach the scorer input")
+	}
+	for _, marker := range []string{`"stage":"proposal"`, "proposal schema rejected", `"field":"candidates"`, `"rule":"type"`} {
+		if !strings.Contains(got.stderr, marker) {
+			t.Errorf("missing diagnostic %s", marker)
+		}
 	}
 }
 

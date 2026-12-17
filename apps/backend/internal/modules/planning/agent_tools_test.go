@@ -84,17 +84,13 @@ const validDraft = `{"stops":[{"date":"2026-12-12","place":"p1","start":"09:00",
 func TestCheckAgentToolCallAcceptsConformingArguments(t *testing.T) {
 	cases := []struct{ stage, name, args string }{
 		{"proposal", "get_profile", `{"member":"m1"}`},
-		{"proposal", "get_profile", `{"members":` + references("m", 20) + `}`},
 		{"proposal", "search_places", `{}`},
 		{"proposal", "search_places", `{"type":"cafe","district":"d1","setting":"indoor","priceLevel":4}`},
 		{"proposal", "search_places", `{"date":"2026-12-12"}`},
 		{"proposal", "search_places", `{"date":"2026-12-12","time":"23:59"}`},
 		{"proposal", "get_menu", `{"place":"p1"}`},
-		{"generation", "get_menu", `{"places":` + references("p", 12) + `}`},
 		{"generation", "get_travel_time", `{"from":"p1","to":"p2"}`},
-		{"generation", "get_travel_time", `{"places":` + references("p", 13) + `}`},
 		{"generation", "get_weather", `{"date":"2026-12-12","hour":23}`},
-		{"repair", "get_weather", `{"dates":["2026-12-12","2026-12-13"]}`},
 		{"generation", "compute_cost", validDraft},
 		{"repair", "validate_plan", validDraft},
 	}

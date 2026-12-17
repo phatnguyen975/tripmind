@@ -164,7 +164,7 @@ func (s *runStore) ReserveDispatch(_ context.Context, claim planning.AgentClaim,
 	s.usage, s.accountedAt = usage, now
 	reservation := planning.AgentDispatchReservation{
 		RunID: claim.RunID, FirstEventNo: s.events + 1, AttemptCount: max(1, allowed.ToolAttempts),
-		Deadline: now.Add(window),
+		Deadline: now.Add(window), Usage: usage,
 	}
 	s.events += int64(reservation.AttemptCount)
 	s.pending = &pendingDispatch{reservation: reservation, startedAt: now, reserved: roundUp(window)}

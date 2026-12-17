@@ -1,0 +1,156 @@
+name: CI Agent Evaluation
+
+# Runs the real planner on one published request set with the real model, then
+# scores the fresh plans and tool log with the unchanged eval.mjs. Any runner or
+# scorer exit other than 0 fails the job.
+on:
+  workflow_call:
+    inputs:
+      set:
+        description: "dev for the published development set, project for the project-owned set"
+        required: true
+        type: string
+    secrets:
+      AGENT_MODEL_ENDPOINT:
+        required: false
+      AGENT_MODEL_ID:
+        required: false
+      AGENT_MODEL_API_KEY:
+        required: false
+      AGENT_MODEL_PROFILE_VERSION:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    name: Evaluate
+    runs-on: ubuntu-latest
+    # Each request is capped at 90 seconds of processing; a set of at most 12
+    # requests in sequence stays well inside this.
+    timeout-minutes: 40
+    env:
+      SET: ${{ inputs.set }}
+      CALENDAR: data/vn-public-holidays/2026/holidays-VN-2026-r1.json
+      SCORER: tests/evaluation/travel-eval/eval.mjs
+    steps:
+      - name: Require the model settings
+        env:
+          AGENT_MODEL_ENDPOINT: ${{ secrets.AGENT_MODEL_ENDPOINT }}
+          AGENT_MODEL_ID: ${{ secrets.AGENT_MODEL_ID }}
+          AGENT_MODEL_API_KEY: ${{ secrets.AGENT_MODEL_API_KEY }}
+          AGENT_MODEL_PROFILE_VERSION: ${{ secrets.AGENT_MODEL_PROFILE_VERSION }}
+        shell: bash
+        # A gate without a model must fail, not skip. Only names are printed.
+        run: |
+          missing=0
+          for name in AGENT_MODEL_ENDPOINT AGENT_MODEL_ID AGENT_MODEL_API_KEY AGENT_MODEL_PROFILE_VERSION; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::The repository secret $name is not set."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Select the request set
+        shell: bash
+        run: |
+          case "$SET" in
+            dev)
+              echo "DATA=tests/evaluation/dev-data" >> "$GITHUB_ENV"
+              echo "REQUESTS=tests/evaluation/travel-eval/dev-set/requests.jsonl" >> "$GITHUB_ENV"
+              ;;
+            project)
+              echo "DATA=tests/evaluation/project-set/data" >> "$GITHUB_ENV"
+              echo "REQUESTS=tests/evaluation/project-set/requests.jsonl" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "::error::Unknown request set: $SET"
+              exit 1
+              ;;
+          esac
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/backend/go.mod
+          cache-dependency-path: apps/backend/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.16.0"
+          package-manager-cache: false
+
+      # The scorer, the data and the requests must be the published bytes before
+      # any model call is paid for.
+      - name: Check the published scorer and inputs
+        shell: bash
+        run: |
+          sha256sum --check --strict <<'EOF'
+          ce6c207a54e54de4a8e6ffbb4e42831be59bbe3edaa0e8c85a29fb5031bff559  tests/evaluation/travel-eval/eval.mjs
+          893a0b6957b89aee2af5a57bf3e08b389ff878e909ff0e771925f9fe1dd9a1ea  tests/evaluation/travel-eval/dev-set/requests.jsonl
+          EOF
+          (cd apps/backend && go test -count=1 ./cmd/eval \
+            -run '^(TestDevelopmentInputsHoldThePublishedBytes|TestProjectSetHoldsTheRecordedBytes)$')
+          node "$SCORER" --data "$DATA" --check-data
+
+      # Build before anything is written to the worktree, so the manifest reports
+      # a clean tree. Every output goes under RUNNER_TEMP.
+      - name: Build the runner
+        working-directory: apps/backend
+        run: go build -o "$RUNNER_TEMP/tripmind-eval" ./cmd/eval
+
+      - name: Run the planner and score its plans
+        env:
+          AGENT_MODEL_ENDPOINT: ${{ secrets.AGENT_MODEL_ENDPOINT }}
+          AGENT_MODEL_ID: ${{ secrets.AGENT_MODEL_ID }}
+          AGENT_MODEL_API_KEY: ${{ secrets.AGENT_MODEL_API_KEY }}
+          AGENT_MODEL_PROFILE_VERSION: ${{ secrets.AGENT_MODEL_PROFILE_VERSION }}
+        shell: bash
+        # Both exit codes are kept and checked at the end, so a scorer report is
+        # written even for an incomplete batch.
+        run: |
+          set -uo pipefail
+          run="$RUNNER_TEMP/evaluation"
+          mkdir -p "$run"
+          "$RUNNER_TEMP/tripmind-eval" --data "$DATA" --requests "$REQUESTS" \
+            --calendar "$CALENDAR" --out "$run/out" 2>&1 | tee "$run/runner.txt"
+          runner_exit=${PIPESTATUS[0]}
+          scorer_exit=missing
+          if [[ -f "$run/out/manifest.json" ]]; then
+            node "$SCORER" --data "$DATA" --requests "$REQUESTS" \
+              --plans "$run/out/plans.jsonl" --tools "$run/out/tool-log.jsonl" \
+              --json "$run/report.json" 2>&1 | tee "$run/scorer.txt"
+            scorer_exit=${PIPESTATUS[0]}
+          fi
+          {
+            echo "### Agent evaluation: $SET set"
+            echo
+            echo "Runner exit: \`$runner_exit\`. Scorer exit: \`$scorer_exit\`."
+            if [[ -f "$run/out/manifest.json" ]]; then
+              jq -r '"Model `\(.model.model)`, prompts `\(.model.promptRevision)`, commit `\(.codeRevision[0:12])`.",
+                "Provider-reported tokens: \([.requests[].usage.inputTokens // 0] | add) input, \([.requests[].usage.outputTokens // 0] | add) output, over \(.requests | length) requests."' \
+                "$run/out/manifest.json"
+            fi
+            if [[ -f "$run/scorer.txt" ]]; then
+              echo
+              echo '```text'
+              cat "$run/scorer.txt"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$runner_exit" != 0 || "$scorer_exit" != 0 ]]; then
+            echo "::error::The $SET set failed. Runner exit: $runner_exit. Scorer exit: $scorer_exit."
+            exit 1
+          fi
+
+      - name: Keep the evaluation evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-evaluation-${{ inputs.set }}
+          path: ${{ runner.temp }}/evaluation
+          if-no-files-found: ignore
+          retention-days: 30

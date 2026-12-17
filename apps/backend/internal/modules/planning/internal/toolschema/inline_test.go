@@ -42,7 +42,7 @@ func TestInlineAcceptsAndRejectsWhatThePinnedDefinitionDoes(t *testing.T) {
 		`{"from":"p1","to":"p2"}`,
 		`{"member":"m1"}`,
 		`{"members":[]}`,
-		`{"dates":["2026-12-13"]}`,
+		`{"date":"2026-12-13"}`,
 		`{"candidates":[{"place":"p1","scores":[{"member":"m1","score":11,"rationale":"Near."}]}],"dayFrame":[]}`,
 		`{"candidates":[],"dayFrame":[{"date":"2026-12-13","period":"morning","placeIds":["p1"]}]}`,
 		`{}`,

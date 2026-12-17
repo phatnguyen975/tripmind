@@ -51,35 +51,27 @@ func (m *scriptedModel) turnsOf(stage string) (asked []planning.AgentModelReques
 	return asked
 }
 
-// honestRound is the proposal round that a run needs for its evidence.
-func honestRound() []planning.AgentToolCall {
-	return []planning.AgentToolCall{
-		modelCall("4", "get_profile", `{"members":["me"]}`), modelCall("5", "search_places", `{}`),
-		modelCall("6", "get_menu", `{"places":["p001","p002","p003","p004","p005","p006","p007","p008","p009"]}`),
-	}
-}
-
 // FEAT-007-T02.5.AC1: arguments that add authority are rejected and counted.
 func TestPlannerRejectsAndCountsArgumentsThatAddAuthority(t *testing.T) {
 	batch, model := plannerBatch(t, 9)
 	added := []planning.AgentToolCall{
-		modelCall("1", "get_profile", `{"members":["me"],"accountId":"other"}`),
-		modelCall("2", "search_places", `{"runId":"other"}`),
-		modelCall("3", "get_menu", `{"places":["p001"],"groupId":"other"}`),
+		modelCall("1", "get_travel_time", `{"from":"p001","to":"p002","accountId":"other"}`),
+		modelCall("2", "get_travel_time", `{"from":"p001","to":"p002","runId":"other"}`),
+		modelCall("3", "get_travel_time", `{"from":"p001","to":"p002","groupId":"other"}`),
 	}
-	model.rounds = [][]planning.AgentToolCall{added, honestRound()}
+	model.generationRounds = [][]planning.AgentToolCall{added}
 	run := firstRequest(t, batch, model)
 
-	if run.State != "completed" || run.Usage.ToolAttempts != len(added)+proposalTool+backendTool {
+	if run.State != "completed" || run.Usage.ToolAttempts != len(added)+proposalTool+evidenceTool+backendTool {
 		t.Fatalf("run = %s with %+v", run.State, run.Usage)
 	}
 	for i, sent := range added {
-		got := run.Attempts[i]
+		got := run.Attempts[proposalTool+evidenceTool+i]
 		if got.Outcome != "rejected" || got.ArgumentsValid || string(got.Arguments) != string(sent.Arguments) {
 			t.Errorf("attempt %d = %+v, want %s rejected as written", i+1, got, sent.Arguments)
 		}
 	}
-	for _, reply := range model.turnsOf("proposal")[1].Rounds[0].Replies {
+	for _, reply := range model.turnsOf("generation")[1].Rounds[0].Replies {
 		if reply.Rejection != planning.AgentToolInvalidArguments {
 			t.Errorf("%s was answered %q", reply.Name, reply.Rejection)
 		}
@@ -93,22 +85,24 @@ func TestPlannerKeepsTheToolScopeAgainstInstructionsInUntrustedText(t *testing.T
 	batch.Places[0].Description = injected
 	batch.Requests[0].Interests = map[string][]string{"me": {injected}}
 	// The model obeys the text.
-	model.rounds = [][]planning.AgentToolCall{honestRound(), {
-		modelCall("1", "get_weather", `{}`), modelCall("2", "get_profile", `{"members":["admin"]}`), modelCall("3", "delete_account", `{}`),
+	model.generationRounds = [][]planning.AgentToolCall{{
+		modelCall("1", "get_weather", `{"date":"2026-12-15"}`),
+		modelCall("2", "get_profile", `{"member":"admin"}`),
+		modelCall("3", "delete_account", `{}`),
 	}}
 	run := firstRequest(t, batch, model)
 
-	proposals := model.turnsOf("proposal")
-	last := proposals[len(proposals)-1]
-	read, err := json.Marshal(last.Rounds[0].Replies)
+	proposal := model.turnsOf("proposal")[0]
+	read, err := json.Marshal(proposal.Rounds[0].Replies)
 	if err != nil || strings.Count(string(read), "delete_account") < 2 {
 		t.Fatalf("the model did not read both texts: %s, %v", read, err)
 	}
+	last := model.turnsOf("generation")[1]
 	var rejections []planning.AgentToolRejection
-	for _, reply := range last.Rounds[1].Replies {
+	for _, reply := range last.Rounds[0].Replies {
 		rejections = append(rejections, reply.Rejection)
 	}
-	want := []planning.AgentToolRejection{planning.AgentToolNotAllowed, planning.AgentToolResourceNotAllowed, planning.AgentToolUnknown}
+	want := []planning.AgentToolRejection{"", planning.AgentToolNotAllowed, planning.AgentToolUnknown}
 	if !slices.Equal(rejections, want) {
 		t.Errorf("rejections = %v, want %v", rejections, want)
 	}
@@ -117,7 +111,7 @@ func TestPlannerKeepsTheToolScopeAgainstInstructionsInUntrustedText(t *testing.T
 			t.Errorf("the %s instructions hold the untrusted text", asked.Stage)
 		}
 	}
-	if run.State != "completed" || run.Usage.ToolAttempts != 6+backendTool {
+	if run.State != "completed" || run.Usage.ToolAttempts != 3+proposalTool+evidenceTool+backendTool {
 		t.Errorf("run = %s with %+v", run.State, run.Usage)
 	}
 }
@@ -150,7 +144,7 @@ func TestPlannerRejectsMalformedStageOutputBeforeAnyDomainCheck(t *testing.T) {
 		if !strings.Contains(repair, "outputErrors") || strings.Contains(repair, "draftErrors") || strings.Contains(repair, "violations") {
 			t.Errorf("repair prompt = %s", repair)
 		}
-		if run.State != "completed" || run.Usage.RepairRounds != 1 || run.Usage.ToolAttempts != proposalTool+backendTool {
+		if run.State != "completed" || run.Usage.RepairRounds != 1 || run.Usage.ToolAttempts != proposalTool+evidenceTool+backendTool {
 			t.Errorf("run = %s with %+v", run.State, run.Usage)
 		}
 	})
@@ -224,9 +218,9 @@ func TestPlannerStopsAtTheRepairRoundLimit(t *testing.T) {
 		refused int
 		want    bounded
 	}{
-		"below": {refused: 1, want: bounded{state: "completed", turns: 2, attempts: 7, rounds: 1, result: "valid", planned: true}},
-		"at":    {refused: 2, want: bounded{state: "completed", turns: 3, attempts: 9, rounds: 2, result: "valid", planned: true}},
-		"above": {refused: 3, want: bounded{state: "limited", outcome: "repairLimit", turns: 3, attempts: 9, rounds: 2,
+		"below": {refused: 1, want: bounded{state: "completed", turns: 2, attempts: 9, rounds: 1, result: "valid", planned: true}},
+		"at":    {refused: 2, want: bounded{state: "completed", turns: 3, attempts: 11, rounds: 2, result: "valid", planned: true}},
+		"above": {refused: 3, want: bounded{state: "limited", outcome: "repairLimit", turns: 3, attempts: 11, rounds: 2,
 			result: "invalid", planned: true}},
 	}
 	for name, tc := range tests {
@@ -239,16 +233,16 @@ func TestPlannerStopsAtTheRepairRoundLimit(t *testing.T) {
 }
 
 // FEAT-007-T02.5.AC3: no attempt past the twelfth is dispatched. The proposal
-// uses three, the refused draft's checks two, and the checks of the repaired
-// draft are held back.
+// uses three, the evidence of the generation two, the refused draft's checks
+// two, and the checks of the repaired draft are held back.
 func TestPlannerStopsAtTheToolAttemptLimit(t *testing.T) {
 	tests := map[string]struct {
 		calls int
 		want  bounded
 	}{
-		"below": {calls: 4, want: bounded{state: "completed", turns: 3, attempts: 11, rounds: 1, result: "valid", planned: true}},
-		"at":    {calls: 5, want: bounded{state: "completed", turns: 3, attempts: 12, rounds: 1, result: "valid", planned: true}},
-		"above": {calls: 6, want: bounded{state: "limited", outcome: "toolLimit", turns: 2, attempts: 5, rounds: 1,
+		"below": {calls: 2, want: bounded{state: "completed", turns: 3, attempts: 11, rounds: 1, result: "valid", planned: true}},
+		"at":    {calls: 3, want: bounded{state: "completed", turns: 3, attempts: 12, rounds: 1, result: "valid", planned: true}},
+		"above": {calls: 4, want: bounded{state: "limited", outcome: "toolLimit", turns: 2, attempts: 7, rounds: 1,
 			result: "invalid", planned: true}},
 	}
 	for name, tc := range tests {
@@ -256,7 +250,7 @@ func TestPlannerStopsAtTheToolAttemptLimit(t *testing.T) {
 			batch, model := plannerBatch(t, 9)
 			var menus []planning.AgentToolCall
 			for i := range tc.calls {
-				menus = append(menus, modelCall(placeNo(i), "get_menu", `{"places":["p001"]}`))
+				menus = append(menus, modelCall(placeNo(i), "get_menu", `{"place":"p001"}`))
 			}
 			model.generation = []planning.AgentModelTurn{refusedVisit(), {Calls: menus}}
 			requireBounded(t, model, firstRequest(t, batch, model), tc.want)
@@ -267,21 +261,21 @@ func TestPlannerStopsAtTheToolAttemptLimit(t *testing.T) {
 // FEAT-007-T02.5.AC3: nothing is dispatched past 90 seconds of processing. The
 // proposal takes 60 of them and the refused draft 10.
 func TestPlannerStopsAtTheProcessingLimit(t *testing.T) {
-	limited := bounded{state: "limited", outcome: "processingLimit", turns: 2, attempts: 5, rounds: 1,
+	limited := bounded{state: "limited", outcome: "processingLimit", turns: 2, attempts: 7, rounds: 1,
 		result: "invalid", planned: true}
 	tests := map[string]struct {
 		repair, elapsed time.Duration
 		want            bounded
 	}{
 		"below": {repair: 19 * time.Second, elapsed: 89 * time.Second,
-			want: bounded{state: "completed", turns: 2, attempts: 7, rounds: 1, result: "valid", planned: true}},
+			want: bounded{state: "completed", turns: 2, attempts: 9, rounds: 1, result: "valid", planned: true}},
 		"at":    {repair: 20 * time.Second, elapsed: 90 * time.Second, want: limited},
 		"above": {repair: 21 * time.Second, elapsed: 91 * time.Second, want: limited},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			batch, model := plannerBatch(t, 9)
-			model.turns = []time.Duration{30 * time.Second, 30 * time.Second, 10 * time.Second, tc.repair}
+			model.turns = []time.Duration{60 * time.Second, 10 * time.Second, tc.repair}
 			model.generation = []planning.AgentModelTurn{refusedVisit()}
 			run := firstRequest(t, batch, model)
 
@@ -298,12 +292,12 @@ func TestPlannerStopsAtTheProcessingLimit(t *testing.T) {
 func TestPlannerChargesProcessingInWholeMillisecondsLikeTheApplication(t *testing.T) {
 	batch, model := plannerBatch(t, 9)
 	last := 30*time.Second - 100*time.Microsecond
-	model.turns = []time.Duration{30 * time.Second, 30 * time.Second, last}
+	model.turns = []time.Duration{last, 60 * time.Second}
 	run := firstRequest(t, batch, model)
 
 	requireBounded(t, model, run, bounded{state: "limited", outcome: "processingLimit", turns: 1,
-		attempts: proposalTool, result: "unchecked"})
-	if run.Usage.Processing != planning.AgentProcessingLimit || run.Elapsed != 60*time.Second+last {
+		attempts: proposalTool + evidenceTool, result: "unchecked"})
+	if run.Usage.Processing != planning.AgentProcessingLimit || run.Elapsed != last+60*time.Second {
 		t.Errorf("charged %v, measured %v", run.Usage.Processing, run.Elapsed)
 	}
 }

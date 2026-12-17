@@ -263,11 +263,11 @@ func TestHCMR9CandidateCoverage(t *testing.T) {
 	t.Run("every eligible place has an establishing option", func(t *testing.T) {
 		// Every place a trip counts is among these.
 		ids := slices.Sorted(maps.Keys(eligible))
-		for batch := range slices.Chunk(ids, 12) {
-			content, rejection := ask(t, anyTrip, "get_menu", map[string][]string{"places": batch})
+		for _, id := range ids {
+			content, rejection := ask(t, anyTrip, "get_menu", map[string]string{"place": id})
 			var reply struct{ Menus []coverageMenu }
 			if rejection != "" {
-				t.Fatalf("menu of %v rejected: %s", batch, rejection)
+				t.Fatalf("menu of %s rejected: %s", id, rejection)
 			}
 			if err := json.Unmarshal([]byte(content), &reply); err != nil {
 				t.Fatal(err)

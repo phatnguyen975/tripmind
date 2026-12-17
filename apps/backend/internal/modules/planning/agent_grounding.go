@@ -26,15 +26,19 @@ type agentGrounds struct {
 // numbers the run retrieved for the place, which names no other place of the
 // release and does not contradict the place's setting.
 func (g agentGrounds) grounded(placeID, rationale string) bool {
+	return g.rejection(placeID, rationale) == ""
+}
+
+func (g agentGrounds) rejection(placeID, rationale string) string {
 	// Vietnamese letters may arrive decomposed, so the rationale and the names
 	// are composed before they are compared.
 	text := strings.TrimSpace(norm.NFC.String(rationale))
 	if text == "" || !plainText(text) || !oneSentence(text) {
-		return false
+		return "sentence"
 	}
 	index := slices.IndexFunc(g.release, func(place AgentPlace) bool { return place.Facts.ID == placeID })
 	if index < 0 {
-		return false
+		return "unknownPlace"
 	}
 	place := g.release[index]
 	// The place's own name may hold digits or another place's name, so the
@@ -56,7 +60,7 @@ func (g agentGrounds) grounded(placeID, rationale string) bool {
 				within = lowered
 			}
 			if containsPhrase(within, name) {
-				return false
+				return "otherPlace"
 			}
 		}
 	}
@@ -65,15 +69,15 @@ func (g agentGrounds) grounded(placeID, rationale string) bool {
 		contrary = agentOutdoorTerms
 	}
 	if slices.ContainsFunc(contrary, func(term string) bool { return containsPhrase(lowered, term) }) {
-		return false
+		return "setting"
 	}
 	retrieved := g.retrieved[placeID]
 	for _, token := range numberTokens(lowered) {
 		if !token.within(retrieved) {
-			return false
+			return "unsupportedNumber"
 		}
 	}
-	return true
+	return ""
 }
 
 // loweredNames are a place's names composed and in lower case.

@@ -364,7 +364,7 @@ func TestAgentToolRoundReportsEveryAttempt(t *testing.T) {
 		},
 	}
 	calls := []AgentToolCall{
-		toolCall("c1", "get_profile", `{"members":`+references("m", 20)+`}`),
+		toolCall("c1", "get_profile", `{"member":"m1"}`),
 		toolCall("c2", "search_places", `{"district":"`+secret+`"}`),
 		toolCall("c3", "get_weather", `{"date":"2026-12-20"}`),
 		toolCall("c4", "get_menu", `{"place":"`+secret+`"}`),

@@ -28,7 +28,7 @@ func TestPlansKeepTheCheckedSelectionsAndTheCalculatorsCosts(t *testing.T) {
 	wantLines(t, written(t, evaluation.WritePlans, runs), []string{
 		`{"requestId":"first","stops":[{"date":"2026-12-15","place":"p001","start":"09:00","end":"10:00",` +
 			`"items":[{"item":"p001-ticket","qty":1,"for":["Anh","BINH"]},{"item":"p001-tea","qty":2,"for":["BINH"]}]}],` +
-			`"perPersonCost":{"Anh":40000,"BINH":60000},"toolCalls":5,"seconds":15}`,
+			`"perPersonCost":{"Anh":40000,"BINH":60000},"toolCalls":7,"seconds":10}`,
 	})
 }
 
@@ -50,10 +50,10 @@ func TestPlanCountsMatchTheLogAndTimeExcludesTheWaits(t *testing.T) {
 
 	rows := written(t, evaluation.WriteToolLog, runs)
 	for i, run := range runs {
-		// Three model turns and three tool dispatches.
-		if run.Plan == nil || run.Plan.Seconds != 36 || run.Plan.ToolCalls != run.Usage.ToolAttempts ||
+		// Two model turns and five tool dispatches.
+		if run.Plan == nil || run.Plan.Seconds != 45 || run.Plan.ToolCalls != run.Usage.ToolAttempts ||
 			run.Plan.ToolCalls != len(rows)/2 {
-			t.Errorf("run %d = %+v, want 36 seconds and %d tool calls", i, run.Plan, len(rows)/2)
+			t.Errorf("run %d = %+v, want 45 seconds and %d tool calls", i, run.Plan, len(rows)/2)
 		}
 	}
 }
@@ -80,11 +80,11 @@ func TestOnlyACompletedOrLimitedCheckedResultHasAPlan(t *testing.T) {
 	}{
 		"a limited checked result": {
 			places: 9, change: func(m *scriptedModel) { m.refused = 3 },
-			outcome: "repairLimit", stops: []string{"06:00-07:00"}, rows: 9,
+			outcome: "repairLimit", stops: []string{"06:00-07:00"}, rows: 11,
 		},
 		"a failure after a checked draft": {
 			places: 9, change: func(m *scriptedModel) { m.refused, m.outage = 1, true },
-			outcome: "providerUnavailable", reason: "providerUnavailable", rows: 5,
+			outcome: "providerUnavailable", reason: "providerUnavailable", rows: 7,
 		},
 		"a shortfall": {
 			places: 7, change: func(*scriptedModel) {},
@@ -136,8 +136,8 @@ func TestAnUncheckedPreviewHasNoPlan(t *testing.T) {
 
 	got := runs[0]
 	if got.State != "limited" || got.Plan != nil || got.Reason != "processingLimit" ||
-		got.Result == nil || got.Result.Value.Validation != "unchecked" || len(got.Attempts) != proposalTool+1 {
-		t.Errorf("run = %+v, want an unchecked preview without a plan after %d rows", got, proposalTool+1)
+		got.Result == nil || got.Result.Value.Validation != "unchecked" || len(got.Attempts) != proposalTool+evidenceTool+1 {
+		t.Errorf("run = %+v, want an unchecked preview without a plan after %d rows", got, proposalTool+evidenceTool+1)
 	}
 }
 

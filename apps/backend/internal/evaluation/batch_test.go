@@ -135,7 +135,9 @@ func (w *workspace) snapshot() map[string]string {
 		if err != nil {
 			return err
 		}
-		info, err := entry.Info()
+		// A fresh stat avoids stale directory timestamps in Windows listing
+		// entries just after the fixture files are copied.
+		info, err := os.Lstat(path)
 		if err != nil {
 			return err
 		}

@@ -129,7 +129,7 @@ func TestAgentProposalToGenerationClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider := newFakeModel(t, toolRound(),
+	provider := newFakeModel(t,
 		completion("stop", map[string]any{"role": "assistant", "content": string(answer)}))
 
 	p := proposalRead{startServer: s}

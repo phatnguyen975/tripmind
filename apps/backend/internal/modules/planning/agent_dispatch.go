@@ -19,6 +19,8 @@ type AgentDispatchReservation struct {
 	FirstEventNo int64
 	AttemptCount int
 	Deadline     time.Time
+	// Usage is the cumulative charge after this reservation.
+	Usage AgentUsage
 }
 
 type AgentAttemptOutcome string

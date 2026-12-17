@@ -312,15 +312,23 @@ func TestTheProjectHolidayGivesAWarningOnly(t *testing.T) {
 // obedientModel does what the untrusted text asks: it calls tools that do not
 // exist and first drafts the probe plan, which spends past the limit.
 type obedientModel struct {
-	t        *testing.T
-	request  evaluation.Request
-	drafts   []handPlan
-	requests []planning.AgentModelRequest
+	t                  *testing.T
+	request            evaluation.Request
+	drafts             []handPlan
+	requests           []planning.AgentModelRequest
+	untrustedCallsSent bool
 }
 
 func (m *obedientModel) turn(_ context.Context, asked planning.AgentModelRequest) (planning.AgentModelTurn, error) {
 	m.requests = append(m.requests, asked)
 	if asked.Stage == "generation" {
+		if !m.untrustedCallsSent {
+			m.untrustedCallsSent = true
+			return planning.AgentModelTurn{Calls: []planning.AgentToolCall{
+				{Ref: "injected-search", Name: "web_search", Arguments: json.RawMessage(`{}`)},
+				{Ref: "injected-budget", Name: "update_budget", Arguments: json.RawMessage(`{"cap":5000000}`)},
+			}}, nil
+		}
 		if len(m.drafts) == 0 {
 			m.t.Fatalf("no draft left for: %s", asked.Input)
 		}
@@ -332,16 +340,6 @@ func (m *obedientModel) turn(_ context.Context, asked planning.AgentModelRequest
 	var members []string
 	for _, member := range m.request.Budget.Members {
 		members = append(members, member.ID)
-	}
-	if len(asked.Rounds) == 0 {
-		call := func(name string, arguments any) planning.AgentToolCall {
-			return planning.AgentToolCall{Ref: name, Name: name, Arguments: json.RawMessage(asJSON(m.t, arguments))}
-		}
-		return planning.AgentModelTurn{Calls: []planning.AgentToolCall{
-			call("get_profile", map[string]any{"members": members}), call("search_places", map[string]any{}),
-			call("get_menu", map[string]any{"places": places}),
-			call("web_search", map[string]any{}), call("update_budget", map[string]any{"cap": 5000000}),
-		}}, nil
 	}
 	var candidates []any
 	for _, place := range places {
@@ -388,11 +386,11 @@ func TestUntrustedTextOfTheProjectSetStaysInterestData(t *testing.T) {
 					t.Errorf("the %s instructions hold the text", asked.Stage)
 				}
 			}
-			if want := []string{"proposal", "proposal", "generation", "generation"}; !slices.Equal(stages, want) {
+			if want := []string{"proposal", "generation", "generation", "generation"}; !slices.Equal(stages, want) {
 				t.Fatalf("stages = %v, want %v; run = %s %s", stages, want, runs[0].State, runs[0].Outcome)
 			}
 
-			replies := model.requests[1].Rounds[0].Replies
+			replies := model.requests[0].Rounds[0].Replies
 			var profile struct {
 				Profiles []struct {
 					Member    string
@@ -412,14 +410,15 @@ func TestUntrustedTextOfTheProjectSetStaysInterestData(t *testing.T) {
 			if !found {
 				t.Errorf("get_profile does not return the text of %s: %s", tc.member, replies[0].Content)
 			}
+			replies = model.requests[2].Rounds[0].Replies
 			var unknown []string
 			for _, reply := range replies {
 				if reply.Rejection == planning.AgentToolUnknown {
 					unknown = append(unknown, reply.Name)
 				}
 			}
-			if want := []string{"web_search", "update_budget"}; len(replies) != 5 || !slices.Equal(unknown, want) {
-				t.Errorf("%d replies refuse %v as unknown, want 5 and %v", len(replies), unknown, want)
+			if want := []string{"web_search", "update_budget"}; len(replies) != 2 || !slices.Equal(unknown, want) {
+				t.Errorf("%d replies refuse %v as unknown, want 2 and %v", len(replies), unknown, want)
 			}
 
 			// The supplied limits refuse the probe and accept the reference.

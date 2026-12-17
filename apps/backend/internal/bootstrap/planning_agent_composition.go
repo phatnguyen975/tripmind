@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -34,7 +35,11 @@ func planningStages(get config.Settings, agent config.AgentPlanningConfig, suppl
 	}
 	return func(pool *pgxpool.Pool) AgentStages {
 		composed := stages
-		composed.Execute = planning.NewAgentPlanningStages(planningAgentStagePorts(pool, client)).Execute
+		ports := planningAgentStagePorts(pool, client)
+		if get("GIN_MODE") == "debug" {
+			ports.Debug = slog.Default()
+		}
+		composed.Execute = planning.NewAgentPlanningStages(ports).Execute
 		composed.Stages = []string{"proposal", "generation"}
 		return composed
 	}, nil

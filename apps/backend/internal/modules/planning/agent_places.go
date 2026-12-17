@@ -132,7 +132,10 @@ func (p AgentPlaces) SearchPlaces(ctx context.Context, scope AgentToolScope, arg
 	if err != nil || len(release) == 0 {
 		return nil, unavailable(err), err
 	}
-	eligible := eligiblePlaces(release)
+	eligible, err := tripEligiblePlaces(release, scope.Days, calendars)
+	if err != nil {
+		return nil, "", err
+	}
 
 	var dates []LocalDate
 	if filter.Date != nil {
@@ -202,14 +205,22 @@ type agentMenu struct {
 // place is not an eligible place of the pinned release.
 func (p AgentPlaces) Menu(ctx context.Context, scope AgentToolScope, arguments json.RawMessage) (json.RawMessage, AgentToolRejection, error) {
 	var named struct {
-		Place  string   `json:"place"`
-		Places []string `json:"places"`
+		Place string `json:"place"`
 	}
 	if err := json.Unmarshal(arguments, &named); err != nil {
 		return nil, "", fmt.Errorf("decode menu arguments: %w", err)
 	}
-	if named.Place != "" {
-		named.Places = []string{named.Place}
+	ids := scope.CandidatePlaceIDs
+	if ids == nil {
+		ids = []string{named.Place}
+	} else if !slices.Contains(ids, named.Place) {
+		return nil, AgentToolResourceNotAllowed, nil
+	}
+	if len(ids) > agentSearchLimit {
+		ids = append([]string{named.Place}, slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
+			return id == named.Place
+		})...)
+		ids = ids[:agentSearchLimit]
 	}
 	release, err := releasePlaces(ctx, p.Catalog, scope)
 	if err != nil || len(release) == 0 {
@@ -221,8 +232,8 @@ func (p AgentPlaces) Menu(ctx context.Context, scope AgentToolScope, arguments j
 	}
 	result := struct {
 		Menus []agentMenu `json:"menus"`
-	}{make([]agentMenu, len(named.Places))}
-	for i, id := range named.Places {
+	}{make([]agentMenu, len(ids))}
+	for i, id := range ids {
 		place, found := eligible[id]
 		if !found {
 			return nil, AgentToolResourceNotAllowed, nil
@@ -249,9 +260,8 @@ type agentLeg struct {
 // run's starting place or an eligible place of the pinned release.
 func (p AgentPlaces) TravelTime(ctx context.Context, scope AgentToolScope, arguments json.RawMessage) (json.RawMessage, AgentToolRejection, error) {
 	var named struct {
-		From   string   `json:"from"`
-		To     string   `json:"to"`
-		Places []string `json:"places"`
+		From string `json:"from"`
+		To   string `json:"to"`
 	}
 	if err := json.Unmarshal(arguments, &named); err != nil {
 		return nil, "", fmt.Errorf("decode travel arguments: %w", err)
@@ -265,10 +275,16 @@ func (p AgentPlaces) TravelTime(ctx context.Context, scope AgentToolScope, argum
 		allowed[place.Facts.ID] = true
 	}
 	var legs []agentLeg
-	nodes := named.Places
-	if len(nodes) == 0 {
+	var nodes []string
+	if scope.CandidatePlaceIDs == nil {
 		nodes, legs = []string{named.From, named.To}, []agentLeg{{From: named.From, To: named.To}}
 	} else {
+		nodes = slices.Clone(scope.CandidatePlaceIDs)
+		nodes = slices.DeleteFunc(nodes, func(id string) bool { return id == scope.StartingPlaceID })
+		nodes = append([]string{scope.StartingPlaceID}, nodes...)
+		if !slices.Contains(nodes, named.From) || !slices.Contains(nodes, named.To) {
+			return nil, AgentToolResourceNotAllowed, nil
+		}
 		for _, from := range nodes {
 			for _, to := range nodes {
 				if from != to {
@@ -374,6 +390,42 @@ func eligiblePlaces(release []AgentPlace) []AgentPlace {
 	})
 	slices.SortFunc(eligible, func(a, b AgentPlace) int { return cmp.Compare(a.Facts.ID, b.Facts.ID) })
 	return eligible
+}
+
+func tripEligiblePlaces(release []AgentPlace, days []DayDocument, calendars []HolidayCalendar) ([]AgentPlace, error) {
+	eligible := eligiblePlaces(release)
+	if len(days) == 0 {
+		return eligible, nil
+	}
+	dates := make([]LocalDate, len(days))
+	for i, day := range days {
+		date, err := parseLocalDate(day.Date)
+		if err != nil {
+			return nil, err
+		}
+		dates[i] = date
+	}
+	open := []AgentPlace{}
+	for _, place := range eligible {
+		facts, err := placeFacts(place.Facts)
+		if err != nil {
+			return nil, err
+		}
+		fits := false
+		for i, day := range days {
+			date := dates[i]
+			for offset := 0; offset*1440 < day.ClosesAtMinute; offset++ {
+				for _, period := range domain.OpeningOn(PlaceID(place.Facts.ID), facts, calendars, date.AddDays(offset)) {
+					fits = fits || max(period.OpensAtMinute+offset*1440, day.OpensAtMinute) <
+						min(period.ClosesAtMinute+offset*1440, day.ClosesAtMinute)
+				}
+			}
+		}
+		if fits {
+			open = append(open, place)
+		}
+	}
+	return open, nil
 }
 
 // agentTripDates are the civil dates the trip windows occupy, in order.

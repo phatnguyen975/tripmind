@@ -109,10 +109,11 @@ func (r stageRelease) TravelMinutes(context.Context, string, []string) (map[Leg]
 }
 
 type proposalStageRun struct {
-	stage AgentProposalStage
-	model *scriptedModel
-	store *recordingStageStore
-	waits []time.Duration
+	stage  AgentProposalStage
+	model  *scriptedModel
+	store  *recordingStageStore
+	waits  []time.Duration
+	events []AgentRunEvidence
 }
 
 func newProposalStageRun(release stageRelease, script ...scriptedTurn) *proposalStageRun {
@@ -146,6 +147,9 @@ func (r *proposalStageRun) run(t *testing.T) error {
 	t.Helper()
 	runner := AgentStageRunner{
 		Store: r.store, Now: r.stage.Now, Execute: r.stage.Execute,
+		Evidence: func(_ context.Context, event AgentRunEvidence) {
+			r.events = append(r.events, event)
+		},
 		ResolveProfile: func(_ context.Context, version string) (AgentExecutionProfile, error) {
 			return AgentExecutionProfile{Version: version, Provider: "fake", Model: "fake",
 				PromptRevision: AgentProposalPromptRevision, ToolSchemaRevision: "tools"}, nil
@@ -173,16 +177,6 @@ func answers(t *testing.T, output any) scriptedTurn {
 }
 
 func fails(err error) scriptedTurn { return scriptedTurn{err: err} }
-
-func stageSearch() scriptedTurn { return asks(call("s", "search_places", `{}`)) }
-
-func stageMenu(places int) scriptedTurn {
-	ids := make([]string, places)
-	for i := range ids {
-		ids[i] = fmt.Sprintf("%q", fmt.Sprintf("p%02d", i+1))
-	}
-	return asks(call("m", "get_menu", `{"places":[`+strings.Join(ids, ",")+`]}`))
-}
 
 func stagePlaceIDs(count int) []string {
 	ids := make([]string, count)
@@ -222,9 +216,55 @@ func TestAgentProposalStageSendsOnlyScopedTripInputs(t *testing.T) {
 	if string(got) != string(wanted) {
 		t.Errorf("input = %s, want %s", got, wanted)
 	}
-	if request.Stage != "proposal" || request.AdvertisesChecks || request.Profile.PromptRevision != "proposal-3" ||
-		request.Instructions != agentProposalInstructions {
+	if request.Stage != "proposal" || request.AdvertisesChecks || request.Profile.PromptRevision != AgentProposalPromptRevision ||
+		!request.ToolsDisabled || request.Instructions != agentProposalInstructions {
 		t.Errorf("request = %+v", request)
+	}
+}
+
+func TestAgentProposalStageReadsScopedEvidenceBeforeAskingForScores(t *testing.T) {
+	run := newProposalStageRun(newStageRelease(), answers(t, tenPlaces()))
+	if err := run.run(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(run.model.requests) != 1 || len(run.model.requests[0].Rounds) != 2 {
+		t.Fatalf("model requests = %+v, want one request with two evidence rounds", run.model.requests)
+	}
+	wantCalls := []AgentToolCall{
+		call("proposal-profile", "get_profile", `{"member":"m1"}`),
+		call("proposal-search", "search_places", `{}`),
+		call("proposal-menu", "get_menu", `{"place":"p01"}`),
+	}
+	var calls []AgentToolCall
+	var replies []AgentToolReply
+	for _, round := range run.model.requests[0].Rounds {
+		calls = append(calls, round.Turn.Calls...)
+		replies = append(replies, round.Replies...)
+		if !json.Valid(round.Turn.Continuation) {
+			t.Errorf("evidence continuation is invalid JSON: %s", round.Turn.Continuation)
+		}
+	}
+	if !slices.EqualFunc(calls, wantCalls, func(got, want AgentToolCall) bool {
+		return got.Ref == want.Ref && got.Name == want.Name && string(got.Arguments) == string(want.Arguments)
+	}) {
+		t.Errorf("evidence calls = %+v, want %+v", calls, wantCalls)
+	}
+	for i, reply := range replies {
+		if reply.Ref != wantCalls[i].Ref || reply.Name != wantCalls[i].Name || reply.Rejection != "" {
+			t.Errorf("evidence reply %d = %+v", i, reply)
+		}
+	}
+	if run.store.input.Usage.ToolAttempts != 3 {
+		t.Errorf("counted tool attempts = %d, want 3", run.store.input.Usage.ToolAttempts)
+	}
+	var origins []string
+	for _, event := range run.events {
+		if event.Kind == "dispatch" && event.Attempt.Tool != "" {
+			origins = append(origins, event.Attempt.Origin)
+		}
+	}
+	if !slices.Equal(origins, []string{"backend", "backend", "backend"}) {
+		t.Errorf("tool attempt origins = %v", origins)
 	}
 }
 
@@ -232,62 +272,46 @@ func TestAgentProposalStageSendsOnlyScopedTripInputs(t *testing.T) {
 // other instructions under the same pinned profile.
 func TestAgentProposalPromptRevisionPinsItsInstructions(t *testing.T) {
 	digest := sha256.Sum256([]byte(agentProposalInstructions))
-	const pinned = "4bba64b1feda19980749afb020e81218927b7302c24ecf879e481912fc4dde62"
-	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-3" || got != pinned {
+	const pinned = "afd56a90fd616ebd20dc041becc069b50f5dacd137f54a9190e1f2d538204532"
+	if got := hex.EncodeToString(digest[:]); AgentProposalPromptRevision != "proposal-20" || got != pinned {
 		t.Errorf("instructions of %s have digest %s, pinned %s", AgentProposalPromptRevision, got, pinned)
 	}
 }
 
-// FEAT-006-T13.6-AC-02: one search usually returns enough eligible places, so
-// the instructions no longer send the model through the filters page by page.
-func TestAgentProposalInstructionsLimitSearching(t *testing.T) {
+func TestAgentProposalInstructionsUsePrefetchedEvidence(t *testing.T) {
 	for _, want := range []string{
-		"One search_places call usually returns enough eligible places.",
-		"Search again only when a search returned fewer than 8 eligible places,",
-		"or when a traveler's interests need another kind of place.",
-		"Stop searching once you have 12 candidates.",
-		"Propose 8 to 12 different places.",
-		"Give each score a rationale of exactly one plain-text sentence",
+		"Use the prefetched get_profile, search_places and get_menu results as evidence",
+		"Return the proposal directly without calling tools",
+		"For groups, return exactly 8",
+		"return 8 to 12 distinct IDs from search_places.candidates",
+		"Include lower-scoring eligible places when needed to reach 8",
+		"Write each rationale as one short plain-text sentence",
+		"Omit setting claims even if they appear in an interest tag.",
+		"Rewrite any setting claim as a category-to-interest match.",
 	} {
 		if !strings.Contains(agentProposalInstructions, want) {
 			t.Errorf("instructions lack %q", want)
 		}
 	}
 	if strings.Contains(agentProposalInstructions, "Change the filters to see other places") {
-		t.Error("instructions still ask the model to change the filters to see other places")
+		t.Error("instructions ask the model to change the search filters")
 	}
 }
 
-func TestAgentProposalStageAdvertisesOnlyProposalToolsAndKeepsCallOrder(t *testing.T) {
+func TestAgentProposalStageRejectsUnadvertisedToolCalls(t *testing.T) {
 	run := newProposalStageRun(newStageRelease(),
-		asks(call("b", "search_places", `{}`), call("a", "get_profile", `{"members":["m1","m2"]}`),
-			call("c", "get_travel_time", `{"from":"p01","to":"p02"}`)),
-		stageMenu(10), answers(t, tenPlaces()))
+		asks(call("b", "search_places", `{}`)), answers(t, tenPlaces()))
 	if err := run.run(t); err != nil {
 		t.Fatal(err)
 	}
-	if len(run.model.requests) != 3 {
-		t.Fatalf("model turns = %d, want 3", len(run.model.requests))
+	if len(run.model.requests) != 1 {
+		t.Fatalf("model turns = %d, want 1", len(run.model.requests))
 	}
-	declared, err := AgentToolDeclarations(run.model.requests[0].Stage, run.model.requests[0].AdvertisesChecks)
-	if err != nil {
-		t.Fatal(err)
+	if got := run.store.outcome(t).progress; got != agentInvalidOutput {
+		t.Errorf("outcome = %+v, want invalid model output", got)
 	}
-	names := make([]string, len(declared))
-	for i, tool := range declared {
-		names[i] = tool.Name
-	}
-	if !slices.Equal(names, []string{"get_profile", "search_places", "get_menu"}) {
-		t.Errorf("advertised tools = %v", names)
-	}
-	rounds := run.model.requests[2].Rounds
-	if len(rounds) != 2 || len(rounds[0].Replies) != 3 {
-		t.Fatalf("rounds = %+v", rounds)
-	}
-	replies := rounds[0].Replies
-	if replies[0].Ref != "b" || replies[1].Ref != "a" || replies[2].Ref != "c" ||
-		replies[0].Rejection != "" || replies[1].Rejection != "" || replies[2].Rejection != AgentToolNotAllowed {
-		t.Errorf("replies = %+v", replies)
+	if run.store.input.Usage.ToolAttempts != 3 {
+		t.Errorf("tool attempts = %d, want only the three backend evidence reads", run.store.input.Usage.ToolAttempts)
 	}
 }
 
@@ -311,22 +335,19 @@ func TestAgentProposalStageVerifiesTheFinalOutput(t *testing.T) {
 		candidates int
 		reason     AgentProposalReason
 	}{
-		{"ten scored places", newStageRelease(), []scriptedTurn{stageSearch(), stageMenu(10), answers(t, tenPlaces())},
+		{"ten scored places", newStageRelease(), []scriptedTurn{answers(t, tenPlaces())},
 			complete, AgentProposalComplete, 10, ""},
-		{"seven eligible places", newStageRelease("p08", "p09", "p10"), []scriptedTurn{stageSearch(), stageMenu(7), answers(t, sevenPlaces())},
+		{"seven eligible places", newStageRelease("p08", "p09", "p10"), []scriptedTurn{answers(t, sevenPlaces())},
 			shortfall, AgentProposalPartial, 7, AgentProposalInsufficientCandidates},
 		// Ten places qualify, so proposing seven is not a shortfall of the release.
-		{"seven proposed of ten eligible", newStageRelease(), []scriptedTurn{stageSearch(), stageMenu(10), answers(t, sevenPlaces())},
+		{"seven proposed of ten eligible", newStageRelease(), []scriptedTurn{answers(t, sevenPlaces())},
 			broken, AgentProposalInvalid, 7, AgentProposalInsufficientCandidates},
-		{"a missing score", newStageRelease(), []scriptedTurn{stageSearch(), stageMenu(10), answers(t, missingScore)},
+		{"a missing score", newStageRelease(), []scriptedTurn{answers(t, missingScore)},
 			broken, AgentProposalInvalid, 10, AgentProposalMissingScore},
-		{"an invented price", newStageRelease(), []scriptedTurn{stageSearch(), stageMenu(10), answers(t, invented)},
-			broken, AgentProposalInvalid, 10, AgentProposalUngroundedRationale},
-		// The release holds the price, but the run never retrieved it.
-		{"a price never retrieved", newStageRelease(), []scriptedTurn{stageSearch(), answers(t, tenPlaces())},
+		{"an invented price", newStageRelease(), []scriptedTurn{answers(t, invented)},
 			broken, AgentProposalInvalid, 10, AgentProposalUngroundedRationale},
 		// Malformed output never reaches verification, so nothing is kept.
-		{"a score out of range", newStageRelease(), []scriptedTurn{stageSearch(), stageMenu(10), answers(t, outOfRange)},
+		{"a score out of range", newStageRelease(), []scriptedTurn{answers(t, outOfRange)},
 			broken, "", 0, ""},
 		{"a missing day frame field", newStageRelease(), []scriptedTurn{answers(t, map[string]any{"candidates": []any{}})},
 			broken, "", 0, ""},
@@ -357,27 +378,54 @@ func TestAgentProposalStageVerifiesTheFinalOutput(t *testing.T) {
 	}
 }
 
+func TestAgentProposalStageRejectsRationalesWithoutRetrievedMenuFacts(t *testing.T) {
+	run := newProposalStageRun(newStageRelease(), answers(t, tenPlaces()))
+	run.stage.Tools.Handlers["get_menu"] = func(context.Context, AgentToolScope, json.RawMessage) (json.RawMessage, AgentToolRejection, error) {
+		return nil, AgentToolEvidenceUnavailable, nil
+	}
+	if err := run.run(t); err != nil {
+		t.Fatal(err)
+	}
+	got := run.store.outcome(t)
+	if got.progress != (AgentProgress{Milestone: "finished", State: "failed", Outcome: "invalidModelOutput"}) ||
+		got.data == nil || got.data.Proposal == nil ||
+		!slices.Contains(got.data.Proposal.Reasons, AgentProposalUngroundedRationale) {
+		t.Fatalf("outcome = %+v with %+v", got.progress, got.data)
+	}
+}
+
+func TestAgentProposalStageSkipsMenuReadsWhenSearchFindsNoCandidates(t *testing.T) {
+	run := newProposalStageRun(newStageRelease("p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "p10"),
+		answers(t, tenPlaces()))
+	if err := run.run(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(run.model.requests) != 1 || len(run.model.requests[0].Rounds) != 1 ||
+		run.store.input.Usage.ToolAttempts != 2 {
+		t.Fatalf("requests = %+v, tool attempts = %d", run.model.requests, run.store.input.Usage.ToolAttempts)
+	}
+	if got := run.store.outcome(t).progress; got != (AgentProgress{Milestone: "finished", State: "failed", Outcome: "candidateShortfall"}) {
+		t.Errorf("outcome = %+v", got)
+	}
+}
+
 func TestAgentProposalStageCheckpointsOnlyCheckedPlaces(t *testing.T) {
-	run := newProposalStageRun(newStageRelease(),
-		asks(call("m", "get_menu", `{"places":["p02","p01"]}`)),
-		asks(call("x", "get_menu", `{"places":["x2"]}`), call("s", "search_places", `{}`)),
-		stageMenu(10), answers(t, tenPlaces()))
+	run := newProposalStageRun(newStageRelease(), answers(t, tenPlaces()))
 	// An earlier attempt of this stage had checked a place.
 	run.store.input.Checkpoint = AgentStageData{CheckedPlaceIDs: []string{"p09"}}
 	if err := run.run(t); err != nil {
 		t.Fatal(err)
 	}
-	if len(run.store.commits) != 4 {
-		t.Fatalf("commits = %d, want one per round and the outcome", len(run.store.commits))
+	if len(run.store.commits) != 3 {
+		t.Fatalf("commits = %d, want two evidence rounds and the outcome", len(run.store.commits))
 	}
-	// The rejected call names x2, which is never a checked place.
-	all := []string{"p09", "p02", "p01", "p03", "p04", "p05", "p06", "p07", "p08", "p10"}
-	for i, want := range [][]string{{"p09", "p02", "p01"}, all, all, all} {
+	all := []string{"p09", "p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p10"}
+	for i, want := range [][]string{all, all, all} {
 		got := run.store.commits[i]
 		if got.data == nil || !slices.Equal(got.data.CheckedPlaceIDs, want) {
 			t.Fatalf("commit %d = %+v, want places %v", i, got.data, want)
 		}
-		if i < 3 && got.progress != (AgentProgress{Milestone: "findingCandidates"}) {
+		if i < len(run.store.commits)-1 && got.progress != (AgentProgress{Milestone: "findingCandidates"}) {
 			t.Errorf("commit %d progress = %+v", i, got.progress)
 		}
 		saved, err := json.Marshal(got.data)
@@ -388,8 +436,7 @@ func TestAgentProposalStageCheckpointsOnlyCheckedPlaces(t *testing.T) {
 }
 
 func TestAgentProposalStageStopsAtTheRunLimit(t *testing.T) {
-	run := newProposalStageRun(newStageRelease(), stageSearch(),
-		asks(call("a", "search_places", `{}`), call("b", "search_places", `{}`)))
+	run := newProposalStageRun(newStageRelease())
 	run.store.input.Usage.ToolAttempts = 8
 	if err := run.run(t); err != nil {
 		t.Fatal(err)
@@ -408,13 +455,13 @@ func TestAgentProposalStageEndsOnProviderFailures(t *testing.T) {
 		progress AgentProgress
 		waits    []time.Duration
 	}{
-		{"quota", []scriptedTurn{stageSearch(), fails(&AgentModelError{Failure: AgentProviderQuotaExhausted})},
+		{"quota", []scriptedTurn{fails(&AgentModelError{Failure: AgentProviderQuotaExhausted})},
 			AgentProviderLimitReached.Progress(), nil},
 		{"spending cap", []scriptedTurn{fails(&AgentModelError{Failure: AgentProviderSpendCapReached})},
 			AgentProviderLimitReached.Progress(), nil},
 		{"unavailable", []scriptedTurn{fails(&AgentModelError{Failure: AgentProviderUnavailable})},
 			AgentProgress{Milestone: "finished", State: "failed", Outcome: "providerUnavailable"}, nil},
-		{"throttled then answered", []scriptedTurn{fails(throttled), stageSearch(), stageMenu(10), answers(t, tenPlaces())},
+		{"throttled then answered", []scriptedTurn{fails(throttled), answers(t, tenPlaces())},
 			AgentProgress{Milestone: "findingCandidates", State: "awaiting_confirmation"}, []time.Duration{5 * time.Second}},
 		{"throttled without a wait", []scriptedTurn{fails(&AgentModelError{Failure: AgentProviderThrottled}), fails(&AgentModelError{Failure: AgentProviderUnavailable})},
 			AgentProgress{Milestone: "finished", State: "failed", Outcome: "providerUnavailable"}, []time.Duration{time.Second}},
@@ -441,8 +488,10 @@ func TestAgentProposalStageLeavesOtherFailuresToTheExecutor(t *testing.T) {
 			if err := run.run(t); !errors.Is(err, failure) {
 				t.Errorf("run = %v, want %v", err, failure)
 			}
-			if len(run.store.commits) != 0 {
-				t.Errorf("committed %+v", run.store.commits)
+			if len(run.store.commits) != 2 ||
+				run.store.commits[0].progress.Milestone != "findingCandidates" ||
+				run.store.commits[1].progress.Milestone != "findingCandidates" {
+				t.Errorf("committed unexpected stage outcomes: %+v", run.store.commits)
 			}
 		})
 	}

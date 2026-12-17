@@ -73,20 +73,6 @@ func completion(finish string, message map[string]any) string {
 	return string(body)
 }
 
-// toolRound asks for one call of each proposal tool.
-func toolRound() string {
-	var calls []any
-	for _, call := range [][2]string{
-		{"get_profile", `{"members":["traveler-1"]}`},
-		{"search_places", `{}`},
-		{"get_menu", `{"places":["p002"]}`},
-	} {
-		calls = append(calls, map[string]any{"id": "call-" + call[0], "type": "function",
-			"function": map[string]string{"name": call[0], "arguments": call[1]}})
-	}
-	return completion("tool_calls", map[string]any{"role": "assistant", "tool_calls": calls})
-}
-
 func modelSettings(endpoint, model string) map[string]string {
 	return map[string]string{
 		"AGENT_MODEL_PROFILE_VERSION": "bundle-1", "AGENT_MODEL_ENDPOINT": endpoint,
@@ -179,7 +165,7 @@ func TestAgentComposedServerRunsAnAdmittedRunOnItsBundle(t *testing.T) {
 	insertAgentWorkspace(s, sessionRow{id: readOne, request: `{"v":1,"days":[{"date":"` + date +
 		`","opensAtMinute":480,"closesAtMinute":1260}],"startingPlaceId":"p017","individualBudgetVnd":1000000,` +
 		`"participantIds":["` + linhID + `"]}`})
-	provider := newFakeModel(t, toolRound(),
+	provider := newFakeModel(t,
 		completion("stop", map[string]any{"role": "assistant", "content": "not a proposal"}))
 	model := modelSettings(provider.url, "fake-model")
 	// The runner reads its tracer and logger when the server is composed.
@@ -213,7 +199,7 @@ func TestAgentComposedServerRunsAnAdmittedRunOnItsBundle(t *testing.T) {
 		t.Fatalf("run = %s/%s, want failed/invalidModelOutput", state, outcome)
 	}
 	credentials, bodies := provider.received()
-	if len(credentials) != 2 || credentials[0] != "Bearer "+modelKey || credentials[1] != "Bearer "+modelKey {
+	if len(credentials) != 1 || credentials[0] != "Bearer "+modelKey {
 		t.Fatalf("provider credentials = %d requests", len(credentials))
 	}
 	// A tool without a handler or a source would end the run before this turn,
@@ -224,7 +210,7 @@ func TestAgentComposedServerRunsAnAdmittedRunOnItsBundle(t *testing.T) {
 			Content json.RawMessage
 		}
 	}
-	if err := json.Unmarshal([]byte(bodies[1]), &sent); err != nil {
+	if err := json.Unmarshal([]byte(bodies[0]), &sent); err != nil {
 		t.Fatal(err)
 	}
 	var results int

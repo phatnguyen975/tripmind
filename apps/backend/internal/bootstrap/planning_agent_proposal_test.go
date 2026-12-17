@@ -1,10 +1,14 @@
 package bootstrap
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +18,66 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/places"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
+
+func TestPlanningProviderDiagnosticsRequireDebugMode(t *testing.T) {
+	const sentinel = "private-provider-body"
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, sentinel, http.StatusBadGateway)
+	}))
+	defer provider.Close()
+	previous := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	for _, mode := range []string{"release", "debug"} {
+		t.Run(mode, func(t *testing.T) {
+			var log bytes.Buffer
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&log, nil)))
+			get := config.Settings(func(name string) string {
+				return map[string]string{
+					"GIN_MODE": mode, "AGENT_MODEL_ENDPOINT": provider.URL + "/v1/chat/completions",
+					"AGENT_MODEL_ID": "fake-model", "AGENT_MODEL_API_KEY": "fake-key",
+					"AGENT_MODEL_PROFILE_VERSION": "fake-profile",
+				}[name]
+			})
+			settings, err := get.AgentModel()
+			if err != nil {
+				t.Fatal(err)
+			}
+			client, stages, err := PlanningAgentModel(settings, planning.AgentProposalPromptRevision)
+			if err != nil {
+				t.Fatal(err)
+			}
+			catalog, calendars := tripCandidates{}, newTripWorld(2)
+			profile := func(context.Context, planning.AgentToolScope, json.RawMessage) (json.RawMessage, planning.AgentToolRejection, error) {
+				return json.RawMessage(`{"profiles":[{"member":"m1","interests":["coffee"],"visitedPlaceIds":[]},{"member":"m2","interests":["coffee"],"visitedPlaceIds":[]}]}`), "", nil
+			}
+			ports := planning.AgentStagePorts{
+				Model: client, Catalog: catalog, Profile: profile,
+				Places: planning.AgentPlaces{Catalog: catalog, Calendars: calendars},
+				Now:    func() time.Time { return tripNow },
+			}
+			if mode == "debug" {
+				ports.Debug = slog.Default()
+			}
+			composed := planning.NewAgentPlanningStages(ports)
+			store := &committedTripStore{tripStore: newTripWorld(2).store("proposal", 0)}
+			store.claim.ProfileVersion = stages.ProfileVersion
+			runner := planning.AgentStageRunner{
+				Store: store, Now: func() time.Time { return tripNow },
+				ResolveProfile: stages.ResolveProfile, Execute: composed.Execute,
+			}
+			if _, err := runner.RunOne(t.Context(), 1, time.Minute); err != nil {
+				t.Fatal(err)
+			}
+			if store.progress.Outcome != "providerUnavailable" {
+				t.Fatalf("outcome = %+v", store.progress)
+			}
+			if strings.Contains(log.String(), `"http_status":502`) != (mode == "debug") ||
+				strings.Contains(log.String(), sentinel) || strings.Contains(log.String(), "fake-key") {
+				t.Fatal("diagnostic content did not match the configured mode")
+			}
+		})
+	}
+}
 
 // tripCandidates is a release with ten eligible places, open all day with one
 // priced option. tripWorld's own release has a single place to sell.
@@ -30,8 +94,10 @@ func (tripCandidates) Places(context.Context, string) ([]planning.AgentPlace, er
 		release[i] = planning.AgentPlace{
 			Facts: places.PlanningPlace{ID: id, NameVI: "Quan " + id, WeeklyHours: week},
 			Type:  "cafe", District: "d1", Description: quietPlaceText, PriceLevel: 1,
-			Options: []places.PlanningOption{{ID: id + "-t", PlaceID: id, Name: "Tea", PriceVND: tripPrice,
-				VisitChargeRelation: places.CoversVisit}},
+			Options: []places.PlanningOption{{
+				ID: id + "-t", PlaceID: id, Name: "Tea", PriceVND: tripPrice,
+				VisitChargeRelation: places.CoversVisit,
+			}},
 		}
 	}
 	return release, nil
@@ -61,14 +127,18 @@ func tripProposal() string {
 		ids = append(ids, id)
 		var scores []map[string]any
 		for _, ref := range []string{"m1", "m2"} {
-			scores = append(scores, map[string]any{"member": ref, "score": 8,
-				"rationale": "It opens at 6:00 and tea costs 40,000 VND."})
+			scores = append(scores, map[string]any{
+				"member": ref, "score": 8,
+				"rationale": "It opens at 6:00 and tea costs 40,000 VND.",
+			})
 		}
 		candidates = append(candidates, map[string]any{"place": id, "scores": scores})
 	}
 	// Maps of strings and numbers always marshal.
-	body, _ := json.Marshal(map[string]any{"candidates": candidates,
-		"dayFrame": []any{map[string]any{"date": tripDate, "period": "morning", "placeIds": ids}}})
+	body, _ := json.Marshal(map[string]any{
+		"candidates": candidates,
+		"dayFrame":   []any{map[string]any{"date": tripDate, "period": "morning", "placeIds": ids}},
+	})
 	return string(body)
 }
 
@@ -77,20 +147,14 @@ func TestProposalStageRunsThroughTheModelAdapterAndGateway(t *testing.T) {
 	evidence := planning.AgentPlaces{Catalog: tripCandidates{}, Calendars: trip.world}
 	trip.gateway.Handlers["search_places"] = evidence.SearchPlaces
 	trip.gateway.Handlers["get_menu"] = evidence.Menu
-	trip.script = []string{
-		toolTurn(
-			scriptedCall{"call-profile", "get_profile", `{"members":["m1","m2"]}`},
-			scriptedCall{"call-search", "search_places", `{}`}),
-		toolTurn(scriptedCall{"call-menu", "get_menu", `{"places":["p1","p2","p3","p4","p5","p6","p7","p8","p9","p10"]}`}),
-		textTurn(tripProposal()),
-	}
+	trip.script = []string{textTurn(tripProposal())}
 	store := &committedTripStore{tripStore: trip.world.store("proposal", 0)}
 	store.input.Language = planning.English
 	store.claim.ProfileVersion = trip.stages.ProfileVersion
 	runner := trip.runner
 	runner.Store = store
 	runner.Execute = planning.AgentProposalStage{
-		Model: trip.client, Tools: trip.gateway, Catalog: tripCandidates{},
+		Model: trip.client, Tools: trip.gateway, Catalog: tripCandidates{}, Calendars: trip.world,
 		ModelWindow: 30 * time.Second, Now: runner.Now,
 	}.Execute
 
@@ -101,8 +165,8 @@ func TestProposalStageRunsThroughTheModelAdapterAndGateway(t *testing.T) {
 		store.data.Proposal.Kind != planning.AgentProposalComplete || len(store.data.CheckedPlaceIDs) != 10 {
 		t.Fatalf("outcome = %+v with %+v", store.progress, store.data)
 	}
-	if len(trip.requests) != 3 {
-		t.Fatalf("provider requests = %d, want 3", len(trip.requests))
+	if len(trip.requests) != 1 {
+		t.Fatalf("provider requests = %d, want 1", len(trip.requests))
 	}
 	var first struct {
 		Tools []struct {
@@ -116,15 +180,15 @@ func TestProposalStageRunsThroughTheModelAdapterAndGateway(t *testing.T) {
 	for _, tool := range first.Tools {
 		tools = append(tools, tool.Function.Name)
 	}
-	if !slices.Equal(tools, []string{"get_profile", "search_places", "get_menu"}) {
+	if len(tools) != 0 {
 		t.Errorf("declared tools = %v", tools)
 	}
-	refs, _ := trip.requests[2].results(t)
-	if !slices.Equal(refs, []string{"call-profile", "call-search", "call-menu"}) {
+	refs, _ := trip.requests[0].results(t)
+	if !slices.Equal(refs, []string{"proposal-profile", "proposal-search", "proposal-menu"}) {
 		t.Errorf("tool replies = %v", refs)
 	}
 	prompt := trip.requests[0].messages(t)
-	if len(prompt) != 2 || !strings.Contains(string(prompt[1].Content), tripDate) ||
+	if len(prompt) <= 2 || !strings.Contains(string(prompt[1].Content), tripDate) ||
 		!strings.Contains(string(prompt[1].Content), "m2") {
 		t.Errorf("prompt = %+v", prompt)
 	}
@@ -155,7 +219,7 @@ func TestProposalPromptRevisionIsRecordedInTheProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile, err := stages.ResolveProfile(t.Context(), stages.ProfileVersion)
-	if err != nil || profile.PromptRevision != "proposal-3" {
+	if err != nil || profile.PromptRevision != "proposal-20" {
 		t.Errorf("profile = %+v, %v", profile, err)
 	}
 }
@@ -176,7 +240,7 @@ func TestTheJSONObjectRequestPinsANewProfileVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if planning.AgentPromptRevision != "proposal-3+generation-3" || current.ProfileVersion == earlier.ProfileVersion {
+	if planning.AgentPromptRevision != "proposal-20+generation-12" || current.ProfileVersion == earlier.ProfileVersion {
 		t.Fatalf("revision %q pins %q, the earlier bundle %q", planning.AgentPromptRevision, current.ProfileVersion, earlier.ProfileVersion)
 	}
 	if _, err := current.ResolveProfile(t.Context(), earlier.ProfileVersion); !errors.Is(err, planning.ErrAgentProfileUnavailable) {
@@ -199,7 +263,7 @@ func TestTheLimitedSearchPromptPinsANewProfileVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if planning.AgentPromptRevision != "proposal-3+generation-3" || current.ProfileVersion == earlier.ProfileVersion {
+	if planning.AgentPromptRevision != "proposal-20+generation-12" || current.ProfileVersion == earlier.ProfileVersion {
 		t.Fatalf("revision %q pins %q, the earlier bundle %q", planning.AgentPromptRevision, current.ProfileVersion, earlier.ProfileVersion)
 	}
 	if _, err := current.ResolveProfile(t.Context(), earlier.ProfileVersion); !errors.Is(err, planning.ErrAgentProfileUnavailable) {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -57,20 +58,23 @@ type agentProfile struct {
 // group membership are accepted.
 func (p AgentProfiles) Handle(ctx context.Context, scope AgentToolScope, arguments json.RawMessage) (json.RawMessage, AgentToolRejection, error) {
 	var named struct {
-		Member  string   `json:"member"`
-		Members []string `json:"members"`
+		Member string `json:"member"`
 	}
 	if err := json.Unmarshal(arguments, &named); err != nil {
 		return nil, "", fmt.Errorf("decode profile arguments: %w", err)
 	}
-	refs := named.Members
-	if named.Member != "" {
-		refs = []string{named.Member}
-	}
-
 	party, err := p.Parties.FindAgentRunParty(ctx, scope.RunID)
 	if err != nil {
 		return nil, "", fmt.Errorf("read the run party: %w", err)
+	}
+	if _, selected := party.Accounts[named.Member]; !selected {
+		return nil, AgentToolResourceNotAllowed, nil
+	}
+	refs := scope.ParticipantRefs
+	if len(refs) == 0 {
+		refs = []string{named.Member}
+	} else if !slices.Contains(refs, named.Member) {
+		return nil, AgentToolResourceNotAllowed, nil
 	}
 	accounts := make([]string, len(refs))
 	for i, ref := range refs {
