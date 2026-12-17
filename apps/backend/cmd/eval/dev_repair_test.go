@@ -29,7 +29,11 @@ func TestRetainedDevDraftsSupplyBudgetAndTravelRepairEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer log.Close()
+	defer func() {
+		if err := log.Close(); err != nil {
+			t.Errorf("close retained tool log: %v", err)
+		}
+	}()
 	drafts := map[string][]json.RawMessage{}
 	scan := bufio.NewScanner(log)
 	for scan.Scan() {
