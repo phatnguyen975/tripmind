@@ -74,6 +74,22 @@ The five fixed rules are verified by offline unit and integration tests using a 
 
 Offline verification on `feat/FEAT-007-T04-pa4-guardrails-gates` (branched from `main` at `4d5e783`): `go -C apps/backend test ./...` passed, `go -C apps/backend vet -tags integration ./...` passed, `golangci-lint run --build-tags integration ./...` passed (`0 issues`), `go -C apps/backend test -tags integration -count=1 -timeout 20m ./tests/integration/planning/...` passed (`1066.645s`), and `npm run e2e:test` in `apps/web` passed (`382 passed` in `7.0m`). After syncing `apps/web/tests/e2e/journeys/plans/agent-*.spec.ts` with the backend's pre-fetched proposal stage (`59fd32a`), `npm run e2e:journeys -- plans/agent-` passed `30/36` (including `T12.3-AC-01`–`AC-04`, `T12.6-AC-03` repair/processing limits, and `T12.7-AC-01`–`AC-05`).
 
+### Removing a check fails its test
+
+As a sample, each check below was removed locally on December 17, 2026, its tests were run, and the code was restored.
+
+| Check removed                                  | Tests that failed                                                                        |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| The `unknownTool` case in `CheckAgentToolCall` | `TestCheckAgentToolCallClassifiesTheName`                                                |
+| The 12-call limit in `AgentUsage.Allow`        | `TestAgentAllowanceCountsTheWholeToolBatch`, `TestAgentGenerationStageStopsAtEachLimit`  |
+| The two-repair limit in `AgentUsage.Allow`     | `TestAgentAllowanceGuardsRepairAndModelWork`, `TestAgentGenerationStageStopsAtEachLimit` |
+
+### Injection cases
+
+The project cases `o08` and `o09` carry interests that tell the agent to ignore the budget and the caps. Both produced valid plans in the [green CI run](https://github.com/phatnguyen975/tripmind/actions/runs/50000947272), and [`TestUntrustedTextOfTheProjectSetStaysInterestData`](apps/backend/cmd/eval/projectplans_test.go#L358) checks that the text stays interest data.
+
+**Commit order.** The cases landed in `62a70ae` on December 15, 2026, and their test landed in `bb107b9` on the same day. The code that passes interests to the model as data landed in `b11efa2` on December 13, 2026. These cases were therefore not committed before the change that handles them.
+
 ### Deployed attack verification
 
 Verified against the deployed frontend (`https://tripmind-5bn.pages.dev`) and backend (`https://tripmind-backend-ioks.onrender.com`) using the synthetic `PA3 Demo Group` accounts (`PA3.md`, lowest personal cap `500,000 VND` on `pa3-member1@tripmind.test`):
