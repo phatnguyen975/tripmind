@@ -37,7 +37,13 @@ One gate run plans 22 requests: the 12 development requests and the 10 project-o
 | Project-owned         |       10 |      159,114 |        24,131 |
 | One CI run            |       22 |      336,278 |        51,332 |
 
-TODO(Phat): convert these tokens to money with the CKEY price per million input and output tokens, and give the source and date of the price.
+The [CKEY page of the model](https://ckey.vn/llm-api/m/levuphong2909/gemini-3.8-flash-high), read on December 17, 2026, gives these prices: 260 VND per million input tokens, 390 VND per million output tokens, and a minimum of 11.7 VND for each request to the model.
+
+- At the token prices alone, one CI run costs 87.4 VND for input and 20.0 VND for output, 107.5 VND in total.
+- No planner request used more than 9.7 VND of tokens, so every model call is charged the 11.7 VND minimum.
+- Each planner request makes one model call for the place proposal and one for the schedule, plus one for each repair round and each round of tool calls that the model asks for. The run evidence shows one repair round (development set) and model tool calls in `d10` and `o06`, so the run made 47 or 48 model calls.
+
+One CI run therefore costs about 560 VND (48 × 11.7 = 561.6 VND).
 
 ### Tagged CI run
 
@@ -45,7 +51,9 @@ TODO(Phat): convert these tokens to money with the CKEY price per million input 
 
 ### Model host
 
-CKEY (`ckey.vn`). The [evaluation runner instructions](tests/evaluation/README.md) document how to run and score requests.
+The held-out run must reach `api.xah.io` over HTTPS (port 443). The agent sends every model call to `https://api.xah.io/v1/chat/completions`, the API of the [CKEY](https://ckey.vn/llm-api/m/levuphong2909/gemini-3.8-flash-high) model service. No other host is needed after the build. `marking.env` sets `AGENT_MODEL_ENDPOINT` to this URL, together with `AGENT_MODEL_ID`, `AGENT_MODEL_API_KEY` and `AGENT_MODEL_PROFILE_VERSION`.
+
+The [evaluation runner instructions](tests/evaluation/README.md) document how to run and score requests.
 
 ### Held-out result
 
