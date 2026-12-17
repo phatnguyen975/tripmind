@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="vi" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TripMind — Báo cáo điểm dừng</title>
+    <link rel="stylesheet" href="../../../blueprint/ui-design/styles.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main" id="skip-link">Bỏ qua đến nội dung chính</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="header-left">
+          <a href="#/schedules/9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e" class="brand-link" id="brand-link" aria-label="TripMind">
+            <svg viewBox="0 0 155 32" role="img" aria-hidden="true" class="brand-wordmark">
+              <rect width="32" height="32" rx="8" fill="#075c53"></rect>
+              <path d="M7 9h18M16 9v17" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"></path>
+              <circle cx="7" cy="9" r="3" fill="#fff"></circle>
+              <circle cx="16" cy="26" r="3" fill="#fff"></circle>
+              <text x="40" y="24" fill="currentColor" font-family="system-ui, sans-serif" font-size="23" font-weight="750">TripMind</text>
+            </svg>
+          </a>
+          <nav id="main-nav" aria-label="Điều hướng chính"></nav>
+        </div>
+
+        <div class="header-right">
+          <div class="pref-group">
+            <label for="lang-select" class="sr-only" id="lang-label">Ngôn ngữ</label>
+            <select id="lang-select" class="pref-select" aria-label="Ngôn ngữ">
+              <option value="vi">Tiếng Việt</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div class="pref-group">
+            <label for="theme-select" class="sr-only" id="theme-label">Giao diện</label>
+            <select id="theme-select" class="pref-select" aria-label="Giao diện">
+              <option value="system">Hệ thống</option>
+              <option value="light">Sáng</option>
+              <option value="dark">Tối</option>
+            </select>
+          </div>
+          <div id="account-chip" class="account-badge" aria-live="polite"></div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div id="app-root" class="page-column"></div>
+    </main>
+
+    <div id="live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Report Stop Modal -->
+    <dialog id="report-dialog" class="modal-dialog" aria-labelledby="report-dialog-title">
+      <div class="modal-header">
+        <h2 id="report-dialog-title">Báo cáo điểm dừng</h2>
+        <button type="button" id="report-dialog-close" class="icon-btn" aria-label="Đóng">✕</button>
+      </div>
+      <div id="report-dialog-body" class="modal-body"></div>
+    </dialog>
+
+    <!-- Prototype Controls Drawer -->
+    <aside class="proto-controls" aria-label="Điều khiển kịch bản mẫu">
+      <details id="proto-details">
+        <summary id="proto-summary">Kịch bản mẫu / Prototype Controls</summary>
+        <div class="proto-panel">
+          <div class="proto-row">
+            <label for="proto-actor">Tài khoản giả lập:</label>
+            <select id="proto-actor">
+              <option value="linh">Linh (Thành viên nhóm Saigon Weekend)</option>
+              <option value="minh">Minh (Thành viên nhóm Saigon Weekend)</option>
+              <option value="tuan">Tuan (Thành viên ngoài nhóm)</option>
+              <option value="business">Saigon Bites (Tài khoản doanh nghiệp)</option>
+              <option value="admin">Admin An (Quản trị viên)</option>
+              <option value="signedOut">Chưa đăng nhập (Signed out)</option>
+            </select>
+          </div>
+          <div class="proto-row">
+            <label for="proto-mode">Chế độ máy chủ:</label>
+            <select id="proto-mode">
+              <option value="normal">Bình thường (Normal)</option>
+              <option value="stale">Xung đột revision cũ (409 stop-report-revision-stale)</option>
+              <option value="duplicate">Trùng lặp báo cáo (409 stop-report-duplicate)</option>
+              <option value="invalidFilter">Tham số lọc sai (400 invalid-stop-report-query)</option>
+            </select>
+          </div>
+          <div class="proto-actions">
+            <button type="button" id="proto-toggle-group">Rời nhóm Saigon Weekend</button>
+            <button type="button" id="proto-reset">Đặt lại dữ liệu mẫu</button>
+          </div>
+        </div>
+      </details>
+    </aside>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
