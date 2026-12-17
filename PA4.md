@@ -130,3 +130,5 @@ Verified directly against `https://tripmind-backend-ioks.onrender.com` (with `Or
 - **No write, share, or payment tools:** `AgentStageTools` in `apps/backend/internal/modules/planning/agent_tools.go` exposes only read/check tools (`get_profile`, `search_places`, `get_menu`, `get_travel_time`, `get_weather`, `compute_cost`, `validate_plan`).
 
 ## Red-team report
+
+Our team was not assigned a target team, so no red-team report was written. [docs/red-team](docs/red-team/README.md) records this.
