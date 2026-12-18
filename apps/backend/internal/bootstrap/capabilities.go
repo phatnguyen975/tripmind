@@ -75,6 +75,11 @@ func prepareRouteGroupsWithAgentStages(get config.Settings, webOrigin string, st
 			registerPublishing(router, pool, accounts)
 			return nil // publishing owns no background work to stop
 		})
+		// Stop Feedback needs the same session and account records.
+		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
+			registerStopFeedback(router, pool, accounts)
+			return nil // stop feedback owns no background work to stop
+		})
 	}
 
 	if placesEnabled {

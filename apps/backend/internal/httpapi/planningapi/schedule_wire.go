@@ -10,6 +10,7 @@ import (
 // personal cap, so no response carries one.
 type scheduleResponse struct {
 	ScheduleID            string                        `json:"scheduleId"`
+	Revision              int64                         `json:"revision"`
 	SharedEdit            *sharedEditResponse           `json:"sharedEdit,omitempty"`
 	Mode                  string                        `json:"mode"`
 	Scope                 string                        `json:"scope"`
@@ -51,8 +52,12 @@ type scheduleParticipantResponse struct {
 // scheduleBody maps an accepted schedule to its response. Every list is
 // present, never null.
 func scheduleBody(schedule planning.Schedule) scheduleResponse {
+	revision := int64(1)
+	if schedule.SharedEdit != nil {
+		revision = schedule.SharedEdit.Revision
+	}
 	response := scheduleResponse{
-		ScheduleID: schedule.ID, Mode: schedule.Mode, Scope: string(schedule.Scope), CreatorDisplayName: schedule.CreatorDisplayName,
+		ScheduleID: schedule.ID, Revision: revision, Mode: schedule.Mode, Scope: string(schedule.Scope), CreatorDisplayName: schedule.CreatorDisplayName,
 		SavedAt: schedule.SavedAt.UTC(), Release: releaseResponse{Version: schedule.ReleaseVersion},
 		Days:          make([]dayResponse, len(schedule.Days)),
 		StartingPlace: placeRef(schedule.StartingPlace),
