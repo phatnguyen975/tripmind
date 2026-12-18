@@ -44,6 +44,10 @@
     {
       "target": "docs/contracts/openapi.yaml",
       "revision": "ab221754d67541646eeb7e65fc6373f53258a5fc"
+    },
+    {
+      "target": "docs/features/FEAT-015/data-impact.md",
+      "revision": "6e9311f21b9716edad50246cfb104ebd0a08774f"
     }
   ]
 }
