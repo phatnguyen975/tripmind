@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Schedule } from "../api/scheduleSchemas";
 import {
   addStopToDay,
+  applyEvaluationSuccess,
+  applyLocalProposalEdit,
+  clearSharedEditSessionState,
+  createSharedEditSessionState,
+  enterConflictRecovery,
   hydrateSharedScheduleProposal,
   isProposalDirty,
   moveStopToDay,
@@ -9,6 +14,7 @@ import {
   reorderStop,
   replaceStopPlace,
   resetSharedScheduleProposal,
+  serializeSharedScheduleProposal,
   updateParticipantSelections,
   updateStopTime,
 } from "./sharedScheduleEdits";
@@ -236,5 +242,106 @@ describe("sharedScheduleEdits", () => {
       proposal.itinerary[0].stops[0].selections[0].options[0].quantity,
     ).toBe(2);
     expect(isProposalDirty(proposal)).toBe(true);
+  });
+
+  it("serializes proposal to shared-schedule-edit wire format with mode-specific quantities", () => {
+    const manualProposal = hydrateSharedScheduleProposal(
+      makeSchedule({
+        mode: "manual",
+        sharedEdit: { revision: 3, state: "editable" },
+      }),
+    );
+    const manualPayload = serializeSharedScheduleProposal(manualProposal);
+    expect(manualPayload).toEqual({
+      revision: 3,
+      itinerary: [
+        {
+          date: "2027-01-01",
+          stops: [
+            {
+              stopId: stop1Id,
+              placeId: "p015",
+              startMinute: 540,
+              endMinute: 600,
+              selections: [
+                {
+                  participantId: participantA,
+                  options: [{ optionId: "p015-m1", quantity: 1 }],
+                },
+              ],
+            },
+            {
+              stopId: stop2Id,
+              placeId: "p016",
+              startMinute: 630,
+              endMinute: 690,
+              selections: [],
+            },
+          ],
+        },
+        {
+          date: "2027-01-02",
+          stops: [],
+        },
+      ],
+    });
+
+    const agentSchedule = makeSchedule({ mode: "agent" });
+    agentSchedule.itinerary[0].stops[0].selections[0].options[0].quantity = 3;
+    const agentProposal = hydrateSharedScheduleProposal(agentSchedule);
+    const agentPayload = serializeSharedScheduleProposal(agentProposal);
+    expect(
+      agentPayload.itinerary[0].stops[0].selections[0].options[0].quantity,
+    ).toBe(3);
+  });
+
+  it("manages review and conflict recovery state transitions", () => {
+    const proposal = hydrateSharedScheduleProposal(makeSchedule());
+    let state = createSharedEditSessionState(proposal);
+    expect(state.evaluation).toBeNull();
+    expect(state.conflict).toBeNull();
+
+    const evalResult = {
+      revision: 3,
+      evaluatedAt: "2026-12-15T03:00:00Z",
+      release: { version: "hcm-r1" },
+      currentGroupBudgetVnd: 200000,
+      participants: [
+        {
+          participantId: participantA,
+          displayName: "Linh",
+          estimateVnd: 50000,
+          complete: true,
+          exceedsApplicableCap: false,
+        },
+      ],
+      stops: [],
+      totalVnd: 50000,
+      violations: [],
+      warnings: [],
+      reviewDigest: "r1.digest",
+    };
+
+    state = applyEvaluationSuccess(state, evalResult);
+    expect(state.evaluation?.reviewDigest).toBe("r1.digest");
+
+    // Any local edit invalidates the review digest
+    const edited = updateStopTime(state.proposal, stop1Id, 550, 60);
+    state = applyLocalProposalEdit(state, edited);
+    expect(state.evaluation).toBeNull();
+
+    // Entering conflict preserves attemptedProposal separately from latestSchedule
+    const latest = makeSchedule();
+    latest.sharedEdit = { revision: 5, state: "editable" };
+    state = enterConflictRecovery(state, latest);
+    expect(state.conflict?.attemptedProposal.revision).toBe(4);
+    expect(state.conflict?.latestSchedule.sharedEdit?.revision).toBe(5);
+    expect(state.proposal.revision).toBe(5);
+
+    // Clearing protected state wipes proposal, evaluation, and conflict
+    const cleared = clearSharedEditSessionState();
+    expect(cleared.proposal).toBeNull();
+    expect(cleared.evaluation).toBeNull();
+    expect(cleared.conflict).toBeNull();
   });
 });

@@ -383,6 +383,40 @@ const vi = {
   sharedEditChecksHeading: "Kiểm tra & xem lại",
   sharedEditChecksPlaceholder:
     "Thay đổi được giữ tạm trong phiên chỉnh sửa này.",
+  sharedEditCheckAction: "Kiểm tra và xem lại",
+  sharedEditChecking: "Đang kiểm tra lịch trình…",
+  sharedEditOpenReview: "Xem lại thay đổi",
+  sharedEditStaleReviewNotice:
+    "Lịch trình vừa thay đổi. Hãy kiểm tra lại trước khi cập nhật.",
+  sharedEditTotalLabel: "Tổng chi phí nhóm",
+  sharedEditBudgetLabel: "Ngân sách nhóm hiện tại",
+  sharedEditViolationsHeading: "Vấn đề cần sửa",
+  sharedEditWarningsHeading: "Cảnh báo",
+  sharedEditGoToStop: "Đi tới điểm dừng",
+  sharedEditUnavailableTitle: "Chưa thể kiểm tra lịch trình",
+  sharedEditUnavailableBody:
+    "Dữ liệu địa điểm hiện chưa sẵn sàng. Bạn vẫn giữ nguyên các chỉnh sửa cục bộ và có thể thử lại.",
+  sharedEditRetry: "Thử lại",
+  sharedEditReviewTitle: "Xem lại thay đổi",
+  sharedEditReviewChangedBanner:
+    "Ước tính chi phí đã thay đổi. Vui lòng xem lại số tiền mới trước khi cập nhật.",
+  sharedEditPreviousTotal: "Tổng trước đó",
+  sharedEditRevisedTotal: "Tổng mới",
+  sharedEditBackToEditing: "Quay lại chỉnh sửa",
+  sharedEditConfirmUpdate: "Cập nhật lịch trình nhóm",
+  sharedEditUpdating: "Đang cập nhật…",
+  sharedEditUpdatedNotice: "Đã cập nhật lịch trình nhóm.",
+  sharedEditConflictHeading: "Lịch trình đã được cập nhật bởi thành viên khác",
+  sharedEditConflictBody:
+    "Hãy đối chiếu lịch trình đã lưu mới nhất với các thay đổi bạn vừa thực hiện, sau đó áp dụng lại thủ công.",
+  sharedEditConflictLatest: "Lịch trình đã lưu mới nhất",
+  sharedEditConflictAttempted: "Thay đổi bạn vừa thử",
+  sharedEditConflictStartFromLatest: "Bắt đầu từ bản mới nhất",
+  sharedEditConflictKeepComparing:
+    "Đang giữ bảng đối chiếu để bạn áp dụng lại thủ công.",
+  sharedEditLostResponseBody:
+    "Không nhận được phản hồi từ máy chủ. Hãy làm mới lịch trình đã lưu trước khi gửi lại.",
+  sharedEditRefreshLatest: "Làm mới lịch trình mới nhất",
   sharedEditLeaveTitle: "Rời khỏi trình chỉnh sửa?",
   sharedEditLeaveBody:
     "Bạn có thay đổi chưa lưu. Nếu rời đi, các thay đổi này sẽ bị hủy.",
@@ -863,6 +897,40 @@ const en: PlansMessages = {
   sharedEditChecksHeading: "Checks & review",
   sharedEditChecksPlaceholder:
     "Changes are held locally in this editing session.",
+  sharedEditCheckAction: "Check and review",
+  sharedEditChecking: "Checking itinerary…",
+  sharedEditOpenReview: "Review changes",
+  sharedEditStaleReviewNotice:
+    "The itinerary changed. Check again before updating.",
+  sharedEditTotalLabel: "Group total",
+  sharedEditBudgetLabel: "Current group budget",
+  sharedEditViolationsHeading: "Blocking issues",
+  sharedEditWarningsHeading: "Warnings",
+  sharedEditGoToStop: "Go to stop",
+  sharedEditUnavailableTitle: "Cannot check itinerary right now",
+  sharedEditUnavailableBody:
+    "Place data is temporarily unavailable. Your local edits are preserved and you can retry.",
+  sharedEditRetry: "Retry",
+  sharedEditReviewTitle: "Review changes",
+  sharedEditReviewChangedBanner:
+    "The backend estimate changed. Review the revised total before updating.",
+  sharedEditPreviousTotal: "Previous total",
+  sharedEditRevisedTotal: "Revised total",
+  sharedEditBackToEditing: "Back to editing",
+  sharedEditConfirmUpdate: "Update group itinerary",
+  sharedEditUpdating: "Updating…",
+  sharedEditUpdatedNotice: "Group itinerary updated.",
+  sharedEditConflictHeading: "This itinerary changed",
+  sharedEditConflictBody:
+    "Compare the latest saved itinerary with your attempted changes, then reapply your edits manually.",
+  sharedEditConflictLatest: "Latest saved itinerary",
+  sharedEditConflictAttempted: "Your attempted changes",
+  sharedEditConflictStartFromLatest: "Start from latest",
+  sharedEditConflictKeepComparing:
+    "Comparison kept open while you reapply changes manually.",
+  sharedEditLostResponseBody:
+    "No response was received from the server. Refresh the latest saved schedule before submitting again.",
+  sharedEditRefreshLatest: "Refresh latest schedule",
   sharedEditLeaveTitle: "Leave editor?",
   sharedEditLeaveBody:
     "You have unsaved changes. Leaving will discard your local edits.",

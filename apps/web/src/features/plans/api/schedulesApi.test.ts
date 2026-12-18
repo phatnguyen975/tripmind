@@ -9,10 +9,12 @@ import {
   violationBody,
 } from "../../../../tests/support/plans";
 import {
+  evaluateSharedScheduleEdit,
   getSchedule,
   listMyGroupNames,
   listMySchedules,
   saveSchedule,
+  updateSharedSchedule,
 } from "./schedulesApi";
 
 const api = "http://127.0.0.1:8080";
@@ -758,6 +760,124 @@ describe("saved schedules API", () => {
         ),
       );
       expect(await failure()).toEqual({ kind: "error" });
+    });
+  });
+
+  describe("evaluateSharedScheduleEdit & updateSharedSchedule", () => {
+    const evalBody = {
+      revision: 3,
+      evaluatedAt: "2026-12-15T03:00:00Z",
+      release: { version: "hcm-r1" },
+      currentGroupBudgetVnd: 200000,
+      participants: [
+        {
+          participantId: linhId,
+          displayName: "Linh",
+          estimateVnd: 5000,
+          complete: true,
+          exceedsApplicableCap: false,
+        },
+      ],
+      stops: [
+        {
+          stopId,
+          costs: [
+            {
+              participantId: linhId,
+              visitChargeVnd: 0,
+              addOnsVnd: 5000,
+              totalVnd: 5000,
+            },
+          ],
+        },
+      ],
+      totalVnd: 5000,
+      violations: [],
+      warnings: [],
+      reviewDigest: "r1.2b9f0c7d4a6e8b1f3c5d7e9a0b2c4d6e",
+    };
+
+    const editPayload = {
+      revision: 3,
+      itinerary: [
+        {
+          date: "2027-01-01",
+          stops: [
+            {
+              stopId,
+              placeId: "p015",
+              startMinute: 540,
+              endMinute: 600,
+              selections: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    it("parses a valid evaluation response", async () => {
+      server.use(
+        http.post(`${api}/schedules/:id/evaluation`, () =>
+          HttpResponse.json(evalBody),
+        ),
+      );
+      const res = await evaluateSharedScheduleEdit(
+        client(),
+        scheduleId,
+        editPayload,
+        { locale: "en", signal: signal() },
+      );
+      expect(res.reviewDigest).toBe("r1.2b9f0c7d4a6e8b1f3c5d7e9a0b2c4d6e");
+      expect(res.totalVnd).toBe(5000);
+    });
+
+    it("parses 409 shared-schedule-review-required with evaluation", async () => {
+      server.use(
+        http.patch(`${api}/schedules/:id`, () =>
+          HttpResponse.json(
+            {
+              type: "urn:tripmind:problem:shared-schedule-review-required",
+              title: "Review updated estimate",
+              status: 409,
+              detail: "Spending changed.",
+              evaluation: { ...evalBody, totalVnd: 15000 },
+            },
+            { status: 409 },
+          ),
+        ),
+      );
+      await expect(
+        updateSharedSchedule(
+          client(),
+          scheduleId,
+          { ...editPayload, reviewDigest: "r1.old" },
+          { locale: "en" },
+        ),
+      ).rejects.toMatchObject({
+        status: 409,
+        problem: {
+          type: "urn:tripmind:problem:shared-schedule-review-required",
+          evaluation: { totalVnd: 15000 },
+        },
+      });
+    });
+
+    it("parses 200 updated schedule response", async () => {
+      server.use(
+        http.patch(`${api}/schedules/:id`, () =>
+          HttpResponse.json({
+            ...scheduleBody,
+            sharedEdit: { revision: 4, state: "editable" },
+          }),
+        ),
+      );
+      const updated = await updateSharedSchedule(
+        client(),
+        scheduleId,
+        { ...editPayload, reviewDigest: "r1.digest" },
+        { locale: "en" },
+      );
+      expect(updated.sharedEdit?.revision).toBe(4);
     });
   });
 });

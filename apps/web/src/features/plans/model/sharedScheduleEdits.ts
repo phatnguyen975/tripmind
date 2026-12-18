@@ -1,4 +1,9 @@
-import type { Schedule, SchedulePlace } from "../api/scheduleSchemas";
+import type {
+  Schedule,
+  SchedulePlace,
+  SharedScheduleEvaluation,
+} from "../api/scheduleSchemas";
+import type { SharedScheduleEditPayload } from "../api/schedulesApi";
 
 export interface SharedEditOption {
   optionId: string;
@@ -302,5 +307,103 @@ export function updateParticipantSelections(
         return { ...stop, selections: nextSelections };
       }),
     })),
+  };
+}
+
+/** Serializes an in-memory proposal to the shared-schedule-edit wire format. */
+export function serializeSharedScheduleProposal(
+  proposal: SharedScheduleProposal,
+): SharedScheduleEditPayload {
+  return {
+    revision: proposal.revision,
+    itinerary: proposal.itinerary.map((day) => ({
+      date: day.date,
+      stops: day.stops.map((stop) => ({
+        stopId: stop.stopId,
+        placeId: stop.place.placeId,
+        startMinute: stop.startMinute,
+        endMinute: stop.endMinute,
+        selections: stop.selections.map((sel) => ({
+          participantId: sel.participantId,
+          options: sel.options.map((opt) => ({
+            optionId: opt.optionId,
+            quantity: proposal.mode === "manual" ? 1 : opt.quantity,
+          })),
+        })),
+      })),
+    })),
+  };
+}
+
+export interface SharedEditConflictState {
+  attemptedProposal: SharedScheduleProposal;
+  latestSchedule: Schedule;
+}
+
+export interface SharedEditSessionState {
+  proposal: SharedScheduleProposal | null;
+  evaluation: SharedScheduleEvaluation | null;
+  conflict: SharedEditConflictState | null;
+}
+
+export function createSharedEditSessionState(
+  proposal: SharedScheduleProposal,
+): {
+  proposal: SharedScheduleProposal;
+  evaluation: SharedScheduleEvaluation | null;
+  conflict: SharedEditConflictState | null;
+} {
+  return {
+    proposal,
+    evaluation: null,
+    conflict: null,
+  };
+}
+
+export function applyEvaluationSuccess<
+  T extends { proposal: SharedScheduleProposal | null },
+>(state: T, evaluation: SharedScheduleEvaluation) {
+  return {
+    ...state,
+    evaluation,
+  };
+}
+
+export function applyLocalProposalEdit<
+  T extends {
+    proposal: SharedScheduleProposal | null;
+    evaluation: SharedScheduleEvaluation | null;
+  },
+>(state: T, nextProposal: SharedScheduleProposal) {
+  return {
+    ...state,
+    proposal: nextProposal,
+    evaluation: null,
+  };
+}
+
+export function enterConflictRecovery(
+  state: { proposal: SharedScheduleProposal },
+  latestSchedule: Schedule,
+): {
+  proposal: SharedScheduleProposal;
+  evaluation: null;
+  conflict: SharedEditConflictState;
+} {
+  return {
+    proposal: hydrateSharedScheduleProposal(latestSchedule),
+    evaluation: null,
+    conflict: {
+      attemptedProposal: state.proposal,
+      latestSchedule,
+    },
+  };
+}
+
+export function clearSharedEditSessionState(): SharedEditSessionState {
+  return {
+    proposal: null,
+    evaluation: null,
+    conflict: null,
   };
 }
