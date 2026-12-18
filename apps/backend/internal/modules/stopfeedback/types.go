@@ -41,6 +41,8 @@ var (
 	ErrInvalidInput = errors.New("invalid stop report input")
 	// ErrInvalidQuery indicates unsupported, repeated, or malformed list query parameters.
 	ErrInvalidQuery = errors.New("invalid stop report query")
+	// ErrReportNotFound indicates an unknown or malformed stop report identifier.
+	ErrReportNotFound = errors.New("stop report not found")
 )
 
 // StaleRevisionError indicates that the submitted revision is not the schedule's current revision.
@@ -117,6 +119,55 @@ type AdminReportSummary struct {
 	Reporter          AdminReporter
 	ReportedAt        time.Time
 	OriginatingRunID  *string
+}
+
+// AgentToolCallEvidence is a sanitized tool-call or validation attempt from agent_run_events.
+type AgentToolCallEvidence struct {
+	EventNo        int64
+	StageRevision  int64
+	Tool           *string
+	Origin         *string
+	ArgumentsValid *bool
+	Outcome        string
+	RecordedAt     time.Time
+	DurationMs     *int64
+}
+
+// AgentRepairEvidence is a sanitized repair round event from agent_run_events.
+type AgentRepairEvidence struct {
+	EventNo       int64
+	StageRevision int64
+	Round         int
+	Outcome       string
+	RecordedAt    time.Time
+	DurationMs    *int64
+}
+
+// BlockedViolationEvidence is a sanitized validation violation recorded during generation or repair.
+type BlockedViolationEvidence struct {
+	EventNo *int64
+	Code    string
+	Date    *string
+	PlaceID *string
+	StopID  *string
+}
+
+// AgentRunEvidence holds durable, sanitized execution facts for an Agent Mode schedule revision.
+type AgentRunEvidence struct {
+	RunID             string
+	Status            string
+	ToolAttemptCount  int
+	RepairRoundsUsed  int
+	ProcessingMs      int
+	ToolCalls         []AgentToolCallEvidence
+	Repairs           []AgentRepairEvidence
+	BlockedViolations []BlockedViolationEvidence
+}
+
+// AdminReportDetail is the administrator detail projection including optional sanitized run evidence.
+type AdminReportDetail struct {
+	Summary     AdminReportSummary
+	RunEvidence *AgentRunEvidence
 }
 
 // ScheduleAccess summarizes schedule existence, current revision, and access state for tests and stores.

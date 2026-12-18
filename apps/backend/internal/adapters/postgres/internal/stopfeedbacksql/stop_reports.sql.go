@@ -43,6 +43,131 @@ func (q *Queries) CheckScheduleReadAccess(ctx context.Context, arg CheckSchedule
 	return has_access, err
 }
 
+const getAdminAgentRun = `-- name: GetAdminAgentRun :one
+SELECT
+    id,
+    state,
+    tool_attempt_count,
+    repair_rounds_used,
+    processing_ms,
+    checkpoint
+FROM agent_runs
+WHERE id = $1::uuid
+`
+
+type GetAdminAgentRunRow struct {
+	ID               pgtype.UUID
+	State            string
+	ToolAttemptCount int32
+	RepairRoundsUsed int32
+	ProcessingMs     int32
+	Checkpoint       []byte
+}
+
+func (q *Queries) GetAdminAgentRun(ctx context.Context, runID pgtype.UUID) (GetAdminAgentRunRow, error) {
+	row := q.db.QueryRow(ctx, getAdminAgentRun, runID)
+	var i GetAdminAgentRunRow
+	err := row.Scan(
+		&i.ID,
+		&i.State,
+		&i.ToolAttemptCount,
+		&i.RepairRoundsUsed,
+		&i.ProcessingMs,
+		&i.Checkpoint,
+	)
+	return i, err
+}
+
+const getAdminStopReport = `-- name: GetAdminStopReport :one
+SELECT
+    sr.id,
+    sr.reporter_id,
+    sr.schedule_id,
+    sr.revision_no,
+    sr.stop_id,
+    sr.reason,
+    sr.reported_at,
+    s.current_revision_no,
+    s.mode,
+    s.group_id,
+    tg.name AS group_name,
+    rev.originating_run_id,
+    st.day_date,
+    st.starts_at,
+    st.ends_at,
+    st.place_id,
+    cp.name_vi,
+    cp.name AS name_en,
+    cp.indoor_outdoor,
+    acc.display_name AS reporter_display_name
+FROM stop_reports sr
+JOIN schedules s ON s.id = sr.schedule_id
+JOIN schedule_revisions rev
+  ON rev.schedule_id = sr.schedule_id
+ AND rev.revision_no = sr.revision_no
+LEFT JOIN travel_groups tg ON tg.id = s.group_id
+JOIN schedule_stops st
+  ON st.schedule_id = sr.schedule_id
+ AND st.revision_no = sr.revision_no
+ AND st.stop_id = sr.stop_id
+JOIN checked_places cp
+  ON cp.release_id = st.checked_release_id
+ AND cp.place_id = st.place_id
+JOIN accounts acc ON acc.id = sr.reporter_id
+WHERE sr.id = $1::uuid
+`
+
+type GetAdminStopReportRow struct {
+	ID                  pgtype.UUID
+	ReporterID          pgtype.UUID
+	ScheduleID          pgtype.UUID
+	RevisionNo          int64
+	StopID              pgtype.UUID
+	Reason              string
+	ReportedAt          pgtype.Timestamptz
+	CurrentRevisionNo   int64
+	Mode                string
+	GroupID             pgtype.UUID
+	GroupName           *string
+	OriginatingRunID    pgtype.UUID
+	DayDate             pgtype.Date
+	StartsAt            pgtype.Timestamptz
+	EndsAt              pgtype.Timestamptz
+	PlaceID             string
+	NameVi              string
+	NameEn              *string
+	IndoorOutdoor       string
+	ReporterDisplayName string
+}
+
+func (q *Queries) GetAdminStopReport(ctx context.Context, reportID pgtype.UUID) (GetAdminStopReportRow, error) {
+	row := q.db.QueryRow(ctx, getAdminStopReport, reportID)
+	var i GetAdminStopReportRow
+	err := row.Scan(
+		&i.ID,
+		&i.ReporterID,
+		&i.ScheduleID,
+		&i.RevisionNo,
+		&i.StopID,
+		&i.Reason,
+		&i.ReportedAt,
+		&i.CurrentRevisionNo,
+		&i.Mode,
+		&i.GroupID,
+		&i.GroupName,
+		&i.OriginatingRunID,
+		&i.DayDate,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.PlaceID,
+		&i.NameVi,
+		&i.NameEn,
+		&i.IndoorOutdoor,
+		&i.ReporterDisplayName,
+	)
+	return i, err
+}
+
 const insertStopReport = `-- name: InsertStopReport :one
 INSERT INTO stop_reports (
     id, reporter_id, schedule_id, revision_no, stop_id, reason, reported_at
@@ -83,6 +208,56 @@ func (q *Queries) InsertStopReport(ctx context.Context, arg InsertStopReportPara
 		&i.ReportedAt,
 	)
 	return i, err
+}
+
+const listAdminAgentRunEvents = `-- name: ListAdminAgentRunEvents :many
+SELECT
+    event_no,
+    stage_revision,
+    event_type,
+    outcome,
+    recorded_at,
+    details
+FROM agent_run_events
+WHERE run_id = $1::uuid
+  AND event_type IN ('tool_attempt', 'repair', 'validation')
+ORDER BY event_no ASC
+`
+
+type ListAdminAgentRunEventsRow struct {
+	EventNo       int64
+	StageRevision int64
+	EventType     string
+	Outcome       string
+	RecordedAt    pgtype.Timestamptz
+	Details       []byte
+}
+
+func (q *Queries) ListAdminAgentRunEvents(ctx context.Context, runID pgtype.UUID) ([]ListAdminAgentRunEventsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminAgentRunEvents, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminAgentRunEventsRow
+	for rows.Next() {
+		var i ListAdminAgentRunEventsRow
+		if err := rows.Scan(
+			&i.EventNo,
+			&i.StageRevision,
+			&i.EventType,
+			&i.Outcome,
+			&i.RecordedAt,
+			&i.Details,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAdminStopReports = `-- name: ListAdminStopReports :many

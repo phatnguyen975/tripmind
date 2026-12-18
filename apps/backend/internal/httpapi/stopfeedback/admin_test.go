@@ -17,10 +17,15 @@ import (
 
 type fakeAdminReader struct {
 	listFn func(ctx context.Context, actor stopfeedback.Actor, query stopfeedback.AdminListQuery) (stopfeedback.AdminReportPage, error)
+	getFn  func(ctx context.Context, actor stopfeedback.Actor, reportID string) (stopfeedback.AdminReportDetail, error)
 }
 
 func (f fakeAdminReader) List(ctx context.Context, actor stopfeedback.Actor, query stopfeedback.AdminListQuery) (stopfeedback.AdminReportPage, error) {
 	return f.listFn(ctx, actor, query)
+}
+
+func (f fakeAdminReader) Get(ctx context.Context, actor stopfeedback.Actor, reportID string) (stopfeedback.AdminReportDetail, error) {
+	return f.getFn(ctx, actor, reportID)
 }
 
 func newAdminRig(authority accounts.Authority, admin AdminReportReader) (*gin.Engine, accounts.AccessTokens) {
@@ -153,5 +158,93 @@ func TestAdminListStopReportsSuccessContract(t *testing.T) {
 	reporter := first["reporter"].(map[string]any)
 	if reporter["accountId"] != "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81" {
 		t.Fatalf("reporter = %+v, want accountId", reporter)
+	}
+}
+
+func TestAdminGetStopReportContract(t *testing.T) {
+	reportID := "8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e"
+	runID := "5a7b9c1d-3e5f-4a7b-9c1d-3e5f7a9b1c3d"
+	toolName := "validate_plan"
+	origin := "backend"
+	argValid := true
+	durMs := int64(18)
+	eventNo := int64(8)
+	date := "2027-01-01"
+	placeID := "p015"
+
+	router, tokens := newAdminRig(
+		accounts.Authority{AccountID: "00000000-0000-4000-8000-000000000099", Role: "admin", Status: "active", AuthVersion: 1},
+		fakeAdminReader{
+			getFn: func(_ context.Context, _ stopfeedback.Actor, id string) (stopfeedback.AdminReportDetail, error) {
+				if id != reportID {
+					return stopfeedback.AdminReportDetail{}, stopfeedback.ErrReportNotFound
+				}
+				return stopfeedback.AdminReportDetail{
+					Summary: stopfeedback.AdminReportSummary{
+						ReportID:         reportID,
+						ScheduleID:       "9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e",
+						Revision:         2,
+						Mode:             "agent",
+						Scope:            "group",
+						Group:            &stopfeedback.GroupRef{GroupID: "0b9c3c1e-6f2a-4d5e-9a87-2f1c7d3e4b51", Name: "Saigon Weekend"},
+						Stop:             stopfeedback.ReportedStop{StopID: "6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24", DayDate: "2027-01-01", StartMinute: 540, EndMinute: 630, Place: stopfeedback.PlaceSummary{PlaceID: "p015", NameVI: "Nhà thờ Đức Bà", IndoorOutdoor: "outdoor", Available: true}},
+						Reason:           stopfeedback.ReasonTooFar,
+						Reporter:         stopfeedback.AdminReporter{AccountID: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81", DisplayName: "Linh"},
+						ReportedAt:       time.Date(2026, 12, 18, 3, 15, 0, 0, time.UTC),
+						OriginatingRunID: &runID,
+					},
+					RunEvidence: &stopfeedback.AgentRunEvidence{
+						RunID:            runID,
+						Status:           "completed",
+						ToolAttemptCount: 7,
+						RepairRoundsUsed: 1,
+						ProcessingMs:     18420,
+						ToolCalls: []stopfeedback.AgentToolCallEvidence{{
+							EventNo: eventNo, StageRevision: 2, Tool: &toolName, Origin: &origin,
+							ArgumentsValid: &argValid, Outcome: "succeeded",
+							RecordedAt: time.Date(2026, 12, 17, 9, 12, 4, 0, time.UTC), DurationMs: &durMs,
+						}},
+						Repairs: []stopfeedback.AgentRepairEvidence{{
+							EventNo: 9, StageRevision: 3, Round: 1, Outcome: "succeeded",
+							RecordedAt: time.Date(2026, 12, 17, 9, 12, 10, 0, time.UTC),
+						}},
+						BlockedViolations: []stopfeedback.BlockedViolationEvidence{{
+							EventNo: &eventNo, Code: "outdoorRain", Date: &date, PlaceID: &placeID,
+						}},
+					},
+				}, nil
+			},
+		},
+	)
+	tok, err := tokens.Issue("00000000-0000-4000-8000-000000000099", 1, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/stop-reports/00000000-0000-4000-8000-000000000000", nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown report status = %d, want 404", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/admin/stop-reports/"+reportID, nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("Cache-Control = %q, want no-store", rec.Header().Get("Cache-Control"))
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	ev := body["runEvidence"].(map[string]any)
+	if ev["runId"] != runID || len(ev["blockedViolations"].([]any)) != 1 {
+		t.Fatalf("runEvidence = %+v", ev)
 	}
 }

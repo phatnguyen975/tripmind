@@ -52,6 +52,104 @@ type adminStopReportSummaryResponse struct {
 	OriginatingRunID  *string               `json:"originatingRunId"`
 }
 
+type adminStopReportDetailResponse struct {
+	adminStopReportSummaryResponse
+	RunEvidence *agentRunEvidenceResponse `json:"runEvidence"`
+}
+
+type agentRunEvidenceResponse struct {
+	RunID             string                     `json:"runId"`
+	Status            string                     `json:"status"`
+	ToolAttemptCount  int                        `json:"toolAttemptCount"`
+	RepairRoundsUsed  int                        `json:"repairRoundsUsed"`
+	ProcessingMs      int                        `json:"processingMs"`
+	ToolCalls         []agentToolCallResponse    `json:"toolCalls"`
+	Repairs           []agentRepairResponse      `json:"repairs"`
+	BlockedViolations []blockedViolationResponse `json:"blockedViolations"`
+}
+
+type agentToolCallResponse struct {
+	EventNo        int64     `json:"eventNo"`
+	StageRevision  int64     `json:"stageRevision"`
+	Tool           *string   `json:"tool"`
+	Origin         *string   `json:"origin"`
+	ArgumentsValid *bool     `json:"argumentsValid"`
+	Outcome        string    `json:"outcome"`
+	RecordedAt     time.Time `json:"recordedAt"`
+	DurationMs     *int64    `json:"durationMs"`
+}
+
+type agentRepairResponse struct {
+	EventNo       int64     `json:"eventNo"`
+	StageRevision int64     `json:"stageRevision"`
+	Round         int       `json:"round"`
+	Outcome       string    `json:"outcome"`
+	RecordedAt    time.Time `json:"recordedAt"`
+	DurationMs    *int64    `json:"durationMs"`
+}
+
+type blockedViolationResponse struct {
+	EventNo *int64  `json:"eventNo"`
+	Code    string  `json:"code"`
+	Date    *string `json:"date"`
+	PlaceID *string `json:"placeId"`
+	StopID  *string `json:"stopId"`
+}
+
+func adminReportDetailBody(d stopfeedback.AdminReportDetail) adminStopReportDetailResponse {
+	var ev *agentRunEvidenceResponse
+	if d.RunEvidence != nil {
+		toolCalls := make([]agentToolCallResponse, len(d.RunEvidence.ToolCalls))
+		for i, tc := range d.RunEvidence.ToolCalls {
+			toolCalls[i] = agentToolCallResponse{
+				EventNo:        tc.EventNo,
+				StageRevision:  tc.StageRevision,
+				Tool:           tc.Tool,
+				Origin:         tc.Origin,
+				ArgumentsValid: tc.ArgumentsValid,
+				Outcome:        tc.Outcome,
+				RecordedAt:     tc.RecordedAt.UTC(),
+				DurationMs:     tc.DurationMs,
+			}
+		}
+		repairs := make([]agentRepairResponse, len(d.RunEvidence.Repairs))
+		for i, rep := range d.RunEvidence.Repairs {
+			repairs[i] = agentRepairResponse{
+				EventNo:       rep.EventNo,
+				StageRevision: rep.StageRevision,
+				Round:         rep.Round,
+				Outcome:       rep.Outcome,
+				RecordedAt:    rep.RecordedAt.UTC(),
+				DurationMs:    rep.DurationMs,
+			}
+		}
+		violations := make([]blockedViolationResponse, len(d.RunEvidence.BlockedViolations))
+		for i, v := range d.RunEvidence.BlockedViolations {
+			violations[i] = blockedViolationResponse{
+				EventNo: v.EventNo,
+				Code:    v.Code,
+				Date:    v.Date,
+				PlaceID: v.PlaceID,
+				StopID:  v.StopID,
+			}
+		}
+		ev = &agentRunEvidenceResponse{
+			RunID:             d.RunEvidence.RunID,
+			Status:            d.RunEvidence.Status,
+			ToolAttemptCount:  d.RunEvidence.ToolAttemptCount,
+			RepairRoundsUsed:  d.RunEvidence.RepairRoundsUsed,
+			ProcessingMs:      d.RunEvidence.ProcessingMs,
+			ToolCalls:         toolCalls,
+			Repairs:           repairs,
+			BlockedViolations: violations,
+		}
+	}
+	return adminStopReportDetailResponse{
+		adminStopReportSummaryResponse: adminReportSummaryBody(d.Summary),
+		RunEvidence:                    ev,
+	}
+}
+
 func adminReportSummaryBody(r stopfeedback.AdminReportSummary) adminStopReportSummaryResponse {
 	return adminStopReportSummaryResponse{
 		ReportID:          r.ReportID,

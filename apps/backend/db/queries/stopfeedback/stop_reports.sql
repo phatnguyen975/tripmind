@@ -215,3 +215,65 @@ WHERE (sqlc.narg(reason)::text IS NULL OR sr.reason = sqlc.narg(reason)::text)
   )
 ORDER BY sr.reported_at DESC, sr.id DESC
 LIMIT sqlc.arg(page_limit)::integer;
+
+-- name: GetAdminStopReport :one
+SELECT
+    sr.id,
+    sr.reporter_id,
+    sr.schedule_id,
+    sr.revision_no,
+    sr.stop_id,
+    sr.reason,
+    sr.reported_at,
+    s.current_revision_no,
+    s.mode,
+    s.group_id,
+    tg.name AS group_name,
+    rev.originating_run_id,
+    st.day_date,
+    st.starts_at,
+    st.ends_at,
+    st.place_id,
+    cp.name_vi,
+    cp.name AS name_en,
+    cp.indoor_outdoor,
+    acc.display_name AS reporter_display_name
+FROM stop_reports sr
+JOIN schedules s ON s.id = sr.schedule_id
+JOIN schedule_revisions rev
+  ON rev.schedule_id = sr.schedule_id
+ AND rev.revision_no = sr.revision_no
+LEFT JOIN travel_groups tg ON tg.id = s.group_id
+JOIN schedule_stops st
+  ON st.schedule_id = sr.schedule_id
+ AND st.revision_no = sr.revision_no
+ AND st.stop_id = sr.stop_id
+JOIN checked_places cp
+  ON cp.release_id = st.checked_release_id
+ AND cp.place_id = st.place_id
+JOIN accounts acc ON acc.id = sr.reporter_id
+WHERE sr.id = sqlc.arg(report_id)::uuid;
+
+-- name: GetAdminAgentRun :one
+SELECT
+    id,
+    state,
+    tool_attempt_count,
+    repair_rounds_used,
+    processing_ms,
+    checkpoint
+FROM agent_runs
+WHERE id = sqlc.arg(run_id)::uuid;
+
+-- name: ListAdminAgentRunEvents :many
+SELECT
+    event_no,
+    stage_revision,
+    event_type,
+    outcome,
+    recorded_at,
+    details
+FROM agent_run_events
+WHERE run_id = sqlc.arg(run_id)::uuid
+  AND event_type IN ('tool_attempt', 'repair', 'validation')
+ORDER BY event_no ASC;

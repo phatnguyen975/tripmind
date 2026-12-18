@@ -3,6 +3,7 @@
 package stopfeedbackintegration
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -120,5 +121,66 @@ func TestAdminListStopReportsIntegration(t *testing.T) {
 	}
 	if len(filtered.Items) != 1 || filtered.Items[0].ReportID != r2.ReportID {
 		t.Fatalf("filtered = %+v, want only r2", filtered)
+	}
+
+	// Detail on Manual Mode report returns nil RunEvidence; unknown report returns ErrReportNotFound.
+	manualDetail, err := adminSvc.Get(ctx, admin, r1.ReportID)
+	if err != nil || manualDetail.Summary.OriginatingRunID != nil || manualDetail.RunEvidence != nil {
+		t.Fatalf("manualDetail = %+v, err = %v", manualDetail, err)
+	}
+	if _, err := adminSvc.Get(ctx, admin, "00000000-0000-0000-0000-000000000000"); !errors.Is(err, stopfeedback.ErrReportNotFound) {
+		t.Fatalf("unknown report err = %v, want ErrReportNotFound", err)
+	}
+
+	// Seed agent_run_events (tool_attempt, validation with violations, repair) and verify Agent Mode detail.
+	for _, ev := range []struct {
+		no      int64
+		rev     int64
+		evType  string
+		outcome string
+		details string
+	}{
+		{1, 2, "tool_attempt", "succeeded", `{"tool":"search_places","origin":"model","argumentsValid":true,"durationMs":35}`},
+		{2, 2, "validation", "succeeded", `{"tool":"validate_plan","origin":"backend","argumentsValid":true,"durationMs":18,"violations":[{"code":"outdoorRain","date":"2027-01-01","placeId":"p015"}]}`},
+		{3, 3, "repair", "succeeded", `{"durationMs":3150}`},
+	} {
+		if _, err := db.Exec(
+			`INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
+			 VALUES ($1, $2, $3, $4, NOW(), $5, $6::jsonb)`,
+			runID, ev.no, ev.rev, ev.evType, ev.outcome, ev.details,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	agentDetail, err := adminSvc.Get(ctx, admin, r2.ReportID)
+	if err != nil || agentDetail.RunEvidence == nil {
+		t.Fatalf("agentDetail = %+v, err = %v", agentDetail, err)
+	}
+	ev := agentDetail.RunEvidence
+	if ev.RunID != runID || ev.Status != "completed" || len(ev.ToolCalls) != 2 || len(ev.Repairs) != 1 || len(ev.BlockedViolations) != 1 {
+		t.Fatalf("runEvidence = %+v", ev)
+	}
+	if ev.BlockedViolations[0].EventNo == nil || *ev.BlockedViolations[0].EventNo != 2 || ev.BlockedViolations[0].Code != "outdoorRain" {
+		t.Fatalf("blockedViolation = %+v", ev.BlockedViolations[0])
+	}
+
+	// Legacy fallback: remove validation violations from agent_run_events and populate agent_runs.checkpoint.
+	if _, err := db.Exec(`DELETE FROM agent_run_events WHERE run_id = $1 AND event_type = 'validation'`, runID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`
+		UPDATE agent_runs SET checkpoint = $2::jsonb WHERE id = $1`,
+		runID,
+		`{"data":{"result":{"value":{"projection":{"stops":[{"place":"p015"}],"violations":[{"code":"outdoorRain","stopIndex":0,"date":"2027-01-01"}]}}}}}`,
+	); err != nil {
+		t.Fatal(err)
+	}
+	legacyDetail, err := adminSvc.Get(ctx, admin, r2.ReportID)
+	if err != nil || legacyDetail.RunEvidence == nil || len(legacyDetail.RunEvidence.BlockedViolations) != 1 {
+		t.Fatalf("legacyDetail = %+v, err = %v", legacyDetail, err)
+	}
+	if legacyDetail.RunEvidence.BlockedViolations[0].EventNo != nil || legacyDetail.RunEvidence.BlockedViolations[0].PlaceID == nil || *legacyDetail.RunEvidence.BlockedViolations[0].PlaceID != "p015" {
+		t.Fatalf("legacy blockedViolation = %+v", legacyDetail.RunEvidence.BlockedViolations[0])
 	}
 }

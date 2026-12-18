@@ -2,6 +2,7 @@ package stopfeedback
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/google/uuid"
 )
@@ -35,11 +36,13 @@ type AdminReportPage struct {
 // AdminStore reads administrator stop-report projections from persistence.
 type AdminStore interface {
 	ListAdminStopReports(ctx context.Context, params ListAdminReportsParams) (AdminReportPage, error)
+	GetAdminStopReport(ctx context.Context, reportID string) (AdminReportDetail, error)
 }
 
 // AdminService validates filters, cursors, and administrator authority for stop-report inspection.
 type AdminService struct {
-	Store AdminStore
+	Store  AdminStore
+	Logger *slog.Logger
 }
 
 // List returns one keyset-paginated page of stop reports across all schedules for an active administrator.
@@ -92,4 +95,29 @@ func (s AdminService) List(ctx context.Context, actor Actor, query AdminListQuer
 		page.NextCursor = nil
 	}
 	return page, nil
+}
+
+// Get returns a single stop report and its linked sanitized agent run evidence for an active administrator.
+func (s AdminService) Get(ctx context.Context, actor Actor, reportID string) (AdminReportDetail, error) {
+	if !actor.isActiveAdmin() {
+		return AdminReportDetail{}, ErrAdminForbidden
+	}
+	if _, err := uuid.Parse(reportID); err != nil {
+		return AdminReportDetail{}, ErrReportNotFound
+	}
+	detail, err := s.Store.GetAdminStopReport(ctx, reportID)
+	if err != nil {
+		return AdminReportDetail{}, err
+	}
+	if detail.Summary.OriginatingRunID != nil {
+		logger := s.Logger
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.InfoContext(ctx, "admin stop report inspected",
+			"reportId", detail.Summary.ReportID,
+			"runId", *detail.Summary.OriginatingRunID,
+		)
+	}
+	return detail, nil
 }

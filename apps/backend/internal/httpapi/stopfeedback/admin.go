@@ -81,6 +81,22 @@ func registerListAdminStopReports(router *gin.Engine, auth accounts.Authorizatio
 	})
 }
 
+func registerGetAdminStopReport(router *gin.Engine, auth accounts.Authorization, admin AdminReportReader) {
+	router.GET(adminReportPath, requireActiveAdmin(auth), func(c *gin.Context) {
+		actor, ok := actorFromContext(c)
+		if !ok {
+			httpapi.WriteInternalError(c)
+			return
+		}
+		detail, err := admin.Get(c.Request.Context(), actor, c.Param("reportId"))
+		if writeAdminError(c, err) {
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, adminReportDetailBody(detail))
+	})
+}
+
 func writeAdminError(c *gin.Context, err error) bool {
 	if err == nil {
 		return false
@@ -89,6 +105,9 @@ func writeAdminError(c *gin.Context, err error) bool {
 	case errors.Is(err, stopfeedback.ErrAdminForbidden):
 		httpapi.WriteProblemKind(c, http.StatusForbidden, "access-denied",
 			"Access denied", "An active administrator account is required to inspect stop reports.")
+	case errors.Is(err, stopfeedback.ErrReportNotFound):
+		httpapi.WriteProblemKind(c, http.StatusNotFound, "stop-report-not-found",
+			"Stop report not found", "The requested stop report could not be found.")
 	case errors.Is(err, stopfeedback.ErrInvalidQuery):
 		writeInvalidQuery(c)
 	default:

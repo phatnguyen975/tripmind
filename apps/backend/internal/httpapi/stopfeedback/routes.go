@@ -15,6 +15,7 @@ const (
 	scheduleReportsPath  = "/schedules/:scheduleId/stop-reports"
 	myReportsPath        = "/stop-reports"
 	adminReportsPath     = "/admin/stop-reports"
+	adminReportPath      = "/admin/stop-reports/:reportId"
 )
 
 // ReportSubmitter submits an immutable stop report for an active member.
@@ -28,9 +29,10 @@ type ReportLister interface {
 	ListForSchedule(ctx context.Context, actor stopfeedback.Actor, query stopfeedback.ListScheduleQuery) (stopfeedback.ReportPage, error)
 }
 
-// AdminReportReader reads administrator stop-report lists.
+// AdminReportReader reads administrator stop-report lists and details.
 type AdminReportReader interface {
 	List(ctx context.Context, actor stopfeedback.Actor, query stopfeedback.AdminListQuery) (stopfeedback.AdminReportPage, error)
+	Get(ctx context.Context, actor stopfeedback.Actor, reportID string) (stopfeedback.AdminReportDetail, error)
 }
 
 // Services holds the dependencies required to register Stop Feedback HTTP routes.
@@ -52,6 +54,7 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.Admin != nil {
 		registerListAdminStopReports(router, services.Authorization, services.Admin)
+		registerGetAdminStopReport(router, services.Authorization, services.Admin)
 	}
 }
 
