@@ -6,3 +6,4 @@ export { NewPlanPage } from "./pages/NewPlanPage";
 export { PlannerPage } from "./pages/PlannerPage";
 export { PlansPage } from "./pages/PlansPage";
 export { SchedulePage } from "./pages/SchedulePage";
+export { SharedScheduleEditPage } from "./pages/SharedScheduleEditPage";

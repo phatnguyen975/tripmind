@@ -22,6 +22,19 @@ export type SchedulePageProps = PlanAccessProps;
 
 const SAVED_PATH = "/plans?tab=saved";
 
+function readReturnTo(state: unknown): string {
+  if (
+    state &&
+    typeof state === "object" &&
+    "returnTo" in state &&
+    typeof state.returnTo === "string" &&
+    state.returnTo.startsWith("/plans")
+  ) {
+    return state.returnTo;
+  }
+  return SAVED_PATH;
+}
+
 /** A saved schedule, read-only: warnings, the route timeline and spending. */
 export function SchedulePage(props: SchedulePageProps) {
   const { client, account } = props;
@@ -70,6 +83,7 @@ export function SchedulePage(props: SchedulePageProps) {
   // the state is cleared, so a reload or a later visit shows none.
   const location = useLocation();
   const navigate = useNavigate();
+  const [returnTo] = useState(() => readReturnTo(location.state));
   const [notice] = useState(() => readSaveNotice(location.state));
   const cleared = useRef(false);
   useEffect(() => {
@@ -89,14 +103,25 @@ export function SchedulePage(props: SchedulePageProps) {
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
       <Link
-        to={SAVED_PATH}
+        to={returnTo}
         className="inline-flex min-h-11 items-center font-semibold text-[var(--route)] underline underline-offset-4"
       >
         {copy.scheduleBackToSaved}
       </Link>
-      <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">
-        {trip?.dates ?? copy.scheduleTitle}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">
+          {trip?.dates ?? copy.scheduleTitle}
+        </h1>
+        {schedule?.sharedEdit?.state === "editable" && (
+          <Link
+            to={`/schedules/${encodeURIComponent(schedule.scheduleId)}/edit`}
+            state={{ returnTo }}
+            className="inline-flex min-h-11 items-center justify-center rounded-[var(--radius-control)] border border-[var(--action)] bg-[var(--action)] px-4 py-2 text-sm font-semibold text-[var(--on-action)] no-underline hover:brightness-90"
+          >
+            {copy.scheduleEditAction}
+          </Link>
+        )}
+      </div>
       {notice && <SaveNoticeStatus groupName={notice.groupName} />}
       <PlanAccessGate
         access={access}
@@ -119,7 +144,11 @@ export function SchedulePage(props: SchedulePageProps) {
                   .replace("{name}", schedule.creatorDisplayName)}
               </p>
               <p className="text-sm text-[var(--muted)]">
-                {copy.scheduleReadOnly}
+                {schedule.scope === "individual"
+                  ? copy.scheduleReadOnlyIndividual
+                  : schedule.sharedEdit?.state === "tripDatePast"
+                    ? copy.scheduleReadOnlyPast
+                    : copy.scheduleReadOnly}
               </p>
             </div>
             {schedule.warnings.length > 0 && (

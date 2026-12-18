@@ -8,6 +8,7 @@ import {
   PlannerPage,
   PlansPage,
   SchedulePage,
+  SharedScheduleEditPage,
 } from "@/features/plans";
 
 function usePlanPageProps() {
@@ -74,6 +75,11 @@ export function AgentRunRoute() {
 export function ScheduleRoute() {
   const { key, props } = usePlanPageProps();
   return <SchedulePage key={key} {...props} />;
+}
+
+export function SharedScheduleEditRoute() {
+  const { key, props } = usePlanPageProps();
+  return <SharedScheduleEditPage key={key} {...props} />;
 }
 
 export function AgentLimitsRoute() {

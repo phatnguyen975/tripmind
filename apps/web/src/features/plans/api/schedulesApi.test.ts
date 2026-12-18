@@ -528,6 +528,52 @@ describe("saved schedules API", () => {
       expect(await outcome(readList)).toEqual({ kind: "error" });
       expect(await outcome(readOne)).toEqual({ kind: "error" });
     });
+
+    it("parses sharedEdit, revision, mode and option quantity when present", async () => {
+      const withSharedEdit = {
+        ...scheduleBody,
+        revision: 4,
+        mode: "agent",
+        sharedEdit: { revision: 4, state: "editable" },
+        itinerary: [
+          {
+            ...scheduleBody.itinerary[0],
+            stops: [
+              {
+                ...scheduleBody.itinerary[0].stops[0],
+                selections: [
+                  {
+                    participantId: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+                    options: [
+                      {
+                        optionId: "p015-m2",
+                        name: "Vé vào cổng",
+                        priceVnd: 40000,
+                        visitChargeRelation: "coversVisit",
+                        available: true,
+                        quantity: 3,
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+      server.use(
+        http.get(`${api}/schedules/:id`, () =>
+          HttpResponse.json(withSharedEdit),
+        ),
+      );
+      const parsed = await readOne();
+      expect(parsed.sharedEdit).toEqual({ revision: 4, state: "editable" });
+      expect(parsed.revision).toBe(4);
+      expect(parsed.mode).toBe("agent");
+      expect(
+        parsed.itinerary[0].stops[0].selections[0].options[0].quantity,
+      ).toBe(3);
+    });
   });
 
   describe("saveSchedule", () => {

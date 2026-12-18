@@ -35,6 +35,7 @@ import {
   PlannerRoute,
   PlansRoute,
   ScheduleRoute,
+  SharedScheduleEditRoute,
 } from "@/app/routes/plansRoutes";
 import {
   MomentsRoute,
@@ -109,6 +110,10 @@ export function AppRoutes() {
         <Route path="/plans/:sessionId" element={<PlannerRoute />} />
         <Route path="/plans/:sessionId/agent" element={<AgentRunRoute />} />
         <Route path="/schedules/:scheduleId" element={<ScheduleRoute />} />
+        <Route
+          path="/schedules/:scheduleId/edit"
+          element={<SharedScheduleEditRoute />}
+        />
         <Route path="/admin/accounts" element={<AdminAccountsRoute />} />
         <Route
           path="/admin/accounts/:accountId"
