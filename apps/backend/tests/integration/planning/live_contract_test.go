@@ -267,6 +267,7 @@ func TestLiveContracts(t *testing.T) {
 	t.Run("agent start", testLiveAgentStart)
 	t.Run("agent result", testLiveAgentResult)
 	t.Run("agent save", testLiveAgentSave)
+	t.Run("shared schedule editing", testLiveSharedScheduleEditing)
 	t.Run("postman", testPlanningPostman)
 }
 
@@ -706,7 +707,10 @@ func testLiveAgentSave(t *testing.T) {
 const agentRunItem = "paths/planning/agent-run.yaml"
 
 func testPlanningConformance(t *testing.T) {
-	l := newLiveServer(t, func(s *store) { s.seedGroup(3_000_000) }, false)
+	l := newLiveServer(t, func(s *store) {
+		s.seedGroup(3_000_000)
+		s.exec(`INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at) VALUES ($1, 'bao-live@planning.test', 'Bao', 'member', 'active', 'h', now())`, baoID)
+	}, false)
 	first := tripDay(2)
 	days := week(first, 2)
 
@@ -869,6 +873,18 @@ func testPlanningPostman(t *testing.T) {
 		t.Fatalf("manual itineraries collection: %v\n%s", err, output)
 	}
 	t.Log(strings.TrimSpace(string(output)))
+
+	sharedCollection := exec.CommandContext(l.ctx, npm, "exec", "--no", "--", "postman", "collection", "run",
+		"tests/api/planning/shared-schedule-editing.postman_collection.json",
+		"--env-var", "baseUrl="+l.url,
+		"--env-var", "webOrigin="+liveWebOrigin,
+		"--env-var", "password="+livePassword)
+	sharedCollection.Dir = "../../../../../docs/contracts"
+	sharedOutput, err := sharedCollection.CombinedOutput()
+	if err != nil {
+		t.Fatalf("shared schedule editing collection: %v\n%s", err, sharedOutput)
+	}
+	t.Log(strings.TrimSpace(string(sharedOutput)))
 }
 
 // postmanAccounts are the synthetic accounts the collection signs in as. Bao
@@ -890,4 +906,43 @@ func seedPostmanAccounts(s *store) {
 		s.exec(`INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at)
 			VALUES (gen_random_uuid(), $1, $2, 'member', 'active', $3, now())`, account.email, account.name, hash)
 	}
+}
+
+func testLiveSharedScheduleEditing(t *testing.T) {
+	l := newLiveServer(t, func(s *store) {
+		s.seedGroup(3_000_000)
+		s.exec(`INSERT INTO accounts (id, email, display_name, role, status, password_hash, activated_at) VALUES ($1, 'bao-live@planning.test', 'Bao', 'member', 'active', 'h', now())`, baoID)
+	}, false)
+	day := tripDay(2)
+	start := l.call(t, linhID, http.MethodPost, "/planning-sessions", fmt.Sprintf(`{"scope":"group","groupId":%q,"mode":"manual","startingPlaceId":%q,"days":%s}`, groupID, liveIndoorStopPlace, week(day, 1)))
+	l.conforms(t, start, sessionsPathItem, "post", http.StatusCreated)
+	sessionID := start.json(t)["sessionId"].(string)
+	sessionPath := start.header.Get("Location")
+	draft := l.call(t, linhID, http.MethodPut, sessionPath+"/draft",
+		edit(1, day, stopJSON("", liveIndoorStopPlace, 540, 600, "")))
+	l.conforms(t, draft, draftItem, "put", http.StatusOK)
+	digest := l.reviewLive(t, linhID, sessionID)
+	saved := l.call(t, linhID, http.MethodPost, "/schedules",
+		fmt.Sprintf(`{"sessionId":%q,"inputRevision":1,"draftRevision":2,"estimateDigest":%q}`, sessionID, digest.digest),
+		"Idempotency-Key: "+strings.Repeat("s", 16))
+	l.conforms(t, saved, schedulesItem, "post", http.StatusCreated)
+	schedulePath := saved.header.Get("Location")
+
+	evalBody := fmt.Sprintf(`{"revision":1,"itinerary":[{"date":%q,"stops":[{"stopId":"00000000-0000-0000-0000-000000000001","placeId":%q,"startMinute":570,"endMinute":630,"selections":[]}]}]}`, day, liveIndoorStopPlace)
+	sharedEval := l.call(t, minhID, http.MethodPost, schedulePath+"/evaluation", evalBody)
+	l.conforms(t, sharedEval, sharedScheduleEvalItem, "post", http.StatusOK)
+	sharedDigest := sharedEval.json(t)["reviewDigest"].(string)
+
+	patchBody := fmt.Sprintf(`{"revision":1,"reviewDigest":%q,"itinerary":[{"date":%q,"stops":[{"stopId":"00000000-0000-0000-0000-000000000001","placeId":%q,"startMinute":570,"endMinute":630,"selections":[]}]}]}`, sharedDigest, day, liveIndoorStopPlace)
+	patched := l.call(t, minhID, http.MethodPatch, schedulePath, patchBody)
+	l.conforms(t, patched, "paths/planning/schedule.yaml", "patch", http.StatusOK)
+
+	stale := l.call(t, linhID, http.MethodPatch, schedulePath, patchBody)
+	l.conforms(t, stale, "paths/planning/schedule.yaml", "patch", http.StatusConflict)
+
+	outsider := l.call(t, baoID, http.MethodPost, schedulePath+"/evaluation", evalBody)
+	l.conforms(t, outsider, sharedScheduleEvalItem, "post", http.StatusNotFound)
+
+	unauth := l.call(t, "", http.MethodPost, schedulePath+"/evaluation", evalBody)
+	l.conforms(t, unauth, sharedScheduleEvalItem, "post", http.StatusUnauthorized)
 }

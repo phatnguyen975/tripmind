@@ -1,0 +1,423 @@
+{
+  "info": {
+    "name": "TripMind Shared Schedule Editing API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.collectionVariables.get(\"day1\")) {",
+          "  const day = (offset) => new Date(Date.now() + 7 * 3600 * 1000 + offset * 86400000).toISOString().slice(0, 10);",
+          "  pm.collectionVariables.set(\"day1\", day(2));",
+          "  pm.collectionVariables.set(\"days\", JSON.stringify([{ date: day(2), opensAtMinute: 480, closesAtMinute: 1260 }]));",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.request.url.getPath().match(/^\\/(planning-sessions|schedules)(\\/|$)/)) {",
+          "  pm.test(\"carries Cache-Control: no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.equal(\"no-store\"));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "linhToken", "value": "" },
+    { "key": "minhToken", "value": "" },
+    { "key": "baoToken", "value": "" },
+    { "key": "groupId", "value": "" },
+    { "key": "sessionId", "value": "" },
+    { "key": "saveDigest", "value": "" },
+    { "key": "scheduleId", "value": "" },
+    { "key": "sharedDigest", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Sign in Linh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"linhToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{webOrigin}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"linh@planning.example.test\",\"password\":\"{{password}}\"}"
+            },
+            "url": "{{baseUrl}}/accounts/session"
+          }
+        },
+        {
+          "name": "Sign in Minh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"minhToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{webOrigin}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"minh@planning.example.test\",\"password\":\"{{password}}\"}"
+            },
+            "url": "{{baseUrl}}/accounts/session"
+          }
+        },
+        {
+          "name": "Sign in Bao",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"baoToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{webOrigin}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"bao@planning.example.test\",\"password\":\"{{password}}\"}"
+            },
+            "url": "{{baseUrl}}/accounts/session"
+          }
+        },
+        {
+          "name": "Create Group",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"groupId\", pm.response.json().groupId ?? pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{linhToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Shared Edit Group\"}"
+            },
+            "url": "{{baseUrl}}/groups"
+          }
+        },
+        {
+          "name": "Set Group Budget",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{linhToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"groupBudgetVnd\":3000000}" },
+            "url": "{{baseUrl}}/groups/{{groupId}}"
+          }
+        },
+        {
+          "name": "Start Group Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"sessionId\", pm.response.json().sessionId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{linhToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scope\":\"group\",\"mode\":\"manual\",\"groupId\":\"{{groupId}}\",\"startingPlaceId\":\"p001\",\"days\":{{days}}}"
+            },
+            "url": "{{baseUrl}}/planning-sessions"
+          }
+        },
+        {
+          "name": "Put Initial Draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{linhToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"draftRevision\":1,\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"placeId\":\"p001\",\"startMinute\":540,\"endMinute\":600}]}]}"
+            },
+            "url": "{{baseUrl}}/planning-sessions/{{sessionId}}/draft"
+          }
+        },
+        {
+          "name": "Evaluate Initial Draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"saveDigest\", pm.response.json().estimateDigest);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{linhToken}}" }
+            ],
+            "url": "{{baseUrl}}/planning-sessions/{{sessionId}}/evaluation"
+          }
+        },
+        {
+          "name": "Save Group Schedule",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"scheduleId\", pm.response.json().scheduleId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{linhToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              {
+                "key": "Idempotency-Key",
+                "value": "shared-edit-postman-save-1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sessionId\":\"{{sessionId}}\",\"inputRevision\":1,\"draftRevision\":2,\"estimateDigest\":\"{{saveDigest}}\"}"
+            },
+            "url": "{{baseUrl}}/schedules"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Denials and Non-Creator Update",
+      "item": [
+        {
+          "name": "Signed-out Evaluation Denied (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{webOrigin}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":1,\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"stopId\":\"00000000-0000-0000-0000-000000000001\",\"placeId\":\"p001\",\"startMinute\":570,\"endMinute\":630,\"selections\":[]}]}]}"
+            },
+            "url": "{{baseUrl}}/schedules/{{scheduleId}}/evaluation"
+          }
+        },
+        {
+          "name": "Outsider Bao Evaluation Hidden (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{baoToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":1,\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"stopId\":\"00000000-0000-0000-0000-000000000001\",\"placeId\":\"p001\",\"startMinute\":570,\"endMinute\":630,\"selections\":[]}]}]}"
+            },
+            "url": "{{baseUrl}}/schedules/{{scheduleId}}/evaluation"
+          }
+        },
+        {
+          "name": "Creator Linh Evaluates Shared Edit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"sharedDigest\", pm.response.json().reviewDigest);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{linhToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":1,\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"stopId\":\"00000000-0000-0000-0000-000000000001\",\"placeId\":\"p001\",\"startMinute\":570,\"endMinute\":630,\"selections\":[]}]}]}"
+            },
+            "url": "{{baseUrl}}/schedules/{{scheduleId}}/evaluation"
+          }
+        },
+        {
+          "name": "Update Schedule to Revision 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"revision 2\", () => pm.expect(pm.response.json().sharedEdit.revision).to.equal(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{linhToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":1,\"reviewDigest\":\"{{sharedDigest}}\",\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"stopId\":\"00000000-0000-0000-0000-000000000001\",\"placeId\":\"p001\",\"startMinute\":570,\"endMinute\":630,\"selections\":[]}]}]}"
+            },
+            "url": "{{baseUrl}}/schedules/{{scheduleId}}"
+          }
+        },
+        {
+          "name": "Stale Revision Rejected (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{linhToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":1,\"reviewDigest\":\"{{sharedDigest}}\",\"itinerary\":[{\"date\":\"{{day1}}\",\"stops\":[{\"stopId\":\"00000000-0000-0000-0000-000000000001\",\"placeId\":\"p001\",\"startMinute\":570,\"endMinute\":630,\"selections\":[]}]}]}"
+            },
+            "url": "{{baseUrl}}/schedules/{{scheduleId}}"
+          }
+        }
+      ]
+    }
+  ]
+}
