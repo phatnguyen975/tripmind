@@ -28,6 +28,7 @@ func registerPlanningControlRoutes(mux *http.ServeMux, pool *pgxpool.Pool, gate 
 	mux.HandleFunc("GET /planning/open-meteo", c.handleOpenMeteo)
 	mux.HandleFunc("GET /planning/sessions/state", c.handleSessionState)
 	mux.HandleFunc("GET /planning/schedules/state", c.handleScheduleState)
+	mux.HandleFunc("POST /planning/checked-option-price", c.handleCheckedOptionPrice)
 }
 
 type calendarState struct {
@@ -372,4 +373,37 @@ func loadRevisions(ctx context.Context, pool *pgxpool.Pool, scheduleID string) (
 		}
 	}
 	return revisions, nil
+}
+
+// handleCheckedOptionPrice updates a checked option's price in the active
+// checked release so journeys can exercise mid-flight estimate changes (AC-010).
+func (c *planningControl) handleCheckedOptionPrice(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PlaceID  string `json:"placeId"`
+		OptionID string `json:"optionId"`
+		PriceVND *int64 `json:"priceVnd"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil ||
+		req.PlaceID == "" || req.OptionID == "" || req.PriceVND == nil || *req.PriceVND < 0 {
+		http.Error(w, "placeId, optionId, and non-negative priceVnd are required", http.StatusBadRequest)
+		return
+	}
+	tag, err := c.pool.Exec(r.Context(), `
+		UPDATE checked_place_options o
+		SET price_vnd = $3
+		FROM checked_releases r
+		WHERE o.release_id = r.id
+		  AND r.is_active
+		  AND o.place_id = $1
+		  AND o.option_id = $2
+	`, req.PlaceID, req.OptionID, *req.PriceVND)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		http.Error(w, "active checked option not found", http.StatusNotFound)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

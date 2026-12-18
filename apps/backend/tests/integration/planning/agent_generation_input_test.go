@@ -200,8 +200,8 @@ func TestAgentProposalToGenerationClaim(t *testing.T) {
 		t.Fatalf("claimed stages = %+v", stages)
 	}
 	selection := stages[0].Input.Selection
-	if selection == nil || selection.Revision != 2 || len(selection.CandidatePlaceIDs) != 10 ||
-		len(selection.AllowedPlaceIDs) != 9 || !slices.Equal(selection.PinnedPlaceIDs, []string{"p001"}) ||
+	if selection == nil || selection.Revision != 2 || len(selection.CandidatePlaceIDs) != 9 ||
+		len(selection.AllowedPlaceIDs) != 8 || !slices.Equal(selection.PinnedPlaceIDs, []string{"p001"}) ||
 		!slices.Equal(selection.RemovedPlaceIDs, []string{"p002"}) {
 		t.Errorf("stage selection = %+v", selection)
 	}

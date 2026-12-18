@@ -512,6 +512,25 @@ export async function getPlanningScheduleState(
   );
 }
 
+/** Updates a checked option price in the active release for mid-flight estimate-change journeys (AC-010). */
+export async function setCheckedOptionPrice(input: {
+  placeId: string;
+  optionId: string;
+  priceVnd: number;
+}): Promise<void> {
+  const { controlUrl } = getJourneyEnv();
+  const res = await fetch(`${controlUrl}/planning/checked-option-price`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    throw new Error(
+      `setCheckedOptionPrice failed (${res.status}): ${await res.text()}`,
+    );
+  }
+}
+
 export interface ManagedAccountSeedInput {
   email: string;
   displayName: string;
