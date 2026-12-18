@@ -57,17 +57,26 @@ func TestAdminListStopReportsAccessAndErrors(t *testing.T) {
 		t.Fatalf("unauthenticated status = %d, want 401", rec.Code)
 	}
 
-	memberRouter, memberTokens := newAdminRig(accounts.Authority{AccountID: "00000000-0000-4000-8000-000000000001", Role: "member", Status: "active", AuthVersion: 1}, stub)
-	memberTok, err := memberTokens.Issue("00000000-0000-4000-8000-000000000001", 1, time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-	req = httptest.NewRequest(http.MethodGet, "/admin/stop-reports", nil)
-	req.Header.Set("Authorization", "Bearer "+memberTok)
-	rec = httptest.NewRecorder()
-	memberRouter.ServeHTTP(rec, req)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("member status = %d, want 403", rec.Code)
+	for _, authCase := range []accounts.Authority{
+		{AccountID: "00000000-0000-4000-8000-000000000001", Role: "member", Status: "active", AuthVersion: 1},
+		{AccountID: "00000000-0000-4000-8000-000000000002", Role: "business", Status: "active", AuthVersion: 1},
+		{AccountID: "00000000-0000-4000-8000-000000000003", Role: "admin", Status: "suspended", AuthVersion: 1},
+		{AccountID: "00000000-0000-4000-8000-000000000004", Role: "admin", Status: "pending", AuthVersion: 1},
+	} {
+		deniedRouter, deniedTokens := newAdminRig(authCase, stub)
+		deniedTok, err := deniedTokens.Issue(authCase.AccountID, 1, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{"/admin/stop-reports", "/admin/stop-reports/8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e"} {
+			req = httptest.NewRequest(http.MethodGet, path, nil)
+			req.Header.Set("Authorization", "Bearer "+deniedTok)
+			rec = httptest.NewRecorder()
+			deniedRouter.ServeHTTP(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("authority %+v on %s: status = %d, want 403", authCase, path, rec.Code)
+			}
+		}
 	}
 
 	adminRouter, adminTokens := newAdminRig(accounts.Authority{AccountID: "00000000-0000-4000-8000-000000000099", Role: "admin", Status: "active", AuthVersion: 1}, stub)
@@ -244,7 +253,58 @@ func TestAdminGetStopReportContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	ev := body["runEvidence"].(map[string]any)
-	if ev["runId"] != runID || len(ev["blockedViolations"].([]any)) != 1 {
+	violations := ev["blockedViolations"].([]any)
+	if ev["runId"] != runID || len(violations) != 1 {
 		t.Fatalf("runEvidence = %+v", ev)
+	}
+	v0 := violations[0].(map[string]any)
+	if stopVal, ok := v0["stopId"]; !ok || stopVal != nil {
+		t.Fatalf("blockedViolations[0].stopId = %v (present=%t), want explicit null", stopVal, ok)
+	}
+}
+
+func TestAdminGetManualStopReportHasNullRunEvidence(t *testing.T) {
+	reportID := "8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5f"
+	router, tokens := newAdminRig(
+		accounts.Authority{AccountID: "00000000-0000-4000-8000-000000000099", Role: "admin", Status: "active", AuthVersion: 1},
+		fakeAdminReader{
+			getFn: func(_ context.Context, _ stopfeedback.Actor, id string) (stopfeedback.AdminReportDetail, error) {
+				return stopfeedback.AdminReportDetail{
+					Summary: stopfeedback.AdminReportSummary{
+						ReportID:   id,
+						ScheduleID: "9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e",
+						Revision:   1,
+						Mode:       "manual",
+						Scope:      "individual",
+						Stop:       stopfeedback.ReportedStop{StopID: "6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24", DayDate: "2027-01-01", StartMinute: 540, EndMinute: 630, Place: stopfeedback.PlaceSummary{PlaceID: "p015", NameVI: "Nhà thờ Đức Bà", IndoorOutdoor: "outdoor", Available: true}},
+						Reason:     stopfeedback.ReasonClosed,
+						Reporter:   stopfeedback.AdminReporter{AccountID: "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81", DisplayName: "Linh"},
+						ReportedAt: time.Date(2026, 12, 18, 3, 15, 0, 0, time.UTC),
+					},
+					RunEvidence: nil,
+				}, nil
+			},
+		},
+	)
+	tok, err := tokens.Issue("00000000-0000-4000-8000-000000000099", 1, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/admin/stop-reports/"+reportID, nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if orig, ok := body["originatingRunId"]; !ok || orig != nil {
+		t.Fatalf("originatingRunId = %v (present=%t), want explicit null", orig, ok)
+	}
+	if ev, ok := body["runEvidence"]; !ok || ev != nil {
+		t.Fatalf("runEvidence = %v (present=%t), want explicit null", ev, ok)
 	}
 }

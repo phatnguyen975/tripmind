@@ -146,4 +146,7 @@ func TestAdminGetInspectsRunEvidenceAndLogsRunID(t *testing.T) {
 	if !strings.Contains(logged, runID) {
 		t.Fatalf("expected runId %s in structured log, got %s", runID, logged)
 	}
+	if strings.Contains(logged, "@") || strings.Contains(logged, "cap") || strings.Contains(logged, "prompt") {
+		t.Fatalf("structured log leaked sensitive terms: %s", logged)
+	}
 }

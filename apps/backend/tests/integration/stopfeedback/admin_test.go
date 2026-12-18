@@ -183,4 +183,40 @@ func TestAdminListStopReportsIntegration(t *testing.T) {
 	if legacyDetail.RunEvidence.BlockedViolations[0].EventNo != nil || legacyDetail.RunEvidence.BlockedViolations[0].PlaceID == nil || *legacyDetail.RunEvidence.BlockedViolations[0].PlaceID != "p015" {
 		t.Fatalf("legacy blockedViolation = %+v", legacyDetail.RunEvidence.BlockedViolations[0])
 	}
+
+	// Verify provenance is preserved across a FEAT-014 shared revision-2 update.
+	rev2StopID := "00000000-0000-0000-0000-0000000000e9"
+	for _, stmt := range []struct {
+		sql  string
+		args []any
+	}{
+		{
+			`INSERT INTO schedule_revisions (schedule_id, revision_no, accepted_by, accepted_at, checked_release_id, origin_place_id, start_date, end_date, day_windows, budget_vnd, warnings, weather_evidence, originating_run_id)
+			 SELECT schedule_id, 2, accepted_by, NOW(), checked_release_id, origin_place_id, start_date, end_date, day_windows, budget_vnd, warnings, weather_evidence, originating_run_id
+			 FROM schedule_revisions WHERE schedule_id = $1 AND revision_no = 1`,
+			[]any{groupSchedID},
+		},
+		{
+			`INSERT INTO schedule_stops (schedule_id, revision_no, stop_id, day_date, position, starts_at, ends_at, checked_release_id, place_id)
+			 SELECT schedule_id, 2, $2, day_date, position, starts_at, ends_at, checked_release_id, place_id
+			 FROM schedule_stops WHERE schedule_id = $1 AND revision_no = 1 AND stop_id = $3`,
+			[]any{groupSchedID, rev2StopID, groupStopID},
+		},
+		{
+			`UPDATE schedules SET current_revision_no = 2 WHERE id = $1`,
+			[]any{groupSchedID},
+		},
+	} {
+		if _, err := db.Exec(stmt.sql, stmt.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r4, err := submitSvc.Submit(ctx, linh, stopfeedback.SubmitInput{ScheduleID: groupSchedID, Revision: 2, StopID: rev2StopID, Reason: stopfeedback.ReasonPoorFit})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rev2Detail, err := adminSvc.Get(ctx, admin, r4.ReportID)
+	if err != nil || rev2Detail.Summary.OriginatingRunID == nil || *rev2Detail.Summary.OriginatingRunID != runID || rev2Detail.RunEvidence == nil {
+		t.Fatalf("rev2Detail = %+v, err = %v", rev2Detail, err)
+	}
 }
