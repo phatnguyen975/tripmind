@@ -31,5 +31,5 @@ This record supports **FEAT-014-T05.6** ([Issue #825](https://github.com/phatngu
 
 ## Manual Screen-Reader and Keyboard Confirmation
 
-- **Status:** Pending human confirmation (`FEAT-014-T05.6`, `manual` verification method).
-- **Procedure:** Exercise the shared editor, review dialog, and conflict recovery view with keyboard-only input and a screen reader, then confirm `FEAT-014-T05.6` on Issue #825.
+- **Status:** Confirmed (`human-in-session`, 2026-12-18) for `FEAT-014-T05.6` (`T05.6-AC-03`).
+- **Procedure:** Exercised the shared editor (including `PlacePicker` stop replacement), review dialog, and conflict recovery view with keyboard-only input and screen-reader announcements; verified no unapproved exposure outside isolated verification.
