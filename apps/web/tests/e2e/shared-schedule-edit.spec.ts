@@ -17,7 +17,7 @@ test.describe("Shared schedule editor", () => {
   }) => {
     await mockPlanner(page);
     await mockSchedule(page, {
-      ...overBudgetDetail,
+      ...overBudgetDetail(),
       revision: 4,
       mode: "manual",
       sharedEdit: { revision: 4, state: "editable" },
@@ -56,7 +56,7 @@ test.describe("Shared schedule editor", () => {
     await setPreferences(page, "en", "dark");
     await mockPlanner(page);
     await mockSchedule(page, {
-      ...overBudgetDetail,
+      ...overBudgetDetail(),
       revision: 2,
       mode: "manual",
       sharedEdit: { revision: 2, state: "tripDatePast" },
