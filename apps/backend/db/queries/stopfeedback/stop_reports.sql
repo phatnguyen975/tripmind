@@ -168,3 +168,50 @@ WHERE sr.schedule_id = sqlc.arg(schedule_id)::uuid
   )
 ORDER BY sr.reported_at DESC, sr.id DESC
 LIMIT sqlc.arg(page_limit)::integer;
+
+-- name: ListAdminStopReports :many
+SELECT
+    sr.id,
+    sr.reporter_id,
+    sr.schedule_id,
+    sr.revision_no,
+    sr.stop_id,
+    sr.reason,
+    sr.reported_at,
+    s.current_revision_no,
+    s.mode,
+    s.group_id,
+    tg.name AS group_name,
+    rev.originating_run_id,
+    st.day_date,
+    st.starts_at,
+    st.ends_at,
+    st.place_id,
+    cp.name_vi,
+    cp.name AS name_en,
+    cp.indoor_outdoor,
+    acc.display_name AS reporter_display_name
+FROM stop_reports sr
+JOIN schedules s ON s.id = sr.schedule_id
+JOIN schedule_revisions rev
+  ON rev.schedule_id = sr.schedule_id
+ AND rev.revision_no = sr.revision_no
+LEFT JOIN travel_groups tg ON tg.id = s.group_id
+JOIN schedule_stops st
+  ON st.schedule_id = sr.schedule_id
+ AND st.revision_no = sr.revision_no
+ AND st.stop_id = sr.stop_id
+JOIN checked_places cp
+  ON cp.release_id = st.checked_release_id
+ AND cp.place_id = st.place_id
+JOIN accounts acc ON acc.id = sr.reporter_id
+WHERE (sqlc.narg(reason)::text IS NULL OR sr.reason = sqlc.narg(reason)::text)
+  AND (sqlc.narg(mode)::text IS NULL OR s.mode = sqlc.narg(mode)::text)
+  AND (sqlc.narg(schedule_id)::uuid IS NULL OR sr.schedule_id = sqlc.narg(schedule_id)::uuid)
+  AND (sqlc.narg(run_id)::uuid IS NULL OR rev.originating_run_id = sqlc.narg(run_id)::uuid)
+  AND (
+      sqlc.narg(cursor_reported_at)::timestamptz IS NULL
+      OR (sr.reported_at, sr.id) < (sqlc.narg(cursor_reported_at)::timestamptz, sqlc.narg(cursor_report_id)::uuid)
+  )
+ORDER BY sr.reported_at DESC, sr.id DESC
+LIMIT sqlc.arg(page_limit)::integer;

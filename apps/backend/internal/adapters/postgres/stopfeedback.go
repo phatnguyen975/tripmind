@@ -252,6 +252,118 @@ func (s StopFeedback) ListScheduleStopReports(ctx context.Context, params stopfe
 	return stopfeedback.ReportPage{Items: items}, nil
 }
 
+// ListAdminStopReports returns one keyset-paginated page of stop reports across
+// all schedules for administrator inspection.
+func (s StopFeedback) ListAdminStopReports(ctx context.Context, params stopfeedback.ListAdminReportsParams) (stopfeedback.AdminReportPage, error) {
+	var reason *string
+	if params.Reason != nil {
+		r := string(*params.Reason)
+		reason = &r
+	}
+	scheduleID, err := parseOptionalUUID(params.ScheduleID)
+	if err != nil {
+		return stopfeedback.AdminReportPage{}, stopfeedback.ErrInvalidQuery
+	}
+	runID, err := parseOptionalUUID(params.RunID)
+	if err != nil {
+		return stopfeedback.AdminReportPage{}, stopfeedback.ErrInvalidQuery
+	}
+	cursorTime, cursorID, err := parseReportCursor(params.After)
+	if err != nil {
+		return stopfeedback.AdminReportPage{}, err
+	}
+
+	q := stopfeedbacksql.New(s.Pool)
+	rows, err := q.ListAdminStopReports(ctx, stopfeedbacksql.ListAdminStopReportsParams{
+		Reason:           reason,
+		Mode:             params.Mode,
+		ScheduleID:       scheduleID,
+		RunID:            runID,
+		CursorReportedAt: cursorTime,
+		CursorReportID:   cursorID,
+		PageLimit:        int32(params.Limit + 1),
+	})
+	if err != nil {
+		return stopfeedback.AdminReportPage{}, fmt.Errorf("list admin stop reports: %w", err)
+	}
+	items := make([]stopfeedback.AdminReportSummary, len(rows))
+	for i, row := range rows {
+		items[i] = mapAdminReportSummary(row)
+	}
+	return stopfeedback.AdminReportPage{Items: items}, nil
+}
+
+func parseOptionalUUID(raw *string) (pgtype.UUID, error) {
+	if raw == nil {
+		return pgtype.UUID{}, nil
+	}
+	return parseUUID(*raw)
+}
+
+func mapAdminReportSummary(row stopfeedbacksql.ListAdminStopReportsRow) stopfeedback.AdminReportSummary {
+	scope, groupRef := mapGroupRef(row.GroupID, row.GroupName)
+	var originatingRunID *string
+	if row.OriginatingRunID.Valid {
+		v := row.OriginatingRunID.String()
+		originatingRunID = &v
+	}
+	return stopfeedback.AdminReportSummary{
+		ReportID:          row.ID.String(),
+		ScheduleID:        row.ScheduleID.String(),
+		Revision:          row.RevisionNo,
+		IsCurrentRevision: row.RevisionNo == row.CurrentRevisionNo,
+		Mode:              row.Mode,
+		Scope:             scope,
+		Group:             groupRef,
+		Stop: mapReportedStop(
+			row.StopID, row.DayDate, row.StartsAt, row.EndsAt,
+			row.PlaceID, row.NameVi, row.NameEn, row.IndoorOutdoor,
+		),
+		Reason:           stopfeedback.Reason(row.Reason),
+		Reporter:         stopfeedback.AdminReporter{AccountID: row.ReporterID.String(), DisplayName: row.ReporterDisplayName},
+		ReportedAt:       row.ReportedAt.Time.UTC(),
+		OriginatingRunID: originatingRunID,
+	}
+}
+
+func mapGroupRef(groupID pgtype.UUID, groupName *string) (string, *stopfeedback.GroupRef) {
+	if !groupID.Valid {
+		return "individual", nil
+	}
+	name := ""
+	if groupName != nil {
+		name = *groupName
+	}
+	return "group", &stopfeedback.GroupRef{
+		GroupID: groupID.String(),
+		Name:    name,
+	}
+}
+
+func mapReportedStop(
+	stopID pgtype.UUID,
+	dayDate pgtype.Date,
+	startsAt, endsAt pgtype.Timestamptz,
+	placeID, nameVI string,
+	nameEN *string,
+	indoorOutdoor string,
+) stopfeedback.ReportedStop {
+	startMin, endMin := stopMinutes(dayDate.Time, startsAt.Time, endsAt.Time)
+	return stopfeedback.ReportedStop{
+		StopID:      stopID.String(),
+		DayDate:     dayDate.Time.Format("2006-01-02"),
+		StartMinute: startMin,
+		EndMinute:   endMin,
+		Place: stopfeedback.PlaceSummary{
+			PlaceID:       placeID,
+			NameVI:        nameVI,
+			NameEN:        nameEN,
+			IndoorOutdoor: indoorOutdoor,
+			Available:     true,
+		},
+	}
+}
+
 func parseReportCursor(after *stopfeedback.ReportCursor) (pgtype.Timestamptz, pgtype.UUID, error) {
 	if after == nil {
 		return pgtype.Timestamptz{}, pgtype.UUID{}, nil
@@ -280,20 +392,7 @@ func mapReportProjection(
 	indoorOutdoor string,
 	reporterDisplayName string,
 ) stopfeedback.TravelerReport {
-	scope := "individual"
-	var groupRef *stopfeedback.GroupRef
-	if groupID.Valid {
-		scope = "group"
-		name := ""
-		if groupName != nil {
-			name = *groupName
-		}
-		groupRef = &stopfeedback.GroupRef{
-			GroupID: groupID.String(),
-			Name:    name,
-		}
-	}
-	startMin, endMin := stopMinutes(dayDate.Time, startsAt.Time, endsAt.Time)
+	scope, groupRef := mapGroupRef(groupID, groupName)
 	return stopfeedback.TravelerReport{
 		ReportID:          id.String(),
 		ScheduleID:        scheduleID.String(),
@@ -302,22 +401,10 @@ func mapReportProjection(
 		Mode:              mode,
 		Scope:             scope,
 		Group:             groupRef,
-		Stop: stopfeedback.ReportedStop{
-			StopID:      stopID.String(),
-			DayDate:     dayDate.Time.Format("2006-01-02"),
-			StartMinute: startMin,
-			EndMinute:   endMin,
-			Place: stopfeedback.PlaceSummary{
-				PlaceID:       placeID,
-				NameVI:        nameVI,
-				NameEN:        nameEN,
-				IndoorOutdoor: indoorOutdoor,
-				Available:     true,
-			},
-		},
-		Reason:      stopfeedback.Reason(reason),
-		Reporter:    stopfeedback.Reporter{MemberID: reporterID.String(), DisplayName: reporterDisplayName},
-		IsOwnReport: reporterID == actorID,
-		ReportedAt:  reportedAt.Time.UTC(),
+		Stop:              mapReportedStop(stopID, dayDate, startsAt, endsAt, placeID, nameVI, nameEN, indoorOutdoor),
+		Reason:            stopfeedback.Reason(reason),
+		Reporter:          stopfeedback.Reporter{MemberID: reporterID.String(), DisplayName: reporterDisplayName},
+		IsOwnReport:       reporterID == actorID,
+		ReportedAt:        reportedAt.Time.UTC(),
 	}
 }

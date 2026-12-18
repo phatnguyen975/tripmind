@@ -29,6 +29,8 @@ func ValidReason(r Reason) bool {
 var (
 	// ErrForbidden indicates an authenticated account that is not an active member.
 	ErrForbidden = errors.New("stop feedback requires an active member account")
+	// ErrAdminForbidden indicates an authenticated account that is not an active administrator.
+	ErrAdminForbidden = errors.New("admin stop feedback requires an active administrator account")
 	// ErrScheduleNotFound indicates an unknown, inaccessible, or unsaved schedule target.
 	ErrScheduleNotFound = errors.New("schedule not found")
 	// ErrStopNotFound indicates a stop ID absent from the schedule's current revision.
@@ -61,6 +63,10 @@ func (a Actor) isActiveMember() bool {
 	return a.Role == "member" && a.Status == "active"
 }
 
+func (a Actor) isActiveAdmin() bool {
+	return a.Role == "admin" && a.Status == "active"
+}
+
 // GroupRef identifies the owning travel group for a group schedule.
 type GroupRef struct {
 	GroupID string
@@ -89,6 +95,28 @@ type ReportedStop struct {
 type Reporter struct {
 	MemberID    string
 	DisplayName string
+}
+
+// AdminReporter identifies the report submitter in administrator projections without exposing email or caps.
+type AdminReporter struct {
+	AccountID   string
+	DisplayName string
+}
+
+// AdminReportSummary is the administrator list projection of an immutable stop report.
+type AdminReportSummary struct {
+	ReportID          string
+	ScheduleID        string
+	Revision          int64
+	IsCurrentRevision bool
+	Mode              string
+	Scope             string
+	Group             *GroupRef
+	Stop              ReportedStop
+	Reason            Reason
+	Reporter          AdminReporter
+	ReportedAt        time.Time
+	OriginatingRunID  *string
 }
 
 // ScheduleAccess summarizes schedule existence, current revision, and access state for tests and stores.

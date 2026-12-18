@@ -85,6 +85,136 @@ func (q *Queries) InsertStopReport(ctx context.Context, arg InsertStopReportPara
 	return i, err
 }
 
+const listAdminStopReports = `-- name: ListAdminStopReports :many
+SELECT
+    sr.id,
+    sr.reporter_id,
+    sr.schedule_id,
+    sr.revision_no,
+    sr.stop_id,
+    sr.reason,
+    sr.reported_at,
+    s.current_revision_no,
+    s.mode,
+    s.group_id,
+    tg.name AS group_name,
+    rev.originating_run_id,
+    st.day_date,
+    st.starts_at,
+    st.ends_at,
+    st.place_id,
+    cp.name_vi,
+    cp.name AS name_en,
+    cp.indoor_outdoor,
+    acc.display_name AS reporter_display_name
+FROM stop_reports sr
+JOIN schedules s ON s.id = sr.schedule_id
+JOIN schedule_revisions rev
+  ON rev.schedule_id = sr.schedule_id
+ AND rev.revision_no = sr.revision_no
+LEFT JOIN travel_groups tg ON tg.id = s.group_id
+JOIN schedule_stops st
+  ON st.schedule_id = sr.schedule_id
+ AND st.revision_no = sr.revision_no
+ AND st.stop_id = sr.stop_id
+JOIN checked_places cp
+  ON cp.release_id = st.checked_release_id
+ AND cp.place_id = st.place_id
+JOIN accounts acc ON acc.id = sr.reporter_id
+WHERE ($1::text IS NULL OR sr.reason = $1::text)
+  AND ($2::text IS NULL OR s.mode = $2::text)
+  AND ($3::uuid IS NULL OR sr.schedule_id = $3::uuid)
+  AND ($4::uuid IS NULL OR rev.originating_run_id = $4::uuid)
+  AND (
+      $5::timestamptz IS NULL
+      OR (sr.reported_at, sr.id) < ($5::timestamptz, $6::uuid)
+  )
+ORDER BY sr.reported_at DESC, sr.id DESC
+LIMIT $7::integer
+`
+
+type ListAdminStopReportsParams struct {
+	Reason           *string
+	Mode             *string
+	ScheduleID       pgtype.UUID
+	RunID            pgtype.UUID
+	CursorReportedAt pgtype.Timestamptz
+	CursorReportID   pgtype.UUID
+	PageLimit        int32
+}
+
+type ListAdminStopReportsRow struct {
+	ID                  pgtype.UUID
+	ReporterID          pgtype.UUID
+	ScheduleID          pgtype.UUID
+	RevisionNo          int64
+	StopID              pgtype.UUID
+	Reason              string
+	ReportedAt          pgtype.Timestamptz
+	CurrentRevisionNo   int64
+	Mode                string
+	GroupID             pgtype.UUID
+	GroupName           *string
+	OriginatingRunID    pgtype.UUID
+	DayDate             pgtype.Date
+	StartsAt            pgtype.Timestamptz
+	EndsAt              pgtype.Timestamptz
+	PlaceID             string
+	NameVi              string
+	NameEn              *string
+	IndoorOutdoor       string
+	ReporterDisplayName string
+}
+
+func (q *Queries) ListAdminStopReports(ctx context.Context, arg ListAdminStopReportsParams) ([]ListAdminStopReportsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminStopReports,
+		arg.Reason,
+		arg.Mode,
+		arg.ScheduleID,
+		arg.RunID,
+		arg.CursorReportedAt,
+		arg.CursorReportID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminStopReportsRow
+	for rows.Next() {
+		var i ListAdminStopReportsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReporterID,
+			&i.ScheduleID,
+			&i.RevisionNo,
+			&i.StopID,
+			&i.Reason,
+			&i.ReportedAt,
+			&i.CurrentRevisionNo,
+			&i.Mode,
+			&i.GroupID,
+			&i.GroupName,
+			&i.OriginatingRunID,
+			&i.DayDate,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.PlaceID,
+			&i.NameVi,
+			&i.NameEn,
+			&i.IndoorOutdoor,
+			&i.ReporterDisplayName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMyStopReports = `-- name: ListMyStopReports :many
 SELECT
     sr.id,
