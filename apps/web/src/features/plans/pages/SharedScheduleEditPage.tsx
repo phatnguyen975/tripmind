@@ -8,6 +8,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ApiError } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button } from "@/shared/ui";
+import { type PickerPlace } from "../api/plansApi";
 import {
   evaluateSharedScheduleEdit,
   getSchedule,
@@ -19,6 +20,7 @@ import {
   type SharedScheduleEvaluation,
 } from "../api/scheduleSchemas";
 import { plansMessages } from "../locales/messages";
+import { PlacePicker } from "../ui/PlacePicker";
 import {
   planAccess,
   usePlanRequestOutcome,
@@ -133,6 +135,10 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
   const [isReapplying, setIsReapplying] = useState(false);
   const [lostResponse, setLostResponse] = useState(false);
   const [moveTargetStopId, setMoveTargetStopId] = useState<string | null>(null);
+  const [replaceTargetStop, setReplaceTargetStop] = useState<{
+    stopId: string;
+    position: number;
+  } | null>(null);
   const [leavePromptOpen, setLeavePromptOpen] = useState(false);
   const moveOpenerRef = useRef<HTMLButtonElement | null>(null);
   const issueSummaryRef = useRef<HTMLHeadingElement | null>(null);
@@ -571,16 +577,12 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
                                 <Button
                                   type="button"
                                   variant="secondary"
+                                  data-focus-key={`shared-stop-${stop.stopId}-replace`}
                                   onClick={() =>
-                                    updateProposal((prev) =>
-                                      prev
-                                        ? replaceStopPlace(
-                                            prev,
-                                            stop.stopId,
-                                            proposal.startingPlace,
-                                          )
-                                        : prev,
-                                    )
+                                    setReplaceTargetStop({
+                                      stopId: stop.stopId,
+                                      position: 1,
+                                    })
                                   }
                                 >
                                   {copy.sharedEditReplaceStop}
@@ -708,6 +710,36 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
                         );
                       })}
                     </ul>
+                    {replaceTargetStop !== null && (
+                      <PlacePicker
+                        client={client}
+                        title={copy.pickerReplaceTitle.replace(
+                          "{n}",
+                          String(replaceTargetStop.position),
+                        )}
+                        openerFocusKey={`shared-stop-${replaceTargetStop.stopId}-replace`}
+                        onPick={async (place: PickerPlace) => {
+                          updateProposal((prev) =>
+                            prev
+                              ? replaceStopPlace(
+                                  prev,
+                                  replaceTargetStop.stopId,
+                                  {
+                                    placeId: place.id,
+                                    nameVi: place.nameVi,
+                                    nameEn: place.nameEn,
+                                    indoorOutdoor: "indoor",
+                                    available: true,
+                                  },
+                                )
+                              : prev,
+                          );
+                          setReplaceTargetStop(null);
+                          return null;
+                        }}
+                        onClose={() => setReplaceTargetStop(null)}
+                      />
+                    )}
                   </section>
                 ))}
               </div>
@@ -811,6 +843,32 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
             </div>
           </div>
         </div>
+      )}
+      {replaceTargetStop !== null && (
+        <PlacePicker
+          client={client}
+          title={copy.pickerReplaceTitle.replace(
+            "{n}",
+            String(replaceTargetStop.position),
+          )}
+          openerFocusKey={`shared-stop-${replaceTargetStop.stopId}-replace`}
+          onPick={async (place: PickerPlace) => {
+            updateProposal((prev) =>
+              prev
+                ? replaceStopPlace(prev, replaceTargetStop.stopId, {
+                    placeId: place.id,
+                    nameVi: place.nameVi,
+                    nameEn: place.nameEn,
+                    indoorOutdoor: "indoor",
+                    available: true,
+                  })
+                : prev,
+            );
+            setReplaceTargetStop(null);
+            return null;
+          }}
+          onClose={() => setReplaceTargetStop(null)}
+        />
       )}
     </section>
   );
