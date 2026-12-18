@@ -64,5 +64,42 @@
       "target": "docs/features/FEAT-015/ui-prototype/README.md",
       "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
     }
+  ],
+  "tickets": [
+    {
+      "id": "FEAT-015-T01",
+      "native-ref": {
+        "number": 837,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/837"
+      }
+    },
+    {
+      "id": "FEAT-015-T02",
+      "native-ref": {
+        "number": 838,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/838"
+      }
+    },
+    {
+      "id": "FEAT-015-T03",
+      "native-ref": {
+        "number": 839,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/839"
+      }
+    },
+    {
+      "id": "FEAT-015-T04",
+      "native-ref": {
+        "number": 840,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/840"
+      }
+    },
+    {
+      "id": "FEAT-015-T05",
+      "native-ref": {
+        "number": 841,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/841"
+      }
+    }
   ]
 }
