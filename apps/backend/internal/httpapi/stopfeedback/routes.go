@@ -1,0 +1,59 @@
+// Package stopfeedbackapi registers HTTP routes for traveler stop-report operations.
+package stopfeedbackapi
+
+import (
+	"context"
+
+	"github.com/gin-gonic/gin"
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/accounts"
+	"github.com/phatnguyen975/tripmind/backend/internal/modules/stopfeedback"
+)
+
+const (
+	stopFeedbackActorKey = "stopFeedbackActor"
+	scheduleReportsPath  = "/schedules/:scheduleId/stop-reports"
+	myReportsPath        = "/stop-reports"
+)
+
+// ReportSubmitter submits an immutable stop report for an active member.
+type ReportSubmitter interface {
+	Submit(ctx context.Context, actor stopfeedback.Actor, input stopfeedback.SubmitInput) (stopfeedback.TravelerReport, error)
+}
+
+// Services holds the dependencies required to register Stop Feedback HTTP routes.
+type Services struct {
+	Authorization accounts.Authorization
+	Submit        ReportSubmitter
+}
+
+// RegisterRoutes registers Stop Feedback routes on the shared router.
+func RegisterRoutes(router *gin.Engine, services Services) {
+	if services.Submit != nil {
+		registerSubmitStopReport(router, services.Authorization, services.Submit)
+	}
+}
+
+func requireActiveMember(auth accounts.Authorization) gin.HandlerFunc {
+	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
+		actor := stopfeedback.Actor{
+			AccountID: authority.AccountID,
+			Role:      authority.Role,
+			Status:    authority.Status,
+		}
+		if actor.Role != "member" || actor.Status != "active" {
+			return false
+		}
+		c.Set(stopFeedbackActorKey, actor)
+		return true
+	})
+}
+
+func actorFromContext(c *gin.Context) (stopfeedback.Actor, bool) {
+	value, ok := c.Get(stopFeedbackActorKey)
+	if !ok {
+		return stopfeedback.Actor{}, false
+	}
+	actor, ok := value.(stopfeedback.Actor)
+	return actor, ok
+}

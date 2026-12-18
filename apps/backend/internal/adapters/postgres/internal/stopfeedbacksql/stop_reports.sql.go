@@ -52,3 +52,124 @@ func (q *Queries) InsertStopReport(ctx context.Context, arg InsertStopReportPara
 	)
 	return i, err
 }
+
+const readReporterDisplayName = `-- name: ReadReporterDisplayName :one
+SELECT display_name
+FROM accounts
+WHERE id = $1
+`
+
+func (q *Queries) ReadReporterDisplayName(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, readReporterDisplayName, id)
+	var display_name string
+	err := row.Scan(&display_name)
+	return display_name, err
+}
+
+const readScheduleForStopReportWrite = `-- name: ReadScheduleForStopReportWrite :one
+SELECT
+    s.id,
+    s.creator_id,
+    s.group_id,
+    tg.name AS group_name,
+    s.mode,
+    s.current_revision_no,
+    (
+        (s.group_id IS NULL AND s.creator_id = $1::uuid)
+        OR (
+            s.group_id IS NOT NULL
+            AND EXISTS (
+                SELECT 1
+                FROM group_memberships gm
+                WHERE gm.group_id = s.group_id
+                  AND gm.account_id = $1::uuid
+            )
+        )
+    ) AS has_access
+FROM schedules s
+LEFT JOIN travel_groups tg ON tg.id = s.group_id
+WHERE s.id = $2::uuid
+FOR SHARE OF s
+`
+
+type ReadScheduleForStopReportWriteParams struct {
+	ActorID    pgtype.UUID
+	ScheduleID pgtype.UUID
+}
+
+type ReadScheduleForStopReportWriteRow struct {
+	ID                pgtype.UUID
+	CreatorID         pgtype.UUID
+	GroupID           pgtype.UUID
+	GroupName         *string
+	Mode              string
+	CurrentRevisionNo int64
+	HasAccess         *bool
+}
+
+func (q *Queries) ReadScheduleForStopReportWrite(ctx context.Context, arg ReadScheduleForStopReportWriteParams) (ReadScheduleForStopReportWriteRow, error) {
+	row := q.db.QueryRow(ctx, readScheduleForStopReportWrite, arg.ActorID, arg.ScheduleID)
+	var i ReadScheduleForStopReportWriteRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatorID,
+		&i.GroupID,
+		&i.GroupName,
+		&i.Mode,
+		&i.CurrentRevisionNo,
+		&i.HasAccess,
+	)
+	return i, err
+}
+
+const readScheduleStopSummary = `-- name: ReadScheduleStopSummary :one
+SELECT
+    st.stop_id,
+    st.day_date,
+    st.starts_at,
+    st.ends_at,
+    st.place_id,
+    cp.name_vi,
+    cp.name AS name_en,
+    cp.indoor_outdoor
+FROM schedule_stops st
+JOIN checked_places cp
+  ON cp.release_id = st.checked_release_id
+ AND cp.place_id = st.place_id
+WHERE st.schedule_id = $1
+  AND st.revision_no = $2
+  AND st.stop_id = $3
+`
+
+type ReadScheduleStopSummaryParams struct {
+	ScheduleID pgtype.UUID
+	RevisionNo int64
+	StopID     pgtype.UUID
+}
+
+type ReadScheduleStopSummaryRow struct {
+	StopID        pgtype.UUID
+	DayDate       pgtype.Date
+	StartsAt      pgtype.Timestamptz
+	EndsAt        pgtype.Timestamptz
+	PlaceID       string
+	NameVi        string
+	NameEn        *string
+	IndoorOutdoor string
+}
+
+func (q *Queries) ReadScheduleStopSummary(ctx context.Context, arg ReadScheduleStopSummaryParams) (ReadScheduleStopSummaryRow, error) {
+	row := q.db.QueryRow(ctx, readScheduleStopSummary, arg.ScheduleID, arg.RevisionNo, arg.StopID)
+	var i ReadScheduleStopSummaryRow
+	err := row.Scan(
+		&i.StopID,
+		&i.DayDate,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.PlaceID,
+		&i.NameVi,
+		&i.NameEn,
+		&i.IndoorOutdoor,
+	)
+	return i, err
+}
