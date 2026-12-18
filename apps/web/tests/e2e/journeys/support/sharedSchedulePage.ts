@@ -21,23 +21,36 @@ export async function openSharedEditorFromDetail(
   await expect(page).toHaveURL(new RegExp(`/schedules/${scheduleId}/edit`));
 }
 
+export function sharedStopCard(
+  page: Page,
+  placeName: string | RegExp,
+): Locator {
+  return page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: placeName }) })
+    .first();
+}
+
 export async function setSharedStopDuration(
   stopLocator: Locator,
   minutes: number,
 ): Promise<void> {
   const durationInput = stopLocator.getByLabel(/Duration|Thời lượng/i);
   await durationInput.fill(String(minutes));
+  await durationInput.blur();
 }
 
 export async function triggerSharedCheckAndReview(page: Page): Promise<void> {
-  await page
-    .getByRole("button", { name: /Check and review|Kiểm tra và xem lại/i })
-    .click();
+  const btn = page.getByRole("button", {
+    name: /Check and review|Kiểm tra và xem lại/i,
+  });
+  await expect(btn).toBeEnabled();
+  await btn.click();
 }
 
 export async function submitSharedUpdateFromReview(page: Page): Promise<void> {
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
   await dialog
     .getByRole("button", {
       name: /Update group itinerary|Cập nhật lịch trình nhóm/i,
