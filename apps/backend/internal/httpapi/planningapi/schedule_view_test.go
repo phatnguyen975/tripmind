@@ -108,6 +108,9 @@ func TestViewScheduleSerializesSharedEditForGroupAndOmitsForIndividual(t *testin
 	if !ok || sharedEdit["revision"] != float64(4) || sharedEdit["state"] != "editable" {
 		t.Errorf("sharedEdit = %v, want {revision:4 state:editable}", got["sharedEdit"])
 	}
+	if got["revision"] != float64(4) {
+		t.Errorf("group revision = %v, want 4", got["revision"])
+	}
 
 	viewer.schedule = indivSched
 	rec2 := send()
@@ -120,6 +123,9 @@ func TestViewScheduleSerializesSharedEditForGroupAndOmitsForIndividual(t *testin
 	}
 	if _, exists := gotIndiv["sharedEdit"]; exists {
 		t.Errorf("individual schedule must omit sharedEdit, got %v", gotIndiv["sharedEdit"])
+	}
+	if gotIndiv["revision"] != float64(1) {
+		t.Errorf("individual revision = %v, want 1", gotIndiv["revision"])
 	}
 }
 
