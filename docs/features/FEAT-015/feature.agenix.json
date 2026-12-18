@@ -18,7 +18,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "READY",
+  "status": "IN-PROGRESS",
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -26,6 +26,12 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify opt-in eligibility, block and report behavior, and access controls."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-015/spec.md",
+      "revision": "fac4423a7641bc55ee5c6f87bd5c7f7f387e734e"
     }
   ]
 }
