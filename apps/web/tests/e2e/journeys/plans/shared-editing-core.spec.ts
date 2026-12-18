@@ -9,7 +9,6 @@ import {
   PLACES,
   saveScheduleFromPlanner,
   startPlanThroughForm,
-  stopCard,
 } from "../support/plannerPage.js";
 import { planningApi, tripDate } from "../support/planning.js";
 import {
@@ -54,7 +53,6 @@ test.describe("Shared itinerary editing core journeys (FEAT-014-T05.3)", () => {
     const { page: anPage } = await sessions.open(an);
     const day = tripDate(2);
     const sessionId = await startPlanThroughForm(anPage, {
-      scope: "group",
       groupName: "Saigon Shared Core",
       startingPlace: PLACES.postOffice,
       date: day,
@@ -110,7 +108,6 @@ test.describe("Shared itinerary editing core journeys (FEAT-014-T05.3)", () => {
     const { page: linhPage } = await sessions.open(linh);
     const day = tripDate(2);
     const sessionId = await startPlanThroughForm(linhPage, {
-      scope: "group",
       groupName: "Saigon Shared Deny",
       startingPlace: PLACES.postOffice,
       date: day,

@@ -54,7 +54,6 @@ test.describe("Shared itinerary editing conflict, recovery, and refusal journeys
     const { page: linhPage } = await sessions.open(linh);
     const day = tripDate(2);
     const sessionId = await startPlanThroughForm(linhPage, {
-      scope: "group",
       groupName: "Saigon Shared Conflict",
       startingPlace: PLACES.postOffice,
       date: day,
@@ -109,7 +108,6 @@ test.describe("Shared itinerary editing conflict, recovery, and refusal journeys
     const { page: linhPage } = await sessions.open(linh);
     const day = tripDate(2);
     const sessionId = await startPlanThroughForm(linhPage, {
-      scope: "group",
       groupName: "Saigon Shared Lost",
       startingPlace: PLACES.postOffice,
       date: day,
@@ -160,7 +158,6 @@ test.describe("Shared itinerary editing conflict, recovery, and refusal journeys
     const { page: linhPage } = await sessions.open(linh);
     const day = tripDate(2);
     const sessionId = await startPlanThroughForm(linhPage, {
-      scope: "group",
       groupName: "Saigon Shared Release",
       startingPlace: PLACES.palace,
       date: day,

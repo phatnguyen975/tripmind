@@ -11,7 +11,6 @@ import {
   PLACES,
   saveScheduleFromPlanner,
   startPlanThroughForm,
-  stopCard,
 } from "../support/plannerPage.js";
 import { tripDate } from "../support/planning.js";
 import {
@@ -62,7 +61,6 @@ test.describe("Shared itinerary editing accessibility, localization, and layout 
 
       const day = tripDate(2);
       const sessionId = await startPlanThroughForm(page, {
-        scope: "group",
         groupName,
         startingPlace: PLACES.postOffice,
         date: day,
@@ -115,7 +113,6 @@ test.describe("Shared itinerary editing accessibility, localization, and layout 
     const { page } = await sessions.open(linh);
     const day = tripDate(2);
     const sessionId = await startPlanThroughForm(page, {
-      scope: "group",
       groupName: "Reflow Group",
       startingPlace: PLACES.postOffice,
       date: day,
