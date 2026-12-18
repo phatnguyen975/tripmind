@@ -4,9 +4,11 @@ import {
   groupNamePage,
   schedule,
   schedulePage,
+  sharedScheduleEvaluation,
   type GroupName,
   type Schedule,
   type SchedulePage,
+  type SharedScheduleEvaluation,
 } from "./scheduleSchemas";
 
 /** Page size of the Saved tab: the contract's default. */
@@ -123,5 +125,70 @@ export async function saveSchedule(
       headers: { "Accept-Language": locale, "Idempotency-Key": idempotencyKey },
       body: { sessionId, inputRevision, draftRevision, estimateDigest },
     }),
+  );
+}
+
+export interface SharedScheduleEditStopPayload {
+  stopId: string;
+  placeId: string;
+  startMinute: number;
+  endMinute: number;
+  selections: {
+    participantId: string;
+    options: { optionId: string; quantity: number }[];
+  }[];
+}
+
+export interface SharedScheduleEditPayload {
+  revision: number;
+  itinerary: {
+    date: string;
+    stops: SharedScheduleEditStopPayload[];
+  }[];
+}
+
+export interface UpdateSharedSchedulePayload extends SharedScheduleEditPayload {
+  reviewDigest: string;
+}
+
+/** Evaluates a proposed update to a saved group schedule without saving it. */
+export async function evaluateSharedScheduleEdit(
+  client: HttpClient,
+  scheduleId: string,
+  payload: SharedScheduleEditPayload,
+  { locale, signal }: { locale: SupportedLocale; signal?: AbortSignal },
+): Promise<SharedScheduleEvaluation> {
+  return sharedScheduleEvaluation.parse(
+    await client.request<unknown>(
+      `/schedules/${encodeURIComponent(scheduleId)}/evaluation`,
+      {
+        method: "POST",
+        auth: true,
+        headers: { "Accept-Language": locale },
+        body: payload,
+        signal,
+      },
+    ),
+  );
+}
+
+/** Submits a reviewed shared schedule update for atomic acceptance. */
+export async function updateSharedSchedule(
+  client: HttpClient,
+  scheduleId: string,
+  payload: UpdateSharedSchedulePayload,
+  { locale, signal }: { locale: SupportedLocale; signal?: AbortSignal },
+): Promise<Schedule> {
+  return schedule.parse(
+    await client.request<unknown>(
+      `/schedules/${encodeURIComponent(scheduleId)}`,
+      {
+        method: "PATCH",
+        auth: true,
+        headers: { "Accept-Language": locale },
+        body: payload,
+        signal,
+      },
+    ),
   );
 }

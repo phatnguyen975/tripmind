@@ -118,6 +118,50 @@ export const groupNamePage = z.object({
 export type BudgetStatus = z.infer<typeof budgetStatus>;
 export type ScheduleSummary = z.infer<typeof scheduleSummary>;
 export type SchedulePage = z.infer<typeof schedulePage>;
+
+const evaluationParticipant = z.object({
+  participantId: z.uuid(),
+  displayName: z.string().min(1),
+  estimateVnd: z.number().int().nonnegative().nullable(),
+  complete: z.boolean(),
+  exceedsApplicableCap: z.boolean(),
+});
+
+const evaluationStopCost = z.object({
+  participantId: z.uuid(),
+  visitChargeVnd: z.number().int().nonnegative().nullable(),
+  addOnsVnd: z.number().int().nonnegative().nullable(),
+  totalVnd: z.number().int().nonnegative().nullable(),
+});
+
+const evaluationStop = z.object({
+  stopId: z.uuid(),
+  costs: z.array(evaluationStopCost),
+});
+
+const evaluationViolation = z.object({
+  code: z.string().min(1),
+  message: z.string().min(1),
+  date: localDate.nullable().optional(),
+  stopId: z.uuid().nullable().optional(),
+});
+
+export const sharedScheduleEvaluation = z.object({
+  revision: z.number().int().positive(),
+  evaluatedAt: dateTime,
+  release: z.object({ version: z.string().min(1) }),
+  currentGroupBudgetVnd: z.number().int().nonnegative(),
+  participants: z.array(evaluationParticipant),
+  stops: z.array(evaluationStop),
+  totalVnd: z.number().int().nonnegative().nullable(),
+  violations: z.array(evaluationViolation),
+  warnings: z.array(warning),
+  reviewDigest: z.string().min(1).nullable(),
+});
+
+export type SharedScheduleEvaluation = z.infer<typeof sharedScheduleEvaluation>;
+export type SharedScheduleViolation = z.infer<typeof evaluationViolation>;
+export type SharedScheduleWarning = z.infer<typeof warning>;
 export type SchedulePlace = z.infer<typeof placeRef>;
 export type ScheduleStop = z.infer<typeof stop>;
 export type ScheduleWarning = z.infer<typeof warning>;
