@@ -147,3 +147,177 @@ func stopMinutes(dayDate time.Time, startsAt, endsAt time.Time) (int, int) {
 	endMin := int(endsAt.In(stopFeedbackZone).Sub(dayStart) / time.Minute)
 	return startMin, endMin
 }
+
+// ListMyStopReports returns one keyset-paginated page of the actor's own reports
+// on currently accessible schedules.
+func (s StopFeedback) ListMyStopReports(ctx context.Context, params stopfeedback.ListMyReportsParams) (stopfeedback.ReportPage, error) {
+	actorID, err := parseUUID(params.Actor.AccountID)
+	if err != nil {
+		return stopfeedback.ReportPage{}, fmt.Errorf("parse actor id: %w", err)
+	}
+	var reason *string
+	if params.Reason != nil {
+		r := string(*params.Reason)
+		reason = &r
+	}
+	cursorTime, cursorID, err := parseReportCursor(params.After)
+	if err != nil {
+		return stopfeedback.ReportPage{}, err
+	}
+
+	rows, err := stopfeedbacksql.New(s.Pool).ListMyStopReports(ctx, stopfeedbacksql.ListMyStopReportsParams{
+		ActorID:          actorID,
+		Reason:           reason,
+		CursorReportedAt: cursorTime,
+		CursorReportID:   cursorID,
+		PageLimit:        int32(params.Limit + 1),
+	})
+	if err != nil {
+		return stopfeedback.ReportPage{}, fmt.Errorf("list my stop reports: %w", err)
+	}
+	items := make([]stopfeedback.TravelerReport, len(rows))
+	for i, row := range rows {
+		items[i] = mapReportProjection(
+			actorID, row.ID, row.ReporterID, row.ScheduleID, row.RevisionNo, row.StopID,
+			row.Reason, row.ReportedAt, row.CurrentRevisionNo, row.Mode, row.GroupID, row.GroupName,
+			row.DayDate, row.StartsAt, row.EndsAt, row.PlaceID, row.NameVi, row.NameEn, row.IndoorOutdoor,
+			row.ReporterDisplayName,
+		)
+	}
+	return stopfeedback.ReportPage{Items: items}, nil
+}
+
+// ListScheduleStopReports returns one keyset-paginated page of reports for an
+// accessible saved schedule across all its accepted revisions.
+func (s StopFeedback) ListScheduleStopReports(ctx context.Context, params stopfeedback.ListScheduleReportsParams) (stopfeedback.ReportPage, error) {
+	actorID, err := parseUUID(params.Actor.AccountID)
+	if err != nil {
+		return stopfeedback.ReportPage{}, fmt.Errorf("parse actor id: %w", err)
+	}
+	scheduleID, err := parseUUID(params.ScheduleID)
+	if err != nil {
+		return stopfeedback.ReportPage{}, stopfeedback.ErrScheduleNotFound
+	}
+	q := stopfeedbacksql.New(s.Pool)
+	hasAccess, err := q.CheckScheduleReadAccess(ctx, stopfeedbacksql.CheckScheduleReadAccessParams{
+		ActorID:    actorID,
+		ScheduleID: scheduleID,
+	})
+	if err != nil {
+		return stopfeedback.ReportPage{}, fmt.Errorf("check schedule access: %w", err)
+	}
+	if !hasAccess {
+		return stopfeedback.ReportPage{}, stopfeedback.ErrScheduleNotFound
+	}
+
+	var reason *string
+	if params.Reason != nil {
+		r := string(*params.Reason)
+		reason = &r
+	}
+	var stopID pgtype.UUID
+	if params.StopID != nil {
+		parsed, err := parseUUID(*params.StopID)
+		if err != nil {
+			return stopfeedback.ReportPage{}, stopfeedback.ErrInvalidQuery
+		}
+		stopID = parsed
+	}
+	cursorTime, cursorID, err := parseReportCursor(params.After)
+	if err != nil {
+		return stopfeedback.ReportPage{}, err
+	}
+
+	rows, err := q.ListScheduleStopReports(ctx, stopfeedbacksql.ListScheduleStopReportsParams{
+		ScheduleID:       scheduleID,
+		Reason:           reason,
+		StopID:           stopID,
+		RevisionNo:       params.Revision,
+		CursorReportedAt: cursorTime,
+		CursorReportID:   cursorID,
+		PageLimit:        int32(params.Limit + 1),
+	})
+	if err != nil {
+		return stopfeedback.ReportPage{}, fmt.Errorf("list schedule stop reports: %w", err)
+	}
+	items := make([]stopfeedback.TravelerReport, len(rows))
+	for i, row := range rows {
+		items[i] = mapReportProjection(
+			actorID, row.ID, row.ReporterID, row.ScheduleID, row.RevisionNo, row.StopID,
+			row.Reason, row.ReportedAt, row.CurrentRevisionNo, row.Mode, row.GroupID, row.GroupName,
+			row.DayDate, row.StartsAt, row.EndsAt, row.PlaceID, row.NameVi, row.NameEn, row.IndoorOutdoor,
+			row.ReporterDisplayName,
+		)
+	}
+	return stopfeedback.ReportPage{Items: items}, nil
+}
+
+func parseReportCursor(after *stopfeedback.ReportCursor) (pgtype.Timestamptz, pgtype.UUID, error) {
+	if after == nil {
+		return pgtype.Timestamptz{}, pgtype.UUID{}, nil
+	}
+	id, err := parseUUID(after.ReportID)
+	if err != nil {
+		return pgtype.Timestamptz{}, pgtype.UUID{}, stopfeedback.ErrInvalidQuery
+	}
+	return pgtype.Timestamptz{Time: after.ReportedAt.UTC(), Valid: true}, id, nil
+}
+
+func mapReportProjection(
+	actorID, id, reporterID, scheduleID pgtype.UUID,
+	revisionNo int64,
+	stopID pgtype.UUID,
+	reason string,
+	reportedAt pgtype.Timestamptz,
+	currentRevisionNo int64,
+	mode string,
+	groupID pgtype.UUID,
+	groupName *string,
+	dayDate pgtype.Date,
+	startsAt, endsAt pgtype.Timestamptz,
+	placeID, nameVI string,
+	nameEN *string,
+	indoorOutdoor string,
+	reporterDisplayName string,
+) stopfeedback.TravelerReport {
+	scope := "individual"
+	var groupRef *stopfeedback.GroupRef
+	if groupID.Valid {
+		scope = "group"
+		name := ""
+		if groupName != nil {
+			name = *groupName
+		}
+		groupRef = &stopfeedback.GroupRef{
+			GroupID: groupID.String(),
+			Name:    name,
+		}
+	}
+	startMin, endMin := stopMinutes(dayDate.Time, startsAt.Time, endsAt.Time)
+	return stopfeedback.TravelerReport{
+		ReportID:          id.String(),
+		ScheduleID:        scheduleID.String(),
+		Revision:          revisionNo,
+		IsCurrentRevision: revisionNo == currentRevisionNo,
+		Mode:              mode,
+		Scope:             scope,
+		Group:             groupRef,
+		Stop: stopfeedback.ReportedStop{
+			StopID:      stopID.String(),
+			DayDate:     dayDate.Time.Format("2006-01-02"),
+			StartMinute: startMin,
+			EndMinute:   endMin,
+			Place: stopfeedback.PlaceSummary{
+				PlaceID:       placeID,
+				NameVI:        nameVI,
+				NameEN:        nameEN,
+				IndoorOutdoor: indoorOutdoor,
+				Available:     true,
+			},
+		},
+		Reason:      stopfeedback.Reason(reason),
+		Reporter:    stopfeedback.Reporter{MemberID: reporterID.String(), DisplayName: reporterDisplayName},
+		IsOwnReport: reporterID == actorID,
+		ReportedAt:  reportedAt.Time.UTC(),
+	}
+}

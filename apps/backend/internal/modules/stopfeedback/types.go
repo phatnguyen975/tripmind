@@ -37,6 +37,8 @@ var (
 	ErrDuplicateReport = errors.New("duplicate stop report")
 	// ErrInvalidInput indicates a malformed submission field.
 	ErrInvalidInput = errors.New("invalid stop report input")
+	// ErrInvalidQuery indicates unsupported, repeated, or malformed list query parameters.
+	ErrInvalidQuery = errors.New("invalid stop report query")
 )
 
 // StaleRevisionError indicates that the submitted revision is not the schedule's current revision.

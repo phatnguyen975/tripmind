@@ -21,16 +21,27 @@ type ReportSubmitter interface {
 	Submit(ctx context.Context, actor stopfeedback.Actor, input stopfeedback.SubmitInput) (stopfeedback.TravelerReport, error)
 }
 
+// ReportLister lists authorized traveler stop reports.
+type ReportLister interface {
+	ListMy(ctx context.Context, actor stopfeedback.Actor, query stopfeedback.ListMyQuery) (stopfeedback.ReportPage, error)
+	ListForSchedule(ctx context.Context, actor stopfeedback.Actor, query stopfeedback.ListScheduleQuery) (stopfeedback.ReportPage, error)
+}
+
 // Services holds the dependencies required to register Stop Feedback HTTP routes.
 type Services struct {
 	Authorization accounts.Authorization
 	Submit        ReportSubmitter
+	List          ReportLister
 }
 
 // RegisterRoutes registers Stop Feedback routes on the shared router.
 func RegisterRoutes(router *gin.Engine, services Services) {
 	if services.Submit != nil {
 		registerSubmitStopReport(router, services.Authorization, services.Submit)
+	}
+	if services.List != nil {
+		registerListMyStopReports(router, services.Authorization, services.List)
+		registerListScheduleStopReports(router, services.Authorization, services.List)
 	}
 }
 
