@@ -2,7 +2,7 @@
 
 > **Status:** Approved  
 > **Owner:** TripMind  
-> **Revision:** 1  
+> **Revision:** 2  
 > **Last Updated:** 2026-12-19
 
 ## 1. Context
@@ -72,7 +72,7 @@ Rejection, unavailability, concurrency and privacy paths are governed by BR-001â
   _(Source: [PRD FR-19](../../PRD.md#social-and-administrative-controls), [Domain Model: Companion Matching](../../blueprint/domain-model.md#10-companion-matching), [Database Design: `accounts`](../../blueprint/database-design.md#accounts), and confirmed FEAT-015 decisions)_
 - **BR-002 (Candidate Eligibility):** A candidate is eligible for a requester only when both are distinct active members with Matching Consent and at least one interest tag, and no block exists in either direction between them. Eligibility MUST use current data at request time and again before the result is returned (BR-005).  
   _(Source: [PRD FR-19](../../PRD.md#social-and-administrative-controls), [System Design: Stop Reports and Companion Matching](../../blueprint/system-design.md#stop-reports-and-companion-matching), [Database Design: Matching Eligibility and Reports](../../blueprint/database-design.md#matching-eligibility-and-reports), and confirmed FEAT-015 decisions)_
-- **BR-003 (Score and Candidate Presentation):** A candidate list MUST be ordered by most recent opt-in first with a stable member reference as the tie-breaker, with at most 10 candidates per page. It MUST NOT be sorted globally by score. A Match Score is an integer from 0 to 100 for one requester and candidate pair. It MUST be computed on demand for each request and MUST NOT be stored. A candidate item MUST expose only a stable member reference, display name, avatar and Match Score. It MUST NOT expose interest tags, email, a rationale, or any block or report data.  
+- **BR-003 (Score and Candidate Presentation):** A candidate list MUST be ordered by most recent opt-in first with a stable member reference as the tie-breaker, with at most 10 candidates per page. It MUST NOT be sorted globally by score. A Match Score is an integer from 0 to 100 for one requester and candidate pair. It MUST be computed on demand for each request and MUST NOT be stored. A candidate item MUST expose only a stable member reference, display name, avatar, Match Score, contact email and interest tags. It MUST NOT expose a rationale or any block or report data.  
   _(Source: [Database Design: Matching Eligibility and Reports](../../blueprint/database-design.md#matching-eligibility-and-reports) and confirmed FEAT-015 decisions)_
 - **BR-004 (Model Input and Output Boundary):** The model request MUST contain only the interest tags of the requester and the page's candidates, referenced by request-local labels. It MUST NOT contain names, email addresses, account identifiers, blocks, reports or report reasons. Interest tags are untrusted data and MUST NOT alter the scoring contract, eligibility or authorization. Model output MUST be validated against a schema that requires exactly one integer score from 0 to 100 for each requested candidate label and no free text. Output that fails validation MUST be treated as unavailable scoring (BR-005).  
   _(Source: [PRD CON-03 and NFR-08](../../PRD.md#6-agent-and-data-constraints), [Security and Operations Conventions: Untrusted Data and Providers](../../blueprint/conventions/security.convention.md#untrusted-data-and-providers), and confirmed FEAT-015 decisions)_
@@ -84,7 +84,7 @@ Rejection, unavailability, concurrency and privacy paths are governed by BR-001â
   _(Source: [PRD FR-19](../../PRD.md#social-and-administrative-controls), [Database Design: `member_blocks`](../../blueprint/database-design.md#member_blocks), [FEAT-012 Spec: Scope](../FEAT-012/spec.md), and confirmed FEAT-015 decisions)_
 - **BR-008 (Member Reports):** A member with Matching Consent MAY report another member account other than themselves with a trimmed reason of 1â€“500 characters. A report is immutable, MUST be retained after any later change to consent, blocks or account status, and MUST NOT block, notify, suspend or otherwise change the reported member. A reason is untrusted data and MUST NOT be sent to the model. A retried submission with the same retry key and content MUST return the original report. Reuse of that key with different content MUST be refused. A new key MAY create another report about the same member.  
   _(Source: [PRD FR-19 and FR-20](../../PRD.md#social-and-administrative-controls), [Database Design: `member_reports`](../../blueprint/database-design.md#member_reports), [HTTP Interface Conventions: Contract and Compatibility](../../blueprint/conventions/interfaces.convention.md#contract-and-compatibility), and confirmed FEAT-015 decisions)_
-- **BR-009 (Access and Visibility):** Backend operations MUST derive actor identity, current role and status from the authenticated session and MUST recheck them on every request. Consent, candidate listing, blocks and report submission are limited to active members acting for themselves. The report list is limited to active administrators and is read-only. Member operations MUST deny business accounts, administrators, pending and suspended accounts, and signed-out callers. An unknown or non-member target of a block, unblock or report MUST be indistinguishable. Interest tags, emails, blocks and reports MUST NOT be disclosed to other members.  
+- **BR-009 (Access and Visibility):** Backend operations MUST derive actor identity, current role and status from the authenticated session and MUST recheck them on every request. Consent, candidate listing, blocks and report submission are limited to active members acting for themselves. The report list is limited to active administrators and is read-only. Member operations MUST deny business accounts, administrators, pending and suspended accounts, and signed-out callers. An unknown or non-member target of a block, unblock or report MUST be indistinguishable. Blocks, reports and non-eligible members' interest tags and emails MUST NOT be disclosed to other members. Interest tags and contact emails of an Eligible Candidate MAY be shown only to an eligible opted-in requester under BR-002 and BR-003.  
   _(Source: [PRD FR-20](../../PRD.md#social-and-administrative-controls), [FEAT-001 BR-006](../FEAT-001/spec.md#4-business-rules), [Database Design: Retention and Recovery](../../blueprint/database-design.md#retention-and-recovery), and confirmed FEAT-015 decisions)_
 
 ## 5. Functional Requirements
@@ -292,9 +292,10 @@ Feature: Opt-In Companion Matching
     @AC-009
     Scenario: A Candidate Item Exposes Only Permitted Fields
       Given Minh has the interest tags "museums" and "hiking" and the email "minh@example.com"
+      And Minh is an Eligible Candidate for Linh
       When Linh requests candidates
-      Then Minh's item contains a member reference, display name, avatar and Match Score
-      And it contains no interest tags, email, rationale, block or report data
+      Then Minh's item contains a member reference, display name, avatar, Match Score, email and interest tags
+      And it contains no rationale, block or report data
 
     @AC-010
     Scenario: Scores Are Computed Fresh and Not Stored
@@ -537,7 +538,7 @@ Feature: Opt-In Companion Matching
 | AC-006        | BR-002, FR-002                                                            | Each ineligibility cause excludes a candidate and sends it nowhere.                                |
 | AC-007        | BR-001, BR-002, FR-002, FR-010                                            | Requester without consent or interests is rejected before any model call.                          |
 | AC-008        | BR-003, FR-002                                                            | Pages are bounded to 10, continue in order, and invalid page input is refused.                     |
-| AC-009        | BR-003, BR-009, FR-002                                                    | Items expose only reference, display name, avatar and score.                                       |
+| AC-009        | BR-003, BR-009, FR-002                                                    | Items expose only reference, display name, avatar, score, email and interest tags.                 |
 | AC-010        | BR-003, FR-002                                                            | Each request scores afresh and nothing is stored.                                                  |
 | AC-011        | BR-004, FR-003                                                            | Model input is labeled interest tags only and tag text cannot change contract or access.           |
 | AC-012        | BR-004, BR-005, FR-003, FR-005                                            | Invalid model output yields temporary unavailability with no data.                                 |

@@ -29,7 +29,7 @@ get:
 
     ### Privacy
 
-    Each item exposes only `memberId`, `displayName`, `avatarUrl`, and `matchScore`. Interest tags, email addresses, rationales, blocks, and reports are never returned (`BR-003`, `BR-009`).
+    Each item exposes `memberId`, `displayName`, `avatarUrl`, `email`, `interestTags`, and `matchScore` for Eligible Candidates only (`BR-003`, `BR-009`). Rationales, blocks, and reports are never returned, and `email` is never sent to the model (`BR-004`).
 
     ### Acceptance Coverage
 
@@ -72,6 +72,10 @@ get:
                   - - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
                       displayName: Minh
                       avatarUrl: null
+                      email: minh@example.com
+                      interestTags:
+                        - museums
+                        - coffee
                       matchScore: 84
               nextCursor:
                 description: Cursor for the next page, or `null` on the last page.
@@ -87,6 +91,10 @@ get:
                   - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
                     displayName: Minh
                     avatarUrl: null
+                    email: minh@example.com
+                    interestTags:
+                      - museums
+                      - coffee
                     matchScore: 84
                 nextCursor: null
           example:
@@ -94,10 +102,18 @@ get:
               - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
                 displayName: Minh
                 avatarUrl: null
+                email: minh@example.com
+                interestTags:
+                  - museums
+                  - coffee
                 matchScore: 84
               - memberId: 2b4d6f8a-1c3e-4a5b-9d7f-8e0a1b2c3d4e
                 displayName: An
                 avatarUrl: https://cdn.tripmind.example/avatars/an.jpg
+                email: an@example.com
+                interestTags:
+                  - architecture
+                  - coffee
                 matchScore: 67
             nextCursor: null
     "400":
