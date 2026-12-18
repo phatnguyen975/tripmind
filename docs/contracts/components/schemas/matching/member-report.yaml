@@ -1,0 +1,39 @@
+type: object
+description: Confirmation of an immutable member report submitted by the signed-in member (`BR-008`).
+additionalProperties: false
+required:
+  - reportId
+  - reportedMemberId
+  - reason
+  - reportedAt
+properties:
+  reportId:
+    type: string
+    format: uuid
+    description: Stable identifier of the stored member report.
+    examples:
+      - 3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d
+  reportedMemberId:
+    type: string
+    format: uuid
+    description: Account identifier of the reported member.
+    examples:
+      - 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+  reason:
+    type: string
+    minLength: 1
+    maxLength: 500
+    description: Trimmed report reason (`1`–`500` characters). Stored as untrusted data and never sent to the model.
+    examples:
+      - Profile appears to impersonate another person
+  reportedAt:
+    type: string
+    format: date-time
+    description: Server timestamp when the report was recorded.
+    examples:
+      - "2026-12-19T02:20:00Z"
+examples:
+  - reportId: 3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d
+    reportedMemberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+    reason: Profile appears to impersonate another person
+    reportedAt: "2026-12-19T02:20:00Z"

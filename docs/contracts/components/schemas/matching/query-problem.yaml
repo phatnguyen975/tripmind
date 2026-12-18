@@ -1,0 +1,46 @@
+description: Problem for a rejected companion-matching or member-report list query. `invalidParameters` is present for `invalid-matching-query` and `invalid-member-report-query`.
+allOf:
+  - $ref: ../accounts/problem.yaml
+  - type: object
+    properties:
+      invalidParameters:
+        type: array
+        description: Each rejected query parameter and the reason.
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required:
+            - name
+            - code
+            - message
+          properties:
+            name:
+              type: string
+              description: Query parameter name.
+              examples:
+                - limit
+            code:
+              type: string
+              description: Stable reason code.
+              enum:
+                - unknownParameter
+                - invalidFormat
+                - outOfRange
+                - repeated
+              examples:
+                - outOfRange
+            message:
+              type: string
+              minLength: 1
+              examples:
+                - Choose a limit between 1 and 10.
+examples:
+  - type: urn:tripmind:problem:invalid-matching-query
+    title: List parameters could not be accepted
+    status: 400
+    detail: Correct the listed parameters and try again.
+    invalidParameters:
+      - name: limit
+        code: outOfRange
+        message: Choose a limit between 1 and 10.

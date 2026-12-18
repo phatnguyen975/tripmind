@@ -1,0 +1,8 @@
+name: cursor
+in: query
+description: Opaque pagination cursor returned in `nextCursor` by the previous page. Follow unchanged with the same filter parameters.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 512
+example: eyJvIjoiMjAyNi0xMi0xOFQwODowMDowMFoiLCJpZCI6IjRmNmQyYTFiLThjM2UtNGU3YS1iMWQyLTlhMGM1ZTZmN2E4MSJ9

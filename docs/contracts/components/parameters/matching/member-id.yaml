@@ -1,0 +1,8 @@
+name: memberId
+in: path
+required: true
+description: Stable account identifier of the target member.
+schema:
+  type: string
+  format: uuid
+example: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c

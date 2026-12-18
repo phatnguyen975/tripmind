@@ -41,6 +41,8 @@ For shared itinerary editing, read and update the [saved schedule](paths/plannin
 
 For scheduled stop reports, travelers submit and list schedule-scoped reports under [schedule stop reports](paths/stop-feedback/schedule-stop-reports.yaml) and list their own accessible reports under [my stop reports](paths/stop-feedback/stop-reports.yaml). Administrators list all reports under [admin stop reports](paths/stop-feedback/admin-stop-reports.yaml) and inspect linked sanitized agent run evidence at [admin stop report detail](paths/stop-feedback/admin-stop-report.yaml). See the [FEAT-011 interface notes](../features/FEAT-011/api-contract.md) and [FEAT-011 specification](../features/FEAT-011/spec.md).
 
+For opt-in companion matching, active members manage consent at [matching consent](paths/matching/consent.yaml), browse on-demand scored candidates at [matching candidates](paths/matching/candidates.yaml), manage outgoing blocks at [matching blocks](paths/matching/blocks.yaml) and [matching block](paths/matching/block.yaml), and submit reports at [matching reports](paths/matching/reports.yaml). Administrators list member reports read-only at [admin member reports](paths/matching/admin-member-reports.yaml). See the [FEAT-015 interface notes](../features/FEAT-015/api-contract.md) and [FEAT-015 specification](../features/FEAT-015/spec.md).
+
 ## Run Against the Backend
 
 Contract tests use `API_BASE_URL`, or the server URL in OpenAPI if unset. Start an isolated backend using the [backend guide](../../apps/backend/README.md), then run:

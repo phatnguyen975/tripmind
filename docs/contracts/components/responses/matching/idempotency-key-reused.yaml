@@ -1,0 +1,13 @@
+description: The `Idempotency-Key` already belongs to an accepted member report from this account with a different target or reason (`BR-008`). Nothing is created. Use a new key for a new report.
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:idempotency-key-reused
+      title: This request key was already used
+      status: 409
+      detail: Use a new key for different report content.

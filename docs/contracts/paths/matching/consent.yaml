@@ -1,0 +1,132 @@
+get:
+  operationId: getMyMatchingConsent
+  tags:
+    - Companion Matching
+  summary: Read the signed-in member's companion matching consent state
+  description: |-
+    ### Access
+
+    Requires an active `member` account (`BR-009`). The backend derives ownership from the current bearer session. Signed-out callers receive `401 invalid-access-token`; `business`, `admin`, and pending or suspended accounts receive `403 access-denied`.
+
+    ### Response
+
+    Returns whether the member currently holds companion matching consent (`optedIn`), the timestamp when current consent took effect (`optedInAt`, or `null` when opted out), and whether the member currently has at least one saved interest tag (`hasInterests`). The web client uses `hasInterests` to show an interest requirement prompt or gate `GET /matching/candidates` without an extra profile call.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-015 `AC-001`, `AC-003`, `AC-004`, and `AC-029`.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: Current companion matching consent state.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/matching/matching-consent.yaml
+          example:
+            optedIn: true
+            optedInAt: "2026-12-19T02:00:00Z"
+            hasInterests: true
+    "401":
+      $ref: ../../components/responses/matching/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/matching/member-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+put:
+  operationId: optInToMatching
+  tags:
+    - Companion Matching
+  summary: Opt in to companion matching
+  description: |-
+    ### Access
+
+    Requires an active `member` account (`BR-001`, `BR-009`). Signed-out callers receive `401 invalid-access-token`; `business`, `admin`, and pending or suspended accounts receive `403 access-denied`.
+
+    ### Effect and Idempotency
+
+    Records companion matching consent for the signed-in member and returns the updated consent state (`200`). The request has no body.
+
+    - If the member is opted out and has at least one saved interest tag, TripMind records `optedInAt` and makes the member eligible to appear in other eligible members' candidate lists.
+    - If the member is already opted in, TripMind leaves consent unchanged and preserves the original `optedInAt` timestamp and list position (`BR-001`). Concurrent duplicate opt-in requests are idempotent.
+    - Previously created blocks remain intact across opt-out and opt-in (`BR-007`).
+
+    ### Order of Checks
+
+    1. Access: `401 invalid-access-token`, then `403 access-denied`.
+    2. Precondition: if currently opted out and the member has no saved interest tags, return `409 matching-interests-required` and leave consent unchanged.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-015 `AC-001`, `AC-002`, `AC-003`, `AC-021`, and `AC-029`.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The member is opted in to companion matching.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/matching/matching-consent.yaml
+          example:
+            optedIn: true
+            optedInAt: "2026-12-19T02:00:00Z"
+            hasInterests: true
+    "401":
+      $ref: ../../components/responses/matching/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/matching/member-forbidden.yaml
+    "409":
+      $ref: ../../components/responses/matching/interests-required.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+delete:
+  operationId: optOutOfMatching
+  tags:
+    - Companion Matching
+  summary: Opt out of companion matching
+  description: |-
+    ### Access
+
+    Requires an active `member` account (`BR-001`, `BR-009`). Signed-out callers receive `401 invalid-access-token`; `business`, `admin`, and pending or suspended accounts receive `403 access-denied`.
+
+    ### Effect and Idempotency
+
+    Clears companion matching consent for the signed-in member (`optedIn: false`, `optedInAt: null`) and returns the updated consent state (`200`). The request has no body.
+
+    - The member immediately ceases to appear in other members' candidate lists (including via the post-model recheck on in-flight scoring requests under `BR-005`) and loses access to candidate scoring, blocking, and reporting until opting in again.
+    - Existing blocks and submitted reports are retained (`BR-007`, `BR-008`).
+    - Repeating opt-out when already opted out is idempotent and returns `200` with `optedIn: false`.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-015 `AC-003`, `AC-013`, `AC-014`, `AC-021`, and `AC-029`.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The member is opted out of companion matching.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/matching/matching-consent.yaml
+          example:
+            optedIn: false
+            optedInAt: null
+            hasInterests: true
+    "401":
+      $ref: ../../components/responses/matching/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/matching/member-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

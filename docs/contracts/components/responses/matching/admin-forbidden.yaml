@@ -1,0 +1,13 @@
+description: Only active `admin` accounts can read the member report list (`BR-009`). Members, business accounts, and pending or suspended accounts receive `access-denied` without revealing report data.
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:access-denied
+      title: Administrator access required
+      status: 403
+      detail: Only active administrators can inspect member reports.

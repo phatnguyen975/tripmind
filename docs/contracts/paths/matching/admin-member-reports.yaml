@@ -1,0 +1,123 @@
+get:
+  operationId: listAdminMemberReports
+  tags:
+    - Companion Matching
+  summary: List and filter member reports for administrators
+  description: |-
+    ### Access
+
+    Requires an active `admin` account (`BR-009`). Signed-out callers receive `401 invalid-access-token`; `member`, `business`, and pending or suspended accounts receive `403 access-denied`.
+
+    ### Content and Retention
+
+    Returns a read-only list of immutable member reports, retained even after either member opts out, blocks, or is suspended (`BR-008`, `FR-009`). Each item includes `reportId`, `reason`, `reportedAt`, and the `accountId` and `displayName` of both `reporter` and `reportedMember`. Email addresses and interest tags are strictly excluded. No triage, edit, or delete operation exists in FEAT-015.
+
+    ### Filters and Pagination
+
+    - Optional filters: `reporterId` (UUID) and `reportedMemberId` (UUID).
+    - Ordering: newest `reportedAt` first, tie-broken deterministically by `reportId`.
+    - Follow `nextCursor` unchanged with the same filter parameters; `limit` (`1`–`50`, default `20`) may change. `nextCursor` is `null` on the last page. An empty `items` array is valid.
+    - Unknown, repeated, or malformed parameters, or `limit` outside `1`–`50`, return `400 invalid-member-report-query`.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-015 `AC-026`, `AC-027`, and `AC-028`.
+  security:
+    - accessToken: []
+  parameters:
+    - name: reporterId
+      in: query
+      description: Filter reports submitted by a specific member account.
+      schema:
+        type: string
+        format: uuid
+      example: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+    - name: reportedMemberId
+      in: query
+      description: Filter reports targeting a specific member account.
+      schema:
+        type: string
+        format: uuid
+      example: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+    - name: limit
+      in: query
+      description: Maximum number of member reports to return on this page (`1`–`50`, default `20`).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    - $ref: ../../components/parameters/matching/cursor.yaml
+  responses:
+    "200":
+      description: One page of member reports for administrator inspection.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Member reports on this page.
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/matching/admin-member-report.yaml
+                examples:
+                  - - reportId: 3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d
+                      reason: Profile appears to impersonate another person
+                      reportedAt: "2026-12-19T02:20:00Z"
+                      reporter:
+                        accountId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                        displayName: Linh
+                      reportedMember:
+                        accountId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+                        displayName: Minh
+              nextCursor:
+                description: Cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - null
+            examples:
+              - items:
+                  - reportId: 3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d
+                    reason: Profile appears to impersonate another person
+                    reportedAt: "2026-12-19T02:20:00Z"
+                    reporter:
+                      accountId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                      displayName: Linh
+                    reportedMember:
+                      accountId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+                      displayName: Minh
+                nextCursor: null
+          example:
+            items:
+              - reportId: 3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d
+                reason: Profile appears to impersonate another person
+                reportedAt: "2026-12-19T02:20:00Z"
+                reporter:
+                  accountId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+                  displayName: Linh
+                reportedMember:
+                  accountId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+                  displayName: Minh
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/matching/invalid-member-report-query.yaml
+    "401":
+      $ref: ../../components/responses/matching/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/matching/admin-forbidden.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

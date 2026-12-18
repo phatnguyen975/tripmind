@@ -1,0 +1,96 @@
+get:
+  operationId: listMyMatchingBlocks
+  tags:
+    - Companion Matching
+  summary: List members blocked by the signed-in member
+  description: |-
+    ### Access and Preconditions
+
+    Requires an active `member` account (`BR-009`) with companion matching consent (`BR-007`).
+
+    - Signed-out callers receive `401 invalid-access-token`.
+    - `business`, `admin`, and pending or suspended accounts receive `403 access-denied`.
+    - Opted-out members receive `409 matching-consent-required`.
+
+    ### Privacy and Pagination
+
+    - Returns only outgoing blocks owned by the signed-in member (`BR-007`). Members who have blocked the requester are never disclosed.
+    - Ordering: newest `blockedAt` first, tie-broken deterministically by `memberId`.
+    - Follow `nextCursor` unchanged; `limit` (`1`–`50`, default `20`) may change. `nextCursor` is `null` on the last page. An empty `items` array is valid.
+    - Unknown, repeated, or malformed parameters, or `limit` outside `1`–`50`, return `400 invalid-matching-query`.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-015 `AC-018`, `AC-019`, `AC-021`, and `AC-029`.
+  security:
+    - accessToken: []
+  parameters:
+    - name: limit
+      in: query
+      description: Maximum number of blocked members to return on this page (`1`–`50`, default `20`).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+      example: 20
+    - $ref: ../../components/parameters/matching/cursor.yaml
+  responses:
+    "200":
+      description: One page of members blocked by the signed-in member.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Outgoing blocks owned by the signed-in member on this page.
+                maxItems: 50
+                items:
+                  $ref: ../../components/schemas/matching/blocked-member.yaml
+                examples:
+                  - - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+                      displayName: Minh
+                      avatarUrl: null
+                      blockedAt: "2026-12-19T02:15:00Z"
+              nextCursor:
+                description: Cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - null
+            examples:
+              - items:
+                  - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+                    displayName: Minh
+                    avatarUrl: null
+                    blockedAt: "2026-12-19T02:15:00Z"
+                nextCursor: null
+          example:
+            items:
+              - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+                displayName: Minh
+                avatarUrl: null
+                blockedAt: "2026-12-19T02:15:00Z"
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/matching/invalid-matching-query.yaml
+    "401":
+      $ref: ../../components/responses/matching/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/matching/member-forbidden.yaml
+    "409":
+      $ref: ../../components/responses/matching/consent-required.yaml
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

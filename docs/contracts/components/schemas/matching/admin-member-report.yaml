@@ -1,0 +1,77 @@
+type: object
+description: Read-only member report item for administrator inspection (`FR-009`). Strictly excludes email addresses and interest tags.
+additionalProperties: false
+required:
+  - reportId
+  - reason
+  - reportedAt
+  - reporter
+  - reportedMember
+properties:
+  reportId:
+    type: string
+    format: uuid
+    description: Stable identifier of the member report.
+    examples:
+      - 3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d
+  reason:
+    type: string
+    minLength: 1
+    maxLength: 500
+    description: Trimmed report reason submitted by the reporter.
+    examples:
+      - Profile appears to impersonate another person
+  reportedAt:
+    type: string
+    format: date-time
+    description: Server timestamp when the report was submitted.
+    examples:
+      - "2026-12-19T02:20:00Z"
+  reporter:
+    type: object
+    description: Account reference and display name of the member who submitted the report.
+    additionalProperties: false
+    required:
+      - accountId
+      - displayName
+    properties:
+      accountId:
+        type: string
+        format: uuid
+        examples:
+          - 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+      displayName:
+        type: string
+        minLength: 1
+        maxLength: 120
+        examples:
+          - Linh
+  reportedMember:
+    type: object
+    description: Account reference and display name of the reported member.
+    additionalProperties: false
+    required:
+      - accountId
+      - displayName
+    properties:
+      accountId:
+        type: string
+        format: uuid
+        examples:
+          - 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+      displayName:
+        type: string
+        minLength: 1
+        maxLength: 120
+        examples:
+          - Minh
+examples:
+  - reportId: 3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d
+    reason: Profile appears to impersonate another person
+    reportedAt: "2026-12-19T02:20:00Z"
+    reporter:
+      accountId: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81
+      displayName: Linh
+    reportedMember:
+      accountId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+      displayName: Minh

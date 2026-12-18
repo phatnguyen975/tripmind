@@ -1,0 +1,20 @@
+description: |-
+  The administrator member report list query could not be accepted.
+
+  `invalid-member-report-query` lists each rejected parameter: unknown parameters, repeated parameters, `limit` outside `1`–`50`, malformed `cursor`, or invalid UUID filter values (`reporterId`, `reportedMemberId`).
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/matching/query-problem.yaml
+    example:
+      type: urn:tripmind:problem:invalid-member-report-query
+      title: List parameters could not be accepted
+      status: 400
+      detail: Correct the listed parameters and try again.
+      invalidParameters:
+        - name: reportedMemberId
+          code: invalidFormat
+          message: Provide a valid UUID for reportedMemberId.

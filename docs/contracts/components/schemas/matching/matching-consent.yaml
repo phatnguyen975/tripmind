@@ -1,0 +1,30 @@
+type: object
+description: Current companion matching consent state for the signed-in active member.
+additionalProperties: false
+required:
+  - optedIn
+  - optedInAt
+  - hasInterests
+properties:
+  optedIn:
+    type: boolean
+    description: Whether the member currently holds companion matching consent (`BR-001`).
+    examples:
+      - true
+  optedInAt:
+    description: Timestamp when the current consent took effect, or `null` when opted out. Preserved on repeated opt-in.
+    oneOf:
+      - type: string
+        format: date-time
+      - type: "null"
+    examples:
+      - "2026-12-19T02:00:00Z"
+  hasInterests:
+    type: boolean
+    description: Whether the member currently has at least one saved interest tag. Opt-in and candidate scoring require `true` (`BR-001`, `BR-002`).
+    examples:
+      - true
+examples:
+  - optedIn: true
+    optedInAt: "2026-12-19T02:00:00Z"
+    hasInterests: true

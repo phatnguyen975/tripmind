@@ -1,0 +1,146 @@
+post:
+  operationId: submitMemberReport
+  tags:
+    - Companion Matching
+  summary: Submit an immutable report about another member
+  description: |-
+    ### Access and Preconditions
+
+    Requires an active `member` account (`BR-009`) with companion matching consent (`BR-008`).
+
+    - Signed-out callers receive `401 invalid-access-token`.
+    - `business`, `admin`, and pending or suspended accounts receive `403 access-denied`.
+    - Opted-out members receive `409 matching-consent-required`.
+
+    ### Effect
+
+    Stores an immutable member report with the trimmed `reason` (`1`–`500` characters) and server `reportedAt` timestamp (`BR-008`). Submitting a report does not block, notify, suspend, or otherwise alter the reported member, and the reason is never sent to the model.
+
+    ### Idempotency
+
+    `Idempotency-Key` is scoped to the requesting member's report submissions. A key is bound only when a report is accepted; rejected requests bind nothing (`BR-008`).
+
+    - Same key with the same `reportedMemberId` and trimmed `reason`: `200` returning the original stored report without creating a duplicate.
+    - Concurrent identical requests store at most one report: one receives `201` and the rest receive `200`.
+    - Same key with a different `reportedMemberId` or trimmed `reason`: `409 idempotency-key-reused`.
+    - A new key may submit another report about the same member.
+
+    ### Order of Checks
+
+    1. Access: `401 invalid-access-token`, then `403 access-denied`.
+    2. Consent: `409 matching-consent-required`.
+    3. Request framing: `415 unsupported-media-type`, then `400 invalid-idempotency-key` or `invalid-json`.
+    4. Input validation: `422 invalid-input` for missing/malformed fields, blank or over-length trimmed `reason` (`> 500` chars), or self-report (`reportedMemberId` equals the signed-in member).
+    5. Key replay check: `200` replay or `409 idempotency-key-reused`.
+    6. Target lookup: unknown account or non-`member` account both return `404 member-not-found` so they remain indistinguishable (`BR-009`).
+
+    ### Acceptance Coverage
+
+    Supports FEAT-015 `AC-023`, `AC-024`, `AC-025`, and `AC-029`.
+  security:
+    - accessToken: []
+  parameters:
+    - $ref: ../../components/parameters/matching/idempotency-key.yaml
+  requestBody:
+    required: true
+    description: Target member and report reason.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - reportedMemberId
+            - reason
+          properties:
+            reportedMemberId:
+              type: string
+              format: uuid
+              description: Account identifier of the member being reported (must differ from the reporter).
+              examples:
+                - 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+            reason:
+              type: string
+              minLength: 1
+              maxLength: 500
+              description: Concern submitted by the reporter (`1`–`500` characters after trimming leading and trailing whitespace).
+              examples:
+                - Profile appears to impersonate another person
+        example:
+          reportedMemberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+          reason: Profile appears to impersonate another person
+  responses:
+    "200":
+      description: Replay of an accepted report with the same `Idempotency-Key` and content.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/matching/member-report.yaml
+    "201":
+      description: Immutable member report recorded.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/matching/member-report.yaml
+    "400":
+      $ref: ../../components/responses/matching/request-unreadable.yaml
+    "401":
+      $ref: ../../components/responses/matching/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/matching/member-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/matching/member-not-found.yaml
+    "409":
+      description: |-
+        The request conflicts with current consent or an existing `Idempotency-Key`.
+
+        - `matching-consent-required`: the requester is opted out (`BR-008`).
+        - `idempotency-key-reused`: the key was already used for a different `reportedMemberId` or trimmed `reason`.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            consentRequired:
+              value:
+                type: urn:tripmind:problem:matching-consent-required
+                title: Matching consent is required
+                status: 409
+                detail: Opt in to companion matching before using this feature.
+            keyReused:
+              value:
+                type: urn:tripmind:problem:idempotency-key-reused
+                title: This request key was already used
+                status: 409
+                detail: Use a new key for different report content.
+    "415":
+      $ref: ../../components/responses/accounts/unsupported-media-type.yaml
+    "422":
+      description: One or more report fields failed validation (`invalid-input`), including blank or over-length trimmed `reason` or reporting one's own account. Nothing is stored.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Invalid request fields
+            status: 422
+            detail: Correct the listed fields and try again.
+            errors:
+              - pointer: /reason
+                code: invalid
+                message: Enter a nonblank reason of at most 500 characters.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

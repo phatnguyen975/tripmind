@@ -1,0 +1,138 @@
+get:
+  operationId: listMatchingCandidates
+  tags:
+    - Companion Matching
+  summary: List eligible companion candidates with on-demand AI match scores
+  description: |-
+    ### Access and Preconditions
+
+    Requires an active `member` account (`BR-009`) that currently holds companion matching consent (`BR-001`) and has at least one saved interest tag (`BR-002`).
+
+    - Signed-out callers receive `401 invalid-access-token`.
+    - `business`, `admin`, and pending or suspended accounts receive `403 access-denied`.
+    - Opted-out members receive `409 matching-consent-required` before any model call.
+    - Opted-in members with no interest tags receive `409 matching-interests-required` before any model call.
+
+    ### Eligibility, Ordering, and Pagination
+
+    - Returns distinct active members who hold matching consent, have at least one interest tag, and have no block in either direction with the requester (`BR-002`).
+    - Ordering: most recent `optedInAt` first, tie-broken deterministically by `memberId` (`BR-003`). Lists are never globally sorted by `matchScore`.
+    - Follow `nextCursor` unchanged; `limit` (`1`–`10`, default `10`) may change. `nextCursor` is `null` on the last page. An empty `items` array is valid and makes no model call.
+    - Unknown, repeated, or malformed parameters, or `limit` outside `1`–`10`, return `400 invalid-matching-query`.
+
+    ### On-Demand Scoring, Recheck, and Unavailability
+
+    - Scores (`0`–`100` integers) are computed on demand for the selected page using only request-local labeled interest tags (`BR-003`, `BR-004`). Scores are never persisted.
+    - After the model responds, TripMind validates the response schema and rechecks eligibility for the requester and every candidate on the page (`BR-005`). Candidates who became ineligible during scoring are omitted without backfilling; if the requester became ineligible, no scores are returned (`403` or `409`).
+    - Provider failure, timeout, matching quota or spending-cap exhaustion, invalid model output, or a reached matching concurrency limit returns `503 matching-unavailable` with no candidates, partial scores, or fallback scores (`BR-005`, `BR-006`).
+    - Matching uses its own provider credential, quota, spending cap, and concurrency limit and never affects Agent Mode planning runs, daily allowances (`FR-23`), or Manual Mode (`BR-006`).
+
+    ### Privacy
+
+    Each item exposes only `memberId`, `displayName`, `avatarUrl`, and `matchScore`. Interest tags, email addresses, rationales, blocks, and reports are never returned (`BR-003`, `BR-009`).
+
+    ### Acceptance Coverage
+
+    Supports FEAT-015 `AC-004`–`AC-017` and `AC-029`.
+  security:
+    - accessToken: []
+  parameters:
+    - name: limit
+      in: query
+      description: Maximum number of candidates to score and return on this page (`1`–`10`, default `10`).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 10
+        default: 10
+      example: 10
+    - $ref: ../../components/parameters/matching/cursor.yaml
+  responses:
+    "200":
+      description: One page of eligible companion candidates with on-demand AI match scores.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - items
+              - nextCursor
+            properties:
+              items:
+                type: array
+                description: Eligible candidates on this page with their computed `matchScore`. May contain fewer than `limit` items if candidates became ineligible during scoring.
+                maxItems: 10
+                items:
+                  $ref: ../../components/schemas/matching/matching-candidate.yaml
+                examples:
+                  - - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+                      displayName: Minh
+                      avatarUrl: null
+                      matchScore: 84
+              nextCursor:
+                description: Cursor for the next page, or `null` on the last page.
+                oneOf:
+                  - type: string
+                    minLength: 1
+                    maxLength: 512
+                  - type: "null"
+                examples:
+                  - null
+            examples:
+              - items:
+                  - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+                    displayName: Minh
+                    avatarUrl: null
+                    matchScore: 84
+                nextCursor: null
+          example:
+            items:
+              - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+                displayName: Minh
+                avatarUrl: null
+                matchScore: 84
+              - memberId: 2b4d6f8a-1c3e-4a5b-9d7f-8e0a1b2c3d4e
+                displayName: An
+                avatarUrl: https://cdn.tripmind.example/avatars/an.jpg
+                matchScore: 67
+            nextCursor: null
+    "400":
+      $ref: ../../components/responses/matching/invalid-matching-query.yaml
+    "401":
+      $ref: ../../components/responses/matching/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/matching/member-forbidden.yaml
+    "409":
+      description: |-
+        The requester does not currently meet the matching preconditions (`BR-001`, `BR-002`). No model call is made (or scores are withheld if eligibility was lost during scoring).
+
+        - `matching-consent-required`: the member is opted out.
+        - `matching-interests-required`: the member is opted in but has no saved interest tags.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          examples:
+            consentRequired:
+              value:
+                type: urn:tripmind:problem:matching-consent-required
+                title: Matching consent is required
+                status: 409
+                detail: Opt in to companion matching before using this feature.
+            interestsRequired:
+              value:
+                type: urn:tripmind:problem:matching-interests-required
+                title: At least one interest tag is required
+                status: 409
+                detail: Add at least one interest tag to your profile before opting in or viewing match scores.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+    "503":
+      $ref: ../../components/responses/matching/scoring-unavailable.yaml

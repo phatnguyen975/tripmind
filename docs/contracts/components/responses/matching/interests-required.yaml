@@ -1,0 +1,13 @@
+description: The member must have at least one saved interest tag to opt in or request companion match scores (`BR-001`, `BR-002`).
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:matching-interests-required
+      title: At least one interest tag is required
+      status: 409
+      detail: Add at least one interest tag to your profile before opting in or viewing match scores.

@@ -1,0 +1,16 @@
+description: |-
+  Companion match scoring is temporarily unavailable (`BR-005`, `FR-005`).
+
+  Returned when the model provider fails, times out, exhausts its matching quota or spending cap, returns invalid output (`BR-004`), or when the matching in-flight concurrency limit is reached (`BR-006`). No candidates, partial scores, or fallback scores are returned. Retry later; planning runs and Manual Mode remain unaffected.
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:matching-unavailable
+      title: Companion matching is temporarily unavailable
+      status: 503
+      detail: Match scores could not be calculated right now. Please try again later.

@@ -1,0 +1,13 @@
+description: The member must hold companion matching consent before performing this operation (`BR-001`, `BR-002`, `BR-007`, `BR-008`).
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:matching-consent-required
+      title: Matching consent is required
+      status: 409
+      detail: Opt in to companion matching before using this feature.
