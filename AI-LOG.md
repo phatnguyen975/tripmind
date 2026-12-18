@@ -421,6 +421,21 @@ By hand: approved every paid run. The waiting script ran nothing more once the p
 
 ---
 
+## 2026-12-16 — CI Change Detection Scoping (`PR #790`)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: keep CI change detection from triggering unrelated jobs on unowned files while still allowing explicit full CI runs.
+Kept: workspace-scoped path filters in `scripts/ci/detect-changes.mjs`.
+Changed: updated change detection to default-skip unowned files unless full CI is explicitly triggered (`7c310f0`).
+Rejected: AI suggestion to run every heavy suite unconditionally on doc-only edits — rejected to keep PR feedback fast while preserving explicit full-CI triggers.
+By hand: verified `scripts/ci/*.test.mjs` and merged PR #790.
+```
+
+---
+
 ## 2026-12-17 — Travel-Gap Settling Candidate (dropped)
 
 - **Member:** Nguyễn Thành Tiến
@@ -462,4 +477,79 @@ Kept: three sampled check removals that each failed their tests, the commit orde
 Changed: the first draft said that every test fails when its check is removed, although only three checks were tried. It now says the removals are a sample. The test-only tables for the fixed rules and the direct requests were dropped, because Nguyễn Tấn Phát recorded the same rules with requests sent to the deployment.
 Rejected: claiming that the injection cases were committed before the code that handles them. Git shows o08 and o09 landed on December 15, after that code, and PA4.md says so.
 By hand: chose to continue on Nguyễn Tấn Phát's branch and drop the earlier draft branch.
+```
+
+---
+
+## 2026-12-17 — PA#4 Guardrails, Deployed Verification & Self-Assessment (`FEAT-007-T04`, `PR #792`)
+
+- **Member:** Nguyễn Tấn Phát & Nguyễn Thành Tiến
+
+```text
+Tool: Gemini (Nguyễn Tấn Phát) / Claude Code (Nguyễn Thành Tiến)
+Asked for: verify all five fixed rules and human gates against the live deployment, run check-removal mutations across all rules, sync agent E2E journeys with the pre-fetched proposal stage, and draft `SELF_ASSESSMENT_REPORT.md`.
+Kept: live deployment checks against `tripmind-5bn.pages.dev` and `tripmind-backend-ioks.onrender.com` using synthetic `PA3 Demo Group` accounts (`0bb932c`) and ten check-removal tests (`1fab958`).
+Changed: synced `apps/web/tests/e2e/journeys/plans/agent-*.spec.ts` (`64a5a72`) after pre-fetching proposal data, and scoped Criterion 1 and 5 claims honestly in `SELF_ASSESSMENT_REPORT.md` (`52f406d`, `3e51689`) to reflect injection commit order and the unassigned red-team target.
+Rejected: AI draft claiming full 20/20 on Criterion 1 despite `o08`/`o09` landing after their handler — rejected and documented explicitly in `PA4.md` and `SELF_ASSESSMENT_REPORT.md`.
+By hand: executed deployed attack and direct-request checks, verified no API keys in the deployed JS bundle, and confirmed `docs/red-team/README.md`.
+```
+
+---
+
+## 2026-12-18 — Shared Itinerary Backend, Proposal Repair & Revision Replay (`FEAT-014-T01`, `T02`, `PR #797`, `#803`)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: implement revision-pinned schedule reads, atomic shared-edit evaluation with review digests, atomic schedule updates, and single proposal repair with unified 8-candidate prompts.
+Kept: PostgreSQL revision-pinned read/write queries, server-side validator re-evaluation on shared edits, and `proposal-22` unified prompt (`72e6160`, `72149c6`).
+Changed: added single proposal repair for undecodable proposal turns and updated integration mocks and proposal turn-count tests (`70ae969`, `266f3d7`).
+Rejected: AI suggestion to apply shared edits directly from client-computed totals without a server review digest — rejected so every shared edit is re-validated against current group caps and checked evidence before committing.
+By hand: ran backend PostgreSQL integration tests and live contract checks.
+```
+
+---
+
+## 2026-12-18 — Stop Feedback Specification & Design (`FEAT-011`, `PR #804`)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: author the `FEAT-011` scheduled stop feedback specification, OpenAPI contracts, data-impact assessment, UI prototype, and implementation ticket plan.
+Kept: structured spec/contract/data-impact/prototype workflow artifacts and ticket breakdown.
+Changed: bound each artifact revision in `docs/features/catalog.agenix.json` before moving to implementation planning.
+Rejected: AI proposal to bundle stop feedback directly into the planning-session endpoint — rejected to keep schedule execution feedback separate from itinerary planning boundaries.
+By hand: reviewed OpenAPI schema validation and UI prototype layout.
+```
+
+---
+
+## 2026-12-18 — Shared Itinerary Editor UI, Conflict Recovery & Integration (`FEAT-014-T03` to `T05`, `PR #814`, `#819`, `#826`)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: build the shared schedule editor UI, review dialog, stale-revision conflict/lost-response recovery, and full-stack Playwright/Postman integration suite.
+Kept: in-memory editor state model, review-before-save flow, and Chromium journey tests covering core editing, access denial, 320px accessibility, and conflict recovery.
+Changed: fixed `PlacePicker` opening when replacing a stop (`2b989b0`), removed unsupported `scope` option in E2E helpers (`86c1a9f`), and aligned candidate place counts (`07d12d0`).
+Rejected: AI suggestion to silently overwrite stale schedule revisions on `409` conflict — rejected so users explicitly review conflicts and recover without losing edits.
+By hand: verified manual shared-editing journeys and marked `FEAT-014` DONE.
+```
+
+---
+
+## 2026-12-18 — PA#4 Model Switch, Repeated Dev Runs & Evidence Sync (`docs/pa4-eval-rerun`)
+
+- **Member:** Nguyễn Tấn Phát
+
+```text
+Tool: Gemini
+Asked for: rerun the 3 repeated dev-set evaluations on `7ba7cc0` with `phamhuyhoang28072005/gemini-3.8-flash-high`, retain new evidence under `tests/evaluation/dev-run/phase4-7ba7cc0/`, and sync submission documents (`PA4.md`, `SELF_ASSESSMENT_REPORT.md`, `README.md`) to remove old-run numbers.
+Kept: historical `tests/evaluation/dev-run/phase4-1ecba74/` evidence untouched on disk; all three passing batches on `7ba7cc0` (`12/12` plans, `100%` tool structure, `p90` 17.057–21.538 s).
+Changed: updated `PA4.md`, `SELF_ASSESSMENT_REPORT.md`, and `README.md` with the new model, `p90 < 30s` (`20/20` on Criterion 2, total `98/100`), and exact token/cost numbers from CI run `50293617400` (`212,444` input, `130,275` output, `44` calls, at least ~515 VND at CKEY's `715 / 2,535 VND` rate and `11.7 VND` per-call minimum).
+Rejected: keeping the second batch where `d08` hit `MISSING_PLAN` — discarded and re-run until all three batches passed; also rejected leaving stale `336,278 / 51,332` token and `560 VND` figures mixed with the new model name.
+By hand: configured `phamhuyhoang28072005/gemini-3.8-flash-high` in `apps/backend/.env`, removed the premature `pa4` tag locally and on `origin`, and verified offline rescoring on all three retained batches.
 ```
