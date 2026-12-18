@@ -1,9 +1,23 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { ApiError } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button } from "@/shared/ui";
-import { getSchedule, schedulesQueryKeys } from "../api/schedulesApi";
+import {
+  evaluateSharedScheduleEdit,
+  getSchedule,
+  schedulesQueryKeys,
+  updateSharedSchedule,
+} from "../api/schedulesApi";
+import {
+  sharedScheduleEvaluation,
+  type SharedScheduleEvaluation,
+} from "../api/scheduleSchemas";
 import { plansMessages } from "../locales/messages";
 import {
   planAccess,
@@ -18,12 +32,15 @@ import {
   removeStop,
   reorderStop,
   replaceStopPlace,
+  serializeSharedScheduleProposal,
   updateParticipantSelections,
   updateStopTime,
   type SharedScheduleProposal,
 } from "../model/sharedScheduleEdits";
 import { describeTrip } from "../model/tripLabels";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
+import { SharedEditEvaluationPanel } from "../ui/SharedEditEvaluationPanel";
+import { SharedEditReviewDialog } from "../ui/SharedEditReviewDialog";
 import { usePageHeading } from "../ui/usePageHeading";
 
 export type SharedScheduleEditPageProps = PlanAccessProps;
@@ -80,8 +97,12 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
 
   const kind = usePlanRequestOutcome(query.error, props);
   const schedule = query.data;
+  const [accessLostOutcome, setAccessLostOutcome] = useState<
+    "denied" | "notFound" | null
+  >(null);
   const load =
-    kind === "accessDenied"
+    accessLostOutcome ??
+    (kind === "accessDenied"
       ? "denied"
       : schedule
         ? "ready"
@@ -89,14 +110,25 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
           ? "notFound"
           : query.isError
             ? "error"
-            : "pending";
+            : "pending");
 
   const [draftProposal, setProposal] = useState<SharedScheduleProposal | null>(
     null,
   );
+  const [evaluation, setEvaluation] = useState<SharedScheduleEvaluation | null>(
+    null,
+  );
+  const [hasStaleReview, setHasStaleReview] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
+  const [isUnavailable, setIsUnavailable] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [previousTotalVnd, setPreviousTotalVnd] = useState<number | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [moveTargetStopId, setMoveTargetStopId] = useState<string | null>(null);
   const [leavePromptOpen, setLeavePromptOpen] = useState(false);
   const moveOpenerRef = useRef<HTMLButtonElement | null>(null);
+  const issueSummaryRef = useRef<HTMLHeadingElement | null>(null);
+  const queryClient = useQueryClient();
 
   const proposal =
     kind === "accessDenied" || kind === "scheduleNotFound"
@@ -118,6 +150,126 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
       const base = prev ?? proposal;
       return base ? updater(base) : null;
     });
+    if (evaluation) {
+      setEvaluation(null);
+      setHasStaleReview(true);
+    }
+    setIsUnavailable(false);
+  }
+
+  function handleAccessLoss(err: unknown): boolean {
+    if (!(err instanceof ApiError)) return false;
+    if (err.status === 401 || err.status === 403 || err.status === 404) {
+      setProposal(null);
+      setEvaluation(null);
+      setReviewOpen(false);
+      setAccessLostOutcome(err.status === 404 ? "notFound" : "denied");
+      return true;
+    }
+    return false;
+  }
+
+  async function handleCheckAndReview() {
+    if (!proposal || isChecking) return;
+    setIsChecking(true);
+    setIsUnavailable(false);
+    setHasStaleReview(false);
+    try {
+      const res = await evaluateSharedScheduleEdit(
+        client,
+        scheduleId,
+        serializeSharedScheduleProposal(proposal),
+        { locale },
+      );
+      setEvaluation(res);
+      setPreviousTotalVnd(null);
+      if (res.violations.length > 0 || !res.reviewDigest) {
+        setTimeout(() => issueSummaryRef.current?.focus(), 0);
+      } else {
+        setReviewOpen(true);
+      }
+    } catch (err) {
+      if (handleAccessLoss(err)) return;
+      if (err instanceof ApiError && err.status === 503) {
+        setIsUnavailable(true);
+      }
+    } finally {
+      setIsChecking(false);
+    }
+  }
+
+  async function handleConfirmUpdate() {
+    if (!proposal || !evaluation?.reviewDigest || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const updated = await updateSharedSchedule(
+        client,
+        scheduleId,
+        {
+          ...serializeSharedScheduleProposal(proposal),
+          reviewDigest: evaluation.reviewDigest,
+        },
+        { locale },
+      );
+      queryClient.setQueryData(
+        schedulesQueryKeys.one(accountId, locale, scheduleId),
+        updated,
+      );
+      await queryClient.invalidateQueries({
+        queryKey: schedulesQueryKeys.all(accountId),
+        exact: false,
+      });
+      setReviewOpen(false);
+      setProposal(null);
+      setEvaluation(null);
+      navigate(scheduleDetailPath, {
+        state: { returnTo, sharedEditUpdated: true },
+      });
+    } catch (err) {
+      if (handleAccessLoss(err)) return;
+      if (err instanceof ApiError) {
+        const problem = err.problem as
+          { type?: string; evaluation?: unknown } | undefined;
+        if (
+          err.status === 409 &&
+          problem?.type ===
+            "urn:tripmind:problem:shared-schedule-review-required"
+        ) {
+          const parsed = sharedScheduleEvaluation.safeParse(problem.evaluation);
+          if (parsed.success) {
+            setPreviousTotalVnd(evaluation.totalVnd);
+            setEvaluation(parsed.data);
+            return;
+          }
+        }
+        if (
+          err.status === 422 &&
+          problem?.type === "urn:tripmind:problem:schedule-invalid"
+        ) {
+          const parsed = sharedScheduleEvaluation.safeParse(problem.evaluation);
+          if (parsed.success) {
+            setEvaluation(parsed.data);
+            setReviewOpen(false);
+            setTimeout(() => issueSummaryRef.current?.focus(), 0);
+            return;
+          }
+        }
+        if (err.status === 503) {
+          setReviewOpen(false);
+          setIsUnavailable(true);
+        }
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  function handleGoToStop(stopId: string) {
+    const el = document.querySelector<HTMLElement>(
+      `[data-stop-id="${stopId}"]`,
+    );
+    el?.focus();
+    el?.scrollIntoView?.({ block: "center" });
   }
 
   const dirty = proposal ? isProposalDirty(proposal) : false;
@@ -464,18 +616,31 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
                 ))}
               </div>
 
-              <aside className="space-y-4 rounded-[var(--radius-surface)] border border-[var(--line)]/40 bg-[var(--surface)] p-5">
-                <h2 className="text-xl font-bold">
-                  {copy.sharedEditChecksHeading}
-                </h2>
-                <p className="text-sm text-[var(--muted)]">
-                  {copy.sharedEditChecksPlaceholder}
-                </p>
-              </aside>
+              <SharedEditEvaluationPanel
+                copy={copy}
+                evaluation={evaluation}
+                isChecking={isChecking}
+                isUnavailable={isUnavailable}
+                hasStaleReview={hasStaleReview}
+                issueSummaryRef={issueSummaryRef}
+                onCheck={handleCheckAndReview}
+                onOpenReview={() => setReviewOpen(true)}
+                onGoToStop={handleGoToStop}
+              />
             </div>
           </>
         )}
       </PlanAccessGate>
+
+      <SharedEditReviewDialog
+        open={reviewOpen}
+        copy={copy}
+        evaluation={evaluation}
+        previousTotalVnd={previousTotalVnd}
+        isSubmitting={isSubmitting}
+        onClose={() => setReviewOpen(false)}
+        onConfirm={handleConfirmUpdate}
+      />
 
       {moveTargetStopId && proposal && (
         <div

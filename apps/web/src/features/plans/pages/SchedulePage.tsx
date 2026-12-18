@@ -85,6 +85,14 @@ export function SchedulePage(props: SchedulePageProps) {
   const navigate = useNavigate();
   const [returnTo] = useState(() => readReturnTo(location.state));
   const [notice] = useState(() => readSaveNotice(location.state));
+  const [sharedEditUpdated] = useState(() =>
+    Boolean(
+      location.state &&
+      typeof location.state === "object" &&
+      "sharedEditUpdated" in location.state &&
+      location.state.sharedEditUpdated,
+    ),
+  );
   const cleared = useRef(false);
   useEffect(() => {
     if (!notice || cleared.current) return;
@@ -112,6 +120,14 @@ export function SchedulePage(props: SchedulePageProps) {
         <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">
           {trip?.dates ?? copy.scheduleTitle}
         </h1>
+        {sharedEditUpdated && (
+          <p
+            role="status"
+            className="rounded-[var(--radius-control)] border border-[var(--line)]/40 bg-[var(--soft)] px-3 py-2 text-sm font-semibold"
+          >
+            {copy.sharedEditUpdatedNotice}
+          </p>
+        )}
         {schedule?.sharedEdit?.state === "editable" && (
           <Link
             to={`/schedules/${encodeURIComponent(schedule.scheduleId)}/edit`}
