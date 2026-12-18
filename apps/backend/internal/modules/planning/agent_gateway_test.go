@@ -328,6 +328,35 @@ func TestAgentBackendChecksUseTheHeldAllowance(t *testing.T) {
 	}
 }
 
+// FEAT-011-T02.1-AC-02: validate_plan settlement records sanitized violations with placeId and omits PII.
+func TestAgentValidationCheckRecordsSanitizedViolations(t *testing.T) {
+	store := newGatewayStore("generation", 0)
+	var events []AgentRunEvidence
+	observe := &AgentStageRunner{Evidence: func(_ context.Context, event AgentRunEvidence) {
+		if event.Kind == "dispatch" {
+			events = append(events, event)
+		}
+	}}
+	invalidResult := `{"valid":false,"violations":[{"code":"outdoorRain","date":"2027-01-01","stopIndex":0,"member":"Linh (linh@example.test)","item":"m01"}],"warnings":[]}`
+	gateway := AgentToolGateway{Window: 5 * time.Second, Handlers: map[string]AgentToolHandler{
+		"validate_plan": func(context.Context, AgentToolScope, json.RawMessage) (json.RawMessage, AgentToolRejection, error) {
+			return json.RawMessage(invalidResult), "", nil
+		},
+	}}
+	inStage(t, store, observe, func(ctx context.Context, stage AgentStage) {
+		if _, err := gateway.RunCheck(ctx, stage, "validate_plan", json.RawMessage(validDraft)); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if len(events) != 1 || len(events[0].Attempt.Violations) != 1 {
+		t.Fatalf("events = %+v, want 1 event with 1 violation", events)
+	}
+	v := events[0].Attempt.Violations[0]
+	if v.Code != "outdoorRain" || v.Date != "2027-01-01" || v.PlaceID != "p1" || v.StopID != "" {
+		t.Fatalf("violation = %+v, want outdoorRain on 2027-01-01 for p1", v)
+	}
+}
+
 // FEAT-006-T03.2-AC-02: only the two checks of a drafting stage are mandatory.
 func TestAgentBackendChecksRefuseOtherWork(t *testing.T) {
 	for _, tc := range []struct{ stage, name string }{

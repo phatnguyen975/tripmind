@@ -178,8 +178,12 @@ func (g AgentToolGateway) dispatch(ctx context.Context, stage AgentStage, reques
 				reply.Content = agentRejectionContent(reply.Rejection)
 			}
 			valid := argumentsConform(call.Name, call.Arguments)
+			evidence := AgentAttemptEvidence{Tool: call.Name, Origin: origin, ArgumentsValid: &valid}
+			if call.Name == "validate_plan" && outcome == AgentAttemptSucceeded {
+				evidence.Violations = extractValidationEvidence(call.Arguments, reply.Content)
+			}
 			reports[i] = AgentAttemptReport{Outcome: outcome, OriginalArguments: call.Arguments,
-				Evidence: AgentAttemptEvidence{Tool: call.Name, Origin: origin, ArgumentsValid: &valid}}
+				Evidence: evidence}
 		}
 		return reports, failure
 	})
@@ -187,6 +191,35 @@ func (g AgentToolGateway) dispatch(ctx context.Context, stage AgentStage, reques
 		return nil, err
 	}
 	return replies, nil
+}
+
+func extractValidationEvidence(arguments, content json.RawMessage) []AgentEvidenceViolation {
+	var result struct {
+		Violations []struct {
+			Code      string `json:"code"`
+			Date      string `json:"date"`
+			StopIndex *int   `json:"stopIndex"`
+		} `json:"violations"`
+	}
+	if len(content) == 0 || json.Unmarshal(content, &result) != nil || len(result.Violations) == 0 {
+		return nil
+	}
+	var draft struct {
+		Stops []struct {
+			Place string `json:"place"`
+		} `json:"stops"`
+	}
+	_ = json.Unmarshal(arguments, &draft)
+
+	out := make([]AgentEvidenceViolation, 0, len(result.Violations))
+	for _, v := range result.Violations {
+		item := AgentEvidenceViolation{Code: v.Code, Date: v.Date}
+		if v.StopIndex != nil && *v.StopIndex >= 0 && *v.StopIndex < len(draft.Stops) {
+			item.PlaceID = draft.Stops[*v.StopIndex].Place
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 // handle runs a handler and accepts only what its tool may return.
