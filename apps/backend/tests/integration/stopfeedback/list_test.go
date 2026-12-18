@@ -90,13 +90,39 @@ func TestStopReportListsIntegration(t *testing.T) {
 		}
 	})
 
-	t.Run("schedule list includes fellow group member reports with isOwnReport", func(t *testing.T) {
+	t.Run("schedule list includes fellow group member reports with isOwnReport and supports stopId/revision filters", func(t *testing.T) {
 		page, err := listSvc.ListForSchedule(ctx, linh, stopfeedback.ListScheduleQuery{ScheduleID: groupSchedID})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(page.Items) != 2 || page.Items[0].ReportID != r4.ReportID || page.Items[0].IsOwnReport || !page.Items[1].IsOwnReport {
 			t.Fatalf("schedule list = %+v, want [R4(isOwn=false), R2(isOwn=true)]", page.Items)
+		}
+
+		rev1 := int64(1)
+		filtered, err := listSvc.ListForSchedule(ctx, linh, stopfeedback.ListScheduleQuery{
+			ScheduleID: groupSchedID,
+			StopID:     &groupStopID,
+			Revision:   &rev1,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(filtered.Items) != 2 {
+			t.Fatalf("filtered schedule list = %d items, want 2", len(filtered.Items))
+		}
+
+		// Prior-revision report on individual schedule (current_revision_no = 2) reports isCurrentRevision=false when seeded at rev 1.
+		rev2 := int64(2)
+		curPage, err := listSvc.ListForSchedule(ctx, linh, stopfeedback.ListScheduleQuery{
+			ScheduleID: schedID,
+			Revision:   &rev2,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(curPage.Items) != 2 || !curPage.Items[0].IsCurrentRevision {
+			t.Fatalf("current revision items = %+v, want 2 with IsCurrentRevision=true", curPage.Items)
 		}
 	})
 

@@ -148,4 +148,60 @@ func TestCreateStopReportContract(t *testing.T) {
 			t.Errorf("problem=%v", prob)
 		}
 	})
+
+	t.Run("403 non-member, 404 schedule-not-found, 409 duplicate, 415 and 400 invalid-json", func(t *testing.T) {
+		for _, role := range []string{"business", "admin"} {
+			r, tk := newRig(accounts.Authority{AccountID: memberID, Role: role, Status: "active", AuthVersion: 1}, &fakeSubmitter{})
+			t2, _ := tk.Issue(memberID, 1, time.Now())
+			req := httptest.NewRequest(http.MethodPost, "/schedules/"+schedID+"/stop-reports",
+				bytes.NewBufferString(`{"revision":1,"stopId":"`+stopID+`","reason":"closed"}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+t2)
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Errorf("role=%s status=%d, want 403", role, rec.Code)
+			}
+		}
+
+		rNotFound, tkNF := newRig(accounts.Authority{AccountID: memberID, Role: "member", Status: "active", AuthVersion: 1},
+			&fakeSubmitter{err: stopfeedback.ErrScheduleNotFound})
+		tNF, _ := tkNF.Issue(memberID, 1, time.Now())
+		reqNF := httptest.NewRequest(http.MethodPost, "/schedules/"+schedID+"/stop-reports",
+			bytes.NewBufferString(`{"revision":1,"stopId":"`+stopID+`","reason":"closed"}`))
+		reqNF.Header.Set("Content-Type", "application/json")
+		reqNF.Header.Set("Authorization", "Bearer "+tNF)
+		recNF := httptest.NewRecorder()
+		rNotFound.ServeHTTP(recNF, reqNF)
+		if recNF.Code != http.StatusNotFound {
+			t.Errorf("404 status=%d, want 404", recNF.Code)
+		}
+
+		rDupe, tkD := newRig(accounts.Authority{AccountID: memberID, Role: "member", Status: "active", AuthVersion: 1},
+			&fakeSubmitter{err: stopfeedback.ErrDuplicateReport})
+		tD, _ := tkD.Issue(memberID, 1, time.Now())
+		reqD := httptest.NewRequest(http.MethodPost, "/schedules/"+schedID+"/stop-reports",
+			bytes.NewBufferString(`{"revision":1,"stopId":"`+stopID+`","reason":"closed"}`))
+		reqD.Header.Set("Content-Type", "application/json")
+		reqD.Header.Set("Authorization", "Bearer "+tD)
+		recD := httptest.NewRecorder()
+		rDupe.ServeHTTP(recD, reqD)
+		if recD.Code != http.StatusConflict {
+			t.Errorf("duplicate status=%d, want 409", recD.Code)
+		}
+
+		req415 := httptest.NewRequest(http.MethodPost, "/schedules/"+schedID+"/stop-reports", bytes.NewBufferString(`{}`))
+		req415.Header.Set("Content-Type", "text/plain")
+		req415.Header.Set("Authorization", "Bearer "+tok)
+		rec415 := httptest.NewRecorder()
+		router.ServeHTTP(rec415, req415)
+		if rec415.Code != http.StatusUnsupportedMediaType {
+			t.Errorf("415 status=%d, want 415", rec415.Code)
+		}
+
+		rec400 := post(`{bad json`, true)
+		if rec400.Code != http.StatusBadRequest {
+			t.Errorf("400 status=%d, want 400", rec400.Code)
+		}
+	})
 }
