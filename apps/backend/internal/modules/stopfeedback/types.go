@@ -29,6 +29,8 @@ func ValidReason(r Reason) bool {
 var (
 	// ErrForbidden indicates an authenticated account that is not an active member.
 	ErrForbidden = errors.New("stop feedback requires an active member account")
+	// ErrAdminForbidden indicates an authenticated account that is not an active administrator.
+	ErrAdminForbidden = errors.New("admin stop feedback requires an active administrator account")
 	// ErrScheduleNotFound indicates an unknown, inaccessible, or unsaved schedule target.
 	ErrScheduleNotFound = errors.New("schedule not found")
 	// ErrStopNotFound indicates a stop ID absent from the schedule's current revision.
@@ -39,6 +41,8 @@ var (
 	ErrInvalidInput = errors.New("invalid stop report input")
 	// ErrInvalidQuery indicates unsupported, repeated, or malformed list query parameters.
 	ErrInvalidQuery = errors.New("invalid stop report query")
+	// ErrReportNotFound indicates an unknown or malformed stop report identifier.
+	ErrReportNotFound = errors.New("stop report not found")
 )
 
 // StaleRevisionError indicates that the submitted revision is not the schedule's current revision.
@@ -59,6 +63,10 @@ type Actor struct {
 
 func (a Actor) isActiveMember() bool {
 	return a.Role == "member" && a.Status == "active"
+}
+
+func (a Actor) isActiveAdmin() bool {
+	return a.Role == "admin" && a.Status == "active"
 }
 
 // GroupRef identifies the owning travel group for a group schedule.
@@ -89,6 +97,77 @@ type ReportedStop struct {
 type Reporter struct {
 	MemberID    string
 	DisplayName string
+}
+
+// AdminReporter identifies the report submitter in administrator projections without exposing email or caps.
+type AdminReporter struct {
+	AccountID   string
+	DisplayName string
+}
+
+// AdminReportSummary is the administrator list projection of an immutable stop report.
+type AdminReportSummary struct {
+	ReportID          string
+	ScheduleID        string
+	Revision          int64
+	IsCurrentRevision bool
+	Mode              string
+	Scope             string
+	Group             *GroupRef
+	Stop              ReportedStop
+	Reason            Reason
+	Reporter          AdminReporter
+	ReportedAt        time.Time
+	OriginatingRunID  *string
+}
+
+// AgentToolCallEvidence is a sanitized tool-call or validation attempt from agent_run_events.
+type AgentToolCallEvidence struct {
+	EventNo        int64
+	StageRevision  int64
+	Tool           *string
+	Origin         *string
+	ArgumentsValid *bool
+	Outcome        string
+	RecordedAt     time.Time
+	DurationMs     *int64
+}
+
+// AgentRepairEvidence is a sanitized repair round event from agent_run_events.
+type AgentRepairEvidence struct {
+	EventNo       int64
+	StageRevision int64
+	Round         int
+	Outcome       string
+	RecordedAt    time.Time
+	DurationMs    *int64
+}
+
+// BlockedViolationEvidence is a sanitized validation violation recorded during generation or repair.
+type BlockedViolationEvidence struct {
+	EventNo *int64
+	Code    string
+	Date    *string
+	PlaceID *string
+	StopID  *string
+}
+
+// AgentRunEvidence holds durable, sanitized execution facts for an Agent Mode schedule revision.
+type AgentRunEvidence struct {
+	RunID             string
+	Status            string
+	ToolAttemptCount  int
+	RepairRoundsUsed  int
+	ProcessingMs      int
+	ToolCalls         []AgentToolCallEvidence
+	Repairs           []AgentRepairEvidence
+	BlockedViolations []BlockedViolationEvidence
+}
+
+// AdminReportDetail is the administrator detail projection including optional sanitized run evidence.
+type AdminReportDetail struct {
+	Summary     AdminReportSummary
+	RunEvidence *AgentRunEvidence
 }
 
 // ScheduleAccess summarizes schedule existence, current revision, and access state for tests and stores.

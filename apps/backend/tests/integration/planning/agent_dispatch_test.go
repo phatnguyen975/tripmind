@@ -324,3 +324,46 @@ func TestAgentDispatchUpgradesExistingClaimForRecovery(t *testing.T) {
 		t.Fatalf("timing after upgrade and reclaim = %v, %v, %v", first, accounted, err)
 	}
 }
+
+// FEAT-011-T02.1-AC-02: validation settlement persists sanitized violations in agent_run_events.details.
+func TestAgentValidationDispatchPersistsSanitizedViolations(t *testing.T) {
+	s, work, claim, now := dispatchFixture(t)
+	reserved, err := work.ReserveDispatch(s.ctx, claim, planning.AgentDispatchRequest{
+		Operation: planning.AgentValidationCheck, Window: time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(200 * time.Millisecond)
+	settled := planning.AgentDispatchSettlement{
+		CompletedAt: *now,
+		Outcomes:    []planning.AgentAttemptOutcome{planning.AgentAttemptSucceeded},
+		Evidence: []planning.AgentAttemptEvidence{{
+			Tool:   "validate_plan",
+			Origin: "backend",
+			Violations: []planning.AgentEvidenceViolation{
+				{Code: "outdoorRain", Date: "2027-01-01", PlaceID: "p015", StopID: "not-a-uuid"},
+				{Code: "bad@example.test", Date: "invalid", PlaceID: "p016"},
+			},
+		}},
+	}
+	if err := work.SettleDispatch(s.ctx, claim, reserved, settled); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	err = s.conn.QueryRow(s.ctx, `SELECT
+		event_type = 'validation' AND
+		outcome = 'succeeded' AND
+		details->>'tool' = 'validate_plan' AND
+		jsonb_array_length(details->'violations') = 1 AND
+		details->'violations'->0->>'code' = 'outdoorRain' AND
+		details->'violations'->0->>'date' = '2027-01-01' AND
+		details->'violations'->0->>'placeId' = 'p015' AND
+		NOT (details->'violations'->0 ? 'stopId') AND
+		details::text NOT LIKE '%bad@example.test%'
+		FROM agent_run_events WHERE run_id = $1 AND event_no = $2`,
+		claim.RunID, reserved.FirstEventNo).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("persisted validation violations check = %t, %v", ok, err)
+	}
+}

@@ -14,6 +14,8 @@ const (
 	stopFeedbackActorKey = "stopFeedbackActor"
 	scheduleReportsPath  = "/schedules/:scheduleId/stop-reports"
 	myReportsPath        = "/stop-reports"
+	adminReportsPath     = "/admin/stop-reports"
+	adminReportPath      = "/admin/stop-reports/:reportId"
 )
 
 // ReportSubmitter submits an immutable stop report for an active member.
@@ -27,11 +29,18 @@ type ReportLister interface {
 	ListForSchedule(ctx context.Context, actor stopfeedback.Actor, query stopfeedback.ListScheduleQuery) (stopfeedback.ReportPage, error)
 }
 
+// AdminReportReader reads administrator stop-report lists and details.
+type AdminReportReader interface {
+	List(ctx context.Context, actor stopfeedback.Actor, query stopfeedback.AdminListQuery) (stopfeedback.AdminReportPage, error)
+	Get(ctx context.Context, actor stopfeedback.Actor, reportID string) (stopfeedback.AdminReportDetail, error)
+}
+
 // Services holds the dependencies required to register Stop Feedback HTTP routes.
 type Services struct {
 	Authorization accounts.Authorization
 	Submit        ReportSubmitter
 	List          ReportLister
+	Admin         AdminReportReader
 }
 
 // RegisterRoutes registers Stop Feedback routes on the shared router.
@@ -43,16 +52,28 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 		registerListMyStopReports(router, services.Authorization, services.List)
 		registerListScheduleStopReports(router, services.Authorization, services.List)
 	}
+	if services.Admin != nil {
+		registerListAdminStopReports(router, services.Authorization, services.Admin)
+		registerGetAdminStopReport(router, services.Authorization, services.Admin)
+	}
 }
 
 func requireActiveMember(auth accounts.Authorization) gin.HandlerFunc {
+	return requireRole(auth, "member")
+}
+
+func requireActiveAdmin(auth accounts.Authorization) gin.HandlerFunc {
+	return requireRole(auth, "admin")
+}
+
+func requireRole(auth accounts.Authorization, role string) gin.HandlerFunc {
 	return httpapi.RequireAuthority(auth, func(c *gin.Context, authority accounts.Authority) bool {
 		actor := stopfeedback.Actor{
 			AccountID: authority.AccountID,
 			Role:      authority.Role,
 			Status:    authority.Status,
 		}
-		if actor.Role != "member" || actor.Status != "active" {
+		if actor.Role != role || actor.Status != "active" {
 			return false
 		}
 		c.Set(stopFeedbackActorKey, actor)

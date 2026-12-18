@@ -2,10 +2,14 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -252,6 +256,346 @@ func (s StopFeedback) ListScheduleStopReports(ctx context.Context, params stopfe
 	return stopfeedback.ReportPage{Items: items}, nil
 }
 
+// ListAdminStopReports returns one keyset-paginated page of stop reports across
+// all schedules for administrator inspection.
+func (s StopFeedback) ListAdminStopReports(ctx context.Context, params stopfeedback.ListAdminReportsParams) (stopfeedback.AdminReportPage, error) {
+	var reason *string
+	if params.Reason != nil {
+		r := string(*params.Reason)
+		reason = &r
+	}
+	scheduleID, err := parseOptionalUUID(params.ScheduleID)
+	if err != nil {
+		return stopfeedback.AdminReportPage{}, stopfeedback.ErrInvalidQuery
+	}
+	runID, err := parseOptionalUUID(params.RunID)
+	if err != nil {
+		return stopfeedback.AdminReportPage{}, stopfeedback.ErrInvalidQuery
+	}
+	cursorTime, cursorID, err := parseReportCursor(params.After)
+	if err != nil {
+		return stopfeedback.AdminReportPage{}, err
+	}
+
+	q := stopfeedbacksql.New(s.Pool)
+	rows, err := q.ListAdminStopReports(ctx, stopfeedbacksql.ListAdminStopReportsParams{
+		Reason:           reason,
+		Mode:             params.Mode,
+		ScheduleID:       scheduleID,
+		RunID:            runID,
+		CursorReportedAt: cursorTime,
+		CursorReportID:   cursorID,
+		PageLimit:        int32(params.Limit + 1),
+	})
+	if err != nil {
+		return stopfeedback.AdminReportPage{}, fmt.Errorf("list admin stop reports: %w", err)
+	}
+	items := make([]stopfeedback.AdminReportSummary, len(rows))
+	for i, row := range rows {
+		items[i] = mapAdminReportSummary(
+			row.ID, row.ReporterID, row.ScheduleID, row.RevisionNo, row.StopID,
+			row.Reason, row.ReportedAt, row.CurrentRevisionNo, row.Mode, row.GroupID, row.GroupName,
+			row.OriginatingRunID, row.DayDate, row.StartsAt, row.EndsAt,
+			row.PlaceID, row.NameVi, row.NameEn, row.IndoorOutdoor, row.ReporterDisplayName,
+		)
+	}
+	return stopfeedback.AdminReportPage{Items: items}, nil
+}
+
+// GetAdminStopReport returns a single stop report and its durable sanitized
+// agent run evidence (or nil for Manual Mode schedules).
+func (s StopFeedback) GetAdminStopReport(ctx context.Context, reportID string) (stopfeedback.AdminReportDetail, error) {
+	id, err := parseUUID(reportID)
+	if err != nil {
+		return stopfeedback.AdminReportDetail{}, stopfeedback.ErrReportNotFound
+	}
+	q := stopfeedbacksql.New(s.Pool)
+	row, err := q.GetAdminStopReport(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return stopfeedback.AdminReportDetail{}, stopfeedback.ErrReportNotFound
+	}
+	if err != nil {
+		return stopfeedback.AdminReportDetail{}, fmt.Errorf("get admin stop report: %w", err)
+	}
+	summary := mapAdminReportSummary(
+		row.ID, row.ReporterID, row.ScheduleID, row.RevisionNo, row.StopID,
+		row.Reason, row.ReportedAt, row.CurrentRevisionNo, row.Mode, row.GroupID, row.GroupName,
+		row.OriginatingRunID, row.DayDate, row.StartsAt, row.EndsAt,
+		row.PlaceID, row.NameVi, row.NameEn, row.IndoorOutdoor, row.ReporterDisplayName,
+	)
+	if !row.OriginatingRunID.Valid {
+		return stopfeedback.AdminReportDetail{Summary: summary}, nil
+	}
+	runRow, err := q.GetAdminAgentRun(ctx, row.OriginatingRunID)
+	if err != nil {
+		return stopfeedback.AdminReportDetail{}, fmt.Errorf("get admin agent run: %w", err)
+	}
+	eventRows, err := q.ListAdminAgentRunEvents(ctx, row.OriginatingRunID)
+	if err != nil {
+		return stopfeedback.AdminReportDetail{}, fmt.Errorf("list admin agent run events: %w", err)
+	}
+	evidence := buildAgentRunEvidence(runRow, eventRows)
+	return stopfeedback.AdminReportDetail{
+		Summary:     summary,
+		RunEvidence: &evidence,
+	}, nil
+}
+
+func parseOptionalUUID(raw *string) (pgtype.UUID, error) {
+	if raw == nil {
+		return pgtype.UUID{}, nil
+	}
+	return parseUUID(*raw)
+}
+
+func mapAdminReportSummary(
+	id, reporterID, scheduleID pgtype.UUID,
+	revisionNo int64,
+	stopID pgtype.UUID,
+	reason string,
+	reportedAt pgtype.Timestamptz,
+	currentRevisionNo int64,
+	mode string,
+	groupID pgtype.UUID,
+	groupName *string,
+	originatingRunPG pgtype.UUID,
+	dayDate pgtype.Date,
+	startsAt, endsAt pgtype.Timestamptz,
+	placeID, nameVI string,
+	nameEN *string,
+	indoorOutdoor, reporterDisplayName string,
+) stopfeedback.AdminReportSummary {
+	scope, groupRef := mapGroupRef(groupID, groupName)
+	var originatingRunID *string
+	if originatingRunPG.Valid {
+		v := originatingRunPG.String()
+		originatingRunID = &v
+	}
+	return stopfeedback.AdminReportSummary{
+		ReportID:          id.String(),
+		ScheduleID:        scheduleID.String(),
+		Revision:          revisionNo,
+		IsCurrentRevision: revisionNo == currentRevisionNo,
+		Mode:              mode,
+		Scope:             scope,
+		Group:             groupRef,
+		Stop:              mapReportedStop(stopID, dayDate, startsAt, endsAt, placeID, nameVI, nameEN, indoorOutdoor),
+		Reason:            stopfeedback.Reason(reason),
+		Reporter:          stopfeedback.AdminReporter{AccountID: reporterID.String(), DisplayName: reporterDisplayName},
+		ReportedAt:        reportedAt.Time.UTC(),
+		OriginatingRunID:  originatingRunID,
+	}
+}
+
+var allowedAgentEvidenceTools = []string{
+	"get_profile", "search_places", "get_menu", "get_travel_time", "get_weather", "compute_cost", "validate_plan",
+}
+
+type adminEventDetails struct {
+	Tool           string `json:"tool"`
+	Origin         string `json:"origin"`
+	ArgumentsValid *bool  `json:"argumentsValid"`
+	DurationMs     *int64 `json:"durationMs"`
+	Violations     []struct {
+		Code    string `json:"code"`
+		Date    string `json:"date"`
+		PlaceID string `json:"placeId"`
+		StopID  string `json:"stopId"`
+	} `json:"violations"`
+}
+
+func buildAgentRunEvidence(run stopfeedbacksql.GetAdminAgentRunRow, events []stopfeedbacksql.ListAdminAgentRunEventsRow) stopfeedback.AgentRunEvidence {
+	toolCalls := make([]stopfeedback.AgentToolCallEvidence, 0)
+	repairs := make([]stopfeedback.AgentRepairEvidence, 0)
+	blocked := make([]stopfeedback.BlockedViolationEvidence, 0)
+	sawValidationViolations := false
+	repairRound := 0
+
+	for _, ev := range events {
+		var details adminEventDetails
+		if len(ev.Details) > 0 {
+			_ = json.Unmarshal(ev.Details, &details)
+		}
+		var durMs *int64
+		if details.DurationMs != nil && *details.DurationMs >= 0 {
+			v := *details.DurationMs
+			durMs = &v
+		}
+		switch ev.EventType {
+		case "tool_attempt", "validation":
+			var toolPtr *string
+			if slices.Contains(allowedAgentEvidenceTools, details.Tool) {
+				t := details.Tool
+				toolPtr = &t
+			}
+			var originPtr *string
+			if details.Origin == "model" || details.Origin == "backend" {
+				o := details.Origin
+				originPtr = &o
+			}
+			toolCalls = append(toolCalls, stopfeedback.AgentToolCallEvidence{
+				EventNo:        ev.EventNo,
+				StageRevision:  ev.StageRevision,
+				Tool:           toolPtr,
+				Origin:         originPtr,
+				ArgumentsValid: details.ArgumentsValid,
+				Outcome:        ev.Outcome,
+				RecordedAt:     ev.RecordedAt.Time.UTC(),
+				DurationMs:     durMs,
+			})
+			if ev.EventType == "validation" && len(details.Violations) > 0 {
+				sawValidationViolations = true
+				evNo := ev.EventNo
+				for _, v := range details.Violations {
+					if item, ok := sanitizeBlockedViolation(&evNo, v.Code, v.Date, v.PlaceID, v.StopID); ok {
+						blocked = append(blocked, item)
+					}
+				}
+			}
+		case "repair":
+			repairRound++
+			repairs = append(repairs, stopfeedback.AgentRepairEvidence{
+				EventNo:       ev.EventNo,
+				StageRevision: ev.StageRevision,
+				Round:         repairRound,
+				Outcome:       ev.Outcome,
+				RecordedAt:    ev.RecordedAt.Time.UTC(),
+				DurationMs:    durMs,
+			})
+		}
+	}
+
+	if !sawValidationViolations && len(run.Checkpoint) > 0 {
+		blocked = append(blocked, extractCheckpointViolations(run.Checkpoint)...)
+	}
+
+	return stopfeedback.AgentRunEvidence{
+		RunID:             run.ID.String(),
+		Status:            run.State,
+		ToolAttemptCount:  int(run.ToolAttemptCount),
+		RepairRoundsUsed:  int(run.RepairRoundsUsed),
+		ProcessingMs:      int(run.ProcessingMs),
+		ToolCalls:         toolCalls,
+		Repairs:           repairs,
+		BlockedViolations: blocked,
+	}
+}
+
+func extractCheckpointViolations(raw []byte) []stopfeedback.BlockedViolationEvidence {
+	var cp struct {
+		Data struct {
+			Result struct {
+				Value struct {
+					Projection struct {
+						Stops []struct {
+							Place string `json:"place"`
+						} `json:"stops"`
+						Violations []struct {
+							Code      string `json:"code"`
+							StopIndex *int   `json:"stopIndex"`
+							Date      string `json:"date"`
+							PlaceID   string `json:"placeId"`
+							StopID    string `json:"stopId"`
+						} `json:"violations"`
+					} `json:"projection"`
+				} `json:"value"`
+			} `json:"result"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(raw, &cp) != nil {
+		return nil
+	}
+	proj := cp.Data.Result.Value.Projection
+	out := make([]stopfeedback.BlockedViolationEvidence, 0, len(proj.Violations))
+	for _, v := range proj.Violations {
+		placeID := v.PlaceID
+		if placeID == "" && v.StopIndex != nil && *v.StopIndex >= 0 && *v.StopIndex < len(proj.Stops) {
+			placeID = proj.Stops[*v.StopIndex].Place
+		}
+		if item, ok := sanitizeBlockedViolation(nil, v.Code, v.Date, placeID, v.StopID); ok {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func sanitizeBlockedViolation(eventNo *int64, code, date, placeID, stopID string) (stopfeedback.BlockedViolationEvidence, bool) {
+	if !isSafeEvidenceToken(code) {
+		return stopfeedback.BlockedViolationEvidence{}, false
+	}
+	item := stopfeedback.BlockedViolationEvidence{
+		EventNo: eventNo,
+		Code:    code,
+	}
+	if _, err := time.Parse("2006-01-02", date); err == nil {
+		d := date
+		item.Date = &d
+	}
+	if isSafeEvidenceToken(placeID) {
+		p := placeID
+		item.PlaceID = &p
+	}
+	if stopID != "" {
+		if parsed, err := uuid.Parse(stopID); err == nil {
+			s := strings.ToLower(parsed.String())
+			item.StopID = &s
+		}
+	}
+	return item, true
+}
+
+func isSafeEvidenceToken(value string) bool {
+	if len(value) == 0 || len(value) > 64 {
+		return false
+	}
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func mapGroupRef(groupID pgtype.UUID, groupName *string) (string, *stopfeedback.GroupRef) {
+	if !groupID.Valid {
+		return "individual", nil
+	}
+	name := ""
+	if groupName != nil {
+		name = *groupName
+	}
+	return "group", &stopfeedback.GroupRef{
+		GroupID: groupID.String(),
+		Name:    name,
+	}
+}
+
+func mapReportedStop(
+	stopID pgtype.UUID,
+	dayDate pgtype.Date,
+	startsAt, endsAt pgtype.Timestamptz,
+	placeID, nameVI string,
+	nameEN *string,
+	indoorOutdoor string,
+) stopfeedback.ReportedStop {
+	startMin, endMin := stopMinutes(dayDate.Time, startsAt.Time, endsAt.Time)
+	return stopfeedback.ReportedStop{
+		StopID:      stopID.String(),
+		DayDate:     dayDate.Time.Format("2006-01-02"),
+		StartMinute: startMin,
+		EndMinute:   endMin,
+		Place: stopfeedback.PlaceSummary{
+			PlaceID:       placeID,
+			NameVI:        nameVI,
+			NameEN:        nameEN,
+			IndoorOutdoor: indoorOutdoor,
+			Available:     true,
+		},
+	}
+}
+
 func parseReportCursor(after *stopfeedback.ReportCursor) (pgtype.Timestamptz, pgtype.UUID, error) {
 	if after == nil {
 		return pgtype.Timestamptz{}, pgtype.UUID{}, nil
@@ -280,20 +624,7 @@ func mapReportProjection(
 	indoorOutdoor string,
 	reporterDisplayName string,
 ) stopfeedback.TravelerReport {
-	scope := "individual"
-	var groupRef *stopfeedback.GroupRef
-	if groupID.Valid {
-		scope = "group"
-		name := ""
-		if groupName != nil {
-			name = *groupName
-		}
-		groupRef = &stopfeedback.GroupRef{
-			GroupID: groupID.String(),
-			Name:    name,
-		}
-	}
-	startMin, endMin := stopMinutes(dayDate.Time, startsAt.Time, endsAt.Time)
+	scope, groupRef := mapGroupRef(groupID, groupName)
 	return stopfeedback.TravelerReport{
 		ReportID:          id.String(),
 		ScheduleID:        scheduleID.String(),
@@ -302,22 +633,10 @@ func mapReportProjection(
 		Mode:              mode,
 		Scope:             scope,
 		Group:             groupRef,
-		Stop: stopfeedback.ReportedStop{
-			StopID:      stopID.String(),
-			DayDate:     dayDate.Time.Format("2006-01-02"),
-			StartMinute: startMin,
-			EndMinute:   endMin,
-			Place: stopfeedback.PlaceSummary{
-				PlaceID:       placeID,
-				NameVI:        nameVI,
-				NameEN:        nameEN,
-				IndoorOutdoor: indoorOutdoor,
-				Available:     true,
-			},
-		},
-		Reason:      stopfeedback.Reason(reason),
-		Reporter:    stopfeedback.Reporter{MemberID: reporterID.String(), DisplayName: reporterDisplayName},
-		IsOwnReport: reporterID == actorID,
-		ReportedAt:  reportedAt.Time.UTC(),
+		Stop:              mapReportedStop(stopID, dayDate, startsAt, endsAt, placeID, nameVI, nameEN, indoorOutdoor),
+		Reason:            stopfeedback.Reason(reason),
+		Reporter:          stopfeedback.Reporter{MemberID: reporterID.String(), DisplayName: reporterDisplayName},
+		IsOwnReport:       reporterID == actorID,
+		ReportedAt:        reportedAt.Time.UTC(),
 	}
 }

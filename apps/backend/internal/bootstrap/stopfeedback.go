@@ -18,5 +18,6 @@ func registerStopFeedback(router *gin.Engine, pool *pgxpool.Pool, settings accou
 		},
 		Submit: stopfeedback.Submitter{Store: store},
 		List:   stopfeedback.Lister{Store: store},
+		Admin:  stopfeedback.AdminService{Store: store},
 	})
 }
