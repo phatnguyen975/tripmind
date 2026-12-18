@@ -33,6 +33,7 @@ const selectedOption = z.object({
     .enum(["coversVisit", "addOn", "unresolved"])
     .nullable(),
   available: z.boolean(),
+  quantity: z.number().int().positive().optional(),
 });
 
 const stop = z.object({
@@ -74,6 +75,14 @@ export const schedulePage = z.object({
 
 export const schedule = z.object({
   scheduleId: z.uuid(),
+  revision: z.number().int().positive().optional(),
+  sharedEdit: z
+    .object({
+      revision: z.number().int().positive(),
+      state: z.enum(["editable", "tripDatePast"]),
+    })
+    .optional(),
+  mode: z.enum(["manual", "agent"]).optional(),
   scope: z.enum(["individual", "group"]),
   group: groupRef.nullable(),
   creatorDisplayName: z.string().min(1),

@@ -362,6 +362,10 @@ const vi = {
   savedLoadError: "Không tải thêm được lịch trình. Hãy thử lại.",
   savedLoadedMore: "Đã tải thêm {count} lịch trình.",
   scheduleTitle: "Lịch trình đã lưu",
+  scheduleEditAction: "Chỉnh sửa lịch trình",
+  scheduleReadOnlyPast:
+    "Ngày bắt đầu chuyến đi đã qua nên lịch trình chỉ để xem.",
+  scheduleReadOnlyIndividual: "Lịch trình cá nhân đã lưu chỉ để xem.",
   scheduleReadOnly: "Lịch trình đã lưu chỉ để xem.",
   scheduleBudgetAtSave: "Ngân sách lúc lưu {amount}",
   scheduleCurrentGroupBudget: "Ngân sách nhóm hiện tại {amount}",
@@ -815,6 +819,10 @@ const en: PlansMessages = {
   savedLoadError: "Couldn't load more schedules. Try again.",
   savedLoadedMore: "Loaded {count} more schedules.",
   scheduleTitle: "Saved schedule",
+  scheduleEditAction: "Edit itinerary",
+  scheduleReadOnlyPast:
+    "The first trip date has passed, so this schedule is read-only.",
+  scheduleReadOnlyIndividual: "Saved individual schedules are read-only.",
   scheduleReadOnly: "Saved schedules are read-only.",
   scheduleBudgetAtSave: "Budget when saved {amount}",
   scheduleCurrentGroupBudget: "Current group budget {amount}",

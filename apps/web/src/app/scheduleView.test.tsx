@@ -426,4 +426,92 @@ describe("Saved schedule page", () => {
       expect(screen.queryByText(/Ngân sách nhóm hiện tại/)).toBeNull();
     });
   });
+
+  describe("Shared edit entry and Saved filter return", () => {
+    it("shows Edit itinerary link when sharedEdit.state is editable", async () => {
+      serveSession("member");
+      serveSchedule({
+        ...scheduleDetail(),
+        revision: 4,
+        mode: "manual",
+        sharedEdit: { revision: 4, state: "editable" },
+      });
+      renderSchedule();
+      await loaded();
+      const editLink = main().getByRole("link", {
+        name: "Chỉnh sửa lịch trình",
+      });
+      expect(editLink).toHaveAttribute("href", `/schedules/${scheduleId}/edit`);
+    });
+
+    it("renders read-only with past-date explanation when sharedEdit.state is tripDatePast", async () => {
+      serveSession("member");
+      serveSchedule({
+        ...scheduleDetail(),
+        revision: 2,
+        mode: "manual",
+        sharedEdit: { revision: 2, state: "tripDatePast" },
+      });
+      renderSchedule();
+      await loaded();
+      expect(
+        main().queryByRole("link", { name: "Chỉnh sửa lịch trình" }),
+      ).toBeNull();
+      expect(
+        screen.getByText(
+          "Ngày bắt đầu chuyến đi đã qua nên lịch trình chỉ để xem.",
+        ),
+      ).toBeVisible();
+    });
+
+    it("renders read-only with individual-trip explanation for individual schedules", async () => {
+      serveSession("member");
+      serveSchedule(
+        scheduleDetail({
+          scope: "individual",
+          group: null,
+          budgetStatus: null,
+        }),
+      );
+      renderSchedule();
+      await loaded();
+      expect(
+        main().queryByRole("link", { name: "Chỉnh sửa lịch trình" }),
+      ).toBeNull();
+      expect(
+        screen.getByText("Lịch trình cá nhân đã lưu chỉ để xem."),
+      ).toBeVisible();
+    });
+
+    it("restores the originating Saved group filter when returning from schedule detail", async () => {
+      serveSession("member");
+      serveSchedule({
+        ...scheduleDetail(),
+        sharedEdit: { revision: 1, state: "editable" },
+      });
+      render(
+        <MemoryRouter
+          initialEntries={[
+            {
+              pathname: `/schedules/${scheduleId}`,
+              state: { returnTo: "/plans?tab=saved&group=g-123" },
+            },
+          ]}
+        >
+          <AppProviders>
+            <AppRoutes />
+          </AppProviders>
+        </MemoryRouter>,
+      );
+      await loaded();
+      const backLink = main().getByRole("link", {
+        name: "Về Kế hoạch của tôi",
+      });
+      expect(backLink).toHaveAttribute("href", "/plans?tab=saved&group=g-123");
+      const editLink = main().getByRole("link", {
+        name: "Chỉnh sửa lịch trình",
+      });
+      expect(editLink).toHaveAttribute("href", `/schedules/${scheduleId}/edit`);
+    });
+  });
 });

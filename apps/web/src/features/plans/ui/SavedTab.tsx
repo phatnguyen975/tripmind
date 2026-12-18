@@ -197,6 +197,9 @@ export function SavedTab(props: PlanAccessProps) {
                 <div>
                   <Link
                     to={`/schedules/${encodeURIComponent(item.scheduleId)}`}
+                    state={{
+                      returnTo: `${location.pathname}${location.search}`,
+                    }}
                     aria-label={`${copy.savedViewSchedule} · ${scope}, ${dates}`}
                     className={`${linkButton} border-[var(--action)] bg-[var(--action)] text-[var(--on-action)] hover:brightness-90`}
                   >
