@@ -71,4 +71,144 @@ test.describe("Shared schedule editor", () => {
     await expectNoOverflow(page);
     await expectNoSeriousViolations(page);
   });
+
+  test("evaluates, reviews, and updates a shared itinerary on desktop", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockPlanner(page);
+    const base = {
+      ...overBudgetDetail(),
+      revision: 4,
+      mode: "manual",
+      sharedEdit: { revision: 4, state: "editable" },
+    };
+    await mockSchedule(page, base);
+
+    await page.route(`**/schedules/${detailId}/evaluation`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          revision: 4,
+          evaluatedAt: "2026-12-15T03:00:00Z",
+          release: { version: "hcm-r1" },
+          currentGroupBudgetVnd: 200000,
+          participants: [],
+          stops: [],
+          totalVnd: 50000,
+          violations: [],
+          warnings: [
+            {
+              code: "holidayUnverified",
+              message: "Giờ lễ chưa xác minh",
+              date: "2026-12-12",
+              civilDate: null,
+              stopId: null,
+            },
+          ],
+          reviewDigest: "r1.valid",
+        }),
+      });
+    });
+
+    await page.route(`**/schedules/${detailId}`, async (route) => {
+      if (route.request().method() === "PATCH") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ...base,
+            revision: 5,
+            sharedEdit: { revision: 5, state: "editable" },
+          }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto(`/schedules/${detailId}/edit`);
+    await page.getByRole("button", { name: "Kiểm tra và xem lại" }).click();
+
+    const dialog = page.getByRole("dialog", { name: "Xem lại thay đổi" });
+    await expect(dialog).toBeVisible();
+    await expectNoSeriousViolations(page);
+
+    await dialog
+      .getByRole("button", { name: "Cập nhật lịch trình nhóm" })
+      .click();
+    await expect(page).toHaveURL(`/schedules/${detailId}`);
+    await expect(page.getByText("Đã cập nhật lịch trình nhóm.")).toBeVisible();
+  });
+
+  test("recovers from 409 revision-stale on a short mobile viewport", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 560 });
+    await setPreferences(page, "en", "dark");
+    await mockPlanner(page);
+    const base = {
+      ...overBudgetDetail(),
+      revision: 4,
+      mode: "manual",
+      sharedEdit: { revision: 4, state: "editable" },
+    };
+    await mockSchedule(page, base);
+
+    await page.route(`**/schedules/${detailId}/evaluation`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          revision: 4,
+          evaluatedAt: "2026-12-15T03:00:00Z",
+          release: { version: "hcm-r1" },
+          currentGroupBudgetVnd: 200000,
+          participants: [],
+          stops: [],
+          totalVnd: 50000,
+          violations: [],
+          warnings: [],
+          reviewDigest: "r1.valid",
+        }),
+      });
+    });
+
+    await page.route(`**/schedules/${detailId}`, async (route) => {
+      if (route.request().method() === "PATCH") {
+        await route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "urn:tripmind:problem:shared-schedule-revision-stale",
+            title: "This itinerary changed",
+            status: 409,
+            detail: "Open the latest itinerary.",
+          }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    await page.goto(`/schedules/${detailId}/edit`);
+    await page.getByRole("button", { name: "Check and review" }).click();
+    const dialog = page.getByRole("dialog", { name: "Review changes" });
+    await dialog
+      .getByRole("button", { name: "Update group itinerary" })
+      .click();
+
+    await expect(
+      page.getByRole("heading", { name: "This itinerary changed" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Latest saved itinerary" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Your attempted changes" }),
+    ).toBeVisible();
+    await expectNoOverflow(page);
+    await expectNoSeriousViolations(page);
+  });
 });
