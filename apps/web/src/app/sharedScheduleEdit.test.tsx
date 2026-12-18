@@ -313,4 +313,132 @@ describe("Shared schedule edit page", () => {
       await main().findByText(/Đã cập nhật lịch trình nhóm/),
     ).toBeVisible();
   });
+
+  it("handles 409 revision-stale by fetching latest schedule and showing day-by-day comparison", async () => {
+    const user = userEvent.setup();
+    serveSession("member");
+    const base = {
+      ...scheduleDetail(),
+      revision: 4,
+      mode: "manual" as const,
+      sharedEdit: { revision: 4, state: "editable" as const },
+    };
+    const latest = {
+      ...base,
+      revision: 5,
+      sharedEdit: { revision: 5, state: "editable" as const },
+    };
+
+    let getCount = 0;
+    server.use(
+      http.get(`${api}/schedules/:id`, () => {
+        getCount += 1;
+        return HttpResponse.json(getCount === 1 ? base : latest);
+      }),
+      http.post(`${api}/schedules/:id/evaluation`, () =>
+        HttpResponse.json({
+          revision: 4,
+          evaluatedAt: "2026-12-15T03:00:00Z",
+          release: { version: "hcm-r1" },
+          currentGroupBudgetVnd: 200000,
+          participants: [],
+          stops: [],
+          totalVnd: 50000,
+          violations: [],
+          warnings: [],
+          reviewDigest: "r1.digest",
+        }),
+      ),
+      http.patch(`${api}/schedules/:id`, () =>
+        HttpResponse.json(
+          {
+            type: "urn:tripmind:problem:shared-schedule-revision-stale",
+            title: "This itinerary changed",
+            status: 409,
+            detail: "Open the latest itinerary.",
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+
+    renderEdit();
+    await main().findByRole("heading", { level: 1, name: /12 thg 12, 2026/ });
+    await user.click(
+      main().getByRole("button", { name: /Kiểm tra và xem lại/ }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: /Xem lại thay đổi/,
+    });
+    await user.click(
+      within(dialog).getByRole("button", {
+        name: /Cập nhật lịch trình nhóm/,
+      }),
+    );
+
+    expect(
+      await main().findByRole("heading", {
+        name: /Lịch trình đã được cập nhật bởi thành viên khác/,
+      }),
+    ).toBeVisible();
+    expect(main().getByText(/Lịch trình đã lưu mới nhất/)).toBeVisible();
+    expect(main().getByText(/Thay đổi bạn vừa thử/)).toBeVisible();
+
+    await user.click(
+      main().getByRole("button", { name: /Bắt đầu từ bản mới nhất/ }),
+    );
+    expect(
+      main().getByText(/Đang giữ bảng đối chiếu để bạn áp dụng lại thủ công/),
+    ).toBeVisible();
+  });
+
+  it("handles lost PATCH response by requiring refresh before resubmitting", async () => {
+    const user = userEvent.setup();
+    serveSession("member");
+    const base = {
+      ...scheduleDetail(),
+      revision: 4,
+      mode: "manual" as const,
+      sharedEdit: { revision: 4, state: "editable" as const },
+    };
+    serveSchedule(base);
+
+    server.use(
+      http.post(`${api}/schedules/:id/evaluation`, () =>
+        HttpResponse.json({
+          revision: 4,
+          evaluatedAt: "2026-12-15T03:00:00Z",
+          release: { version: "hcm-r1" },
+          currentGroupBudgetVnd: 200000,
+          participants: [],
+          stops: [],
+          totalVnd: 50000,
+          violations: [],
+          warnings: [],
+          reviewDigest: "r1.digest",
+        }),
+      ),
+      http.patch(`${api}/schedules/:id`, () => HttpResponse.error()),
+    );
+
+    renderEdit();
+    await main().findByRole("heading", { level: 1, name: /12 thg 12, 2026/ });
+    await user.click(
+      main().getByRole("button", { name: /Kiểm tra và xem lại/ }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: /Xem lại thay đổi/,
+    });
+    await user.click(
+      within(dialog).getByRole("button", {
+        name: /Cập nhật lịch trình nhóm/,
+      }),
+    );
+
+    expect(
+      await main().findByRole("button", {
+        name: /Làm mới lịch trình mới nhất/,
+      }),
+    ).toBeVisible();
+  });
 });

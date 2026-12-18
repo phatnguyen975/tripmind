@@ -26,6 +26,7 @@ import {
 } from "../model/planAccess";
 import {
   addStopToDay,
+  enterConflictRecovery,
   hydrateSharedScheduleProposal,
   isProposalDirty,
   moveStopToDay,
@@ -35,10 +36,12 @@ import {
   serializeSharedScheduleProposal,
   updateParticipantSelections,
   updateStopTime,
+  type SharedEditConflictState,
   type SharedScheduleProposal,
 } from "../model/sharedScheduleEdits";
 import { describeTrip } from "../model/tripLabels";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
+import { SharedEditConflictView } from "../ui/SharedEditConflictView";
 import { SharedEditEvaluationPanel } from "../ui/SharedEditEvaluationPanel";
 import { SharedEditReviewDialog } from "../ui/SharedEditReviewDialog";
 import { usePageHeading } from "../ui/usePageHeading";
@@ -124,10 +127,16 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
   const [reviewOpen, setReviewOpen] = useState(false);
   const [previousTotalVnd, setPreviousTotalVnd] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [conflict, setConflict] = useState<SharedEditConflictState | null>(
+    null,
+  );
+  const [isReapplying, setIsReapplying] = useState(false);
+  const [lostResponse, setLostResponse] = useState(false);
   const [moveTargetStopId, setMoveTargetStopId] = useState<string | null>(null);
   const [leavePromptOpen, setLeavePromptOpen] = useState(false);
   const moveOpenerRef = useRef<HTMLButtonElement | null>(null);
   const issueSummaryRef = useRef<HTMLHeadingElement | null>(null);
+  const conflictHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const queryClient = useQueryClient();
 
   const proposal =
@@ -162,11 +171,54 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
     if (err.status === 401 || err.status === 403 || err.status === 404) {
       setProposal(null);
       setEvaluation(null);
+      setConflict(null);
+      setLostResponse(false);
       setReviewOpen(false);
       setAccessLostOutcome(err.status === 404 ? "notFound" : "denied");
       return true;
     }
     return false;
+  }
+
+  async function handleStaleRevision() {
+    if (!proposal) return;
+    setReviewOpen(false);
+    setEvaluation(null);
+    try {
+      const latest = await getSchedule(client, scheduleId, {
+        locale,
+        signal: new AbortController().signal,
+      });
+      queryClient.setQueryData(
+        schedulesQueryKeys.one(accountId, locale, scheduleId),
+        latest,
+      );
+      const next = enterConflictRecovery({ proposal }, latest);
+      setConflict(next.conflict);
+      setIsReapplying(false);
+      setTimeout(() => conflictHeadingRef.current?.focus(), 0);
+    } catch (err) {
+      if (handleAccessLoss(err)) return;
+      setLostResponse(true);
+    }
+  }
+
+  async function handleRefreshLatest() {
+    try {
+      const latest = await getSchedule(client, scheduleId, {
+        locale,
+        signal: new AbortController().signal,
+      });
+      queryClient.setQueryData(
+        schedulesQueryKeys.one(accountId, locale, scheduleId),
+        latest,
+      );
+      setProposal(hydrateSharedScheduleProposal(latest));
+      setEvaluation(null);
+      setLostResponse(false);
+    } catch (err) {
+      handleAccessLoss(err);
+    }
   }
 
   async function handleCheckAndReview() {
@@ -192,6 +244,13 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
       if (handleAccessLoss(err)) return;
       if (err instanceof ApiError && err.status === 503) {
         setIsUnavailable(true);
+      } else if (
+        err instanceof ApiError &&
+        err.status === 409 &&
+        (err.problem as { type?: string } | undefined)?.type ===
+          "urn:tripmind:problem:shared-schedule-revision-stale"
+      ) {
+        await handleStaleRevision();
       }
     } finally {
       setIsChecking(false);
@@ -233,6 +292,14 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
         if (
           err.status === 409 &&
           problem?.type ===
+            "urn:tripmind:problem:shared-schedule-revision-stale"
+        ) {
+          await handleStaleRevision();
+          return;
+        }
+        if (
+          err.status === 409 &&
+          problem?.type ===
             "urn:tripmind:problem:shared-schedule-review-required"
         ) {
           const parsed = sharedScheduleEvaluation.safeParse(problem.evaluation);
@@ -258,6 +325,9 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
           setReviewOpen(false);
           setIsUnavailable(true);
         }
+      } else {
+        setReviewOpen(false);
+        setLostResponse(true);
       }
     } finally {
       setIsSubmitting(false);
@@ -345,6 +415,32 @@ export function SharedScheduleEditPage(props: SharedScheduleEditPageProps) {
           label: copy.scheduleBackToSaved,
         }}
       >
+        {lostResponse && (
+          <div
+            role="alert"
+            className="space-y-3 rounded-[var(--radius-surface)] border border-[var(--danger)]/40 bg-[var(--surface)] p-5"
+          >
+            <p className="text-sm">{copy.sharedEditLostResponseBody}</p>
+            <Button type="button" onClick={() => void handleRefreshLatest()}>
+              {copy.sharedEditRefreshLatest}
+            </Button>
+          </div>
+        )}
+        {conflict && (
+          <SharedEditConflictView
+            copy={copy}
+            latestSchedule={conflict.latestSchedule}
+            attemptedProposal={conflict.attemptedProposal}
+            isReapplying={isReapplying}
+            headingRef={conflictHeadingRef}
+            onStartFromLatest={() => {
+              setProposal(
+                hydrateSharedScheduleProposal(conflict.latestSchedule),
+              );
+              setIsReapplying(true);
+            }}
+          />
+        )}
         {schedule && trip && !isEditable && (
           <div className="space-y-3 rounded-[var(--radius-surface)] border border-[var(--line)]/40 bg-[var(--surface)] p-5">
             <p className="font-semibold">{trip.scope}</p>
