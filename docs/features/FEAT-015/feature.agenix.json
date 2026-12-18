@@ -31,11 +31,11 @@
   "references": [
     {
       "target": "docs/features/FEAT-015/spec.md",
-      "revision": "fac4423a7641bc55ee5c6f87bd5c7f7f387e734e"
+      "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
     },
     {
       "target": "docs/features/FEAT-015/api-contract.md",
-      "revision": "ab221754d67541646eeb7e65fc6373f53258a5fc"
+      "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
     },
     {
       "target": "docs/contracts/README.md",
@@ -43,11 +43,15 @@
     },
     {
       "target": "docs/contracts/openapi.yaml",
-      "revision": "ab221754d67541646eeb7e65fc6373f53258a5fc"
+      "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
     },
     {
       "target": "docs/features/FEAT-015/data-impact.md",
-      "revision": "6e9311f21b9716edad50246cfb104ebd0a08774f"
+      "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
+    },
+    {
+      "target": "docs/features/FEAT-015/ui-prototype/README.md",
+      "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
     }
   ]
 }
