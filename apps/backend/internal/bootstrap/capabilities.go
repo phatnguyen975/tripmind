@@ -80,6 +80,11 @@ func prepareRouteGroupsWithAgentStages(get config.Settings, webOrigin string, st
 			registerStopFeedback(router, pool, accounts)
 			return nil // stop feedback owns no background work to stop
 		})
+		// Companion Matching needs the same session and account records.
+		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
+			registerMatching(router, pool, accounts)
+			return nil // matching owns no background work to stop
+		})
 	}
 
 	if placesEnabled {
