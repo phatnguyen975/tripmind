@@ -29,7 +29,7 @@ export interface ControlResponse<T> {
   body: T | null;
 }
 
-async function controlRequest<T>(
+export async function controlRequest<T>(
   path: string,
   init?: RequestInit,
 ): Promise<ControlResponse<T>> {
