@@ -12,6 +12,8 @@ import { readPage } from "./stopReportsApi";
 export const adminStopReportsQueryKeys = {
   list: (accountId: string, filters: object) =>
     ["stop-reports", accountId, "admin", filters] as const,
+  detail: (accountId: string, reportId: string) =>
+    ["stop-reports", accountId, "admin", "detail", reportId] as const,
 };
 
 interface ReadOptions {

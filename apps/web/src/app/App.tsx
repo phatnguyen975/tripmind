@@ -44,6 +44,7 @@ import {
   PromotionsRoute,
 } from "@/app/routes/publishingRoutes";
 import {
+  AdminStopReportDetailRoute,
   AdminStopReportsRoute,
   MyStopReportsRoute,
 } from "@/app/routes/stopFeedbackRoutes";
@@ -129,6 +130,10 @@ export function AppRoutes() {
         />
         <Route path="/admin/agent-limits" element={<AgentLimitsRoute />} />
         <Route path="/admin/stop-reports" element={<AdminStopReportsRoute />} />
+        <Route
+          path="/admin/stop-reports/:reportId"
+          element={<AdminStopReportDetailRoute />}
+        />
         <Route path="/admin/promotions" element={<AdminPromotionsRoute />} />
         <Route
           path="/admin/promotions/:postId"

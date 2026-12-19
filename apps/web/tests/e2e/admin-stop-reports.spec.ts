@@ -2,6 +2,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   adminAgentReport,
   adminManualReport,
+  agentReportDetail,
+  manualReportDetail,
 } from "../support/stopFeedbackFixtures.js";
 import {
   expectNoOverflow,
@@ -9,7 +11,10 @@ import {
   setPreferences,
 } from "./support/browserChecks.js";
 import { mockSignedIn } from "./support/publishingMocks.js";
-import { mockAdminStopReports } from "./support/stopReportMocks.js";
+import {
+  mockAdminStopReport,
+  mockAdminStopReports,
+} from "./support/stopReportMocks.js";
 
 const path = "/admin/stop-reports";
 const widths = [320, 390, 768, 1024, 1440];
@@ -234,5 +239,201 @@ test.describe("Admin Stop Reports", () => {
     await screen.clear.click();
     await expect(screen.retry).toBeVisible();
     await expectNoOverflow(page);
+  });
+});
+
+const evidence = agentReportDetail.runEvidence;
+const stopId = "6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24";
+/** Every tool, and the widest values the evidence can hold. */
+const details = [
+  {
+    ...agentReportDetail,
+    group: { ...agentReportDetail.group, name: groupName },
+    runEvidence: {
+      ...evidence,
+      status: "awaiting_confirmation",
+      toolCalls: [
+        ...evidence.toolCalls,
+        {
+          eventNo: 11,
+          stageRevision: 3,
+          tool: "get_travel_time",
+          origin: null,
+          argumentsValid: null,
+          outcome: "interrupted",
+          recordedAt: "2026-12-17T09:13:00Z",
+          durationMs: null,
+        },
+      ],
+      blockedViolations: [
+        ...evidence.blockedViolations,
+        { eventNo: null, code: "travelGap", date: null, placeId: null, stopId },
+      ],
+    },
+  },
+  manualReportDetail,
+];
+const detailPath = `${path}/${agentReportDetail.reportId}`;
+const missingPath = `${path}/not-a-uuid`;
+
+const detailCopy = {
+  vi: {
+    evidence: "Bằng chứng chạy Agent (Đã lọc dữ liệu nhạy cảm)",
+    calls: "Lịch sử gọi công cụ (Tool Calls)",
+    back: /Quay lại danh sách/,
+    notice: /Lịch trình Manual Mode/,
+    missing: "Không tìm thấy lịch trình hoặc báo cáo (404)",
+    retry: "Thử lại",
+  },
+  en: {
+    evidence: "Sanitized Agent Run Evidence",
+    calls: "Tool Calls",
+    back: /Back to list/,
+    notice: /Manual Mode schedule/,
+    missing: "Schedule or report not found (404)",
+    retry: "Try again",
+  },
+};
+
+async function openDetail(
+  page: Page,
+  locale: "vi" | "en" = "vi",
+  at = detailPath,
+) {
+  await mockSignedIn(page, "admin");
+  const server = await mockAdminStopReport(page, details);
+  await page.goto(at);
+  const text = detailCopy[locale];
+  const main = page.getByRole("main");
+  return {
+    server,
+    main,
+    back: main.getByRole("link", { name: text.back }),
+    evidence: main.getByRole("region", { name: text.evidence }),
+    scroll: main.getByRole("region", { name: text.calls, exact: true }),
+    table: main.getByRole("table", { name: text.calls }),
+    cards: main.getByRole("list", { name: text.calls }),
+    notice: main.getByText(text.notice),
+    missing: main.getByRole("alert"),
+    retry: main.getByRole("button", { name: text.retry }),
+  };
+}
+
+test.describe("Admin Run Evidence Detail", () => {
+  for (const [locale, theme] of [
+    ["vi", "light"],
+    ["en", "dark"],
+  ] as const) {
+    test(`has no axe violations in ${locale} ${theme}`, async ({ page }) => {
+      await setPreferences(page, locale, theme);
+      const screen = await openDetail(page, locale);
+      await expect(screen.table).toBeVisible();
+      await expectNoViolations(page);
+      await page.setViewportSize({ width: 390, height: 900 });
+      await expect(screen.cards).toBeVisible();
+      await expectNoViolations(page);
+
+      await page.goto(`${path}/${manualReportDetail.reportId}`);
+      await expect(screen.notice).toBeVisible();
+      await expectNoViolations(page);
+
+      await page.goto(missingPath);
+      await expect(screen.missing).toContainText(detailCopy[locale].missing);
+      await expectNoViolations(page);
+    });
+  }
+
+  test("reflows, stacking the tool calls below 640 CSS px", async ({
+    page,
+  }) => {
+    const screen = await openDetail(page);
+    await expect(screen.evidence).toBeVisible();
+    for (const width of [...widths, 639, 640]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectNoOverflow(page);
+      await expectTarget(screen.back);
+      if (width >= 640) {
+        await expect(screen.table).toBeVisible();
+        await expect(screen.scroll).toHaveAttribute("tabindex", "0");
+        await expect(screen.cards).toBeHidden();
+      } else {
+        await expect(screen.cards).toBeVisible();
+        await expect(screen.table).toBeHidden();
+      }
+      await expect(screen.main).toContainText("get_travel_time");
+    }
+  });
+
+  test("keeps the other states usable at every width", async ({ page }) => {
+    const screen = await openDetail(page, "vi", missingPath);
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectNoOverflow(page);
+      await expectTarget(screen.back);
+    }
+    await page.goto(`${path}/${manualReportDetail.reportId}`);
+    await expect(screen.notice).toBeVisible();
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectNoOverflow(page);
+      await expectTarget(screen.back);
+    }
+    screen.server.failing = true;
+    await page.goto(detailPath);
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectNoOverflow(page);
+      await expectTarget(screen.retry);
+    }
+  });
+
+  test("shows keyboard focus on every control", async ({ page }) => {
+    const screen = await openDetail(page);
+    await expect(screen.table).toBeVisible();
+    await expectVisibleFocus(page, screen.back);
+    await expectVisibleFocus(page, screen.scroll);
+
+    screen.server.failing = true;
+    await page.reload();
+    await expect(screen.retry).toBeVisible();
+    await expectVisibleFocus(page, screen.retry);
+  });
+
+  test("keeps all content at 320 CSS px with text at 200%", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const screen = await openDetail(page);
+    await expect(screen.cards).toBeVisible();
+    await page.addStyleTag({
+      content:
+        "html { font-size: 200%; } * { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }",
+    });
+    await expectNoOverflow(page);
+    for (const text of [
+      evidence.runId,
+      stopId,
+      "Chờ xác nhận",
+      "get_travel_time",
+      "travelGap",
+      groupName,
+    ]) {
+      await expect(screen.main.getByText(text).first()).toBeVisible();
+    }
+    await expect(screen.back).toBeVisible();
+    await expectNoOverflow(page);
+
+    for (const [at, shown] of [
+      [`${path}/${manualReportDetail.reportId}`, screen.notice],
+      [missingPath, screen.missing],
+    ] as const) {
+      await page.goto(at);
+      await page.addStyleTag({
+        content:
+          "html { font-size: 200%; } * { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }",
+      });
+      await expect(shown).toBeVisible();
+      await expectNoOverflow(page);
+    }
   });
 });

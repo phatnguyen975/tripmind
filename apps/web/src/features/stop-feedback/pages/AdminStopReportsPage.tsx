@@ -1,5 +1,4 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 import type { HttpClient, SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
@@ -12,6 +11,7 @@ import { planningMode, reportReason } from "../api/stopReportSchemas";
 import { stopFeedbackMessages } from "../locales/messages";
 import { adminAccess } from "../model/adminAccess";
 import { describeStopReportProblem } from "../model/stopReportProblem";
+import { useAdminGate } from "../model/useAdminGate";
 import { AdminAccessState } from "../ui/AdminAccessState";
 import { AdminStopReportCard } from "../ui/AdminStopReportCard";
 import {
@@ -71,25 +71,16 @@ export function AdminStopReportsPage({
   const kind = reports.error
     ? describeStopReportProblem(reports.error).kind
     : null;
-  const access = adminAccess(status, account?.role, kind);
   const heading = usePageHeading(copy.admin.queueTitle, status !== "restoring");
-
-  useEffect(() => {
-    if (kind === "unauthenticated") onSessionExpired();
-  }, [kind, onSessionExpired]);
-
-  // An access state that takes the place of the reports is focused, so that
-  // the change is not missed. A first load leaves focus at the document start.
-  const blocked = access === "signedOut" || access === "denied";
-  const dataShown = useRef(false);
-  useEffect(() => {
-    if (!blocked && reports.data) dataShown.current = true;
-  }, [blocked, reports.data]);
-  useEffect(() => {
-    if (blocked && (dataShown.current || sessionEnded)) {
-      heading.current?.focus();
-    }
-  }, [blocked, sessionEnded, heading]);
+  const access = useAdminGate({
+    status,
+    role: account?.role,
+    problem: kind,
+    hasData: Boolean(reports.data),
+    sessionEnded,
+    onSessionExpired,
+    heading,
+  });
 
   if (access === "restoring") return <p role="status">{copy.loading}</p>;
   if (access !== "granted") {

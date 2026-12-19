@@ -179,3 +179,42 @@ export async function mockAdminStopReports(
   );
   return server;
 }
+
+/**
+ * Serves the administrator detail of each report, and 404 for any other id.
+ * While `failing` is set every read answers 500.
+ */
+export async function mockAdminStopReport(
+  page: Page,
+  details: { reportId: string }[],
+) {
+  const server = { failing: false };
+  const problem = (status: number, type: string) => ({
+    status,
+    contentType: "application/problem+json",
+    json: {
+      type: `urn:tripmind:problem:${type}`,
+      title: "Problem",
+      status,
+      detail: "Problem",
+    },
+  });
+  await page.route(
+    (url) =>
+      url.port === "8080" &&
+      /^\/admin\/stop-reports\/[^/]+$/.test(url.pathname),
+    (route) => {
+      if (server.failing) {
+        return route.fulfill(problem(500, "internal-error"));
+      }
+      const reportId = new URL(route.request().url()).pathname
+        .split("/")
+        .at(-1);
+      const found = details.find((detail) => detail.reportId === reportId);
+      return route.fulfill(
+        found ? { json: found } : problem(404, "stop-report-not-found"),
+      );
+    },
+  );
+  return server;
+}

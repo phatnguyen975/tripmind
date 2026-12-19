@@ -1,6 +1,8 @@
 import { useCallback } from "react";
+import { useParams } from "react-router";
 import { useSession } from "@/app/providers/SessionContext";
 import {
+  AdminStopReportDetailPage,
   AdminStopReportsPage,
   MyStopReportsPage,
 } from "@/features/stop-feedback";
@@ -34,6 +36,23 @@ export function AdminStopReportsRoute() {
   return (
     <AdminStopReportsPage
       key={`${account?.id ?? "signed-out"}:${sessionVersion}`}
+      status={status}
+      account={account}
+      client={httpClient}
+      sessionEnded={notice === "sessionExpired"}
+      onSessionExpired={expireSession}
+    />
+  );
+}
+
+export function AdminStopReportDetailRoute() {
+  const { reportId = "" } = useParams();
+  const { status, account, httpClient, sessionVersion, notice } = useSession();
+  const expireSession = useExpireSession();
+  return (
+    <AdminStopReportDetailPage
+      key={`${account?.id ?? "signed-out"}:${sessionVersion}`}
+      reportId={reportId}
       status={status}
       account={account}
       client={httpClient}
