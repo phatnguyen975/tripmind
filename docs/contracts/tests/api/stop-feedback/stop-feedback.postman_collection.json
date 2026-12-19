@@ -772,6 +772,163 @@
           }
         }
       ]
+    },
+    {
+      "name": "Refused requests and administrator pages",
+      "item": [
+        {
+          "name": "Unsupported traveler reason",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"invalid-stop-report-query\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:invalid-stop-report-query\"));",
+                  "pm.test(\"names reason\", () => pm.expect(pm.response.json().invalidParameters.map((item) => item.name)).to.eql([\"reason\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/stop-reports?reason=crowded"
+          }
+        },
+        {
+          "name": "Unsupported administrator mode",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"invalid-stop-report-query\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:invalid-stop-report-query\"));",
+                  "pm.test(\"names mode\", () => pm.expect(pm.response.json().invalidParameters.map((item) => item.name)).to.eql([\"mode\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/stop-reports?mode=hybrid"
+          }
+        },
+        {
+          "name": "Signed-out traveler list",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"invalid-access-token\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:invalid-access-token\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/stop-reports"
+          }
+        },
+        {
+          "name": "Signed-out administrator queue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"invalid-access-token\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:invalid-access-token\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/stop-reports"
+          }
+        },
+        {
+          "name": "First administrator page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"one report\", () => pm.expect(body.items.length).to.eql(1));",
+                  "pm.test(\"cursor\", () => pm.expect(body.nextCursor).to.be.a('string'));",
+                  "pm.collectionVariables.set(\"adminCursor\", body.nextCursor);",
+                  "pm.collectionVariables.set(\"adminFirstReportId\", body.items[0].reportId);",
+                  "pm.collectionVariables.set(\"adminFirstReportedAt\", body.items[0].reportedAt);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/stop-reports?limit=1"
+          }
+        },
+        {
+          "name": "Second administrator page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"one report\", () => pm.expect(body.items.length).to.eql(1));",
+                  "pm.test(\"another, no newer report\", () => {",
+                  "  pm.expect(body.items[0].reportId).not.to.eql(pm.collectionVariables.get(\"adminFirstReportId\"));",
+                  "  pm.expect(body.items[0].reportedAt <= pm.collectionVariables.get(\"adminFirstReportedAt\")).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/stop-reports?limit=1&cursor={{adminCursor}}"
+          }
+        }
+      ]
     }
   ]
 }
