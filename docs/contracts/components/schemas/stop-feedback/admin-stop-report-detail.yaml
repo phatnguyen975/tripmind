@@ -1,4 +1,5 @@
 description: Administrator detail view of a stop report, including linked sanitized agent run evidence for Agent Mode schedules (`null` for Manual Mode schedules).
+unevaluatedProperties: false
 allOf:
   - $ref: ./admin-stop-report-summary.yaml
   - type: object

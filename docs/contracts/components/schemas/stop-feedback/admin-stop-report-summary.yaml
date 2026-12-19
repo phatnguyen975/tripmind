@@ -1,5 +1,6 @@
 type: object
-additionalProperties: false
+# Left open so the detail view can add runEvidence. Every use closes it with
+# unevaluatedProperties.
 description: Administrator list summary of a stop report, including its originating agent run identifier when the schedule revision came from Agent Mode.
 required:
   - reportId

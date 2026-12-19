@@ -65,7 +65,9 @@ get:
                 description: Stop reports on this page.
                 maxItems: 50
                 items:
-                  $ref: ../../components/schemas/stop-feedback/admin-stop-report-summary.yaml
+                  unevaluatedProperties: false
+                  allOf:
+                    - $ref: ../../components/schemas/stop-feedback/admin-stop-report-summary.yaml
                 examples:
                   - - reportId: 8e1c4a90-2d3f-4b7a-9c5e-1f8a2b3c4d5e
                       scheduleId: 9d2f4b6a-1c3e-4a5b-8d7f-0e1a2b3c4d5e
