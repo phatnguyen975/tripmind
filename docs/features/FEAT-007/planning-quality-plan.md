@@ -378,7 +378,7 @@ Plans varied in length across batches. The published scorer measures validity. I
 - Batch failure recovery was unnecessary for batch 1 because all 12 requests completed and passed.
 - [x] Complete the PRD three-run comparison on the same commit, model, and published inputs.
 - [x] Record the passing project-owned CI result separately from the development baseline.
-- [ ] Record held-out results as separate release evidence under the test strategy.
+- [x] Record held-out results as separate release evidence under the test strategy.
 
 ### PR 791 evaluation gate
 
