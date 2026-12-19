@@ -6,20 +6,32 @@ import { server } from "../../../tests/support/server";
 import { AppShell } from "@/app/layouts/AppShell";
 import { AppProviders } from "@/app/providers/AppProviders";
 
-function renderShellAt(path: string, locale?: "en") {
+function renderShellAt(path: string, locale?: "en", role?: "admin") {
   localStorage.clear();
   if (locale) localStorage.setItem("tripmind-locale", locale);
   server.use(
     http.post("http://127.0.0.1:8080/accounts/session/renewal", () =>
-      HttpResponse.json(
-        {
-          type: "urn:tripmind:problem:renewal-rejected",
-          title: "Sign in again",
-          status: 401,
-          detail: "No active session",
-        },
-        { status: 401 },
-      ),
+      role
+        ? HttpResponse.json({
+            outcome: "signedIn",
+            accessToken: "admin-token",
+            expiresIn: 3600,
+            account: {
+              id: "admin-1",
+              role,
+              displayName: "An",
+              avatarUrl: null,
+            },
+          })
+        : HttpResponse.json(
+            {
+              type: "urn:tripmind:problem:renewal-rejected",
+              title: "Sign in again",
+              status: 401,
+              detail: "No active session",
+            },
+            { status: 401 },
+          ),
     ),
   );
   return render(
@@ -30,6 +42,7 @@ function renderShellAt(path: string, locale?: "en") {
             <Route path="/places" element={<p>Discover stub</p>} />
             <Route path="/places/:placeId" element={<p>Details stub</p>} />
             <Route path="/signin" element={<p>Sign in stub</p>} />
+            <Route path="/admin/*" element={<p>Admin stub</p>} />
           </Route>
         </Routes>
       </AppProviders>
@@ -69,4 +82,20 @@ describe("Shared header Discover link (T04.2-A)", () => {
       screen.getByRole("navigation", { name: "Main navigation" }),
     ).toContainElement(link);
   });
+});
+
+describe("Shared header Stop reports link (FEAT-011-T04.2)", () => {
+  it.each(["/admin/stop-reports", "/admin/stop-reports/some-report"])(
+    "follows Agent Mode limits and is current on %s",
+    async (path) => {
+      renderShellAt(path, "en", "admin");
+
+      const link = await screen.findByRole("link", { name: "Stop reports" });
+      const nav = screen.getByRole("navigation", { name: "Main navigation" });
+      const names = [...nav.querySelectorAll("a")].map((a) => a.textContent);
+      expect(names.slice(-2)).toEqual(["Agent Mode limits", "Stop reports"]);
+      expect(link).toHaveAttribute("href", "/admin/stop-reports");
+      expect(link).toHaveAttribute("aria-current", "page");
+    },
+  );
 });

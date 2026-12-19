@@ -27,6 +27,7 @@ it.each([
   [404, "schedule-not-found", {}, { kind: "scheduleNotFound" }],
   [401, "invalid-access-token", {}, { kind: "unauthenticated" }],
   [403, "access-denied", {}, { kind: "accessDenied" }],
+  [404, "stop-report-not-found", {}, { kind: "reportNotFound" }],
 ])("reads %i %s", (status, type, extra, expected) => {
   expect(describeStopReportProblem(rejection(status, type, extra))).toEqual(
     expected,

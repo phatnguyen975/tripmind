@@ -139,6 +139,7 @@ export function ReportStopDialog({
       unauthenticated: null,
       accessDenied: null,
       invalidListQuery: copy.submitError,
+      reportNotFound: copy.submitError,
       error: copy.submitError,
     }[problem.kind];
     alert = <FeedbackBanner tone="error" message={message} />;

@@ -19,14 +19,18 @@ export function ReportFilter<T extends string>({
       <span id={`${id}-label`} className="block text-sm font-semibold">
         {label}
       </span>
-      <Select
-        id={id}
-        labelledBy={`${id}-label`}
-        variant="field"
-        value={value}
-        options={options}
-        onValueChange={onValueChange}
-      />
+      {/* In a form the select adds a hidden native one beside itself, which
+          must not take the spacing below the control. */}
+      <div>
+        <Select
+          id={id}
+          labelledBy={`${id}-label`}
+          variant="field"
+          value={value}
+          options={options}
+          onValueChange={onValueChange}
+        />
+      </div>
     </div>
   );
 }

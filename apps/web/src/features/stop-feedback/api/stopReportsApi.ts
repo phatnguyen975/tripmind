@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import type { HttpClient } from "@/shared/api";
 import type { SupportedLocale } from "@/shared/i18n";
 import {
@@ -68,19 +69,20 @@ export async function createStopReport(
  * Sends only the parameters that have a value: the server rejects an empty
  * one as a malformed query.
  */
-async function readPage(
+export async function readPage<Page>(
   client: HttpClient,
   path: string,
   parameters: Record<string, string | number | null | undefined>,
   { locale, signal }: Pick<ListOptions, "locale" | "signal">,
-): Promise<StopReportPage> {
+  schema: z.ZodType<Page>,
+): Promise<Page> {
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(parameters)) {
     if (value !== null && value !== undefined && value !== "") {
       query.set(name, String(value));
     }
   }
-  return stopReportPage.parse(
+  return schema.parse(
     await client.request<unknown>(query.size ? `${path}?${query}` : path, {
       auth: true,
       headers: { "Accept-Language": locale },
@@ -106,6 +108,7 @@ export function listScheduleStopReports(
     scheduleReportsPath(scheduleId),
     { reason, stopId, revision, limit, cursor },
     request,
+    stopReportPage,
   );
 }
 
@@ -113,5 +116,11 @@ export function listMyStopReports(
   client: HttpClient,
   { reason, limit, cursor, ...request }: ListOptions,
 ): Promise<StopReportPage> {
-  return readPage(client, "/stop-reports", { reason, limit, cursor }, request);
+  return readPage(
+    client,
+    "/stop-reports",
+    { reason, limit, cursor },
+    request,
+    stopReportPage,
+  );
 }

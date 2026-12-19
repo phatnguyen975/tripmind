@@ -43,7 +43,11 @@ import {
   PromotionDetailRoute,
   PromotionsRoute,
 } from "@/app/routes/publishingRoutes";
-import { MyStopReportsRoute } from "@/app/routes/stopFeedbackRoutes";
+import {
+  AdminStopReportDetailRoute,
+  AdminStopReportsRoute,
+  MyStopReportsRoute,
+} from "@/app/routes/stopFeedbackRoutes";
 import { RedirectIfAuthenticated, RequireAuth } from "@/app/routes/RouteGuards";
 import { signOutSession } from "@/features/accounts";
 import { CreditsPage } from "@/features/places";
@@ -125,6 +129,11 @@ export function AppRoutes() {
           element={<AdminBusinessInvitationsRoute />}
         />
         <Route path="/admin/agent-limits" element={<AgentLimitsRoute />} />
+        <Route path="/admin/stop-reports" element={<AdminStopReportsRoute />} />
+        <Route
+          path="/admin/stop-reports/:reportId"
+          element={<AdminStopReportDetailRoute />}
+        />
         <Route path="/admin/promotions" element={<AdminPromotionsRoute />} />
         <Route
           path="/admin/promotions/:postId"

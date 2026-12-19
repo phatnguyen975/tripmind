@@ -14,6 +14,7 @@ import { useOwnReports } from "../model/useOwnReports";
 import { MyStopReportsLink } from "./MyStopReportsLink";
 import { ReportFilter } from "./ReportFilter";
 import { ReportResults } from "./ReportResults";
+import { StopReportCard } from "./StopReportCard";
 
 // A select option cannot have an empty value, so "no filter" has its own.
 const ALL = "all";
@@ -128,6 +129,7 @@ export function ScheduleStopReports({
       <ReportResults
         key={`${reason}:${stopId}`}
         reports={reports}
+        renderReport={(report) => <StopReportCard report={report} />}
         filtered={reasonFilter !== null || stopFilter !== null}
         onClearFilters={() => {
           setReason(ALL);

@@ -9,7 +9,7 @@ export const reportReason = z.enum([
   "poor_fit",
 ]);
 
-const revision = z.number().int().positive();
+export const revision = z.number().int().positive();
 
 // The place as the reported revision recorded it.
 const place = z.object({
@@ -20,7 +20,7 @@ const place = z.object({
   available: z.boolean(),
 });
 
-const stop = z.object({
+export const stopReportStop = z.object({
   stopId: z.uuid(),
   dayDate: z.iso.date(),
   startMinute: z.number().int().min(0).max(2879),
@@ -28,15 +28,22 @@ const stop = z.object({
   place,
 });
 
+export const planningMode = z.enum(["manual", "agent"]);
+export const tripScope = z.enum(["individual", "group"]);
+export const groupRef = z.object({
+  groupId: z.uuid(),
+  name: z.string().min(1),
+});
+
 export const travelerStopReport = z.object({
   reportId: z.uuid(),
   scheduleId: z.uuid(),
   revision,
   isCurrentRevision: z.boolean(),
-  mode: z.enum(["manual", "agent"]),
-  scope: z.enum(["individual", "group"]),
-  group: z.object({ groupId: z.uuid(), name: z.string().min(1) }).nullable(),
-  stop,
+  mode: planningMode,
+  scope: tripScope,
+  group: groupRef.nullable(),
+  stop: stopReportStop,
   reason: reportReason,
   reporter: z.object({
     memberId: z.uuid(),
@@ -46,11 +53,16 @@ export const travelerStopReport = z.object({
   reportedAt: z.iso.datetime({ offset: true }),
 });
 
-export const stopReportPage = z.object({
-  items: z.array(travelerStopReport).max(50),
-  nextCursor: z.string().min(1).max(512).nullable(),
-});
+/** One cursor page of stop reports, whoever reads them. */
+export const reportPage = <Item extends z.ZodType>(item: Item) =>
+  z.object({
+    items: z.array(item).max(50),
+    nextCursor: z.string().min(1).max(512).nullable(),
+  });
+
+export const stopReportPage = reportPage(travelerStopReport);
 
 export type ReportReason = z.infer<typeof reportReason>;
+export type PlanningMode = z.infer<typeof planningMode>;
 export type TravelerStopReport = z.infer<typeof travelerStopReport>;
 export type StopReportPage = z.infer<typeof stopReportPage>;
