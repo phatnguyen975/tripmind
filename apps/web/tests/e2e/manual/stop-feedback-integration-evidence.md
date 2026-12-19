@@ -4,23 +4,23 @@ This record supports **FEAT-011-T05.7** ([#864](https://github.com/phatnguyen975
 
 > **Confidentiality Rule:** Never record passwords, access tokens, refresh cookies or credentials in this file. Use synthetic accounts only.
 
-**Status:** the automated evidence is recorded. The manual keyboard and VoiceOver checks are **pending**, so this record is not signed off.
+**Status:** the automated and manual checks passed, and the maintainer signed off.
 
 ## Candidate
 
-- **Tested revision:** `485e0a2` on `feat/FEAT-011-T05-stop-reports-integration`. The live contracts and Postman ran on its content. The journeys and the format check ran at `06c6163`; `485e0a2` changes only the Postman collection, which neither reads. The commit that adds this record also adds `stop-feedback-manual-setup.mjs`, which no automated check below depends on.
+- **Tested revision:** `485e0a2` on `feat/FEAT-011-T05-stop-reports-integration`. The live contracts and Postman ran on its content. The journeys and the format check ran at `06c6163`; `485e0a2` changes only the Postman collection, which neither reads. The commit that adds this record also adds `stop-feedback-manual-setup.mjs`, which no automated check below depends on. The manual checks ran on `1331bd0`, the commit that added both files.
 - **Date:** 2026-12-19.
 
 ## Environment
 
-| Item       | Value                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------ |
-| System     | macOS 26.4.1 (arm64), Docker 29.9.2                                                        |
-| Toolchain  | Go 1.26.5, Node.js 26.6.0                                                                  |
-| Database   | Disposable `postgres:18` containers, server 18.7                                           |
-| Browser    | Chromium 159.0.8154.6, headless, Playwright 1.65.1, one worker                             |
-| Postman    | Postman CLI 1.93.1                                                                         |
-| Manual run | Safari 26.4 with VoiceOver (installed version; confirm it when the checks are carried out) |
+| Item       | Value                                                          |
+| ---------- | -------------------------------------------------------------- |
+| System     | macOS 26.4.1 (arm64), Docker 29.9.2                            |
+| Toolchain  | Go 1.26.5, Node.js 26.6.0                                      |
+| Database   | Disposable `postgres:18` containers, server 18.7               |
+| Browser    | Chromium 159.0.8154.6, headless, Playwright 1.65.1, one worker |
+| Postman    | Postman CLI 1.93.1                                             |
+| Manual run | Microsoft Edge 159.0.4402.55 with VoiceOver on macOS 26.4.1    |
 
 **Checked data.**
 
@@ -85,7 +85,7 @@ All rows passed. A fresh read is a new request or page load after the action.
 | Unauthorized refused                 | Yes                      | Yes (401, 403 and 404) |
 | Linked agent run evidence            | Yes                      | Yes                    |
 
-**Remaining gap.** No journey reads the second page of the administrator list against the real API. Manual check K7 presses Show more on that list and covers it once it passes. The traveler pages offer no way to send an invalid filter, so the browser shows that refusal for the administrator only.
+**Remaining gap.** No journey reads the second page of the administrator list against the real API. Manual check K7 pressed Show more on that list and passed. The traveler pages offer no way to send an invalid filter, so the browser shows that refusal for the administrator only.
 
 Six requests were added to the Postman scenario for NFR-004, beyond AC-T05.2-2 and AC-T05.2-3: a refused traveler reason and administrator mode, signed-out reads of both queues and two pages of the administrator list. Each failed on its own assertions while still a stub.
 
@@ -104,7 +104,7 @@ Six requests were added to the Postman scenario for NFR-004, beyond AC-T05.2-2 a
 1. From `apps/backend/`, start the harness and leave it running: `go run ./cmd/journeyharness --web-origin http://127.0.0.1:4173 --log-file <a path outside the repository>`. It prints one JSON line with `apiUrl`, `controlUrl` and `googleClientId`.
 2. From `apps/web/`, start the web app: `VITE_API_BASE_URL=<apiUrl> VITE_GOOGLE_CLIENT_ID=<googleClientId> npm run dev -- --host 127.0.0.1 --port 4173 --strictPort`.
 3. From `apps/web/`, seed the data: `node tests/e2e/manual/stop-feedback-manual-setup.mjs <apiUrl> <controlUrl>`. It prints the page addresses, the Agent run ID and the path of a file with the three accounts and their password.
-4. Open Safari and turn VoiceOver on (Command+F5). Change language and theme with the header controls.
+4. Open Microsoft Edge and turn VoiceOver on (Command+F5). Change language and theme with the header controls.
 
 Linh (member) has a group schedule, on which Minh reported `closed`, more than 20 reports of their own, and an Agent Mode schedule with one report. Admin is the administrator.
 
@@ -112,7 +112,7 @@ Linh (member) has a group schedule, on which Minh reported `closed`, more than 2
 
 **To get a stale revision:** with Linh's dialog open, sign in as Minh in another browser, edit the group itinerary and save it, then submit in Linh's dialog. Do the duplicate first.
 
-The setup script was run against the harness. The pages were not opened in Safari, so sign-in there is unverified: if a reload or a second tab signs you out, record it here. Reloading again before a page has finished loading can sign a member out (seen during T05.6), so let each page finish.
+The plan named Safari. In a WebKit view, the engine Safari uses, sign-in succeeded and the next session renewal answered 401: the refresh cookie is `Secure` and this local stack is plain HTTP, so a page load signs the member out. The checks therefore ran in Microsoft Edge, which keeps the session, and the Safari application was not tried. Reloading again before a page has finished loading can sign a member out (seen during T05.6), so let each page finish.
 
 ### Keyboard Only
 
@@ -120,42 +120,42 @@ Mark each cell **Pass**, **Fail** or **Partial**.
 
 | ID  | Check                                                                                                                          | `vi` | `en` | Notes |
 | --- | ------------------------------------------------------------------------------------------------------------------------------ | ---- | ---- | ----- |
-| K1  | Open the dialog from a stop, choose a reason, submit; focus returns to that stop's report button                               |      |      |       |
-| K2  | `Escape` and Cancel close the dialog and return focus to the button                                                            |      |      |       |
-| K3  | After a duplicate and after a stale error, focus is on the message and Tab stays usable                                        |      |      |       |
-| K4  | Reload the latest schedule from the stale error; focus lands on a visible control or the page heading                          |      |      |       |
-| K5  | A schedule's reports: both filters, Clear filters, My Stop Reports link                                                        |      |      |       |
-| K6  | My Stop Reports: reason filter, Show more, links back to schedules                                                             |      |      |       |
-| K7  | Administrator queue: reason and mode, schedule and run fields, Apply, Show more, open a report                                 |      |      |       |
-| K8  | Report detail: back link, and the Tool Calls table is reachable and scrolls with the arrow keys when narrow enough to overflow |      |      |       |
-| K9  | Focus is visible at every position on the five surfaces                                                                        |      |      |       |
+| K1  | Open the dialog from a stop, choose a reason, submit; focus returns to that stop's report button                               | Pass | Pass |       |
+| K2  | `Escape` and Cancel close the dialog and return focus to the button                                                            | Pass | Pass |       |
+| K3  | After a duplicate and after a stale error, focus is on the message and Tab stays usable                                        | Pass | Pass |       |
+| K4  | Reload the latest schedule from the stale error; focus lands on a visible control or the page heading                          | Pass | Pass |       |
+| K5  | A schedule's reports: both filters, Clear filters, My Stop Reports link                                                        | Pass | Pass |       |
+| K6  | My Stop Reports: reason filter, Show more, links back to schedules                                                             | Pass | Pass |       |
+| K7  | Administrator queue: reason and mode, schedule and run fields, Apply, Show more, open a report                                 | Pass | Pass |       |
+| K8  | Report detail: back link, and the Tool Calls table is reachable and scrolls with the arrow keys when narrow enough to overflow | Pass | Pass |       |
+| K9  | Focus is visible at every position on the five surfaces                                                                        | Pass | Pass |       |
 
 ### VoiceOver
 
-| ID  | Announced correctly                                                                        | `vi` | `en` | Notes |
-| --- | ------------------------------------------------------------------------------------------ | ---- | ---- | ----- |
-| V1  | The report dialog's name                                                                   |      |      |       |
-| V2  | The reason choices: name, description, selected state, and "Reported" on a disabled choice |      |      |       |
-| V3  | The submission status after a report is recorded                                           |      |      |       |
-| V4  | The stale-revision error (note whether it is read twice)                                   |      |      |       |
-| V5  | The duplicate error (note whether it is read twice)                                        |      |      |       |
-| V6  | The result count of the schedule's reports                                                 |      |      |       |
-| V7  | The result count of My Stop Reports, before and after Show more and the filter             |      |      |       |
-| V8  | The result count of the administrator queue                                                |      |      |       |
-| V9  | The queue filters: each name and its current value                                         |      |      |       |
-| V10 | The `Agent Run` badge                                                                      |      |      |       |
-| V11 | The run evidence sections: summary, blocked violations, repair rounds, Tool Calls          |      |      |       |
-| V12 | The Manual Mode notice that no run evidence applies                                        |      |      |       |
+| ID  | Announced correctly                                                                        | `vi` | `en` | Notes                |
+| --- | ------------------------------------------------------------------------------------------ | ---- | ---- | -------------------- |
+| V1  | The report dialog's name                                                                   | Pass | Pass |                      |
+| V2  | The reason choices: name, description, selected state, and "Reported" on a disabled choice | Pass | Pass |                      |
+| V3  | The submission status after a report is recorded                                           | Pass | Pass |                      |
+| V4  | The stale-revision error (note whether it is read twice)                                   | Pass | Pass | Read twice; accepted |
+| V5  | The duplicate error (note whether it is read twice)                                        | Pass | Pass | Read twice; accepted |
+| V6  | The result count of the schedule's reports                                                 | Pass | Pass |                      |
+| V7  | The result count of My Stop Reports, before and after Show more and the filter             | Pass | Pass |                      |
+| V8  | The result count of the administrator queue                                                | Pass | Pass |                      |
+| V9  | The queue filters: each name and its current value                                         | Pass | Pass |                      |
+| V10 | The `Agent Run` badge                                                                      | Pass | Pass |                      |
+| V11 | The run evidence sections: summary, blocked violations, repair rounds, Tool Calls          | Pass | Pass |                      |
+| V12 | The Manual Mode notice that no run evidence applies                                        | Pass | Pass |                      |
 
-The dialog's error message is both an alert and focused, which some screen readers read twice. Judge in V4 and V5 whether that is acceptable.
+The dialog's error message is both an alert and focused, which some screen readers read twice. VoiceOver did so in V4 and V5, and the maintainer accepted it.
 
 ### Exposure Boundary
 
-- [ ] No hosted environment serves the stop-feedback routes or controls without the separate release authorization NFR-004 requires. This record did not check any hosted environment.
+- [x] No hosted environment serves the stop-feedback routes or controls without the separate release authorization NFR-004 requires. Confirmed by the maintainer on 2026-12-19; this record did not check any hosted environment itself.
 
 ## Sign-Off
 
-- **Outcome:** _pending_
-- **Administrator List Paginated in the Browser (K7):** _pending_
+- **Outcome:** Pass
+- **Administrator List Paginated in the Browser (K7):** Pass
 - **Verifier:** _Fullstack Maintainer_
-- **Date:** _pending_
+- **Date:** 2026-12-19
