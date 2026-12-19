@@ -1,0 +1,13 @@
+description: Only active `member` accounts can use companion matching operations (`BR-009`). Business accounts, administrators, and pending or suspended accounts receive `access-denied`.
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:access-denied
+      title: Member access required
+      status: 403
+      detail: Only active member accounts can use companion matching.

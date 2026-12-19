@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="vi" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TripMind — Tìm bạn đồng hành</title>
+    <link rel="stylesheet" href="../../../blueprint/ui-design/styles.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main" id="skip-link"
+      >Bỏ qua đến nội dung chính</a
+    >
+
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="header-left">
+          <a
+            href="#/companions"
+            class="brand-link"
+            id="brand-link"
+            aria-label="TripMind"
+          >
+            <svg
+              viewBox="0 0 155 32"
+              role="img"
+              aria-hidden="true"
+              class="brand-wordmark"
+            >
+              <rect width="32" height="32" rx="8" fill="#075c53"></rect>
+              <path
+                d="M7 9h18M16 9v17"
+                fill="none"
+                stroke="#fff"
+                stroke-width="3"
+                stroke-linecap="round"
+              ></path>
+              <circle cx="7" cy="9" r="3" fill="#fff"></circle>
+              <circle cx="16" cy="26" r="3" fill="#fff"></circle>
+              <text
+                x="40"
+                y="24"
+                fill="currentColor"
+                font-family="system-ui, sans-serif"
+                font-size="23"
+                font-weight="750"
+              >
+                TripMind
+              </text>
+            </svg>
+          </a>
+          <nav id="main-nav" aria-label="Điều hướng chính"></nav>
+        </div>
+
+        <div class="header-right">
+          <div class="pref-group">
+            <label for="lang-select" class="sr-only" id="lang-label"
+              >Ngôn ngữ</label
+            >
+            <select id="lang-select" class="pref-select" aria-label="Ngôn ngữ">
+              <option value="vi">Tiếng Việt</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div class="pref-group">
+            <label for="theme-select" class="sr-only" id="theme-label"
+              >Giao diện</label
+            >
+            <select
+              id="theme-select"
+              class="pref-select"
+              aria-label="Giao diện"
+            >
+              <option value="system">Hệ thống</option>
+              <option value="light">Sáng</option>
+              <option value="dark">Tối</option>
+            </select>
+          </div>
+          <div id="account-chip" class="account-badge" aria-live="polite"></div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div id="app-root" class="page-column"></div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span id="footer-text">Nguyên mẫu giao diện FEAT-015</span>
+        <span>© 2026 TripMind</span>
+      </div>
+    </footer>
+
+    <div
+      id="live-region"
+      class="sr-only"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+
+    <dialog
+      id="action-dialog"
+      class="modal-dialog"
+      aria-labelledby="action-dialog-title"
+    >
+      <div class="modal-header">
+        <h2 id="action-dialog-title" class="modal-title"></h2>
+        <button
+          type="button"
+          id="action-dialog-close"
+          class="icon-btn"
+          aria-label="Đóng"
+        >
+          ✕
+        </button>
+      </div>
+      <div id="action-dialog-body" class="modal-body"></div>
+    </dialog>
+
+    <aside class="proto-panel" aria-label="Prototype Controls">
+      <details>
+        <summary id="proto-summary">Bảng điều khiển Prototype</summary>
+        <div class="proto-body">
+          <div class="proto-field">
+            <label for="proto-account" id="proto-account-label"
+              >Tài khoản mô phỏng</label
+            >
+            <select id="proto-account">
+              <option value="">Khách (Chưa đăng nhập)</option>
+              <option value="linh">
+                Linh (Member · Opted Out · Có sở thích)
+              </option>
+              <option value="minh">
+                Minh (Member · Opted In · Có sở thích)
+              </option>
+              <option value="chi">
+                Chi (Member · Opted Out · Chưa có sở thích)
+              </option>
+              <option value="saigonBites">Saigon Bites (Business · 403)</option>
+              <option value="adminAn">Admin An (Administrator)</option>
+              <option value="suspendedMember">
+                Hùng (Suspended Member · 403)
+              </option>
+            </select>
+          </div>
+          <div class="proto-field">
+            <label for="proto-mode" id="proto-mode-label"
+              >Chế độ máy chủ mô phỏng</label
+            >
+            <select id="proto-mode">
+              <option value="normal">Bình thường</option>
+              <option value="unavailable">Scoring tạm ngưng (503)</option>
+              <option value="recheckDrop">
+                Ứng viên đổi trạng thái khi đang chấm (BR-005)
+              </option>
+              <option value="reportNetworkError">
+                Lỗi mạng lần đầu khi gửi báo cáo
+              </option>
+            </select>
+          </div>
+          <button
+            type="button"
+            id="proto-reset"
+            class="btn btn-secondary btn-full"
+          >
+            Đặt lại dữ liệu mẫu
+          </button>
+        </div>
+      </details>
+    </aside>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

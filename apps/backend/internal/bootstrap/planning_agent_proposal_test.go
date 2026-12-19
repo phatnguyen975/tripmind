@@ -240,7 +240,7 @@ func TestTheJSONObjectRequestPinsANewProfileVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if planning.AgentPromptRevision != "proposal-22+generation-12" || current.ProfileVersion == earlier.ProfileVersion {
+	if planning.AgentPromptRevision != "proposal-22+generation-13" || current.ProfileVersion == earlier.ProfileVersion {
 		t.Fatalf("revision %q pins %q, the earlier bundle %q", planning.AgentPromptRevision, current.ProfileVersion, earlier.ProfileVersion)
 	}
 	if _, err := current.ResolveProfile(t.Context(), earlier.ProfileVersion); !errors.Is(err, planning.ErrAgentProfileUnavailable) {
@@ -263,7 +263,7 @@ func TestTheLimitedSearchPromptPinsANewProfileVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if planning.AgentPromptRevision != "proposal-22+generation-12" || current.ProfileVersion == earlier.ProfileVersion {
+	if planning.AgentPromptRevision != "proposal-22+generation-13" || current.ProfileVersion == earlier.ProfileVersion {
 		t.Fatalf("revision %q pins %q, the earlier bundle %q", planning.AgentPromptRevision, current.ProfileVersion, earlier.ProfileVersion)
 	}
 	if _, err := current.ResolveProfile(t.Context(), earlier.ProfileVersion); !errors.Is(err, planning.ErrAgentProfileUnavailable) {

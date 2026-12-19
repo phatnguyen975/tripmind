@@ -31,6 +31,8 @@ tags:
     description: Administrator moderation queue, inspection, approval, rejection and removal of business promotional posts.
   - name: Stop Feedback
     description: Traveler stop reports on saved schedules and administrator inspection of linked sanitized agent run evidence.
+  - name: Companion Matching
+    description: Opt-in companion matching consent, on-demand AI match scores, member blocks, member reports, and administrator read-only report listing.
 paths:
   /health:
     $ref: ./paths/system/health.yaml
@@ -184,6 +186,18 @@ paths:
     $ref: ./paths/stop-feedback/admin-stop-reports.yaml
   /admin/stop-reports/{reportId}:
     $ref: ./paths/stop-feedback/admin-stop-report.yaml
+  /matching/consent:
+    $ref: ./paths/matching/consent.yaml
+  /matching/candidates:
+    $ref: ./paths/matching/candidates.yaml
+  /matching/blocks:
+    $ref: ./paths/matching/blocks.yaml
+  /matching/blocks/{memberId}:
+    $ref: ./paths/matching/block.yaml
+  /matching/reports:
+    $ref: ./paths/matching/reports.yaml
+  /admin/member-reports:
+    $ref: ./paths/matching/admin-member-reports.yaml
 components:
   securitySchemes:
     accessToken:

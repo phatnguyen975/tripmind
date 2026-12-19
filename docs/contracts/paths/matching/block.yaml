@@ -1,0 +1,143 @@
+parameters:
+  - $ref: ../../components/parameters/matching/member-id.yaml
+put:
+  operationId: blockMatchingMember
+  tags:
+    - Companion Matching
+  summary: Block another member from companion matching
+  description: |-
+    ### Access and Preconditions
+
+    Requires an active `member` account (`BR-009`) with companion matching consent (`BR-007`).
+
+    - Signed-out callers receive `401 invalid-access-token`.
+    - `business`, `admin`, and pending or suspended accounts receive `403 access-denied`.
+    - Opted-out members receive `409 matching-consent-required`.
+
+    ### Effect and Idempotency
+
+    Records a directed block from the signed-in member to `memberId`. The request has no body.
+
+    - Excludes the pair from each other's companion candidate lists in both directions, including via the post-model recheck on in-flight scoring requests (`BR-005`, `BR-007`).
+    - The block is private to the blocker; the target member is never notified and does not see the block.
+    - Blocks are retained across opt-out and opt-in and do not affect groups, planning, or posts (`BR-007`).
+    - Blocking a member who is already blocked changes nothing, preserves the original `blockedAt`, and returns `200`. Concurrent identical requests produce one block (`201` for the creator, `200` for duplicates).
+
+    ### Order of Checks
+
+    1. Access: `401 invalid-access-token`, then `403 access-denied`.
+    2. Consent: `409 matching-consent-required`.
+    3. Target validation: malformed `memberId` or self-block (`memberId` equals the signed-in member) returns `422 invalid-input`.
+    4. Target existence and role: unknown account or non-`member` account both return `404 member-not-found` so they remain indistinguishable (`BR-009`).
+
+    ### Acceptance Coverage
+
+    Supports FEAT-015 `AC-018`, `AC-019`, `AC-021`, `AC-022`, and `AC-029`.
+  security:
+    - accessToken: []
+  responses:
+    "200":
+      description: The target member was already blocked. Returns the existing block entry.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/matching/blocked-member.yaml
+    "201":
+      description: The target member is now blocked for companion matching.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/matching/blocked-member.yaml
+    "401":
+      $ref: ../../components/responses/matching/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/matching/member-forbidden.yaml
+    "404":
+      $ref: ../../components/responses/matching/member-not-found.yaml
+    "409":
+      $ref: ../../components/responses/matching/consent-required.yaml
+    "422":
+      description: The target `memberId` is malformed or refers to the signed-in member (`invalid-input`).
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Invalid request fields
+            status: 422
+            detail: Correct the listed fields and try again.
+            errors:
+              - pointer: /memberId
+                code: invalid
+                message: You cannot block your own account.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml
+delete:
+  operationId: unblockMatchingMember
+  tags:
+    - Companion Matching
+  summary: Unblock a member from companion matching
+  description: |-
+    ### Access and Preconditions
+
+    Requires an active `member` account (`BR-009`) with companion matching consent (`BR-007`).
+
+    - Signed-out callers receive `401 invalid-access-token`.
+    - `business`, `admin`, and pending or suspended accounts receive `403 access-denied`.
+    - Opted-out members receive `409 matching-consent-required`.
+
+    ### Effect and Idempotency
+
+    Removes the signed-in member's outgoing block on `memberId` and returns `204 No Content`.
+
+    - Only the caller's own block is removed; if `memberId` has also blocked the caller, the pair remains excluded (`BR-007`).
+    - Unblocking a target that is not currently blocked—including an unknown or non-member UUID—changes nothing and also returns `204`, keeping unknown and non-member targets indistinguishable (`BR-009`).
+    - A malformed non-UUID `memberId` returns `422 invalid-input`.
+
+    ### Acceptance Coverage
+
+    Supports FEAT-015 `AC-019`, `AC-020`, and `AC-029`.
+  security:
+    - accessToken: []
+  responses:
+    "204":
+      description: The target member is not in the signed-in member's block list.
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+    "401":
+      $ref: ../../components/responses/matching/unauthenticated.yaml
+    "403":
+      $ref: ../../components/responses/matching/member-forbidden.yaml
+    "409":
+      $ref: ../../components/responses/matching/consent-required.yaml
+    "422":
+      description: The target `memberId` is not a valid UUID (`invalid-input`).
+      headers:
+        Cache-Control:
+          $ref: ../../components/headers/accounts/no-store.yaml
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../../components/schemas/accounts/problem.yaml
+          example:
+            type: urn:tripmind:problem:invalid-input
+            title: Invalid request fields
+            status: 422
+            detail: Correct the listed fields and try again.
+            errors:
+              - pointer: /memberId
+                code: invalid
+                message: Provide a valid UUID for memberId.
+    "500":
+      $ref: ../../components/responses/accounts/internal-error.yaml

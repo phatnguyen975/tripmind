@@ -18,7 +18,18 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "BLOCKED",
+  "status": "IN-PROGRESS",
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver the Go backend and React web application as independently verifiable tracks coordinated by the pinned FEAT-015 OpenAPI contract. The backend maintainer owns the matching module, PostgreSQL migration and sqlc queries (accounts index, member_blocks, member_reports), a dedicated matching Model Adapter port with its own provider credential, quota, spending cap, and concurrency limit isolated from planning, and HTTP handlers, verified with fake-model application checks (TS-14), httptest contract checks (TS-03), and disposable PostgreSQL 18 integration tests (TS-02). The web maintainer owns features/matching, /companions and /admin/member-reports routes, AppShell role-gated navigation, and the InterestsPanel status touchpoint, verified with Vitest component checks (TS-07) against contract-aligned responses. Engineering integrates both tracks through Chromium, the running Go API, and isolated PostgreSQL 18 with a controlled model provider substitute, covering consent, scored listing, post-model rechecks, 503 unavailability, blocks, idempotent reports, admin listing, accessibility, and responsive layout (TS-06, TS-08, TS-15, TestLiveContracts).",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-015/spec.md#nfr-004-integrated-acceptance-and-exposure-boundary",
+        "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
+      }
+    ],
+    "exposure-boundary": "Confine unfinished matching routes, UI controls, and HTTP operations to isolated development, CI, or authorized release verification until integrated acceptance passes with a controlled model provider substitute and separate release authorization is obtained."
+  },
   "quality-allocations": [
     {
       "requirement-ref": {
@@ -26,6 +37,69 @@
         "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
       },
       "responsibility": "NFR-04. Verify opt-in eligibility, block and report behavior, and access controls."
+    }
+  ],
+  "references": [
+    {
+      "target": "docs/features/FEAT-015/spec.md",
+      "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
+    },
+    {
+      "target": "docs/features/FEAT-015/api-contract.md",
+      "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
+    },
+    {
+      "target": "docs/contracts/README.md",
+      "revision": "ab221754d67541646eeb7e65fc6373f53258a5fc"
+    },
+    {
+      "target": "docs/contracts/openapi.yaml",
+      "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
+    },
+    {
+      "target": "docs/features/FEAT-015/data-impact.md",
+      "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
+    },
+    {
+      "target": "docs/features/FEAT-015/ui-prototype/README.md",
+      "revision": "27a104c8f5c23b97b4a347f7f573f3e14d6223bf"
+    }
+  ],
+  "tickets": [
+    {
+      "id": "FEAT-015-T01",
+      "native-ref": {
+        "number": 837,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/837"
+      }
+    },
+    {
+      "id": "FEAT-015-T02",
+      "native-ref": {
+        "number": 838,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/838"
+      }
+    },
+    {
+      "id": "FEAT-015-T03",
+      "native-ref": {
+        "number": 839,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/839"
+      }
+    },
+    {
+      "id": "FEAT-015-T04",
+      "native-ref": {
+        "number": 840,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/840"
+      }
+    },
+    {
+      "id": "FEAT-015-T05",
+      "native-ref": {
+        "number": 841,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/841"
+      }
     }
   ]
 }

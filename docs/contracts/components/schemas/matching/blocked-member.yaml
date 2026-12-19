@@ -1,0 +1,42 @@
+type: object
+description: A member currently blocked by the signed-in member for companion matching (`BR-007`).
+additionalProperties: false
+required:
+  - memberId
+  - displayName
+  - avatarUrl
+  - blockedAt
+properties:
+  memberId:
+    type: string
+    format: uuid
+    description: Stable account identifier of the blocked member.
+    examples:
+      - 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+  displayName:
+    type: string
+    minLength: 1
+    maxLength: 120
+    description: Blocked member's display name.
+    examples:
+      - Minh
+  avatarUrl:
+    description: Blocked member's profile avatar HTTPS URL, or `null` to display the default avatar.
+    oneOf:
+      - type: string
+        format: uri
+        maxLength: 2048
+      - type: "null"
+    examples:
+      - null
+  blockedAt:
+    type: string
+    format: date-time
+    description: Server timestamp when the block took effect. Preserved on repeated block requests.
+    examples:
+      - "2026-12-19T02:15:00Z"
+examples:
+  - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+    displayName: Minh
+    avatarUrl: null
+    blockedAt: "2026-12-19T02:15:00Z"

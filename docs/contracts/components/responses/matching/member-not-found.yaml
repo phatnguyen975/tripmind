@@ -1,0 +1,13 @@
+description: The target account does not exist or is not a `member` account (`BR-009`). Both cases return the same `member-not-found` problem so non-member accounts are indistinguishable from unknown identifiers.
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/accounts/problem.yaml
+    example:
+      type: urn:tripmind:problem:member-not-found
+      title: Member not found
+      status: 404
+      detail: The requested member could not be found.

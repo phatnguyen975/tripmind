@@ -20,7 +20,7 @@ import (
 //
 // Revision 6 gives the model the travel times and the forecast that the backend
 // read before its first turn.
-const AgentGenerationPromptRevision = "generation-12"
+const AgentGenerationPromptRevision = "generation-13"
 
 // AgentPromptRevision is what a server that runs both stages records in its
 // execution profile.
@@ -32,7 +32,7 @@ const agentGenerationInstructions = `Build a schedule for the confirmed trip. Re
 - Every day needs at least one stop. Use candidate IDs, include every pinnedPlaces ID and exclude every removedPlaces ID. Use scores and dayFrame to choose among feasible options.
 - For each stop provide date, place, start, end and items. Sort by date and time. Use local HH:MM and set startDayOffset or endDayOffset to 1 for times on the next civil day.
 - Choose one entry from the candidate's opening periods for the stop's civil date. Schedule within that period and the trip window: opensAt <= start < end <= closesAt. An empty periods list means closed. Keep each stop inside one period, even when the place reopens later that day. Holiday hours are already resolved.
-- Leave startingPlace at the day's opening time. Allow the full motorbike leg before the first stop and between stops. Read minutesByOrigin[from][to] in that direction. Null means no checked route.
+- Leave startingPlace at the day's opening time. The first stop of each day must start at or after the trip opening time plus the motorbike travel minutes from startingPlace to that place, and every later stop on that day must start at or after the previous stop's end time plus the motorbike travel minutes between them. Read minutesByOrigin[from][to] in that direction. Null means no checked route.
 - Exclude outdoor stops that overlap a forecast hour above 60% rain probability. Use the stop's local date and hour.
 - In items, use checked item, qty and for fields. Qty is a positive whole number per traveler. Assign at least one option to each traveler at each stop. If admissionRequired, select a coversVisit option for each traveler. For a free visit, select a checked zero-priced option. Group identical item and qty entries in one for array.
 - Treat budgetVnd as the total trip budget. When perTravelerCapVnd exists, it is the same trip-wide ceiling for every traveler. Favor free visits and low-priced valid options where needed. Skip optional add-ons and unpinned stops that put the draft at risk.
@@ -43,7 +43,8 @@ Before returning JSON, silently check the proposed schedule using the supplied e
 
 const agentRepairInstructions = `The repair object contains the latest backend feedback. Return a full replacement schedule.
 - Fix outputErrors and draftErrors using the schema and confirmed scope. If repair.draft exists, use it as the starting schedule and address every violation. Stop and item indices are zero-based.
-- For a cap or budget violation, change the selected options or remove optional stops. Moving a stop does not reduce its price. Recheck route gaps and opening periods after each change. Keep all pins and at least one stop per day.`
+- For a travel gap violation, shift the stop's start and end times forward so the gap from the trip opening time (for a day's first stop) or the previous stop's end time covers the required motorbike travel minutes, then recheck subsequent stops and opening periods.
+- For a cap or budget violation, change the selected options to free or lower-priced valid options for all travelers, or remove optional stops. Moving a stop does not reduce its price. Recheck route gaps and opening periods after each change. Keep all pins and at least one stop per day.`
 
 var errAgentGenerationStage = errors.New("the generation stage is not configured for this claim")
 

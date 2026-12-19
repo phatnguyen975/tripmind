@@ -1,0 +1,62 @@
+type: object
+description: One eligible companion candidate with their on-demand AI match score and permitted contact profile (`BR-003`). Strictly excludes rationales, blocks, and reports.
+additionalProperties: false
+required:
+  - memberId
+  - displayName
+  - avatarUrl
+  - email
+  - interestTags
+  - matchScore
+properties:
+  memberId:
+    type: string
+    format: uuid
+    description: Stable member account reference used for blocking or reporting.
+    examples:
+      - 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+  displayName:
+    type: string
+    minLength: 1
+    maxLength: 120
+    description: Candidate's display name.
+    examples:
+      - Minh
+  avatarUrl:
+    description: Candidate's profile avatar HTTPS URL, or `null` to display the default avatar.
+    oneOf:
+      - type: string
+        format: uri
+        maxLength: 2048
+      - type: "null"
+    examples:
+      - null
+  email:
+    type: string
+    format: email
+    description: Candidate's contact email address, disclosed only to an eligible opted-in requester for companion contact (`BR-003`, `BR-009`).
+    examples:
+      - minh@example.com
+  interestTags:
+    $ref: ../accounts/interest-tags.yaml
+    type: array
+    description: Candidate's saved interest tags, disclosed only to an eligible opted-in requester (`BR-003`, `BR-009`).
+    examples:
+      - - museums
+        - coffee
+  matchScore:
+    type: integer
+    minimum: 0
+    maximum: 100
+    description: Whole-number AI match score from `0` to `100` computed on demand for this requester and candidate pair. Never persisted.
+    examples:
+      - 84
+examples:
+  - memberId: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c
+    displayName: Minh
+    avatarUrl: null
+    email: minh@example.com
+    interestTags:
+      - museums
+      - coffee
+    matchScore: 84

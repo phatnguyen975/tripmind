@@ -1,0 +1,20 @@
+description: |-
+  The companion matching list query could not be accepted.
+
+  `invalid-matching-query` lists each rejected parameter: unknown parameters, repeated parameters, `limit` outside the allowed range, or malformed `cursor`.
+headers:
+  Cache-Control:
+    $ref: ../../headers/accounts/no-store.yaml
+content:
+  application/problem+json:
+    schema:
+      $ref: ../../schemas/matching/query-problem.yaml
+    example:
+      type: urn:tripmind:problem:invalid-matching-query
+      title: List parameters could not be accepted
+      status: 400
+      detail: Correct the listed parameters and try again.
+      invalidParameters:
+        - name: limit
+          code: outOfRange
+          message: Choose a limit between 1 and 10.
