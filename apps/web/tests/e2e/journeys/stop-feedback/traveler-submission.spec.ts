@@ -9,14 +9,17 @@ import {
 import { PLACES } from "../support/plannerPage.js";
 import { planningApi, tripDate } from "../support/planning.js";
 import {
+  administratorToken,
   backdateSchedule,
   draftStopPlan,
+  expectNoRunEvidence,
   fileStopReport,
   listAdminReports,
   listScheduleReports,
   openMyStopReports,
   openReportDialog,
   openScheduleReports,
+  prepareTripGroup,
   reportActions,
   reportStop,
   saveStopSchedule,
@@ -24,38 +27,15 @@ import {
 } from "../support/stopReports.js";
 import {
   apiAccessToken,
-  groupsApi,
   MemberSessions,
-  prepareGroup,
   seedAccount,
   setAccountStatus,
-  type SyntheticAccount,
 } from "../support/travelGroups.js";
 
 const STALE_MESSAGE =
   "Lịch trình vừa được cập nhật lên phiên bản mới hơn. Hãy tải lại phiên bản mới nhất trước khi báo cáo.";
 const DUPLICATE_MESSAGE =
   "Bạn đã gửi báo cáo với lý do này cho điểm dừng trên phiên bản hiện tại.";
-
-/** The token of a fresh administrator, who checks what was recorded. */
-async function administrator(): Promise<string> {
-  return apiAccessToken(await seedAccount("An Admin", "admin"));
-}
-
-/** A group with a budget, ready to plan for. */
-async function group(organizer: SyntheticAccount, members: SyntheticAccount[]) {
-  const prepared = await prepareGroup("Saigon Weekend", organizer, members);
-  const token = (account: SyntheticAccount) =>
-    prepared.tokens.get(account.accountId)!;
-  const budget = await groupsApi(
-    token(organizer),
-    "PATCH",
-    `/groups/${prepared.groupId}`,
-    { groupBudgetVnd: 3_000_000 },
-  );
-  expect(budget.status).toBe(200);
-  return { groupId: prepared.groupId, token };
-}
 
 async function readSchedule(token: string, scheduleId: string) {
   const read = await planningApi<{
@@ -108,12 +88,6 @@ async function readPlaceFacts(page: Page, placeId: string) {
   };
 }
 
-async function expectNoRunEvidence(page: Page): Promise<void> {
-  await expect(page.getByRole("main")).not.toContainText(
-    /Run ID|runId|Bằng chứng chạy|Agent Run/i,
-  );
-}
-
 test.describe("Traveler stop report submission (FEAT-011-T05.3)", () => {
   let sessions: MemberSessions;
 
@@ -127,7 +101,7 @@ test.describe("Traveler stop report submission (FEAT-011-T05.3)", () => {
   });
 
   test("T05.3-AC-1: the creator reports a stop on an individual schedule and sees it again without run evidence", async () => {
-    const adminToken = await administrator();
+    const adminToken = await administratorToken();
     const linh = await seedAccount("Linh");
     const token = await apiAccessToken(linh);
     const scheduleId = await saveStopSchedule(token, [tripDate(2)]);
@@ -158,13 +132,13 @@ test.describe("Traveler stop report submission (FEAT-011-T05.3)", () => {
   });
 
   test("T05.3-AC-2: a member outside the participants reports after the creator is suspended, and a fellow member sees it", async () => {
-    const adminToken = await administrator();
+    const adminToken = await administratorToken();
     const [an, linh, minh] = await Promise.all([
       seedAccount("An"),
       seedAccount("Linh"),
       seedAccount("Minh"),
     ]);
-    const { groupId, token } = await group(an, [linh, minh]);
+    const { groupId, token } = await prepareTripGroup(an, [linh, minh]);
     const scheduleId = await saveStopSchedule(token(an), [tripDate(2)], {
       groupId,
       participantIds: [an.accountId, minh.accountId],
@@ -203,7 +177,7 @@ test.describe("Traveler stop report submission (FEAT-011-T05.3)", () => {
       seedAccount("Outsider"),
       seedAccount("Shop", "business"),
     ]);
-    const { groupId, token } = await group(linh, [minh]);
+    const { groupId, token } = await prepareTripGroup(linh, [minh]);
     const scheduleId = await saveStopSchedule(token(linh), [tripDate(2)], {
       groupId,
     });
@@ -279,7 +253,7 @@ test.describe("Traveler stop report submission (FEAT-011-T05.3)", () => {
   });
 
   test("T05.3-AC-4: every reason is accepted on a past trip with no active checked release", async () => {
-    const adminToken = await administrator();
+    const adminToken = await administratorToken();
     const linh = await seedAccount("Linh");
     const token = await apiAccessToken(linh);
     const scheduleId = await saveStopSchedule(token, [tripDate(2)]);
@@ -324,12 +298,12 @@ test.describe("Traveler stop report submission (FEAT-011-T05.3)", () => {
   });
 
   test("T05.3-AC-5: a report on a replaced stop is stale, and the new stop can be reported after reloading", async () => {
-    const adminToken = await administrator();
+    const adminToken = await administratorToken();
     const [linh, minh] = await Promise.all([
       seedAccount("Linh"),
       seedAccount("Minh"),
     ]);
-    const { groupId, token } = await group(linh, [minh]);
+    const { groupId, token } = await prepareTripGroup(linh, [minh]);
     const scheduleId = await saveStopSchedule(token(linh), [tripDate(2)], {
       groupId,
     });
@@ -380,12 +354,12 @@ test.describe("Traveler stop report submission (FEAT-011-T05.3)", () => {
   });
 
   test("T05.3-AC-6: the same reason twice is a duplicate; another reason and another member are not", async () => {
-    const adminToken = await administrator();
+    const adminToken = await administratorToken();
     const [linh, minh] = await Promise.all([
       seedAccount("Linh"),
       seedAccount("Minh"),
     ]);
-    const { groupId, token } = await group(linh, [minh]);
+    const { groupId, token } = await prepareTripGroup(linh, [minh]);
     const scheduleId = await saveStopSchedule(token(linh), [tripDate(2)], {
       groupId,
     });
@@ -429,7 +403,7 @@ test.describe("Traveler stop report submission (FEAT-011-T05.3)", () => {
   });
 
   test("T05.3-AC-7: reporting changes neither the checked place nor the saved schedule", async () => {
-    const adminToken = await administrator();
+    const adminToken = await administratorToken();
     const linh = await seedAccount("Linh");
     const token = await apiAccessToken(linh);
     const scheduleId = await saveStopSchedule(token, [tripDate(2)]);

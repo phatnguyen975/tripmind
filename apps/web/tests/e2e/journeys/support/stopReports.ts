@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { PLACES } from "./plannerPage.js";
 import { individualStartBody, planningApi, stop } from "./planning.js";
-import { controlRequest, type ControlResponse } from "./travelGroups.js";
+import {
+  apiAccessToken,
+  controlRequest,
+  groupsApi,
+  prepareGroup,
+  seedAccount,
+  type ControlResponse,
+  type SyntheticAccount,
+} from "./travelGroups.js";
 
 export interface BackdatedSchedule {
   scheduleId: string;
@@ -215,6 +223,8 @@ export interface ListedReport {
   revision: number;
   reason: ReportReason;
   reporter: { accountId: string; displayName: string };
+  /** Served to administrators only. */
+  originatingRunId?: string | null;
   stop: {
     stopId: string;
     dayDate: string;
@@ -285,4 +295,59 @@ export async function listAdminReports(
 /** The page's report buttons, one for each stop that can be reported. */
 export function reportActions(page: Page): Locator {
   return page.getByRole("button", { name: /^(Báo cáo|Report) / });
+}
+
+/** The token of a fresh administrator, who checks what was recorded. */
+export async function administratorToken(): Promise<string> {
+  return apiAccessToken(await seedAccount("An Admin", "admin"));
+}
+
+/** A group with a budget, ready to plan for. */
+export async function prepareTripGroup(
+  organizer: SyntheticAccount,
+  members: SyntheticAccount[],
+) {
+  const prepared = await prepareGroup("Saigon Weekend", organizer, members);
+  const token = (account: SyntheticAccount) =>
+    prepared.tokens.get(account.accountId)!;
+  const budget = await groupsApi(
+    token(organizer),
+    "PATCH",
+    `/groups/${prepared.groupId}`,
+    { groupBudgetVnd: 3_000_000 },
+  );
+  expect(budget.status).toBe(200);
+  return { groupId: prepared.groupId, token };
+}
+
+export async function expectNoRunEvidence(page: Page): Promise<void> {
+  await expect(page.getByRole("main")).not.toContainText(
+    /Run ID|runId|Bằng chứng chạy|Agent Run/i,
+  );
+}
+
+export interface ReportCard {
+  scheduleId: string;
+  reason: ReportReason;
+}
+
+/**
+ * The cards of My Stop Reports, from the top: the schedule each one links to
+ * and the reason on it.
+ */
+export async function readReportCards(page: Page): Promise<ReportCard[]> {
+  const cards = await page.getByRole("main").getByRole("listitem").all();
+  return Promise.all(
+    cards.map(async (card) => {
+      const link = card.getByRole("link", {
+        name: /^(Quay lại lịch trình|Back to schedule)$/,
+      });
+      const href = (await link.getAttribute("href"))!;
+      const lines = (await card.innerText()).split("\n");
+      const reason = (Object.keys(REASON_LABELS) as ReportReason[]).find(
+        (key) => lines.some((line) => REASON_LABELS[key].test(line.trim())),
+      );
+      return { scheduleId: href.split("/").pop()!, reason: reason! };
+    }),
+  );
 }
