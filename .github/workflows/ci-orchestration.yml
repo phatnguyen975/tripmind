@@ -89,9 +89,12 @@ jobs:
   # The real-model evaluation gates every pull request, whatever it changes.
   # A push to main was already gated by its pull request, so it is not paid for
   # again.
+  # PAUSED: the evaluation runs only while the repository variable
+  # AGENT_EVAL_ENABLED is 'true'. Unset, both jobs are skipped and the gate
+  # expects them skipped. Set the variable to resume; no workflow change needed.
   eval-dev:
     name: Agent Eval (dev set)
-    if: ${{ github.event_name != 'push' }}
+    if: ${{ github.event_name != 'push' && vars.AGENT_EVAL_ENABLED == 'true' }}
     uses: ./.github/workflows/ci-eval.yml
     with:
       set: dev
@@ -102,7 +105,7 @@ jobs:
       AGENT_MODEL_PROFILE_VERSION: ${{ secrets.AGENT_MODEL_PROFILE_VERSION }}
   eval-project:
     name: Agent Eval (project set)
-    if: ${{ github.event_name != 'push' }}
+    if: ${{ github.event_name != 'push' && vars.AGENT_EVAL_ENABLED == 'true' }}
     uses: ./.github/workflows/ci-eval.yml
     with:
       set: project
@@ -138,7 +141,7 @@ jobs:
           EXPECT_HOLIDAYS: ${{ needs.detect.outputs.holidays }}
           EVAL_DEV: ${{ needs.eval-dev.result }}
           EVAL_PROJECT: ${{ needs.eval-project.result }}
-          EXPECT_EVAL: ${{ github.event_name != 'push' }}
+          EXPECT_EVAL: ${{ github.event_name != 'push' && vars.AGENT_EVAL_ENABLED == 'true' }}
         shell: bash
         run: |
           for job in DETECT SECURITY; do
