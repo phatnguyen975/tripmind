@@ -51,6 +51,50 @@
     ],
     "exposure-boundary": "Keep the public production hostnames and public Agent Mode (AGENT_MODE_ENABLED and VITE_AGENT_MODE) unexposed until all FR-020 readiness checks pass on the isolated candidate revision and separate human authorization is granted for that exact revision and target."
   },
+  "tickets": [
+    {
+      "id": "FEAT-013-T01",
+      "native-ref": {
+        "number": 867,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/867"
+      }
+    },
+    {
+      "id": "FEAT-013-T02",
+      "native-ref": {
+        "number": 868,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/868"
+      }
+    },
+    {
+      "id": "FEAT-013-T03",
+      "native-ref": {
+        "number": 869,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/869"
+      }
+    },
+    {
+      "id": "FEAT-013-T04",
+      "native-ref": {
+        "number": 870,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/870"
+      }
+    },
+    {
+      "id": "FEAT-013-T05",
+      "native-ref": {
+        "number": 871,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/871"
+      }
+    },
+    {
+      "id": "FEAT-013-T06",
+      "native-ref": {
+        "number": 872,
+        "url": "https://github.com/phatnguyen975/tripmind/issues/872"
+      }
+    }
+  ],
   "quality-allocations": [
     {
       "requirement-ref": {
