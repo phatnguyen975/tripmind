@@ -5,7 +5,7 @@
   "title": "Production Planner Operations",
   "outcome": "Operators deliver a public HTTPS deployment with working member, business and administrator access, a visible revision and a repeatable deployment and rollback process. They monitor planner reliability, quota events and model spending through operational metrics and a measurable SLO with verifiable alert history. (NFR-03, NFR-05, NFR-07, NFR-08)",
   "priority": "P1",
-  "depends-on": ["FEAT-007", "FEAT-009", "FEAT-008"],
+  "depends-on": ["FEAT-007", "FEAT-008", "FEAT-009"],
   "requirements": [
     {
       "target": "docs/PRD.md#7-verification-and-operations",
@@ -13,7 +13,7 @@
     }
   ],
   "journeys": [],
-  "status": "BLOCKED",
+  "status": "READY",
   "quality-allocations": [
     {
       "requirement-ref": {
