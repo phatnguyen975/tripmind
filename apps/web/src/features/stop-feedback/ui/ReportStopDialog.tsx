@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import { Button, FeedbackBanner, StatusChip } from "@/shared/ui";
@@ -50,6 +50,7 @@ export function ReportStopDialog({
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  const failure = useRef<HTMLDivElement>(null);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [reload, setReload] = useState<"idle" | "pending" | "failed">("idle");
   // Set before React redraws the button, so two presses send one report.
@@ -108,6 +109,12 @@ export function ReportStopDialog({
     if (!busy) onDismiss();
   };
 
+  // Submit and Reload are disabled while their request runs, and a duplicate
+  // keeps Submit disabled: the message takes the focus they held.
+  useEffect(() => {
+    if (submission.error && reload !== "pending") failure.current?.focus();
+  }, [submission.error, reload]);
+
   const reloadSchedule = async () => {
     setReload("pending");
     if (await onReload()) readReportsAgain();
@@ -118,6 +125,8 @@ export function ReportStopDialog({
   if (problem?.kind === "staleRevision") {
     alert = (
       <FeedbackBanner
+        ref={failure}
+        tabIndex={-1}
         tone="error"
         message={reload === "failed" ? copy.reloadError : copy.staleError}
         action={
@@ -142,7 +151,14 @@ export function ReportStopDialog({
       reportNotFound: copy.submitError,
       error: copy.submitError,
     }[problem.kind];
-    alert = <FeedbackBanner tone="error" message={message} />;
+    alert = (
+      <FeedbackBanner
+        ref={failure}
+        tabIndex={-1}
+        tone="error"
+        message={message}
+      />
+    );
   }
 
   return (
@@ -209,7 +225,7 @@ export function ReportStopDialog({
                   aria-describedby={`${name}-description`}
                   className="mt-1 size-5 shrink-0 accent-[var(--action)]"
                 />
-                <span className="min-w-0 break-words">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   <span id={`${name}-label`} className="block font-semibold">
                     {option.label}
                     {disabled && (
