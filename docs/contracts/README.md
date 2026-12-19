@@ -43,6 +43,8 @@ For scheduled stop reports, travelers submit and list schedule-scoped reports un
 
 For opt-in companion matching, active members manage consent at [matching consent](paths/matching/consent.yaml), browse on-demand scored candidates at [matching candidates](paths/matching/candidates.yaml), manage outgoing blocks at [matching blocks](paths/matching/blocks.yaml) and [matching block](paths/matching/block.yaml), and submit reports at [matching reports](paths/matching/reports.yaml). Administrators list member reports read-only at [admin member reports](paths/matching/admin-member-reports.yaml). See the [FEAT-015 interface notes](../features/FEAT-015/api-contract.md) and [FEAT-015 specification](../features/FEAT-015/spec.md).
 
+For production planner operations, process-level liveness stays at [health](paths/system/health.yaml) and the deployed backend build revision is read at [version](paths/system/version.yaml). See the [FEAT-013 interface notes](../features/FEAT-013/api-contract.md) and [FEAT-013 specification](../features/FEAT-013/spec.md).
+
 ## Run Against the Backend
 
 Contract tests use `API_BASE_URL`, or the server URL in OpenAPI if unset. Start an isolated backend using the [backend guide](../../apps/backend/README.md), then run:

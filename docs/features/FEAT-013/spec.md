@@ -1,6 +1,6 @@
 # Spec: Production Planner Operations
 
-> **Status:** Draft  
+> **Status:** Approved  
 > **Owner:** TripMind  
 > **Revision:** 1  
 > **Last Updated:** 2026-12-19
