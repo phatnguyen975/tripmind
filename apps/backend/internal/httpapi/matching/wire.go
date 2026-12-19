@@ -24,3 +24,35 @@ func consentBody(s matching.ConsentState) consentResponse {
 		HasInterests: s.HasInterests,
 	}
 }
+
+type blockedMemberResponse struct {
+	MemberID    string    `json:"memberId"`
+	DisplayName string    `json:"displayName"`
+	AvatarURL   *string   `json:"avatarUrl"`
+	BlockedAt   time.Time `json:"blockedAt"`
+}
+
+type blockedMemberPageResponse struct {
+	Items      []blockedMemberResponse `json:"items"`
+	NextCursor *string                 `json:"nextCursor"`
+}
+
+func blockedMemberBody(m matching.BlockedMember) blockedMemberResponse {
+	return blockedMemberResponse{
+		MemberID:    m.MemberID,
+		DisplayName: m.DisplayName,
+		AvatarURL:   m.AvatarURL,
+		BlockedAt:   m.BlockedAt.UTC(),
+	}
+}
+
+func blockedMemberPageBody(p matching.BlockedMemberPage) blockedMemberPageResponse {
+	items := make([]blockedMemberResponse, len(p.Items))
+	for i, item := range p.Items {
+		items[i] = blockedMemberBody(item)
+	}
+	return blockedMemberPageResponse{
+		Items:      items,
+		NextCursor: p.NextCursor,
+	}
+}

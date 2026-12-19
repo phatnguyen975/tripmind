@@ -69,6 +69,10 @@ func handleOptOutConsent(svc ConsentManager) gin.HandlerFunc {
 }
 
 func writeMatchingError(c *gin.Context, err error) {
+	writeMatchingErrorWithPointer(c, err, "", "", "")
+}
+
+func writeMatchingErrorWithPointer(c *gin.Context, err error, pointer, selfMsg, invalidMsg string) {
 	switch {
 	case errors.Is(err, matching.ErrAccessDenied):
 		httpapi.WriteProblemKind(c, http.StatusForbidden, "access-denied",
@@ -79,6 +83,15 @@ func writeMatchingError(c *gin.Context, err error) {
 	case errors.Is(err, matching.ErrConsentRequired):
 		httpapi.WriteProblemKind(c, http.StatusConflict, "matching-consent-required",
 			"Matching consent is required", "Opt in to companion matching before using this feature.")
+	case errors.Is(err, matching.ErrMemberNotFound):
+		httpapi.WriteProblemKind(c, http.StatusNotFound, "member-not-found",
+			"Member not found", "No matching member account was found for this identifier.")
+	case errors.Is(err, matching.ErrSelfTarget):
+		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{Pointer: pointer, Code: "invalid", Message: selfMsg}})
+	case errors.Is(err, matching.ErrInvalidInput):
+		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{Pointer: pointer, Code: "invalid", Message: invalidMsg}})
+	case errors.Is(err, matching.ErrInvalidQuery):
+		writeInvalidMatchingQuery(c)
 	default:
 		httpapi.WriteInternalError(c)
 	}

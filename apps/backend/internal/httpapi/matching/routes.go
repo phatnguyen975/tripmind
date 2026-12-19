@@ -26,16 +26,27 @@ type ConsentManager interface {
 	OptOut(ctx context.Context, actor matching.Actor) (matching.ConsentState, error)
 }
 
+// BlockManager manages outgoing companion matching blocks for an opted-in member.
+type BlockManager interface {
+	Block(ctx context.Context, actor matching.Actor, targetID string) (matching.BlockResult, error)
+	Unblock(ctx context.Context, actor matching.Actor, targetID string) error
+	List(ctx context.Context, actor matching.Actor, query matching.ListBlocksQuery) (matching.BlockedMemberPage, error)
+}
+
 // Services holds the dependencies required to register Companion Matching HTTP routes.
 type Services struct {
 	Authorization accounts.Authorization
 	Consent       ConsentManager
+	Blocks        BlockManager
 }
 
 // RegisterRoutes registers Companion Matching routes on the shared router.
 func RegisterRoutes(router *gin.Engine, services Services) {
 	if services.Consent != nil {
 		registerConsentRoutes(router, services.Authorization, services.Consent)
+	}
+	if services.Blocks != nil {
+		registerBlockRoutes(router, services.Authorization, services.Blocks)
 	}
 }
 
