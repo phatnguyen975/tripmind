@@ -1,0 +1,777 @@
+{
+  "info": {
+    "name": "TripMind stop feedback",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const text = pm.response.text();",
+          "pm.test(\"no-store and nothing private\", function () {",
+          "  pm.expect(pm.response.headers.get(\"Cache-Control\")).to.eql(\"no-store\");",
+          "  pm.expect(text).not.to.include(\"@example.test\");",
+          "  pm.expect(text).not.to.include(pm.environment.get(\"promptSentinel\"));",
+          "  for (const cap of pm.environment.get(\"caps\").split(\",\")) {",
+          "    pm.expect(text).not.to.match(new RegExp(`[:\\\\[,\"]${cap}[,}\\\\]\"]`));",
+          "  }",
+          "  if (!pm.request.url.getPath().startsWith(\"/admin/\")) {",
+          "    pm.expect(text).not.to.include(\"originatingRunId\");",
+          "    pm.expect(text).not.to.include(\"runEvidence\");",
+          "  }",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Past trip with no active checked release",
+      "item": [
+        {
+          "name": "Report closed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"recorded\", () => pm.expect(pm.response.json().reason).to.eql(\"closed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{pastScheduleId}}/stop-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":1,\"stopId\":\"{{pastStopId}}\",\"reason\":\"closed\"}"
+            }
+          }
+        },
+        {
+          "name": "Report wrong_price",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"recorded\", () => pm.expect(pm.response.json().reason).to.eql(\"wrong_price\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{pastScheduleId}}/stop-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":1,\"stopId\":\"{{pastStopId}}\",\"reason\":\"wrong_price\"}"
+            }
+          }
+        },
+        {
+          "name": "Report too_far",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"recorded\", () => pm.expect(pm.response.json().reason).to.eql(\"too_far\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{pastScheduleId}}/stop-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":1,\"stopId\":\"{{pastStopId}}\",\"reason\":\"too_far\"}"
+            }
+          }
+        },
+        {
+          "name": "Report poor_fit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"recorded\", () => pm.expect(pm.response.json().reason).to.eql(\"poor_fit\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{pastScheduleId}}/stop-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":1,\"stopId\":\"{{pastStopId}}\",\"reason\":\"poor_fit\"}"
+            }
+          }
+        },
+        {
+          "name": "First page of two",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"newest first\", () => pm.expect(body.items.map((item) => item.reason)).to.eql([\"poor_fit\", \"too_far\"]));",
+                  "pm.test(\"cursor\", () => { pm.expect(body.nextCursor).to.be.a('string'); });",
+                  "pm.collectionVariables.set(\"cursor\", body.nextCursor);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/stop-reports?limit=2"
+          }
+        },
+        {
+          "name": "Second page of two",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"newest first\", () => pm.expect(body.items.map((item) => item.reason)).to.eql([\"wrong_price\", \"closed\"]));",
+                  "pm.test(\"cursor\", () => { pm.expect(body.nextCursor).to.eql(null); });",
+                  "pm.collectionVariables.set(\"cursor\", body.nextCursor);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/stop-reports?limit=2&cursor={{cursor}}"
+          }
+        },
+        {
+          "name": "Filter by reason",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"newest first\", () => pm.expect(body.items.map((item) => item.reason)).to.eql([\"too_far\"]));",
+                  "pm.test(\"cursor\", () => { pm.expect(body.nextCursor).to.eql(null); });",
+                  "pm.collectionVariables.set(\"cursor\", body.nextCursor);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/stop-reports?reason=too_far"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stale revision",
+      "item": [
+        {
+          "name": "Report the replaced stop",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"stop-report-revision-stale\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:stop-report-revision-stale\"));",
+                  "pm.test(\"current revision\", () => pm.expect(pm.response.json().currentRevision).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fellowToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupScheduleId}}/stop-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":1,\"stopId\":\"{{groupOldStopId}}\",\"reason\":\"too_far\"}"
+            }
+          }
+        },
+        {
+          "name": "Revision 1 report stays listed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const ids = pm.response.json().items.map((item) => item.reportId);",
+                  "pm.test(\"kept\", () => pm.expect(ids).to.include(pm.environment.get(\"oldReportId\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fellowToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupScheduleId}}/stop-reports"
+          }
+        },
+        {
+          "name": "Report the stop of revision 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fellowToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupScheduleId}}/stop-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":2,\"stopId\":\"{{groupStopId}}\",\"reason\":\"closed\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicates",
+      "item": [
+        {
+          "name": "Same member, same reason",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"stop-report-duplicate\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:stop-report-duplicate\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fellowToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupScheduleId}}/stop-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":2,\"stopId\":\"{{groupStopId}}\",\"reason\":\"closed\"}"
+            }
+          }
+        },
+        {
+          "name": "Same member, another reason",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{fellowToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupScheduleId}}/stop-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":2,\"stopId\":\"{{groupStopId}}\",\"reason\":\"too_far\"}"
+            }
+          }
+        },
+        {
+          "name": "Another member, same reason",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupScheduleId}}/stop-reports",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"revision\":2,\"stopId\":\"{{groupStopId}}\",\"reason\":\"closed\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Removed membership",
+      "item": [
+        {
+          "name": "The report is still on the schedule",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const ids = pm.response.json().items.map((item) => item.reportId);",
+                  "pm.test(\"kept\", () => pm.expect(ids).to.include(pm.environment.get(\"leaverReportId\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{creatorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupScheduleId}}/stop-reports"
+          }
+        },
+        {
+          "name": "It left the removed member's list",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const ids = pm.response.json().items.map((item) => item.reportId);",
+                  "pm.test(\"only the trip of their own\", () => pm.expect(ids).to.eql([pm.environment.get(\"leaverOwnReportId\")]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leaverToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/stop-reports"
+          }
+        },
+        {
+          "name": "An unknown schedule",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"schedule-not-found\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:schedule-not-found\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leaverToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{unknownId}}/stop-reports"
+          }
+        },
+        {
+          "name": "The group schedule looks unknown",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"schedule-not-found\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:schedule-not-found\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leaverToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupScheduleId}}/stop-reports"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Business denial",
+      "item": [
+        {
+          "name": "Own reports",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"access-denied\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:access-denied\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{businessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/stop-reports"
+          }
+        },
+        {
+          "name": "Schedule reports",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"access-denied\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:access-denied\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{businessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/{{groupScheduleId}}/stop-reports"
+          }
+        },
+        {
+          "name": "Administrator queue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"access-denied\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:access-denied\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{businessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/stop-reports"
+          }
+        },
+        {
+          "name": "Administrator detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"access-denied\", () => pm.expect(pm.response.json().type).to.eql(\"urn:tripmind:problem:access-denied\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{businessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/stop-reports/{{groupReportId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator inspection",
+      "item": [
+        {
+          "name": "Filter by mode and run",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const ids = pm.response.json().items.map((item) => item.reportId);",
+                  "pm.test(\"revision 2 report\", () => pm.expect(ids).to.include(pm.environment.get(\"groupReportId\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/stop-reports?mode=agent&runId={{runId}}"
+          }
+        },
+        {
+          "name": "Sanitized run evidence",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const report = pm.response.json();",
+                  "const evidence = report.runEvidence;",
+                  "pm.test(\"revision 2\", () => pm.expect(report.revision).to.eql(2));",
+                  "pm.test(\"run\", () => pm.expect(evidence.runId).to.eql(pm.environment.get(\"runId\")));",
+                  "pm.test(\"tool calls\", () => pm.expect(evidence.toolCalls.map((call) => call.tool)).to.include.members([\"search_places\", \"compute_cost\", \"validate_plan\"]));",
+                  "pm.test(\"one repair round\", () => pm.expect([evidence.repairRoundsUsed, evidence.repairs.length]).to.eql([1, 1]));",
+                  "pm.test(\"blocked violation\", () => pm.expect(evidence.blockedViolations.map((violation) => violation.code)).to.eql([\"outdoorRain\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/stop-reports/{{groupReportId}}"
+          }
+        },
+        {
+          "name": "Manual Mode reports",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"four reports\", () => pm.expect(items.length).to.be.at.least(4));",
+                  "pm.collectionVariables.set(\"manualReportId\", items[0] ? items[0].reportId : \"\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/stop-reports?mode=manual&scheduleId={{pastScheduleId}}"
+          }
+        },
+        {
+          "name": "No run evidence",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"null\", () => pm.expect(pm.response.json().runEvidence).to.eql(null));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/stop-reports/{{manualReportId}}"
+          }
+        }
+      ]
+    }
+  ]
+}
