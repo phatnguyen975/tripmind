@@ -92,3 +92,95 @@ it("uses the approved English copy", () => {
     accessDeniedTitle: "Access denied (403)",
   });
 });
+
+it("uses the approved Vietnamese administrator copy", () => {
+  expect(stopFeedbackMessages.vi.admin).toMatchObject({
+    navLink: "Báo cáo điểm dừng",
+    queueTitle: "Quản trị báo cáo điểm dừng",
+    queueIntro: "Theo dõi toàn bộ báo cáo và truy vết bằng chứng Agent Mode.",
+    filterMode: "Chế độ",
+    filterRunId: "Mã chạy (runId)",
+    applyFilters: "Áp dụng bộ lọc",
+    agentRunBadge: "Agent Run",
+    detailTitle: "Chi tiết báo cáo & Bằng chứng chạy Agent",
+    backToList: "Quay lại danh sách",
+    evidenceTitle: "Bằng chứng chạy Agent (Đã lọc dữ liệu nhạy cảm)",
+    runId: "Run ID",
+    status: "Trạng thái",
+    toolAttempts: "Lượt gọi công cụ",
+    repairRounds: "Vòng sửa lỗi",
+    processingTime: "Thời gian xử lý",
+    violationsTitle: "Vi phạm bị chặn (Blocked Violations)",
+    noViolations: "Không ghi nhận vi phạm bị chặn.",
+    repairsTitle: "Các vòng sửa lỗi (Repair Rounds)",
+    noRepairs: "Không có vòng sửa lỗi nào.",
+    toolCallsTitle: "Lịch sử gọi công cụ (Tool Calls)",
+    columns: {
+      event: "#",
+      tool: "Công cụ",
+      origin: "Nguồn gọi",
+      argumentsValid: "Tham số hợp lệ",
+      outcome: "Kết quả",
+      time: "Thời điểm",
+      duration: "Thời lượng",
+    },
+    manualNotice:
+      "Lịch trình Manual Mode — không có bằng chứng chạy Agent (originatingRunId: null).",
+    signInTitle: "Yêu cầu đăng nhập (401)",
+    signInBody:
+      "Vui lòng đăng nhập bằng tài khoản thành viên hoặc quản trị viên.",
+    signInAction: "Đăng nhập",
+    filterScheduleId: "Mã lịch trình (scheduleId)",
+    violationDate: "Ngày",
+    violationPlace: "Địa điểm",
+    violationStop: "Điểm dừng",
+    noToolCalls: "Không ghi nhận lượt gọi công cụ.",
+    notRecorded: "Không ghi nhận",
+  });
+});
+
+it("uses the approved English administrator copy", () => {
+  expect(stopFeedbackMessages.en.admin).toMatchObject({
+    navLink: "Stop reports",
+    queueTitle: "Stop report administration",
+    queueIntro:
+      "Review all traveler stop reports and trace Agent Mode run evidence.",
+    filterMode: "Mode",
+    filterRunId: "Run ID",
+    applyFilters: "Apply filters",
+    agentRunBadge: "Agent Run",
+    detailTitle: "Report detail & Agent run evidence",
+    backToList: "Back to list",
+    evidenceTitle: "Sanitized Agent Run Evidence",
+    runId: "Run ID",
+    status: "Status",
+    toolAttempts: "Tool attempts",
+    repairRounds: "Repair rounds",
+    processingTime: "Processing time",
+    violationsTitle: "Blocked Violations",
+    noViolations: "No blocked violations recorded.",
+    repairsTitle: "Repair Rounds",
+    noRepairs: "No repair rounds executed.",
+    toolCallsTitle: "Tool Calls",
+    columns: {
+      event: "#",
+      tool: "Tool",
+      origin: "Origin",
+      argumentsValid: "Args Valid",
+      outcome: "Outcome",
+      time: "Time",
+      duration: "Duration",
+    },
+    manualNotice:
+      "Manual Mode schedule — no Agent run provenance applies (originatingRunId: null).",
+    signInTitle: "Sign-in required (401)",
+    signInBody: "Sign in with an active member or administrator account.",
+    signInAction: "Sign in",
+    filterScheduleId: "Schedule ID",
+    violationDate: "Date",
+    violationPlace: "Place",
+    violationStop: "Stop",
+    noToolCalls: "No tool calls recorded.",
+    notRecorded: "Not recorded",
+  });
+});

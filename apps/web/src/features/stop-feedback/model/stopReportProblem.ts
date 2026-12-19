@@ -6,6 +6,7 @@ export type StopReportProblem =
   | { kind: "invalidInput" }
   | { kind: "invalidListQuery" }
   | { kind: "scheduleNotFound" }
+  | { kind: "reportNotFound" }
   | { kind: "unauthenticated" }
   | { kind: "accessDenied" }
   | { kind: "error" };
@@ -37,6 +38,7 @@ export function describeStopReportProblem(error: unknown): StopReportProblem {
   if (is("invalid-input", 422)) return { kind: "invalidInput" };
   if (is("invalid-stop-report-query", 400)) return { kind: "invalidListQuery" };
   if (is("schedule-not-found", 404)) return { kind: "scheduleNotFound" };
+  if (is("stop-report-not-found", 404)) return { kind: "reportNotFound" };
   if (is("access-denied", 403)) return { kind: "accessDenied" };
   return { kind: "error" };
 }
