@@ -30,6 +30,10 @@
     {
       "target": "docs/features/FEAT-013/api-contract.md",
       "revision": "c1824ffd5e2e43aef05be1b2d310bbe4fc579e2e"
+    },
+    {
+      "target": "docs/features/FEAT-013/ui-prototype/README.md",
+      "revision": "8aa30a5dc0e1270c5c1567e707bf97d8b95b64e9"
     }
   ],
   "quality-allocations": [
