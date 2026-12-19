@@ -43,6 +43,7 @@ import {
   PromotionDetailRoute,
   PromotionsRoute,
 } from "@/app/routes/publishingRoutes";
+import { MyStopReportsRoute } from "@/app/routes/stopFeedbackRoutes";
 import { RedirectIfAuthenticated, RequireAuth } from "@/app/routes/RouteGuards";
 import { signOutSession } from "@/features/accounts";
 import { CreditsPage } from "@/features/places";
@@ -160,6 +161,7 @@ export function AppRoutes() {
 
         <Route element={<RequireAuth />}>
           <Route path="/account" element={<AccountRoute />} />
+          <Route path="/stop-reports" element={<MyStopReportsRoute />} />
         </Route>
 
         <Route path="*" element={<HomeRedirect />} />

@@ -72,7 +72,7 @@ export async function mockSchedules(page: Page, items: ScheduleSummary[]) {
 
 const linhId = "4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81";
 const minhId = "a2c4e6f8-1b3d-4f5a-8c7e-0d2b4f6a8c13";
-const stopId = "6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24";
+export const stopId = "6b8d0f2a-4c6e-4a8b-9d1f-3e5a7c9b1d24";
 
 const place = (placeId: string, nameVi: string, nameEn: string | null) => ({
   placeId,

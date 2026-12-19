@@ -10,6 +10,7 @@ import {
   mockSchedule,
   overBudgetDetail,
 } from "./support/scheduleMocks.js";
+import { mockStopReports } from "./support/stopReportMocks.js";
 
 test.describe("Shared schedule editor", () => {
   test("opens from saved detail, edits stops locally, and confirms before leaving", async ({
@@ -22,6 +23,7 @@ test.describe("Shared schedule editor", () => {
       mode: "manual",
       sharedEdit: { revision: 4, state: "editable" },
     });
+    await mockStopReports(page);
 
     await page.goto(`/schedules/${detailId}`);
     const editLink = page.getByRole("link", { name: "Chỉnh sửa lịch trình" });
@@ -61,6 +63,7 @@ test.describe("Shared schedule editor", () => {
       mode: "manual",
       sharedEdit: { revision: 2, state: "tripDatePast" },
     });
+    await mockStopReports(page);
 
     await page.goto(`/schedules/${detailId}/edit`);
     await expect(
@@ -84,6 +87,7 @@ test.describe("Shared schedule editor", () => {
       sharedEdit: { revision: 4, state: "editable" },
     };
     await mockSchedule(page, base);
+    await mockStopReports(page);
 
     await page.route(`**/schedules/${detailId}/evaluation`, async (route) => {
       await route.fulfill({
@@ -155,6 +159,7 @@ test.describe("Shared schedule editor", () => {
       sharedEdit: { revision: 4, state: "editable" },
     };
     await mockSchedule(page, base);
+    await mockStopReports(page);
 
     await page.route(`**/schedules/${detailId}/evaluation`, async (route) => {
       await route.fulfill({

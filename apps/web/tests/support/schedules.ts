@@ -194,6 +194,18 @@ export function scheduleDetail(overrides: Record<string, unknown> = {}) {
 }
 
 /** Serves one saved schedule for any identifier. */
+/** The same itinerary, with the last stop back at the first stop's place. */
+export function itineraryRevisitingCathedral() {
+  const days = scheduleDetail().itinerary;
+  const cathedral = days[0]!.stops[0]!.place;
+  return days.map((day) => ({
+    ...day,
+    stops: day.stops.map((stop) =>
+      stop.stopId === lateStopId ? { ...stop, place: cathedral } : stop,
+    ),
+  }));
+}
+
 export function serveSchedule(body: Record<string, unknown>) {
   server.use(http.get(`${api}/schedules/:id`, () => HttpResponse.json(body)));
 }

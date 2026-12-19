@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { formatDateTime, useLocale } from "@/shared/i18n";
 import { getSchedule, schedulesQueryKeys } from "../api/schedulesApi";
@@ -9,7 +9,9 @@ import {
   usePlanRequestOutcome,
   type PlanAccessProps,
 } from "../model/planAccess";
+import { describePlanningProblem } from "../model/planningProblem";
 import { readSaveNotice } from "../model/saveNotice";
+import { labelStops } from "../model/stopLabels";
 import { describeTrip } from "../model/tripLabels";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { ScheduleItinerary } from "../ui/ScheduleItinerary";
@@ -18,7 +20,39 @@ import { ScheduleStatus } from "../ui/ScheduleStatus";
 import { SaveNoticeStatus } from "../ui/SaveNoticeStatus";
 import { usePageHeading } from "../ui/usePageHeading";
 
-export type SchedulePageProps = PlanAccessProps;
+interface ShownSchedule {
+  scheduleId: string;
+  /** The current accepted revision. */
+  revision: number;
+}
+
+/** A stop card's slot, with what it may ask of the page. */
+export type ScheduleStopSlot = ShownSchedule & {
+  stopId: string;
+  placeName: string;
+  /** The id the stop's control takes, so that the page can focus it. */
+  controlId: string;
+  /**
+   * Reads the schedule again, then focuses this stop's control, or the page
+   * heading when the stop is gone. False when the read failed.
+   */
+  reload: () => Promise<boolean>;
+  /** Shows a confirmation under the heading and announces it. */
+  announce: (message: ReactNode) => void;
+  /** Replaces the schedule with the not-found page. */
+  showNotFound: () => void;
+};
+
+// The slots take primitives and callbacks only, so that the feature that
+// fills them needs no plans type.
+export type SchedulePageProps = PlanAccessProps & {
+  renderStopExtra?: (stop: ScheduleStopSlot) => ReactNode;
+  renderBelowItinerary?: (
+    schedule: ShownSchedule & {
+      stops: { stopId: string; placeName: string }[];
+    },
+  ) => ReactNode;
+};
 
 const SAVED_PATH = "/plans?tab=saved";
 
@@ -37,7 +71,7 @@ function readReturnTo(state: unknown): string {
 
 /** A saved schedule, read-only: warnings, the route timeline and spending. */
 export function SchedulePage(props: SchedulePageProps) {
-  const { client, account } = props;
+  const { client, account, renderStopExtra, renderBelowItinerary } = props;
   const { scheduleId = "" } = useParams();
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -56,13 +90,16 @@ export function SchedulePage(props: SchedulePageProps) {
     gcTime: 0,
   });
   const kind = usePlanRequestOutcome(query.error, props);
-  const schedule = query.data;
+  // Set when a slot finds the schedule missing before the page does.
+  const [goneId, setGoneId] = useState<string | null>(null);
+  const gone = goneId === scheduleId;
+  const schedule = gone ? undefined : query.data;
   const load =
     kind === "accessDenied"
       ? "denied"
       : schedule
         ? "ready"
-        : kind === "scheduleNotFound"
+        : gone || kind === "scheduleNotFound"
           ? "notFound"
           : query.isError
             ? "error"
@@ -79,6 +116,14 @@ export function SchedulePage(props: SchedulePageProps) {
         locale,
       )
     : null;
+  const shown = schedule
+    ? {
+        scheduleId: schedule.scheduleId,
+        revision: schedule.revision ?? schedule.sharedEdit?.revision ?? 1,
+      }
+    : null;
+  // What a slot calls each stop.
+  const stopLabels = labelStops(schedule?.itinerary ?? [], locale);
   // The confirmation after a Save arrives in router state and is shown once:
   // the state is cleared, so a reload or a later visit shows none.
   const location = useLocation();
@@ -107,6 +152,47 @@ export function SchedulePage(props: SchedulePageProps) {
       ? copy.scheduleDocumentTitle.replace("{dates}", trip.dates)
       : copy.scheduleTitle,
   );
+
+  const [announcement, setAnnouncement] = useState<{
+    id: number;
+    message: ReactNode;
+  } | null>(null);
+  const announce = (message: ReactNode) =>
+    setAnnouncement((last) => ({ id: (last?.id ?? 0) + 1, message }));
+  // Focus to place once the page shows what a slot asked for.
+  const focusRequest = useRef<{
+    data?: typeof query.data;
+    controlId?: string;
+  } | null>(null);
+  const [focusAsked, setFocusAsked] = useState(0);
+  useEffect(() => {
+    const request = focusRequest.current;
+    // A read can resolve before the page shows its answer.
+    if (!request || (request.data && request.data !== query.data)) return;
+    focusRequest.current = null;
+    const control =
+      request.controlId && document.getElementById(request.controlId);
+    (control || heading.current)?.focus();
+  }, [focusAsked, query.data, heading]);
+  const askFocus = (request: NonNullable<typeof focusRequest.current>) => {
+    focusRequest.current = request;
+    setFocusAsked((count) => count + 1);
+  };
+  const showNotFound = () => {
+    setGoneId(scheduleId);
+    askFocus({});
+  };
+  const reload = async (controlId: string) => {
+    const result = await query.refetch();
+    if (result.error) {
+      if (describePlanningProblem(result.error).kind === "scheduleNotFound") {
+        showNotFound();
+      }
+      return false;
+    }
+    askFocus({ data: result.data, controlId });
+    return true;
+  };
 
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
@@ -139,6 +225,18 @@ export function SchedulePage(props: SchedulePageProps) {
         )}
       </div>
       {notice && <SaveNoticeStatus groupName={notice.groupName} />}
+      {/* Mounted from the start: a region added with its text is often
+          not announced. */}
+      <div aria-live="polite" aria-atomic="true" className="empty:m-0">
+        {announcement && (
+          <p
+            key={announcement.id}
+            className="rounded-[var(--radius-control)] border-s-4 border-[var(--success)] bg-[var(--success-surface)] p-3 font-semibold text-[var(--success)]"
+          >
+            {announcement.message}
+          </p>
+        )}
+      </div>
       <PlanAccessGate
         access={access}
         load={load}
@@ -150,7 +248,7 @@ export function SchedulePage(props: SchedulePageProps) {
           label: copy.scheduleBackToSaved,
         }}
       >
-        {schedule && trip && (
+        {schedule && trip && shown && (
           <>
             <div className="space-y-1">
               <p className="font-semibold">{trip.scope}</p>
@@ -183,7 +281,33 @@ export function SchedulePage(props: SchedulePageProps) {
               </section>
             )}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
-              <ScheduleItinerary schedule={schedule} />
+              <div className="min-w-0 space-y-4">
+                <ScheduleItinerary
+                  schedule={schedule}
+                  renderStopExtra={
+                    renderStopExtra &&
+                    ((stopId) => {
+                      const controlId = `stop-control-${stopId}`;
+                      return renderStopExtra({
+                        ...shown,
+                        stopId,
+                        placeName: stopLabels.get(stopId)!,
+                        controlId,
+                        reload: () => reload(controlId),
+                        announce,
+                        showNotFound,
+                      });
+                    })
+                  }
+                />
+                {renderBelowItinerary?.({
+                  ...shown,
+                  stops: Array.from(stopLabels, ([stopId, placeName]) => ({
+                    stopId,
+                    placeName,
+                  })),
+                })}
+              </div>
               <div className="space-y-4">
                 {schedule.budgetStatus && (
                   <ScheduleStatus

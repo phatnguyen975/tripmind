@@ -13,6 +13,11 @@ export const server = setupServer(
         headers: { "Content-Type": "text/event-stream" },
       }),
   ),
+  // The saved schedule reads its stop reports (FEAT-011). It has none unless
+  // a test overrides the read.
+  http.get("http://127.0.0.1:8080/schedules/:id/stop-reports", () =>
+    HttpResponse.json({ items: [], nextCursor: null }),
+  ),
   // The Agent Mode panel reads the daily allowance (FEAT-008). Runs are left
   // unless a test overrides the read.
   http.get("http://127.0.0.1:8080/planning-sessions/:id/agent-allowance", () =>
