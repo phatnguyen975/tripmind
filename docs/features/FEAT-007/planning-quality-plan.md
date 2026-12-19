@@ -397,3 +397,19 @@ Both sets had zero violations and zero over-budget plans. o09 completed in 50.65
 
 - [ ] Use the same ten requests in Agent Mode and Manual Mode, alternating mode order. Collect request-open and valid-Save events, including user interaction, edits, and intermediate violations.
 - [ ] Compute the median of the ten per-request Agent-to-Manual time ratios and require at most 0.5. Retain paired timings as evidence. The scorer's active processing time measures a different interval.
+
+### Execution Guide and Mapping to `docs/manual-vs-agent.md`
+
+1. **Select 10 requests and record them first:** Choose 10 requests (for example, `d01`–`d10` from `tests/evaluation/travel-eval/dev-set/requests.jsonl` with upcoming trip dates if needed, or custom requests). Record each request's ID, dates, daily hours, starting point, budget/caps, group, and source in **`docs/manual-vs-agent.md` → Section 1 (Ten Requests)**.
+2. **Record participant metadata:** Before starting, record the deployment URL, submitted revision/tag, the named human participant, and whether they had seen the requests before in the header of **`docs/manual-vs-agent.md`**.
+3. **Run all 10 requests in alternating order on the live deployment:**
+   - Odd requests (`r01`, `r03`, `r05`, `r07`, `r09`): run **Agent Mode first**, then **Manual Mode**.
+   - Even requests (`r02`, `r04`, `r06`, `r08`, `r10`): run **Manual Mode first**, then **Agent Mode**.
+   - In each session, operate the deployed UI normally (including proposal confirmation, schedule edits, fixing validator violations, and retrying rejected Saves) until the first valid Save succeeds. Note the `sessionId` of each run.
+4. **Extract raw server events (never use a stopwatch):** For each of the 20 sessions, retrieve the server-recorded `planning_events` / structured log lines from `planning_started` through the first `save_accepted` (including `draft_edited`, `inputs_changed`, `violations_observed`, `save_rejected`, and any failed attempts). Paste the sanitized raw lines under **`docs/manual-vs-agent.md` → Section 5 (Raw Server Event Lines)**.
+5. **Run the verifier (`apps/web/tests/e2e/manual/paired-planning-time.mjs`):** Save the 10 pairs in `.agenix/paired-study.json` (following the schema in `apps/web/tests/e2e/manual/paired-planning-time-study.md`) and run:
+   ```text
+   node apps/web/tests/e2e/manual/paired-planning-time.mjs .agenix/paired-study.json
+   ```
+   Copy each pair's `agent.elapsedSeconds`, `manual.elapsedSeconds`, `ratio`, `violations`, and `agent.edits` into **`docs/manual-vs-agent.md` → Section 2 (Paired Results)**, and record the `medianRatio` and `qualified` verdict in **Section 3 (Summary and Verdict)**.
+6. **Explain where the agent lost:** Identify at least one request where Agent Mode was slower or required more user edits than Manual Mode, and document why in **`docs/manual-vs-agent.md` → Section 4 (Where the Agent Lost)**.
