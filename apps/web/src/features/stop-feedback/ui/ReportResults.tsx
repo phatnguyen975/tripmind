@@ -71,9 +71,20 @@ export function ReportResults({
       <p role="status">{copy.loading}</p>
     );
   }
+  // The reports shown are from before the read that failed.
+  const stale = reports.isRefetchError && (
+    <FeedbackBanner
+      tone="error"
+      message={copy.loadError}
+      action={
+        <Button onClick={() => void reports.refetch()}>{copy.tryAgain}</Button>
+      }
+    />
+  );
   if (items.length === 0 && !reports.hasNextPage) {
     return (
       <div className="space-y-3">
+        {stale}
         <p>{copy.empty}</p>
         {filtered && (
           <Button onClick={onClearFilters}>{copy.clearFilters}</Button>
@@ -83,6 +94,7 @@ export function ReportResults({
   }
   return (
     <>
+      {stale}
       <ul ref={list} className="space-y-3">
         {items.map((report) => (
           <StopReportCard

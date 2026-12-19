@@ -8,6 +8,7 @@ import { AppProviders } from "@/app/providers/AppProviders";
 import { api, problem, serveSession } from "../../tests/support/plans";
 import {
   cathedralStopId,
+  itineraryRevisitingCathedral,
   scheduleDetail,
   serveSchedule,
 } from "../../tests/support/schedules";
@@ -212,6 +213,47 @@ describe("Reports on this schedule", () => {
     expect(first).toHaveTextContent("Dec 18, 2026, 10:15 AM");
     expect(within(second!).getByText("Prior revision (v1)")).toBeVisible();
     expect(within(second!).getByText("Bến Nhà Rồng")).toBeVisible();
+  });
+
+  it.each([
+    ["vi", "09:00 1 thg 1, 2027", "Tự lập lịch", "Lập lịch với AI"],
+    ["en", "Jan 1, 2027, 9:00 AM", "Manual planning", "Plan with AI"],
+  ] as const)(
+    "names the visit and the planning mode in %s",
+    async (locale, visit, manual, agent) => {
+      serveReports({
+        list: () => page([current, { ...prior, mode: "agent" }]),
+      });
+      open({ revision: 2 }, locale);
+      const reports = await section(
+        locale === "vi"
+          ? "Báo cáo trên lịch trình này"
+          : "Reports on this schedule",
+      );
+
+      const [first, second] = await reports.findAllByRole("listitem");
+      expect(first).toHaveTextContent(visit);
+      expect(first).toHaveTextContent(manual);
+      expect(second).toHaveTextContent(agent);
+    },
+  );
+
+  it("offers each visit to a repeated place as its own stop filter", async () => {
+    serveReports();
+    const user = open({ itinerary: itineraryRevisitingCathedral() });
+
+    await user.click(
+      await screen.findByRole("combobox", { name: /^Điểm dừng/ }),
+    );
+
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual([
+      "Tất cả",
+      "Nhà thờ Đức Bà Sài Gòn (09:00 12 thg 12, 2026)",
+      "Bến Nhà Rồng",
+      "Nhà thờ Đức Bà Sài Gòn (23:30 13 thg 12, 2026)",
+    ]);
   });
 
   it("asks for the chosen reason and stop", async () => {

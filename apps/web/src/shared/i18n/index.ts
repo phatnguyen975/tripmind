@@ -7,6 +7,7 @@ export {
 } from "./locale";
 export type { MessageKey } from "./locales/vi";
 export { formatDateTime } from "./formatDateTime";
+export { formatVisitTime } from "./formatVisitTime";
 export { formatVnd } from "./formatVnd";
 export {
   MAX_VND_AMOUNT,

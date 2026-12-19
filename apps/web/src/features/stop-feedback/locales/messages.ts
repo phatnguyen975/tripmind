@@ -55,6 +55,8 @@ const vi = {
   priorRevision: "Phiên bản cũ (v{revision})",
   ownReport: "Của bạn",
   individualSchedule: "Cá nhân",
+  visit: "Lịch ghé: {time}",
+  modes: { manual: "Tự lập lịch", agent: "Lập lịch với AI" },
   viewSchedule: "Quay lại lịch trình",
 
   loading: "Đang tải…",
@@ -128,6 +130,8 @@ const en: StopFeedbackMessages = {
   priorRevision: "Prior revision (v{revision})",
   ownReport: "Yours",
   individualSchedule: "Individual",
+  visit: "Visit: {time}",
+  modes: { manual: "Manual planning", agent: "Plan with AI" },
   viewSchedule: "Back to schedule",
 
   loading: "Loading…",

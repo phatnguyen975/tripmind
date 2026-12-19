@@ -44,6 +44,10 @@ export function ScheduleStopReports({
   const heading = useRef<HTMLHeadingElement>(null);
   const [reason, setReason] = useState<ReportReason | typeof ALL>(ALL);
   const [stopId, setStopId] = useState(ALL);
+  // A reload can drop the filtered stop, which leaves the filter no option.
+  if (stopId !== ALL && !stops.some((stop) => stop.stopId === stopId)) {
+    setStopId(ALL);
+  }
   const reasonFilter = reason === ALL ? null : reason;
   const stopFilter = stopId === ALL ? null : stopId;
 

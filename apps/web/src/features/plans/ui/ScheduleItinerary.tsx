@@ -14,7 +14,7 @@ export function ScheduleItinerary({
 }: {
   schedule: Schedule;
   /** Adds what another feature shows on a stop card. */
-  renderStopExtra?: (stop: { stopId: string; placeName: string }) => ReactNode;
+  renderStopExtra?: (stopId: string) => ReactNode;
 }) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
@@ -68,10 +68,7 @@ export function ScheduleItinerary({
                       }
                     />
                   </p>
-                  {renderStopExtra?.({
-                    stopId: stop.stopId,
-                    placeName: startingPlaceName(stop.place, locale),
-                  })}
+                  {renderStopExtra?.(stop.stopId)}
                   {stop.selections.map((selection) => (
                     <p
                       key={selection.participantId}

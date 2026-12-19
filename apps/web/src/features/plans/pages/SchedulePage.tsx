@@ -2,7 +2,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { formatDateTime, useLocale } from "@/shared/i18n";
-import { startingPlaceName } from "../api/plansApi";
 import { getSchedule, schedulesQueryKeys } from "../api/schedulesApi";
 import { plansMessages } from "../locales/messages";
 import {
@@ -12,6 +11,7 @@ import {
 } from "../model/planAccess";
 import { describePlanningProblem } from "../model/planningProblem";
 import { readSaveNotice } from "../model/saveNotice";
+import { labelStops } from "../model/stopLabels";
 import { describeTrip } from "../model/tripLabels";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
 import { ScheduleItinerary } from "../ui/ScheduleItinerary";
@@ -122,6 +122,8 @@ export function SchedulePage(props: SchedulePageProps) {
         revision: schedule.revision ?? schedule.sharedEdit?.revision ?? 1,
       }
     : null;
+  // What a slot calls each stop.
+  const stopLabels = labelStops(schedule?.itinerary ?? [], locale);
   // The confirmation after a Save arrives in router state and is shown once:
   // the state is cleared, so a reload or a later visit shows none.
   const location = useLocation();
@@ -284,11 +286,12 @@ export function SchedulePage(props: SchedulePageProps) {
                   schedule={schedule}
                   renderStopExtra={
                     renderStopExtra &&
-                    ((stop) => {
-                      const controlId = `stop-control-${stop.stopId}`;
+                    ((stopId) => {
+                      const controlId = `stop-control-${stopId}`;
                       return renderStopExtra({
                         ...shown,
-                        ...stop,
+                        stopId,
+                        placeName: stopLabels.get(stopId)!,
                         controlId,
                         reload: () => reload(controlId),
                         announce,
@@ -299,12 +302,10 @@ export function SchedulePage(props: SchedulePageProps) {
                 />
                 {renderBelowItinerary?.({
                   ...shown,
-                  stops: schedule.itinerary.flatMap((day) =>
-                    day.stops.map((stop) => ({
-                      stopId: stop.stopId,
-                      placeName: startingPlaceName(stop.place, locale),
-                    })),
-                  ),
+                  stops: Array.from(stopLabels, ([stopId, placeName]) => ({
+                    stopId,
+                    placeName,
+                  })),
                 })}
               </div>
               <div className="space-y-4">

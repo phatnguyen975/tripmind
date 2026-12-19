@@ -8,6 +8,7 @@ import { AppProviders } from "@/app/providers/AppProviders";
 import { api, problem, serveSession } from "../../tests/support/plans";
 import {
   cathedralStopId,
+  itineraryRevisitingCathedral,
   lateStopId,
   scheduleDetail,
 } from "../../tests/support/schedules";
@@ -177,6 +178,26 @@ describe("the Report button and its modal", () => {
     }
   });
 
+  it("tells apart two visits to one place by when they start", async () => {
+    const world = serveWorld();
+    world.schedule = () =>
+      HttpResponse.json(
+        scheduleDetail({ itinerary: itineraryRevisitingCathedral() }),
+      );
+    const user = open();
+    const again = `${cathedral} (23:30 13 thg 12, 2026)`;
+
+    expect(
+      await reportButton(`${cathedral} (09:00 12 thg 12, 2026)`),
+    ).toBeVisible();
+    // A place visited once keeps its plain name.
+    expect(await reportButton(wharf)).toBeVisible();
+    await openModal(user, again);
+    expect(screen.getByRole("dialog")).toHaveAccessibleName(
+      `Báo cáo điểm dừng: ${again}`,
+    );
+  });
+
   it("opens titled with the place, with focus inside and no reason chosen", async () => {
     serveWorld();
     const user = open();
@@ -305,6 +326,39 @@ describe("submitting a report", () => {
   });
 });
 
+describe("reading the reports again after submitting", () => {
+  it.each([
+    ["the shown reports", [{ revision: 1, stopId: wharfStopId }], 1],
+    ["the empty result", [], 0],
+  ])("says so when it fails, keeping %s", async (_, stored, shown) => {
+    serveWorld();
+    let listReads = 0;
+    server.use(
+      http.get(`${api}/schedules/:id/stop-reports`, ({ request }) => {
+        const own = new URL(request.url).searchParams.has("revision");
+        // The second read of the list is the one after the submission.
+        if (!own && ++listReads === 2) return problem("internal-error", 500);
+        const items = own
+          ? []
+          : stored.map((item) => report({ ...item, reason: "too_far" }));
+        return HttpResponse.json({ items, nextCursor: null });
+      }),
+    );
+    const user = open();
+    const reports = await section();
+
+    await send(user);
+    await closed();
+
+    expect(await reports.findByRole("alert")).toHaveTextContent(
+      "Không tải được báo cáo. Hãy thử lại.",
+    );
+    expect(reports.queryAllByRole("listitem")).toHaveLength(shown);
+    await user.click(reports.getByRole("button", { name: "Thử lại" }));
+    await vi.waitFor(() => expect(reports.queryByRole("alert")).toBeNull());
+  });
+});
+
 describe("a report on a revision that is no longer current", () => {
   const stale = () =>
     problem("stop-report-revision-stale", 409, { currentRevision: 2 });
@@ -366,6 +420,24 @@ describe("a report on a revision that is no longer current", () => {
     expect(
       screen.queryByRole("button", { name: `Báo cáo ${wharf}` }),
     ).toBeNull();
+  });
+
+  it("drops the stop filter when that stop left the schedule", async () => {
+    const world = serveStale();
+    const user = open();
+    const reports = await section();
+    const filter = () => reports.getByRole("combobox", { name: /^Điểm dừng/ });
+    await user.click(filter());
+    await user.click(screen.getByRole("option", { name: wharf }));
+    const modal = await send(user);
+    world.schedule = () => HttpResponse.json(withoutStop(wharfStopId, 2));
+
+    await user.click(
+      await modal.findByRole("button", { name: "Tải lại phiên bản mới nhất" }),
+    );
+    await closed();
+
+    await vi.waitFor(() => expect(filter()).toHaveTextContent("Tất cả"));
   });
 
   it("stays in the modal when the reload fails", async () => {

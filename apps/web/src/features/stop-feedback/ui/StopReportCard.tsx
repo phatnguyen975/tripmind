@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Link } from "react-router";
-import { formatDateTime, useLocale } from "@/shared/i18n";
+import { formatDateTime, formatVisitTime, useLocale } from "@/shared/i18n";
 import { StatusChip } from "@/shared/ui";
 import type { TravelerStopReport } from "../api/stopReportSchemas";
 import { stopFeedbackMessages } from "../locales/messages";
@@ -41,6 +41,14 @@ export function StopReportCard({
       </div>
       <p id={placeId} className="font-semibold break-words">
         {placeName}
+      </p>
+      <p className="text-sm break-words">
+        {copy.visit.replace(
+          "{time}",
+          formatVisitTime(report.stop.dayDate, report.stop.startMinute, locale),
+        )}
+        {" · "}
+        {copy.modes[report.mode]}
       </p>
       {ownList && (
         <p className="text-sm break-words">
