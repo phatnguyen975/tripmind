@@ -106,7 +106,7 @@ The scorer recomputes costs and validates the schedule against the data files. I
 - **Calendar:** `VN-2026-r1`, in which November 24, 2026 is a public holiday.
 - **Version:** `project-set-r1`. `cases.json` records the version and SHA-256 of every input, the calendar and the scorer included, and a backend test compares them with the files. A change to any byte needs a new set version and new hashes in `cases.json`.
 - **Feasibility:** a backend test holds two hand-written plans for each case in [`testdata/project-set/`](../../apps/backend/cmd/eval/testdata/project-set/). The reference plan breaks no rule, and the probe plan goes just past the boundary and breaks only `expectedRule`. The scorer and the planner's own checks agree on both. These plans are test fixtures, not planner results.
-- **Results:** no real-model result exists for this set yet.
+- **Results:** qualified on CI in [PR #791](https://github.com/phatnguyen975/tripmind/pull/791) (`10/10` valid plans, `72/72` correct tool calls, `p90` `44.878 s`) and in [run `50293617400`](https://github.com/phatnguyen975/tripmind/actions/runs/50293617400) (`10/10` valid plans, `106,650` input / `61,235` output tokens).
 
 Check the data, then run and score the set. Build the runner and set the model settings as in [Prepare a development run](#prepare-a-development-run). Create `.agenix/evaluation/runs/project-local/` first, and leave `out/` absent.
 
@@ -187,3 +187,32 @@ Tokens are the counts in the manifest, as the provider stated them. A call that 
 
 - The one completed plan, `d05`: 25,361 × 0.30 / 1,000,000 + 1,546 × 2.50 / 1,000,000 = 0.007608 + 0.003865 = 0.011473 USD.
 - The batch: 147,851 × 0.30 / 1,000,000 + 13,100 × 2.50 / 1,000,000 = 0.044355 + 0.032750 = 0.077105 USD, an average of 0.006425 USD for one request. Both figures are lower bounds.
+
+## Qualified model and per-plan cost
+
+The qualified model for the product gate is `phamhuyhoang28072005/gemini-3.8-flash-high` (`proposal-22+generation-12`) served via CKEY (`https://api.xah.io/v1/chat/completions`). Across three repeat batches on clean commit `7ba7cc0` ([`dev-run/phase4-7ba7cc0/`](dev-run/phase4-7ba7cc0/)), all `36/36` requests produced valid plans with `100%` correctly structured tool calls (`88/88`, `84/84`, `85/85`), zero violations or overspend, and `p90` latencies of `21.538 s`, `17.057 s`, and `17.357 s`.
+
+- **Spending cap:** Evaluation credentials are supplied through protected CI secrets (or local `.env`) with a provider spending cap enforced on the CKEY key. `tripmind-eval` stops provider dispatch immediately if the provider rejects a request at its spending cap or quota.
+- **Billed vs. estimated cost:** The provider does not return billed cost in the response, so `costMicros` is `null` in `manifest.json` (unknown billed cost). The per-plan estimates below use the CKEY list rates for `phamhuyhoang28072005/gemini-3.8-flash-high` read on 2026-12-18 (effective 2026-11-28): `715 VND` per `1,000,000` input tokens, `2,535 VND` per `1,000,000` output tokens, and a `11.7 VND` minimum per model call.
+
+Cost of one plan = `input tokens × 715 / 1,000,000 + output tokens × 2,535 / 1,000,000` (all plans below exceed the `11.7 VND` per-call floor).
+
+Reference run: [`dev-run/phase4-7ba7cc0/first/`](dev-run/phase4-7ba7cc0/first/out/manifest.json) (`12/12` valid plans, `88/88` correct tool calls, `p90` `21.538 s`).
+
+| Request   | Tool calls | Seconds | Input tokens | Output tokens | Estimate (VND) |
+| --------- | ---------: | ------: | -----------: | ------------: | -------------: |
+| `d01`     |          7 |  17.252 |        8,791 |         5,879 |          21.19 |
+| `d02`     |          7 |  14.769 |        8,590 |         5,718 |          20.64 |
+| `d03`     |          7 |  14.589 |        8,819 |         5,781 |          20.96 |
+| `d04`     |          7 |  17.961 |        9,854 |         7,238 |          25.39 |
+| `d05`     |          7 |  12.606 |        8,459 |         4,469 |          17.38 |
+| `d06`     |          7 |  14.677 |        8,682 |         5,369 |          19.82 |
+| `d07`     |          7 |  13.715 |        8,587 |         4,846 |          18.42 |
+| `d08`     |          9 |  29.592 |       14,218 |        11,544 |          39.43 |
+| `d09`     |          7 |  10.490 |        8,597 |         3,526 |          15.09 |
+| `d10`     |          7 |  18.941 |        9,261 |         7,735 |          26.23 |
+| `d11`     |          7 |  15.176 |        8,516 |         5,052 |          18.90 |
+| `d12`     |          9 |  21.538 |       13,278 |         7,118 |          27.54 |
+| **Total** |     **88** |       — |  **115,652** |    **74,275** |     **270.98** |
+
+- **Average per plan:** `270.98 / 12 = 22.58 VND`.
