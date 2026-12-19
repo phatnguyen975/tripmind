@@ -50,6 +50,7 @@ const COPY = {
     wrongPrice: /^Sai giá/,
     tooFar: /^Quá xa/,
     submit: "Gửi báo cáo",
+    showMore: "Xem thêm",
     cancel: "Hủy",
     reload: "Tải lại phiên bản mới nhất",
     success: "Đã ghi nhận báo cáo điểm dừng.",
@@ -68,6 +69,7 @@ const COPY = {
     wrongPrice: /^Wrong price/,
     tooFar: /^Too far away/,
     submit: "Submit report",
+    showMore: "Show more",
     cancel: "Cancel",
     reload: "Reload latest schedule",
     success: "Stop report recorded.",
@@ -190,6 +192,37 @@ async function expectReflow(
   });
   await check();
   await setWidth(page, DESKTOP);
+}
+
+/**
+ * The queue's next page, read from the real API, is added below the first.
+ * Earlier journeys leave reports behind, so the total is not fixed.
+ */
+async function expectOlderReports(page: Page, label: string): Promise<void> {
+  const links = () =>
+    cards(main(page))
+      .getByRole("link")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
+  const newest = await links();
+  const answers: number[] = [];
+  page.on("response", (res) => {
+    if (
+      res.request().method() === "GET" &&
+      /\/admin\/stop-reports\?(.*&)?cursor=/.test(res.url())
+    ) {
+      answers.push(res.status());
+    }
+  });
+
+  await page.getByRole("button", { name: label }).click();
+
+  await expect
+    .poll(async () => (await links()).length)
+    .toBeGreaterThan(newest.length);
+  const all = await links();
+  expect(all.slice(0, newest.length)).toEqual(newest);
+  expect(new Set(all).size).toBe(all.length);
+  expect(answers).toEqual([200]);
 }
 
 /** A generated schedule of the post office, then the museum. */
@@ -397,6 +430,7 @@ test.describe("Stop feedback accessibility, localization and layout (FEAT-011-T0
       await show(operator.page, locale, "light");
       await openAdminStopReports(operator.page);
       await expect(cards(main(operator.page))).toHaveCount(20);
+      await expectOlderReports(operator.page, copy.showMore);
       await expectReflow(operator.page, main(operator.page));
 
       await openAdminStopReport(operator.page, agent.reportId);

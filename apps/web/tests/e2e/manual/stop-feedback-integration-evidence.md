@@ -8,7 +8,7 @@ This record supports **FEAT-011-T05.7** ([#864](https://github.com/phatnguyen975
 
 ## Candidate
 
-- **Tested revision:** `485e0a2` on `feat/FEAT-011-T05-stop-reports-integration`. The live contracts and Postman ran on its content. The journeys and the format check ran at `06c6163`; `485e0a2` changes only the Postman collection, which neither reads. The commit that adds this record also adds `stop-feedback-manual-setup.mjs`, which no automated check below depends on. The manual checks ran on `1331bd0`, the commit that added both files.
+- **Tested revision:** the content of the commit that adds the administrator paging step, on `feat/FEAT-011-T05-stop-reports-integration`. It includes `02b1925`, which changed how the lists refuse a UUID filter, so the automated checks below ran again. The manual checks ran on `1331bd0`, the commit that added this record and `stop-feedback-manual-setup.mjs`, and were not repeated.
 - **Date:** 2026-12-19.
 
 ## Environment
@@ -37,12 +37,15 @@ This record supports **FEAT-011-T05.7** ([#864](https://github.com/phatnguyen975
 | `postman-scenario`   | The `postman` subtest of the same command                                                                                                        | **PASS**: 31 requests, 102 assertions, 0 failed         |
 | `e2e-journey-tests`  | `npm --prefix apps/web run e2e:journeys -- tests/e2e/journeys/stop-feedback/`                                                                    | **PASS**: 23 of 23 in 1.4 minutes                       |
 | `web-format-check`   | `npm --prefix apps/web run format:check`                                                                                                         | **PASS**                                                |
+| Backend integration  | `go -C apps/backend test -tags integration -count=1 ./tests/integration/stopfeedback/`                                                           | **PASS**                                                |
+| `openapi-validate`   | `npm --prefix docs/contracts run openapi:validate`                                                                                               | **PASS**                                                |
+| `openapi-lint`       | `npm --prefix docs/contracts run openapi:lint`                                                                                                   | **PASS**: 0 errors, 0 warnings                          |
 
 The contract harness fails when a test is skipped, when a response does not match the OpenAPI document, or when a documented status of an operation was not observed.
 
 ### Not run for this record
 
-The full web unit suite, the full mocked and journey end-to-end suites, the backend PostgreSQL integration tests (`admin_test.go` among them) and CI, which starts once the ticket pull request exists.
+The full web unit suite, the full mocked and journey end-to-end suites, the other backend PostgreSQL integration packages and CI, which starts once the ticket pull request exists.
 
 ## Journey Results
 
@@ -69,7 +72,7 @@ All rows passed. A fresh read is a new request or page load after the action.
 | T05.5-AC-4              | Manual Mode detail                                                    | API answers `originatingRunId: null`                                                                         |
 | T05.5-AC-5              | Administrator pages denied                                            | 403 for reporter, fellow member, business and suspended administrator; 401 signed out                        |
 | T05.6-AC-1 (`vi`, `en`) | axe WCAG 2.2 A and AA, Light and Dark                                 | No violation, including the duplicate and stale states                                                       |
-| T05.6-AC-2 (`vi`, `en`) | Reflow, 200% text, target sizes, Tool Calls layout                    | No sideways scroll of page or dialog, targets at least 44 px                                                 |
+| T05.6-AC-2 (`vi`, `en`) | Reflow, 200% text, target sizes, Tool Calls layout, queue Show more   | No sideways scroll, targets at least 44 px; the next administrator page is appended without repeats          |
 | T05.6-AC-3              | Reporting by keyboard alone                                           | The list holds the new report                                                                                |
 
 ## NFR-004 Coverage
@@ -79,13 +82,13 @@ All rows passed. A fresh read is a new request or page load after the action.
 | Submission                           | Yes                      | Yes                    |
 | Traveler lists, paginated, filtered  | Yes                      | Yes                    |
 | Administrator list, filtered         | Yes                      | Yes                    |
-| Administrator list, paginated        | **No**                   | Yes                    |
+| Administrator list, paginated        | Yes                      | Yes                    |
 | Stale revision and duplicate refused | Yes                      | Yes                    |
 | Invalid filter refused               | Yes (administrator only) | Yes                    |
 | Unauthorized refused                 | Yes                      | Yes (401, 403 and 404) |
 | Linked agent run evidence            | Yes                      | Yes                    |
 
-**Remaining gap.** No journey reads the second page of the administrator list against the real API. Manual check K7 pressed Show more on that list and passed. The traveler pages offer no way to send an invalid filter, so the browser shows that refusal for the administrator only.
+The traveler pages offer no way to send an invalid filter, so the browser shows that refusal for the administrator only.
 
 Six requests were added to the Postman scenario for NFR-004, beyond AC-T05.2-2 and AC-T05.2-3: a refused traveler reason and administrator mode, signed-out reads of both queues and two pages of the administrator list. Each failed on its own assertions while still a stub.
 
@@ -96,6 +99,7 @@ Six requests were added to the Postman scenario for NFR-004, beyond AC-T05.2-2 a
 | `2aaa299` | Refused list queries did not name the invalid parameters                        |
 | `ad50b97` | The contract of the report detail could not be satisfied with `runEvidence`     |
 | `1c5f636` | The dialog lost keyboard focus after a duplicate, and scrolled sideways in `en` |
+| `02b1925` | A UUID filter in a non-canonical form was refused as a bad `cursor`             |
 
 ## Manual Checks
 
