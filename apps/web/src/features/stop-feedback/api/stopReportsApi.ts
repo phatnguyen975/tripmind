@@ -28,6 +28,19 @@ export type ListScheduleStopReportsOptions = ListOptions & {
   revision?: number | null;
 };
 
+// A report reads the same in every language, so no key names the locale: the
+// labels come from the messages, and a switch reads nothing again.
+export const stopReportsQueryKeys = {
+  own: (accountId: string, scheduleId: string, revision: number) =>
+    ["stop-reports", accountId, scheduleId, "own", revision] as const,
+  list: (
+    accountId: string,
+    scheduleId: string,
+    reason: ReportReason | null,
+    stopId: string | null,
+  ) => ["stop-reports", accountId, scheduleId, "list", reason, stopId] as const,
+};
+
 const scheduleReportsPath = (scheduleId: string) =>
   `/schedules/${encodeURIComponent(scheduleId)}/stop-reports`;
 

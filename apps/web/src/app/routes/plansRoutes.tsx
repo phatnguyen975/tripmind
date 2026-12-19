@@ -9,7 +9,9 @@ import {
   PlansPage,
   SchedulePage,
   SharedScheduleEditPage,
+  useSessionProblemHandler,
 } from "@/features/plans";
+import { ReportedChips, ScheduleStopReports } from "@/features/stop-feedback";
 
 function usePlanPageProps() {
   const {
@@ -74,7 +76,26 @@ export function AgentRunRoute() {
 
 export function ScheduleRoute() {
   const { key, props } = usePlanPageProps();
-  return <SchedulePage key={key} {...props} />;
+  const handleSessionProblem = useSessionProblemHandler(props);
+  const { client } = props;
+  const accountId = props.account?.id ?? "";
+  return (
+    <SchedulePage
+      key={key}
+      {...props}
+      renderStopExtra={(stop) => (
+        <ReportedChips client={client} accountId={accountId} {...stop} />
+      )}
+      renderBelowItinerary={(schedule) => (
+        <ScheduleStopReports
+          client={client}
+          accountId={accountId}
+          {...schedule}
+          onSessionProblem={(kind) => handleSessionProblem({ kind })}
+        />
+      )}
+    />
+  );
 }
 
 export function SharedScheduleEditRoute() {

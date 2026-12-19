@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatVnd, useLocale } from "@/shared/i18n";
 import { StatusChip } from "@/shared/ui";
 import type { Schedule, ScheduleWarning } from "../api/scheduleSchemas";
@@ -7,7 +8,14 @@ import { formatLocalDate } from "../model/formatLocalDate";
 import { formatMinute } from "../model/stopTime";
 
 /** The starting point and one route timeline for each date that has stops. */
-export function ScheduleItinerary({ schedule }: { schedule: Schedule }) {
+export function ScheduleItinerary({
+  schedule,
+  renderStopExtra,
+}: {
+  schedule: Schedule;
+  /** Adds what another feature shows on a stop card. */
+  renderStopExtra?: (stopId: string) => ReactNode;
+}) {
   const { locale } = useLocale();
   const copy = plansMessages[locale];
   const people = new Map(
@@ -60,6 +68,7 @@ export function ScheduleItinerary({ schedule }: { schedule: Schedule }) {
                       }
                     />
                   </p>
+                  {renderStopExtra?.(stop.stopId)}
                   {stop.selections.map((selection) => (
                     <p
                       key={selection.participantId}

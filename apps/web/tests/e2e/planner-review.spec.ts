@@ -19,6 +19,7 @@ import {
   mockSchedule,
   scheduleDetail,
 } from "./support/scheduleMocks.js";
+import { mockStopReports } from "./support/stopReportMocks.js";
 
 const plannerPath = `/plans/${plannerSessionId}`;
 const created = { status: 201, json: scheduleDetail() };
@@ -149,6 +150,7 @@ test.describe("Planner review: keyboard paths", () => {
     await open(page, saveableSession());
     await mockSave(page, created);
     await mockSchedule(page);
+    await mockStopReports(page);
     const save = panelOf(page).getByRole("button", { name: names.en.save });
     await tabTo(page, save);
     await page.keyboard.press("Enter");

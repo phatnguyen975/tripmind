@@ -13,6 +13,7 @@ import {
   overBudgetDetail,
   scheduleSummary,
 } from "./support/scheduleMocks.js";
+import { mockStopReports } from "./support/stopReportMocks.js";
 
 const schedules = [
   scheduleSummary(1),
@@ -104,6 +105,7 @@ test.describe("Saved schedule page", () => {
     await mockPlanner(page);
     await mockSchedules(page, [scheduleSummary(1)]);
     await mockSchedule(page);
+    await mockStopReports(page);
     await page.goto("/plans?tab=saved");
     await page.getByRole("link", { name: /^Xem lịch trình/ }).click();
     const heading = page.getByRole("heading", {
@@ -122,9 +124,11 @@ test.describe("Saved schedule page", () => {
   }) => {
     await mockPlanner(page);
     const placeRequests = await mockSchedule(page);
+    await mockStopReports(page);
     await page.goto(`/schedules/${detailId}`);
     const timeline = page.getByRole("heading", {
       name: "Lịch trình",
+      exact: true,
       level: 2,
     });
     // The status card leads the cards beside the timeline.
@@ -147,6 +151,7 @@ test.describe("Saved schedule page", () => {
   test("reflows at 320 CSS px with text at 200%", async ({ page }) => {
     await mockPlanner(page);
     await mockSchedule(page);
+    await mockStopReports(page);
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto(`/schedules/${detailId}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
@@ -169,6 +174,7 @@ test.describe("Saved schedule page", () => {
       await setPreferences(page, locale, theme);
       await mockPlanner(page);
       await mockSchedule(page);
+      await mockStopReports(page);
       await page.goto(`/schedules/${detailId}`);
       await expect(
         page.getByRole("heading", { level: 2 }).first(),
@@ -189,6 +195,7 @@ test.describe("Saved schedule status", () => {
       await setPreferences(page, locale, theme);
       await mockPlanner(page);
       await mockSchedule(page, overBudgetDetail());
+      await mockStopReports(page);
       await page.goto(`/schedules/${detailId}`);
       const card = page
         .getByRole("heading", { name: over, level: 2 })
