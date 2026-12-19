@@ -72,3 +72,48 @@ func memberReportBody(r matching.MemberReport) memberReportResponse {
 		ReportedAt:       r.ReportedAt.UTC(),
 	}
 }
+
+type accountSummaryResponse struct {
+	AccountID   string `json:"accountId"`
+	DisplayName string `json:"displayName"`
+}
+
+type adminMemberReportResponse struct {
+	ReportID       string                 `json:"reportId"`
+	Reason         string                 `json:"reason"`
+	ReportedAt     time.Time              `json:"reportedAt"`
+	Reporter       accountSummaryResponse `json:"reporter"`
+	ReportedMember accountSummaryResponse `json:"reportedMember"`
+}
+
+type adminMemberReportPageResponse struct {
+	Items      []adminMemberReportResponse `json:"items"`
+	NextCursor *string                     `json:"nextCursor"`
+}
+
+func adminMemberReportBody(r matching.AdminMemberReport) adminMemberReportResponse {
+	return adminMemberReportResponse{
+		ReportID:   r.ReportID,
+		Reason:     r.Reason,
+		ReportedAt: r.ReportedAt.UTC(),
+		Reporter: accountSummaryResponse{
+			AccountID:   r.Reporter.AccountID,
+			DisplayName: r.Reporter.DisplayName,
+		},
+		ReportedMember: accountSummaryResponse{
+			AccountID:   r.Reported.AccountID,
+			DisplayName: r.Reported.DisplayName,
+		},
+	}
+}
+
+func adminMemberReportPageBody(p matching.AdminMemberReportPage) adminMemberReportPageResponse {
+	items := make([]adminMemberReportResponse, len(p.Items))
+	for i, item := range p.Items {
+		items[i] = adminMemberReportBody(item)
+	}
+	return adminMemberReportPageResponse{
+		Items:      items,
+		NextCursor: p.NextCursor,
+	}
+}

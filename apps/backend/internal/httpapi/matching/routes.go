@@ -39,12 +39,18 @@ type ReportSubmitter interface {
 	Submit(ctx context.Context, actor matching.Actor, input matching.SubmitReportInput) (matching.SubmitReportResult, error)
 }
 
+// AdminReportReader lists immutable member reports for active administrators.
+type AdminReportReader interface {
+	List(ctx context.Context, actor matching.Actor, query matching.AdminReportQuery) (matching.AdminMemberReportPage, error)
+}
+
 // Services holds the dependencies required to register Companion Matching HTTP routes.
 type Services struct {
 	Authorization accounts.Authorization
 	Consent       ConsentManager
 	Blocks        BlockManager
 	Reports       ReportSubmitter
+	AdminReports  AdminReportReader
 }
 
 // RegisterRoutes registers Companion Matching routes on the shared router.
@@ -57,6 +63,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.Reports != nil {
 		registerReportRoutes(router, services.Authorization, services.Reports)
+	}
+	if services.AdminReports != nil {
+		registerAdminReportRoutes(router, services.Authorization, services.AdminReports)
 	}
 }
 

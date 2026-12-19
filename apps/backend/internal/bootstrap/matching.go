@@ -16,8 +16,9 @@ func registerMatching(router *gin.Engine, pool *pgxpool.Pool, settings accountSe
 			Tokens: accounts.NewAccessTokens(settings.accessTokenKey),
 			Store:  postgres.AccountSessions{Pool: pool},
 		},
-		Consent: matching.ConsentService{Store: store},
-		Blocks:  matching.BlockService{Store: store},
-		Reports: matching.ReportService{Store: store},
+		Consent:      matching.ConsentService{Store: store},
+		Blocks:       matching.BlockService{Store: store},
+		Reports:      matching.ReportService{Store: store},
+		AdminReports: matching.AdminReportService{Store: store},
 	})
 }
