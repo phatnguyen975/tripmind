@@ -114,7 +114,13 @@ func TestAgentProposalToGenerationClaim(t *testing.T) {
 	s.publishRelease(priced)
 	s.exec(`UPDATE checked_releases SET is_active = false`)
 	s.exec(`UPDATE checked_releases SET is_active = true WHERE version = 'hcm-r2'`)
-	date := time.Now().AddDate(0, 0, 7).Format(time.DateOnly)
+	// p009 is closed on Fridays, so a Friday trip date would drop it from the
+	// proposal and make the candidate count depend on the day the test runs.
+	trip := time.Now().AddDate(0, 0, 7)
+	if trip.Weekday() == time.Friday {
+		trip = trip.AddDate(0, 0, 1)
+	}
+	date := trip.Format(time.DateOnly)
 	insertAgentWorkspace(s, sessionRow{id: readOne, draft: stoppedDraft, request: `{"v":1,"days":[{"date":"` + date +
 		`","opensAtMinute":480,"closesAtMinute":1260}],"startingPlaceId":"p017","individualBudgetVnd":1000000,` +
 		`"participantIds":["` + linhID + `"]}`})
@@ -200,8 +206,8 @@ func TestAgentProposalToGenerationClaim(t *testing.T) {
 		t.Fatalf("claimed stages = %+v", stages)
 	}
 	selection := stages[0].Input.Selection
-	if selection == nil || selection.Revision != 2 || len(selection.CandidatePlaceIDs) != 9 ||
-		len(selection.AllowedPlaceIDs) != 8 || !slices.Equal(selection.PinnedPlaceIDs, []string{"p001"}) ||
+	if selection == nil || selection.Revision != 2 || len(selection.CandidatePlaceIDs) != 10 ||
+		len(selection.AllowedPlaceIDs) != 9 || !slices.Equal(selection.PinnedPlaceIDs, []string{"p001"}) ||
 		!slices.Equal(selection.RemovedPlaceIDs, []string{"p002"}) {
 		t.Errorf("stage selection = %+v", selection)
 	}
