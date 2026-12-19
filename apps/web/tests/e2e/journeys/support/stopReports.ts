@@ -351,3 +351,33 @@ export async function readReportCards(page: Page): Promise<ReportCard[]> {
     }),
   );
 }
+
+const MODE_LABELS = {
+  manual: /^(Tự lập lịch|Manual planning)$/,
+  agent: /^(Lập lịch với AI|Plan with AI)$/,
+};
+
+export interface QueueFilters {
+  mode?: "manual" | "agent";
+  scheduleId?: string;
+  runId?: string;
+}
+
+/** Opens the administrator queue and applies the filters through its form. */
+export async function filterAdminQueue(
+  page: Page,
+  { mode, scheduleId, runId }: QueueFilters,
+): Promise<void> {
+  await openAdminStopReports(page);
+  if (mode) {
+    await page.getByRole("combobox", { name: /^(Chế độ|Mode)/ }).click();
+    await page.getByRole("option", { name: MODE_LABELS[mode] }).click();
+  }
+  if (scheduleId) {
+    await page.getByLabel(/^(Mã lịch trình|Schedule ID)/).fill(scheduleId);
+  }
+  if (runId) await page.getByLabel(/^(Mã chạy|Run ID)/).fill(runId);
+  await page
+    .getByRole("button", { name: /^(Áp dụng bộ lọc|Apply filters)$/ })
+    .click();
+}
