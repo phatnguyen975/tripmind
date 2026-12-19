@@ -2,20 +2,18 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { getPlanningScheduleState } from "../support/journeyHarness.js";
 import { PLACES } from "../support/plannerPage.js";
-import {
-  individualStartBody,
-  planningApi,
-  stop,
-  tripDate,
-} from "../support/planning.js";
+import { planningApi, tripDate } from "../support/planning.js";
 import {
   backdateSchedule,
+  fileStopReport,
+  listScheduleReports,
   openAdminStopReport,
   openAdminStopReports,
   openMyStopReports,
   openScheduleReports,
   removeGroupMember,
   reportStop,
+  saveStopSchedule,
 } from "../support/stopReports.js";
 import {
   apiAccessToken,
@@ -34,98 +32,8 @@ interface ScheduleBody {
   type?: string;
 }
 
-/**
- * Plans and saves over HTTP a visit to the post office on each of the given
- * dates, and returns the schedule's ID.
- */
-async function saveSchedule(
-  token: string,
-  dates: string[],
-  groupId?: string,
-): Promise<string> {
-  const days = individualStartBody(dates[0]!).days as Array<{ date: string }>;
-  const session = await planningApi<{ sessionId: string }>(
-    token,
-    "POST",
-    "/planning-sessions",
-    {
-      ...(groupId
-        ? { scope: "group", groupId }
-        : { scope: "individual", individualBudgetVnd: 1_000_000 }),
-      days: days.slice(0, dates.length),
-      startingPlaceId: PLACES.nguyenHue.id,
-    },
-  );
-  expect(session.status).toBe(201);
-  const path = `/planning-sessions/${session.body.sessionId}`;
-  const drafted = await planningApi(token, "PUT", `${path}/draft`, {
-    draftRevision: 1,
-    itinerary: dates.map((date) => ({
-      date,
-      stops: [stop(PLACES.postOffice.id, 540, 585)],
-    })),
-  });
-  expect(drafted.status).toBe(200);
-  const evaluation = await planningApi<{
-    inputRevision: number;
-    draftRevision: number;
-    estimateDigest: string;
-  }>(token, "GET", `${path}/evaluation`);
-  expect(evaluation.status).toBe(200);
-  const saved = await planningApi<{ scheduleId: string }>(
-    token,
-    "POST",
-    "/schedules",
-    {
-      sessionId: session.body.sessionId,
-      inputRevision: evaluation.body.inputRevision,
-      draftRevision: evaluation.body.draftRevision,
-      estimateDigest: evaluation.body.estimateDigest,
-    },
-    { "Idempotency-Key": randomUUID() },
-  );
-  expect(saved.status).toBe(201);
-  return saved.body.scheduleId;
-}
-
 function readSchedule(token: string, scheduleId: string) {
   return planningApi<ScheduleBody>(token, "GET", `/schedules/${scheduleId}`);
-}
-
-interface ListedReport {
-  reportId: string;
-  stop: { dayDate: string };
-}
-
-async function readReports(
-  token: string,
-  scheduleId: string,
-): Promise<ListedReport[]> {
-  const listed = await planningApi<{ items: ListedReport[] }>(
-    token,
-    "GET",
-    `/schedules/${scheduleId}/stop-reports`,
-  );
-  expect(listed.status).toBe(200);
-  return listed.body.items;
-}
-
-/** Reports the first stop of the first date over HTTP. */
-async function reportFirstStop(token: string, scheduleId: string) {
-  const schedule = await planningApi<{
-    itinerary: Array<{ stops: Array<{ stopId: string }> }>;
-  }>(token, "GET", `/schedules/${scheduleId}`);
-  const reported = await planningApi(
-    token,
-    "POST",
-    `/schedules/${scheduleId}/stop-reports`,
-    {
-      revision: 1,
-      stopId: schedule.body.itinerary[0]!.stops[0]!.stopId,
-      reason: "closed",
-    },
-  );
-  expect(reported.status).toBe(201);
 }
 
 test.describe("Stop report journey harness readiness (FEAT-011-T05.1)", () => {
@@ -143,14 +51,14 @@ test.describe("Stop report journey harness readiness (FEAT-011-T05.1)", () => {
     const linh = await seedAccount("Linh");
     const token = await apiAccessToken(linh);
     const dates = [tripDate(2), tripDate(3)];
-    const scheduleId = await saveSchedule(token, dates);
-    const otherId = await saveSchedule(token, dates);
-    await reportFirstStop(token, scheduleId);
-    await reportFirstStop(token, otherId);
+    const scheduleId = await saveStopSchedule(token, dates);
+    const otherId = await saveStopSchedule(token, dates);
+    await fileStopReport(token, scheduleId, "closed");
+    await fileStopReport(token, otherId, "closed");
     const before = await readSchedule(token, scheduleId);
-    const reportsBefore = await readReports(token, scheduleId);
+    const reportsBefore = await listScheduleReports(token, scheduleId);
     const otherBefore = await getPlanningScheduleState(otherId);
-    const otherReportsBefore = await readReports(token, otherId);
+    const otherReportsBefore = await listScheduleReports(token, otherId);
 
     // The second call moves the two-day trip onto one of its own dates.
     for (const days of [30, 31]) {
@@ -172,7 +80,7 @@ test.describe("Stop report journey harness readiness (FEAT-011-T05.1)", () => {
         before.body.itinerary.map((day) => day.stops),
       );
       // The report is the same one; only the date it shows for its stop moved.
-      expect(await readReports(token, scheduleId)).toEqual(
+      expect(await listScheduleReports(token, scheduleId)).toEqual(
         reportsBefore.map((report) => ({
           ...report,
           stop: { ...report.stop, dayDate: expected[0] },
@@ -183,7 +91,9 @@ test.describe("Stop report journey harness readiness (FEAT-011-T05.1)", () => {
     expect(state?.schedules[0]?.currentRevisionNo).toBe(1);
     expect(state?.schedules[0]?.revisions).toHaveLength(1);
     expect(await getPlanningScheduleState(otherId)).toEqual(otherBefore);
-    expect(await readReports(token, otherId)).toEqual(otherReportsBefore);
+    expect(await listScheduleReports(token, otherId)).toEqual(
+      otherReportsBefore,
+    );
 
     expect((await backdateSchedule(randomUUID(), 3)).status).toBe(404);
     expect((await backdateSchedule("not-a-schedule", 3)).status).toBe(400);
@@ -204,7 +114,9 @@ test.describe("Stop report journey harness readiness (FEAT-011-T05.1)", () => {
       groupBudgetVnd: 3_000_000,
     });
     expect(budget.status).toBe(200);
-    const scheduleId = await saveSchedule(token(linh), [tripDate(2)], groupId);
+    const scheduleId = await saveStopSchedule(token(linh), [tripDate(2)], {
+      groupId,
+    });
     expect((await readSchedule(token(minh), scheduleId)).status).toBe(200);
 
     expect((await removeGroupMember(groupId, minh.email)).status).toBe(204);
@@ -231,7 +143,7 @@ test.describe("Stop report journey harness readiness (FEAT-011-T05.1)", () => {
       seedAccount("An Admin", "admin"),
     ]);
     const token = await apiAccessToken(linh);
-    const scheduleId = await saveSchedule(token, [tripDate(2)]);
+    const scheduleId = await saveStopSchedule(token, [tripDate(2)]);
     const { page } = await sessions.open(linh);
 
     const section = await openScheduleReports(page, scheduleId);
@@ -243,7 +155,7 @@ test.describe("Stop report journey harness readiness (FEAT-011-T05.1)", () => {
       reason: "closed",
     });
     await expect(section.getByRole("listitem")).toHaveCount(1);
-    const reports = await readReports(token, scheduleId);
+    const reports = await listScheduleReports(token, scheduleId);
     expect(reports).toHaveLength(1);
     const reportId = reports[0]!.reportId;
 

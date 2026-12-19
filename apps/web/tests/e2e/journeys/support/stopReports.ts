@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { PLACES } from "./plannerPage.js";
+import { individualStartBody, planningApi, stop } from "./planning.js";
 import { controlRequest, type ControlResponse } from "./travelGroups.js";
 
 export interface BackdatedSchedule {
@@ -119,4 +122,167 @@ export async function openAdminStopReport(
   reportId: string,
 ): Promise<void> {
   await openPage(page, `/admin/stop-reports/${reportId}`);
+}
+
+export interface DraftOptions {
+  /** Plan for this group; omit for an individual trip. */
+  groupId?: string;
+  /** The members on the trip; the whole group by default. */
+  participantIds?: string[];
+  /** The one visit of each date; a morning at the post office by default. */
+  visit?: { placeId: string; startMinute: number; endMinute: number };
+}
+
+/**
+ * Drafts a plan over HTTP with one visit on each of the given consecutive
+ * dates, and returns the planning session's ID. Nothing is saved.
+ */
+export async function draftStopPlan(
+  token: string,
+  dates: string[],
+  {
+    groupId,
+    participantIds,
+    visit = { placeId: PLACES.postOffice.id, startMinute: 540, endMinute: 585 },
+  }: DraftOptions = {},
+): Promise<string> {
+  const days = individualStartBody(dates[0]!).days as Array<{ date: string }>;
+  const session = await planningApi<{ sessionId: string }>(
+    token,
+    "POST",
+    "/planning-sessions",
+    {
+      ...(groupId
+        ? { scope: "group", groupId }
+        : { scope: "individual", individualBudgetVnd: 1_000_000 }),
+      days: days.slice(0, dates.length),
+      startingPlaceId: PLACES.nguyenHue.id,
+    },
+  );
+  expect(session.status).toBe(201);
+  const path = `/planning-sessions/${session.body.sessionId}`;
+  let draftRevision = 1;
+  if (participantIds) {
+    const chosen = await planningApi(token, "PATCH", path, {
+      inputRevision: 1,
+      participantIds,
+    });
+    expect(chosen.status).toBe(200);
+    draftRevision = 2;
+  }
+  const drafted = await planningApi(token, "PUT", `${path}/draft`, {
+    draftRevision,
+    itinerary: dates.map((date) => ({
+      date,
+      stops: [stop(visit.placeId, visit.startMinute, visit.endMinute)],
+    })),
+  });
+  expect(drafted.status).toBe(200);
+  return session.body.sessionId;
+}
+
+/** Drafts such a plan, saves it and returns the schedule's ID. */
+export async function saveStopSchedule(
+  token: string,
+  dates: string[],
+  options: DraftOptions = {},
+): Promise<string> {
+  const sessionId = await draftStopPlan(token, dates, options);
+  const evaluation = await planningApi<{
+    inputRevision: number;
+    draftRevision: number;
+    estimateDigest: string;
+  }>(token, "GET", `/planning-sessions/${sessionId}/evaluation`);
+  expect(evaluation.status).toBe(200);
+  const saved = await planningApi<{ scheduleId: string }>(
+    token,
+    "POST",
+    "/schedules",
+    {
+      sessionId,
+      inputRevision: evaluation.body.inputRevision,
+      draftRevision: evaluation.body.draftRevision,
+      estimateDigest: evaluation.body.estimateDigest,
+    },
+    { "Idempotency-Key": randomUUID() },
+  );
+  expect(saved.status).toBe(201);
+  return saved.body.scheduleId;
+}
+
+export interface ListedReport {
+  reportId: string;
+  revision: number;
+  reason: ReportReason;
+  reporter: { accountId: string; displayName: string };
+  stop: {
+    stopId: string;
+    dayDate: string;
+    startMinute: number;
+    endMinute: number;
+    place: { placeId: string; nameVi: string };
+  };
+}
+
+/** Files a report over HTTP on the first stop, and returns the report's ID. */
+export async function fileStopReport(
+  token: string,
+  scheduleId: string,
+  reason: ReportReason,
+): Promise<string> {
+  const schedule = await planningApi<{
+    itinerary: Array<{ stops: Array<{ stopId: string }> }>;
+  }>(token, "GET", `/schedules/${scheduleId}`);
+  const filed = await planningApi<{ reportId: string }>(
+    token,
+    "POST",
+    `/schedules/${scheduleId}/stop-reports`,
+    {
+      revision: 1,
+      stopId: schedule.body.itinerary[0]!.stops[0]!.stopId,
+      reason,
+    },
+  );
+  expect(filed.status).toBe(201);
+  return filed.body.reportId;
+}
+
+/** The schedule's reports as the member reads them, newest first. */
+export async function listScheduleReports(
+  token: string,
+  scheduleId: string,
+): Promise<ListedReport[]> {
+  const listed = await planningApi<{ items: ListedReport[] }>(
+    token,
+    "GET",
+    `/schedules/${scheduleId}/stop-reports`,
+  );
+  expect(listed.status).toBe(200);
+  return listed.body.items;
+}
+
+/**
+ * The newest reports of the administrator queue, of one schedule or of every
+ * schedule.
+ */
+export async function listAdminReports(
+  adminToken: string,
+  scheduleId?: string,
+): Promise<ListedReport[]> {
+  const query = new URLSearchParams({
+    limit: "50",
+    ...(scheduleId ? { scheduleId } : {}),
+  });
+  const listed = await planningApi<{ items: ListedReport[] }>(
+    adminToken,
+    "GET",
+    `/admin/stop-reports?${query}`,
+  );
+  expect(listed.status).toBe(200);
+  return listed.body.items;
+}
+
+/** The page's report buttons, one for each stop that can be reported. */
+export function reportActions(page: Page): Locator {
+  return page.getByRole("button", { name: /^(Báo cáo|Report) / });
 }
