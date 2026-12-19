@@ -218,6 +218,33 @@ describe("an Agent Mode report", () => {
     ).toEqual([evidence.runId, "Đã hoàn tất", "7", "1", "18.420 ms"]);
   });
 
+  it.each([
+    ["vi", evidenceTitle, ["Lượt gọi công cụ", "Vòng sửa lỗi"], "1.200"],
+    [
+      "en",
+      "Sanitized Agent Run Evidence",
+      ["Tool attempts", "Repair rounds"],
+      "1,200",
+    ],
+  ])(
+    "writes large counters in %s digits",
+    async (locale, title, terms, count) => {
+      serveDetail(() =>
+        HttpResponse.json({
+          ...agentReportDetail,
+          runEvidence: {
+            ...evidence,
+            toolAttemptCount: 1200,
+            repairRoundsUsed: 1200,
+          },
+        }),
+      );
+      open({ locale });
+
+      expect(definitions(await region(title), terms)).toEqual([count, count]);
+    },
+  );
+
   it("shows every violation and repair round", async () => {
     serveDetail();
     open();

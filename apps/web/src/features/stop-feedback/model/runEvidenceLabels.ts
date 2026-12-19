@@ -30,6 +30,12 @@ export function describeArgumentValidity(
   return valid ? argumentValidity.valid : argumentValidity.invalid;
 }
 
+export function describeCount(locale: SupportedLocale, count: number): string {
+  return new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US").format(
+    count,
+  );
+}
+
 /** A duration in the locale's digits, or that none was recorded. */
 export function describeDuration(
   locale: SupportedLocale,
@@ -38,8 +44,7 @@ export function describeDuration(
   if (milliseconds === null) {
     return stopFeedbackMessages[locale].admin.notRecorded;
   }
-  const number = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US");
-  return `${number.format(milliseconds)} ms`;
+  return `${describeCount(locale, milliseconds)} ms`;
 }
 
 export function describeAttemptOutcome(

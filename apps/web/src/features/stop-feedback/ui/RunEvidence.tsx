@@ -8,6 +8,7 @@ import type {
 import { stopFeedbackMessages } from "../locales/messages";
 import {
   describeAttemptOutcome,
+  describeCount,
   describeDuration,
   describeRunStatus,
 } from "../model/runEvidenceLabels";
@@ -65,8 +66,12 @@ export function RunEvidence({ evidence }: { evidence: AgentRunEvidence }) {
         </Field>
       </dl>
       <dl className="grid gap-3 sm:grid-cols-3">
-        <Field label={copy.toolAttempts}>{evidence.toolAttemptCount}</Field>
-        <Field label={copy.repairRounds}>{evidence.repairRoundsUsed}</Field>
+        <Field label={copy.toolAttempts}>
+          {describeCount(locale, evidence.toolAttemptCount)}
+        </Field>
+        <Field label={copy.repairRounds}>
+          {describeCount(locale, evidence.repairRoundsUsed)}
+        </Field>
         <Field label={copy.processingTime}>
           {describeDuration(locale, evidence.processingMs)}
         </Field>
