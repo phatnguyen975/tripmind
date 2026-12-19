@@ -36,6 +36,21 @@
       "revision": "8aa30a5dc0e1270c5c1567e707bf97d8b95b64e9"
     }
   ],
+  "delivery-strategy": {
+    "approach": "contract-first",
+    "summary": "Deliver FEAT-013 as three tracks coordinated by the pinned GET /version OpenAPI contract and the approved UI design. The Backend and Telemetry track (apps/backend) implements GET /version with Cache-Control: no-store and build-time revision injection, plus OpenTelemetry OTLP export (structured logs, traces, and bounded-label metrics) to Grafana Cloud, verified independently with Go unit/HTTP contract tests and canary PII/label redaction checks. The Web track (apps/web) implements the AppShell footer revision trigger, detail popover comparing web build SHA against GET /version, and the default-off VITE_AGENT_MODE exposure gate, verified independently with Vitest/RTL (MSW) and Playwright accessibility/layout checks. The Operations and Release track (tests/operations/, .github/workflows/, and target hosts) integrates both on the candidate environment (Cloudflare Pages, Render, Neon PostgreSQL, Grafana Cloud) to execute FR-005–FR-020, NFR-004, and NFR-005 (TS-10): repeatable deploy and migration preconditions, rollback and forward recovery, restart recovery, capacity bounds, synthetic role journeys, provider qualification, 80% spending alert, 15m p90 planning SLO, 5m availability probe, and the release readiness record.",
+    "integration-coverage": [
+      {
+        "target": "docs/features/FEAT-013/spec.md#nfr-004-capacity-at-configured-bounds",
+        "revision": "c1824ffd5e2e43aef05be1b2d310bbe4fc579e2e"
+      },
+      {
+        "target": "docs/features/FEAT-013/spec.md#nfr-005-whole-feature-acceptance-and-exposure",
+        "revision": "c1824ffd5e2e43aef05be1b2d310bbe4fc579e2e"
+      }
+    ],
+    "exposure-boundary": "Keep the public production hostnames and public Agent Mode (AGENT_MODE_ENABLED and VITE_AGENT_MODE) unexposed until all FR-020 readiness checks pass on the isolated candidate revision and separate human authorization is granted for that exact revision and target."
+  },
   "quality-allocations": [
     {
       "requirement-ref": {
