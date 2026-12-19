@@ -56,3 +56,19 @@ func blockedMemberPageBody(p matching.BlockedMemberPage) blockedMemberPageRespon
 		NextCursor: p.NextCursor,
 	}
 }
+
+type memberReportResponse struct {
+	ReportID         string    `json:"reportId"`
+	ReportedMemberID string    `json:"reportedMemberId"`
+	Reason           string    `json:"reason"`
+	ReportedAt       time.Time `json:"reportedAt"`
+}
+
+func memberReportBody(r matching.MemberReport) memberReportResponse {
+	return memberReportResponse{
+		ReportID:         r.ReportID,
+		ReportedMemberID: r.ReportedMemberID,
+		Reason:           r.Reason,
+		ReportedAt:       r.ReportedAt.UTC(),
+	}
+}

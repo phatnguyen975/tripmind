@@ -18,5 +18,6 @@ func registerMatching(router *gin.Engine, pool *pgxpool.Pool, settings accountSe
 		},
 		Consent: matching.ConsentService{Store: store},
 		Blocks:  matching.BlockService{Store: store},
+		Reports: matching.ReportService{Store: store},
 	})
 }

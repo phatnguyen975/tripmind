@@ -83,6 +83,13 @@ func writeMatchingErrorWithPointer(c *gin.Context, err error, pointer, selfMsg, 
 	case errors.Is(err, matching.ErrConsentRequired):
 		httpapi.WriteProblemKind(c, http.StatusConflict, "matching-consent-required",
 			"Matching consent is required", "Opt in to companion matching before using this feature.")
+	case errors.Is(err, matching.ErrIdempotencyKeyReused):
+		httpapi.WriteProblemKind(c, http.StatusConflict, "idempotency-key-reused",
+			"This request key was already used", "Use a new key for different report content.")
+	case errors.Is(err, matching.ErrInvalidIdempotencyKey):
+		httpapi.WriteProblemKind(c, http.StatusBadRequest, "invalid-idempotency-key",
+			"A valid Idempotency-Key is required",
+			"Send an Idempotency-Key of 16 to 128 letters, digits, hyphens, or underscores.")
 	case errors.Is(err, matching.ErrMemberNotFound):
 		httpapi.WriteProblemKind(c, http.StatusNotFound, "member-not-found",
 			"Member not found", "No matching member account was found for this identifier.")

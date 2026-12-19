@@ -33,11 +33,18 @@ type BlockManager interface {
 	List(ctx context.Context, actor matching.Actor, query matching.ListBlocksQuery) (matching.BlockedMemberPage, error)
 }
 
+// ReportSubmitter submits immutable member reports for an opted-in member.
+type ReportSubmitter interface {
+	EnsureConsent(ctx context.Context, actor matching.Actor) error
+	Submit(ctx context.Context, actor matching.Actor, input matching.SubmitReportInput) (matching.SubmitReportResult, error)
+}
+
 // Services holds the dependencies required to register Companion Matching HTTP routes.
 type Services struct {
 	Authorization accounts.Authorization
 	Consent       ConsentManager
 	Blocks        BlockManager
+	Reports       ReportSubmitter
 }
 
 // RegisterRoutes registers Companion Matching routes on the shared router.
@@ -47,6 +54,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.Blocks != nil {
 		registerBlockRoutes(router, services.Authorization, services.Blocks)
+	}
+	if services.Reports != nil {
+		registerReportRoutes(router, services.Authorization, services.Reports)
 	}
 }
 
