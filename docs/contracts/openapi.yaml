@@ -36,6 +36,8 @@ tags:
 paths:
   /health:
     $ref: ./paths/system/health.yaml
+  /version:
+    $ref: ./paths/system/version.yaml
   /accounts/registrations:
     $ref: ./paths/accounts/registrations.yaml
   /accounts/registrations/verification:

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="vi" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TripMind — FEAT-013 UI Prototype</title>
+    <link rel="icon" href="../../../blueprint/ui-design/assets/mark.svg" />
+    <link rel="stylesheet" href="../../../blueprint/ui-design/styles.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main" data-i18n="skipToContent"
+      >Chuyển đến nội dung</a
+    >
+
+    <section class="proto-bar" aria-label="Prototype Controls">
+      <div class="proto-bar__inner">
+        <div class="proto-bar__group">
+          <label
+            for="scenario-select"
+            class="proto-bar__label"
+            data-i18n="protoScenario"
+          >
+            Kịch bản
+          </label>
+          <select id="scenario-select" class="proto-select"></select>
+        </div>
+        <div class="proto-bar__actions">
+          <button type="button" id="proto-reset" data-i18n="protoReset">
+            Đặt lại
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <header class="site-header">
+      <div class="site-header__inner">
+        <div class="site-header__left">
+          <a href="#main" class="brand-link" aria-label="TripMind">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 155 32" class="brand-svg">
+                <rect width="32" height="32" rx="8" fill="#075c53" />
+                <path
+                  d="M7 9h18M16 9v17"
+                  fill="none"
+                  stroke="#fff"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                />
+                <circle cx="7" cy="9" r="3" fill="#fff" />
+                <circle cx="16" cy="26" r="3" fill="#fff" />
+                <text
+                  x="40"
+                  y="24"
+                  fill="currentColor"
+                  font-family="system-ui, sans-serif"
+                  font-size="23"
+                  font-weight="750"
+                >
+                  TripMind
+                </text>
+              </svg>
+            </span>
+          </a>
+
+          <nav class="main-nav" aria-label="Điều hướng chính">
+            <a href="#places" class="nav-link" data-i18n="navDiscover"
+              >Khám phá</a
+            >
+            <a
+              href="#plans"
+              class="nav-link is-active"
+              aria-current="page"
+              data-i18n="navPlans"
+            >
+              Lịch trình
+            </a>
+          </nav>
+        </div>
+
+        <div class="site-header__controls">
+          <label class="sr-only" for="locale-select" data-i18n="labelLanguage"
+            >Ngôn ngữ</label
+          >
+          <select
+            id="locale-select"
+            class="header-select"
+            aria-label="Ngôn ngữ"
+          >
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">English</option>
+          </select>
+
+          <label class="sr-only" for="theme-select" data-i18n="labelTheme"
+            >Giao diện</label
+          >
+          <select
+            id="theme-select"
+            class="header-select"
+            aria-label="Giao diện"
+          >
+            <option value="system" data-i18n="themeSystem">Hệ thống</option>
+            <option value="light" data-i18n="themeLight">Sáng</option>
+            <option value="dark" data-i18n="themeDark">Tối</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1" class="page-main">
+      <div class="panel">
+        <div class="panel__head">
+          <div>
+            <p class="eyebrow" data-i18n="surfaceEyebrow">
+              Bề mặt sản phẩm minh họa
+            </p>
+            <h1 id="page-title" class="page-title" data-i18n="pageTitle">
+              Lịch trình &amp; Kiểm soát hiển thị
+            </h1>
+          </div>
+          <span id="scenario-ac" class="ac-pill"></span>
+        </div>
+
+        <p id="scenario-desc" class="muted-copy"></p>
+
+        <section class="exposure-card" aria-labelledby="exposure-heading">
+          <h2
+            id="exposure-heading"
+            class="section-title"
+            data-i18n="exposureHeading"
+          >
+            Chế độ lập lịch hiện khả dụng
+          </h2>
+          <div class="mode-grid">
+            <article class="mode-box">
+              <div class="mode-box__top">
+                <strong data-i18n="manualModeTitle"
+                  >Chế độ Thủ công (Manual Mode)</strong
+                >
+                <span class="chip chip--ok" data-i18n="modeAvailable"
+                  >Khả dụng</span
+                >
+              </div>
+              <p class="muted-copy" data-i18n="manualModeDesc">
+                Luôn hoạt động độc lập với cấu hình Agent Mode và hạn mức model.
+              </p>
+            </article>
+
+            <article id="agent-mode-card" class="mode-box">
+              <div class="mode-box__top">
+                <strong data-i18n="agentModeTitle"
+                  >Chế độ Agent (Agent Mode)</strong
+                >
+                <span id="agent-mode-chip" class="chip"></span>
+              </div>
+              <p id="agent-mode-desc" class="muted-copy"></p>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <span data-i18n="footerTagline"
+          >Lên kế hoạch chuyến đi TP.HCM cùng dữ liệu đã kiểm chứng</span
+        >
+
+        <div class="site-footer__meta">
+          <a href="#credits" class="footer-link" data-i18n="footerCredits"
+            >Nguồn dữ liệu</a
+          >
+
+          <div class="revision-anchor">
+            <button
+              type="button"
+              id="revision-trigger"
+              class="revision-trigger"
+              aria-expanded="false"
+              aria-controls="revision-popover"
+            >
+              <span class="revision-trigger__label" data-i18n="buildLabel"
+                >Phiên bản</span
+              >
+              <code id="revision-short" class="mono">07f990ef</code>
+              <span id="revision-badge" class="chip chip--sm" hidden></span>
+            </button>
+
+            <div
+              id="revision-popover"
+              class="revision-popover"
+              role="dialog"
+              aria-labelledby="revision-popover-title"
+              hidden
+            >
+              <div class="revision-popover__head">
+                <h2
+                  id="revision-popover-title"
+                  class="revision-popover__title"
+                  data-i18n="popoverTitle"
+                >
+                  Thông tin phiên bản triển khai
+                </h2>
+                <button
+                  type="button"
+                  id="revision-close"
+                  class="icon-close"
+                  aria-label="Đóng"
+                >
+                  ×
+                </button>
+              </div>
+
+              <dl class="revision-dl">
+                <div class="revision-dl__row">
+                  <dt data-i18n="parityLabel">Trạng thái khớp</dt>
+                  <dd><span id="parity-chip" class="chip"></span></dd>
+                </div>
+
+                <div class="revision-dl__row">
+                  <dt data-i18n="webShaLabel">Web bundle</dt>
+                  <dd class="sha-cell">
+                    <code id="web-sha-full" class="mono sha-code"></code>
+                    <button
+                      type="button"
+                      id="copy-web-sha"
+                      class="mini-btn"
+                      data-i18n="copyBtn"
+                    >
+                      Sao chép
+                    </button>
+                  </dd>
+                </div>
+
+                <div class="revision-dl__row">
+                  <dt data-i18n="apiShaLabel">Backend API (GET /version)</dt>
+                  <dd class="sha-cell">
+                    <code id="api-sha-full" class="mono sha-code"></code>
+                    <button
+                      type="button"
+                      id="copy-api-sha"
+                      class="mini-btn"
+                      data-i18n="copyBtn"
+                    >
+                      Sao chép
+                    </button>
+                  </dd>
+                </div>
+
+                <div class="revision-dl__row">
+                  <dt data-i18n="builtAtLabel">Thời điểm build</dt>
+                  <dd id="built-at-value" class="mono"></dd>
+                </div>
+              </dl>
+
+              <div class="revision-popover__foot">
+                <button
+                  type="button"
+                  id="retry-version"
+                  class="mini-btn"
+                  data-i18n="retryBtn"
+                >
+                  Kiểm tra lại API
+                </button>
+                <span
+                  id="live-status"
+                  class="sr-only"
+                  aria-live="polite"
+                ></span>
+              </div>
+            </div>
+          </div>
+
+          <span>© 2026 TripMind</span>
+        </div>
+      </div>
+    </footer>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>
