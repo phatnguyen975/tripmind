@@ -3,7 +3,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useLocale } from "@/shared/i18n";
 import {
@@ -28,6 +28,8 @@ import { usePageHeading } from "../ui/usePageHeading";
 export type PlansPageProps = PlanAccessProps & {
   /** Whether drafts name their planning mode. */
   agentMode: boolean;
+  /** Links to what other features offer beside planning. */
+  relatedLinks?: ReactNode;
 };
 
 type Tab = "drafts" | "saved";
@@ -120,13 +122,16 @@ export function PlansPage(props: PlansPageProps) {
       {access === "eligible" && load !== "denied" && (
         <>
           <p>{copy.plansIntro}</p>
-          <Link
-            ref={newPlanLink}
-            to="/plans/new"
-            className="inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] border border-[var(--action)] bg-[var(--action)] px-3.5 py-2 font-semibold text-[var(--on-action)] no-underline hover:brightness-90"
-          >
-            {copy.newPlan}
-          </Link>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link
+              ref={newPlanLink}
+              to="/plans/new"
+              className="inline-flex min-h-[44px] items-center rounded-[var(--radius-control)] border border-[var(--action)] bg-[var(--action)] px-3.5 py-2 font-semibold text-[var(--on-action)] no-underline hover:brightness-90"
+            >
+              {copy.newPlan}
+            </Link>
+            {props.relatedLinks}
+          </div>
           <nav
             aria-label={copy.tabsLabel}
             className="flex flex-wrap gap-2 border-b border-[var(--line)]"

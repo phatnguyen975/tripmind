@@ -1,4 +1,6 @@
 export { stopFeedbackMessages } from "./locales/messages";
+export { MyStopReportsPage } from "./pages/MyStopReportsPage";
+export { MyStopReportsLink } from "./ui/MyStopReportsLink";
 export { ReportedChips } from "./ui/ReportedChips";
 export { ReportStop } from "./ui/ReportStop";
 export { ScheduleStopReports } from "./ui/ScheduleStopReports";

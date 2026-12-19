@@ -33,6 +33,8 @@ export type ListScheduleStopReportsOptions = ListOptions & {
 export const stopReportsQueryKeys = {
   schedule: (accountId: string, scheduleId: string) =>
     ["stop-reports", accountId, scheduleId] as const,
+  mine: (accountId: string, reason: ReportReason | null) =>
+    ["stop-reports", accountId, "mine", reason] as const,
   own: (accountId: string, scheduleId: string, revision: number) =>
     ["stop-reports", accountId, scheduleId, "own", revision] as const,
   list: (

@@ -70,3 +70,46 @@ export async function mockStopReports(
   );
   return submitted;
 }
+
+/**
+ * Serves the member's own reports like `mockStopReports`. While `failing` is
+ * set, every read answers 500.
+ */
+export async function mockMyStopReports(
+  page: Page,
+  reports: MockStopReport[] = [],
+  pageSize = 20,
+) {
+  const server = { failing: false };
+  await page.route(
+    // The page itself has the same path on the dev server's port.
+    (url) => url.port === "8080" && url.pathname === "/stop-reports",
+    (route) => {
+      if (server.failing) {
+        return route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: {
+            type: "urn:tripmind:problem:internal-error",
+            title: "Internal error",
+            status: 500,
+            detail: "Try again.",
+          },
+        });
+      }
+      const query = new URL(route.request().url()).searchParams;
+      const matching = reports.filter((report) =>
+        [null, report.reason].includes(query.get("reason")),
+      );
+      const start = Number(query.get("cursor") ?? 0);
+      const end = start + pageSize;
+      return route.fulfill({
+        json: {
+          items: matching.slice(start, end),
+          nextCursor: end < matching.length ? String(end) : null,
+        },
+      });
+    },
+  );
+  return server;
+}

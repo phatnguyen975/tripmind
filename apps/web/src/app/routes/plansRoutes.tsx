@@ -12,6 +12,7 @@ import {
   useSessionProblemHandler,
 } from "@/features/plans";
 import {
+  MyStopReportsLink,
   ReportedChips,
   ReportStop,
   ScheduleStopReports,
@@ -44,7 +45,14 @@ function usePlanPageProps() {
 
 export function PlansRoute() {
   const { key, props } = usePlanPageProps();
-  return <PlansPage key={key} {...props} agentMode={getAppEnv().agentMode} />;
+  return (
+    <PlansPage
+      key={key}
+      {...props}
+      agentMode={getAppEnv().agentMode}
+      relatedLinks={<MyStopReportsLink />}
+    />
+  );
 }
 
 export function NewPlanRoute() {
