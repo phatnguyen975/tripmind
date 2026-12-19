@@ -13,7 +13,6 @@ import {
   proposalTurn,
   queueModelTurns,
   resetModel,
-  toolRoundTurn,
   waitForRunState,
 } from "../support/agentHarness.js";
 import { individualStartBody, tripDate } from "../support/planning.js";
@@ -120,7 +119,6 @@ test.describe("FEAT-008 TS-08 accessibility, localization, theme, and layout", (
     await memberPage.goto(`/plans/${sessionId}`);
 
     await queueModelTurns(
-      toolRoundTurn(["traveler-1"]),
       proposalTurn({
         date,
         travelers: ["traveler-1"],

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { proposalTurn, toolRoundTurn } from "../support/agentHarness.js";
+import { proposalTurn } from "../support/agentHarness.js";
 import { startPlanThroughForm } from "../support/plannerPage.js";
 import { planningApi, tripDate } from "../support/planning.js";
 import {
@@ -18,14 +18,10 @@ import {
   resetProvider,
   restoreRelease,
   scripted,
-  syntheticName,
+  seedTraveler,
   waitForRunToSettle,
 } from "../support/qualification.js";
-import {
-  apiAccessToken,
-  MemberSessions,
-  seedAccount,
-} from "../support/travelGroups.js";
+import { apiAccessToken, MemberSessions } from "../support/travelGroups.js";
 
 const date = tripDate(3);
 
@@ -45,14 +41,13 @@ test.describe("Qualification: individual probe (FEAT-006-T13.2)", () => {
 
   test("T13.2-AC-01: an individual one-day run reaches a scored proposal with a day frame", async () => {
     allowStages(1);
-    const linh = await seedAccount(syntheticName("Linh"));
+    const linh = await seedTraveler("Linh");
     const token = await apiAccessToken(linh);
     const { page } = await sessions.open(linh);
     const sessionId = await startPlanThroughForm(page, { agent: true, date });
 
     const mark = await markEvidence();
     await scripted(
-      toolRoundTurn(["traveler-1"]),
       proposalTurn({
         date,
         dayFrame: [
@@ -73,13 +68,13 @@ test.describe("Qualification: individual probe (FEAT-006-T13.2)", () => {
     expect(proposal.release.version).toBe(journeyRelease().version);
     await expectProposalShown(page, sessionId, proposal.candidates.length);
 
-    // The model accepted the proposal stage's tool declarations and answered
-    // with output the backend accepted.
+    // The backend read the evidence itself, so the proposal requests declare
+    // no tools, and the model answered with output the backend accepted.
     const calls = await modelCallsSince(mark);
     expect(calls.every((call) => call.stage === "proposal")).toBe(true);
     expect(calls.every((call) => call.status === 200)).toBe(true);
     if (isRealModel) {
-      expect(calls[0]!.toolsDeclared).toBe(3);
+      expect(calls[0]!.toolsDeclared).toBe(0);
     }
     await attachEvidence("meter ceilings", await meterLimits());
     await expectMeteredCallsMatchRun(mark, sessionId);

@@ -60,6 +60,8 @@ const schedule = (...stops: Array<ReturnType<typeof visit>>): ModelTurn => ({
 /** One violation: the visit is after the post office closes. */
 const late = (start: string, end: string) =>
   schedule(visit("p014", start, end));
+/** Two violations: after closing and after the trip day ends. */
+const tooLate = schedule(visit("p014", "21:30", "22:00"));
 
 /** A turn of a repair round that reads one menu before answering. */
 const menuTurn: ModelTurn = {
@@ -286,7 +288,9 @@ test.describe("Agent shortfalls, refused proposals and limits (FEAT-006-T12.6)",
     for (const [defect, turn] of Object.entries(defects)) {
       await test.step(defect, async () => {
         await resetModel();
-        const run = await startRunOf(token, body, turn, sentinel);
+        // The backend asks once for a corrected proposal, and the model
+        // repeats the defect.
+        const run = await startRunOf(token, body, turn, turn, sentinel);
         await waitForRunState(run.sessionId, "failed/invalidModelOutput");
         const { outcome } = await snapshot({ token, ...run });
 
@@ -304,15 +308,17 @@ test.describe("Agent shortfalls, refused proposals and limits (FEAT-006-T12.6)",
   });
 
   test("T12.6-AC-03: at twelve counted calls the checked draft with fewer violations is offered", async () => {
-    // Three calls of the proposal, two pre-fetched calls and five optional
-    // calls of generation, plus two checks of the first draft reach 12.
+    // Three calls of the proposal, then two pre-fetched calls, three optional
+    // calls and two checks of the first draft, then one repair round whose
+    // draft's two checks reach 12.
     const linh = await startedRun("Linh Calls", proposalTurn({ date }));
     await generatingRun(
       linh,
       {
-        toolCalls: Array.from({ length: 5 }, () => menuTurn.toolCalls![0]!),
+        toolCalls: Array.from({ length: 3 }, () => menuTurn.toolCalls![0]!),
       },
       late("19:30", "20:00"),
+      tooLate,
       sentinel,
     );
 

@@ -19,6 +19,7 @@ import {
 } from "./journeyHarness.js";
 import { planningApi } from "./planning.js";
 import {
+  apiAccessToken,
   groupsApi,
   prepareGroup,
   readBackendLogsSince,
@@ -403,6 +404,50 @@ export function syntheticName(first: string): string {
   return `${first} Q${randomUUID().slice(0, 4)}`;
 }
 
+/**
+ * Interests that travelers save on their account page, as people do before
+ * planning. The proposal scores and explains every candidate against them, so
+ * a traveler without interests gives a real model nothing to rank by. Both
+ * modes seed the same interests.
+ */
+const TRAVELER_INTERESTS: readonly string[][] = [
+  ["history", "architecture"],
+  ["food", "coffee"],
+  ["art", "shopping"],
+  ["nature", "local_life"],
+];
+
+/** Saves a member's interests through the product's own interests endpoint. */
+async function saveInterests(
+  account: SyntheticAccount,
+  interestTags: readonly string[],
+): Promise<void> {
+  const token = await apiAccessToken(account);
+  const saved = await groupsApi(token, "PUT", "/accounts/me/interests", {
+    interestTags,
+  });
+  expect(saved.status, "saving the traveler's interests").toBe(200);
+}
+
+/**
+ * Seeds a traveler with a synthetic name and, for a member, saved interests.
+ * The index picks the interests, so the travelers of a group differ.
+ */
+export async function seedTraveler(
+  first: string,
+  role: "member" | "admin" = "member",
+  index = 0,
+): Promise<SyntheticAccount> {
+  const account = await seedAccount(syntheticName(first), role);
+  if (role === "member") {
+    await saveInterests(
+      account,
+      TRAVELER_INTERESTS[index % TRAVELER_INTERESTS.length]!,
+    );
+  }
+  return account;
+}
+
 /** Seeds an organizer and the other members of a group with a budget. */
 export async function seedGroup(size: number): Promise<{
   groupId: string;
@@ -413,7 +458,7 @@ export async function seedGroup(size: number): Promise<{
   const names = ["Linh", "Minh", "An", "Bao", "Chi", "Dung", "Giang", "Ha"];
   const members = await Promise.all(
     Array.from({ length: size }, (_, i) =>
-      seedAccount(syntheticName(`${names[i % names.length]}${i}`)),
+      seedTraveler(`${names[i % names.length]}${i}`, "member", i),
     ),
   );
   const groupName = `Qualification ${randomUUID().slice(0, 6)}`;

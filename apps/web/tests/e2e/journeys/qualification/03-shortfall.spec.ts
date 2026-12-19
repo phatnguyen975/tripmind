@@ -4,7 +4,6 @@ import {
   FREE_PLACES,
   getModelState,
   proposalTurn,
-  toolRoundTurn,
 } from "../support/agentHarness.js";
 import { getPlanningSessionState } from "../support/journeyHarness.js";
 import { startPlanThroughForm } from "../support/plannerPage.js";
@@ -23,14 +22,10 @@ import {
   resetProvider,
   restoreRelease,
   scripted,
-  syntheticName,
+  seedTraveler,
   waitForRunToSettle,
 } from "../support/qualification.js";
-import {
-  apiAccessToken,
-  MemberSessions,
-  seedAccount,
-} from "../support/travelGroups.js";
+import { apiAccessToken, MemberSessions } from "../support/travelGroups.js";
 
 const date = tripDate(3);
 
@@ -52,14 +47,13 @@ test.describe("Qualification: candidate shortfall (FEAT-006-T13.2)", () => {
   test("T13.2-AC-02: with seven eligible places the proposal is explained and cannot be confirmed", async () => {
     allowStages(1);
     await activateShortfall();
-    const linh = await seedAccount(syntheticName("Linh"));
+    const linh = await seedTraveler("Linh");
     const token = await apiAccessToken(linh);
     const { page } = await sessions.open(linh);
     const sessionId = await startPlanThroughForm(page, { agent: true, date });
 
     const mark = await markEvidence();
     await scripted(
-      toolRoundTurn(["traveler-1"]),
       proposalTurn({ date, places: FREE_PLACES.slice(0, 7) }),
       // A generation that no refused confirmation may ever ask for.
       draftTurn(date),

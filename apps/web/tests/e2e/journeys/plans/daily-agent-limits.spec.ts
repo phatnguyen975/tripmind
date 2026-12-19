@@ -9,7 +9,6 @@ import {
   resetBackendClock,
   resetModel,
   setBackendClock,
-  toolRoundTurn,
   waitForRunState,
 } from "../support/agentHarness.js";
 import { startPlanThroughForm } from "../support/plannerPage.js";
@@ -25,7 +24,6 @@ const date = tripDate(3);
 
 function queueQuickIndividualRun(travelers = ["traveler-1"]) {
   return queueModelTurns(
-    toolRoundTurn(travelers),
     proposalTurn({
       date,
       travelers,

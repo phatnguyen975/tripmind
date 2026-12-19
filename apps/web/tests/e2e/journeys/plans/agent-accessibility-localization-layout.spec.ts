@@ -168,11 +168,15 @@ test.describe("Agent planning accessibility, localization and layout (FEAT-006-T
     const { page, sessionId } = await openPlan(sessions, date);
 
     await test.step("start", async () => {
-      await checkScreen(page, () =>
-        expect(
-          page.getByRole("button", { name: /^(Tìm địa điểm|Find places)$/ }),
-        ).toBeVisible(),
-      );
+      await checkScreen(page, async () => {
+        const start = page.getByRole("button", {
+          name: /^(Tìm địa điểm|Find places)$/,
+        });
+        // Start is held while the allowance loads, then fades in; the start
+        // screen is the ready one.
+        await expect(start).toBeEnabled();
+        await expect(start).toHaveCSS("opacity", "1");
+      });
     });
 
     await test.step("progress", async () => {
