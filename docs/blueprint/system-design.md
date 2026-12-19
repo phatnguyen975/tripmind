@@ -548,7 +548,7 @@ Verify deployment capacity against representative concurrent demand, including c
 
 ### Capacity, Recovery and Release
 
-The Planning Executor reads `PLANNING_EXECUTOR_CONCURRENCY` at startup and defaults to **2 concurrent runs**. Operators apply changes by restarting the backend with the updated environment. Pending work stays in the Application Store across restarts.
+The Planning Executor reads `AGENT_PROCESSING_LIMIT` at startup and defaults to **2 concurrent runs**. Operators apply changes by restarting the backend with the updated environment. Pending work stays in the Application Store across restarts.
 
 Keep the pending-work bound and provider spending controls independent of the pool size. Rate-limit costly actions across a single actor's groups and apply independent safeguards to sign-in and invitation attempts. A model outage or exhausted model allowance leaves Manual Mode available.
 
