@@ -9,6 +9,11 @@ import {
 import type { PlanningMode, ReportReason } from "./stopReportSchemas";
 import { readPage } from "./stopReportsApi";
 
+export const adminStopReportsQueryKeys = {
+  list: (accountId: string, filters: object) =>
+    ["stop-reports", accountId, "admin", filters] as const,
+};
+
 interface ReadOptions {
   locale: SupportedLocale;
   signal: AbortSignal;

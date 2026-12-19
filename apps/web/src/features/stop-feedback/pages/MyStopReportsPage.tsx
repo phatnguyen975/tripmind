@@ -10,6 +10,7 @@ import { listReportReasons } from "../model/reportReasons";
 import { describeStopReportProblem } from "../model/stopReportProblem";
 import { ReportFilter } from "../ui/ReportFilter";
 import { ReportResults } from "../ui/ReportResults";
+import { StopReportCard } from "../ui/StopReportCard";
 
 // A select option cannot have an empty value, so "no filter" has its own.
 const ALL = "all";
@@ -90,8 +91,10 @@ export function MyStopReportsPage({
           </div>
           <ReportResults
             key={reason}
-            ownList
             reports={reports}
+            renderReport={(report) => (
+              <StopReportCard report={report} ownList />
+            )}
             filtered={reasonFilter !== null}
             onClearFilters={() => {
               setReason(ALL);

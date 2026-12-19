@@ -113,3 +113,69 @@ export async function mockMyStopReports(
   );
   return server;
 }
+
+export interface MockAdminStopReport {
+  reason: string;
+  mode: string;
+  scheduleId: string;
+  originatingRunId: string | null;
+}
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Serves every report to an administrator, filtered and paginated like
+ * `mockStopReports`. An identifier that is not a UUID answers 400, and while
+ * `failing` is set every read answers 500.
+ */
+export async function mockAdminStopReports(
+  page: Page,
+  reports: MockAdminStopReport[] = [],
+  pageSize = 20,
+) {
+  const server = { failing: false };
+  const problem = (status: number, type: string) => ({
+    status,
+    contentType: "application/problem+json",
+    json: {
+      type: `urn:tripmind:problem:${type}`,
+      title: "Problem",
+      status,
+      detail: "Problem",
+    },
+  });
+  await page.route(
+    // The page itself has the same path on the dev server's port.
+    (url) => url.port === "8080" && url.pathname === "/admin/stop-reports",
+    (route) => {
+      if (server.failing) {
+        return route.fulfill(problem(500, "internal-error"));
+      }
+      const query = new URL(route.request().url()).searchParams;
+      if (
+        ["scheduleId", "runId"].some((name) => {
+          const value = query.get(name);
+          return value !== null && !uuid.test(value);
+        })
+      ) {
+        return route.fulfill(problem(400, "invalid-stop-report-query"));
+      }
+      const matching = reports.filter(
+        (report) =>
+          [null, report.reason].includes(query.get("reason")) &&
+          [null, report.mode].includes(query.get("mode")) &&
+          [null, report.scheduleId].includes(query.get("scheduleId")) &&
+          [null, report.originatingRunId].includes(query.get("runId")),
+      );
+      const start = Number(query.get("cursor") ?? 0);
+      const end = start + pageSize;
+      return route.fulfill({
+        json: {
+          items: matching.slice(start, end),
+          nextCursor: end < matching.length ? String(end) : null,
+        },
+      });
+    },
+  );
+  return server;
+}

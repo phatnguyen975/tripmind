@@ -2,30 +2,30 @@ import type {
   InfiniteData,
   UseInfiniteQueryResult,
 } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocale } from "@/shared/i18n";
 import { Button, FeedbackBanner } from "@/shared/ui";
-import type { StopReportPage } from "../api/stopReportSchemas";
 import { stopFeedbackMessages } from "../locales/messages";
 import { describeStopReportProblem } from "../model/stopReportProblem";
-import { StopReportCard } from "./StopReportCard";
 
 /**
  * The outcome of reading one filtered report list. Give it a key that names
  * the filters, so that focus asked of one list never lands in another.
  */
-export function ReportResults({
+export function ReportResults<Report extends { reportId: string }>({
   reports,
+  renderReport,
   filtered,
   onClearFilters,
-  ownList = false,
 }: {
-  reports: UseInfiniteQueryResult<InfiniteData<StopReportPage>>;
+  reports: UseInfiniteQueryResult<
+    InfiniteData<{ items: Report[]; nextCursor: string | null }>
+  >;
+  /** The card of one report: a focusable list item. */
+  renderReport: (report: Report) => ReactNode;
   /** A filter is set, so an empty result can be cleared. */
   filtered: boolean;
   onClearFilters: () => void;
-  /** The member's own list, where each card names its schedule. */
-  ownList?: boolean;
 }) {
   const { locale } = useLocale();
   const copy = stopFeedbackMessages[locale];
@@ -97,11 +97,7 @@ export function ReportResults({
       {stale}
       <ul ref={list} className="space-y-3">
         {items.map((report) => (
-          <StopReportCard
-            key={report.reportId}
-            report={report}
-            ownList={ownList}
-          />
+          <Fragment key={report.reportId}>{renderReport(report)}</Fragment>
         ))}
       </ul>
       {reports.isFetchNextPageError ? (

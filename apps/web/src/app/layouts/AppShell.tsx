@@ -11,6 +11,7 @@ import { groupMessages } from "@/features/groups";
 import { getPlaceMessages } from "@/features/places";
 import { agentLimitsMessages, plansMessages } from "@/features/plans";
 import { publishingMessages } from "@/features/publishing";
+import { stopFeedbackMessages } from "@/features/stop-feedback";
 import { useLocale, type SupportedLocale } from "@/shared/i18n";
 import { Select, SkipLink, useTheme, type ThemePreference } from "@/shared/ui";
 
@@ -203,6 +204,14 @@ export function AppShell({ onSignOut }: AppShellProps) {
                     }
                   >
                     {agentLimitsMessages[locale].navLink}
+                  </NavLink>
+                  <NavLink
+                    to="/admin/stop-reports"
+                    className={({ isActive }) =>
+                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                    }
+                  >
+                    {stopFeedbackMessages[locale].admin.navLink}
                   </NavLink>
                 </>
               )}
