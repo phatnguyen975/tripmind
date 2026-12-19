@@ -154,13 +154,15 @@ func parseCommonListQuery(values map[string]string, rejected rejectedParameters)
 	return query
 }
 
-// uuidParameter returns the parameter when it was sent as a UUID.
+// uuidParameter returns the parameter when it was sent as a UUID in its 36
+// character form. uuid.Parse also reads "urn:uuid:", braced and unhyphenated
+// spellings, which the contract does not offer and storage does not all read.
 func uuidParameter(values map[string]string, rejected rejectedParameters, name string) *string {
 	value, exists := values[name]
 	if !exists {
 		return nil
 	}
-	if _, err := uuid.Parse(value); err != nil {
+	if _, err := uuid.Parse(value); err != nil || len(value) != 36 {
 		rejected.add(name, codeInvalidFormat, "Send a UUID.")
 		return nil
 	}

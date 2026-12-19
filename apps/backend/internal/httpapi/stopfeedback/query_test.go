@@ -55,6 +55,12 @@ func TestInvalidListQueryNamesEveryRejectedParameter(t *testing.T) {
 			"mode:invalidFormat", "runId:invalidFormat", "scheduleId:invalidFormat",
 		}},
 		{"/admin/stop-reports?cursor=%21%21", []string{"cursor:invalidFormat"}},
+		// The contract takes a UUID in its 36 character form. The other
+		// spellings a UUID parser reads are refused under their own name.
+		{"/admin/stop-reports?runId=urn:uuid:" + accountID, []string{"runId:invalidFormat"}},
+		{"/admin/stop-reports?scheduleId=%7B" + accountID + "%7D", []string{"scheduleId:invalidFormat"}},
+		{"/admin/stop-reports?runId=4f6d2a1b8c3e4e7ab1d29a0c5e6f7a81", []string{"runId:invalidFormat"}},
+		{schedule + "?stopId=urn:uuid:" + accountID, []string{"stopId:invalidFormat"}},
 	}
 	for _, c := range cases {
 		t.Run(c.path, func(t *testing.T) {
