@@ -40,6 +40,7 @@ const vi = {
   invalidInputError:
     "Không thể ghi nhận báo cáo này. Hãy kiểm tra lại lựa chọn và thử lại.",
   submitError: "Không gửi được báo cáo. Hãy thử lại.",
+  reloadError: "Không tải lại được lịch trình. Hãy thử lại.",
 
   scheduleReportsTitle: "Báo cáo trên lịch trình này",
   filterReason: "Lý do",
@@ -112,6 +113,7 @@ const en: StopFeedbackMessages = {
   invalidInputError:
     "This report could not be accepted. Check your choice and try again.",
   submitError: "The report could not be sent. Try again.",
+  reloadError: "The schedule could not be reloaded. Try again.",
 
   scheduleReportsTitle: "Reports on this schedule",
   filterReason: "Reason",

@@ -10,6 +10,7 @@ import {
   usePlanRequestOutcome,
   type PlanAccessProps,
 } from "../model/planAccess";
+import { describePlanningProblem } from "../model/planningProblem";
 import { readSaveNotice } from "../model/saveNotice";
 import { describeTrip } from "../model/tripLabels";
 import { PlanAccessGate } from "../ui/PlanAccessGate";
@@ -25,10 +26,27 @@ interface ShownSchedule {
   revision: number;
 }
 
-// The slots take primitives only, so that the feature that fills them needs
-// no plans type.
+/** A stop card's slot, with what it may ask of the page. */
+export type ScheduleStopSlot = ShownSchedule & {
+  stopId: string;
+  placeName: string;
+  /** The id the stop's control takes, so that the page can focus it. */
+  controlId: string;
+  /**
+   * Reads the schedule again, then focuses this stop's control, or the page
+   * heading when the stop is gone. False when the read failed.
+   */
+  reload: () => Promise<boolean>;
+  /** Shows a confirmation under the heading and announces it. */
+  announce: (message: ReactNode) => void;
+  /** Replaces the schedule with the not-found page. */
+  showNotFound: () => void;
+};
+
+// The slots take primitives and callbacks only, so that the feature that
+// fills them needs no plans type.
 export type SchedulePageProps = PlanAccessProps & {
-  renderStopExtra?: (stop: ShownSchedule & { stopId: string }) => ReactNode;
+  renderStopExtra?: (stop: ScheduleStopSlot) => ReactNode;
   renderBelowItinerary?: (
     schedule: ShownSchedule & {
       stops: { stopId: string; placeName: string }[];
@@ -72,13 +90,16 @@ export function SchedulePage(props: SchedulePageProps) {
     gcTime: 0,
   });
   const kind = usePlanRequestOutcome(query.error, props);
-  const schedule = query.data;
+  // Set when a slot finds the schedule missing before the page does.
+  const [goneId, setGoneId] = useState<string | null>(null);
+  const gone = goneId === scheduleId;
+  const schedule = gone ? undefined : query.data;
   const load =
     kind === "accessDenied"
       ? "denied"
       : schedule
         ? "ready"
-        : kind === "scheduleNotFound"
+        : gone || kind === "scheduleNotFound"
           ? "notFound"
           : query.isError
             ? "error"
@@ -130,6 +151,47 @@ export function SchedulePage(props: SchedulePageProps) {
       : copy.scheduleTitle,
   );
 
+  const [announcement, setAnnouncement] = useState<{
+    id: number;
+    message: ReactNode;
+  } | null>(null);
+  const announce = (message: ReactNode) =>
+    setAnnouncement((last) => ({ id: (last?.id ?? 0) + 1, message }));
+  // Focus to place once the page shows what a slot asked for.
+  const focusRequest = useRef<{
+    data?: typeof query.data;
+    controlId?: string;
+  } | null>(null);
+  const [focusAsked, setFocusAsked] = useState(0);
+  useEffect(() => {
+    const request = focusRequest.current;
+    // A read can resolve before the page shows its answer.
+    if (!request || (request.data && request.data !== query.data)) return;
+    focusRequest.current = null;
+    const control =
+      request.controlId && document.getElementById(request.controlId);
+    (control || heading.current)?.focus();
+  }, [focusAsked, query.data, heading]);
+  const askFocus = (request: NonNullable<typeof focusRequest.current>) => {
+    focusRequest.current = request;
+    setFocusAsked((count) => count + 1);
+  };
+  const showNotFound = () => {
+    setGoneId(scheduleId);
+    askFocus({});
+  };
+  const reload = async (controlId: string) => {
+    const result = await query.refetch();
+    if (result.error) {
+      if (describePlanningProblem(result.error).kind === "scheduleNotFound") {
+        showNotFound();
+      }
+      return false;
+    }
+    askFocus({ data: result.data, controlId });
+    return true;
+  };
+
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
       <Link
@@ -161,6 +223,18 @@ export function SchedulePage(props: SchedulePageProps) {
         )}
       </div>
       {notice && <SaveNoticeStatus groupName={notice.groupName} />}
+      {/* Mounted from the start: a region added with its text is often
+          not announced. */}
+      <div aria-live="polite" aria-atomic="true" className="empty:m-0">
+        {announcement && (
+          <p
+            key={announcement.id}
+            className="rounded-[var(--radius-control)] border-s-4 border-[var(--success)] bg-[var(--success-surface)] p-3 font-semibold text-[var(--success)]"
+          >
+            {announcement.message}
+          </p>
+        )}
+      </div>
       <PlanAccessGate
         access={access}
         load={load}
@@ -210,7 +284,17 @@ export function SchedulePage(props: SchedulePageProps) {
                   schedule={schedule}
                   renderStopExtra={
                     renderStopExtra &&
-                    ((stopId) => renderStopExtra({ ...shown, stopId }))
+                    ((stop) => {
+                      const controlId = `stop-control-${stop.stopId}`;
+                      return renderStopExtra({
+                        ...shown,
+                        ...stop,
+                        controlId,
+                        reload: () => reload(controlId),
+                        announce,
+                        showNotFound,
+                      });
+                    })
                   }
                 />
                 {renderBelowItinerary?.({

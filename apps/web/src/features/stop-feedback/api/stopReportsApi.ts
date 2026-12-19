@@ -31,6 +31,8 @@ export type ListScheduleStopReportsOptions = ListOptions & {
 // A report reads the same in every language, so no key names the locale: the
 // labels come from the messages, and a switch reads nothing again.
 export const stopReportsQueryKeys = {
+  schedule: (accountId: string, scheduleId: string) =>
+    ["stop-reports", accountId, scheduleId] as const,
   own: (accountId: string, scheduleId: string, revision: number) =>
     ["stop-reports", accountId, scheduleId, "own", revision] as const,
   list: (
