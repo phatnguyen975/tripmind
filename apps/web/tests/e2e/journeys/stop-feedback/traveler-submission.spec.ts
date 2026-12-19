@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import {
   deactivateReleases,
@@ -20,6 +19,7 @@ import {
   openReportDialog,
   openScheduleReports,
   prepareTripGroup,
+  replaceStop,
   reportActions,
   reportStop,
   saveStopSchedule,
@@ -45,35 +45,6 @@ async function readSchedule(token: string, scheduleId: string) {
   }>(token, "GET", `/schedules/${scheduleId}`);
   expect(read.status).toBe(200);
   return read.body;
-}
-
-/** Saves a shared update that replaces the schedule's one stop. */
-async function replaceStop(
-  token: string,
-  scheduleId: string,
-  visit: { placeId: string; startMinute: number; endMinute: number },
-): Promise<void> {
-  const { itinerary } = await readSchedule(token, scheduleId);
-  const replaced = [
-    {
-      date: itinerary[0]!.date,
-      stops: [{ stopId: randomUUID(), ...visit, selections: [] }],
-    },
-  ];
-  const review = await planningApi<{ reviewDigest?: string }>(
-    token,
-    "POST",
-    `/schedules/${scheduleId}/evaluation`,
-    { revision: 1, itinerary: replaced },
-  );
-  expect(review.status).toBe(200);
-  expect(review.body.reviewDigest).toBeTruthy();
-  const saved = await planningApi(token, "PATCH", `/schedules/${scheduleId}`, {
-    revision: 1,
-    itinerary: replaced,
-    reviewDigest: review.body.reviewDigest,
-  });
-  expect(saved.status).toBe(200);
 }
 
 /** The listed price and weekly hours of a fresh load of the place's page. */

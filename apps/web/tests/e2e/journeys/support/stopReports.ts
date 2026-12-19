@@ -381,3 +381,40 @@ export async function filterAdminQueue(
     .getByRole("button", { name: /^(Áp dụng bộ lọc|Apply filters)$/ })
     .click();
 }
+
+/**
+ * Saves a shared update at revision 1 that replaces the group schedule's one
+ * stop with the visit, under a new stop ID.
+ */
+export async function replaceStop(
+  token: string,
+  scheduleId: string,
+  visit: { placeId: string; startMinute: number; endMinute: number },
+): Promise<void> {
+  const read = await planningApi<{ itinerary: Array<{ date: string }> }>(
+    token,
+    "GET",
+    `/schedules/${scheduleId}`,
+  );
+  expect(read.status).toBe(200);
+  const itinerary = [
+    {
+      date: read.body.itinerary[0]!.date,
+      stops: [{ stopId: randomUUID(), ...visit, selections: [] }],
+    },
+  ];
+  const review = await planningApi<{ reviewDigest?: string }>(
+    token,
+    "POST",
+    `/schedules/${scheduleId}/evaluation`,
+    { revision: 1, itinerary },
+  );
+  expect(review.status).toBe(200);
+  expect(review.body.reviewDigest).toBeTruthy();
+  const saved = await planningApi(token, "PATCH", `/schedules/${scheduleId}`, {
+    revision: 1,
+    itinerary,
+    reviewDigest: review.body.reviewDigest,
+  });
+  expect(saved.status).toBe(200);
+}
