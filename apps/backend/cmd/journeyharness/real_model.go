@@ -162,6 +162,9 @@ func agentModelEnv(real *realModelSettings) map[string]string {
 		env["AGENT_MODEL_ENDPOINT"] = real.Endpoint
 		env["AGENT_MODEL_ID"] = real.ModelID
 		env["AGENT_MODEL_API_KEY"] = real.APIKey
+		// The product's debug mode logs why it rejected a model answer, as
+		// codes and field paths only, so a failed real run can be diagnosed.
+		env["GIN_MODE"] = "debug"
 	}
 	return env
 }

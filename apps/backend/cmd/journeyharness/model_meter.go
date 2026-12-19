@@ -232,8 +232,16 @@ func requestShape(body []byte) (string, int) {
 }
 
 // stageOutput names the output of the stage that declares exactly these tools,
-// or nothing when no stage does.
+// or nothing when no stage does. The proposal stage reads its evidence before
+// the model's first turn and declares no tools, which no other stage does.
 func stageOutput(tools []string) string {
+	if len(tools) == 0 {
+		name, _, err := planning.AgentStageOutputSchema("proposal")
+		if err != nil {
+			return ""
+		}
+		return name
+	}
 	for _, stage := range []string{"proposal", "generation"} {
 		for _, checks := range []bool{false, true} {
 			if !slices.Equal(planning.AgentStageTools(stage, checks), tools) {

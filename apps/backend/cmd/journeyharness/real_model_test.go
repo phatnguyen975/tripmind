@@ -186,6 +186,8 @@ func TestAgentModelEnvSelectsTheProvider(t *testing.T) {
 	want := map[string]string{
 		"AGENT_MODE_ENABLED": "true", "AGENT_PENDING_LIMIT": "10", "AGENT_MODEL_PROFILE_VERSION": "real-1",
 		"AGENT_MODEL_ENDPOINT": settings.Endpoint, "AGENT_MODEL_ID": "gemini-test", "AGENT_MODEL_API_KEY": realTestKey,
+		// A hosted model's run records why the backend rejected an answer.
+		"GIN_MODE": "debug",
 	}
 	if !maps.Equal(real, want) {
 		t.Errorf("real settings: %v", real)

@@ -287,3 +287,36 @@ func TestMeterReplacesTheNextGenerationAnswerOnce(t *testing.T) {
 		t.Errorf("calls: %+v", calls)
 	}
 }
+
+func TestRequestShapeNamesTheStageByItsTools(t *testing.T) {
+	proposal, _, err := planning.AgentStageOutputSchema("proposal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	generation, _, err := planning.AgentStageOutputSchema("generation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := func(names ...string) []byte {
+		var declared []string
+		for _, name := range names {
+			declared = append(declared, `{"type":"function","function":{"name":"`+name+`"}}`)
+		}
+		return []byte(`{"model":"m","tools":[` + strings.Join(declared, ",") + `]}`)
+	}
+	for name, tc := range map[string]struct {
+		body  []byte
+		stage string
+		count int
+	}{
+		// The proposal stage reads its evidence first and offers no tools.
+		"no tools":         {[]byte(`{"model":"m","messages":[]}`), proposal, 0},
+		"generation tools": {tools("get_menu", "get_travel_time", "get_weather"), generation, 3},
+		"unknown tools":    {tools("get_menu"), "", 1},
+	} {
+		stage, count := requestShape(tc.body)
+		if stage != tc.stage || count != tc.count {
+			t.Errorf("%s: %q, %d; want %q, %d", name, stage, count, tc.stage, tc.count)
+		}
+	}
+}
