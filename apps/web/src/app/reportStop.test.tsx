@@ -390,6 +390,7 @@ describe("a report on a revision that is no longer current", () => {
 
     const modal = await send(user);
     expect(await modal.findByRole("alert")).toHaveTextContent(staleMessage);
+    expect(modal.getByRole("alert")).toHaveFocus();
     await user.click(reload(modal));
     await closed();
 
@@ -455,6 +456,7 @@ describe("a report on a revision that is no longer current", () => {
         "Không tải lại được lịch trình. Hãy thử lại.",
       ),
     );
+    expect(modal.getByRole("alert")).toHaveFocus();
     world.schedule = served;
     await user.click(reload(modal));
     await closed();
@@ -494,6 +496,7 @@ describe("a report the server refuses", () => {
     await vi.waitFor(() => expect(radio(modal, "Đã đóng cửa")).toBeDisabled());
     expect(submitButton(modal)).toBeDisabled();
     expect(modal.getByRole("alert")).toBeVisible();
+    expect(modal.getByRole("alert")).toHaveFocus();
   });
 
   it("explains a rejected body in an alert", async () => {
@@ -505,6 +508,7 @@ describe("a report the server refuses", () => {
     expect(await modal.findByRole("alert")).toHaveTextContent(
       "Không thể ghi nhận báo cáo này. Hãy kiểm tra lại lựa chọn và thử lại.",
     );
+    expect(modal.getByRole("alert")).toHaveFocus();
   });
 
   it.each([
@@ -521,6 +525,7 @@ describe("a report the server refuses", () => {
     expect(await modal.findByRole("alert")).toHaveTextContent(
       "Không gửi được báo cáo. Hãy thử lại.",
     );
+    expect(modal.getByRole("alert")).toHaveFocus();
     expect(radio(modal, "Sai giá")).toBeChecked();
     await user.click(submitButton(modal));
     await closed();
