@@ -1,0 +1,100 @@
+import type { HttpClient } from "@/shared/api";
+import type { SupportedLocale } from "@/shared/i18n";
+import {
+  stopReportPage,
+  travelerStopReport,
+  type ReportReason,
+  type StopReportPage,
+  type TravelerStopReport,
+} from "./stopReportSchemas";
+
+export interface StopReportSubmission {
+  /** The schedule's current revision, as the member sees it. */
+  revision: number;
+  stopId: string;
+  reason: ReportReason;
+}
+
+interface ListOptions {
+  locale: SupportedLocale;
+  signal: AbortSignal;
+  reason?: ReportReason | "" | null;
+  limit?: number | null;
+  cursor?: string | null;
+}
+
+export type ListScheduleStopReportsOptions = ListOptions & {
+  stopId?: string | null;
+  revision?: number | null;
+};
+
+const scheduleReportsPath = (scheduleId: string) =>
+  `/schedules/${encodeURIComponent(scheduleId)}/stop-reports`;
+
+export async function createStopReport(
+  client: HttpClient,
+  scheduleId: string,
+  { revision, stopId, reason }: StopReportSubmission,
+  { locale }: { locale: SupportedLocale },
+): Promise<TravelerStopReport> {
+  return travelerStopReport.parse(
+    await client.request<unknown>(scheduleReportsPath(scheduleId), {
+      method: "POST",
+      auth: true,
+      headers: { "Accept-Language": locale },
+      body: { revision, stopId, reason },
+    }),
+  );
+}
+
+/**
+ * Sends only the parameters that have a value: the server rejects an empty
+ * one as a malformed query.
+ */
+async function readPage(
+  client: HttpClient,
+  path: string,
+  parameters: Record<string, string | number | null | undefined>,
+  { locale, signal }: Pick<ListOptions, "locale" | "signal">,
+): Promise<StopReportPage> {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(parameters)) {
+    if (value !== null && value !== undefined && value !== "") {
+      query.set(name, String(value));
+    }
+  }
+  return stopReportPage.parse(
+    await client.request<unknown>(query.size ? `${path}?${query}` : path, {
+      auth: true,
+      headers: { "Accept-Language": locale },
+      signal,
+    }),
+  );
+}
+
+export function listScheduleStopReports(
+  client: HttpClient,
+  scheduleId: string,
+  {
+    reason,
+    stopId,
+    revision,
+    limit,
+    cursor,
+    ...request
+  }: ListScheduleStopReportsOptions,
+): Promise<StopReportPage> {
+  return readPage(
+    client,
+    scheduleReportsPath(scheduleId),
+    { reason, stopId, revision, limit, cursor },
+    request,
+  );
+}
+
+export function listMyStopReports(
+  client: HttpClient,
+  { reason, limit, cursor, ...request }: ListOptions,
+): Promise<StopReportPage> {
+  return readPage(client, "/stop-reports", { reason, limit, cursor }, request);
+}
