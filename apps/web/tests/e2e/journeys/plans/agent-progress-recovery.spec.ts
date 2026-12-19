@@ -306,11 +306,12 @@ test.describe("Agent progress recovery and access loss (FEAT-006-T12.4)", () => 
     // The page was not reloaded: it recovered on its own.
     await expectResult(page);
     const done = await onlyRun(linh.sessionId);
-    // The three attempts counted before the restart, then the generated
-    // schedule's two checks. A count reset by the restart would read two.
+    // The attempts counted before the restart, then the resumed stage's two
+    // pre-fetched reads and the generated schedule's two checks. A count
+    // reset by the restart would read four.
     expect(done).toMatchObject({
       runId: linh.runId,
-      toolAttempts: held.toolAttempts + 2,
+      toolAttempts: held.toolAttempts + 4,
     });
     expect(done.processingMs).toBeGreaterThanOrEqual(held.processingMs);
     const { held: stillHeld, requests } = await getModelState();

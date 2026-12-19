@@ -94,7 +94,9 @@ test.describe("Agent Mode journey harness readiness (FEAT-006-T12.1)", () => {
     // AC-02: the requests the provider received, for privacy scans.
     const { pending, requests } = await getModelState();
     expect(pending).toBe(0);
-    expect(requests.map((r) => [r.stage, r.status])).toEqual([["", 200]]);
+    expect(requests.map((r) => [r.stage, r.status])).toEqual([
+      ["proposal", 200],
+    ]);
     const sent = requests.map((r) => r.body).join("\n");
     expect(sent).toContain("traveler-1");
     expect(sent).not.toContain(account.email);
@@ -110,18 +112,21 @@ test.describe("Agent Mode journey harness readiness (FEAT-006-T12.1)", () => {
       .filter((m) => m.role === "tool")
       .map((m) => JSON.parse(m.content!) as { menus?: unknown[] })
       .find((result) => result.menus);
-    expect(menu?.menus).toEqual([
-      expect.objectContaining({
-        place: "p014",
-        options: expect.arrayContaining([
-          expect.objectContaining({
-            item: "p014-m1",
-            priceVnd: 0,
-            visitChargeRelation: "coversVisit",
-          }),
-        ]),
-      }),
-    ]);
+    // The backend reads the menus of the searched places; p014's is one.
+    expect(menu?.menus).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          place: "p014",
+          options: expect.arrayContaining([
+            expect.objectContaining({
+              item: "p014-m1",
+              priceVnd: 0,
+              visitChargeRelation: "coversVisit",
+            }),
+          ]),
+        }),
+      ]),
+    );
 
     // AC-04: the persisted run, revisions, schedules and events.
     const state = (await getPlanningSessionState(sessionId))!;

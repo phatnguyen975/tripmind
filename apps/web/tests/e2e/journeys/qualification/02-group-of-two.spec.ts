@@ -4,7 +4,6 @@ import {
   FREE_PLACES,
   getModelState,
   proposalTurn,
-  toolRoundTurn,
   type ModelTurn,
 } from "../support/agentHarness.js";
 import {
@@ -272,18 +271,29 @@ async function addOutdoorStop(
     await box.click();
     await expect(box).toBeChecked();
   }
+  // A start after the last stop comes first. A real-model draft can run
+  // into the evening, so a gap earlier in the day is tried next.
   const lastEnd = Math.max(480, ...stops.map((stop) => stop.endMinute));
-  for (
-    let start = Math.ceil((lastEnd + 60) / 30) * 30;
-    start <= 1140;
-    start += 30
-  ) {
+  const after = Math.ceil((lastEnd + 60) / 30) * 30;
+  const starts = Array.from(
+    { length: (1200 - 480) / 30 + 1 },
+    (_, i) => 480 + i * 30,
+  );
+  const tried = [
+    ...starts.filter((start) => start >= after),
+    ...starts.filter((start) => start < after),
+  ];
+  let last: string[] = [];
+  for (const start of tried) {
     const time = `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
     await setStopStart(page, sessionId, outdoor.place, time);
     const evaluation = await evaluate(token, sessionId);
     if (evaluation.violations.length === 0) return evaluation;
+    last = codes(evaluation.violations);
   }
-  throw new Error(`No start after the last stop suits ${outdoor.place.id}.`);
+  throw new Error(
+    `No start suits ${outdoor.place.id}; the last one broke ${last.join(", ")}.`,
+  );
 }
 
 /** Confirms Save in the browser and returns the server's answer. */
@@ -342,7 +352,6 @@ test.describe("Qualification: a group of two from proposal to Save (FEAT-006-T13
     let runId = "";
     await test.step("AC-01: the proposal scores both participants", async () => {
       await scripted(
-        toolRoundTurn(travelers),
         proposalTurn({ date, travelers, places: SCRIPTED_PLACES }),
       );
       await page

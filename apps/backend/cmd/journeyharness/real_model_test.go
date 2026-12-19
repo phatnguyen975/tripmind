@@ -91,6 +91,85 @@ func TestRealModelSettingsComeOnlyFromAnIgnoredFile(t *testing.T) {
 	}
 }
 
+func writeEnvFile(t *testing.T, dir string, lines ...string) string {
+	t.Helper()
+	path := filepath.Join(dir, ".env")
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func validEnvLines() []string {
+	return []string{
+		"PORT=8080",
+		"DATABASE_URL=postgres://other-secret@localhost/db",
+		"AGENT_MODEL_PROFILE_VERSION=real-1",
+		"AGENT_MODEL_ENDPOINT=https://models.example.test/v1/chat/completions",
+		"AGENT_MODEL_ID=gemini-test",
+		"AGENT_MODEL_API_KEY=" + realTestKey,
+	}
+}
+
+func TestRealModelEnvComesOnlyFromAnIgnoredFile(t *testing.T) {
+	repo := gitRepository(t)
+	want := realModelSettings{
+		Endpoint: "https://models.example.test/v1/chat/completions", ModelID: "gemini-test",
+		ProfileVersion: "real-1", APIKey: realTestKey, MaxRequests: 18, MaxTokens: 400000,
+	}
+
+	got, err := loadRealModelEnv(writeEnvFile(t, filepath.Join(repo, "ignored"), validEnvLines()...))
+	if err != nil || got != want {
+		t.Fatalf("an ignored env file with default ceilings: %+v, %v", got, err)
+	}
+
+	capped := append(validEnvLines(), "AGENT_REAL_MAX_REQUESTS=7", "AGENT_REAL_MAX_TOKENS=120000")
+	got, err = loadRealModelEnv(writeEnvFile(t, filepath.Join(repo, "ignored"), capped...))
+	want.MaxRequests, want.MaxTokens = 7, 120000
+	if err != nil || got != want {
+		t.Fatalf("an env file with its own ceilings: %+v, %v", got, err)
+	}
+
+	_, err = loadRealModelEnv(writeEnvFile(t, filepath.Join(repo, "tracked"), validEnvLines()...))
+	if err == nil || !strings.Contains(err.Error(), "git-ignored") {
+		t.Errorf("an env file git would track: %v", err)
+	}
+	if _, err := loadRealModelEnv(filepath.Join(repo, "ignored", "missing.env")); err == nil {
+		t.Error("a missing env file was accepted")
+	}
+
+	for name, drop := range map[string]string{
+		"no endpoint": "AGENT_MODEL_ENDPOINT", "no model": "AGENT_MODEL_ID",
+		"no profile": "AGENT_MODEL_PROFILE_VERSION", "no key": "AGENT_MODEL_API_KEY",
+	} {
+		var lines []string
+		for _, line := range validEnvLines() {
+			if !strings.HasPrefix(line, drop+"=") {
+				lines = append(lines, line)
+			}
+		}
+		_, err := loadRealModelEnv(writeEnvFile(t, t.TempDir(), lines...))
+		if err == nil {
+			t.Errorf("%s: accepted", name)
+		} else if strings.Contains(err.Error(), realTestKey) {
+			t.Errorf("%s: the error quotes the key", name)
+		}
+	}
+
+	for name, extra := range map[string][]string{
+		"a bad endpoint":        {"AGENT_MODEL_ENDPOINT=::" + realTestKey},
+		"a non-numeric request": {"AGENT_REAL_MAX_REQUESTS=" + realTestKey},
+		"a zero token cap":      {"AGENT_REAL_MAX_TOKENS=0"},
+	} {
+		_, err := loadRealModelEnv(writeEnvFile(t, t.TempDir(), append(validEnvLines(), extra...)...))
+		if err == nil {
+			t.Errorf("%s: accepted", name)
+		} else if strings.Contains(err.Error(), realTestKey) {
+			t.Errorf("%s: the error quotes the key", name)
+		}
+	}
+}
+
 func TestAgentModelEnvSelectsTheProvider(t *testing.T) {
 	scripted := agentModelEnv(nil)
 	if scripted["AGENT_MODEL_ENDPOINT"] != modelEndpoint || scripted["AGENT_MODEL_ID"] != "journey-scripted" ||
@@ -107,6 +186,8 @@ func TestAgentModelEnvSelectsTheProvider(t *testing.T) {
 	want := map[string]string{
 		"AGENT_MODE_ENABLED": "true", "AGENT_PENDING_LIMIT": "10", "AGENT_MODEL_PROFILE_VERSION": "real-1",
 		"AGENT_MODEL_ENDPOINT": settings.Endpoint, "AGENT_MODEL_ID": "gemini-test", "AGENT_MODEL_API_KEY": realTestKey,
+		// A hosted model's run records why the backend rejected an answer.
+		"GIN_MODE": "debug",
 	}
 	if !maps.Equal(real, want) {
 		t.Errorf("real settings: %v", real)

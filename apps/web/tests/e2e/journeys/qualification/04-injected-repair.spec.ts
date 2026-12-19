@@ -1,9 +1,5 @@
 import { expect, test } from "@playwright/test";
-import {
-  draftTurn,
-  proposalTurn,
-  toolRoundTurn,
-} from "../support/agentHarness.js";
+import { draftTurn, proposalTurn } from "../support/agentHarness.js";
 import { PLACES, startPlanThroughForm } from "../support/plannerPage.js";
 import { tripDate } from "../support/planning.js";
 import {
@@ -22,15 +18,11 @@ import {
   resultPlaceIds,
   runEvidenceSince,
   scripted,
-  syntheticName,
+  seedTraveler,
   waitForRunToEnd,
   waitForRunToSettle,
 } from "../support/qualification.js";
-import {
-  apiAccessToken,
-  MemberSessions,
-  seedAccount,
-} from "../support/travelGroups.js";
+import { apiAccessToken, MemberSessions } from "../support/travelGroups.js";
 
 const date = tripDate(3);
 
@@ -50,13 +42,13 @@ test.describe("Qualification: repair after malformed output (FEAT-006-T13.2)", (
 
   test("T13.2-AC-05: after a malformed stop time the run repairs and keeps the pin and the removal", async () => {
     allowStages(2);
-    const linh = await seedAccount(syntheticName("Linh"));
+    const linh = await seedTraveler("Linh");
     const token = await apiAccessToken(linh);
     const { page } = await sessions.open(linh);
     const sessionId = await startPlanThroughForm(page, { agent: true, date });
 
     const mark = await markEvidence();
-    await scripted(toolRoundTurn(["traveler-1"]), proposalTurn({ date }));
+    await scripted(proposalTurn({ date }));
     await page
       .getByRole("button", { name: "Tìm địa điểm", exact: true })
       .click();

@@ -56,17 +56,6 @@ export const FREE_PLACES = [
   "p024",
 ] as const;
 
-/** The proposal stage's three tools, asked for in one round. */
-export function toolRoundTurn(travelers: string[]): ModelTurn {
-  return {
-    toolCalls: [
-      { name: "get_profile", arguments: { members: travelers } },
-      { name: "search_places", arguments: {} },
-      { name: "get_menu", arguments: { places: ["p014"] } },
-    ],
-  };
-}
-
 /** A traveler's suitability of a place, as the model reports it. */
 export interface Fit {
   score: number;
@@ -79,7 +68,11 @@ const NEUTRAL_FIT: Fit = {
   rationale: "Địa điểm phù hợp với chuyến đi.",
 };
 
-/** A proposal that scores every place for every traveler. */
+/**
+ * A proposal that scores every place for every traveler. The backend reads
+ * get_profile, search_places and get_menu before the model's first proposal
+ * turn and offers it no tools, so this answer is the stage's only turn.
+ */
 export function proposalTurn({
   date,
   travelers = ["traveler-1"],
@@ -95,12 +88,37 @@ export function proposalTurn({
 }): ModelTurn {
   return {
     output: {
-      candidates: places.map((place) => ({
-        place,
-        scores: travelers.map((member) => ({ member, ...fit(member) })),
-      })),
+      candidates: places.map((place) =>
+        travelers.length > COMPACT_PROPOSAL_ABOVE
+          ? compactCandidate(place, travelers, fit)
+          : {
+              place,
+              scores: travelers.map((member) => ({ member, ...fit(member) })),
+            },
+      ),
       dayFrame: dayFrame.map((entry) => ({ date, ...entry })),
     },
+  };
+}
+
+/**
+ * Above eight travelers the backend asks for compact candidates: scores and
+ * reason indexes in travelers order, and each distinct rationale once.
+ */
+const COMPACT_PROPOSAL_ABOVE = 8;
+
+function compactCandidate(
+  place: string,
+  travelers: string[],
+  fit: (member: string) => Fit,
+) {
+  const fits = travelers.map(fit);
+  const rationales = [...new Set(fits.map((f) => f.rationale))];
+  return {
+    place,
+    scores: fits.map((f) => f.score),
+    rationales,
+    reasonIndexes: fits.map((f) => rationales.indexOf(f.rationale)),
   };
 }
 

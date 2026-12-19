@@ -223,13 +223,15 @@ test.describe("Agent regeneration, cancellation and stale work (FEAT-006-T12.5)"
     await waitForHeldTurn("again");
 
     const pending = (await getPlanningSessionState(sessionId))!;
+    // The run keeps its count: the first draft's seven attempts, then the
+    // regeneration's two pre-fetched reads before its held model turn.
     expect(pending.runs).toEqual([
       expect.objectContaining({
         runId: run!.runId,
         stage: "generation",
         state: "processing",
         selectionRevision: 2,
-        toolAttempts: 5,
+        toolAttempts: run!.toolAttempts + 2,
       }),
     ]);
     expect(pending.session.draft).toEqual(first.session.draft);
@@ -248,8 +250,12 @@ test.describe("Agent regeneration, cancellation and stale work (FEAT-006-T12.5)"
 
     await releaseModelTurn("again");
     const second = await waitForRunState(sessionId, "completed");
+    // Then the regenerated draft's two checks.
     expect(second.runs).toEqual([
-      expect.objectContaining({ runId: run!.runId, toolAttempts: 7 }),
+      expect.objectContaining({
+        runId: run!.runId,
+        toolAttempts: run!.toolAttempts + 4,
+      }),
     ]);
     expect(second.runs[0]!.processingMs).toBeGreaterThanOrEqual(
       run!.processingMs,

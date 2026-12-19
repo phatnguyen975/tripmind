@@ -4,7 +4,6 @@ import {
   endRunClaim,
   openAgentSession,
   proposalTurn,
-  toolRoundTurn,
   waitForHeldTurn,
 } from "../support/agentHarness.js";
 import {
@@ -24,6 +23,7 @@ import {
   resetProvider,
   restoreRelease,
   scripted,
+  seedTraveler,
   syntheticName,
 } from "../support/qualification.js";
 import { apiAccessToken, seedAccount } from "../support/travelGroups.js";
@@ -60,7 +60,7 @@ test.describe("Qualification: exposure evidence (FEAT-006-T13.2)", () => {
     test.setTimeout(isRealModel ? 300_000 : 90_000);
     const admin = await seedAccount(syntheticName("Admin"), "admin");
     const adminToken = await apiAccessToken(admin);
-    const linh = await seedAccount(syntheticName("Linh"));
+    const linh = await seedTraveler("Linh");
     const token = await apiAccessToken(linh);
     const sessionId = await openAgentSession(token, {
       ...individualStartBody(date),
@@ -69,7 +69,7 @@ test.describe("Qualification: exposure evidence (FEAT-006-T13.2)", () => {
 
     // The scripted provider holds the proposal, so the stream is open when
     // the suspension arrives; a real model may finish first.
-    await scripted(toolRoundTurn(["traveler-1"]), {
+    await scripted({
       ...proposalTurn({ date }),
       hold: "suspended",
     });

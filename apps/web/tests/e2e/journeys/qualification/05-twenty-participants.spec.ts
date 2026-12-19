@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { proposalTurn, toolRoundTurn } from "../support/agentHarness.js";
+import { proposalTurn } from "../support/agentHarness.js";
 import { getPlanningSessionState } from "../support/journeyHarness.js";
 import { startPlanThroughForm } from "../support/plannerPage.js";
 import { tripDate } from "../support/planning.js";
@@ -53,7 +53,7 @@ test.describe("Qualification: a group of twenty (FEAT-006-T13.2)", () => {
 
     const mark = await markEvidence();
     const travelers = members.map((_, i) => `traveler-${i + 1}`);
-    await scripted(toolRoundTurn(travelers), proposalTurn({ date, travelers }));
+    await scripted(proposalTurn({ date, travelers }));
     await page
       .getByRole("button", { name: "Tìm địa điểm", exact: true })
       .click();
