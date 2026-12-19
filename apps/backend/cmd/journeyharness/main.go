@@ -86,19 +86,33 @@ func main() {
 	logFile := flag.String("log-file", "", "optional path to write captured backend logs")
 	realModel := flag.String("real-model-settings", "",
 		"optional path to a git-ignored settings file that runs Agent Mode against a hosted model")
+	realEnv := flag.String("real-model-env", "",
+		"optional path to a git-ignored env file whose AGENT_MODEL_* variables run Agent Mode against a hosted model")
 	flag.Parse()
 
-	if err := run(*webOrigin, *migrationsDir, *logFile, *realModel); err != nil {
+	if *realModel != "" && *realEnv != "" {
+		fmt.Fprintln(os.Stderr, "use either -real-model-settings or -real-model-env, not both")
+		os.Exit(2)
+	}
+	realModelPath, fromEnv := *realModel, false
+	if *realEnv != "" {
+		realModelPath, fromEnv = *realEnv, true
+	}
+	if err := run(*webOrigin, *migrationsDir, *logFile, realModelPath, fromEnv); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(webOrigin, migrationsDir, logFile, realModelPath string) error {
+func run(webOrigin, migrationsDir, logFile, realModelPath string, fromEnv bool) error {
 	// Real-model settings are checked before anything starts.
 	var real *realModelSettings
 	if realModelPath != "" {
-		settings, err := loadRealModelSettings(realModelPath)
+		load := loadRealModelSettings
+		if fromEnv {
+			load = loadRealModelEnv
+		}
+		settings, err := load(realModelPath)
 		if err != nil {
 			return err
 		}

@@ -32,6 +32,15 @@ const extraArgs = process.argv.slice(2);
 // holds the endpoint, model and key. The key stays in that file and the
 // harness; it never reaches an argument, the environment or a log.
 const realModelSettings = process.env.JOURNEY_REAL_MODEL_SETTINGS?.trim();
+// Alternatively, JOURNEY_REAL_MODEL_ENV names a git-ignored env file, such as
+// apps/backend/.env, whose AGENT_MODEL_* variables hold the same values.
+const realModelEnv = process.env.JOURNEY_REAL_MODEL_ENV?.trim();
+if (realModelSettings && realModelEnv) {
+  console.error(
+    "Set either JOURNEY_REAL_MODEL_SETTINGS or JOURNEY_REAL_MODEL_ENV, not both.",
+  );
+  process.exit(1);
+}
 const harnessArgs = [
   "--web-origin",
   "http://127.0.0.1:4173",
@@ -40,6 +49,9 @@ const harnessArgs = [
 ];
 if (realModelSettings) {
   harnessArgs.push("--real-model-settings", path.resolve(realModelSettings));
+}
+if (realModelEnv) {
+  harnessArgs.push("--real-model-env", path.resolve(realModelEnv));
 }
 
 const harness = spawn(harnessBin, harnessArgs, {

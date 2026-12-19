@@ -9,7 +9,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+
+	"github.com/joho/godotenv"
+)
+
+// Ceilings a real-model run gets when the env file names none.
+const (
+	defaultRealMaxRequests = 18
+	defaultRealMaxTokens   = 400000
 )
 
 // realModelSettings opt the harness into a hosted model. They are read only
@@ -40,22 +49,79 @@ func loadRealModelSettings(path string) (realModelSettings, error) {
 	if err := decoder.Decode(&settings); err != nil {
 		return realModelSettings{}, errors.New("the real-model settings file is not a settings object")
 	}
+	if err := validateRealModelSettings(settings); err != nil {
+		return realModelSettings{}, err
+	}
+	return settings, nil
+}
+
+// loadRealModelEnv reads the same settings from the product's own env file
+// (AGENT_MODEL_* variables), so the key lives in one git-ignored place. The
+// ceilings come from AGENT_REAL_MAX_REQUESTS and AGENT_REAL_MAX_TOKENS, and
+// fall back to the defaults. Other variables in the file are ignored, and
+// errors name a variable and never quote a value.
+func loadRealModelEnv(path string) (realModelSettings, error) {
+	if err := gitIgnored(path); err != nil {
+		return realModelSettings{}, errors.New(strings.Replace(err.Error(), "settings file", "env file", 1))
+	}
+	values, err := godotenv.Read(path)
+	if err != nil {
+		return realModelSettings{}, errors.New("the real-model env file cannot be read")
+	}
+	settings := realModelSettings{
+		Endpoint:       values["AGENT_MODEL_ENDPOINT"],
+		ModelID:        values["AGENT_MODEL_ID"],
+		ProfileVersion: values["AGENT_MODEL_PROFILE_VERSION"],
+		APIKey:         values["AGENT_MODEL_API_KEY"],
+		MaxRequests:    defaultRealMaxRequests,
+		MaxTokens:      defaultRealMaxTokens,
+	}
+	for name, field := range map[string]string{
+		"AGENT_MODEL_ENDPOINT": settings.Endpoint, "AGENT_MODEL_ID": settings.ModelID,
+		"AGENT_MODEL_PROFILE_VERSION": settings.ProfileVersion, "AGENT_MODEL_API_KEY": settings.APIKey,
+	} {
+		if strings.TrimSpace(field) == "" {
+			return realModelSettings{}, fmt.Errorf("the real-model env file needs %s", name)
+		}
+	}
+	if raw, ok := values["AGENT_REAL_MAX_REQUESTS"]; ok {
+		n, err := strconv.Atoi(strings.TrimSpace(raw))
+		if err != nil {
+			return realModelSettings{}, errors.New("AGENT_REAL_MAX_REQUESTS must be a whole number")
+		}
+		settings.MaxRequests = n
+	}
+	if raw, ok := values["AGENT_REAL_MAX_TOKENS"]; ok {
+		n, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+		if err != nil {
+			return realModelSettings{}, errors.New("AGENT_REAL_MAX_TOKENS must be a whole number")
+		}
+		settings.MaxTokens = n
+	}
+	if err := validateRealModelSettings(settings); err != nil {
+		return realModelSettings{}, err
+	}
+	return settings, nil
+}
+
+// validateRealModelSettings applies the checks both sources share.
+func validateRealModelSettings(settings realModelSettings) error {
 	for field, value := range map[string]string{
 		"endpoint": settings.Endpoint, "modelId": settings.ModelID,
 		"profileVersion": settings.ProfileVersion, "apiKey": settings.APIKey,
 	} {
 		if strings.TrimSpace(value) == "" {
-			return realModelSettings{}, fmt.Errorf("the real-model settings need %s", field)
+			return fmt.Errorf("the real-model settings need %s", field)
 		}
 	}
 	// The product checks the endpoint in full; the harness needs its host.
 	if endpoint, err := url.Parse(settings.Endpoint); err != nil || endpoint.Host == "" {
-		return realModelSettings{}, errors.New("the real-model settings need an endpoint URL")
+		return errors.New("the real-model settings need an endpoint URL")
 	}
 	if settings.MaxRequests <= 0 || settings.MaxTokens <= 0 {
-		return realModelSettings{}, errors.New("the real-model settings need positive maxRequests and maxTokens")
+		return errors.New("the real-model settings need positive maxRequests and maxTokens")
 	}
-	return settings, nil
+	return nil
 }
 
 // gitIgnored refuses a settings file that git would track. A file outside any
