@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/telemetry"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 )
@@ -27,17 +30,56 @@ const (
 
 // Run loads server configuration, composes the HTTP API, and handles graceful shutdown.
 func Run() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	get, err := config.Environment()
 	if err != nil {
 		return fmt.Errorf("load server configuration: %w", err)
 	}
+	return run(ctx, get, runOptions{stdout: os.Stdout, shutdownTimeout: shutdownTimeout})
+}
+
+// runOptions holds the process seams that tests replace.
+type runOptions struct {
+	stdout io.Writer
+	// exportClient optionally replaces the OTLP exporters' HTTP client.
+	exportClient    *http.Client
+	shutdownTimeout time.Duration
+}
+
+func run(ctx context.Context, get config.Settings, opts runOptions) error {
 	settings, err := get.Server()
 	if err != nil {
 		return fmt.Errorf("load server configuration: %w", err)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	exportSettings, err := get.Telemetry()
+	if err != nil {
+		return fmt.Errorf("load telemetry configuration: %w", err)
+	}
+	tel, err := telemetry.New(telemetry.Options{
+		Endpoint: exportSettings.Endpoint, Headers: exportSettings.Headers,
+		Version: httpapi.BuildRevision(), Stdout: opts.stdout, HTTPClient: opts.exportClient,
+	})
+	if err != nil {
+		return err
+	}
+	tel.Install()
+	// Deferred first, so it runs after the HTTP server and capabilities stop
+	// and flushes what they logged. It shares the shutdown deadline, so an
+	// unreachable receiver cannot hold the process past the shutdown timeout.
+	var shutdownDeadline time.Time
+	defer func() {
+		if shutdownDeadline.IsZero() {
+			shutdownDeadline = time.Now().Add(opts.shutdownTimeout)
+		}
+		flushCtx, cancel := context.WithDeadline(context.Background(), shutdownDeadline)
+		defer cancel()
+		if err := tel.Shutdown(flushCtx); err != nil {
+			slog.Warn(err.Error())
+		}
+	}()
+
 	gin.SetMode(settings.GinMode)
 	handler, closeHandler, err := NewHandler(ctx, get, settings.WebOrigin)
 	if err != nil {
@@ -52,6 +94,7 @@ func Run() error {
 		IdleTimeout:       idleTimeout,
 	}
 
+	slog.Info("HTTP API listening", slog.Int("port", settings.Port))
 	serveError := make(chan error, 1)
 	go func() {
 		serveError <- server.ListenAndServe()
@@ -61,7 +104,8 @@ func Run() error {
 	select {
 	case serveErr = <-serveError:
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		shutdownDeadline = time.Now().Add(opts.shutdownTimeout)
+		shutdownCtx, cancel := context.WithDeadline(context.Background(), shutdownDeadline)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {
 			return fmt.Errorf("shut down HTTP API: %w", err)

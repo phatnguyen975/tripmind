@@ -69,3 +69,8 @@ func version(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, resolveBuildInfo(buildRevision, buildTime))
 }
+
+// BuildRevision returns the revision that GET /version reports.
+func BuildRevision() string {
+	return resolveBuildInfo(buildRevision, buildTime).Revision
+}
