@@ -17,6 +17,7 @@ const (
 	blockMemberPath      = "/matching/blocks/:memberId"
 	reportsPath          = "/matching/reports"
 	adminReportsListPath = "/admin/member-reports"
+	candidatesPath       = "/matching/candidates"
 )
 
 // ConsentManager manages companion matching consent for an active member.
@@ -44,6 +45,11 @@ type AdminReportReader interface {
 	List(ctx context.Context, actor matching.Actor, query matching.AdminReportQuery) (matching.AdminMemberReportPage, error)
 }
 
+// CandidateLister lists scored Eligible Candidates for an opted-in member.
+type CandidateLister interface {
+	List(ctx context.Context, actor matching.Actor, query matching.ListCandidatesQuery) (matching.CandidatePage, error)
+}
+
 // Services holds the dependencies required to register Companion Matching HTTP routes.
 type Services struct {
 	Authorization accounts.Authorization
@@ -51,6 +57,7 @@ type Services struct {
 	Blocks        BlockManager
 	Reports       ReportSubmitter
 	AdminReports  AdminReportReader
+	Candidates    CandidateLister
 }
 
 // RegisterRoutes registers Companion Matching routes on the shared router.
@@ -66,6 +73,9 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 	}
 	if services.AdminReports != nil {
 		registerAdminReportRoutes(router, services.Authorization, services.AdminReports)
+	}
+	if services.Candidates != nil {
+		registerCandidateRoutes(router, services.Authorization, services.Candidates)
 	}
 }
 

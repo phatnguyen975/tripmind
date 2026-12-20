@@ -92,6 +92,19 @@ func TestAdminMemberReportsEndpoint(t *testing.T) {
 		}
 	})
 
+	// Dropping the filter would list every report instead of the one asked for.
+	t.Run("refuses an unreadable query pair", func(t *testing.T) {
+		for _, query := range []string{"reportedMemberId=%zz", "reporterId=abc;", "cursor=%zz", "limit=%", "limit=1;x=1", "foo=%zz"} {
+			req := httptest.NewRequest(http.MethodGet, "/admin/member-reports?"+query, nil)
+			req.Header.Set("Authorization", "Bearer "+adminToken)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "urn:tripmind:problem:invalid-member-report-query") {
+				t.Errorf("%s = %d %s; want 400 invalid-member-report-query", query, rec.Code, rec.Body.String())
+			}
+		}
+	})
+
 	t.Run("admin receives strict projection without email or interestTags and no-store", func(t *testing.T) {
 		var logBuf bytes.Buffer
 		prev := slog.Default()

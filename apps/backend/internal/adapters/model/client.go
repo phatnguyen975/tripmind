@@ -3,17 +3,16 @@
 package model
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptrace"
 	"strings"
 	"time"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/model/chat"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
@@ -27,15 +26,10 @@ type Config struct {
 	HTTP *http.Client
 }
 
-// maxResponseBytes bounds a response body, which holds one draft or one tool
-// round with its continuation data.
-const maxResponseBytes = 8 << 20
-
 // Client calls the one configured bundle. It is safe for concurrent use.
 type Client struct {
 	profile planning.AgentExecutionProfile
-	apiKey  string
-	http    http.Client
+	chat    *chat.Client
 }
 
 // NewClient returns a Client for the configuration.
@@ -50,16 +44,14 @@ func NewClient(cfg Config) (*Client, error) {
 	if p.ToolSchemaRevision != planning.AgentToolSchemaRevision() {
 		return nil, errors.New("the model bundle pins other tool schemas")
 	}
-	client := &Client{profile: p, apiKey: cfg.APIKey}
+	var transport http.Client
 	if cfg.HTTP != nil {
-		client.http = *cfg.HTTP
+		transport = *cfg.HTTP
 	}
-	if client.http.Timeout == 0 {
-		client.http.Timeout = planning.AgentProcessingLimit
+	if transport.Timeout == 0 {
+		transport.Timeout = planning.AgentProcessingLimit
 	}
-	// A redirect could take the request and its content to another host.
-	client.http.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return client, nil
+	return &Client{profile: p, chat: chat.New(p.Endpoint, cfg.APIKey, transport)}, nil
 }
 
 // ResolveProfile returns the bundle of a known profile version.
@@ -82,12 +74,10 @@ func (c *Client) Turn(ctx context.Context, request planning.AgentModelRequest) (
 	if err != nil {
 		return none, err
 	}
-	post, err := http.NewRequestWithContext(ctx, http.MethodPost, c.profile.Endpoint, bytes.NewReader(body))
+	post, err := c.chat.Request(ctx, body)
 	if err != nil {
 		return none, errors.New("the model endpoint cannot be requested")
 	}
-	post.Header.Set("Content-Type", "application/json")
-	post.Header.Set("Authorization", "Bearer "+c.apiKey)
 	planning.AgentDebug(ctx, "model request encoded", slog.Int("request_bytes", len(body)))
 	started := time.Now()
 	trace := &httptrace.ClientTrace{
@@ -101,7 +91,7 @@ func (c *Client) Turn(ctx context.Context, request planning.AgentModelRequest) (
 			planning.AgentDebug(ctx, "model first response byte", slog.Int64("elapsed_ms", time.Since(started).Milliseconds()))
 		},
 	}
-	response, err := c.http.Do(post.WithContext(httptrace.WithClientTrace(ctx, trace)))
+	response, err := c.chat.Send(post.WithContext(httptrace.WithClientTrace(ctx, trace)))
 	if err != nil {
 		category := "transport"
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -113,15 +103,14 @@ func (c *Client) Turn(ctx context.Context, request planning.AgentModelRequest) (
 		return none, lost(ctx)
 	}
 	planning.AgentDebug(ctx, "model response received", slog.Int("http_status", response.StatusCode))
-	defer func() { _ = response.Body.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
+	raw, oversized, err := chat.ReadBody(response)
 	switch {
 	case response.StatusCode != http.StatusOK:
 		return none, refusal(response.StatusCode, response.Header, raw)
 	case err != nil:
 		planning.AgentDebug(ctx, "model response read failed")
 		return none, lost(ctx)
-	case len(raw) > maxResponseBytes:
+	case oversized:
 		planning.AgentDebug(ctx, "model response exceeded size limit")
 		return none, unavailable()
 	}

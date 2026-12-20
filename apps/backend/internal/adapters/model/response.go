@@ -5,10 +5,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"strconv"
-	"strings"
-	"time"
 
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/model/chat"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
@@ -97,73 +95,16 @@ func unavailable() error {
 	return &planning.AgentModelError{Failure: planning.AgentProviderUnavailable}
 }
 
-// providerError is the part of an error body that classifies a refusal.
-type providerError struct {
-	Error struct {
-		Code    json.RawMessage `json:"code"`
-		Message string          `json:"message"`
-		Details []struct {
-			RetryDelay string `json:"retryDelay"`
-			Violations []struct {
-				QuotaID string `json:"quotaId"`
-			} `json:"violations"`
-		} `json:"details"`
-	} `json:"error"`
-}
-
-// refusal classifies a response other than success without keeping its text.
+// refusal reports a response other than success as a planning model failure.
 func refusal(status int, header http.Header, body []byte) error {
-	switch status {
-	case http.StatusPaymentRequired:
+	switch kind, wait := chat.Classify(status, header, body); kind {
+	case chat.SpendCapReached:
 		return &planning.AgentModelError{Failure: planning.AgentProviderSpendCapReached}
-	case http.StatusTooManyRequests:
+	case chat.QuotaExhausted:
+		return &planning.AgentModelError{Failure: planning.AgentProviderQuotaExhausted}
+	case chat.Throttled:
+		return &planning.AgentModelError{Failure: planning.AgentProviderThrottled, RetryAfter: wait}
 	default:
 		return unavailable()
 	}
-	wait := retryAfter(header)
-	daily := false
-	for _, reported := range providerErrors(body) {
-		if strings.Contains(strings.ToLower(reported.Error.Message), "spending cap") {
-			return &planning.AgentModelError{Failure: planning.AgentProviderSpendCapReached}
-		}
-		daily = daily || string(reported.Error.Code) == `"quota_exceeded"`
-		for _, detail := range reported.Error.Details {
-			if delay, err := time.ParseDuration(detail.RetryDelay); err == nil {
-				wait = max(wait, delay)
-			}
-			for _, violation := range detail.Violations {
-				daily = daily || strings.Contains(violation.QuotaID, "PerDay")
-			}
-		}
-	}
-	if daily {
-		return &planning.AgentModelError{Failure: planning.AgentProviderQuotaExhausted}
-	}
-	return &planning.AgentModelError{Failure: planning.AgentProviderThrottled, RetryAfter: wait}
-}
-
-// providerErrors accepts one error object or a list of them.
-func providerErrors(body []byte) []providerError {
-	var list []providerError
-	if json.Unmarshal(body, &list) == nil {
-		return list
-	}
-	var one providerError
-	if json.Unmarshal(body, &one) != nil {
-		return nil
-	}
-	return []providerError{one}
-}
-
-// retryAfter reads the header as seconds or as a date, and as no wait when it
-// is neither.
-func retryAfter(header http.Header) time.Duration {
-	value := header.Get("Retry-After")
-	if seconds, err := strconv.Atoi(value); err == nil {
-		return max(time.Duration(seconds)*time.Second, 0)
-	}
-	if at, err := http.ParseTime(value); err == nil {
-		return max(time.Until(at), 0)
-	}
-	return 0
 }
