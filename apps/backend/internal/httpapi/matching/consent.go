@@ -97,6 +97,9 @@ func writeMatchingErrorWithPointer(c *gin.Context, err error, pointer, selfMsg, 
 		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{Pointer: pointer, Code: "invalid", Message: selfMsg}})
 	case errors.Is(err, matching.ErrInvalidInput):
 		httpapi.WriteInvalidInput(c, []httpapi.RequestFieldIssue{{Pointer: pointer, Code: "invalid", Message: invalidMsg}})
+	case errors.Is(err, matching.ErrScoringUnavailable):
+		httpapi.WriteProblemKind(c, http.StatusServiceUnavailable, "matching-unavailable",
+			"Companion matching is temporarily unavailable", "Match scores could not be calculated right now. Please try again later.")
 	case errors.Is(err, matching.ErrInvalidQuery):
 		writeInvalidMatchingQuery(c)
 	default:

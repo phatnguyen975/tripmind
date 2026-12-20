@@ -20,5 +20,7 @@ func registerMatching(router *gin.Engine, pool *pgxpool.Pool, settings accountSe
 		Blocks:       matching.BlockService{Store: store},
 		Reports:      matching.ReportService{Store: store},
 		AdminReports: matching.AdminReportService{Store: store},
+		// No matching model is configured yet, so scored pages are unavailable.
+		Candidates: matching.CandidateService{Store: store, Scorer: matching.UnavailableScorer{}},
 	})
 }
