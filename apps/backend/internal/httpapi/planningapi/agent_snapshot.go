@@ -10,8 +10,8 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 )
 
-func registerAgentSnapshot(router *gin.Engine, auth accounts.Authorization, snapshots planning.AgentSnapshots) {
-	router.GET(sessionsPath+"/:sessionId/agent-runs/:runId", requireActiveMember(auth), func(c *gin.Context) {
+func registerAgentSnapshot(router *gin.Engine, auth accounts.Authorization, snapshots planning.AgentSnapshots, metrics AgentReadMetrics) {
+	router.GET(sessionsPath+"/:sessionId/agent-runs/:runId", countSnapshotRead(metrics), requireActiveMember(auth), func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		actor, ok := actorFromContext(c)
 		if !ok {

@@ -48,6 +48,9 @@ type Services struct {
 	AgentProgress *planning.AgentProgressFollower
 	// AgentStreams bounds those streams; the zero value uses the defaults.
 	AgentStreams AgentStreamBounds
+	// AgentReadMetrics counts streams and snapshot reads; the zero value
+	// records nothing.
+	AgentReadMetrics AgentReadMetrics
 	// AgentProposals reads checked proposals. Without it the proposal of a run
 	// has no route.
 	AgentProposals *planning.AgentProposals
@@ -86,7 +89,7 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 		registerSessionReads(router, services.Authorization, services.Sessions)
 	}
 	if services.AgentSnapshots != nil {
-		registerAgentSnapshot(router, services.Authorization, *services.AgentSnapshots)
+		registerAgentSnapshot(router, services.Authorization, *services.AgentSnapshots, services.AgentReadMetrics)
 	}
 	if services.AgentAllowance != nil {
 		registerAgentAllowance(router, services.Authorization, services.AgentAllowance)
@@ -95,7 +98,7 @@ func RegisterRoutes(router *gin.Engine, services Services) {
 		registerAdminAgentUsageLimits(router, services.Authorization, services.AgentUsageLimits)
 	}
 	if services.AgentProgress != nil {
-		registerAgentStream(router, services.Authorization, *services.AgentProgress, services.AgentStreams)
+		registerAgentStream(router, services.Authorization, *services.AgentProgress, services.AgentStreams, services.AgentReadMetrics)
 	}
 	if services.AgentProposals != nil {
 		registerAgentProposal(router, services.Authorization, *services.AgentProposals)

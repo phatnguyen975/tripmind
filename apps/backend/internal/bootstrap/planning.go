@@ -70,6 +70,7 @@ func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Poo
 			Snapshots: *services.AgentSnapshots, Signals: signals, Now: time.Now,
 		}
 		services.AgentStreams = planningapi.AgentStreamBounds{Shutdown: ctx}
+		services.AgentReadMetrics = planningReadMetrics(otel.Meter("tripmind/planning"))
 	}
 	planningapi.RegisterRoutes(router, services)
 	return stop
