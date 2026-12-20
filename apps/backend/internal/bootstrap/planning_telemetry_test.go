@@ -70,7 +70,7 @@ func runScriptedClaim(t *testing.T, store *scriptedRunStore, attempts []scripted
 	runner := planning.AgentStageRunner{
 		Store: store, Now: func() time.Time { return telemetryNow },
 		ResolveProfile: func(context.Context, string) (planning.AgentExecutionProfile, error) { return telemetryProfile, nil },
-		Evidence:       planningRunEvidence(tel.Logger, tel.TracerProvider.Tracer("tripmind/planning")),
+		Evidence:       planningRunEvidence(tel.Logger, tel.TracerProvider.Tracer("tripmind/planning"), nil),
 		Execute: func(ctx context.Context, stage planning.AgentStage) (planning.AgentStageOutput, error) {
 			for _, attempt := range attempts {
 				request := planning.AgentDispatchRequest{Operation: attempt.operation, Window: time.Second}
@@ -263,7 +263,7 @@ func TestPlanningTerminalLogCarriesOutcomeAndTimings(t *testing.T) {
 
 func TestPlanningTerminalLogOmitsLimitWithoutOne(t *testing.T) {
 	tel, memory := telemetry.NewInMemory(nil, "dev")
-	emit := planningRunEvidence(tel.Logger, tel.TracerProvider.Tracer("tripmind/planning"))
+	emit := planningRunEvidence(tel.Logger, tel.TracerProvider.Tracer("tripmind/planning"), nil)
 	emit(t.Context(), planning.AgentRunEvidence{RunID: telemetryRunID, Stage: "generation", Kind: "terminal", State: "failed",
 		Outcome: "invalidModelOutput", At: telemetryNow, ActiveProcessing: time.Second})
 	logs := memory.Logs()
@@ -281,9 +281,9 @@ func TestPlanningQuotaEventsReachTheProviders(t *testing.T) {
 	tel, memory := telemetry.NewInMemory(nil, "dev")
 	tracer := tel.TracerProvider.Tracer("tripmind/planning")
 	ctx := context.Background()
-	planningQuotaLimitChanged(tel.Logger, tracer)(ctx, planning.AgentUsageLimitChangedEvent{
+	planningQuotaLimitChanged(tel.Logger, tracer, nil)(ctx, planning.AgentUsageLimitChangedEvent{
 		Scope: planning.AgentUsageScopeIndividual, PreviousLimit: 5, NewLimit: 8, ChangedAt: telemetryNow})
-	planningQuotaRejection(tel.Logger, tracer)(ctx, planning.DailyAllowanceRejectedError{
+	planningQuotaRejection(tel.Logger, tracer, nil)(ctx, planning.DailyAllowanceRejectedError{
 		Scope: planning.AgentUsageScopeIndividual, DailyLimit: 8, AccountingDate: "2026-12-20", ResetAt: telemetryNow.Add(time.Hour)})
 
 	spans, logs := memory.Spans(), memory.Logs()

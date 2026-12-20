@@ -336,7 +336,7 @@ func newRoundTrip(t *testing.T, world *tripWorld) *roundTrip {
 	trip.runner = planning.AgentStageRunner{
 		Now:            func() time.Time { return tripNow },
 		ResolveProfile: trip.stages.ResolveProfile,
-		Evidence:       planningRunEvidence(slog.New(slog.NewJSONHandler(&trip.logs, nil)), exporter.Tracer("planning")),
+		Evidence:       planningRunEvidence(slog.New(slog.NewJSONHandler(&trip.logs, nil)), exporter.Tracer("planning"), nil),
 	}
 	return trip
 }

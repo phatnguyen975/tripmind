@@ -133,6 +133,12 @@ type AgentRunEvidence struct {
 	// validation. Model is the profile's model on a model call.
 	Operation string
 	Model     string
+	// Failure names why a failed model call failed: throttled,
+	// quota_exhausted, spend_cap_reached, unavailable or timeout. TimedOut
+	// marks a dispatch that ran past its deadline, whatever its operation, on
+	// the first event of the dispatch only.
+	Failure  string
+	TimedOut bool
 	// State, ActiveProcessing, QueueWait and ConfirmationWait describe a
 	// terminal event. ActiveProcessing is the run's committed processing time.
 	State            string

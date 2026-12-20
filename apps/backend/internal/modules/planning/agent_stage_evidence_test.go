@@ -2,6 +2,7 @@ package planning
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -122,5 +123,78 @@ func TestAgentTerminalEvidenceCarriesCommittedUsageAndWaits(t *testing.T) {
 				t.Fatalf("terminal evidence = %+v", got)
 			}
 		})
+	}
+}
+
+// settlingStore accepts any dispatch outcome.
+type settlingStore struct{ isolatedAgentStageStore }
+
+func (*settlingStore) SettleDispatch(context.Context, AgentClaim, AgentDispatchReservation, AgentDispatchSettlement) error {
+	return nil
+}
+
+// FEAT-013-T02.4-AC-4
+func TestAgentDispatchEvidenceNamesFailuresAndTimeouts(t *testing.T) {
+	deadline := fmt.Errorf("model request: %w", context.DeadlineExceeded)
+	work := []struct {
+		operation AgentOperation
+		outcome   AgentAttemptOutcome
+		err       error
+		failure   string
+		timedOut  bool
+	}{
+		{AgentModelAttempt, AgentAttemptSucceeded, nil, "", false},
+		{AgentModelAttempt, AgentAttemptFailed, &AgentModelError{Failure: AgentProviderQuotaExhausted}, "quota_exhausted", false},
+		{AgentModelAttempt, AgentAttemptFailed, &AgentModelError{Failure: AgentProviderSpendCapReached}, "spend_cap_reached", false},
+		{AgentModelAttempt, AgentAttemptFailed, &AgentModelError{Failure: AgentProviderThrottled}, "throttled", false},
+		{AgentModelAttempt, AgentAttemptFailed, &AgentModelError{Failure: AgentProviderUnavailable}, "unavailable", false},
+		{AgentModelAttempt, AgentAttemptFailed, deadline, "timeout", true},
+		{AgentCostCheck, AgentAttemptFailed, deadline, "", true},
+	}
+	store := &settlingStore{isolatedAgentStageStore{claim: evidenceClaim()}}
+	events := runEvidenceStage(t, store, func(ctx context.Context, stage AgentStage) (AgentStageOutput, error) {
+		for _, item := range work {
+			_ = stage.DispatchObserved(ctx, AgentDispatchRequest{Operation: item.operation, Window: time.Second},
+				func(context.Context) ([]AgentAttemptReport, error) {
+					return []AgentAttemptReport{{Outcome: item.outcome}}, item.err
+				})
+		}
+		return AgentStageOutput{Progress: AgentProviderLimitReached.Progress()}, nil
+	})
+	var dispatches []AgentRunEvidence
+	for _, event := range events {
+		if event.Kind == "dispatch" {
+			dispatches = append(dispatches, event)
+		}
+	}
+	if len(dispatches) != len(work) {
+		t.Fatalf("dispatch evidence = %d events, want %d", len(dispatches), len(work))
+	}
+	for i, event := range dispatches {
+		if event.Failure != work[i].failure || event.TimedOut != work[i].timedOut {
+			t.Errorf("dispatch %d = (%q, %v), want (%q, %v)", i, event.Failure, event.TimedOut, work[i].failure, work[i].timedOut)
+		}
+	}
+}
+
+// A timed-out batch is one timed-out dispatch, however many attempts it holds.
+func TestAgentDispatchEvidenceMarksOneTimeoutPerBatch(t *testing.T) {
+	store := &settlingStore{isolatedAgentStageStore{claim: evidenceClaim()}}
+	events := runEvidenceStage(t, store, func(ctx context.Context, stage AgentStage) (AgentStageOutput, error) {
+		_ = stage.DispatchObserved(ctx, AgentDispatchRequest{Operation: AgentOptionalToolBatch, BatchSize: 2, Window: time.Second},
+			func(context.Context) ([]AgentAttemptReport, error) {
+				return []AgentAttemptReport{{Outcome: AgentAttemptFailed}, {Outcome: AgentAttemptFailed}},
+					fmt.Errorf("tool batch: %w", context.DeadlineExceeded)
+			})
+		return AgentStageOutput{Progress: AgentProcessingLimitReached.Progress()}, nil
+	})
+	var marked []bool
+	for _, event := range events {
+		if event.Kind == "dispatch" {
+			marked = append(marked, event.TimedOut)
+		}
+	}
+	if len(marked) != 2 || !marked[0] || marked[1] {
+		t.Fatalf("batch timeout marks = %v, want [true false]", marked)
 	}
 }

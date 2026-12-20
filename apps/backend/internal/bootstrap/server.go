@@ -19,6 +19,7 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/telemetry"
 	"github.com/phatnguyen975/tripmind/backend/internal/config"
 	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
+	"go.opentelemetry.io/otel"
 )
 
 const (
@@ -57,6 +58,10 @@ func run(ctx context.Context, get config.Settings, opts runOptions) error {
 	if err != nil {
 		return fmt.Errorf("load telemetry configuration: %w", err)
 	}
+	spendCap, err := get.AgentSpendCap()
+	if err != nil {
+		return fmt.Errorf("load model spend cap: %w", err)
+	}
 	tel, err := telemetry.New(telemetry.Options{
 		Endpoint: exportSettings.Endpoint, Headers: exportSettings.Headers,
 		Version: httpapi.BuildRevision(), Stdout: opts.stdout, HTTPClient: opts.exportClient,
@@ -79,6 +84,9 @@ func run(ctx context.Context, get config.Settings, opts runOptions) error {
 			slog.Warn(err.Error())
 		}
 	}()
+	if err := registerSpendCap(otel.Meter("tripmind/planning"), spendCap); err != nil {
+		return fmt.Errorf("report model spend cap: %w", err)
+	}
 
 	gin.SetMode(settings.GinMode)
 	handler, closeHandler, err := NewHandler(ctx, get, settings.WebOrigin)

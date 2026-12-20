@@ -56,7 +56,7 @@ func registerPlanning(ctx context.Context, router *gin.Engine, pool *pgxpool.Poo
 		runner := planning.AgentStageRunner{
 			Store: store, Now: time.Now,
 			ResolveProfile: stages.ResolveProfile, Execute: stages.Execute,
-			Evidence: planningRunEvidence(slog.Default(), otel.Tracer("tripmind/planning")),
+			Evidence: planningRunEvidence(slog.Default(), otel.Tracer("tripmind/planning"), otel.Meter("tripmind/planning")),
 			Notify:   signals.Publish,
 		}
 		const lease = planning.AgentProcessingLimit + 15*time.Second
@@ -114,7 +114,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		AgentUsageLimits: planning.AgentUsageLimitsService{
 			Store:          postgres.PlanningAgentUsageLimits{Pool: pool},
 			Now:            now,
-			OnLimitChanged: planningQuotaLimitChanged(slog.Default(), otel.Tracer("tripmind/planning")),
+			OnLimitChanged: planningQuotaLimitChanged(slog.Default(), otel.Tracer("tripmind/planning"), otel.Meter("tripmind/planning")),
 		},
 	}
 	if agent.Enabled {
@@ -149,7 +149,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		}
 		services.AgentStart = planning.AgentAdmissions{
 			Store: postgres.PlanningAgentAdmissions{Pool: pool}, Now: now,
-			OnQuotaRejected: planningQuotaRejection(slog.Default(), otel.Tracer("tripmind/planning")),
+			OnQuotaRejected: planningQuotaRejection(slog.Default(), otel.Tracer("tripmind/planning"), otel.Meter("tripmind/planning")),
 			ProfileVersion:  cmp.Or(stages.ProfileVersion, agent.ProfileVersion), PendingLimit: agent.PendingLimit,
 			Wake: wake,
 		}

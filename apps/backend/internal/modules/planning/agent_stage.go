@@ -272,10 +272,13 @@ func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, model 
 	reports, callErr := call(dispatchCtx)
 	completedAt := r.Now()
 	cancel()
+	// Read before the deadline check below replaces the call's error.
+	timedOut := errors.Is(callErr, context.DeadlineExceeded) || completedAt.After(reservation.Deadline)
+	failure := dispatchFailure(request.Operation, timedOut, callErr)
 	if len(reports) == 0 {
 		// Recovery keeps the reservation when there is no reliable outcome.
 		r.observe(ctx, claim, AgentRunEvidence{Kind: "dispatch", EventNo: reservation.FirstEventNo, Outcome: "unknown", At: completedAt,
-			Operation: operation, Model: model})
+			Operation: operation, Model: model, Failure: failure, TimedOut: timedOut})
 		return ErrAgentStageInterrupted
 	}
 	outcomes := make([]AgentAttemptOutcome, len(reports))
@@ -297,11 +300,15 @@ func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, model 
 		return err
 	}
 	for i, outcome := range outcomes {
-		event := r.observe(ctx, claim, AgentRunEvidence{
+		event := AgentRunEvidence{
 			Kind: "dispatch", EventNo: reservation.FirstEventNo + int64(i), Outcome: string(outcome),
 			At: completedAt, Duration: completedAt.Sub(startedAt), Attempt: evidence[i],
-			Operation: operation, Model: model,
-		})
+			Operation: operation, Model: model, TimedOut: timedOut && i == 0,
+		}
+		if outcome == AgentAttemptFailed {
+			event.Failure = failure
+		}
+		event = r.observe(ctx, claim, event)
 		if r.IsolatedAttempts != nil {
 			// The evaluation record holds the call as it was made, including a
 			// tool name that product evidence drops.
@@ -311,6 +318,22 @@ func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, model 
 		}
 	}
 	return callErr
+}
+
+// dispatchFailure names why a model call failed. Other operations have no
+// failure kind.
+func dispatchFailure(operation AgentOperation, timedOut bool, err error) string {
+	if operation != AgentModelAttempt {
+		return ""
+	}
+	if timedOut {
+		return "timeout"
+	}
+	var failure *AgentModelError
+	if errors.As(err, &failure) {
+		return failure.Failure.EvidenceName()
+	}
+	return ""
 }
 
 func (r AgentStageRunner) fail(ctx context.Context, claim AgentClaim, confirmationWait time.Duration, code string) error {

@@ -9,6 +9,7 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/telemetry"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -16,8 +17,10 @@ import (
 // The composition root supplies the tracer and structured log destination.
 // Every span of a run uses the run UUID as its trace ID, so stage claims and
 // restarts in any process join one trace.
-func planningRunEvidence(logger *slog.Logger, tracer trace.Tracer) func(context.Context, planning.AgentRunEvidence) {
+func planningRunEvidence(logger *slog.Logger, tracer trace.Tracer, meter metric.Meter) func(context.Context, planning.AgentRunEvidence) {
+	metrics := newPlanningMetrics(meter)
 	return func(ctx context.Context, event planning.AgentRunEvidence) {
+		metrics.record(ctx, event)
 		fields := []attribute.KeyValue{
 			attribute.String("run_id", event.RunID), attribute.String("stage", event.Stage),
 			attribute.Int64("stage_revision", event.StageRevision), attribute.Int64("event_no", event.EventNo),
@@ -108,8 +111,10 @@ func terminalFields(event planning.AgentRunEvidence) []attribute.KeyValue {
 }
 
 // planningQuotaRejection emits a sanitized operational event for a rejected daily-allowance start.
-func planningQuotaRejection(logger *slog.Logger, tracer trace.Tracer) func(context.Context, planning.DailyAllowanceRejectedError) {
+func planningQuotaRejection(logger *slog.Logger, tracer trace.Tracer, meter metric.Meter) func(context.Context, planning.DailyAllowanceRejectedError) {
+	metrics := newPlanningMetrics(meter)
 	return func(ctx context.Context, rejected planning.DailyAllowanceRejectedError) {
+		metrics.quotaEvent(ctx, "quota_rejected", rejected.Scope)
 		emitOperationalEvent(ctx, logger, tracer, "planning.quota.rejected", "Agent daily allowance rejected", time.Now().UTC(),
 			[]attribute.KeyValue{
 				attribute.String("event_type", "quota_rejected"),
@@ -122,8 +127,10 @@ func planningQuotaRejection(logger *slog.Logger, tracer trace.Tracer) func(conte
 }
 
 // planningQuotaLimitChanged emits a sanitized operational event for a committed admin limit change.
-func planningQuotaLimitChanged(logger *slog.Logger, tracer trace.Tracer) func(context.Context, planning.AgentUsageLimitChangedEvent) {
+func planningQuotaLimitChanged(logger *slog.Logger, tracer trace.Tracer, meter metric.Meter) func(context.Context, planning.AgentUsageLimitChangedEvent) {
+	metrics := newPlanningMetrics(meter)
 	return func(ctx context.Context, changed planning.AgentUsageLimitChangedEvent) {
+		metrics.quotaEvent(ctx, "limit_changed", changed.Scope)
 		emitOperationalEvent(ctx, logger, tracer, "planning.quota.limit_changed", "Agent daily usage limit changed", changed.ChangedAt,
 			[]attribute.KeyValue{
 				attribute.String("event_type", "limit_changed"),

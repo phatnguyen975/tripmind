@@ -56,6 +56,22 @@ var agentProviderFailures = map[AgentProviderFailure]string{
 	AgentProviderUnavailable:     "unavailable",
 }
 
+// EvidenceName is the failure's bounded name in run evidence.
+func (f AgentProviderFailure) EvidenceName() string {
+	switch f {
+	case AgentProviderThrottled:
+		return "throttled"
+	case AgentProviderQuotaExhausted:
+		return "quota_exhausted"
+	case AgentProviderSpendCapReached:
+		return "spend_cap_reached"
+	case AgentProviderUnavailable:
+		return "unavailable"
+	default:
+		return ""
+	}
+}
+
 func (e *AgentModelError) Error() string {
 	return "model provider failure: " + agentProviderFailures[e.Failure]
 }

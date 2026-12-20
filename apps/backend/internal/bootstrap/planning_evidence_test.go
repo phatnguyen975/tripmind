@@ -17,7 +17,7 @@ func TestPlanningQuotaLimitChangedTelemetryIsSanitized(t *testing.T) {
 
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	emit := planningQuotaLimitChanged(logger, noop.NewTracerProvider().Tracer("test"))
+	emit := planningQuotaLimitChanged(logger, noop.NewTracerProvider().Tracer("test"), nil)
 
 	emit(context.Background(), planning.AgentUsageLimitChangedEvent{
 		Scope:         planning.AgentUsageScopeIndividual,
