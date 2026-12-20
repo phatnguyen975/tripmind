@@ -20,7 +20,7 @@ var queueDelayBounds = []float64{0.1, 0.5, 1, 2, 5, 10, 30, 60, 120, 300}
 
 // Bounded label values. Anything else is reported as "other".
 var (
-	metricStates       = []string{"completed", "limited", "failed"}
+	metricStates       = []string{"completed", "limited", "failed", "cancelled"}
 	metricLimits       = []string{"toolLimit", "repairLimit", "processingLimit", "providerLimit", "candidateShortfall"}
 	metricOperations   = []string{"model", "tools", "repair", "cost_check", "validation"}
 	metricFailureKinds = []string{"throttled", "quota_exhausted", "spend_cap_reached", "unavailable", "timeout"}

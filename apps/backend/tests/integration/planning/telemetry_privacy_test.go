@@ -167,7 +167,7 @@ func exchange(t *testing.T, handler http.Handler, s *startServer, method, path, 
 // metricLabelAllowlist is every exported metric with its label keys and the
 // bounded values of each key.
 var metricLabelAllowlist = map[string]map[string][]string{
-	"tripmind.planning.runs.finished":            {"state": {"completed", "limited", "failed", "other"}},
+	"tripmind.planning.runs.finished":            {"state": {"completed", "limited", "failed", "cancelled", "other"}},
 	"tripmind.planning.run.limit_exits":          {"limit": {"toolLimit", "repairLimit", "processingLimit", "providerLimit", "candidateShortfall", "other"}},
 	"tripmind.planning.run.active_processing":    {},
 	"tripmind.planning.run.queue_delay":          {},

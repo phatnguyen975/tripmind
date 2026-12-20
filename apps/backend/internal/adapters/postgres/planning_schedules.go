@@ -95,6 +95,9 @@ type PlanningSchedules struct {
 	// error from it fails the transaction. It exists for tests, has no route and
 	// no setting, and the composition root never sets it.
 	Hook func(ctx context.Context, point SavePoint) error
+	// OnAgentRunCancelled receives the evidence of each Agent run that a
+	// committed Save ends.
+	OnAgentRunCancelled func(context.Context, planning.AgentRunEvidence)
 }
 
 func (s PlanningSchedules) reach(ctx context.Context, point SavePoint) error {
@@ -157,6 +160,7 @@ func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.Sa
 // saveOnce runs one attempt of the Save transaction.
 func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCommand, decide planning.DecideSave, creator, session pgtype.UUID, accounts []pgtype.UUID) (planning.SavedSchedule, error) {
 	var saved planning.SavedSchedule
+	var cancelled []planning.AgentRunEvidence
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
 		if err := lockPlanningPublications(ctx, queries, command.CoveredYears); err != nil {
@@ -218,7 +222,7 @@ func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCo
 		if err != nil {
 			return err
 		}
-		if err := s.insertAccepted(ctx, tx, command, creator, session, accepted); err != nil {
+		if err := s.insertAccepted(ctx, tx, command, creator, session, accepted, &cancelled); err != nil {
 			return err
 		}
 		saved = planning.SavedSchedule{ScheduleID: accepted.ScheduleID}
@@ -231,6 +235,7 @@ func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCo
 		}
 		return planning.SavedSchedule{}, fmt.Errorf("save schedule: %w", err)
 	}
+	reportCancelledRuns(ctx, s.OnAgentRunCancelled, cancelled)
 	_ = s.reach(ctx, SavePointAfterCommit)
 	return saved, nil
 }
@@ -349,7 +354,9 @@ func suppliedSelectionConfirmed(ctx context.Context, queries *planningsql.Querie
 	return selection.Confirmed, err
 }
 
-func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, command planning.SaveCommand, creator, session pgtype.UUID, accepted planning.AcceptedSchedule) error {
+// insertAccepted stores an accepted Save and sets cancelled to the Agent runs
+// it ends.
+func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, command planning.SaveCommand, creator, session pgtype.UUID, accepted planning.AcceptedSchedule, cancelled *[]planning.AgentRunEvidence) error {
 	queries := planningsql.New(tx)
 	schedule, err := parseUUID(accepted.ScheduleID)
 	if err != nil {
@@ -393,9 +400,11 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 	// A closed session takes no more run work, so its pending runs end with it.
 	// Their rows are locked after the session, as every workspace writer does.
 	if accepted.Mode == planning.AgentMode {
-		if err := cancelPendingAgentRuns(ctx, queries, session, pgtype.UUID{}, at, "cancelled"); err != nil {
+		ended, err := cancelPendingAgentRuns(ctx, queries, session, pgtype.UUID{}, at, "cancelled")
+		if err != nil {
 			return fmt.Errorf("cancel the pending Agent runs: %w", err)
 		}
+		*cancelled = ended
 	}
 	return queries.AppendPlanningEvent(ctx, planningsql.AppendPlanningEventParams{
 		SessionID: session, Kind: eventSaveAccepted, OccurredAt: at,

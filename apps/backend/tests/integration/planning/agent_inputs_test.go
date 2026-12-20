@@ -15,7 +15,9 @@ import (
 )
 
 func TestAgentInputChangeFencesRunAndPreservesDraft(t *testing.T) {
-	s := newConfiguredServer(t, serverConfig{published: true, now: at(2026, time.December, 7, 10, 0), agentMode: true})
+	cancelled := &cancelledRuns{}
+	s := newConfiguredServer(t, serverConfig{published: true, now: at(2026, time.December, 7, 10, 0), agentMode: true,
+		cancelled: cancelled.record})
 	insertAgentWorkspace(s, sessionRow{id: readOne, draft: stoppedDraft})
 	service := newAgentAdmissions(s, 1)
 	run, err := service.Start(s.ctx, agentMember(linhID), planning.AgentStartRequest{
@@ -33,6 +35,9 @@ func TestAgentInputChangeFencesRunAndPreservesDraft(t *testing.T) {
 	if err := s.conn.QueryRow(s.ctx, `SELECT state FROM agent_runs WHERE id = $1`, run).Scan(&before); err != nil || before != "processing" {
 		t.Fatalf("rejected edit changed claimed work: %s, %v", before, err)
 	}
+	if reported := cancelled.snapshot(); len(reported) != 0 {
+		t.Fatalf("rejected edits reported cancellations: %+v", reported)
+	}
 	patched := s.patch(t, linhID, readOne, change(1, `"startingPlaceId":"p001"`))
 	s.documentedAs(t, sessionItem, "patch", "200", patched)
 	if patched.Code != http.StatusOK || decode(t, patched)["draftRunId"] != run {
@@ -48,6 +53,7 @@ func TestAgentInputChangeFencesRunAndPreservesDraft(t *testing.T) {
 	if err != nil || !fenced {
 		t.Fatalf("input change fenced old claim = %t, error %v", fenced, err)
 	}
+	requireCancelledEvidence(t, s.store, cancelled, readOne, "inputsChanged", 1)
 }
 
 func TestAgentInputChangeAndStartLockOrder(t *testing.T) {

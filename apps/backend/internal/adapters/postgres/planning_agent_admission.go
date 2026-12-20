@@ -20,6 +20,9 @@ type PlanningAgentAdmissions struct {
 	Pool *pgxpool.Pool
 	// AfterCommit can observe a committed write and report a lost acknowledgement.
 	AfterCommit func() error
+	// OnAgentRunCancelled receives the evidence of each run that a committed
+	// start supersedes.
+	OnAgentRunCancelled func(context.Context, planning.AgentRunEvidence)
 }
 
 var errAgentReceiptRace = errors.New("agent start receipt was concurrently inserted")
@@ -73,6 +76,7 @@ func (a PlanningAgentAdmissions) admitOnce(ctx context.Context, command planning
 	}
 	var result planning.AgentAdmissionResult
 	var committing bool
+	var cancelled []planning.AgentRunEvidence
 	err = pgx.BeginTxFunc(ctx, a.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := planningsql.New(tx)
 		pins, publicationErr := LockAgentAdmissionPublications(ctx, tx, before.Request, command.AdmittedAt)
@@ -144,16 +148,20 @@ func (a PlanningAgentAdmissions) admitOnce(ctx context.Context, command planning
 		if err := q.IncrementDailyUsageCounter(ctx, counterID); err != nil {
 			return err
 		}
-		run, err := queueAgentRun(ctx, q, command, snapshot, pins, actor, session, counterID)
+		run, superseded, err := queueAgentRun(ctx, q, command, snapshot, pins, actor, session, counterID)
 		if err != nil {
 			return err
 		}
+		cancelled = superseded
 		result, err = readAgentAdmissionResult(ctx, q, run, actor, session, false)
 		committing = err == nil
 		return err
 	})
-	if err == nil && committing && a.AfterCommit != nil {
-		err = a.AfterCommit()
+	if err == nil && committing {
+		reportCancelledRuns(ctx, a.OnAgentRunCancelled, cancelled)
+		if a.AfterCommit != nil {
+			err = a.AfterCommit()
+		}
 	}
 	return result, committing, err
 }
@@ -190,15 +198,15 @@ func offeredCheckpoint(result, published []byte) planning.AgentStageData {
 	return data
 }
 
-func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning.AgentAdmissionCommand, snapshot planning.AgentAdmissionSnapshot, pins planning.AgentPublicationPins, actor, session, counterID pgtype.UUID) (pgtype.UUID, error) {
+func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning.AgentAdmissionCommand, snapshot planning.AgentAdmissionSnapshot, pins planning.AgentPublicationPins, actor, session, counterID pgtype.UUID) (pgtype.UUID, []planning.AgentRunEvidence, error) {
 	var none pgtype.UUID
 	inputs, err := json.Marshal(snapshot)
 	if err != nil {
-		return none, err
+		return none, nil, err
 	}
 	release, err := parseUUID(pins.CheckedReleaseID)
 	if err != nil {
-		return none, err
+		return none, nil, err
 	}
 	at := pgtype.Timestamptz{Time: snapshot.AdmittedAt, Valid: true}
 	run, err := q.InsertQueuedAgentRun(ctx, planningsql.InsertQueuedAgentRunParams{
@@ -207,50 +215,75 @@ func queueAgentRun(ctx context.Context, q *planningsql.Queries, command planning
 		ModelProfileVersion: snapshot.ProfileVersion, AdmittedAt: at,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return none, errAgentReceiptRace
+		return none, nil, errAgentReceiptRace
 	}
 	if err != nil {
-		return none, err
+		return none, nil, err
 	}
 	for _, pin := range pins.Calendars {
 		calendar, err := parseUUID(pin.ReleaseID)
 		if err != nil {
-			return none, err
+			return none, nil, err
 		}
 		if err := q.InsertAgentRunCalendarPin(ctx, planningsql.InsertAgentRunCalendarPinParams{
 			RunID: run, CalendarReleaseID: calendar, CalendarYear: int32(pin.Year),
 		}); err != nil {
-			return none, err
+			return none, nil, err
 		}
 	}
 	if err := q.InsertAgentRunInitialProgress(ctx, planningsql.InsertAgentRunInitialProgressParams{
 		RunID: run, RecordedAt: at,
 	}); err != nil {
-		return none, err
+		return none, nil, err
 	}
-	if err := cancelPendingAgentRuns(ctx, q, session, run, at, "superseded"); err != nil {
-		return none, err
+	cancelled, err := cancelPendingAgentRuns(ctx, q, session, run, at, "superseded")
+	if err != nil {
+		return none, nil, err
 	}
 	updated, err := q.SetCurrentAgentRun(ctx, planningsql.SetCurrentAgentRunParams{SessionID: session, RunID: run})
 	if err != nil {
-		return none, err
+		return none, nil, err
 	}
 	if updated != 1 {
-		return none, errors.New("agent admission did not update its locked workspace")
+		return none, nil, errors.New("agent admission did not update its locked workspace")
 	}
-	return run, nil
+	return run, cancelled, nil
 }
 
-func cancelPendingAgentRuns(ctx context.Context, q *planningsql.Queries, session, keepRun pgtype.UUID, at pgtype.Timestamptz, reason string) error {
+// cancelPendingAgentRuns cancels the session's pending runs and returns their
+// terminal evidence, which the caller reports once its transaction commits.
+func cancelPendingAgentRuns(ctx context.Context, q *planningsql.Queries, session, keepRun pgtype.UUID, at pgtype.Timestamptz, reason string) ([]planning.AgentRunEvidence, error) {
 	runs, err := q.LockPendingSessionAgentRuns(ctx, planningsql.LockPendingSessionAgentRunsParams{
 		SessionID: session, KeepRunID: keepRun,
 	})
 	if err != nil || len(runs) == 0 {
-		return err
+		return nil, err
 	}
-	return q.CancelPendingAgentRuns(ctx, planningsql.CancelPendingAgentRunsParams{
+	rows, err := q.CancelPendingAgentRuns(ctx, planningsql.CancelPendingAgentRunsParams{
 		RunIds: runs, FinishedAt: at, Reason: reason,
 	})
+	if err != nil {
+		return nil, err
+	}
+	cancelled := make([]planning.AgentRunEvidence, len(rows))
+	for i, row := range rows {
+		cancelled[i] = planning.AgentRunEvidence{
+			RunID: row.ID.String(), Stage: row.Stage, StageRevision: row.StageRevision,
+			Kind: "terminal", State: "cancelled", Outcome: reason, At: at.Time,
+			ActiveProcessing: time.Duration(row.ProcessingMs) * time.Millisecond,
+		}
+	}
+	return cancelled, nil
+}
+
+// reportCancelledRuns passes committed cancellations to the observer, if any.
+func reportCancelledRuns(ctx context.Context, observe func(context.Context, planning.AgentRunEvidence), cancelled []planning.AgentRunEvidence) {
+	if observe == nil {
+		return
+	}
+	for _, event := range cancelled {
+		observe(ctx, event)
+	}
 }
 
 func enforceDailyAllowance(ctx context.Context, q *planningsql.Queries, session planning.SessionRecord, actor pgtype.UUID, admittedAt time.Time) (pgtype.UUID, error) {

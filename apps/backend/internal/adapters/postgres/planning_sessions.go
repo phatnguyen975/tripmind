@@ -24,6 +24,9 @@ var (
 type PlanningSessions struct {
 	Pool             *pgxpool.Pool
 	AgentModeEnabled bool
+	// OnAgentRunCancelled receives the evidence of each Agent run that a
+	// committed cancellation or input change ends.
+	OnAgentRunCancelled func(context.Context, planning.AgentRunEvidence)
 }
 
 // eventPlanningStarted is the kind of the event a start records.
@@ -214,6 +217,7 @@ func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionI
 		return planning.SessionRecord{}, planning.ErrSessionNotFound
 	}
 	var record planning.SessionRecord
+	var cancelled []planning.AgentRunEvidence
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
 		var agent bool
@@ -244,7 +248,7 @@ func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionI
 			return &planning.SessionClosedError{State: found.State, ScheduleID: found.ScheduleID}
 		}
 		if agent {
-			if err := cancelPendingAgentRuns(ctx, queries, id, pgtype.UUID{},
+			if cancelled, err = cancelPendingAgentRuns(ctx, queries, id, pgtype.UUID{},
 				pgtype.Timestamptz{Time: at, Valid: true}, "cancelled"); err != nil {
 				return err
 			}
@@ -259,6 +263,7 @@ func (s PlanningSessions) CancelSession(ctx context.Context, creatorID, sessionI
 	case err != nil:
 		return planning.SessionRecord{}, fmt.Errorf("cancel planning session: %w", err)
 	}
+	reportCancelledRuns(ctx, s.OnAgentRunCancelled, cancelled)
 	return record, nil
 }
 
@@ -316,6 +321,7 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 
 	var record planning.SessionRecord
 	var current *planning.SessionRecord
+	var cancelled []planning.AgentRunEvidence
 	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
 		agentEdit := false
@@ -347,7 +353,7 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 			return err
 		}
 		if agentEdit && edit.AdvanceInput {
-			if err := cancelPendingAgentRuns(ctx, queries, id, pgtype.UUID{}, params.At, "inputsChanged"); err != nil {
+			if cancelled, err = cancelPendingAgentRuns(ctx, queries, id, pgtype.UUID{}, params.At, "inputsChanged"); err != nil {
 				return err
 			}
 		}
@@ -377,6 +383,7 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 	case err != nil:
 		return planning.SessionRecord{}, fmt.Errorf("edit planning session: %w", err)
 	}
+	reportCancelledRuns(ctx, s.OnAgentRunCancelled, cancelled)
 	return record, nil
 }
 

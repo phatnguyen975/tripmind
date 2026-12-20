@@ -168,6 +168,22 @@ func TestPlanningMetricsDescribeScriptedRuns(t *testing.T) {
 	}
 }
 
+// BR-006: a cancelled run counts with its measured time, apart from the rest.
+func TestPlanningMetricsCountCancelledRuns(t *testing.T) {
+	tel, memory := telemetry.NewInMemory(nil, "dev")
+	emit := planningRunEvidence(tel.Logger, tel.TracerProvider.Tracer(planningMeter), tel.MeterProvider.Meter(planningMeter))
+	emit(t.Context(), planning.AgentRunEvidence{RunID: "8f1c2a4b-0000-439d-9e0f-000000000005", Stage: "generation",
+		Kind: "terminal", State: "cancelled", Outcome: "superseded", ActiveProcessing: 4 * time.Second, At: telemetryNow})
+
+	metrics := collected(t, memory)
+	if got, want := counts(t, metrics, "tripmind.planning.runs.finished"), map[string]int64{"state=cancelled": 1}; got != nil && !sameCounts(got, want) {
+		t.Errorf("finished runs = %v, want %v", got, want)
+	}
+	if active := histogram(t, metrics, "tripmind.planning.run.active_processing"); active.Count != 1 || active.Sum != 4 {
+		t.Errorf("active processing = count %d, sum %v; want 1 and 4", active.Count, active.Sum)
+	}
+}
+
 // FEAT-013-T02.4-AC-2
 func TestPlanningMetricsCountQuotaEvents(t *testing.T) {
 	tel, memory := telemetry.NewInMemory(nil, "dev")

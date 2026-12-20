@@ -47,25 +47,29 @@ func (q *Queries) AdvanceAgentRunSelection(ctx context.Context, arg AdvanceAgent
 	return i, err
 }
 
-const cancelPendingAgentRuns = `-- name: CancelPendingAgentRuns :exec
+const cancelPendingAgentRuns = `-- name: CancelPendingAgentRuns :many
 WITH cancelled AS (
     UPDATE agent_runs
     SET state = 'cancelled', claim_token = NULL, claim_expires_at = NULL, processing_accounted_at = NULL,
         stage_revision = stage_revision + 1, progress_revision = progress_revision + 1,
         progress_code = 'finished', outcome_code = $1::text, finished_at = $2
     WHERE id = ANY($3::uuid[])
-    RETURNING id, stage_revision, finished_at, outcome_code
+    RETURNING id, stage, stage_revision, processing_ms, finished_at, outcome_code
 ), interrupted AS (
     UPDATE agent_run_events e
     SET outcome = 'interrupted', details = e.details || jsonb_build_object('interruptedAt', c.finished_at)
     FROM cancelled c
     WHERE e.run_id = c.id AND e.outcome = 'reserved'
+), finished AS (
+    INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
+    SELECT c.id, COALESCE((SELECT max(event_no) FROM agent_run_events WHERE run_id = c.id), 0) + 1,
+        c.stage_revision, 'progress', c.finished_at, 'succeeded',
+        jsonb_build_object('v', 1, 'milestone', 'finished', 'reason', c.outcome_code)
+    FROM cancelled c
 )
-INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
-SELECT c.id, COALESCE((SELECT max(event_no) FROM agent_run_events WHERE run_id = c.id), 0) + 1,
-    c.stage_revision, 'progress', c.finished_at, 'succeeded',
-    jsonb_build_object('v', 1, 'milestone', 'finished', 'reason', c.outcome_code)
+SELECT c.id, c.stage, c.stage_revision, c.processing_ms
 FROM cancelled c
+ORDER BY c.id
 `
 
 type CancelPendingAgentRunsParams struct {
@@ -74,9 +78,37 @@ type CancelPendingAgentRunsParams struct {
 	RunIds     []pgtype.UUID
 }
 
-func (q *Queries) CancelPendingAgentRuns(ctx context.Context, arg CancelPendingAgentRunsParams) error {
-	_, err := q.db.Exec(ctx, cancelPendingAgentRuns, arg.Reason, arg.FinishedAt, arg.RunIds)
-	return err
+type CancelPendingAgentRunsRow struct {
+	ID            pgtype.UUID
+	Stage         string
+	StageRevision int64
+	ProcessingMs  int32
+}
+
+// It returns each cancelled run with its committed processing time.
+func (q *Queries) CancelPendingAgentRuns(ctx context.Context, arg CancelPendingAgentRunsParams) ([]CancelPendingAgentRunsRow, error) {
+	rows, err := q.db.Query(ctx, cancelPendingAgentRuns, arg.Reason, arg.FinishedAt, arg.RunIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CancelPendingAgentRunsRow
+	for rows.Next() {
+		var i CancelPendingAgentRunsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Stage,
+			&i.StageRevision,
+			&i.ProcessingMs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countPendingAgentRuns = `-- name: CountPendingAgentRuns :one
