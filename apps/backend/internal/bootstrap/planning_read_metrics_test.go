@@ -35,7 +35,7 @@ func TestPlanningReadMetricsExportBoundedCounts(t *testing.T) {
 	for name, want := range map[string]map[string]int64{
 		"tripmind.planning.streams.refused":       {"reason=capacity": 2, "reason=shutdown": 1, "reason=other": 1},
 		"tripmind.planning.streams.reconnects":    {"": 1},
-		"tripmind.planning.status.fallback_reads": {"result=ok": 2, "result=not_found": 1, "result=denied": 1, "result=error": 1, "result=other": 1},
+		"tripmind.planning.status.snapshot_reads": {"result=ok": 2, "result=not_found": 1, "result=denied": 1, "result=error": 1, "result=other": 1},
 	} {
 		if got := counts(t, collectedMetrics, name); got != nil && !sameCounts(got, want) {
 			t.Errorf("%s = %v, want %v", name, got, want)

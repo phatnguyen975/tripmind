@@ -184,7 +184,7 @@ var metricLabelAllowlist = map[string]map[string][]string{
 	"tripmind.planning.streams.open":             {},
 	"tripmind.planning.streams.refused":          {"reason": {"capacity", "shutdown", "other"}},
 	"tripmind.planning.streams.reconnects":       {},
-	"tripmind.planning.status.fallback_reads":    {"result": {"ok", "not_found", "denied", "error", "other"}},
+	"tripmind.planning.status.snapshot_reads":    {"result": {"ok", "not_found", "denied", "error", "other"}},
 }
 
 // pointAttributes are the attributes of every data point of the metric.
@@ -464,7 +464,7 @@ func TestTelemetryKeepsCanariesOutAndMetricLabelsBounded(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"tripmind.planning.runs.finished", "tripmind.planning.quota.events",
-		"tripmind.planning.status.fallback_reads", "tripmind.planning.model.tokens",
+		"tripmind.planning.status.snapshot_reads", "tripmind.planning.model.tokens",
 		"tripmind.planning.violations.blocked", "tripmind.planning.repair.rounds"} {
 		if !seen[name] {
 			t.Errorf("metric %s was not exported, so its labels went unchecked", name)

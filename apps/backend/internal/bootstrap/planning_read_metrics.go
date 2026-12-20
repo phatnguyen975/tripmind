@@ -33,7 +33,9 @@ func planningReadMetrics(meter metric.Meter) planningapi.AgentReadMetrics {
 	}{
 		{&refused, "tripmind.planning.streams.refused", "{stream}", "Refused progress streams, by reason."},
 		{&reconnects, "tripmind.planning.streams.reconnects", "{stream}", "Progress streams opened again for a run in this process."},
-		{&reads, "tripmind.planning.status.fallback_reads", "{read}", "Run snapshot reads, by result."},
+		// The web reads the snapshot on every load as well as after a stream
+		// fails, so this counts all snapshot reads; fallback reads are a part.
+		{&reads, "tripmind.planning.status.snapshot_reads", "{read}", "All run snapshot reads, fallback ones included, by result."},
 	} {
 		counter, err := meter.Int64Counter(c.name, metric.WithUnit(c.unit), metric.WithDescription(c.about))
 		if err != nil {
