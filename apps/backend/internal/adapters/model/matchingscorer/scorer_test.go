@@ -243,6 +243,10 @@ func (pageStore) ListEligibleCandidates(context.Context, string, matching.Candid
 	}}, nil
 }
 
+func (pageStore) RecheckEligibleCandidates(_ context.Context, _ string, ids []string) ([]string, error) {
+	return ids, nil
+}
+
 // TestListingSendsNoIdentity covers FEAT-015-T02.2-AC-1 from the candidate
 // list: no account identifier, name, email or avatar reaches the provider.
 func TestListingSendsNoIdentity(t *testing.T) {

@@ -19,11 +19,11 @@ var matchingModelSettings = map[string]string{
 // TestMatchingScorerFollowsTheDeployment covers FEAT-015-T02.2-AC-4: a
 // configured model replaces the unavailable scorer.
 func TestMatchingScorerFollowsTheDeployment(t *testing.T) {
-	configured, err := matchingScorer(settings(matchingModelSettings))
+	configured, _, err := matchingScorer(settings(matchingModelSettings))
 	if _, ok := configured.(*matchingscorer.Scorer); err != nil || !ok {
 		t.Errorf("configured scorer = %T, %v; want the model adapter", configured, err)
 	}
-	unconfigured, err := matchingScorer(settings(map[string]string{}))
+	unconfigured, _, err := matchingScorer(settings(map[string]string{}))
 	if _, ok := unconfigured.(matching.UnavailableScorer); err != nil || !ok {
 		t.Errorf("unconfigured scorer = %T, %v; want UnavailableScorer", unconfigured, err)
 	}

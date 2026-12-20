@@ -9,6 +9,7 @@ import (
 	"go/token"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,11 @@ type fakeCandidateStore struct {
 	requester  matching.Requester
 	candidates []matching.Candidate
 	filters    []matching.CandidateFilter
+	ineligible []string
+}
+
+func (s *fakeCandidateStore) RecheckEligibleCandidates(_ context.Context, _ string, ids []string) ([]string, error) {
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(s.ineligible, id) }), nil
 }
 
 func (s *fakeCandidateStore) ReadRequester(context.Context, string) (matching.Requester, error) {

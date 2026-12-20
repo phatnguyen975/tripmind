@@ -65,3 +65,29 @@ func (m Matching) ListEligibleCandidates(ctx context.Context, requesterID string
 	}
 	return candidates, nil
 }
+
+// RecheckEligibleCandidates returns which of the candidates are still eligible.
+func (m Matching) RecheckEligibleCandidates(ctx context.Context, requesterID string, candidateIDs []string) ([]string, error) {
+	id, err := parseUUID(requesterID)
+	if err != nil {
+		return nil, matching.ErrAccessDenied
+	}
+	ids := make([]pgtype.UUID, len(candidateIDs))
+	for i, candidateID := range candidateIDs {
+		if ids[i], err = parseUUID(candidateID); err != nil {
+			return nil, fmt.Errorf("parse candidate identifier: %w", err)
+		}
+	}
+	rows, err := matchingsql.New(m.Pool).RecheckEligibleCandidates(ctx, matchingsql.RecheckEligibleCandidatesParams{
+		CandidateIds: ids,
+		RequesterID:  id,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("recheck eligible candidates: %w", err)
+	}
+	eligible := make([]string, len(rows))
+	for i, row := range rows {
+		eligible[i] = formatUUID(row)
+	}
+	return eligible, nil
+}

@@ -36,3 +36,22 @@ WHERE a.role = 'member'
   )
 ORDER BY a.matching_opted_in_at DESC, a.id DESC
 LIMIT sqlc.arg(page_limit)::integer;
+
+-- name: RecheckEligibleCandidates :many
+-- Keep these conditions in step with ListEligibleCandidates.
+SELECT a.id
+FROM accounts a
+WHERE a.id = ANY(sqlc.arg(candidate_ids)::uuid[])
+  AND a.role = 'member'
+  AND a.status = 'active'
+  AND a.matching_opted_in_at IS NOT NULL
+  AND cardinality(a.interest_tags) > 0
+  AND a.id <> sqlc.arg(requester_id)::uuid
+  AND NOT EXISTS (
+      SELECT 1 FROM member_blocks mb
+      WHERE mb.blocker_id = sqlc.arg(requester_id)::uuid AND mb.blocked_id = a.id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM member_blocks mb
+      WHERE mb.blocker_id = a.id AND mb.blocked_id = sqlc.arg(requester_id)::uuid
+  );

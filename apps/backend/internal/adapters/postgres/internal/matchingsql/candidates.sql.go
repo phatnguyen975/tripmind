@@ -118,3 +118,48 @@ func (q *Queries) ReadMatchingRequester(ctx context.Context, id pgtype.UUID) (Re
 	)
 	return i, err
 }
+
+const recheckEligibleCandidates = `-- name: RecheckEligibleCandidates :many
+SELECT a.id
+FROM accounts a
+WHERE a.id = ANY($1::uuid[])
+  AND a.role = 'member'
+  AND a.status = 'active'
+  AND a.matching_opted_in_at IS NOT NULL
+  AND cardinality(a.interest_tags) > 0
+  AND a.id <> $2::uuid
+  AND NOT EXISTS (
+      SELECT 1 FROM member_blocks mb
+      WHERE mb.blocker_id = $2::uuid AND mb.blocked_id = a.id
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM member_blocks mb
+      WHERE mb.blocker_id = a.id AND mb.blocked_id = $2::uuid
+  )
+`
+
+type RecheckEligibleCandidatesParams struct {
+	CandidateIds []pgtype.UUID
+	RequesterID  pgtype.UUID
+}
+
+// Keep these conditions in step with ListEligibleCandidates.
+func (q *Queries) RecheckEligibleCandidates(ctx context.Context, arg RecheckEligibleCandidatesParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, recheckEligibleCandidates, arg.CandidateIds, arg.RequesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

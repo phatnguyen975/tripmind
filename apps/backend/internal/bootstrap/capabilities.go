@@ -50,7 +50,7 @@ func prepareRouteGroupsWithAgentStages(get config.Settings, webOrigin string, st
 		if err != nil {
 			return nil, err
 		}
-		scorer, err := matchingScorer(get)
+		scorer, scoringLimit, err := matchingScorer(get)
 		if err != nil {
 			return nil, err
 		}
@@ -86,7 +86,7 @@ func prepareRouteGroupsWithAgentStages(get config.Settings, webOrigin string, st
 		})
 		// Companion Matching needs the same session and account records.
 		groups = append(groups, func(_ context.Context, router *gin.Engine, pool *pgxpool.Pool) func() {
-			registerMatching(router, pool, accounts, scorer)
+			registerMatching(router, pool, accounts, scorer, scoringLimit)
 			return nil // matching owns no background work to stop
 		})
 	}
