@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import type { HttpClient, SessionAccount } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import {
@@ -9,24 +9,29 @@ import {
   type Announcement,
 } from "@/shared/ui";
 import {
+  blockMatchingMember,
   getMyMatchingConsent,
   matchingQueryKeys,
   optInToMatching,
   optOutOfMatching,
+  submitMemberReport,
 } from "../api/matchingApi";
-import { matchingMessages } from "../locales/messages";
+import type { MatchingCandidate } from "../api/matchingSchemas";
+import { formatMatchingMessage, matchingMessages } from "../locales/messages";
 import { describeMatchingProblem } from "../model/matchingProblem";
+import { BlockedTab } from "../ui/BlockedTab";
+import { BlockMemberDialog } from "../ui/BlockMemberDialog";
+import { CandidatesTab } from "../ui/CandidatesTab";
 import { MatchingAccessState } from "../ui/MatchingAccessState";
 import { MatchingConsentCard } from "../ui/MatchingConsentCard";
 import { MatchingTabs, type MatchingTabId } from "../ui/MatchingTabs";
+import { ReportMemberDialog } from "../ui/ReportMemberDialog";
 
 export interface CompanionsPageProps {
   status: "restoring" | "unauthenticated" | "authenticated";
   account: SessionAccount | null;
   client: HttpClient;
   onSessionExpired?: () => void;
-  renderCandidatesPanel?: () => ReactNode;
-  renderBlockedPanel?: () => ReactNode;
 }
 
 export function CompanionsPage({
@@ -34,8 +39,6 @@ export function CompanionsPage({
   account,
   client,
   onSessionExpired,
-  renderCandidatesPanel,
-  renderBlockedPanel,
 }: CompanionsPageProps) {
   const { locale } = useLocale();
   const msg = matchingMessages[locale];
@@ -43,6 +46,20 @@ export function CompanionsPage({
   const [activeTab, setActiveTab] = useState<MatchingTabId>("candidates");
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+
+  const [blockTarget, setBlockTarget] = useState<MatchingCandidate | null>(
+    null,
+  );
+  const [blockError, setBlockError] = useState<string | null>(null);
+  const blockTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const [reportTarget, setReportTarget] = useState<MatchingCandidate | null>(
+    null,
+  );
+  const [reportError, setReportError] = useState<{
+    kind: "network" | "keyReused" | "notFound" | "error";
+  } | null>(null);
+  const reportTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const accountId = account?.id ?? "";
   const isActiveMember =
@@ -109,6 +126,92 @@ export function CompanionsPage({
         return;
       }
       setUpdateError(msg.consent.updateError);
+    },
+  });
+
+  const blockMutation = useMutation({
+    mutationFn: (candidate: MatchingCandidate) =>
+      blockMatchingMember(client, candidate.memberId, { locale }),
+    onSuccess: (_data, candidate) => {
+      setBlockError(null);
+      setBlockTarget(null);
+      void queryClient.invalidateQueries({
+        queryKey: matchingQueryKeys.candidates(accountId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: matchingQueryKeys.blocks(accountId),
+      });
+      setAnnouncement({
+        id: Date.now(),
+        message: formatMatchingMessage(msg.blockDialog.announcedBlock, {
+          name: candidate.displayName,
+        }),
+      });
+    },
+    onError: (error) => {
+      const problem = describeMatchingProblem(error);
+      if (problem.kind === "unauthenticated") {
+        onSessionExpired?.();
+        return;
+      }
+      setBlockError(
+        problem.kind === "memberNotFound"
+          ? msg.blockDialog.notFound
+          : msg.blockDialog.error,
+      );
+    },
+  });
+
+  const reportMutation = useMutation({
+    mutationFn: ({
+      candidate,
+      reason,
+      idempotencyKey,
+    }: {
+      candidate: MatchingCandidate;
+      reason: string;
+      idempotencyKey: string;
+    }) =>
+      submitMemberReport(
+        client,
+        {
+          reportedMemberId: candidate.memberId,
+          reason,
+          idempotencyKey,
+        },
+        { locale },
+      ),
+    onSuccess: (report) => {
+      setReportError(null);
+      setReportTarget(null);
+      reportTriggerRef.current?.focus();
+      reportTriggerRef.current = null;
+      setAnnouncement({
+        id: Date.now(),
+        message: formatMatchingMessage(msg.reportDialog.success, {
+          reportId: report.reportId,
+        }),
+      });
+    },
+    onError: (error) => {
+      const problem = describeMatchingProblem(error);
+      if (problem.kind === "unauthenticated") {
+        onSessionExpired?.();
+        return;
+      }
+      if (problem.kind === "networkError") {
+        setReportError({ kind: "network" });
+        return;
+      }
+      if (problem.kind === "idempotencyKeyReused") {
+        setReportError({ kind: "keyReused" });
+        return;
+      }
+      if (problem.kind === "memberNotFound") {
+        setReportError({ kind: "notFound" });
+        return;
+      }
+      setReportError({ kind: "error" });
     },
   });
 
@@ -191,14 +294,70 @@ export function CompanionsPage({
                 role="tabpanel"
                 aria-labelledby={`matching-tab-${activeTab}`}
               >
-                {activeTab === "candidates"
-                  ? renderCandidatesPanel?.()
-                  : renderBlockedPanel?.()}
+                {activeTab === "candidates" ? (
+                  <CandidatesTab
+                    accountId={accountId}
+                    client={client}
+                    onSessionExpired={onSessionExpired}
+                    onRequestBlock={(candidate, trigger) => {
+                      blockTriggerRef.current = trigger;
+                      setBlockError(null);
+                      setBlockTarget(candidate);
+                    }}
+                    onRequestReport={(candidate, trigger) => {
+                      reportTriggerRef.current = trigger;
+                      setReportError(null);
+                      setReportTarget(candidate);
+                    }}
+                  />
+                ) : (
+                  <BlockedTab
+                    accountId={accountId}
+                    client={client}
+                    onSessionExpired={onSessionExpired}
+                    onUnblocked={(member) => {
+                      setAnnouncement({
+                        id: Date.now(),
+                        message: formatMatchingMessage(
+                          msg.blocked.announcedUnblock,
+                          { name: member.displayName },
+                        ),
+                      });
+                    }}
+                  />
+                )}
               </div>
             </section>
           ) : null}
         </>
       ) : null}
+
+      <BlockMemberDialog
+        candidate={blockTarget}
+        isSubmitting={blockMutation.isPending}
+        errorMessage={blockError}
+        onConfirm={(candidate) => blockMutation.mutate(candidate)}
+        onCancel={() => {
+          setBlockTarget(null);
+          setBlockError(null);
+          blockTriggerRef.current?.focus();
+          blockTriggerRef.current = null;
+        }}
+      />
+
+      <ReportMemberDialog
+        key={reportTarget?.memberId ?? "closed"}
+        candidate={reportTarget}
+        isSubmitting={reportMutation.isPending}
+        submitError={reportError}
+        onSubmit={(payload) => reportMutation.mutate(payload)}
+        onClose={() => {
+          setReportTarget(null);
+          setReportError(null);
+          reportTriggerRef.current?.focus();
+          reportTriggerRef.current = null;
+        }}
+      />
     </div>
   );
 }
