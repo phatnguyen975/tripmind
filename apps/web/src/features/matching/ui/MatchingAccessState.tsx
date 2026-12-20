@@ -5,9 +5,15 @@ import { matchingMessages } from "../locales/messages";
 
 export interface MatchingAccessStateProps {
   kind: "signedOut" | "forbidden";
+  signInBody?: string;
+  forbiddenBody?: string;
 }
 
-export function MatchingAccessState({ kind }: MatchingAccessStateProps) {
+export function MatchingAccessState({
+  kind,
+  signInBody,
+  forbiddenBody,
+}: MatchingAccessStateProps) {
   const { locale } = useLocale();
   const msg = matchingMessages[locale].access;
 
@@ -18,7 +24,9 @@ export function MatchingAccessState({ kind }: MatchingAccessStateProps) {
           {kind === "signedOut" ? msg.signInTitle : msg.forbiddenTitle}
         </h1>
         <p className="text-sm text-[var(--muted)]">
-          {kind === "signedOut" ? msg.signInBody : msg.forbiddenBody}
+          {kind === "signedOut"
+            ? (signInBody ?? msg.signInBody)
+            : (forbiddenBody ?? msg.forbiddenBody)}
         </p>
       </div>
       {kind === "signedOut" ? (

@@ -28,6 +28,10 @@ export {
 } from "./model/matchingProblem";
 export { formatMatchingTimestamp } from "./model/formatTimestamp";
 export {
+  AdminMemberReportsPage,
+  type AdminMemberReportsPageProps,
+} from "./pages/AdminMemberReportsPage";
+export {
   CompanionsPage,
   type CompanionsPageProps,
 } from "./pages/CompanionsPage";
