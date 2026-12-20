@@ -52,7 +52,7 @@ describe("AdminMemberReportsPage", () => {
   it("renders sign-in gate for signed-out callers without fetching reports", () => {
     const request = vi.fn();
     renderPage({
-      status: "signedOut",
+      status: "unauthenticated",
       account: null,
       client: { request } as unknown as HttpClient,
     });

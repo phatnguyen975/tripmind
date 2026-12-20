@@ -56,7 +56,10 @@ import {
   GroupDetailsRoute,
   JoinRoute,
 } from "@/app/routes/groupsRoutes";
-import { CompanionsRoute } from "@/app/routes/matchingRoutes";
+import {
+  AdminMemberReportsRoute,
+  CompanionsRoute,
+} from "@/app/routes/matchingRoutes";
 
 function AdminPromotionsRoute() {
   const { status, account, httpClient } = useSession();
@@ -132,6 +135,10 @@ export function AppRoutes() {
         />
         <Route path="/admin/agent-limits" element={<AgentLimitsRoute />} />
         <Route path="/admin/stop-reports" element={<AdminStopReportsRoute />} />
+        <Route
+          path="/admin/member-reports"
+          element={<AdminMemberReportsRoute />}
+        />
         <Route
           path="/admin/stop-reports/:reportId"
           element={<AdminStopReportDetailRoute />}

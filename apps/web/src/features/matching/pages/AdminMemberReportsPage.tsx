@@ -20,7 +20,7 @@ import { MatchingAccessState } from "../ui/MatchingAccessState";
 const ADMIN_REPORTS_PAGE_LIMIT = 20;
 
 export interface AdminMemberReportsPageProps {
-  status: "loading" | "signedOut" | "authenticated";
+  status: "restoring" | "unauthenticated" | "authenticated";
   account: SessionAccount | null;
   client: HttpClient;
   onSessionExpired: () => void;
@@ -142,7 +142,7 @@ export function AdminMemberReportsPage({
     };
   }, [fetchReports, reloadNonce]);
 
-  if (status === "loading") {
+  if (status === "restoring") {
     return (
       <Panel className="mx-auto w-full max-w-[48rem]">
         <p className="text-sm text-[var(--muted)]">{msg.loading}</p>
@@ -150,7 +150,7 @@ export function AdminMemberReportsPage({
     );
   }
 
-  if (status === "signedOut" || !account) {
+  if (status === "unauthenticated" || !account) {
     return (
       <MatchingAccessState kind="signedOut" signInBody={msg.accessSignInBody} />
     );

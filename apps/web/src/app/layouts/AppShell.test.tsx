@@ -93,7 +93,11 @@ describe("Shared header Stop reports link (FEAT-011-T04.2)", () => {
       const link = await screen.findByRole("link", { name: "Stop reports" });
       const nav = screen.getByRole("navigation", { name: "Main navigation" });
       const names = [...nav.querySelectorAll("a")].map((a) => a.textContent);
-      expect(names.slice(-2)).toEqual(["Agent Mode limits", "Stop reports"]);
+      expect(names.slice(-3)).toEqual([
+        "Agent Mode limits",
+        "Stop reports",
+        "Member reports",
+      ]);
       expect(link).toHaveAttribute("href", "/admin/stop-reports");
       expect(link).toHaveAttribute("aria-current", "page");
     },
