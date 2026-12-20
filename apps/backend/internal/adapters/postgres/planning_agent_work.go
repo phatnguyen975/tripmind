@@ -128,25 +128,28 @@ func (w PlanningAgentWork) lockEligibleAgentWork(ctx context.Context, tx pgx.Tx,
 }
 
 func (w PlanningAgentWork) PublishProgress(ctx context.Context, claim planning.AgentClaim, progress planning.AgentProgress) error {
-	return w.publishAgentProgress(ctx, claim, nil, nil, progress)
+	_, err := w.publishAgentProgress(ctx, claim, nil, nil, progress)
+	return err
 }
 
 // publishAgentProgress commits one progress step under the current claim. A
 // selection proposal becomes the run's first selection revision in the same
-// transaction.
-func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim planning.AgentClaim, data *planning.AgentStageData, selection []byte, progress planning.AgentProgress) error {
+// transaction. It returns the run's usage as recorded by that commit.
+func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim planning.AgentClaim, data *planning.AgentStageData, selection []byte, progress planning.AgentProgress) (planning.AgentUsage, error) {
 	if err := progress.ValidateFor(claim.Stage); err != nil {
-		return err
+		return planning.AgentUsage{}, err
 	}
 	state := progress.State
 	if state == "" {
 		state = "processing"
 	}
-	return w.withCurrentClaim(ctx, claim, func(q *planningsql.Queries, id pgtype.UUID, at, _ pgtype.Timestamptz) error {
+	var committed planning.AgentUsage
+	err := w.withCurrentClaim(ctx, claim, func(q *planningsql.Queries, id pgtype.UUID, at, _ pgtype.Timestamptz) error {
 		accounting, err := q.ReadAgentDispatchUsage(ctx, id)
 		if err != nil {
 			return err
 		}
+		committed = agentUsage(accounting)
 		if state == "completed" {
 			checks, err := q.ReadAgentMandatoryCheckOutcomes(ctx, planningsql.ReadAgentMandatoryCheckOutcomesParams{
 				RunID: id, StageRevision: claim.StageRevision, SelectionRevision: claim.SelectionRevision,
@@ -171,6 +174,9 @@ func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim plann
 			if err := writeAgentDispatchUsage(ctx, q, id, at, usage); err != nil {
 				return err
 			}
+			// The column holds whole milliseconds, rounded up.
+			usage.Processing = time.Duration(agentMilliseconds(usage.Processing)) * time.Millisecond
+			committed = usage
 		}
 		var selectionRevision *int64
 		if selection != nil {
@@ -198,6 +204,10 @@ func (w PlanningAgentWork) publishAgentProgress(ctx context.Context, claim plann
 			State: state,
 		})
 	})
+	if err != nil {
+		return planning.AgentUsage{}, err
+	}
+	return committed, nil
 }
 
 // withCurrentClaim follows the workspace write order and keeps the guarded

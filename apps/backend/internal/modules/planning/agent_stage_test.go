@@ -32,9 +32,9 @@ func (s *isolatedAgentStageStore) LoadAgentStage(context.Context, AgentClaim) (A
 	return s.input, nil
 }
 
-func (s *isolatedAgentStageStore) CommitAgentStage(_ context.Context, _ AgentClaim, data *AgentStageData, progress AgentProgress) error {
+func (s *isolatedAgentStageStore) CommitAgentStage(_ context.Context, _ AgentClaim, data *AgentStageData, progress AgentProgress) (AgentUsage, error) {
 	s.progress, s.result = progress, data
-	return nil
+	return s.input.Usage, nil
 }
 
 func (s *isolatedAgentStageStore) ReserveDispatch(_ context.Context, _ AgentClaim, request AgentDispatchRequest) (AgentDispatchReservation, error) {

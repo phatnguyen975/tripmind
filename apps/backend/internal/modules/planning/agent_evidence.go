@@ -23,13 +23,15 @@ type AgentEvidenceViolation struct {
 }
 
 type AgentAttemptEvidence struct {
-	Tool           string                   `json:"tool,omitempty"`
-	Origin         string                   `json:"origin,omitempty"`
-	ArgumentsValid *bool                    `json:"argumentsValid,omitempty"`
-	InputTokens    *int64                   `json:"inputTokens,omitempty"`
-	OutputTokens   *int64                   `json:"outputTokens,omitempty"`
-	CostMicros     *int64                   `json:"costMicros,omitempty"`
-	Violations     []AgentEvidenceViolation `json:"violations,omitempty"`
+	Tool           string `json:"tool,omitempty"`
+	Origin         string `json:"origin,omitempty"`
+	ArgumentsValid *bool  `json:"argumentsValid,omitempty"`
+	InputTokens    *int64 `json:"inputTokens,omitempty"`
+	OutputTokens   *int64 `json:"outputTokens,omitempty"`
+	// CacheReadTokens is set only when the provider reported cached input.
+	CacheReadTokens *int64                   `json:"cacheReadTokens,omitempty"`
+	CostMicros      *int64                   `json:"costMicros,omitempty"`
+	Violations      []AgentEvidenceViolation `json:"violations,omitempty"`
 }
 
 func (e AgentAttemptEvidence) Sanitized() AgentAttemptEvidence {
@@ -43,6 +45,7 @@ func (e AgentAttemptEvidence) Sanitized() AgentAttemptEvidence {
 	}
 	e.InputTokens = nonnegativeAgentUsage(e.InputTokens)
 	e.OutputTokens = nonnegativeAgentUsage(e.OutputTokens)
+	e.CacheReadTokens = nonnegativeAgentUsage(e.CacheReadTokens)
 	e.CostMicros = nonnegativeAgentUsage(e.CostMicros)
 	if e.Tool != "validate_plan" || len(e.Violations) == 0 {
 		e.Violations = nil
@@ -126,4 +129,14 @@ type AgentRunEvidence struct {
 	At                time.Time
 	Duration          time.Duration
 	Attempt           AgentAttemptEvidence
+	// Operation names a dispatch's work: model, tools, repair, cost_check or
+	// validation. Model is the profile's model on a model call.
+	Operation string
+	Model     string
+	// State, ActiveProcessing, QueueWait and ConfirmationWait describe a
+	// terminal event. ActiveProcessing is the run's committed processing time.
+	State            string
+	ActiveProcessing time.Duration
+	QueueWait        time.Duration
+	ConfirmationWait time.Duration
 }

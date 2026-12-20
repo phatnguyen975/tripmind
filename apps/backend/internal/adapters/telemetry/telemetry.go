@@ -100,7 +100,7 @@ func build(stdout io.Writer, version string, spans sdktrace.SpanProcessor, reade
 		attribute.String("service.name", ServiceName),
 		attribute.String("service.version", version),
 	)
-	traceOptions := []sdktrace.TracerProviderOption{sdktrace.WithResource(res)}
+	traceOptions := []sdktrace.TracerProviderOption{sdktrace.WithResource(res), sdktrace.WithIDGenerator(newRunTraceIDs())}
 	if spans != nil {
 		traceOptions = append(traceOptions, sdktrace.WithSpanProcessor(spans))
 	}

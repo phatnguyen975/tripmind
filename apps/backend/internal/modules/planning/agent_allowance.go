@@ -31,6 +31,24 @@ const (
 	AgentValidationCheck
 )
 
+// EvidenceName is the bounded operation label of dispatch evidence.
+func (o AgentOperation) EvidenceName() string {
+	switch o {
+	case AgentModelAttempt:
+		return "model"
+	case AgentOptionalToolBatch:
+		return "tools"
+	case AgentRepairRound:
+		return "repair"
+	case AgentCostCheck:
+		return "cost_check"
+	case AgentValidationCheck:
+		return "validation"
+	default:
+		return ""
+	}
+}
+
 type AgentWorkAllowance struct {
 	ToolAttempts   int
 	RepairRounds   int

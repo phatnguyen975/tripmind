@@ -63,8 +63,8 @@ func (s *gatewayStore) LoadAgentStage(context.Context, AgentClaim) (AgentStageIn
 	return input, nil
 }
 
-func (s *gatewayStore) CommitAgentStage(context.Context, AgentClaim, *AgentStageData, AgentProgress) error {
-	return nil
+func (s *gatewayStore) CommitAgentStage(context.Context, AgentClaim, *AgentStageData, AgentProgress) (AgentUsage, error) {
+	return s.input.Usage, nil
 }
 
 func (s *gatewayStore) ReserveDispatch(_ context.Context, _ AgentClaim, request AgentDispatchRequest) (AgentDispatchReservation, error) {

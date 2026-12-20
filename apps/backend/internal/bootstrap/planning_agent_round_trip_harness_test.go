@@ -374,8 +374,8 @@ func (s *tripStore) LoadAgentStage(context.Context, planning.AgentClaim) (planni
 	return s.input, nil
 }
 
-func (s *tripStore) CommitAgentStage(context.Context, planning.AgentClaim, *planning.AgentStageData, planning.AgentProgress) error {
-	return nil
+func (s *tripStore) CommitAgentStage(context.Context, planning.AgentClaim, *planning.AgentStageData, planning.AgentProgress) (planning.AgentUsage, error) {
+	return s.input.Usage, nil
 }
 
 func (s *tripStore) ReserveDispatch(_ context.Context, _ planning.AgentClaim, request planning.AgentDispatchRequest) (planning.AgentDispatchReservation, error) {

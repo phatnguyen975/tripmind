@@ -257,7 +257,7 @@ func TestAgentInterruptedGenerationStaysChargedAndFenced(t *testing.T) {
 	}
 	run, workspace := p.kept(t), p.workspace(t)
 	completed := planning.AgentProgress{State: "completed", Milestone: "finished"}
-	if err := later.CommitAgentStage(p.ctx, claim, &data, completed); !errors.Is(err, planning.ErrAgentClaimStale) {
+	if _, err := later.CommitAgentStage(p.ctx, claim, &data, completed); !errors.Is(err, planning.ErrAgentClaimStale) {
 		t.Errorf("commit of the expired claim = %v", err)
 	}
 	if err := later.SettleDispatch(p.ctx, claim, reserved, planning.AgentDispatchSettlement{
@@ -282,7 +282,7 @@ func TestAgentInterruptedGenerationStaysChargedAndFenced(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := later.CommitAgentStage(p.ctx, recovered, &data, completed); err != nil {
+	if _, err := later.CommitAgentStage(p.ctx, recovered, &data, completed); err != nil {
 		t.Fatalf("completion with the checks made before the restart: %v", err)
 	}
 	if draft := p.draft(t); draft.Provenance == nil || draft.Provenance.RunID != p.runID {

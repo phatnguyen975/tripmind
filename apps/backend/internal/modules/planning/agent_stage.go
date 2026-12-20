@@ -108,7 +108,8 @@ type AgentStageStore interface {
 	// BeginAgentStage records what a stage starts from. It is called before
 	// the stage's work, and repeats on a later claim without changing that.
 	BeginAgentStage(context.Context, AgentClaim) error
-	CommitAgentStage(context.Context, AgentClaim, *AgentStageData, AgentProgress) error
+	// CommitAgentStage returns the run's usage as committed with the progress.
+	CommitAgentStage(context.Context, AgentClaim, *AgentStageData, AgentProgress) (AgentUsage, error)
 	ReserveDispatch(context.Context, AgentClaim, AgentDispatchRequest) (AgentDispatchReservation, error)
 	SettleDispatch(context.Context, AgentClaim, AgentDispatchReservation, AgentDispatchSettlement) error
 }
@@ -150,7 +151,7 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 
 	input, err := r.Store.LoadAgentStage(ctx, claim)
 	if errors.Is(err, ErrAgentCheckpointInvalid) {
-		return true, r.fail(ctx, claim, "checkpointUnavailable")
+		return true, r.fail(ctx, claim, 0, "checkpointUnavailable")
 	}
 	if err != nil {
 		return true, err
@@ -171,7 +172,7 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 		return true, stageCtx.Err()
 	}
 	if err != nil || !profile.matches(claim.ProfileVersion) {
-		return true, r.fail(ctx, claim, "profileUnavailable")
+		return true, r.fail(ctx, claim, input.ConfirmationWait, "profileUnavailable")
 	}
 
 	if err := r.Store.BeginAgentStage(stageCtx, claim); err != nil {
@@ -188,7 +189,7 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 			}
 			data = data.ForSelection(claim.SelectionRevision)
 			data.retain(latest)
-			if err := r.commit(ctx, claim, &data, progress); err != nil {
+			if err := r.commit(ctx, claim, input.ConfirmationWait, &data, progress); err != nil {
 				return err
 			}
 			latest = data
@@ -198,7 +199,7 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 			if call == nil {
 				return errors.New("agent dispatch is missing its work")
 			}
-			return r.dispatch(ctx, claim, request, func(ctx context.Context) ([]AgentAttemptReport, error) {
+			return r.dispatch(ctx, claim, profile.Model, request, func(ctx context.Context) ([]AgentAttemptReport, error) {
 				outcomes, err := call(ctx)
 				reports := make([]AgentAttemptReport, len(outcomes))
 				for i, outcome := range outcomes {
@@ -208,7 +209,7 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 			})
 		},
 		DispatchObserved: func(ctx context.Context, request AgentDispatchRequest, call func(context.Context) ([]AgentAttemptReport, error)) error {
-			return r.dispatch(ctx, claim, request, call)
+			return r.dispatch(ctx, claim, profile.Model, request, call)
 		},
 	}
 	output, err := r.Execute(stageCtx, stage)
@@ -233,7 +234,7 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 	if output.Progress.State == "completed" && (latest.Result == nil || latest.Result.Value.Validation != "valid") {
 		return true, errors.New("agent stage completion requires a valid checked result")
 	}
-	return true, r.commit(ctx, claim, &latest, output.Progress)
+	return true, r.commit(ctx, claim, input.ConfirmationWait, &latest, output.Progress)
 }
 
 func (p AgentExecutionProfile) matches(version string) bool {
@@ -242,7 +243,11 @@ func (p AgentExecutionProfile) matches(version string) bool {
 		strings.TrimSpace(p.PromptRevision) != "" && strings.TrimSpace(p.ToolSchemaRevision) != ""
 }
 
-func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, request AgentDispatchRequest, call func(context.Context) ([]AgentAttemptReport, error)) error {
+func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, model string, request AgentDispatchRequest, call func(context.Context) ([]AgentAttemptReport, error)) error {
+	operation := request.Operation.EvidenceName()
+	if request.Operation != AgentModelAttempt {
+		model = ""
+	}
 	if call == nil {
 		return errors.New("agent dispatch is missing its work")
 	}
@@ -269,7 +274,8 @@ func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, reques
 	cancel()
 	if len(reports) == 0 {
 		// Recovery keeps the reservation when there is no reliable outcome.
-		r.observe(ctx, claim, AgentRunEvidence{Kind: "dispatch", EventNo: reservation.FirstEventNo, Outcome: "unknown", At: completedAt})
+		r.observe(ctx, claim, AgentRunEvidence{Kind: "dispatch", EventNo: reservation.FirstEventNo, Outcome: "unknown", At: completedAt,
+			Operation: operation, Model: model})
 		return ErrAgentStageInterrupted
 	}
 	outcomes := make([]AgentAttemptOutcome, len(reports))
@@ -294,6 +300,7 @@ func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, reques
 		event := r.observe(ctx, claim, AgentRunEvidence{
 			Kind: "dispatch", EventNo: reservation.FirstEventNo + int64(i), Outcome: string(outcome),
 			At: completedAt, Duration: completedAt.Sub(startedAt), Attempt: evidence[i],
+			Operation: operation, Model: model,
 		})
 		if r.IsolatedAttempts != nil {
 			// The evaluation record holds the call as it was made, including a
@@ -306,11 +313,13 @@ func (r AgentStageRunner) dispatch(ctx context.Context, claim AgentClaim, reques
 	return callErr
 }
 
-func (r AgentStageRunner) fail(ctx context.Context, claim AgentClaim, code string) error {
-	return r.commit(ctx, claim, nil, AgentProgress{Milestone: "finished", State: "failed", Outcome: code})
+func (r AgentStageRunner) fail(ctx context.Context, claim AgentClaim, confirmationWait time.Duration, code string) error {
+	return r.commit(ctx, claim, confirmationWait, nil, AgentProgress{Milestone: "finished", State: "failed", Outcome: code})
 }
 
-func (r AgentStageRunner) commit(ctx context.Context, claim AgentClaim, data *AgentStageData, progress AgentProgress) error {
+// commit saves progress. A terminal state also reports the run's committed
+// processing time and the waits before this claim, once per run.
+func (r AgentStageRunner) commit(ctx context.Context, claim AgentClaim, confirmationWait time.Duration, data *AgentStageData, progress AgentProgress) error {
 	if err := progress.ValidateFor(claim.Stage); err != nil {
 		return err
 	}
@@ -319,7 +328,8 @@ func (r AgentStageRunner) commit(ctx context.Context, claim AgentClaim, data *Ag
 			return err
 		}
 	}
-	if err := r.Store.CommitAgentStage(ctx, claim, data, progress); err != nil {
+	usage, err := r.Store.CommitAgentStage(ctx, claim, data, progress)
+	if err != nil {
 		return err
 	}
 	r.notify(claim.RunID)
@@ -332,6 +342,13 @@ func (r AgentStageRunner) commit(ctx context.Context, claim AgentClaim, data *Ag
 		outcome = progress.Milestone
 	}
 	r.observe(ctx, claim, AgentRunEvidence{Kind: kind, Outcome: outcome, At: r.Now()})
+	switch progress.State {
+	case "completed", "limited", "failed":
+		r.observe(ctx, claim, AgentRunEvidence{
+			Kind: "terminal", State: progress.State, Outcome: progress.Outcome, At: r.Now(),
+			ActiveProcessing: usage.Processing, QueueWait: claim.QueueWait, ConfirmationWait: confirmationWait,
+		})
+	}
 	return nil
 }
 

@@ -38,9 +38,9 @@ func (s *generationStore) LoadAgentStage(context.Context, AgentClaim) (AgentStag
 	return s.input, nil
 }
 
-func (s *generationStore) CommitAgentStage(_ context.Context, _ AgentClaim, data *AgentStageData, progress AgentProgress) error {
+func (s *generationStore) CommitAgentStage(_ context.Context, _ AgentClaim, data *AgentStageData, progress AgentProgress) (AgentUsage, error) {
 	s.commits = append(s.commits, recordedCommit{data, progress})
-	return nil
+	return s.input.Usage, nil
 }
 
 func (s *generationStore) ReserveDispatch(_ context.Context, _ AgentClaim, request AgentDispatchRequest) (AgentDispatchReservation, error) {

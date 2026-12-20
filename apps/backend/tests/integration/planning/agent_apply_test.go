@@ -305,7 +305,7 @@ func saveResult(t *testing.T, p proposalRead, claim planning.AgentClaim, data *p
 		}
 	}
 	data.Keep(*claim.SelectionRevision, validation, projection)
-	if err := p.work.CommitAgentStage(p.ctx, claim, data, planning.AgentProgress{Milestone: "checkingSchedule"}); err != nil {
+	if _, err := p.work.CommitAgentStage(p.ctx, claim, data, planning.AgentProgress{Milestone: "checkingSchedule"}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -327,7 +327,7 @@ func TestAgentLateResultChangesNothing(t *testing.T) {
 			run, workspace := p.kept(t), p.workspace(t)
 
 			completed := planning.AgentProgress{State: "completed", Milestone: "finished"}
-			if err := p.work.CommitAgentStage(p.ctx, claim, &data, completed); !errors.Is(err, planning.ErrAgentClaimStale) {
+			if _, err := p.work.CommitAgentStage(p.ctx, claim, &data, completed); !errors.Is(err, planning.ErrAgentClaimStale) {
 				t.Errorf("late commit = %v", err)
 			}
 			if now := p.kept(t); now != run {
@@ -338,7 +338,7 @@ func TestAgentLateResultChangesNothing(t *testing.T) {
 			}
 
 			p.exec(`UPDATE planning_sessions SET `+guard.restore+` WHERE id = $1`, readOne)
-			if err := p.work.CommitAgentStage(p.ctx, claim, &data, completed); err != nil {
+			if _, err := p.work.CommitAgentStage(p.ctx, claim, &data, completed); err != nil {
 				t.Fatal(err)
 			}
 			requireAppliedDraft(t, p, 4, appliedDraft(p, 1, outcomeOf(t, p).ProgressRevision))
@@ -369,7 +369,7 @@ func TestAgentResultThatIsNotValidKeepsTheDraft(t *testing.T) {
 			if tc.noData {
 				last = nil
 			}
-			if err := p.work.CommitAgentStage(p.ctx, claim, last, tc.outcome); err != nil {
+			if _, err := p.work.CommitAgentStage(p.ctx, claim, last, tc.outcome); err != nil {
 				t.Fatal(err)
 			}
 			got := outcomeOf(t, p)
