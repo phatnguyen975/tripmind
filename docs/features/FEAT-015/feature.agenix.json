@@ -18,7 +18,7 @@
       "revision": "e2fd6718ed51f41cda32e58a534179932442c4d0"
     }
   ],
-  "status": "IN-PROGRESS",
+  "status": "DONE",
   "delivery-strategy": {
     "approach": "contract-first",
     "summary": "Deliver the Go backend and React web application as independently verifiable tracks coordinated by the pinned FEAT-015 OpenAPI contract. The backend maintainer owns the matching module, PostgreSQL migration and sqlc queries (accounts index, member_blocks, member_reports), a dedicated matching Model Adapter port with its own provider credential, quota, spending cap, and concurrency limit isolated from planning, and HTTP handlers, verified with fake-model application checks (TS-14), httptest contract checks (TS-03), and disposable PostgreSQL 18 integration tests (TS-02). The web maintainer owns features/matching, /companions and /admin/member-reports routes, AppShell role-gated navigation, and the InterestsPanel status touchpoint, verified with Vitest component checks (TS-07) against contract-aligned responses. Engineering integrates both tracks through Chromium, the running Go API, and isolated PostgreSQL 18 with a controlled model provider substitute, covering consent, scored listing, post-model rechecks, 503 unavailability, blocks, idempotent reports, admin listing, accessibility, and responsive layout (TS-06, TS-08, TS-15, TestLiveContracts).",
