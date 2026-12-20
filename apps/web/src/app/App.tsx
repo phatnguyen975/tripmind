@@ -56,6 +56,7 @@ import {
   GroupDetailsRoute,
   JoinRoute,
 } from "@/app/routes/groupsRoutes";
+import { CompanionsRoute } from "@/app/routes/matchingRoutes";
 
 function AdminPromotionsRoute() {
   const { status, account, httpClient } = useSession();
@@ -110,6 +111,7 @@ export function AppRoutes() {
         <Route path="/groups" element={<GroupsRoute />} />
         <Route path="/groups/:groupId" element={<GroupDetailsRoute />} />
         <Route path="/join" element={<JoinRoute />} />
+        <Route path="/companions" element={<CompanionsRoute />} />
         <Route path="/plans" element={<PlansRoute />} />
         <Route path="/plans/new" element={<NewPlanRoute />} />
         <Route path="/plans/:sessionId" element={<PlannerRoute />} />

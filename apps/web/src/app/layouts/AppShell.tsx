@@ -8,6 +8,7 @@ import {
   businessInvitationMessages,
 } from "@/features/accounts";
 import { groupMessages } from "@/features/groups";
+import { matchingMessages } from "@/features/matching";
 import { getPlaceMessages } from "@/features/places";
 import { agentLimitsMessages, plansMessages } from "@/features/plans";
 import { publishingMessages } from "@/features/publishing";
@@ -149,6 +150,16 @@ export function AppShell({ onSignOut }: AppShellProps) {
                     {groupMessages[locale].nav}
                   </NavLink>
                 )}
+              {status === "authenticated" && account?.role === "member" && (
+                <NavLink
+                  to="/companions"
+                  className={({ isActive }) =>
+                    `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                  }
+                >
+                  {matchingMessages[locale].nav}
+                </NavLink>
+              )}
               {status === "authenticated" && account?.role === "member" && (
                 <NavLink
                   to="/my-places"
