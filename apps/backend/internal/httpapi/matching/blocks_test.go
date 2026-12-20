@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -116,6 +117,18 @@ func TestBlockEndpoints(t *testing.T) {
 		}
 		if problem.Type != "urn:tripmind:problem:invalid-matching-query" {
 			t.Fatalf("problem.Type = %q; want invalid-matching-query", problem.Type)
+		}
+	})
+
+	t.Run("GET /matching/blocks refuses an unreadable query pair", func(t *testing.T) {
+		for _, query := range []string{"cursor=%zz", "cursor=abc;", "limit=%", "limit=51;x=1", "foo=%zz"} {
+			req := httptest.NewRequest(http.MethodGet, "/matching/blocks?"+query, nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "urn:tripmind:problem:invalid-matching-query") {
+				t.Errorf("%s = %d %s; want 400 invalid-matching-query", query, rec.Code, rec.Body.String())
+			}
 		}
 	})
 }

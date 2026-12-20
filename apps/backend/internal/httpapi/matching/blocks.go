@@ -77,8 +77,11 @@ func handleListBlocks(svc BlockManager) gin.HandlerFunc {
 }
 
 func parseBlocksQuery(c *gin.Context) (matching.ListBlocksQuery, bool) {
-	values := c.Request.URL.Query()
+	values, unreadable := readQuery(c.Request.URL.RawQuery)
 	var query matching.ListBlocksQuery
+	if len(unreadable) > 0 {
+		return query, false
+	}
 	for key, list := range values {
 		if len(list) != 1 {
 			return matching.ListBlocksQuery{}, false
