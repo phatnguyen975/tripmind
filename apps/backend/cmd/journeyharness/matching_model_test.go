@@ -82,6 +82,7 @@ func TestMatchingModelScriptedFailureAndReset(t *testing.T) {
 	}
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d; want 503", resp.StatusCode)
 	}
 
 	// Subsequent request falls back to auto-scoring.
@@ -156,7 +157,7 @@ func TestMatchingModelForwardsOtherHosts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RoundTrip error = %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if !called {
 		t.Fatal("expected non-matching host to be forwarded")
 	}
