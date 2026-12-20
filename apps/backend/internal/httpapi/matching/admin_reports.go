@@ -42,8 +42,11 @@ func handleListAdminReports(svc AdminReportReader) gin.HandlerFunc {
 }
 
 func parseAdminReportsQuery(c *gin.Context) (matching.AdminReportQuery, bool) {
-	values := c.Request.URL.Query()
+	values, unreadable := readQuery(c.Request.URL.RawQuery)
 	var query matching.AdminReportQuery
+	if len(unreadable) > 0 {
+		return query, false
+	}
 	for key, list := range values {
 		if len(list) != 1 {
 			return matching.AdminReportQuery{}, false
