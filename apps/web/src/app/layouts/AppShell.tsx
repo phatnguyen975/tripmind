@@ -224,6 +224,14 @@ export function AppShell({ onSignOut }: AppShellProps) {
                   >
                     {stopFeedbackMessages[locale].admin.navLink}
                   </NavLink>
+                  <NavLink
+                    to="/admin/member-reports"
+                    className={({ isActive }) =>
+                      `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold no-underline hover:bg-[var(--soft)] sm:px-2 md:px-3 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                    }
+                  >
+                    {matchingMessages[locale].adminReports.navLabel}
+                  </NavLink>
                 </>
               )}
             </nav>

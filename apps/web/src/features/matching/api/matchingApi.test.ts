@@ -5,6 +5,7 @@ import {
   getMyMatchingConsent,
   listMatchingCandidates,
   listMyMatchingBlocks,
+  listAdminMemberReports,
   optInToMatching,
   optOutOfMatching,
   submitMemberReport,
@@ -168,5 +169,42 @@ describe("matchingApi", () => {
         reason: "Fake profile",
       },
     });
+  });
+
+  it("lists admin member reports with optional filters, limit, and cursor", async () => {
+    const page = {
+      items: [
+        {
+          reportId: UUID_2,
+          reason: "Profile appears to impersonate another person",
+          reportedAt: "2026-12-19T02:20:00Z",
+          reporter: { accountId: UUID_1, displayName: "Linh" },
+          reportedMember: {
+            accountId: "9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c",
+            displayName: "Minh",
+          },
+        },
+      ],
+      nextCursor: "next-admin-1",
+    };
+    const { client, request } = createMockClient(page);
+
+    expect(
+      await listAdminMemberReports(client, {
+        reporterId: UUID_1,
+        reportedMemberId: "9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c",
+        limit: 20,
+        cursor: "cur-0",
+        locale: "vi",
+      }),
+    ).toEqual(page);
+    expect(request).toHaveBeenCalledWith(
+      `/admin/member-reports?reporterId=${UUID_1}&reportedMemberId=9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c&limit=20&cursor=cur-0`,
+      {
+        auth: true,
+        headers: { "Accept-Language": "vi" },
+        signal: undefined,
+      },
+    );
   });
 });

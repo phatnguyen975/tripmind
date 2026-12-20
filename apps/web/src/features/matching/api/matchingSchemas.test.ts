@@ -6,6 +6,8 @@ import {
   matchingCandidateSchema,
   matchingConsentSchema,
   memberReportSchema,
+  adminMemberReportSchema,
+  adminMemberReportPageSchema,
 } from "./matchingSchemas";
 
 const UUID_1 = "9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c";
@@ -122,6 +124,43 @@ describe("matchingSchemas", () => {
     expect(() => memberReportSchema.parse({ ...base, reason: "" })).toThrow();
     expect(() =>
       memberReportSchema.parse({ ...base, reason: "a".repeat(501) }),
+    ).toThrow();
+  });
+
+  it("parses valid admin member report and page responses without email or interests", () => {
+    const item = {
+      reportId: UUID_2,
+      reason: "Profile appears to impersonate another person",
+      reportedAt: "2026-12-19T02:20:00Z",
+      reporter: {
+        accountId: UUID_1,
+        displayName: "Linh",
+      },
+      reportedMember: {
+        accountId: "9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c",
+        displayName: "Minh",
+      },
+    };
+    expect(adminMemberReportSchema.parse(item)).toEqual(item);
+    expect(
+      adminMemberReportPageSchema.parse({
+        items: [item],
+        nextCursor: "cursor-2",
+      }),
+    ).toEqual({
+      items: [item],
+      nextCursor: "cursor-2",
+    });
+  });
+
+  it("rejects admin member report missing reporter or reportedMember", () => {
+    expect(() =>
+      adminMemberReportSchema.parse({
+        reportId: UUID_2,
+        reason: "Spam",
+        reportedAt: "2026-12-19T02:20:00Z",
+        reporter: { accountId: UUID_1, displayName: "Linh" },
+      }),
     ).toThrow();
   });
 });

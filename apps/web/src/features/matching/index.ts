@@ -1,6 +1,7 @@
 export {
   blockMatchingMember,
   getMyMatchingConsent,
+  listAdminMemberReports,
   listMatchingCandidates,
   listMyMatchingBlocks,
   matchingQueryKeys,
@@ -10,6 +11,9 @@ export {
   unblockMatchingMember,
 } from "./api/matchingApi";
 export type {
+  AdminMemberReport,
+  AdminMemberReportActor,
+  AdminMemberReportPage,
   BlockedMember,
   BlockedMemberPage,
   MatchingCandidate,
@@ -23,6 +27,10 @@ export {
   type MatchingProblem,
 } from "./model/matchingProblem";
 export { formatMatchingTimestamp } from "./model/formatTimestamp";
+export {
+  AdminMemberReportsPage,
+  type AdminMemberReportsPageProps,
+} from "./pages/AdminMemberReportsPage";
 export {
   CompanionsPage,
   type CompanionsPageProps,

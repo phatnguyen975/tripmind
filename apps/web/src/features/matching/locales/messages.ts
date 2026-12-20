@@ -123,6 +123,41 @@ const vi = {
       "Thẻ sở thích được dùng để bật tính năng tìm bạn đồng hành. Nếu xóa hết thẻ, việc chấm điểm ứng viên sẽ tạm dừng.",
     link: "Mở Bạn đồng hành",
   },
+  adminReports: {
+    navLabel: "Báo cáo thành viên",
+    title: "Báo cáo thành viên",
+    subtitle:
+      "Danh sách chỉ đọc các báo cáo thành viên đã gửi, sắp xếp mới nhất trước.",
+    readOnlyChip: "Chế độ chỉ đọc",
+    accessSignInBody:
+      "Đăng nhập bằng tài khoản quản trị viên đang hoạt động để xem báo cáo thành viên.",
+    accessForbiddenBody:
+      "Chỉ quản trị viên đang hoạt động mới có quyền xem danh sách báo cáo thành viên.",
+    filterHeading: "Lọc báo cáo",
+    reporterIdLabel: "Mã người báo cáo (UUID)",
+    reporterIdPlaceholder: "Ví dụ: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+    reportedMemberIdLabel: "Mã thành viên bị báo cáo (UUID)",
+    reportedMemberIdPlaceholder: "Ví dụ: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c",
+    applyFilters: "Áp dụng bộ lọc",
+    clearFilters: "Xóa bộ lọc",
+    invalidQueryError:
+      "Bộ lọc hoặc tham số phân trang không hợp lệ. Vui lòng nhập đúng định dạng UUID.",
+    loadError: "Không thể tải danh sách báo cáo thành viên.",
+    tryAgain: "Thử lại",
+    loading: "Đang tải danh sách báo cáo...",
+    emptyTitle: "Chưa có báo cáo thành viên nào",
+    emptyBody: "Không tìm thấy báo cáo nào khớp với bộ lọc hiện tại.",
+    loadMore: "Tải thêm",
+    loadingMore: "Đang tải thêm...",
+    reportIdLabel: "Mã báo cáo",
+    reportedAtLabel: "Thời gian báo cáo",
+    reporterLabel: "Người báo cáo",
+    reportedMemberLabel: "Thành viên bị báo cáo",
+    reasonLabel: "Lý do báo cáo",
+    accountIdLabel: "Mã tài khoản",
+    loadedAnnouncement: "Đã tải {count} báo cáo thành viên.",
+    filtersClearedAnnouncement: "Đã xóa bộ lọc báo cáo thành viên.",
+  },
 };
 
 const en: typeof vi = {
@@ -247,6 +282,42 @@ const en: typeof vi = {
     message:
       "Interest tags power companion matching. Clearing all tags pauses candidate scoring.",
     link: "Open Companions",
+  },
+  adminReports: {
+    navLabel: "Member reports",
+    title: "Member reports",
+    subtitle:
+      "Read-only list of submitted member reports, ordered newest first.",
+    readOnlyChip: "Read-only view",
+    accessSignInBody:
+      "Sign in with an active administrator account to inspect member reports.",
+    accessForbiddenBody:
+      "Only active administrators can inspect member reports.",
+    filterHeading: "Filter reports",
+    reporterIdLabel: "Reporter ID (UUID)",
+    reporterIdPlaceholder: "Example: 4f6d2a1b-8c3e-4e7a-b1d2-9a0c5e6f7a81",
+    reportedMemberIdLabel: "Reported member ID (UUID)",
+    reportedMemberIdPlaceholder:
+      "Example: 9c1e5b7a-3d2f-4a8e-8b6c-1d2e3f4a5b6c",
+    applyFilters: "Apply filters",
+    clearFilters: "Clear filters",
+    invalidQueryError:
+      "Invalid filter or pagination parameter. Provide valid UUID values.",
+    loadError: "Could not load member reports.",
+    tryAgain: "Try again",
+    loading: "Loading member reports...",
+    emptyTitle: "No member reports found",
+    emptyBody: "No reports match the current filters.",
+    loadMore: "Load more",
+    loadingMore: "Loading more...",
+    reportIdLabel: "Report ID",
+    reportedAtLabel: "Reported at",
+    reporterLabel: "Reporter",
+    reportedMemberLabel: "Reported member",
+    reasonLabel: "Reason",
+    accountIdLabel: "Account ID",
+    loadedAnnouncement: "Loaded {count} member reports.",
+    filtersClearedAnnouncement: "Cleared member report filters.",
   },
 };
 

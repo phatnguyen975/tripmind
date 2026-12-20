@@ -33,7 +33,12 @@ export function describeMatchingProblem(error: unknown): MatchingProblem {
   if (is("idempotency-key-reused", 409)) {
     return { kind: "idempotencyKeyReused" };
   }
-  if (is("invalid-matching-query", 400)) return { kind: "invalidQuery" };
+  if (
+    is("invalid-matching-query", 400) ||
+    is("invalid-member-report-query", 400)
+  ) {
+    return { kind: "invalidQuery" };
+  }
   if (is("invalid-input", 422)) return { kind: "invalidInput" };
   if (is("matching-unavailable", 503)) return { kind: "unavailable" };
   return { kind: "error" };
