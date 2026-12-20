@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "Companion Matching API (FEAT-015)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "TS-15 Postman CLI scenarios for FEAT-015 Companion Matching."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8080" },
+    { "key": "linhToken", "value": "" },
+    { "key": "minhToken", "value": "" },
+    { "key": "chiToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "minhId", "value": "" },
+    { "key": "reportKey", "value": "33333333-3333-4333-8333-333333333333" }
+  ],
+  "item": [
+    {
+      "name": "1. Read initial consent",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{linhToken}}" }],
+        "url": "{{baseUrl}}/matching/consent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 with Cache-Control: no-store', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Opt in to matching",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{linhToken}}" }],
+        "url": "{{baseUrl}}/matching/consent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 optedIn true', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().optedIn).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. List scored candidates",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{linhToken}}" }],
+        "url": "{{baseUrl}}/matching/candidates?limit=10"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 with scored items', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.items).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Block member idempotently",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{linhToken}}" }],
+        "url": "{{baseUrl}}/matching/blocks/{{minhId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 or 200 on block', () => {",
+              "  pm.expect([200, 201]).to.include(pm.response.code);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. List outgoing blocks",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{linhToken}}" }],
+        "url": "{{baseUrl}}/matching/blocks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 with blocked member', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().items.length).to.be.at.least(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Unblock member",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{linhToken}}" }],
+        "url": "{{baseUrl}}/matching/blocks/{{minhId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('204 on unblock', () => {",
+              "  pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Submit member report with Idempotency-Key",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{linhToken}}" },
+          { "key": "Idempotency-Key", "value": "{{reportKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"reportedMemberId\":\"{{minhId}}\",\"reason\":\"Suspicious profile\"}"
+        },
+        "url": "{{baseUrl}}/matching/reports"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('201 on report', () => {",
+              "  pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Admin lists member reports read-only",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/member-reports?reportedMemberId={{minhId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 without email or interestTags', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const item = pm.response.json().items[0];",
+              "  pm.expect(item.reporter).to.not.have.property('email');",
+              "  pm.expect(item.reporter).to.not.have.property('interestTags');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Opt out of matching",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{linhToken}}" }],
+        "url": "{{baseUrl}}/matching/consent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 optedIn false', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().optedIn).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
