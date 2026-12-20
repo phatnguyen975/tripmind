@@ -1,6 +1,5 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router";
 import { ApiError, type HttpClient } from "@/shared/api";
 import { useLocale } from "@/shared/i18n";
 import {
@@ -163,12 +162,12 @@ export function InterestsPanel({ accountId, httpClient }: InterestsPanelProps) {
         tone="info"
         message={matchingMsg.message}
         action={
-          <Link
-            to="/companions"
+          <a
+            href="/companions"
             className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 font-semibold text-[var(--text)] no-underline hover:bg-[var(--soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
           >
             {matchingMsg.link}
-          </Link>
+          </a>
         }
       />
 

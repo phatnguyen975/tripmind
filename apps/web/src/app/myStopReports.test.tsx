@@ -344,6 +344,7 @@ describe("the entry links", () => {
       "Khám phá",
       "Khoảnh khắc",
       "Nhóm",
+      "Bạn đồng hành",
       "Địa điểm của tôi",
       "Kế hoạch",
     ]);
