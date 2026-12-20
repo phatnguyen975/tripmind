@@ -1,0 +1,83 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestVersionDefaultsToDev(t *testing.T) {
+	info := resolveBuildInfo("dev", "")
+	if info.Revision != "dev" || info.ShortRevision != "dev" || info.BuiltAt != nil {
+		t.Fatalf("resolveBuildInfo(dev, empty) = %+v, want {dev dev nil}", info)
+	}
+}
+
+func TestVersionValidInjectedMetadata(t *testing.T) {
+	const sha = "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903"
+	const builtAt = "2026-12-19T12:20:00Z"
+
+	info := resolveBuildInfo(sha, builtAt)
+	if info.Revision != sha {
+		t.Errorf("Revision = %q, want %q", info.Revision, sha)
+	}
+	if info.ShortRevision != "07f990ef" {
+		t.Errorf("ShortRevision = %q, want %q", info.ShortRevision, "07f990ef")
+	}
+	if info.BuiltAt == nil || *info.BuiltAt != builtAt {
+		t.Errorf("BuiltAt = %v, want %q", info.BuiltAt, builtAt)
+	}
+}
+
+func TestVersionNormalizesMalformedMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		revision string
+		builtAt  string
+		wantRev  string
+		wantTime *string
+	}{
+		{name: "empty revision", revision: "", builtAt: "", wantRev: "dev"},
+		{name: "short revision", revision: "07f990ef", builtAt: "", wantRev: "dev"},
+		{name: "uppercase sha", revision: "07F990EFF2E17A8E1CE24CB2DDCB896E39BC8903", builtAt: "", wantRev: "dev"},
+		{name: "non-hex sha", revision: "07f990eff2e17a8e1ce24cb2ddcb896e39bc890g", builtAt: "", wantRev: "dev"},
+		{name: "non-rfc3339 builtAt", revision: "dev", builtAt: "2026-12-19 12:20:00", wantRev: "dev"},
+		{name: "non-utc builtAt", revision: "dev", builtAt: "2026-12-19T19:20:00+07:00", wantRev: "dev"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info := resolveBuildInfo(tc.revision, tc.builtAt)
+			if info.Revision != tc.wantRev || info.ShortRevision != tc.wantRev {
+				t.Errorf("revision/short = (%q, %q), want (%q, %q)", info.Revision, info.ShortRevision, tc.wantRev, tc.wantRev)
+			}
+			if info.BuiltAt != tc.wantTime {
+				t.Errorf("BuiltAt = %v, want %v", info.BuiltAt, tc.wantTime)
+			}
+		})
+	}
+}
+
+func TestVersionRouteReturnsNoStoreMetadata(t *testing.T) {
+	router := NewRouter("")
+	request := httptest.NewRequest(http.MethodGet, "/version", nil)
+	response := httptest.NewRecorder()
+
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+	}
+	if got := response.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want %q", got, "no-store")
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	if len(payload) != 3 {
+		t.Fatalf("payload keys = %v, want exactly 3 keys (revision, shortRevision, builtAt)", payload)
+	}
+	if payload["revision"] != "dev" || payload["shortRevision"] != "dev" || payload["builtAt"] != nil {
+		t.Fatalf("payload = %v, want default dev metadata", payload)
+	}
+}

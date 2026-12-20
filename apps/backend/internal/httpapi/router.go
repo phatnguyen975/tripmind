@@ -20,6 +20,7 @@ func NewRouter(webOrigin string) *gin.Engine {
 	)
 	router.Use(browserCORS(webOrigin))
 	router.GET("/health", health)
+	router.GET("/version", version)
 	return router
 }
 
