@@ -200,6 +200,8 @@ func run(webOrigin, migrationsDir, logFile, realModelPath string, fromEnv bool) 
 		}
 		http.DefaultTransport = meter
 	}
+	matchModel := newMatchingModel(http.DefaultTransport, time.Now)
+	http.DefaultTransport = matchModel
 	defer func() { http.DefaultTransport = realTransport }()
 
 	media := newMediaStub()
@@ -245,6 +247,9 @@ func run(webOrigin, migrationsDir, logFile, realModelPath string, fromEnv bool) 
 		"R2_BUCKET":                    "tripmind-journey",
 		"R2_ACCESS_KEY_ID":             "journey-key",
 		"R2_SECRET_ACCESS_KEY":         "journey-secret",
+		"MATCHING_MODEL_ENDPOINT":      matchingModelEndpoint,
+		"MATCHING_MODEL_ID":            "journey-matching-model",
+		"MATCHING_MODEL_API_KEY":       "journey-matching-key",
 		// Explicit invitation limits at the documented defaults, so journeys
 		// that preview more than once stay under them.
 		"GROUP_INVITATION_ATTEMPT_WINDOW_MINUTES": "15",
@@ -286,6 +291,7 @@ func run(webOrigin, migrationsDir, logFile, realModelPath string, fromEnv bool) 
 	registerStopFeedbackControlRoutes(controlMux, pool, time.Now)
 	registerPlanningControlRoutes(controlMux, pool, forecastGate)
 	registerAgentControlRoutes(controlMux, pool, dsn, model, meter, api, accounts.NewAccessTokens(accessKey), logs)
+	registerMatchingControlRoutes(controlMux, matchModel)
 	registerClockRoutes(controlMux, clock)
 	_, controlURL, closeControl, err := serveHTTP(controlMux)
 	if err != nil {
