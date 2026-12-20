@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Link, MemoryRouter } from "react-router";
@@ -32,6 +32,15 @@ function renderGroupPage(options: Parameters<typeof serveGroupPage>[0] = {}) {
 const tripCard = (name: "Chuyến đi nhóm" | "Group trip" = "Chuyến đi nhóm") =>
   screen.findByRole("region", { name });
 
+/** The card once its participants read has settled out of the loading state. */
+async function loadedTripCard(
+  name: "Chuyến đi nhóm" | "Group trip" = "Chuyến đi nhóm",
+) {
+  const card = await tripCard(name);
+  await waitFor(() => expect(within(card).queryByRole("status")).toBeNull());
+  return card;
+}
+
 const problem = (type: string, status: number) => ({
   type: `urn:tripmind:problem:${type}`,
   title: "Problem",
@@ -60,7 +69,7 @@ describe("Group trip card", () => {
       }),
     );
     renderGroupPage();
-    const card = await tripCard();
+    const card = await loadedTripCard();
     const items = within(card).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
       "✓LinhĐược chọn sẵnNgười tổ chức",
@@ -86,7 +95,7 @@ describe("Group trip card", () => {
       }),
     );
     renderGroupPage();
-    const card = await tripCard();
+    const card = await loadedTripCard();
     expect(
       within(card).getByRole("heading", {
         level: 3,
@@ -113,7 +122,7 @@ describe("Group trip card", () => {
         </AppProviders>
       </MemoryRouter>,
     );
-    let card = await tripCard();
+    let card = await loadedTripCard();
     expect(within(card).getByText("An")).toBeVisible();
     expect(card).not.toHaveTextContent("Mọi thành viên đều khả dụng.");
     serveTripParticipants(
@@ -128,7 +137,7 @@ describe("Group trip card", () => {
     await user.click(screen.getByRole("link", { name: "Away" }));
     await user.click(screen.getByRole("link", { name: "Back" }));
     await screen.findByRole("heading", { name: "Cuối tuần Sài Gòn" });
-    card = await tripCard();
+    card = await loadedTripCard();
     expect(await within(card).findAllByText("Được chọn sẵn")).toHaveLength(3);
     expect(card).toHaveTextContent("Mọi thành viên đều khả dụng.");
   });
@@ -144,7 +153,7 @@ describe("Group trip card", () => {
       }),
     );
     renderGroupPage({ locale: "en" });
-    const card = await tripCard("Group trip");
+    const card = await loadedTripCard("Group trip");
     expect(card.textContent).toContain(
       "Applies: budget ₫3,000,000 · lowest cap ₫600,000",
     );
@@ -153,7 +162,7 @@ describe("Group trip card", () => {
   it("uses empty text when the budget and the lowest cap are null", async () => {
     serveTripParticipants(tripParticipants());
     renderGroupPage({ locale: "en" });
-    const card = await tripCard("Group trip");
+    const card = await loadedTripCard("Group trip");
     expect(card.textContent).toContain(
       "Applies: budget not set · lowest cap none",
     );
