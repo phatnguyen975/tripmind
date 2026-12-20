@@ -96,7 +96,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
 
       <header className="border-b border-[var(--line)]/50 bg-[var(--surface)]">
         <div className="mx-auto flex w-full max-w-[94rem] flex-wrap items-center justify-between gap-x-1 gap-y-2 px-[var(--gutter)] py-2.5 sm:gap-x-2">
-          <div className="flex flex-wrap items-center gap-1 sm:gap-2 xl:gap-3">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 xl:gap-2">
             <Link
               to={status === "authenticated" ? "/account" : "/signin"}
               aria-label={t("common.brand")}
@@ -111,7 +111,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
               <NavLink
                 to="/places"
                 className={({ isActive }) =>
-                  `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 xl:px-2.5 ${
+                  `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 ${
                     isActive
                       ? "text-[var(--route)] underline decoration-2 underline-offset-8"
                       : "text-[var(--text)]"
@@ -132,7 +132,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
                 <NavLink
                   to="/promotions"
                   className={({ isActive }) =>
-                    `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 xl:px-2.5 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                    `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
                   }
                 >
                   {publishingMessages[locale].promotionsNav}
@@ -154,7 +154,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
                 <NavLink
                   to="/companions"
                   className={({ isActive }) =>
-                    `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 xl:px-2.5 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                    `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
                   }
                 >
                   {matchingMessages[locale].nav}
@@ -164,7 +164,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
                 <NavLink
                   to="/my-places"
                   className={({ isActive }) =>
-                    `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 xl:px-2.5 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
+                    `inline-flex min-h-[44px] min-w-11 items-center justify-center rounded-[var(--radius-control)] px-1 text-sm font-semibold whitespace-nowrap no-underline hover:bg-[var(--soft)] sm:px-2 ${isActive ? "text-[var(--route)] underline decoration-2 underline-offset-8" : "text-[var(--text)]"}`
                   }
                 >
                   {getPlaceMessages(locale).myPlacesNav}
