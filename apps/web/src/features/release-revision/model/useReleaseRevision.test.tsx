@@ -1,6 +1,10 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import toast from "react-hot-toast";
 import { describe, expect, it, vi } from "vitest";
@@ -39,10 +43,11 @@ function serve(respond: () => Response) {
  * Renders the hook on a Query Client with the library defaults, which retry,
  * so the hook's own settings are what is under test.
  */
-function renderRevision(webRevision: string) {
+function renderRevision(webRevision: string, fetchImpl?: typeof fetch) {
   const client = createHttpClient({
     baseUrl: api,
     sessionManager: createSessionManager({ baseUrl: api }),
+    fetchImpl,
   });
   const queryClient = new QueryClient();
   return renderHook(() => useReleaseRevision({ client, webRevision }), {
@@ -83,6 +88,87 @@ describe("useReleaseRevision", () => {
     expect(requests.count).toBe(1);
     expect(toastError).not.toHaveBeenCalled();
     toastError.mockRestore();
+  });
+
+  it("gives up on a silent backend, so that recheck reads it again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let requests = 0;
+      server.use(
+        http.get(`${api}/version`, async () => {
+          requests++;
+          await delay("infinite");
+          return new HttpResponse(null);
+        }),
+      );
+      const { result } = renderRevision(SHA);
+
+      await act(() => vi.advanceTimersByTimeAsync(9_000));
+      expect(result.current.status).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await waitFor(() => expect(result.current.status).toBe("unavailable"));
+      expect(result.current.backend).toBeNull();
+      expect(requests).toBe(1);
+
+      const later = serve(answers(SHA));
+      act(() => void result.current.recheck());
+
+      await waitFor(() => expect(result.current.status).toBe("matched"));
+      expect(later.count).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts the read when nothing waits for it any more", async () => {
+    server.use(
+      http.get(`${api}/version`, async () => {
+        await delay("infinite");
+        return new HttpResponse(null);
+      }),
+    );
+    const fetchImpl = vi.fn<typeof fetch>((...args) => fetch(...args));
+    const { unmount } = renderRevision(SHA, fetchImpl);
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+    const signal = fetchImpl.mock.calls[0][1]?.signal;
+    expect(signal?.aborted).toBe(false);
+
+    unmount();
+
+    expect(signal?.aborted).toBe(true);
+  });
+
+  // The network mode of a query decides what it does while the browser says it
+  // is offline; the request itself then fails as any other network error.
+  it("is unavailable when the first read is made offline", async () => {
+    onlineManager.setOnline(false);
+    try {
+      serve(() => HttpResponse.error());
+
+      const { result } = renderRevision(SHA);
+
+      await waitFor(() => expect(result.current.status).toBe("unavailable"));
+      expect(result.current.backend).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it("drops the earlier answer on a recheck made offline", async () => {
+    serve(answers(SHA));
+    const { result } = renderRevision(SHA);
+    await waitFor(() => expect(result.current.status).toBe("matched"));
+    onlineManager.setOnline(false);
+    try {
+      serve(() => HttpResponse.error());
+
+      act(() => void result.current.recheck());
+
+      await waitFor(() => expect(result.current.status).toBe("unavailable"));
+      expect(result.current.backend).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("reads again on recheck and updates from the new answer", async () => {

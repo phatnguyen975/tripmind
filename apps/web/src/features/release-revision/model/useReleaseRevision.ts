@@ -6,6 +6,9 @@ import {
   type BackendBuild,
 } from "../api/versionApi";
 
+/** How long a read waits for the backend before it counts as unavailable. */
+const READ_TIMEOUT_MS = 10_000;
+
 export type ReleaseParity = "matched" | "mismatch" | "unavailable";
 
 export interface ReleaseRevision {
@@ -15,6 +18,23 @@ export interface ReleaseRevision {
   backend: BackendBuild | null;
   /** Reads the backend again and resolves with the parity it then finds. */
   recheck: () => Promise<ReleaseParity | null>;
+}
+
+/** Reads the backend, giving up on a timeout or when the query cancels. */
+async function readWithinTimeout(
+  client: HttpClient,
+  cancelled: AbortSignal,
+): Promise<BackendBuild> {
+  const request = new AbortController();
+  const abort = () => request.abort();
+  cancelled.addEventListener("abort", abort);
+  const timer = setTimeout(abort, READ_TIMEOUT_MS);
+  try {
+    return await readBackendBuild(client, { signal: request.signal });
+  } finally {
+    clearTimeout(timer);
+    cancelled.removeEventListener("abort", abort);
+  }
 }
 
 function parityOf(
@@ -37,9 +57,11 @@ export function useReleaseRevision({
 }): ReleaseRevision {
   const { data, isError, refetch } = useQuery({
     queryKey: releaseRevisionQueryKeys.version,
-    queryFn: ({ signal }) => readBackendBuild(client, { signal }),
+    queryFn: ({ signal }) => readWithinTimeout(client, signal),
     // A failed read is shown as unavailable until the user asks again.
     retry: false,
+    // Offline is a failed read too; by default the query would pause instead.
+    networkMode: "always",
   });
   // The cache keeps the last good answer after a failure; it is stale by then.
   const backend = isError ? null : (data ?? null);
