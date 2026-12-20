@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse, type JsonBodyType } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
@@ -173,7 +173,15 @@ describe("who may inspect a report", () => {
     serveDetail(() => problem("invalid-access-token", 401));
     open();
 
-    expect(await heading("Yêu cầu đăng nhập (401)")).toHaveFocus();
+    // The page remounts as the session ends, so look the heading up again.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", {
+          level: 1,
+          name: "Yêu cầu đăng nhập (401)",
+        }),
+      ).toHaveFocus(),
+    );
   });
 });
 

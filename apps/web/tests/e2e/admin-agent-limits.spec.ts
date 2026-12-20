@@ -106,6 +106,12 @@ async function prepare(
     };
   };
   let pending = elsewhere;
+  // The footer's revision read; unmocked, it would log a console error.
+  await page.route(`${API}/version`, (route) =>
+    route.fulfill({
+      json: { revision: "dev", shortRevision: "dev", builtAt: null },
+    }),
+  );
   await page.route(`${API}/admin/agent-usage-limits`, (route) =>
     route.fulfill({ json: stored }),
   );

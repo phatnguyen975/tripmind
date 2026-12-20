@@ -32,6 +32,8 @@ export default defineConfig({
       VITE_GOOGLE_CLIENT_ID:
         process.env.VITE_GOOGLE_CLIENT_ID || "e2e-google-client-id",
       VITE_AGENT_MODE: "true",
+      // A fixed revision, so browser checks know what the footer shows.
+      VITE_APP_REVISION: "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903",
     },
   },
 });
