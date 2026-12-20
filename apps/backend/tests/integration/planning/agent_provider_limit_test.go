@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/postgres"
 )
 
 // providerReply is one scripted answer of the model provider.
@@ -146,8 +148,11 @@ func providerLimitedRun(t *testing.T, refusal providerReply) (proposalRead, *scr
 // requireBestDraftKept checks what the provider-limited run offers.
 func requireBestDraftKept(t *testing.T, p proposalRead, provider *scriptedProvider) {
 	t.Helper()
-	// The executor polls every second; a further dispatch would have shown.
-	time.Sleep(1500 * time.Millisecond)
+	// The limited run is terminal, so no executor can claim it for another
+	// model turn, whenever it next polls.
+	if claim, found, err := (postgres.PlanningAgentWork{Pool: p.pool, Now: time.Now}).Claim(p.ctx, 1, time.Minute); err != nil || found {
+		t.Errorf("claim after the provider limit = %+v, %t, %v; want no claimable work", claim, found, err)
+	}
 	if got := provider.received(); got != 3 {
 		t.Errorf("model requests = %d, want 3: the proposal, the draft and the refused repair", got)
 	}
