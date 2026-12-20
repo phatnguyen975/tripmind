@@ -25,7 +25,8 @@ const savedRuns = `SELECT string_agg(concat_ws(' ', regexp_replace(start_key, '^
 // awaiting-confirmation runs are cancelled and leave the pending queue. A
 // rejected Save and a replay change no run.
 func TestAgentSaveCancelsThePendingRunsOfTheSession(t *testing.T) {
-	p := newPublishableDraft(t)
+	ended := &cancelledRuns{}
+	p := newPublishableDraft(t, func(cfg *serverConfig) { cfg.cancelled = ended.record })
 	for _, state := range []string{"queued", "awaiting_confirmation", "completed"} {
 		p.exec(`INSERT INTO agent_runs (id, session_id, actor_id, start_key, start_digest, input_revision, input_snapshot,
 			checked_release_id, model_profile_version, stage, state, stage_revision, progress_revision, queued_at, admitted_at, finished_at)
@@ -34,7 +35,7 @@ func TestAgentSaveCancelsThePendingRunsOfTheSession(t *testing.T) {
 				CASE WHEN $2 = 'completed' THEN admitted_at END FROM agent_runs WHERE id = $1`, p.runID, state)
 	}
 	p.exec(`UPDATE agent_runs SET state = 'processing', claim_token = gen_random_uuid(),
-		claim_expires_at = now() + interval '1 minute', processing_accounted_at = now() WHERE id = $1`, p.runID)
+		claim_expires_at = now() + interval '1 minute', processing_accounted_at = now(), processing_ms = 4321 WHERE id = $1`, p.runID)
 	insertAgentWorkspace(p.startServer, sessionRow{id: readTwo, group: groupID, request: groupRequest})
 	startElsewhere := func() error {
 		_, err := newAgentAdmissions(p.startServer, 1).Start(p.ctx, agentMember(linhID), planning.AgentStartRequest{
@@ -73,6 +74,7 @@ func TestAgentSaveCancelsThePendingRunsOfTheSession(t *testing.T) {
 	if appended := p.count("agent_run_events") - events; appended != 3 {
 		t.Errorf("events appended by the Save = %d, want 3", appended)
 	}
+	requireCancelledEvidence(t, p.store, ended, readOne, "cancelled", 3)
 
 	if err := startElsewhere(); err != nil {
 		t.Errorf("Start after the Save = %v, want a free place in the queue", err)
@@ -89,6 +91,9 @@ func TestAgentSaveCancelsThePendingRunsOfTheSession(t *testing.T) {
 	p.documentedAs(t, schedulesItem, "post", "200", p.save(t, linhID, saveKey, review.body()))
 	if replayed := p.scalar(savedRuns, readOne); replayed != got || p.count("agent_run_events") != events {
 		t.Errorf("a replay changed the runs:\n%s\nwas\n%s", replayed, got)
+	}
+	if reported := ended.snapshot(); len(reported) != 3 {
+		t.Errorf("cancellations reported after the replay = %d, want the Save's 3", len(reported))
 	}
 }
 

@@ -64,23 +64,23 @@ func (w PlanningAgentWork) LoadAgentStage(ctx context.Context, claim planning.Ag
 	return input, nil
 }
 
-func (w PlanningAgentWork) CommitAgentStage(ctx context.Context, claim planning.AgentClaim, data *planning.AgentStageData, progress planning.AgentProgress) error {
+func (w PlanningAgentWork) CommitAgentStage(ctx context.Context, claim planning.AgentClaim, data *planning.AgentStageData, progress planning.AgentProgress) (planning.AgentUsage, error) {
 	var scope planning.AgentStageData
 	if data != nil {
 		scope = data.ForSelection(claim.SelectionRevision)
 		if err := scope.Validate(); err != nil {
-			return err
+			return planning.AgentUsage{}, err
 		}
 	}
 	// A complete proposal leaves the checkpoint for its selection row.
 	var selection []byte
 	if progress.State == "awaiting_confirmation" {
 		if !scope.Proposal.Confirmable() {
-			return planning.ErrAgentProposalNotConfirmable
+			return planning.AgentUsage{}, planning.ErrAgentProposalNotConfirmable
 		}
 		var err error
 		if selection, err = json.Marshal(scope.Proposal); err != nil {
-			return err
+			return planning.AgentUsage{}, err
 		}
 		scope.Proposal = nil
 	}

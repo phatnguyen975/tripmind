@@ -81,3 +81,20 @@ func TestVersionRouteReturnsNoStoreMetadata(t *testing.T) {
 		t.Fatalf("payload = %v, want default dev metadata", payload)
 	}
 }
+
+func TestBuildRevisionMatchesVersionRoute(t *testing.T) {
+	const sha = "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903"
+	original := buildRevision
+	buildRevision = sha
+	t.Cleanup(func() { buildRevision = original })
+
+	response := httptest.NewRecorder()
+	NewRouter("").ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/version", nil))
+	var info BuildInfo
+	if err := json.Unmarshal(response.Body.Bytes(), &info); err != nil {
+		t.Fatal(err)
+	}
+	if got := BuildRevision(); got != sha || got != info.Revision {
+		t.Fatalf("BuildRevision() = %q, /version revision = %q, want %q", got, info.Revision, sha)
+	}
+}

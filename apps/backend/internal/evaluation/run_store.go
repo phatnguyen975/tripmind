@@ -93,7 +93,14 @@ func (s *runStore) LoadAgentStage(_ context.Context, claim planning.AgentClaim) 
 // BeginAgentStage records nothing: an evaluation run has no draft to guard.
 func (s *runStore) BeginAgentStage(context.Context, planning.AgentClaim) error { return nil }
 
-func (s *runStore) CommitAgentStage(_ context.Context, claim planning.AgentClaim, data *planning.AgentStageData, progress planning.AgentProgress) error {
+func (s *runStore) CommitAgentStage(ctx context.Context, claim planning.AgentClaim, data *planning.AgentStageData, progress planning.AgentProgress) (planning.AgentUsage, error) {
+	if err := s.commitAgentStage(ctx, claim, data, progress); err != nil {
+		return planning.AgentUsage{}, err
+	}
+	return s.usage, nil
+}
+
+func (s *runStore) commitAgentStage(_ context.Context, claim planning.AgentClaim, data *planning.AgentStageData, progress planning.AgentProgress) error {
 	if err := progress.ValidateFor(claim.Stage); err != nil {
 		return err
 	}

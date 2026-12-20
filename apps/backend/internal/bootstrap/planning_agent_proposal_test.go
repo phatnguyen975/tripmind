@@ -113,9 +113,9 @@ type committedTripStore struct {
 	progress planning.AgentProgress
 }
 
-func (s *committedTripStore) CommitAgentStage(_ context.Context, _ planning.AgentClaim, data *planning.AgentStageData, progress planning.AgentProgress) error {
+func (s *committedTripStore) CommitAgentStage(_ context.Context, _ planning.AgentClaim, data *planning.AgentStageData, progress planning.AgentProgress) (planning.AgentUsage, error) {
 	s.data, s.progress = data, progress
-	return nil
+	return planning.AgentUsage{}, nil
 }
 
 // tripProposal scores each of the ten places once for each traveler.

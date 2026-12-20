@@ -157,6 +157,10 @@ func TestAgentDispatchInterruptedReservationStaysCharged(t *testing.T) {
 	if err != nil || !ok || recovered.RunID != claim.RunID || recovered.Token == claim.Token {
 		t.Fatalf("recovered claim = %+v, %t, %v", recovered, ok, err)
 	}
+	// The queued claim waited in the queue; the takeover of its lease did not.
+	if !claim.Queued || recovered.Queued || recovered.QueueWait != 0 {
+		t.Errorf("queued = %t, recovered queued = %t with wait %v; want true, false and 0", claim.Queued, recovered.Queued, recovered.QueueWait)
+	}
 	requireDispatchEvents(t, s, reserved, "interrupted")
 	requireDispatchCounters(t, s, claim.RunID, 9, 1, 25_000)
 	if err := work.SettleDispatch(s.ctx, recovered, reserved, done); err == nil {

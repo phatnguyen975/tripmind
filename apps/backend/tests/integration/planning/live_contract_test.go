@@ -452,7 +452,7 @@ func testLiveAgentResult(t *testing.T) {
 	}
 	projection.Warnings[0].Date, projection.Violations[0].Date = day, day
 	saveResult(t, run, claim, &data, "invalid", projection)
-	if err := run.work.CommitAgentStage(run.ctx, claim, &data, planning.AgentRepairLimitReached.Progress()); err != nil {
+	if _, err := run.work.CommitAgentStage(run.ctx, claim, &data, planning.AgentRepairLimitReached.Progress()); err != nil {
 		t.Fatal(err)
 	}
 

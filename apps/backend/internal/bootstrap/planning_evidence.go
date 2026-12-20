@@ -5,15 +5,22 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/phatnguyen975/tripmind/backend/internal/adapters/telemetry"
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/planning"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
 )
 
 // planningRunEvidence projects only approved evidence into product telemetry.
 // The composition root supplies the tracer and structured log destination.
-func planningRunEvidence(logger *slog.Logger, tracer trace.Tracer) func(context.Context, planning.AgentRunEvidence) {
+// Every span of a run uses the run UUID as its trace ID, so stage claims and
+// restarts in any process join one trace.
+func planningRunEvidence(logger *slog.Logger, tracer trace.Tracer, meter metric.Meter) func(context.Context, planning.AgentRunEvidence) {
+	metrics := newPlanningMetrics(meter)
 	return func(ctx context.Context, event planning.AgentRunEvidence) {
+		metrics.record(ctx, event)
 		fields := []attribute.KeyValue{
 			attribute.String("run_id", event.RunID), attribute.String("stage", event.Stage),
 			attribute.Int64("stage_revision", event.StageRevision), attribute.Int64("event_no", event.EventNo),
@@ -23,84 +30,132 @@ func planningRunEvidence(logger *slog.Logger, tracer trace.Tracer) func(context.
 		if event.SelectionRevision != nil {
 			fields = append(fields, attribute.Int64("selection_revision", *event.SelectionRevision))
 		}
-		attempt := event.Attempt.Sanitized()
-		if attempt.Tool != "" {
-			fields = append(fields, attribute.String("tool", attempt.Tool))
+		name, message := "planning.run."+event.Kind, "Agent run evidence"
+		switch event.Kind {
+		case "dispatch":
+			name = dispatchSpanName(event.Operation)
+			fields = append(fields, dispatchFields(event)...)
+		case "terminal":
+			name, message = "planning.run.finished", "Agent run finished"
+			fields = append(fields, terminalFields(event)...)
 		}
-		if attempt.Origin != "" {
-			fields = append(fields, attribute.String("origin", attempt.Origin))
+		if runID, err := uuid.Parse(event.RunID); err == nil {
+			ctx = telemetry.ContextWithTraceID(ctx, trace.TraceID(runID))
+			fields = append(fields, attribute.String("trace_id", trace.TraceID(runID).String()))
 		}
-		if attempt.ArgumentsValid != nil {
-			fields = append(fields, attribute.Bool("arguments_valid", *attempt.ArgumentsValid))
-		}
-		for _, usage := range []struct {
-			key   string
-			value *int64
-		}{{"input_tokens", attempt.InputTokens}, {"output_tokens", attempt.OutputTokens}, {"cost_micros", attempt.CostMicros}} {
-			if usage.value != nil {
-				fields = append(fields, attribute.Int64(usage.key, *usage.value))
-			}
-		}
-		if tracer != nil {
-			_, span := tracer.Start(ctx, "planning.run.evidence", trace.WithTimestamp(event.At), trace.WithAttributes(fields...))
-			span.End(trace.WithTimestamp(event.At))
-		}
-		if logger != nil && logger.Enabled(ctx, slog.LevelInfo) {
-			record := slog.NewRecord(event.At, slog.LevelInfo, "Agent run evidence", 0)
-			record.AddAttrs(slog.String("service", "tripmind-backend"))
-			for _, field := range fields {
-				record.AddAttrs(slog.Any(string(field.Key), field.Value.AsInterface()))
-			}
-			_ = logger.Handler().Handle(ctx, record)
-		}
+		emitOperationalEvent(ctx, logger, tracer, name, message, event.At, fields)
 	}
 }
 
+func dispatchSpanName(operation string) string {
+	switch operation {
+	case "model":
+		return "planning.model_call"
+	case "repair":
+		return "planning.repair"
+	case "tools", "validation", "cost_check":
+		return "planning.tool_attempt"
+	default:
+		return "planning.dispatch"
+	}
+}
+
+func dispatchFields(event planning.AgentRunEvidence) []attribute.KeyValue {
+	var fields []attribute.KeyValue
+	if event.Operation != "" {
+		fields = append(fields, attribute.String("operation", event.Operation))
+	}
+	attempt := event.Attempt.Sanitized()
+	if attempt.Tool != "" {
+		fields = append(fields, attribute.String("tool", attempt.Tool))
+	}
+	if attempt.Origin != "" {
+		fields = append(fields, attribute.String("origin", attempt.Origin))
+	}
+	if attempt.ArgumentsValid != nil {
+		fields = append(fields, attribute.Bool("arguments_valid", *attempt.ArgumentsValid))
+	}
+	for _, usage := range []struct {
+		key   string
+		value *int64
+	}{
+		{"input_tokens", attempt.InputTokens}, {"output_tokens", attempt.OutputTokens},
+		{"cache_read_tokens", attempt.CacheReadTokens}, {"cost_micros", attempt.CostMicros},
+	} {
+		if usage.value != nil {
+			fields = append(fields, attribute.Int64(usage.key, *usage.value))
+		}
+	}
+	if event.Operation == "model" {
+		fields = append(fields, attribute.String("model", event.Model))
+		if attempt.CostMicros == nil {
+			fields = append(fields, attribute.Bool("cost_unknown", true))
+		}
+	}
+	return fields
+}
+
+// terminalFields carry the per-run values from which the SLO takes its
+// nearest-rank p90. The limit is set only when a limit ended the run.
+func terminalFields(event planning.AgentRunEvidence) []attribute.KeyValue {
+	fields := []attribute.KeyValue{
+		attribute.String("state", event.State),
+		attribute.Int64("active_processing_ms", event.ActiveProcessing.Milliseconds()),
+		attribute.Int64("queue_wait_ms", event.QueueWait.Milliseconds()),
+		attribute.Int64("confirmation_wait_ms", event.ConfirmationWait.Milliseconds()),
+	}
+	if event.State == "limited" {
+		fields = append(fields, attribute.String("limit", event.Outcome))
+	}
+	return fields
+}
+
 // planningQuotaRejection emits a sanitized operational event for a rejected daily-allowance start.
-func planningQuotaRejection(logger *slog.Logger, tracer trace.Tracer) func(context.Context, planning.DailyAllowanceRejectedError) {
+func planningQuotaRejection(logger *slog.Logger, tracer trace.Tracer, meter metric.Meter) func(context.Context, planning.DailyAllowanceRejectedError) {
+	metrics := newPlanningMetrics(meter)
 	return func(ctx context.Context, rejected planning.DailyAllowanceRejectedError) {
-		now := time.Now().UTC()
-		fields := []attribute.KeyValue{
-			attribute.String("scope", string(rejected.Scope)),
-			attribute.Int("daily_limit", rejected.DailyLimit),
-			attribute.String("accounting_date", rejected.AccountingDate),
-			attribute.Bool("disabled", rejected.Disabled()),
-		}
-		if tracer != nil {
-			_, span := tracer.Start(ctx, "planning.quota.rejected", trace.WithTimestamp(now), trace.WithAttributes(fields...))
-			span.End(trace.WithTimestamp(now))
-		}
-		if logger != nil && logger.Enabled(ctx, slog.LevelInfo) {
-			record := slog.NewRecord(now, slog.LevelInfo, "Agent daily allowance rejected", 0)
-			record.AddAttrs(slog.String("service", "tripmind-backend"))
-			for _, field := range fields {
-				record.AddAttrs(slog.Any(string(field.Key), field.Value.AsInterface()))
-			}
-			_ = logger.Handler().Handle(ctx, record)
-		}
+		metrics.quotaEvent(ctx, "quota_rejected", rejected.Scope)
+		emitOperationalEvent(ctx, logger, tracer, "planning.quota.rejected", "Agent daily allowance rejected", time.Now().UTC(),
+			[]attribute.KeyValue{
+				attribute.String("event_type", "quota_rejected"),
+				attribute.String("scope", string(rejected.Scope)),
+				attribute.Int("daily_limit", rejected.DailyLimit),
+				attribute.String("accounting_date", rejected.AccountingDate),
+				attribute.Bool("disabled", rejected.Disabled()),
+			})
 	}
 }
 
 // planningQuotaLimitChanged emits a sanitized operational event for a committed admin limit change.
-func planningQuotaLimitChanged(logger *slog.Logger, tracer trace.Tracer) func(context.Context, planning.AgentUsageLimitChangedEvent) {
+func planningQuotaLimitChanged(logger *slog.Logger, tracer trace.Tracer, meter metric.Meter) func(context.Context, planning.AgentUsageLimitChangedEvent) {
+	metrics := newPlanningMetrics(meter)
 	return func(ctx context.Context, changed planning.AgentUsageLimitChangedEvent) {
-		fields := []attribute.KeyValue{
-			attribute.String("scope", string(changed.Scope)),
-			attribute.Int("previous_limit", changed.PreviousLimit),
-			attribute.Int("new_limit", changed.NewLimit),
-			attribute.String("changed_at", changed.ChangedAt.UTC().Format(time.RFC3339)),
+		metrics.quotaEvent(ctx, "limit_changed", changed.Scope)
+		emitOperationalEvent(ctx, logger, tracer, "planning.quota.limit_changed", "Agent daily usage limit changed", changed.ChangedAt,
+			[]attribute.KeyValue{
+				attribute.String("event_type", "limit_changed"),
+				attribute.String("scope", string(changed.Scope)),
+				attribute.Int("previous_limit", changed.PreviousLimit),
+				attribute.Int("new_limit", changed.NewLimit),
+				attribute.String("changed_at", changed.ChangedAt.UTC().Format(time.RFC3339)),
+			})
+	}
+}
+
+// emitOperationalEvent records one span and one log record with the same
+// fields. The log is handled in the span's context, so the OTLP record
+// carries its trace and span IDs. The logger adds the service name.
+func emitOperationalEvent(ctx context.Context, logger *slog.Logger, tracer trace.Tracer, name, message string, at time.Time, fields []attribute.KeyValue) {
+	if tracer != nil {
+		var span trace.Span
+		ctx, span = tracer.Start(ctx, name, trace.WithTimestamp(at), trace.WithAttributes(fields...))
+		span.End(trace.WithTimestamp(at))
+	}
+	if logger != nil && logger.Enabled(ctx, slog.LevelInfo) {
+		record := slog.NewRecord(at, slog.LevelInfo, message, 0)
+		for _, field := range fields {
+			record.AddAttrs(slog.Any(string(field.Key), field.Value.AsInterface()))
 		}
-		if tracer != nil {
-			_, span := tracer.Start(ctx, "planning.quota.limit_changed", trace.WithTimestamp(changed.ChangedAt), trace.WithAttributes(fields...))
-			span.End(trace.WithTimestamp(changed.ChangedAt))
-		}
-		if logger != nil && logger.Enabled(ctx, slog.LevelInfo) {
-			record := slog.NewRecord(changed.ChangedAt, slog.LevelInfo, "Agent daily usage limit changed", 0)
-			record.AddAttrs(slog.String("service", "tripmind-backend"))
-			for _, field := range fields {
-				record.AddAttrs(slog.Any(string(field.Key), field.Value.AsInterface()))
-			}
-			_ = logger.Handler().Handle(ctx, record)
-		}
+		_ = logger.Handler().Handle(ctx, record)
 	}
 }

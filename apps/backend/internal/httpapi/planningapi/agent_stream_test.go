@@ -153,6 +153,10 @@ type streamRig struct {
 func newStreamRig() *streamRig { return newBoundedStreamRig(AgentStreamBounds{}) }
 
 func newBoundedStreamRig(bounds AgentStreamBounds) *streamRig {
+	return newMeteredStreamRig(bounds, AgentReadMetrics{})
+}
+
+func newMeteredStreamRig(bounds AgentStreamBounds, metrics AgentReadMetrics) *streamRig {
 	gin.SetMode(gin.TestMode)
 	state := &streamState{
 		run: planning.AgentAdmissionResult{
@@ -174,6 +178,7 @@ func newBoundedStreamRig(bounds AgentStreamBounds) *streamRig {
 		AgentConfirmations: &planning.AgentConfirmations{Runs: snapshots, Store: state, Now: time.Now},
 		AgentProgress:      &planning.AgentProgressFollower{Snapshots: snapshots, Signals: r.signals, Now: time.Now},
 		AgentStreams:       bounds,
+		AgentReadMetrics:   metrics,
 	})
 	return r
 }

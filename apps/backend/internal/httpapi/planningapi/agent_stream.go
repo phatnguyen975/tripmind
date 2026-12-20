@@ -34,6 +34,9 @@ type AgentStreamBounds struct {
 	// WriteTimeout is the longest a write waits for the reader; zero means 10
 	// seconds.
 	WriteTimeout time.Duration
+	// ReconnectMemory is how many recent runs are remembered to count
+	// reconnects; zero means 1024.
+	ReconnectMemory int
 }
 
 // registerAgentStream serves a run's saved progress as server-sent events. The
@@ -41,7 +44,7 @@ type AgentStreamBounds struct {
 // checks access again before every event and heartbeat. A refused or broken
 // stream leaves the snapshot read available.
 func registerAgentStream(router *gin.Engine, auth accounts.Authorization, follower planning.AgentProgressFollower,
-	bounds AgentStreamBounds,
+	bounds AgentStreamBounds, metrics AgentReadMetrics,
 ) {
 	slots := make(chan struct{}, cmp.Or(bounds.Capacity, agentStreamCapacity))
 	writeTimeout := cmp.Or(bounds.WriteTimeout, agentStreamWriteTimeout)
@@ -49,9 +52,11 @@ func registerAgentStream(router *gin.Engine, auth accounts.Authorization, follow
 	if shutdown == nil {
 		shutdown = context.Background()
 	}
+	recent := newRecentRuns(cmp.Or(bounds.ReconnectMemory, agentReconnectMemory))
 	router.GET(sessionsPath+"/:sessionId/agent-runs/:runId/events", requireActiveMember(auth), func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		if shutdown.Err() != nil {
+			metrics.refused("shutdown")
 			writeAgentStreamUnavailable(c)
 			return
 		}
@@ -59,6 +64,7 @@ func registerAgentStream(router *gin.Engine, auth accounts.Authorization, follow
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
 		default:
+			metrics.refused("capacity")
 			writeAgentStreamUnavailable(c)
 			return
 		}
@@ -84,6 +90,11 @@ func registerAgentStream(router *gin.Engine, auth accounts.Authorization, follow
 		started := false
 		// runID is the stored identifier of the run, known once it is streaming.
 		var runID string
+		defer func() {
+			if started {
+				metrics.closed()
+			}
+		}()
 		err := follow.Follow(ctx, c.Param("sessionId"), c.Param("runId"), func(event planning.AgentFollowEvent) error {
 			message, err := agentStreamMessage(event, language)
 			if err != nil {
@@ -94,6 +105,10 @@ func registerAgentStream(router *gin.Engine, auth accounts.Authorization, follow
 				c.Status(http.StatusOK)
 				// The first event of a follower is always a snapshot.
 				started, runID = true, event.Snapshot.RunID
+				metrics.opened()
+				if recent.seen(runID) {
+					metrics.reconnect()
+				}
 			}
 			return sendAgentStreamMessage(c.Writer, message, writeTimeout)
 		})
@@ -104,6 +119,7 @@ func registerAgentStream(router *gin.Engine, auth accounts.Authorization, follow
 		}
 		switch {
 		case !started && shutdown.Err() != nil:
+			metrics.refused("shutdown")
 			writeAgentStreamUnavailable(c)
 		case err == nil || ctx.Err() != nil:
 			// The stream ended as intended, the client left or the server is

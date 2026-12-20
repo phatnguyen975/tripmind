@@ -77,6 +77,8 @@ type serverConfig struct {
 	release *release
 	// hook is called at the points of a Save transaction.
 	hook func(context.Context, postgres.SavePoint) error
+	// cancelled receives the evidence of each Agent run that a write cancels.
+	cancelled func(context.Context, planning.AgentRunEvidence)
 }
 
 func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
@@ -107,10 +109,10 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 	router := httpapi.NewRouter("")
 	evaluator := s.evaluator(cfg.now, source)
 	choices := bootstrap.PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: s.pool}})
-	sessions := postgres.PlanningSessions{Pool: s.pool, AgentModeEnabled: cfg.agentMode}
+	sessions := postgres.PlanningSessions{Pool: s.pool, AgentModeEnabled: cfg.agentMode, OnAgentRunCancelled: cfg.cancelled}
 	saves := planning.Saves{
 		Evaluator: evaluator, Sessions: sessions,
-		Store:    postgres.PlanningSchedules{Pool: s.pool, Hook: cfg.hook},
+		Store:    postgres.PlanningSchedules{Pool: s.pool, Hook: cfg.hook, OnAgentRunCancelled: cfg.cancelled},
 		Releases: places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}}, Choices: choices,
 		MemberGroups: bootstrap.PlanningMemberGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: s.pool}}),
 	}
@@ -126,7 +128,7 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 	}
 	if cfg.agentMode {
 		services.AgentStart = planning.AgentAdmissions{
-			Store: postgres.PlanningAgentAdmissions{Pool: s.pool}, Now: cfg.now,
+			Store: postgres.PlanningAgentAdmissions{Pool: s.pool, OnAgentRunCancelled: cfg.cancelled}, Now: cfg.now,
 			ProfileVersion: "http-admission-fixture", PendingLimit: 1, Wake: cfg.agentWake,
 		}
 		services.AgentSnapshots = &planning.AgentSnapshots{

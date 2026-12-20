@@ -173,7 +173,7 @@ func TestAgentProposalCommitsOnlyUnderTheCurrentClaim(t *testing.T) {
 			}
 			output := proposalOf(planning.AgentProposalComplete, 8).StageOutput()
 			before := saved()
-			if err := work.CommitAgentStage(s.ctx, claim, output.Data, output.Progress); !errors.Is(err, planning.ErrAgentClaimStale) {
+			if _, err := work.CommitAgentStage(s.ctx, claim, output.Data, output.Progress); !errors.Is(err, planning.ErrAgentClaimStale) {
 				t.Fatalf("commit after %s = %v, want %v", lost, err, planning.ErrAgentClaimStale)
 			}
 			if after := saved(); after != before {
@@ -184,7 +184,7 @@ func TestAgentProposalCommitsOnlyUnderTheCurrentClaim(t *testing.T) {
 			if current.Token == "" {
 				current = take()
 			}
-			if err := work.CommitAgentStage(s.ctx, current, output.Data, output.Progress); err != nil {
+			if _, err := work.CommitAgentStage(s.ctx, current, output.Data, output.Progress); err != nil {
 				t.Fatal(err)
 			}
 			var written bool

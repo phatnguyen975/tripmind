@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"math/big"
 	"net/http"
 
 	"github.com/phatnguyen975/tripmind/backend/internal/adapters/model/chat"
@@ -32,13 +33,13 @@ type assistantMessage struct {
 
 // parseTurn reads the first choice of a response. A response that was received
 // but cannot be used is an invalid output, which still reports its usage.
-func parseTurn(ctx context.Context, raw []byte) (planning.AgentModelTurn, error) {
+func parseTurn(ctx context.Context, raw []byte, prices *Prices) (planning.AgentModelTurn, error) {
 	var response chatResponse
 	if json.Unmarshal(raw, &response) != nil || len(response.Choices) == 0 {
 		planning.AgentDebug(ctx, "model response missing usable choices")
 		return planning.AgentModelTurn{}, unavailable()
 	}
-	invalid := planning.AgentModelTurn{InvalidOutput: true, Usage: usage(response.Usage)}
+	invalid := planning.AgentModelTurn{InvalidOutput: true, Usage: usage(response.Usage, prices)}
 	choice := response.Choices[0]
 	finish := "other"
 	switch choice.FinishReason {
@@ -75,20 +76,70 @@ func parseTurn(ctx context.Context, raw []byte) (planning.AgentModelTurn, error)
 	return turn, nil
 }
 
-// usage keeps each token count the provider states as a number.
-func usage(raw json.RawMessage) planning.AgentAttemptEvidence {
+// usage keeps each token count the provider states as a number, including
+// cached prompt tokens when reported, and prices the call when it can.
+func usage(raw json.RawMessage, prices *Prices) planning.AgentAttemptEvidence {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil {
 		return planning.AgentAttemptEvidence{}
 	}
-	count := func(name string) *int64 {
-		var value *int64
-		if json.Unmarshal(fields[name], &value) != nil {
-			return nil
+	count := func(fields map[string]json.RawMessage, name string) (*int64, bool) {
+		value, stated := fields[name]
+		if !stated {
+			return nil, true
 		}
-		return value
+		var number *int64
+		if json.Unmarshal(value, &number) != nil {
+			return nil, false
+		}
+		return number, true
 	}
-	return planning.AgentAttemptEvidence{InputTokens: count("prompt_tokens"), OutputTokens: count("completion_tokens")}.Sanitized()
+	var details map[string]json.RawMessage
+	_ = json.Unmarshal(fields["prompt_tokens_details"], &details)
+	input, _ := count(fields, "prompt_tokens")
+	output, _ := count(fields, "completion_tokens")
+	cached, cacheReadable := count(details, "cached_tokens")
+	evidence := planning.AgentAttemptEvidence{InputTokens: input, OutputTokens: output, CacheReadTokens: cached}.Sanitized()
+	if cacheReadable && (cached == nil || evidence.CacheReadTokens != nil) {
+		evidence.CostMicros = costMicros(prices, evidence.InputTokens, evidence.OutputTokens, evidence.CacheReadTokens)
+	}
+	return evidence
+}
+
+// costMicros prices a call in whole micro-USD, rounding half up. Tokens times
+// USD per million tokens is micro-USD. It returns nil when a price or a token
+// count is missing, so an unknown cost is never shown as zero.
+func costMicros(prices *Prices, input, output, cached *int64) *int64 {
+	if prices == nil || prices.Input == nil || prices.Output == nil || input == nil || output == nil {
+		return nil
+	}
+	var cachedTokens int64
+	if cached != nil {
+		cachedTokens = *cached
+	}
+	if cachedTokens > *input {
+		return nil
+	}
+	cachedPrice := prices.CachedInput
+	if cachedPrice == nil {
+		cachedPrice = prices.Input
+	}
+	total := new(big.Rat)
+	for _, part := range []struct {
+		tokens int64
+		price  *big.Rat
+	}{{*input - cachedTokens, prices.Input}, {cachedTokens, cachedPrice}, {*output, prices.Output}} {
+		total.Add(total, new(big.Rat).Mul(new(big.Rat).SetInt64(part.tokens), part.price))
+	}
+	// floor(total + 1/2) for a non-negative total.
+	rounded := new(big.Int).Quo(
+		new(big.Int).Add(new(big.Int).Mul(total.Num(), big.NewInt(2)), total.Denom()),
+		new(big.Int).Mul(total.Denom(), big.NewInt(2)))
+	if !rounded.IsInt64() {
+		return nil
+	}
+	micros := rounded.Int64()
+	return &micros
 }
 
 func unavailable() error {

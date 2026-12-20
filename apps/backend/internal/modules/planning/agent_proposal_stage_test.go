@@ -61,9 +61,9 @@ func (s *recordingStageStore) LoadAgentStage(context.Context, AgentClaim) (Agent
 	return s.input, nil
 }
 
-func (s *recordingStageStore) CommitAgentStage(_ context.Context, _ AgentClaim, data *AgentStageData, progress AgentProgress) error {
+func (s *recordingStageStore) CommitAgentStage(_ context.Context, _ AgentClaim, data *AgentStageData, progress AgentProgress) (AgentUsage, error) {
 	s.commits = append(s.commits, recordedCommit{data, progress})
-	return nil
+	return s.input.Usage, nil
 }
 
 func (s *recordingStageStore) ReserveDispatch(_ context.Context, _ AgentClaim, request AgentDispatchRequest) (AgentDispatchReservation, error) {

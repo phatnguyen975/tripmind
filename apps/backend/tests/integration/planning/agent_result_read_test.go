@@ -51,7 +51,7 @@ func endGeneration(t *testing.T, p proposalRead, validation string, outcome plan
 	t.Helper()
 	claim, data := claimedRun(t, p)
 	saveResult(t, p, claim, &data, validation, readProjection(p, validation))
-	if err := p.work.CommitAgentStage(p.ctx, claim, &data, outcome); err != nil {
+	if _, err := p.work.CommitAgentStage(p.ctx, claim, &data, outcome); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -194,7 +194,7 @@ func TestAgentResultHTTPRefusesWithoutAResultOrAccess(t *testing.T) {
 	claim, data := claimedRun(t, p)
 	saveResult(t, p, claim, &data, "invalid", readProjection(p, "invalid"))
 	unavailable("processing with a checkpoint")
-	if err := p.work.CommitAgentStage(p.ctx, claim, &data, planning.AgentRepairLimitReached.Progress()); err != nil {
+	if _, err := p.work.CommitAgentStage(p.ctx, claim, &data, planning.AgentRepairLimitReached.Progress()); err != nil {
 		t.Fatal(err)
 	}
 	kept := p.result(t, "200").Body.String()

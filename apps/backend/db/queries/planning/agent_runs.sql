@@ -93,25 +93,30 @@ WHERE session_id = sqlc.arg(session_id)
 ORDER BY id
 FOR UPDATE;
 
--- name: CancelPendingAgentRuns :exec
+-- name: CancelPendingAgentRuns :many
+-- It returns each cancelled run with its committed processing time.
 WITH cancelled AS (
     UPDATE agent_runs
     SET state = 'cancelled', claim_token = NULL, claim_expires_at = NULL, processing_accounted_at = NULL,
         stage_revision = stage_revision + 1, progress_revision = progress_revision + 1,
         progress_code = 'finished', outcome_code = sqlc.arg(reason)::text, finished_at = sqlc.arg(finished_at)
     WHERE id = ANY(sqlc.arg(run_ids)::uuid[])
-    RETURNING id, stage_revision, finished_at, outcome_code
+    RETURNING id, stage, stage_revision, processing_ms, finished_at, outcome_code
 ), interrupted AS (
     UPDATE agent_run_events e
     SET outcome = 'interrupted', details = e.details || jsonb_build_object('interruptedAt', c.finished_at)
     FROM cancelled c
     WHERE e.run_id = c.id AND e.outcome = 'reserved'
+), finished AS (
+    INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
+    SELECT c.id, COALESCE((SELECT max(event_no) FROM agent_run_events WHERE run_id = c.id), 0) + 1,
+        c.stage_revision, 'progress', c.finished_at, 'succeeded',
+        jsonb_build_object('v', 1, 'milestone', 'finished', 'reason', c.outcome_code)
+    FROM cancelled c
 )
-INSERT INTO agent_run_events (run_id, event_no, stage_revision, event_type, recorded_at, outcome, details)
-SELECT c.id, COALESCE((SELECT max(event_no) FROM agent_run_events WHERE run_id = c.id), 0) + 1,
-    c.stage_revision, 'progress', c.finished_at, 'succeeded',
-    jsonb_build_object('v', 1, 'milestone', 'finished', 'reason', c.outcome_code)
-FROM cancelled c;
+SELECT c.id, c.stage, c.stage_revision, c.processing_ms
+FROM cancelled c
+ORDER BY c.id;
 
 -- name: SetCurrentAgentRun :execrows
 UPDATE planning_sessions

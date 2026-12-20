@@ -17,7 +17,10 @@ type AgentClaim struct {
 	DraftRevision                    int64
 	SelectionRevision                *int64
 	ExpiresAt                        time.Time
-	QueueWait                        time.Duration
+	// Queued reports a claim taken from the queue, as opposed to one that
+	// takes over an expired lease. QueueWait is set only for it.
+	Queued    bool
+	QueueWait time.Duration
 }
 
 // AgentProgress records a milestone or ends the processing stage.
