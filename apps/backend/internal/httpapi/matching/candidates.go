@@ -4,7 +4,6 @@ import (
 	"errors"
 	"maps"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 
@@ -52,7 +51,7 @@ func handleListCandidates(svc CandidateLister) gin.HandlerFunc {
 			httpapi.WriteInternalError(c)
 			return
 		}
-		query, rejected := parseCandidatesQuery(c.Request.URL.Query())
+		query, rejected := parseCandidatesQuery(c.Request.URL.RawQuery)
 		if len(rejected) > 0 {
 			writeInvalidCandidatesQuery(c, rejected)
 			return
@@ -74,7 +73,8 @@ func handleListCandidates(svc CandidateLister) gin.HandlerFunc {
 }
 
 // parseCandidatesQuery names every rejected parameter, ordered by name.
-func parseCandidatesQuery(values url.Values) (matching.ListCandidatesQuery, []invalidParameterBody) {
+func parseCandidatesQuery(raw string) (matching.ListCandidatesQuery, []invalidParameterBody) {
+	values, unreadable := readQuery(raw)
 	var query matching.ListCandidatesQuery
 	var rejected []invalidParameterBody
 	reject := func(name, code, message string) {
@@ -83,6 +83,8 @@ func parseCandidatesQuery(values url.Values) (matching.ListCandidatesQuery, []in
 	for _, name := range slices.Sorted(maps.Keys(values)) {
 		list := values[name]
 		switch {
+		case unreadable[name]:
+			reject(name, codeInvalidFormat, "This parameter could not be read. Check its encoding.")
 		case name != "limit" && name != "cursor":
 			reject(name, codeUnknownParameter, "This parameter is not supported.")
 		case len(list) > 1:

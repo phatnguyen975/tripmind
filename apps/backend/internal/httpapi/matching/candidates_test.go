@@ -116,6 +116,12 @@ func TestListCandidatesRejectsQuery(t *testing.T) {
 		{"limit=11", []string{"limit:outOfRange"}},
 		{"cursor=", []string{"cursor:invalidFormat"}},
 		{"sort=score&limit=11", []string{"limit:outOfRange", "sort:unknownParameter"}},
+		// An unreadable pair is refused, never dropped.
+		{"cursor=%zz", []string{"cursor:invalidFormat"}},
+		{"cursor=abc;", []string{"cursor:invalidFormat"}},
+		{"limit=%", []string{"limit:invalidFormat"}},
+		{"limit=11;x=1", []string{"limit:invalidFormat"}},
+		{"sort=%zz", []string{"sort:invalidFormat"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.query, func(t *testing.T) {
