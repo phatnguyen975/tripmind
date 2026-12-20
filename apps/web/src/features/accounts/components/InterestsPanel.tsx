@@ -33,6 +33,18 @@ export interface InterestsPanelProps {
 export function InterestsPanel({ accountId, httpClient }: InterestsPanelProps) {
   const { locale } = useLocale();
   const msg = getAccountMessages(locale);
+  const matchingMsg =
+    locale === "vi"
+      ? {
+          message:
+            "Thẻ sở thích được dùng để bật tính năng tìm bạn đồng hành. Nếu xóa hết thẻ, việc chấm điểm ứng viên sẽ tạm dừng.",
+          link: "Mở Bạn đồng hành",
+        }
+      : {
+          message:
+            "Interest tags power companion matching. Clearing all tags pauses candidate scoring.",
+          link: "Open Companions",
+        };
   const interestsQuery = useMyInterestsQuery(httpClient, accountId);
   const [draft, setDraft] = useState<string[] | null>(null);
   const [tagInput, setTagInput] = useState("");
@@ -145,6 +157,19 @@ export function InterestsPanel({ accountId, httpClient }: InterestsPanelProps) {
         </h2>
         <p className="text-sm text-[var(--muted)]">{msg.interestsIntro}</p>
       </div>
+
+      <FeedbackBanner
+        tone="info"
+        message={matchingMsg.message}
+        action={
+          <a
+            href="/companions"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 font-semibold text-[var(--text)] no-underline hover:bg-[var(--soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+          >
+            {matchingMsg.link}
+          </a>
+        }
+      />
 
       {interestsQuery.isPending ? (
         <FeedbackBanner tone="loading" message={msg.interestsLoading} />

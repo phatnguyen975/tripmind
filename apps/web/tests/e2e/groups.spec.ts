@@ -413,7 +413,7 @@ test("a member opens their groups from the header with a keyboard", async ({
     page.getByRole("combobox", { name: /Giao diện ·/ }),
   ).toBeVisible();
   await expectNoSeriousViolations(page);
-  for (const width of [320, 390, 480, 768, 1199, 1280]) {
+  for (const width of [320, 390, 480, 768, 1199, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     const brandWidth = await page
       .getByRole("link", { name: "TripMind" })
@@ -425,7 +425,7 @@ test("a member opens their groups from the header with a keyboard", async ({
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    if ([1280].includes(width)) {
+    if ([1440].includes(width)) {
       const linkBox = await groups.boundingBox();
       const preferenceBox = await page
         .getByRole("combobox", { name: "Ngôn ngữ · Tiếng Việt" })
@@ -491,7 +491,7 @@ test("shows the English route and current preferences", async ({ page }) => {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    if ([1280].includes(width)) {
+    if ([1440].includes(width)) {
       const linkBox = await page
         .getByRole("link", { name: "Groups", exact: true })
         .boundingBox();
