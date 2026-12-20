@@ -95,7 +95,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
       <SkipLink href="#main" label={t("common.skipToContent")} />
 
       <header className="border-b border-[var(--line)]/50 bg-[var(--surface)]">
-        <div className="mx-auto flex w-full max-w-[94rem] flex-wrap items-center justify-between gap-x-1 gap-y-2 px-[var(--gutter)] py-2.5 sm:gap-x-2">
+        <div className="mx-auto flex w-full max-w-[94rem] flex-wrap items-center justify-between gap-x-1 gap-y-2 px-[var(--gutter)] py-2.5 sm:gap-x-2 xl:flex-nowrap">
           <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 xl:gap-2">
             <Link
               to={status === "authenticated" ? "/account" : "/signin"}
