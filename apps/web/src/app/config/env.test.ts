@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseEnv, type RawViteEnv } from "@/app/config/env";
 
 describe("parseEnv", () => {
@@ -113,5 +113,105 @@ describe("parseEnv Agent Mode switch", () => {
 
   it("is turned on explicitly for Vitest", () => {
     expect(import.meta.env.VITE_AGENT_MODE).toBe("true");
+  });
+});
+
+describe("parseEnv build revision (FEAT-013-T03.1)", () => {
+  const SHA = "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903";
+  const BUILT_AT = "2026-12-19T12:20:00Z";
+  const local: RawViteEnv = { DEV: true, MODE: "test" };
+  const failureOf = (raw: RawViteEnv): string => {
+    try {
+      parseEnv(raw);
+    } catch (error) {
+      return (error as Error).message;
+    }
+    return "";
+  };
+
+  it("returns the trimmed full SHA and its first 8 characters", () => {
+    const env = parseEnv({ ...local, VITE_APP_REVISION: `  ${SHA}\n` });
+    expect(env.appRevision).toBe(SHA);
+    expect(env.appShortRevision).toBe("07f990ef");
+  });
+
+  it("accepts the dev marker", () => {
+    const env = parseEnv({ ...local, VITE_APP_REVISION: "dev" });
+    expect(env.appRevision).toBe("dev");
+    expect(env.appShortRevision).toBe("dev");
+  });
+
+  it.each<[string, RawViteEnv]>([
+    ["development", { DEV: true, MODE: "development" }],
+    ["test", { DEV: false, MODE: "test" }],
+    [
+      "production",
+      {
+        DEV: false,
+        MODE: "production",
+        VITE_API_BASE_URL: "https://api.tripmind.example",
+      },
+    ],
+  ])("defaults unset and blank build settings in %s mode", (_mode, raw) => {
+    const unset = parseEnv(raw);
+    const blank = parseEnv({
+      ...raw,
+      VITE_APP_REVISION: "   ",
+      VITE_APP_BUILT_AT: "   ",
+    });
+    for (const env of [unset, blank]) {
+      expect(env.appRevision).toBe("dev");
+      expect(env.appShortRevision).toBe("dev");
+      expect(env.appBuiltAt).toBeNull();
+    }
+  });
+
+  it.each([BUILT_AT, "2026-12-19T12:20:00.123Z"])(
+    "returns the build time %s unchanged",
+    (builtAt) => {
+      const env = parseEnv({ ...local, VITE_APP_BUILT_AT: builtAt });
+      expect(env.appBuiltAt).toBe(builtAt);
+    },
+  );
+
+  it.each([
+    ["uppercase", SHA.toUpperCase()],
+    ["39 characters", SHA.slice(0, 39)],
+    ["41 characters", `${SHA}a`],
+    ["non-hexadecimal", `g${SHA.slice(1)}`],
+    ["another word", "latest"],
+    ["capitalised dev", "DEV"],
+  ])("rejects a revision that is %s without echoing it", (_case, value) => {
+    const message = failureOf({ ...local, VITE_APP_REVISION: value });
+    expect(message).toContain("VITE_APP_REVISION");
+    expect(message).not.toContain(value);
+  });
+
+  it.each([
+    ["a UTC offset", "2026-12-19T19:20:00+07:00"],
+    ["a space separator", "2026-12-19 12:20:00Z"],
+    ["no seconds", "2026-12-19T12:20Z"],
+    ["an impossible date", "2026-02-30T12:20:00Z"],
+    ["free text", "yesterday"],
+  ])("rejects a build time with %s without echoing it", (_case, value) => {
+    const message = failureOf({ ...local, VITE_APP_BUILT_AT: value });
+    expect(message).toContain("VITE_APP_BUILT_AT");
+    expect(message).not.toContain(value);
+  });
+});
+
+describe("getAppEnv build settings (FEAT-013-T03.1)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("passes the build revision and time from import.meta.env", async () => {
+    const sha = "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903";
+    vi.stubEnv("VITE_APP_REVISION", sha);
+    vi.stubEnv("VITE_APP_BUILT_AT", "2026-12-19T12:20:00Z");
+    vi.resetModules();
+    const { getAppEnv } = await import("@/app/config/env");
+    expect(getAppEnv().appRevision).toBe(sha);
+    expect(getAppEnv().appBuiltAt).toBe("2026-12-19T12:20:00Z");
   });
 });
