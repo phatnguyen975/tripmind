@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"net/http"
 	"net/http/httptrace"
 	"strings"
@@ -24,11 +25,20 @@ type Config struct {
 	// HTTP is the client used for requests; nil selects a default one. The
 	// caller's context bounds each request.
 	HTTP *http.Client
+	// Prices sets each call's cost; nil leaves every cost unknown.
+	Prices *Prices
+}
+
+// Prices are USD per million tokens. A nil CachedInput charges cached input
+// at the Input price.
+type Prices struct {
+	Input, Output, CachedInput *big.Rat
 }
 
 // Client calls the one configured bundle. It is safe for concurrent use.
 type Client struct {
 	profile planning.AgentExecutionProfile
+	prices  *Prices
 	chat    *chat.Client
 }
 
@@ -51,7 +61,7 @@ func NewClient(cfg Config) (*Client, error) {
 	if transport.Timeout == 0 {
 		transport.Timeout = planning.AgentProcessingLimit
 	}
-	return &Client{profile: p, chat: chat.New(p.Endpoint, cfg.APIKey, transport)}, nil
+	return &Client{profile: p, prices: cfg.Prices, chat: chat.New(p.Endpoint, cfg.APIKey, transport)}, nil
 }
 
 // ResolveProfile returns the bundle of a known profile version.
@@ -114,7 +124,7 @@ func (c *Client) Turn(ctx context.Context, request planning.AgentModelRequest) (
 		planning.AgentDebug(ctx, "model response exceeded size limit")
 		return none, unavailable()
 	}
-	turn, err := parseTurn(ctx, raw)
+	turn, err := parseTurn(ctx, raw, c.prices)
 	if err == nil && len(request.ProposalTravelers) > 0 && len(turn.Output) > 0 {
 		turn.Output = expandProposal(turn.Output, request.ProposalTravelers)
 		if turn.Output == nil {
