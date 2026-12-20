@@ -1,6 +1,7 @@
 export {
   blockMatchingMember,
   getMyMatchingConsent,
+  listAdminMemberReports,
   listMatchingCandidates,
   listMyMatchingBlocks,
   matchingQueryKeys,
@@ -10,6 +11,9 @@ export {
   unblockMatchingMember,
 } from "./api/matchingApi";
 export type {
+  AdminMemberReport,
+  AdminMemberReportActor,
+  AdminMemberReportPage,
   BlockedMember,
   BlockedMemberPage,
   MatchingCandidate,

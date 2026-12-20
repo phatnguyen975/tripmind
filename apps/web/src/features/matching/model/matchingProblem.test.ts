@@ -20,6 +20,7 @@ describe("describeMatchingProblem", () => {
     [409, "matching-interests-required", "interestsRequired"],
     [409, "idempotency-key-reused", "idempotencyKeyReused"],
     [400, "invalid-matching-query", "invalidQuery"],
+    [400, "invalid-member-report-query", "invalidQuery"],
     [422, "invalid-input", "invalidInput"],
     [503, "matching-unavailable", "unavailable"],
     [500, "internal-error", "error"],

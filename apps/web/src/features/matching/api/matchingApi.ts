@@ -1,11 +1,13 @@
 import type { HttpClient } from "@/shared/api";
 import type { SupportedLocale } from "@/shared/i18n";
 import {
+  adminMemberReportPageSchema,
   blockedMemberPageSchema,
   blockedMemberSchema,
   matchingCandidatePageSchema,
   matchingConsentSchema,
   memberReportSchema,
+  type AdminMemberReportPage,
   type BlockedMember,
   type BlockedMemberPage,
   type MatchingCandidatePage,
@@ -23,6 +25,11 @@ export interface ListMatchingOptions extends MatchingRequestOptions {
   cursor?: string | null;
 }
 
+export interface ListAdminMemberReportsOptions extends ListMatchingOptions {
+  reporterId?: string | null;
+  reportedMemberId?: string | null;
+}
+
 export interface SubmitMemberReportInput {
   reportedMemberId: string;
   reason: string;
@@ -35,6 +42,17 @@ export const matchingQueryKeys = {
   candidates: (accountId: string) =>
     ["matching", accountId, "candidates"] as const,
   blocks: (accountId: string) => ["matching", accountId, "blocks"] as const,
+  adminReports: (
+    accountId: string,
+    filters: { reporterId?: string | null; reportedMemberId?: string | null },
+  ) =>
+    [
+      "matching",
+      accountId,
+      "admin-reports",
+      filters.reporterId ?? "",
+      filters.reportedMemberId ?? "",
+    ] as const,
 };
 
 function buildQueryPath(
@@ -163,6 +181,32 @@ export async function submitMemberReport(
         "Idempotency-Key": idempotencyKey,
       },
       body: { reportedMemberId, reason },
+    }),
+  );
+}
+
+export async function listAdminMemberReports(
+  client: HttpClient,
+  {
+    reporterId,
+    reportedMemberId,
+    limit,
+    cursor,
+    locale,
+    signal,
+  }: ListAdminMemberReportsOptions,
+): Promise<AdminMemberReportPage> {
+  const path = buildQueryPath("/admin/member-reports", {
+    reporterId,
+    reportedMemberId,
+    limit,
+    cursor,
+  });
+  return adminMemberReportPageSchema.parse(
+    await client.request<unknown>(path, {
+      auth: true,
+      headers: { "Accept-Language": locale },
+      signal,
     }),
   );
 }
