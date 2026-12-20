@@ -424,7 +424,9 @@ describe("Agent allowance: failed reads", () => {
   it.each([
     ["access-denied", 403, "Tài khoản này không lập được kế hoạch"],
     ["planning-session-not-found", 404, "Không tìm thấy kế hoạch"],
-    ["authentication-required", 401, "Hãy đăng nhập để lập kế hoạch"],
+    // A final 401 returns to sign-in. The planner's signed-out state shows
+    // for only a moment on the way there, so the sign-in page is what counts.
+    ["authentication-required", 401, "Đăng nhập"],
   ])(
     "handles %s from the read as a session problem",
     async (type, status, heading) => {

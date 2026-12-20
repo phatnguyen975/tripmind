@@ -2,6 +2,7 @@ import { Contrast, Globe, LogOut, User } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useMemo } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { ReleaseRevisionIndicator } from "@/app/layouts/ReleaseRevisionIndicator";
 import { useSession } from "@/app/providers/SessionContext";
 import {
   adminAccountsMessages,
@@ -359,6 +360,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
             >
               {t("common.credits")}
             </Link>
+            <ReleaseRevisionIndicator />
             <span>© {new Date().getFullYear()} TripMind</span>
           </div>
         </div>

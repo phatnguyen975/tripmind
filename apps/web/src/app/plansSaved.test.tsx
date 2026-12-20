@@ -156,7 +156,9 @@ describe("Saved tab", () => {
     );
     renderSaved(`/plans?tab=saved&group=${saigonWeekend}`);
     await cards();
-    const filters = screen.getByRole("navigation", { name: "Lọc theo nhóm" });
+    const filters = await screen.findByRole("navigation", {
+      name: "Lọc theo nhóm",
+    });
     expect(groupIds).toEqual([saigonWeekend]);
     expect(within(filters).getAllByRole("link")).toHaveLength(3);
     expect(
@@ -179,7 +181,9 @@ describe("Saved tab", () => {
     serveSchedules([individual]);
     renderSaved();
     await cards();
-    const filters = screen.getByRole("navigation", { name: "Lọc theo nhóm" });
+    const filters = await screen.findByRole("navigation", {
+      name: "Lọc theo nhóm",
+    });
     expect(
       within(filters).getByRole("link", { name: "Tất cả" }),
     ).toHaveAttribute("aria-current", "page");
@@ -235,7 +239,9 @@ describe("Saved tab", () => {
     expect(
       await screen.findByText("Nhóm này chưa có lịch trình đã lưu."),
     ).toBeVisible();
-    const filters = screen.getByRole("navigation", { name: "Lọc theo nhóm" });
+    const filters = await screen.findByRole("navigation", {
+      name: "Lọc theo nhóm",
+    });
     for (const link of within(filters).getAllByRole("link")) {
       expect(link).not.toHaveAttribute("aria-current");
     }
@@ -328,7 +334,9 @@ describe("Saved tab", () => {
     );
     renderSaved();
     await cards();
-    const filters = screen.getByRole("navigation", { name: "Lọc theo nhóm" });
+    const filters = await screen.findByRole("navigation", {
+      name: "Lọc theo nhóm",
+    });
     const link = within(filters).getByRole("link", { name: "Saigon Weekend" });
     await userEvent.click(link);
     // The row and the link survive the loading state.

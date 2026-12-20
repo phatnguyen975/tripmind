@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -31,23 +32,26 @@ function renderWithSession(
   return render(
     <ThemeProvider>
       <LocaleProvider>
-        <SessionContext.Provider
-          value={
-            {
-              status,
-              account,
-              notice: null,
-              sessionVersion: 1,
-              httpClient: mockClient,
-              signOutLocal: vi.fn(),
-              isCurrentSession: () => true,
-            } as unknown as SessionContextValue
-          }
-        >
-          <MemoryRouter initialEntries={[initialEntry]}>
-            <AppRoutes />
-          </MemoryRouter>
-        </SessionContext.Provider>
+        {/* The shell's footer reads the backend revision with a query. */}
+        <QueryClientProvider client={new QueryClient()}>
+          <SessionContext.Provider
+            value={
+              {
+                status,
+                account,
+                notice: null,
+                sessionVersion: 1,
+                httpClient: mockClient,
+                signOutLocal: vi.fn(),
+                isCurrentSession: () => true,
+              } as unknown as SessionContextValue
+            }
+          >
+            <MemoryRouter initialEntries={[initialEntry]}>
+              <AppRoutes />
+            </MemoryRouter>
+          </SessionContext.Provider>
+        </QueryClientProvider>
       </LocaleProvider>
     </ThemeProvider>,
   );

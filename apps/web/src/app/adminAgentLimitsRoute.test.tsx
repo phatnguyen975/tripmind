@@ -210,6 +210,8 @@ describe("Admin Agent Mode limits (/admin/agent-limits)", () => {
   ])("shows the access state for a %s read", async (type, status, name) => {
     serveSession("admin");
     serveLimits(() => problem(type, status));
+    // The history read is refused too, so no data is on screen beforehand.
+    serveHistory([], () => problem(type, status));
     renderApp();
 
     expect(await screen.findByRole("heading", { name })).toBeInTheDocument();

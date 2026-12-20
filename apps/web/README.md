@@ -13,6 +13,10 @@ npm run dev
 
 Vite prints the local address. Run `npm run build` to produce the static site in `dist/` and `npm run preview` to preview the build.
 
+## Build Revision
+
+A release build sets `VITE_APP_REVISION` to the full Git SHA it is built from (40 lowercase hexadecimal characters) and `VITE_APP_BUILT_AT` to its build time in RFC 3339 UTC, such as `2026-12-19T12:20:00Z`. Both follow the `GET /version` contract, so the web and backend revisions compare directly. Unset values read as `dev` and no build time. A malformed value stops the app at startup with an error that names the setting.
+
 ## Checks
 
 ```sh
