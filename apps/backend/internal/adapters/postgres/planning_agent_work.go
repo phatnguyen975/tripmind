@@ -72,7 +72,7 @@ func (w PlanningAgentWork) Claim(ctx context.Context, limit int, lease time.Dura
 			InputRevision: row.InputRevision, SelectionRevision: row.SelectionRevision, DraftRevision: row.DraftRevision,
 		}
 		if candidate.State == "queued" {
-			result.QueueWait = max(0, now.Sub(row.QueuedAt.Time))
+			result.Queued, result.QueueWait = true, max(0, now.Sub(row.QueuedAt.Time))
 		}
 		return nil
 	})

@@ -147,7 +147,9 @@ func (r AgentStageRunner) RunOne(ctx context.Context, limit int, lease time.Dura
 		return found, err
 	}
 	r.notify(claim.RunID)
-	r.observe(ctx, claim, AgentRunEvidence{Kind: "queue_wait", Duration: claim.QueueWait, At: r.Now()})
+	if claim.Queued {
+		r.observe(ctx, claim, AgentRunEvidence{Kind: "queue_wait", Duration: claim.QueueWait, At: r.Now()})
+	}
 
 	input, err := r.Store.LoadAgentStage(ctx, claim)
 	if errors.Is(err, ErrAgentCheckpointInvalid) {

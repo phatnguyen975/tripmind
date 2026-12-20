@@ -198,3 +198,30 @@ func TestAgentDispatchEvidenceMarksOneTimeoutPerBatch(t *testing.T) {
 		t.Fatalf("batch timeout marks = %v, want [true false]", marked)
 	}
 }
+
+// A claim of an expired lease did not wait in the queue, so it reports no
+// queue wait; a claim from the queue reports its wait.
+func TestAgentQueueWaitEvidenceOnlyForQueuedClaims(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		queued bool
+		want   int
+	}{{"from the queue", true, 1}, {"expired lease", false, 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			claim := evidenceClaim()
+			claim.Queued, claim.QueueWait = tc.queued, 2*time.Second
+			events := runEvidenceStage(t, &isolatedAgentStageStore{claim: claim}, func(context.Context, AgentStage) (AgentStageOutput, error) {
+				return AgentStageOutput{Progress: AgentRepairLimitReached.Progress()}, nil
+			})
+			var waits []AgentRunEvidence
+			for _, event := range events {
+				if event.Kind == "queue_wait" {
+					waits = append(waits, event)
+				}
+			}
+			if len(waits) != tc.want || (tc.want == 1 && waits[0].Duration != 2*time.Second) {
+				t.Fatalf("queue wait evidence = %+v, want %d", waits, tc.want)
+			}
+		})
+	}
+}
