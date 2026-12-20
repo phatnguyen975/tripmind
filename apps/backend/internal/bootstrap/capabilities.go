@@ -15,7 +15,10 @@ type routeRegistration func(context.Context, *gin.Engine, *pgxpool.Pool) func()
 // DATABASE_URL is unset and the server exposes health only. Accounts are not
 // among them: their configuration is read only once a database is configured.
 func validateWithoutDatabase(get config.Settings) error {
-	_, _, err := loadPlaceSettings(get)
+	if _, _, err := loadPlaceSettings(get); err != nil {
+		return err
+	}
+	_, err := get.AgentPlanning()
 	return err
 }
 

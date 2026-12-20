@@ -135,6 +135,52 @@ func TestRouterCORSPatchKeepsOriginRules(t *testing.T) {
 	})
 }
 
+func TestRouterCORSSystemRoutes(t *testing.T) {
+	const origin = "https://app.tripmind.example"
+	router := NewRouter(origin)
+
+	for _, path := range []string{"/health", "/version"} {
+		wantStatus := http.StatusOK
+		if path == "/health" {
+			wantStatus = http.StatusNoContent
+		}
+		t.Run(path+" allowed origin", func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Header.Set("Origin", origin)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != wantStatus {
+				t.Fatalf("status = %d, want %d", rec.Code, wantStatus)
+			}
+			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != origin {
+				t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, origin)
+			}
+			if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "true" {
+				t.Errorf("Access-Control-Allow-Credentials = %q, want true", got)
+			}
+		})
+		for name, badOrigin := range map[string]string{"unauthorized": "https://other.example", "missing": ""} {
+			t.Run(path+" "+name+" origin", func(t *testing.T) {
+				req := httptest.NewRequest(http.MethodGet, path, nil)
+				if badOrigin != "" {
+					req.Header.Set("Origin", badOrigin)
+				}
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+				if rec.Code != wantStatus {
+					t.Fatalf("status = %d, want %d", rec.Code, wantStatus)
+				}
+				if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
+					t.Errorf("Access-Control-Allow-Origin = %q, want empty", got)
+				}
+				if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "" {
+					t.Errorf("Access-Control-Allow-Credentials = %q, want empty", got)
+				}
+			})
+		}
+	}
+}
+
 func TestRouterCORS(t *testing.T) {
 	const origin = "http://127.0.0.1:5173"
 	router := NewRouter(origin)

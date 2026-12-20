@@ -107,3 +107,19 @@ func TestLoadServerValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadServerOriginValidationDoesNotLeakValue(t *testing.T) {
+	const canary = "app.example.com"
+	_, err := Settings(func(key string) string {
+		if key == "WEB_ORIGIN" {
+			return canary
+		}
+		return ""
+	}).Server()
+	if err == nil || !strings.Contains(err.Error(), "WEB_ORIGIN") {
+		t.Fatalf("Server() error = %v, want WEB_ORIGIN error", err)
+	}
+	if strings.Contains(err.Error(), canary) {
+		t.Fatalf("Server() error = %q leaked rejected value %q", err.Error(), canary)
+	}
+}

@@ -28,6 +28,58 @@ func TestNewHandlerWithoutDatabaseKeepsHealthOnlyStartup(t *testing.T) {
 	}
 }
 
+func TestNewHandlerWithoutDatabaseValidatesAgentPlanning(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		values    map[string]string
+		wantKey   string
+		canaryVal string
+	}{
+		{
+			name: "invalid processing limit",
+			values: map[string]string{
+				"AGENT_MODE_ENABLED":          "true",
+				"AGENT_MODEL_PROFILE_VERSION": "profile-v1",
+				"AGENT_PENDING_LIMIT":         "10",
+				"AGENT_PROCESSING_LIMIT":      "0",
+			},
+			wantKey:   "AGENT_PROCESSING_LIMIT",
+			canaryVal: "0",
+		},
+		{
+			name: "invalid pending limit",
+			values: map[string]string{
+				"AGENT_MODE_ENABLED":          "true",
+				"AGENT_MODEL_PROFILE_VERSION": "profile-v1",
+				"AGENT_PENDING_LIMIT":         "canary-abc",
+			},
+			wantKey:   "AGENT_PENDING_LIMIT",
+			canaryVal: "canary-abc",
+		},
+		{
+			name: "invalid agent mode flag",
+			values: map[string]string{
+				"AGENT_MODE_ENABLED": "canary-enabled-value",
+			},
+			wantKey:   "AGENT_MODE_ENABLED",
+			canaryVal: "canary-enabled-value",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, err := NewHandler(context.Background(), func(key string) string { return tc.values[key] }, "")
+			if err == nil {
+				t.Fatalf("NewHandler() = nil, want error naming %s", tc.wantKey)
+			}
+			if !strings.Contains(err.Error(), tc.wantKey) {
+				t.Errorf("error = %q, want setting name %q", err.Error(), tc.wantKey)
+			}
+			if tc.canaryVal != "0" && strings.Contains(err.Error(), tc.canaryVal) {
+				t.Errorf("error = %q leaked rejected value %q", err.Error(), tc.canaryVal)
+			}
+		})
+	}
+}
+
 func TestNewHandlerRejectsRegistrationConfigurationBeforeOpeningDatabase(t *testing.T) {
 	key := func(value byte) string {
 		return base64.StdEncoding.EncodeToString([]byte(strings.Repeat(string(value), 32)))
