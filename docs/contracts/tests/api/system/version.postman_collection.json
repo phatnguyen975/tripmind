@@ -1,0 +1,81 @@
+{
+  "info": {
+    "_postman_id": "2c8d5e10-9f41-4a7d-b3e6-0f5a8c91d420",
+    "name": "TripMind System Version API",
+    "description": "Live checks for GET /version and GET /health without credentials.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "GET /version",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/version",
+        "description": "Reads embedded backend revision metadata with Cache-Control: no-store."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 200 OK', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "pm.test('prevents caching with Cache-Control: no-store', function () {",
+              "  pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store');",
+              "});",
+              "pm.test('returns exact version schema fields', function () {",
+              "  const body = pm.response.json();",
+              "  pm.expect(Object.keys(body).sort()).to.eql(['builtAt', 'revision', 'shortRevision']);",
+              "  pm.expect(body.revision).to.match(/^([0-9a-f]{40}|dev)$/);",
+              "  pm.expect(body.shortRevision).to.match(/^([0-9a-f]{8}|dev)$/);",
+              "  if (body.revision === 'dev') {",
+              "    pm.expect(body.shortRevision).to.eql('dev');",
+              "  } else {",
+              "    pm.expect(body.shortRevision).to.eql(body.revision.slice(0, 8));",
+              "  }",
+              "  if (body.builtAt !== null) {",
+              "    pm.expect(body.builtAt).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/);",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health",
+        "description": "Checks process liveness without credentials."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('returns 204 No Content', function () {",
+              "  pm.response.to.have.status(204);",
+              "});",
+              "pm.test('returns an empty response body', function () {",
+              "  pm.expect(pm.response.text()).to.equal('');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    }
+  ]
+}
