@@ -13,7 +13,18 @@ export interface ReleaseRevision {
   status: ReleaseParity | null;
   /** Null until a read succeeds, and again when a later one fails. */
   backend: BackendBuild | null;
-  recheck: () => void;
+  /** Reads the backend again and resolves with the parity it then finds. */
+  recheck: () => Promise<ReleaseParity | null>;
+}
+
+function parityOf(
+  isError: boolean,
+  data: BackendBuild | undefined,
+  webRevision: string,
+): ReleaseParity | null {
+  if (isError) return "unavailable";
+  if (!data) return null;
+  return data.revision === webRevision ? "matched" : "mismatch";
 }
 
 /** Compares this web build's revision with the backend's. */
@@ -32,15 +43,13 @@ export function useReleaseRevision({
   });
   // The cache keeps the last good answer after a failure; it is stale by then.
   const backend = isError ? null : (data ?? null);
-  const parity =
-    backend &&
-    (backend.revision === webRevision
-      ? ("matched" as const)
-      : ("mismatch" as const));
 
   return {
-    status: isError ? "unavailable" : parity,
+    status: parityOf(isError, data, webRevision),
     backend,
-    recheck: () => void refetch(),
+    recheck: async () => {
+      const result = await refetch();
+      return parityOf(result.isError, result.data, webRevision);
+    },
   };
 }

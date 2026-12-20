@@ -92,7 +92,7 @@ describe("useReleaseRevision", () => {
     await waitFor(() => expect(result.current.status).toBe("unavailable"));
 
     const requests = serve(answers(SHA));
-    act(() => result.current.recheck());
+    act(() => void result.current.recheck());
 
     await waitFor(() => expect(result.current.status).toBe("matched"));
     expect(requests.count).toBe(1);
@@ -104,9 +104,30 @@ describe("useReleaseRevision", () => {
     await waitFor(() => expect(result.current.status).toBe("matched"));
 
     serve(failsWith500);
-    act(() => result.current.recheck());
+    act(() => void result.current.recheck());
 
     await waitFor(() => expect(result.current.status).toBe("unavailable"));
     expect(result.current.backend).toBeNull();
   });
+
+  it.each<[string, () => Response, string]>([
+    ["the same SHA", answers(SHA), "matched"],
+    ["another SHA", answers(OTHER), "mismatch"],
+    ["a failure", failsWith500, "unavailable"],
+  ])(
+    "resolves a recheck with the parity of %s",
+    async (_case, next, status) => {
+      serve(answers(SHA));
+      const { result } = renderRevision(SHA);
+      await waitFor(() => expect(result.current.status).toBe("matched"));
+
+      serve(next);
+      let found: unknown;
+      await act(async () => {
+        found = await result.current.recheck();
+      });
+
+      expect(found).toBe(status);
+    },
+  );
 });

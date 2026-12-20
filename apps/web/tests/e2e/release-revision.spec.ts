@@ -25,6 +25,9 @@ const copy = {
     matched: "Khớp",
     mismatch: "Lệch phiên bản",
     unavailable: "API không khả dụng",
+    copy: "Sao chép",
+    copied: "Đã sao chép",
+    recheck: "Kiểm tra lại API",
   },
   en: {
     trigger: "Build 07f990ef",
@@ -35,6 +38,9 @@ const copy = {
     matched: "Matched",
     mismatch: "Mismatch",
     unavailable: "API unavailable",
+    copy: "Copy",
+    copied: "Copied",
+    recheck: "Recheck API",
   },
 } as const;
 
@@ -159,3 +165,58 @@ for (const locale of ["vi", "en"] as const) {
     await expectNoDialogOverflow(page);
   });
 }
+
+test.describe("Copy and Recheck", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  for (const width of [320, 1440]) {
+    for (const locale of ["vi", "en"] as const) {
+      test(`copies full revisions at ${width}px in ${locale}`, async ({
+        page,
+      }) => {
+        const text = copy[locale];
+        await page.setViewportSize({ width, height: 800 });
+        await setPreferences(page, locale, "light");
+        // Two different SHAs tell the two Copy buttons apart.
+        await serve(page, "mismatch");
+        await page.goto("/credits");
+        await page
+          .getByRole("contentinfo")
+          .getByRole("button", { name: `${text.trigger} ${text.badge}` })
+          .click();
+        const dialog = page.getByRole("dialog", { name: text.title });
+        await expect(
+          dialog.getByText(text.mismatch, { exact: true }),
+        ).toBeVisible();
+        await expectTouchTarget(
+          dialog.getByRole("button", { name: text.recheck }),
+        );
+
+        for (const [term, sha] of [
+          ["Web bundle", WEB],
+          ["Backend API (GET /version)", OTHER],
+        ] as const) {
+          const button = dialog.getByRole("button", {
+            name: `${text.copy} ${term}`,
+          });
+          await expectTouchTarget(button);
+          await button.click();
+          const pressed = dialog.getByRole("button", {
+            name: `${text.copied} ${term}`,
+          });
+          await expect(pressed).toBeVisible();
+          await expectTouchTarget(pressed);
+          expect(
+            await page.evaluate(() => navigator.clipboard.readText()),
+          ).toBe(sha);
+        }
+
+        await expectNoOverflow(page);
+        await expectNoDialogOverflow(page);
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual(
+          [],
+        );
+      });
+    }
+  }
+});

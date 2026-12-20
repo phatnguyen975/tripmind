@@ -1,12 +1,23 @@
 import { X } from "lucide-react";
 import { Popover } from "radix-ui";
-import { useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { getAppEnv } from "@/app/config/env";
 import { releaseRevisionMessages } from "@/app/locales/releaseRevisionMessages";
 import { useSession } from "@/app/providers/SessionContext";
-import { useReleaseRevision } from "@/features/release-revision";
+import {
+  useReleaseRevision,
+  type ReleaseParity,
+  type ReleaseRevision,
+} from "@/features/release-revision";
 import { useLocale } from "@/shared/i18n";
-import { StatusChip, useMediaQuery, type StatusTone } from "@/shared/ui";
+import {
+  Button,
+  LiveAnnouncer,
+  StatusChip,
+  useMediaQuery,
+  type Announcement,
+  type StatusTone,
+} from "@/shared/ui";
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -17,30 +28,147 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
+/** A full revision with the button that copies it, if there is one to copy. */
+function Revision({
+  shown,
+  buttonLabel,
+  term,
+  onCopy,
+}: {
+  shown: string;
+  buttonLabel: string;
+  term: string;
+  onCopy: (() => void) | undefined;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <code className="min-w-0 grow basis-40 font-mono text-xs break-all">
+        {shown}
+      </code>
+      <Button
+        // Two buttons read "Copy"; the name says which revision each copies.
+        aria-label={`${buttonLabel} ${term}`}
+        className="ml-auto shrink-0 text-sm"
+        disabled={!onCopy}
+        onClick={onCopy}
+      >
+        {buttonLabel}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * The popover's body. It unmounts on close, so no confirmation or
+ * announcement is left over for the next opening.
+ */
+function RevisionDetails({ status, backend, recheck }: ReleaseRevision) {
+  const { t, locale } = useLocale();
+  const text = releaseRevisionMessages[locale];
+  const { appRevision, appBuiltAt } = getAppEnv();
+  const [copied, setCopied] = useState<{ revision: "web" | "backend" }>();
+  const [announcement, setAnnouncement] = useState<Announcement | null>(null);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(undefined), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const announce = (message: string) =>
+    setAnnouncement((last) => ({ id: (last?.id ?? 0) + 1, message }));
+
+  const copy = async (revision: "web" | "backend", sha: string) => {
+    try {
+      await navigator.clipboard.writeText(sha);
+    } catch {
+      // The revision stays on screen to be selected; nothing was copied.
+      return;
+    }
+    setCopied({ revision });
+    announce(text.copiedAnnouncement);
+  };
+
+  const parityOf = (value: ReleaseParity | null) =>
+    (
+      ({
+        matched: { label: text.matched, tone: "success" },
+        mismatch: { label: text.mismatch, tone: "error" },
+        unavailable: { label: text.unavailable, tone: "pending" },
+        loading: { label: t("common.loading"), tone: "neutral" },
+      }) satisfies Record<string, { label: string; tone: StatusTone }>
+    )[value ?? "loading"];
+  const parity = parityOf(status);
+  const builtAt = backend ? backend.builtAt : appBuiltAt;
+
+  const checkAgain = async () => {
+    const found = await recheck();
+    if (found) {
+      announce(`${text.recheckedAnnouncement} ${parityOf(found).label}`);
+    }
+  };
+
+  return (
+    <>
+      <dl className="m-0 grid gap-3">
+        <Row term={text.parity}>
+          <StatusChip label={parity.label} tone={parity.tone} />
+        </Row>
+        <Row term={text.webRevision}>
+          <Revision
+            shown={appRevision}
+            term={text.webRevision}
+            buttonLabel={copied?.revision === "web" ? text.copied : text.copy}
+            onCopy={() => void copy("web", appRevision)}
+          />
+        </Row>
+        <Row term={text.backendRevision}>
+          <Revision
+            shown={
+              backend?.revision ??
+              (status === "unavailable"
+                ? text.backendUnreadable
+                : t("common.loading"))
+            }
+            term={text.backendRevision}
+            buttonLabel={
+              copied?.revision === "backend" ? text.copied : text.copy
+            }
+            onCopy={
+              backend ? () => void copy("backend", backend.revision) : undefined
+            }
+          />
+        </Row>
+        <Row term={text.builtAt}>
+          <span className="font-mono">{builtAt ?? text.unbuilt}</span>
+        </Row>
+      </dl>
+      <div className="mt-3 border-t border-[var(--line)]/40 pt-3">
+        <Button className="text-sm" onClick={() => void checkAgain()}>
+          {text.recheck}
+        </Button>
+      </div>
+      <LiveAnnouncer announcement={announcement} />
+    </>
+  );
+}
+
 /**
  * The footer's build label, with a popover that compares this web build's
  * revision with the backend's (FEAT-013, AC-019).
  */
 export function ReleaseRevisionIndicator() {
-  const { t, locale } = useLocale();
+  const { locale } = useLocale();
   const text = releaseRevisionMessages[locale];
   const { httpClient } = useSession();
-  const { appRevision, appShortRevision, appBuiltAt } = getAppEnv();
-  const { status, backend } = useReleaseRevision({
+  const { appRevision, appShortRevision } = getAppEnv();
+  const { status, backend, recheck } = useReleaseRevision({
     client: httpClient,
     webRevision: appRevision,
   });
   const wide = useMediaQuery("(min-width: 40rem)");
   const titleId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
-
-  const parity: { label: string; tone: StatusTone } = {
-    matched: { label: text.matched, tone: "success" as const },
-    mismatch: { label: text.mismatch, tone: "error" as const },
-    unavailable: { label: text.unavailable, tone: "pending" as const },
-    loading: { label: t("common.loading"), tone: "neutral" as const },
-  }[status ?? "loading"];
-  const builtAt = backend ? backend.builtAt : appBuiltAt;
 
   return (
     <Popover.Root>
@@ -85,25 +213,7 @@ export function ReleaseRevisionIndicator() {
             <X size={20} aria-hidden="true" />
           </Popover.Close>
         </div>
-        <dl className="m-0 grid gap-3">
-          <Row term={text.parity}>
-            <StatusChip label={parity.label} tone={parity.tone} />
-          </Row>
-          <Row term={text.webRevision}>
-            <code className="font-mono text-xs">{appRevision}</code>
-          </Row>
-          <Row term={text.backendRevision}>
-            <code className="font-mono text-xs">
-              {backend?.revision ??
-                (status === "unavailable"
-                  ? text.backendUnreadable
-                  : t("common.loading"))}
-            </code>
-          </Row>
-          <Row term={text.builtAt}>
-            <span className="font-mono">{builtAt ?? text.unbuilt}</span>
-          </Row>
-        </dl>
+        <RevisionDetails status={status} backend={backend} recheck={recheck} />
       </Popover.Content>
     </Popover.Root>
   );

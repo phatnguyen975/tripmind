@@ -14,6 +14,11 @@ const vi = {
   unavailable: "API không khả dụng",
   backendUnreadable: "Không thể đọc",
   unbuilt: "Chưa đóng gói (dev)",
+  copy: "Sao chép",
+  copied: "Đã sao chép",
+  copiedAnnouncement: "Đã sao chép mã phiên bản.",
+  recheck: "Kiểm tra lại API",
+  recheckedAnnouncement: "Đã cập nhật trạng thái phiên bản từ API.",
 };
 
 const en: typeof vi = {
@@ -30,6 +35,11 @@ const en: typeof vi = {
   unavailable: "API unavailable",
   backendUnreadable: "Unavailable",
   unbuilt: "Unbuilt (dev)",
+  copy: "Copy",
+  copied: "Copied",
+  copiedAnnouncement: "Copied revision to clipboard.",
+  recheck: "Recheck API",
+  recheckedAnnouncement: "Rechecked backend version status.",
 };
 
 export const releaseRevisionMessages: Record<SupportedLocale, typeof vi> = {
