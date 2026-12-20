@@ -6,6 +6,7 @@ export interface RequestOptions {
   body?: unknown;
   headers?: Record<string, string>;
   credentials?: RequestCredentials;
+  cache?: RequestCache;
   auth?: boolean;
   signal?: AbortSignal;
 }
@@ -72,6 +73,7 @@ export function createHttpClient({
       method: options.method ?? "GET",
       headers,
       credentials: options.credentials,
+      cache: options.cache,
       signal: options.signal,
       body: requestBody,
     });

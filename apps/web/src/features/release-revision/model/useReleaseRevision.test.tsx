@@ -1,0 +1,112 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import type { ReactNode } from "react";
+import toast from "react-hot-toast";
+import { describe, expect, it, vi } from "vitest";
+import { createHttpClient, createSessionManager } from "@/shared/api";
+import { server } from "../../../../tests/support/server";
+import { useReleaseRevision } from "./useReleaseRevision";
+
+const api = "http://127.0.0.1:8080";
+const SHA = "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903";
+const SAME_PREFIX = `07f990ef${"0".repeat(32)}`;
+const OTHER = "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4";
+
+const buildOf = (revision: string) => ({
+  revision,
+  shortRevision: revision.slice(0, 8),
+  builtAt: revision === "dev" ? null : "2026-12-19T12:20:00Z",
+});
+
+const answers = (revision: string) => () =>
+  HttpResponse.json(buildOf(revision));
+const failsWith500 = () => new HttpResponse(null, { status: 500 });
+
+/** Serves GET /version with `respond` and counts the requests. */
+function serve(respond: () => Response) {
+  const requests = { count: 0 };
+  server.use(
+    http.get(`${api}/version`, () => {
+      requests.count++;
+      return respond();
+    }),
+  );
+  return requests;
+}
+
+/**
+ * Renders the hook on a Query Client with the library defaults, which retry,
+ * so the hook's own settings are what is under test.
+ */
+function renderRevision(webRevision: string) {
+  const client = createHttpClient({
+    baseUrl: api,
+    sessionManager: createSessionManager({ baseUrl: api }),
+  });
+  const queryClient = new QueryClient();
+  return renderHook(() => useReleaseRevision({ client, webRevision }), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
+}
+
+describe("useReleaseRevision", () => {
+  it.each([
+    ["the same SHA", SHA, SHA, "matched"],
+    ["two unbuilt runs", "dev", "dev", "matched"],
+    ["another SHA", SHA, OTHER, "mismatch"],
+    ["SHAs sharing 8 characters", SHA, SAME_PREFIX, "mismatch"],
+    ["a dev web build against a SHA", "dev", SHA, "mismatch"],
+  ])("compares %s", async (_case, web, backend, status) => {
+    serve(answers(backend));
+
+    const { result } = renderRevision(web);
+
+    await waitFor(() => expect(result.current.status).toBe(status));
+    expect(result.current.backend).toEqual(buildOf(backend));
+  });
+
+  it.each<[string, () => Response]>([
+    ["a network error", () => HttpResponse.error()],
+    ["a 500", failsWith500],
+    ["a body outside the contract", () => HttpResponse.json({ revision: 1 })],
+  ])("is unavailable after %s, without retry or toast", async (_case, fail) => {
+    const toastError = vi.spyOn(toast, "error");
+    const requests = serve(fail);
+
+    const { result } = renderRevision(SHA);
+
+    await waitFor(() => expect(result.current.status).toBe("unavailable"));
+    expect(result.current.backend).toBeNull();
+    expect(requests.count).toBe(1);
+    expect(toastError).not.toHaveBeenCalled();
+    toastError.mockRestore();
+  });
+
+  it("reads again on recheck and updates from the new answer", async () => {
+    serve(failsWith500);
+    const { result } = renderRevision(SHA);
+    expect(result.current.status).toBeNull();
+    await waitFor(() => expect(result.current.status).toBe("unavailable"));
+
+    const requests = serve(answers(SHA));
+    act(() => result.current.recheck());
+
+    await waitFor(() => expect(result.current.status).toBe("matched"));
+    expect(requests.count).toBe(1);
+  });
+
+  it("drops the earlier backend revision when a recheck fails", async () => {
+    serve(answers(SHA));
+    const { result } = renderRevision(SHA);
+    await waitFor(() => expect(result.current.status).toBe("matched"));
+
+    serve(failsWith500);
+    act(() => result.current.recheck());
+
+    await waitFor(() => expect(result.current.status).toBe("unavailable"));
+    expect(result.current.backend).toBeNull();
+  });
+});
