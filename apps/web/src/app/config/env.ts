@@ -3,8 +3,6 @@ import { z } from "zod";
 const DEFAULT_DEV_API_BASE_URL = "http://localhost:8080";
 const DEFAULT_MAP_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
-const BUILT_AT_MESSAGE = "VITE_APP_BUILT_AT must be an RFC 3339 UTC timestamp.";
-
 const envSchema = z.object({
   apiBaseUrl: z
     .string()
@@ -30,9 +28,7 @@ const envSchema = z.object({
       "VITE_APP_REVISION must be a 40-character lowercase Git SHA or dev.",
     ),
   appBuiltAt: z.iso
-    .datetime(BUILT_AT_MESSAGE)
-    // Zod also accepts a time without seconds, which RFC 3339 does not.
-    .regex(/T\d{2}:\d{2}:\d{2}/, BUILT_AT_MESSAGE)
+    .datetime("VITE_APP_BUILT_AT must be an RFC 3339 UTC timestamp.")
     .nullable(),
 });
 
