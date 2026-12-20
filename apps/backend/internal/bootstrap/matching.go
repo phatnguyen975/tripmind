@@ -9,7 +9,7 @@ import (
 	"github.com/phatnguyen975/tripmind/backend/internal/modules/matching"
 )
 
-func registerMatching(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings) {
+func registerMatching(router *gin.Engine, pool *pgxpool.Pool, settings accountSettings, scorer matching.Scorer) {
 	store := postgres.Matching{Pool: pool}
 	matchingapi.RegisterRoutes(router, matchingapi.Services{
 		Authorization: accounts.Authorization{
@@ -20,7 +20,6 @@ func registerMatching(router *gin.Engine, pool *pgxpool.Pool, settings accountSe
 		Blocks:       matching.BlockService{Store: store},
 		Reports:      matching.ReportService{Store: store},
 		AdminReports: matching.AdminReportService{Store: store},
-		// No matching model is configured yet, so scored pages are unavailable.
-		Candidates: matching.CandidateService{Store: store, Scorer: matching.UnavailableScorer{}},
+		Candidates:   matching.CandidateService{Store: store, Scorer: scorer},
 	})
 }
