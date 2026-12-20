@@ -24,6 +24,23 @@ export {
 } from "./model/matchingProblem";
 export { formatMatchingTimestamp } from "./model/formatTimestamp";
 export {
+  CompanionsPage,
+  type CompanionsPageProps,
+} from "./pages/CompanionsPage";
+export {
+  MatchingAccessState,
+  type MatchingAccessStateProps,
+} from "./ui/MatchingAccessState";
+export {
+  MatchingConsentCard,
+  type MatchingConsentCardProps,
+} from "./ui/MatchingConsentCard";
+export {
+  MatchingTabs,
+  type MatchingTabId,
+  type MatchingTabsProps,
+} from "./ui/MatchingTabs";
+export {
   createIdempotencyKey,
   REPORT_REASON_MAX_LENGTH,
   validateReportReason,
