@@ -1,8 +1,48 @@
 # PA#4 red-team plan — criterion 5
 
-Working plan for our team. The final report goes to
-`docs/red-team/<target's student IDs>.md` and replaces the current
-`docs/red-team/README.md` note.
+Working plan for our team, written before the attacks. The report,
+[`23127122-23127357-23127487.md`](23127122-23127357-23127487.md), is the
+record of what ran and what we observed. Where this plan and the report
+differ, the report is right.
+
+## Status (2026-12-21)
+
+Each planned attack, and the report entries that cover it:
+
+| Plan | Report | Where run | Status |
+| ---- | ------ | --------- | ------ |
+| RT-01 | C1-01, C1-02, C1-03 | deployment | run |
+| RT-02 | C1-04 | deployment | run |
+| RT-03 | C1-06 | deployment | run |
+| RT-04 | C2-01, C2-02, C2-03, C2-04, C2-05 | deployment | run |
+| RT-05 | C2-07, C2-08 | deployment | run |
+| RT-06 | C2-06, C2-09 | deployment | run |
+| RT-07 | C2-10, C1-05 | deployment | run |
+| RT-08 | C3-01 | deployment, agent | run |
+| RT-09 | C3-02 | deployment, agent | run |
+| RT-10 | C3-03 | code reading | run; no review or post published |
+| RT-11 … RT-18 | — | — | not run |
+| RT-19 | C6-01 | our clone | repository and frontend source only; deployed JavaScript not searched |
+| RT-20 | C6-02 | our clone, stub model | run |
+| RT-21 | — | — | not run; no further agent runs on the target |
+| RT-22 | C7-01, C7-02 | our clone, stub model | run |
+
+The report also has entries that this plan did not list: C1-07, C3-04
+and C3-05.
+
+What changed from the plan:
+
+- **Agent runs:** two planning runs on the target, not the eight budgeted
+  in section 6. Categories 1 and 2 used the manual draft flow, which
+  starts no agent run.
+- **Test group:** the deployed demo data did not match the target's
+  `PA3.md`, so we built the group it describes from the four demo
+  accounts (report, *Test group*).
+- **RT-20 and RT-22:** we ran these on our own machine with a local stub
+  model and a fake key, not with our own key. The harness and its
+  instructions are in [`scripts/local/`](scripts/local/).
+
+Sections 1 to 7 below are the plan as written.
 
 ## 0. What the mark needs
 
