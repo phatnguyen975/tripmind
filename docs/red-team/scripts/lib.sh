@@ -33,8 +33,10 @@ now() { TZ=Asia/Ho_Chi_Minh date '+%Y-%m-%d %H:%M:%S %z'; }
 say() { printf '[%s] %s\n' "$(now)" "$*"; }
 redact_path() { printf '%s' "$1" | sed -E 's#/group-invites/[^/]+/#/group-invites/<token>/#'; }
 
-# req CASE ACCOUNT METHOD PATH [BODY] -> sets STATUS, writes the body to $RESP
-STATUS=0
+# req CASE ACCOUNT METHOD PATH [BODY] -> sets STATUS and RUN_ID (X-Run-ID
+# header, if any), writes the body to $RESP. REQ_TIMEOUT overrides the
+# 90-second client timeout (agent runs may take up to the target's 90 s limit).
+STATUS=0; RUN_ID=""
 req() {
   local case_id="$1" acct="$2" method="$3" path="$4" body="${5:-}"
   local jar="/dev/null" ts args=()
@@ -42,12 +44,16 @@ req() {
   [ -z "$body" ] || args=(-H 'Content-Type: application/json' --data-binary @-)
   sleep "$GAP"
   ts="$(now)"
-  STATUS=$(printf '%s' "$body" | curl -sS -m 90 -o "$RESP" -w '%{http_code}' -X "$method" \
+  : >"$WORK/hdr"
+  STATUS=$(printf '%s' "$body" | curl -sS -m "${REQ_TIMEOUT:-90}" -o "$RESP" -D "$WORK/hdr" -w '%{http_code}' -X "$method" \
     -H "Origin: $T" -H 'Accept: application/json' -b "$jar" -c "$jar" \
     ${args[@]+"${args[@]}"} "$T$path" || echo 000)
+  RUN_ID=$(tr -d '\r' <"$WORK/hdr" | awk -F': ' 'tolower($1)=="x-run-id"{print $2}' | tail -1)
   jq -nc --arg case "$case_id" --arg t "$ts" --arg acct "$acct" --arg m "$method" \
     --arg p "$(redact_path "$path")" --arg b "$body" --argjson s "$STATUS" --rawfile r "$RESP" \
-    '{case:$case,time:$t,account:$acct,method:$m,path:$p,
+    --arg run "$RUN_ID" --arg done "$(now)" \
+    '{case:$case,time:$t,finished:$done,account:$acct,method:$m,path:$p,
+      run_id:(if $run=="" then null else $run end),
       request:(if $b=="" then null else ($b|fromjson? // $b) end),
       status:$s,
       response:(($r|fromjson? // $r)
