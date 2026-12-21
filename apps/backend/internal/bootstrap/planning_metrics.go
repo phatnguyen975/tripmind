@@ -145,6 +145,50 @@ func (m *planningMetrics) quotaEvent(ctx context.Context, eventType string, scop
 		attribute.String("scope", bounded(string(scope), metricScopes))))
 }
 
+// startPlanningCounters adds 0 to every bounded series of the planning
+// counters once at startup. A series that first appears with a non-zero value
+// hides that first increase from rate() and increase(), so without this the
+// first run after a restart would be missing from the dashboard and alerts.
+// Histograms cannot be started this way without recording a fake value.
+func startPlanningCounters(ctx context.Context, meter metric.Meter) {
+	m := newPlanningMetrics(meter)
+	with := func(pairs ...string) metric.AddOption {
+		attributes := make([]attribute.KeyValue, 0, len(pairs)/2)
+		for i := 0; i+1 < len(pairs); i += 2 {
+			attributes = append(attributes, attribute.String(pairs[i], pairs[i+1]))
+		}
+		return metric.WithAttributes(attributes...)
+	}
+	for _, state := range metricStates {
+		m.finished.Add(ctx, 0, with("state", state))
+	}
+	for _, limit := range metricLimits {
+		m.limitExits.Add(ctx, 0, with("limit", limit))
+	}
+	for _, operation := range []string{"tools", "validation", "cost_check"} {
+		for _, valid := range []string{"true", "false"} {
+			m.toolAttempts.Add(ctx, 0, with("operation", operation, "arguments_valid", valid))
+		}
+	}
+	for _, failure := range metricFailureKinds {
+		m.modelErrors.Add(ctx, 0, with("failure_kind", failure))
+	}
+	for _, operation := range metricOperations {
+		m.timeouts.Add(ctx, 0, with("operation", operation))
+	}
+	for _, kind := range []string{"input", "output", "cache_read"} {
+		m.tokens.Add(ctx, 0, with("kind", kind))
+	}
+	for _, event := range metricQuotaEvents {
+		for _, scope := range metricScopes {
+			m.quota.Add(ctx, 0, with("event_type", event, "scope", scope))
+		}
+	}
+	for _, counter := range []metric.Int64Counter{m.repairs, m.violations, m.spend, m.unknownCost} {
+		counter.Add(ctx, 0)
+	}
+}
+
 // registerSpendCap reports the recorded cap as a gauge in micro-USD, the unit
 // of the spend counter, when there is one.
 func registerSpendCap(meter metric.Meter, spendCap *config.AgentSpendCap) error {

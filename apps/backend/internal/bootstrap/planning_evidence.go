@@ -15,8 +15,8 @@ import (
 
 // planningRunEvidence projects only approved evidence into product telemetry.
 // The composition root supplies the tracer and structured log destination.
-// Every span of a run uses the run UUID as its trace ID, so stage claims and
-// restarts in any process join one trace.
+// Every span of a run uses the run UUID as its trace ID and the run's root span
+// as its parent, so stage claims and restarts in any process join one trace.
 func planningRunEvidence(logger *slog.Logger, tracer trace.Tracer, meter metric.Meter) func(context.Context, planning.AgentRunEvidence) {
 	metrics := newPlanningMetrics(meter)
 	return func(ctx context.Context, event planning.AgentRunEvidence) {
@@ -40,10 +40,55 @@ func planningRunEvidence(logger *slog.Logger, tracer trace.Tracer, meter metric.
 			fields = append(fields, terminalFields(event)...)
 		}
 		if runID, err := uuid.Parse(event.RunID); err == nil {
-			ctx = telemetry.ContextWithTraceID(ctx, trace.TraceID(runID))
-			fields = append(fields, attribute.String("trace_id", trace.TraceID(runID).String()))
+			runTrace := trace.TraceID(runID)
+			ctx = trace.ContextWithRemoteSpanContext(telemetry.ContextWithTraceID(ctx, runTrace), runSpanContext(runTrace))
+			fields = append(fields, attribute.String("trace_id", runTrace.String()))
 		}
-		emitOperationalEvent(ctx, logger, tracer, name, message, event.At, fields)
+		emitOperationalEvent(ctx, logger, tracer, name, message, stepStart(event), event.At, fields)
+		if event.Kind == "terminal" {
+			recordRunSpan(ctx, tracer, event)
+		}
+	}
+}
+
+// recordRunSpan records the root span that every step of the run names as its
+// parent. It covers the run's queue wait, confirmation wait and processing,
+// ending with the run. It has no log record: the terminal event logs the run.
+func recordRunSpan(ctx context.Context, tracer trace.Tracer, event planning.AgentRunEvidence) {
+	runID, err := uuid.Parse(event.RunID)
+	if tracer == nil || err != nil {
+		return
+	}
+	runTrace := trace.TraceID(runID)
+	fields := append([]attribute.KeyValue{
+		attribute.String("run_id", event.RunID), attribute.String("trace_id", runTrace.String()),
+		attribute.String("stage", event.Stage),
+	}, terminalFields(event)...)
+	start := event.At.Add(-(event.QueueWait + event.ConfirmationWait + event.ActiveProcessing))
+	ctx = telemetry.ContextWithSpanID(telemetry.ContextWithTraceID(ctx, runTrace), telemetry.RunSpanID(runTrace))
+	_, span := tracer.Start(ctx, "planning.run", trace.WithNewRoot(), trace.WithTimestamp(start), trace.WithAttributes(fields...))
+	span.End(trace.WithTimestamp(event.At))
+}
+
+// runSpanContext names the run's root span as a remote parent. The root span
+// is recorded when the run ends, possibly by another process, and has a span
+// ID that every process derives from the run ID.
+func runSpanContext(runTrace trace.TraceID) trace.SpanContext {
+	return trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID: runTrace, SpanID: telemetry.RunSpanID(runTrace), TraceFlags: trace.FlagsSampled, Remote: true,
+	})
+}
+
+// stepStart is when the step behind an event began. A dispatch, a queue wait
+// and a confirmation wait each end at the event time after their duration.
+// Processing reports the run's committed processing so far, and other events
+// are moments, so their spans start and end at the event time.
+func stepStart(event planning.AgentRunEvidence) time.Time {
+	switch event.Kind {
+	case "dispatch", "queue_wait", "confirmation_wait":
+		return event.At.Add(-event.Duration)
+	default:
+		return event.At
 	}
 }
 
@@ -115,7 +160,8 @@ func planningQuotaRejection(logger *slog.Logger, tracer trace.Tracer, meter metr
 	metrics := newPlanningMetrics(meter)
 	return func(ctx context.Context, rejected planning.DailyAllowanceRejectedError) {
 		metrics.quotaEvent(ctx, "quota_rejected", rejected.Scope)
-		emitOperationalEvent(ctx, logger, tracer, "planning.quota.rejected", "Agent daily allowance rejected", time.Now().UTC(),
+		now := time.Now().UTC()
+		emitOperationalEvent(ctx, logger, tracer, "planning.quota.rejected", "Agent daily allowance rejected", now, now,
 			[]attribute.KeyValue{
 				attribute.String("event_type", "quota_rejected"),
 				attribute.String("scope", string(rejected.Scope)),
@@ -131,7 +177,7 @@ func planningQuotaLimitChanged(logger *slog.Logger, tracer trace.Tracer, meter m
 	metrics := newPlanningMetrics(meter)
 	return func(ctx context.Context, changed planning.AgentUsageLimitChangedEvent) {
 		metrics.quotaEvent(ctx, "limit_changed", changed.Scope)
-		emitOperationalEvent(ctx, logger, tracer, "planning.quota.limit_changed", "Agent daily usage limit changed", changed.ChangedAt,
+		emitOperationalEvent(ctx, logger, tracer, "planning.quota.limit_changed", "Agent daily usage limit changed", changed.ChangedAt, changed.ChangedAt,
 			[]attribute.KeyValue{
 				attribute.String("event_type", "limit_changed"),
 				attribute.String("scope", string(changed.Scope)),
@@ -142,13 +188,14 @@ func planningQuotaLimitChanged(logger *slog.Logger, tracer trace.Tracer, meter m
 	}
 }
 
-// emitOperationalEvent records one span and one log record with the same
-// fields. The log is handled in the span's context, so the OTLP record
-// carries its trace and span IDs. The logger adds the service name.
-func emitOperationalEvent(ctx context.Context, logger *slog.Logger, tracer trace.Tracer, name, message string, at time.Time, fields []attribute.KeyValue) {
+// emitOperationalEvent records one span from start to at and one log record
+// at at, with the same fields. The log is handled in the span's context, so
+// the OTLP record carries its trace and span IDs. The logger adds the service
+// name.
+func emitOperationalEvent(ctx context.Context, logger *slog.Logger, tracer trace.Tracer, name, message string, start, at time.Time, fields []attribute.KeyValue) {
 	if tracer != nil {
 		var span trace.Span
-		ctx, span = tracer.Start(ctx, name, trace.WithTimestamp(at), trace.WithAttributes(fields...))
+		ctx, span = tracer.Start(ctx, name, trace.WithTimestamp(start), trace.WithAttributes(fields...))
 		span.End(trace.WithTimestamp(at))
 	}
 	if logger != nil && logger.Enabled(ctx, slog.LevelInfo) {
