@@ -644,3 +644,18 @@ Changed: the assistant first proposed committing ACCESS.md; the PA5 rubric says 
 Rejected: writing the Viewer credentials into any committed file, including this log.
 By hand: chose the Viewer email and password.
 ```
+
+---
+
+## 2026-12-21 — PA#5 Scope Check for Criterion 2 (`a5e77cb`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: grade PA5 criterion 2 (the ten parts of brief section 4) against what is built, and write the scope section of PA5.md.
+Kept: a PA5.md section that states no part was cut and maps each part to its feature, the page to try it on and the behaviour the rubric checks (`a5e77cb`). The check used the feature records and GitHub issues (14 of 16 features done; the open tickets are FEAT-013-T04 to T06, which are deployment and alerting work), the API contract and web routes, and read-only requests on the deployment: a place with description, 3 photos, coordinates and priced options; the demo group's total of 2,000,000 VND and caps; one moment and one approved promotion with like and comment counts; three saved Manual Mode schedules; the matching consent.
+Changed: the first place and group reads looked for `menu` and a flat `groupBudgetVnd` and reported none; the actual fields are `pricedOptions` and `limits.groupBudgetVnd`, and a second read found the prices and the budget. The first draft said the team asked the product owners for no cut, which nothing records; it now says only that no part was cut. FEAT-011 still reads IN-PROGRESS in its feature record although its five issues are closed; this is noted, not changed.
+Rejected: grading the parts from the code alone as a final score; the write flows (check-in and review, invite by link, editing together, stop reports, promotion approval, block and report) were not exercised on the deployment, so the estimate of 22 to 25 is conditional on that walkthrough.
+By hand: none recorded.
+```
