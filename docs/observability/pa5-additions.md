@@ -41,7 +41,7 @@ Every agent run has one run ID: the `runId` returned when a run starts.
 - model spend against the daily cap of 1 USD, with tokens and cost per plan;
 - agent allowance rejections, and queue wait p50 and p90.
 
-Measured on 2026-12-21 over 18 agent runs on the deployment: median active processing 25.7 s, slowest 46.8 s. 100% of tool calls had the correct structure. There were 4 repair rounds and 26 blocked violations, and no limit exits, model errors or timeouts. One plan cost about 0.00031 USD with `levuphong2909/gemini-3.8-flash-high`. Details: [docs/observability/README.md](docs/observability/README.md).
+Measured on 2026-12-21 over 30 agent runs on the deployment: median active processing 25.5 s, slowest 46.8 s. 100% of tool calls had the correct structure. There were 6 repair rounds and 28 blocked violations, and no limit exits, model errors or timeouts. One plan cost about 0.0003 USD with `levuphong2909/gemini-3.8-flash-high`. Details: [docs/observability/README.md](docs/observability/README.md).
 
 ### Service level objective
 

@@ -31,8 +31,41 @@ Raw counters at 13:30 UTC: 18 finished runs, 4 repair rounds, 26 blocked violati
 
 ### Side effects on the demo accounts
 
-- `PA3 Demo Group` reached its **10 group runs per day**, and `pa3-member1` its **5 individual runs per day**. Both reset at 00:00 Asia/Ho_Chi_Minh. A marker trying a group run on the same day gets `429 agent-daily-allowance-exhausted`.
+- `PA3 Demo Group` reached its **10 group runs per day**, and `pa3-leader`, `pa3-member1`, `pa3-member2` and `pa3-member3` each used their **5 individual runs per day** after the second batch. Both reset at 00:00 Asia/Ho_Chi_Minh. A marker trying a group run on the same day gets `429 agent-daily-allowance-exhausted`.
 - `pa3-leader` reached the **20 open plans** limit. All 18 sessions these runs opened were cancelled afterwards (13:39 UTC), leaving the leader's 2 older open plans. Cancelling does not remove runs, logs, traces or metrics.
+
+### Second batch: twelve more runs
+
+Twelve individual runs at 14:06–14:12 UTC, two from `pa3-leader`, five from `pa3-member2` and five from `pa3-member3`. Each session was cancelled right after its run. These trip dates fall inside the seven-day forecast, so the weather tool returned live forecasts.
+
+| Finished (UTC) | Run ID | Account | First date | Days | Start | Window | Budget (VND) | Active processing |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 14:06:54 | `a2fed03e-4427-4688-a2eb-bb88c25217af` | leader | 2026-12-23 | 1 | p006 | 08:00–20:00 | 500,000 | 23.0 s |
+| 14:07:21 | `15a24c91-0320-42a4-be23-9f1a4af75b32` | leader | 2026-12-24 | 2 | p014 | 09:00–21:00 | 900,000 | 22.5 s |
+| 14:07:49 | `8e5d1920-cbc7-4a30-8647-ea382729a3fb` | member2 | 2026-12-23 | 1 | p021 | 10:00–20:00 | 350,000 | 22.1 s |
+| 14:08:26 | `5f1f9b25-61d5-4f50-9377-dc34339bc066` | member2 | 2026-12-25 | 3 | p008 | 08:00–21:00 | 1,800,000 | 34.2 s |
+| 14:09:06 | `fbe3f8cd-6f33-4666-b661-821148f0cb9c` | member2 | 2026-12-26 | 1 | p016 | 07:00–14:00 | 200,000 | 34.5 s |
+| 14:09:32 | `adf12a78-3e28-492a-a635-446d8f8db99d` | member2 | 2026-12-27 | 2 | p023 | 12:00–22:00 | 700,000 | 22.9 s |
+| 14:09:54 | `e4745f73-11bd-454c-8b1f-005d88142ca4` | member2 | 2026-12-28 | 1 | p010 | 08:00–18:00 | 450,000 | 16.2 s |
+| 14:10:28 | `caa37bf3-77d2-41de-a73a-74b3d0193b14` | member3 | 2026-12-23 | 2 | p001 | 08:00–21:00 | 1,200,000 | 26.4 s |
+| 14:10:54 | `ee9d8435-4ed1-47a4-aaf6-01312a5ede10` | member3 | 2026-12-24 | 1 | p019 | 09:00–15:00 | 250,000 | 20.3 s |
+| 14:11:37 | `907f3c78-3619-4d88-8562-e21475ad2900` | member3 | 2026-12-25 | 3 | p012 | 10:00–22:00 | 2,500,000 | 37.5 s |
+| 14:12:04 | `c48e6133-afff-472b-999c-e4b27432aa9a` | member3 | 2026-12-26 | 1 | p005 | 08:00–19:00 | 600,000 | 19.7 s |
+| 14:12:39 | `e71215ab-0ebe-4611-b916-f38a25b4721d` | member3 | 2026-12-27 | 1 | p024 | 15:00–22:00 | 300,000 | 31.0 s |
+
+Raw counters after both batches (30 runs, all `completed`): 6 repair rounds, 28 blocked violations, 100% of tool attempts with valid arguments, no limit exits, model errors or timeouts. Spend was 8,989 micro-USD, about 0.0003 USD per plan. Active processing: median 25.5 s, slowest 46.8 s. The dashboard over 3 hours ([12-dashboard-30-runs.png](evidence/screenshots/12-dashboard-30-runs.png)) shows 29 plans, for the first-sample reason above.
+
+## Walkthrough path and screenshots
+
+| Step | How | Screenshot |
+| --- | --- | --- |
+| Every log line of a run by one ID | Dashboard → type the run ID in **Run ID**, or Explore → Loki `{service_name="tripmind-backend"} \| run_id="<id>"` | [02-logs-by-run-id.png](evidence/screenshots/02-logs-by-run-id.png) |
+| The run's trace | Explore → Tempo → TraceQL with the run ID without dashes (`a43b9775dcd848e1ba108846e3ad3ff8`) | [03-trace.png](evidence/screenshots/03-trace.png) |
+| A model call span: model, tokens, cost, duration | Click a `planning.model_call` span | [04-trace-model-call-span.png](evidence/screenshots/04-trace-model-call-span.png) |
+| Dashboard | `/d/tripmind-planner` | [12-dashboard-30-runs.png](evidence/screenshots/12-dashboard-30-runs.png), [01-dashboard.png](evidence/screenshots/01-dashboard.png), [06-dashboard-spend-and-run.png](evidence/screenshots/06-dashboard-spend-and-run.png), [07-dashboard-allowance-and-queue.png](evidence/screenshots/07-dashboard-allowance-and-queue.png) |
+| SLO alert rule | Alerting → Alert rules → TripMind | [05-slo-alert-rule.png](evidence/screenshots/05-slo-alert-rule.png) |
+| Supporting alerts | Alerting → Alert rules → TripMind → `tripmind-planner` | [08-tripmind-alert-rules.png](evidence/screenshots/08-tripmind-alert-rules.png) |
+| Alert drill: firing, history, notification | Rule → Instances, History, Notifications tabs | [09-drill-alert-firing.png](evidence/screenshots/09-drill-alert-firing.png), [10-drill-alert-history.png](evidence/screenshots/10-drill-alert-history.png), [11-drill-notifications.png](evidence/screenshots/11-drill-notifications.png) |
 
 ## Check against the rubric (18–20 band)
 
