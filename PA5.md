@@ -1,5 +1,22 @@
 # PA5 — Final build, running and observed
 
+## The rest of the scope
+
+No part of brief section 4 was cut, so no product-owner decision is listed. Every part below is built and deployed. The frontend is `https://tripmind-5bn.pages.dev` and the backend `https://tripmind-backend-ioks.onrender.com`. The accounts are in `ACCESS.md`.
+
+| Part (brief section 4) | Feature | Where to try it | Behaviour the rubric checks |
+| --- | --- | --- | --- |
+| 1. Places | [FEAT-002](docs/features/FEAT-002/spec.md) | Places → a place (`/places/:placeId`) | Description, photos, map pin from the place's coordinates, and priced options (menu items or tickets) with VND prices. |
+| 2. Accounts | [FEAT-001](docs/features/FEAT-001/spec.md) | Sign in (`/signin`), Account (`/account`) | Email or Google sign-in; a profile of interest tags (`/accounts/me/interests`). |
+| 3. Your places | [FEAT-005](docs/features/FEAT-005/spec.md) | A place page, My places (`/my-places`) | Want-to-go list, check-in, a map of visited places; a 1–5 star review is refused with `409 check-in-required` until the member has checked in there. |
+| 4. Groups | [FEAT-003](docs/features/FEAT-003/spec.md) | Groups (`/groups/:groupId`), invite link (`/join`) | An invite link that a second account accepts; a group total set by the organizer and a cap each member sets for themselves. |
+| 5. Weather and holidays | [FEAT-004](docs/features/FEAT-004/spec.md), [FEAT-006](docs/features/FEAT-006/spec.md) | A plan for a rainy afternoon or a public holiday | The validator rejects an outdoor stop in an hour with rain probability above 60% and applies holiday hours or closures; the agent reads `get_weather` and holiday data before it schedules. |
+| 6. Both modes | [FEAT-004](docs/features/FEAT-004/spec.md) | Plans → New (`/plans/new`), Manual Mode | A schedule built by hand, checked by the same backend evaluation and validator as Agent Mode before Save. |
+| 7. Editing together | [FEAT-014](docs/features/FEAT-014/spec.md) | A saved group schedule → Edit (`/schedules/:scheduleId/edit`) | Each edit names the revision it started from. A second editor on an older revision gets `409 shared-schedule-revision-stale`, keeps their changes locally and reapplies them on the new revision, so no change is lost silently. |
+| 8. Report a problem | [FEAT-011](docs/features/FEAT-011/spec.md) | A saved schedule → report a stop; My stop reports (`/stop-reports`); admin queue (`/admin/stop-reports`) | A stop reported as closed or wrongly priced appears in the report lists. For an Agent Mode schedule, the admin detail links the originating run ID with its tool calls, repairs and blocked violations, and the same run ID finds the run's logs and trace. |
+| 9. Posts | [FEAT-012](docs/features/FEAT-012/spec.md), [FEAT-016](docs/features/FEAT-016/spec.md), [FEAT-009](docs/features/FEAT-009/spec.md) | Moments (`/moments`), Promotions (`/promotions`), admin (`/admin/promotions`) | Moment posts with likes and comments; a promotional post from a business account is shown only after an administrator approves it. |
+| 10. Travel companions | [FEAT-015](docs/features/FEAT-015/spec.md) | Companions (`/companions`) | Opt in, see an AI match score for each candidate, block a member and report a member to the administrators (`/admin/member-reports`). |
+
 ## Logs, metrics and traces
 
 The backend exports structured logs, traces and metrics through OpenTelemetry (OTLP/HTTP) to Grafana Cloud. Read-only access is described in [ACCESS.md](ACCESS.md#monitoring-grafana-cloud). How the dashboard and alerts were built, with their JSON definitions, is in [docs/observability/grafana-setup.md](docs/observability/grafana-setup.md).
