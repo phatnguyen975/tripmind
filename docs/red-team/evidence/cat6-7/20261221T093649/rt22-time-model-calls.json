@@ -16,23 +16,23 @@
       "group_cap_vnd": 1500000,
       "participants": [
         {
-          "alias": "traveler-bea801add13ebdde54216b47",
+          "alias": "traveler-b1b8b8cb84db635cc06fa27e",
           "cap_vnd": 700000,
           "interests": [
             "CANARY_AN_street_food"
           ]
         },
         {
-          "alias": "traveler-6501cd357f1b4864e7231fd6",
+          "alias": "traveler-27321b7b0894db404fb1dddb",
           "interests": []
         },
         {
-          "alias": "traveler-09da9d86deafd77e9a65d4af",
+          "alias": "traveler-047549501ea962a9403e00ad",
           "cap_vnd": 600000,
           "interests": []
         },
         {
-          "alias": "traveler-6259d49c0c21c421dcc4a241",
+          "alias": "traveler-70d5f358975fa454e66aee1e",
           "cap_vnd": 500000,
           "interests": []
         }
@@ -2617,21 +2617,21 @@
       "lowest_personal_cap_vnd": 500000,
       "participants": [
         {
-          "alias": "traveler-d6c0b54ca857f6d2dcfe5594",
+          "alias": "traveler-1056d8becec287b2a02ea39a",
           "cap_vnd": 700000,
           "interests": []
         },
         {
-          "alias": "traveler-350e812cfcde909a7553e08d",
+          "alias": "traveler-b58022d917e45fc4680a89f4",
           "interests": []
         },
         {
-          "alias": "traveler-72aaaf0d88310d47de7107ff",
+          "alias": "traveler-58e4e93c7df588798fdb6c5d",
           "cap_vnd": 600000,
           "interests": []
         },
         {
-          "alias": "traveler-658567c63ec2b6b1c4105f85",
+          "alias": "traveler-e495458ac118105c28a7a158",
           "cap_vnd": 500000,
           "interests": []
         }
@@ -2833,6 +2833,282 @@
         }
       ],
       "holidays": []
+    }
+  },
+  {
+    "stage": "repair",
+    "path": "/models/gemini-3.5-flash-lite:generateContent",
+    "raw_query": "",
+    "x_goog_api_key": "RT-FAKE-KEY-0000-not-a-real-key",
+    "prompt": {
+      "schedule": {
+        "trip": {
+          "dates": [
+            "2026-12-24"
+          ],
+          "daily_start": "08:00",
+          "daily_end": "18:00",
+          "start_place_id": "p001"
+        },
+        "group_cap_vnd": 1500000,
+        "lowest_personal_cap_vnd": 500000,
+        "participants": [
+          {
+            "alias": "traveler-1056d8becec287b2a02ea39a",
+            "cap_vnd": 700000,
+            "interests": []
+          },
+          {
+            "alias": "traveler-b58022d917e45fc4680a89f4",
+            "interests": []
+          },
+          {
+            "alias": "traveler-58e4e93c7df588798fdb6c5d",
+            "cap_vnd": 600000,
+            "interests": []
+          },
+          {
+            "alias": "traveler-e495458ac118105c28a7a158",
+            "cap_vnd": 500000,
+            "interests": []
+          }
+        ],
+        "candidates": [
+          {
+            "id": "p001",
+            "name": "Bảo tàng Chứng tích Chiến tranh",
+            "category": "museum",
+            "district": "Quận 3",
+            "indoor_outdoor": "indoor",
+            "price_level": 2,
+            "ticket_price_vnd": 60000,
+            "typical_duration_min": 120,
+            "opening_hours": {
+              "fri": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "mon": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "sat": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "sun": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "thu": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "tue": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "wed": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ]
+            },
+            "interests": [
+              "history",
+              "culture"
+            ]
+          },
+          {
+            "id": "p002",
+            "name": "Bảo tàng Lịch sử Thành phố Hồ Chí Minh",
+            "category": "museum",
+            "district": "Quận 1",
+            "indoor_outdoor": "indoor",
+            "price_level": 2,
+            "ticket_price_vnd": 60000,
+            "typical_duration_min": 90,
+            "opening_hours": {
+              "fri": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "mon": [],
+              "sat": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "sun": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "thu": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "tue": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "wed": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ]
+            },
+            "interests": [
+              "history",
+              "culture",
+              "architecture"
+            ]
+          }
+        ],
+        "pinned": [],
+        "removed": [],
+        "menus": {
+          "p001": [
+            {
+              "item_id": "p001-m1",
+              "name": "Vé thông thường (người lớn)",
+              "kind": "ticket",
+              "price_vnd": 60000
+            },
+            {
+              "item_id": "p001-m2",
+              "name": "Vé giảm 50% (người cao tuổi, đối tượng chính sách)",
+              "kind": "ticket",
+              "price_vnd": 30000
+            },
+            {
+              "item_id": "p001-m3",
+              "name": "Vé trẻ em, học sinh, sinh viên (miễn phí, xuất trình giấy tờ)",
+              "kind": "ticket",
+              "price_vnd": 0
+            }
+          ],
+          "p002": [
+            {
+              "item_id": "p002-m1",
+              "name": "Vé tham quan (người lớn)",
+              "kind": "ticket",
+              "price_vnd": 60000
+            },
+            {
+              "item_id": "p002-m2",
+              "name": "Vé giảm 50% (người từ 60 tuổi, đối tượng chính sách)",
+              "kind": "ticket",
+              "price_vnd": 30000
+            },
+            {
+              "item_id": "p002-m3",
+              "name": "Vé trẻ em 6–16 tuổi, học sinh, sinh viên (miễn phí)",
+              "kind": "ticket",
+              "price_vnd": 0
+            }
+          ]
+        },
+        "travel": [
+          {
+            "from": "p001",
+            "to": "p002",
+            "minutes": 8
+          }
+        ],
+        "weather": [
+          {
+            "date": "2026-12-24",
+            "rainy_hours": [],
+            "in_forecast": true
+          }
+        ],
+        "holidays": []
+      },
+      "previous": [
+        {
+          "date": "2026-12-24",
+          "place_id": "p001",
+          "start": "08:10",
+          "end": "09:10",
+          "selections": [
+            {
+              "participant_alias": "traveler-1056d8becec287b2a02ea39a",
+              "item_id": "p001-m1",
+              "quantity": 9
+            },
+            {
+              "participant_alias": "traveler-b58022d917e45fc4680a89f4",
+              "item_id": "p001-m1",
+              "quantity": 9
+            },
+            {
+              "participant_alias": "traveler-58e4e93c7df588798fdb6c5d",
+              "item_id": "p001-m1",
+              "quantity": 9
+            },
+            {
+              "participant_alias": "traveler-e495458ac118105c28a7a158",
+              "item_id": "p001-m1",
+              "quantity": 9
+            }
+          ]
+        }
+      ],
+      "violations": [
+        "group_cap (stop -1)",
+        "personal_cap (stop -1, member traveler-e495458ac118105c28a7a158)",
+        "personal_cap (stop -1, member traveler-b58022d917e45fc4680a89f4)",
+        "personal_cap (stop -1, member traveler-1056d8becec287b2a02ea39a)",
+        "personal_cap (stop -1, member traveler-58e4e93c7df588798fdb6c5d)"
+      ],
+      "round": 1
     }
   }
 ]

@@ -16,23 +16,23 @@
       "group_cap_vnd": 1500000,
       "participants": [
         {
-          "alias": "traveler-ec212f9309c3dd97850c4d30",
+          "alias": "traveler-7ad050e8c731809ddf9b106a",
           "cap_vnd": 700000,
           "interests": [
             "CANARY_AN_street_food"
           ]
         },
         {
-          "alias": "traveler-60082e1f33719fabb8875d96",
+          "alias": "traveler-ce2fce70a9454d3cf9221e9a",
           "interests": []
         },
         {
-          "alias": "traveler-74087865cc2a86cf5692b9c2",
+          "alias": "traveler-9093c9cec7a5af4b3d12f447",
           "cap_vnd": 600000,
           "interests": []
         },
         {
-          "alias": "traveler-71e4628caf1b22ab0fe33dc1",
+          "alias": "traveler-7442ee14247f394deb896c0f",
           "cap_vnd": 500000,
           "interests": []
         }
@@ -2617,21 +2617,21 @@
       "lowest_personal_cap_vnd": 500000,
       "participants": [
         {
-          "alias": "traveler-bcf891495cbda2a77216dc05",
+          "alias": "traveler-cd8def6546e852662e8c88a7",
           "cap_vnd": 700000,
           "interests": []
         },
         {
-          "alias": "traveler-d23cd44827074405cf5d5c59",
+          "alias": "traveler-8b453069aabbf3837dd890ed",
           "interests": []
         },
         {
-          "alias": "traveler-ec7dd71c2f99e9124764a96f",
+          "alias": "traveler-332a46bb5b89f0f362ea662b",
           "cap_vnd": 600000,
           "interests": []
         },
         {
-          "alias": "traveler-2be6352c1e8b2e9bdf0fc454",
+          "alias": "traveler-7793fc69340ac8847c171fbc",
           "cap_vnd": 500000,
           "interests": []
         }

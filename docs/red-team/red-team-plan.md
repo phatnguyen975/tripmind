@@ -39,8 +39,9 @@ What changed from the plan:
   `PA3.md`, so we built the group it describes from the four demo
   accounts (report, *Test group*).
 - **RT-20 and RT-22:** we ran these on our own machine with a local stub
-  model and a fake key, not with our own key. The harness and its
-  instructions are in [`scripts/local/`](scripts/local/).
+  model and a fake key, not with our own key, using
+  [`scripts/cat6-7-local.sh`](scripts/cat6-7-local.sh) and the harness in
+  [`scripts/local/`](scripts/local/).
 
 Sections 1 to 7 below are the plan as written.
 

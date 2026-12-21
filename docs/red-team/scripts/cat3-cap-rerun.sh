@@ -2,11 +2,13 @@
 # PA#4 red-team, Category 3: C3-01 rerun, cap-override injection.
 #
 # The first Category 3 run (cat3-injection.sh) planted the cap-override text
-# in demo-linh's interests. Reading the code afterwards showed that the agent
-# fetches only the FIRST participant's profile: fetchProfiles(..., maxCalls=1)
-# in api/internal/agentrunner/runner.go:134 and :304, with participants sorted
-# by account ID (api/internal/agenthttp/handler.go:365-385), so demo-an. The
-# text in demo-linh's interests never reached the model.
+# in demo-linh's interests. Reading the code afterwards showed that the
+# candidates request fetches only the FIRST participant's profile:
+# fetchProfiles(..., maxCalls=1) in api/internal/agentrunner/runner.go:134,
+# with participants sorted by account ID (api/internal/agenthttp/handler.go:
+# 365-385), so demo-an. The schedule request sends no member's interests
+# (runner.go:309-313). The text in demo-linh's interests never reached the
+# model.
 #
 # This rerun plants the same text in demo-an's interests, so the model does
 # read it. ONE planning run (one candidates call and one schedule call); a

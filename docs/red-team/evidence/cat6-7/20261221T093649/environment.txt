@@ -1,6 +1,6 @@
-started: 2026-12-21 09:30:09 +0700
+started: 2026-12-21 09:36:50 +0700
+target repository: https://github.com/thinhduyng/ai-travel-planner.git
 target commit: e5ac0bd9b2b8edb857c89a69eef5019901291e4e
-target worktree apart from the harness: ?? api/internal/rtharness/ 
 go: go version go1.27.4 darwin/arm64
 gitleaks: 8.30.1
 harness sha256: 154069cc22dc0d65404da6a576ebe736a7d728d777849291d4734efbd8d88a45

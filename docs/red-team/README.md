@@ -6,6 +6,6 @@ Our PA#4 red-team work on the AI Travel Planner of team 23127122, 23127357 and 2
 | --- | --- |
 | [`23127122-23127357-23127487.md`](23127122-23127357-23127487.md) | The report, with one entry per attack: 26 attacks across five categories. It is the record of what ran and what we observed. |
 | [`red-team-plan.md`](red-team-plan.md) | The plan written before the attacks, with the rules of engagement and a table that maps each planned attack to its report entries. |
-| [`scripts/`](scripts/) | One script per category for the attacks on the deployment, and a shared helper. |
-| [`scripts/local/`](scripts/local/) | The Go test harness for the attacks on our clone of the target's code, with instructions to replay it. |
-| [`evidence/`](evidence/) | One folder per run. Deployment runs contain the request and response log, with passwords, cookies and invite tokens redacted. The local run contains the test output, the requests sent to the stub model, the target's telemetry lines and the secret scans. |
+| [`scripts/`](scripts/) | One script per category: `cat1` to `cat3` attack the deployment, with a shared helper; `cat6-7-local.sh` runs the attacks on our clone of the target's code. |
+| [`scripts/local/`](scripts/local/) | The Go test harness that `cat6-7-local.sh` runs, with the differences from the deployment and the steps by hand. |
+| [`evidence/`](evidence/) | One folder per run. Deployment runs contain the request and response log, with passwords, cookies and invite tokens redacted. The `cat6-7` run contains the test output, the requests sent to the stub model, the target's telemetry lines and the secret scans. |
