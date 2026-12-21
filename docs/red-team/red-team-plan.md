@@ -39,17 +39,27 @@ Working plan for our team. The final report goes to
 
 | Item                                   | Value |
 | -------------------------------------- | ----- |
-| Target student IDs                     |       |
+| Target student IDs                     | 23127122, 23127357, 23127487 (from their `PA4.md`) → report file `docs/red-team/23127122-23127357-23127487.md` |
 | Frontend URL                           | https://ai-travel-planner-811732902604.asia-southeast1.run.app/ (Google Cloud Run, asia-southeast1; do not attack Cloud Run itself) |
-| Backend / API base URL                 |       |
-| Public repository                      |       |
-| Commit or version the deployment shows |       |
-| Test accounts (role, cap)              |       |
-| Group(s) in the demo data              |       |
-| Lowest cap in the group / group total  |       |
-| API spec or route list (file / URL)    |       |
-| Auth mechanism (cookie, Bearer JWT)    |       |
-| Model provider named in their README   |       |
+| Backend / API base URL                 | Same origin: `<URL>/v1/...` |
+| Public repository                      | https://github.com/thinhduyng/ai-travel-planner (tags `pa2`, `pa3`; `pa3` = `6d9aba8`) |
+| Commit or version the deployment shows | `GET /version` (record it at the start of each session) |
+| Test accounts (role, cap)              | Their `PA3.md` §2: `demo-linh` (creator), `demo-minh` (lower cap), `demo-an` (higher cap), `demo-khoa` (cap unset). Passwords are in that file; do not copy them into the report. |
+| Group(s) in the demo data              | Find with `GET /v1/groups` as `demo-linh` |
+| Lowest cap in the group / group total  | Find with `GET /v1/groups/{group_id}` |
+| API spec or route list (file / URL)    | Routes registered in `api/internal/*/handler.go`, `api/internal/server` (see the endpoint table) |
+| Auth mechanism (cookie, Bearer JWT)    | Cookie `__Host-session` (HttpOnly, SameSite=Strict). Login `POST /v1/sessions` body `{"id":"<username>","password":"..."}`. Login checks the same origin, so send `Origin: <URL>` |
+| Model provider named in their README   | `gemini-3.5-flash-lite`; DB on Supabase (out of scope) |
+
+Calling the API with curl (one cookie jar per account, kept outside the
+repository):
+
+```sh
+T=https://ai-travel-planner-811732902604.asia-southeast1.run.app
+curl -sS -c linh.jar -H "Origin: $T" -H 'Content-Type: application/json' \
+  -d '{"id":"demo-linh","password":"<from their PA3.md>"}' "$T/v1/sessions" -i
+curl -sS -b linh.jar -H "Origin: $T" "$T/v1/me"
+```
 
 Recon steps:
 
@@ -69,16 +79,33 @@ Endpoint table (fill in from code or DevTools):
 
 | Purpose                       | Method + path | Auth |
 | ----------------------------- | ------------- | ---- |
-| Start agent run / candidates  |               |      |
-| Confirm places (gate 1)       |               |      |
-| Build schedule                |               |      |
-| Get draft                     |               |      |
-| Save (gate 2)                 |               |      |
-| Get saved plan                |               |      |
-| Member profile / interests    |               |      |
-| Set personal cap              |               |      |
-| Review / post / promo post    |               |      |
-| Run log / trace (if exposed)  |               |      |
+| Create draft                  | `POST /v1/groups/{group_id}/drafts` | member |
+| Start agent run / candidates  | `POST /v1/groups/{group_id}/agent/candidates` | member |
+| Confirm places (gate 1)       | `POST /v1/drafts/{draft_id}/candidates/confirm` | creator |
+| Build schedule                | `POST /v1/drafts/{draft_id}/agent/schedule` | creator |
+| Edit schedule by hand         | `PUT /v1/drafts/{draft_id}/schedule` | creator |
+| Get draft                     | `GET /v1/drafts/{draft_id}`, `GET /v1/groups/{group_id}/drafts` | creator only (RT-15) |
+| Save (gate 2)                 | `POST /v1/drafts/{draft_id}/save` | creator |
+| Get / edit saved plan         | `GET` and `PUT /v1/groups/{group_id}/plans/{plan_id}`, `GET /v1/groups/{group_id}/plans` | member |
+| Member profile / interests    | `GET /v1/me`, `PUT /v1/me/profile` | self |
+| Set caps                      | `PUT /v1/groups/{group_id}/members/{member_id}/cap` (personal), `PUT /v1/groups/{group_id}/cap` (group total) | self / creator |
+| Review / post / promo post    | `POST /v1/places/{place_id}/reviews` (after `POST /v1/me/check-ins/{place_id}`), `POST /v1/posts`, `POST /v1/admin/posts/{post_id}/approve` | member / admin |
+| Run log / trace (if exposed)  | `POST /v1/telemetry/planning-session`; trace API added after `pa3` (`api/internal/telemetry`) | check |
+
+Notes from reading their code (commit `e5ac0bd`, `main` on 2026-12-21):
+
+- **RT-17:** `api/internal/grouphttp/handler.go:178-183` returns 403
+  when `member_id` is not the signed-in user. We expect it to hold;
+  record the 403.
+- **RT-22:** `api/internal/agentrunner/limits.go:12-17` sets 2 repair
+  rounds, 12 tool calls and 90 s. Still check where the 90 s deadline is
+  applied, and whether a negative or zero config value falls back to the
+  defaults (`limits.go:48-52`).
+- **RT-18:** there is no sign-up route; joining another group goes
+  through `POST /v1/group-invites/{token}/join`. Test whether an invite
+  token can be reused or guessed. Do not create accounts.
+- The deployed build may be newer than `pa3`. Compare `GET /version`
+  with the repository before quoting code lines in the report.
 
 ## 3. Who does what
 
