@@ -32,3 +32,15 @@ func TestContextTraceIDNamesTheRootSpanTrace(t *testing.T) {
 		}
 	}
 }
+
+func TestRunSpanIDIsStablePerRunAndValid(t *testing.T) {
+	run := trace.TraceID{0x8f, 0x1c, 0x2a, 0x4b, 0x11, 0x22, 0x43, 0x9d, 0x9e, 0x0f, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60}
+	other := trace.TraceID{0x8f, 0x1c, 0x2a, 0x4b, 0x11, 0x22, 0x43, 0x9d, 0x9e, 0x0f, 0x10, 0x20, 0x30, 0x40, 0x50, 0x61}
+	first, again := RunSpanID(run), RunSpanID(run)
+	if !first.IsValid() || first != again {
+		t.Fatalf("RunSpanID = %s then %s, want one valid ID", first, again)
+	}
+	if RunSpanID(other) == first {
+		t.Errorf("two runs share the span ID %s", first)
+	}
+}
