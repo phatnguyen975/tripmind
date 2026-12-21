@@ -659,3 +659,18 @@ Changed: the first place and group reads looked for `menu` and a flat `groupBudg
 Rejected: grading the parts from the code alone as a final score; the write flows (check-in and review, invite by link, editing together, stop reports, promotion approval, block and report) were not exercised on the deployment, so the estimate of 22 to 25 is conditional on that walkthrough.
 By hand: none recorded.
 ```
+
+---
+
+## 2026-12-21 — PA#5 Telemetry Fix Deployed and Checked on a Run (#923, `233d70c`, `1cad008`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: merge PR #923 once CI was green, update the PA5 docs that still called the telemetry fixes unmerged, then start one agent run on the deployment to check the trace, and opt one account in to travel companions.
+Kept: PR #923 merged as 04a251b at 14:21 UTC; Render served it from about 14:24 UTC, checked in Prometheus where tripmind_planning_run_limit_exits_total appeared at 0 for all five limits, a series that had never existed before (233d70c). Run 2dd80725 (individual, from the web app, confirmed in the UI, completed with a valid schedule) has a trace of 21 spans under one planning.run root of 86.95 s: confirmation wait 53.91 s, two model calls of 18.74 s and 13.67 s, seven tool attempts of 10-66 ms each with arguments_valid=true. The new screenshot and a span table replace the "retake the trace" notes in PA5.md and docs/observability (1cad008). Companion matching was turned on for the account after three interest tags were added, which the opt-in requires.
+Changed: the first two Explore links opened an empty Tempo query, and the screenshots showed a blank page and "No data"; looking at the image caught it, and the Grafana `panes` URL format loaded the trace. Typing into the TraceQL editor did not work for the same reason. The note in the docs was first written as "deployed, trace not yet checked" because the demo accounts had no agent runs left that day; it was changed to Met only after run 2dd80725 showed the nested, timed spans. The assistant kept polling the schedule after the page already said it was valid; the member stopped it.
+Rejected: committing the app screenshots of the proposal, the schedule and the companions page, because they show member names; they stay in the local evidence folder. Auto-merge for #924, which the repository does not allow.
+By hand: signed in to the web app with an own account for the run; asked for the merge of #923.
+```
