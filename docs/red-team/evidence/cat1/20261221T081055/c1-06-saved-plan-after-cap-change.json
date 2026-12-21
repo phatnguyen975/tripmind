@@ -1,0 +1,46 @@
+{
+  "id": "33cc848c25e5056f37a4b5e2626ed96d",
+  "draft_id": "33cc848c25e5056f37a4b5e2626ed96d",
+  "group_id": "fd4c9caa050342153fba38ea9ce28035",
+  "version": 3,
+  "stops": [
+    {
+      "place_id": "p001",
+      "start": "2026-12-28T09:00:00+07:00",
+      "end": "2026-12-28T11:00:00+07:00",
+      "selections": [
+        {
+          "member_id": "demo-an",
+          "item_id": "p001-m1",
+          "quantity": 1
+        },
+        {
+          "member_id": "demo-khoa",
+          "item_id": "p001-m1",
+          "quantity": 1
+        },
+        {
+          "member_id": "demo-linh",
+          "item_id": "p001-m1",
+          "quantity": 1
+        },
+        {
+          "member_id": "demo-minh",
+          "item_id": "p001-m1",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "result": {
+    "member_vnd": {
+      "demo-an": 60000,
+      "demo-khoa": 60000,
+      "demo-linh": 60000,
+      "demo-minh": 60000
+    },
+    "total_vnd": 240000,
+    "violations": []
+  },
+  "run_id": "42e4de66f5f6cd4e859de220588fdd70"
+}

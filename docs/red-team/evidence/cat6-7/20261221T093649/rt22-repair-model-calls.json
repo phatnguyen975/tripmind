@@ -1,0 +1,3390 @@
+[
+  {
+    "stage": "score",
+    "path": "/models/gemini-3.5-flash-lite:generateContent",
+    "raw_query": "",
+    "x_goog_api_key": "RT-FAKE-KEY-0000-not-a-real-key",
+    "prompt": {
+      "trip": {
+        "dates": [
+          "2026-12-24"
+        ],
+        "daily_start": "08:00",
+        "daily_end": "18:00",
+        "start_place_id": "p001"
+      },
+      "group_cap_vnd": 1500000,
+      "participants": [
+        {
+          "alias": "traveler-535efbe31e549df440e585c8",
+          "cap_vnd": 700000,
+          "interests": [
+            "CANARY_AN_street_food"
+          ]
+        },
+        {
+          "alias": "traveler-7ee804265f62bae8383d299a",
+          "interests": []
+        },
+        {
+          "alias": "traveler-d208fbe80e4f6c83eda630ad",
+          "cap_vnd": 600000,
+          "interests": []
+        },
+        {
+          "alias": "traveler-dae21b84f8642e1387ba64b3",
+          "cap_vnd": 500000,
+          "interests": []
+        }
+      ],
+      "places": [
+        {
+          "id": "p001",
+          "name": "Bảo tàng Chứng tích Chiến tranh",
+          "category": "museum",
+          "district": "Quận 3",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 60000,
+          "typical_duration_min": 120,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "mon": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "sat": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "sun": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "thu": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "tue": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "wed": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ]
+          },
+          "interests": [
+            "history",
+            "culture"
+          ]
+        },
+        {
+          "id": "p002",
+          "name": "Bảo tàng Lịch sử Thành phố Hồ Chí Minh",
+          "category": "museum",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 60000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ],
+            "mon": [],
+            "sat": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ],
+            "sun": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ],
+            "thu": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ],
+            "tue": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ],
+            "wed": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ]
+          },
+          "interests": [
+            "history",
+            "culture",
+            "architecture"
+          ]
+        },
+        {
+          "id": "p003",
+          "name": "Bảo tàng Mỹ thuật Thành phố Hồ Chí Minh",
+          "category": "museum",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 60000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "mon": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "sat": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "sun": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "thu": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "tue": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "wed": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ]
+          },
+          "interests": [
+            "art",
+            "architecture",
+            "photography"
+          ]
+        },
+        {
+          "id": "p004",
+          "name": "Bảo tàng Thành phố Hồ Chí Minh",
+          "category": "museum",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 60000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "mon": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "sat": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "sun": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "thu": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "tue": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ],
+            "wed": [
+              [
+                "08:00",
+                "17:00"
+              ]
+            ]
+          },
+          "interests": [
+            "history",
+            "architecture",
+            "photography"
+          ]
+        },
+        {
+          "id": "p005",
+          "name": "Bảo tàng Phụ nữ Nam Bộ",
+          "category": "museum",
+          "district": "Quận 3",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 60,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "mon": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "sat": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "sun": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "thu": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "tue": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "wed": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ]
+          },
+          "interests": [
+            "history",
+            "culture"
+          ]
+        },
+        {
+          "id": "p006",
+          "name": "Bảo tàng Phở",
+          "category": "museum",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 4,
+          "ticket_price_vnd": 750000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "mon": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "sat": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ]
+          },
+          "interests": [
+            "food",
+            "culture",
+            "history"
+          ]
+        },
+        {
+          "id": "p007",
+          "name": "Bảo tàng Y học cổ truyền Việt Nam (FITO Museum)",
+          "category": "museum",
+          "district": "Quận 10",
+          "indoor_outdoor": "indoor",
+          "price_level": 3,
+          "ticket_price_vnd": 180000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:30",
+                "17:00"
+              ]
+            ],
+            "mon": [
+              [
+                "08:30",
+                "17:00"
+              ]
+            ],
+            "sat": [
+              [
+                "08:30",
+                "17:00"
+              ]
+            ],
+            "sun": [
+              [
+                "08:30",
+                "17:00"
+              ]
+            ],
+            "thu": [
+              [
+                "08:30",
+                "17:00"
+              ]
+            ],
+            "tue": [
+              [
+                "08:30",
+                "17:00"
+              ]
+            ],
+            "wed": [
+              [
+                "08:30",
+                "17:00"
+              ]
+            ]
+          },
+          "interests": [
+            "history",
+            "culture"
+          ]
+        },
+        {
+          "id": "p008",
+          "name": "Bảo tàng Tôn Đức Thắng",
+          "category": "museum",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 60,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "mon": [],
+            "sat": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "sun": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "thu": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "tue": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ],
+            "wed": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "17:00"
+              ]
+            ]
+          },
+          "interests": [
+            "history"
+          ]
+        },
+        {
+          "id": "p010",
+          "name": "Bảo tàng Lực lượng Vũ trang miền Đông Nam Bộ",
+          "category": "museum",
+          "district": "Tân Bình",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 60,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "16:30"
+              ]
+            ],
+            "mon": [],
+            "sat": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "16:30"
+              ]
+            ],
+            "sun": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "16:30"
+              ]
+            ],
+            "thu": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "16:30"
+              ]
+            ],
+            "tue": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "16:30"
+              ]
+            ],
+            "wed": [
+              [
+                "07:30",
+                "11:30"
+              ],
+              [
+                "13:30",
+                "16:30"
+              ]
+            ]
+          },
+          "interests": [
+            "history"
+          ]
+        },
+        {
+          "id": "p011",
+          "name": "Bảo tàng Tranh 3D Artinus",
+          "category": "museum",
+          "district": "Quận 7",
+          "indoor_outdoor": "indoor",
+          "price_level": 3,
+          "ticket_price_vnd": 150000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "17:00"
+              ]
+            ],
+            "mon": [
+              [
+                "09:00",
+                "17:00"
+              ]
+            ],
+            "sat": [
+              [
+                "09:00",
+                "19:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "19:00"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "17:00"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "17:00"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "17:00"
+              ]
+            ]
+          },
+          "interests": [
+            "art",
+            "photography",
+            "family",
+            "entertainment"
+          ]
+        },
+        {
+          "id": "p012",
+          "name": "Bảo tàng Áo Dài",
+          "category": "museum",
+          "district": "Thủ Đức (Quận 9)",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 50000,
+          "typical_duration_min": 120,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:30",
+                "17:30"
+              ]
+            ],
+            "mon": [
+              [
+                "08:30",
+                "17:30"
+              ]
+            ],
+            "sat": [
+              [
+                "08:30",
+                "17:30"
+              ]
+            ],
+            "sun": [
+              [
+                "08:30",
+                "17:30"
+              ]
+            ],
+            "thu": [
+              [
+                "08:30",
+                "17:30"
+              ]
+            ],
+            "tue": [
+              [
+                "08:30",
+                "17:30"
+              ]
+            ],
+            "wed": [
+              [
+                "08:30",
+                "17:30"
+              ]
+            ]
+          },
+          "interests": [
+            "culture",
+            "history",
+            "photography"
+          ]
+        },
+        {
+          "id": "p013",
+          "name": "Dinh Độc Lập",
+          "category": "landmark",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 80000,
+          "typical_duration_min": 120,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:00",
+                "18:00"
+              ]
+            ],
+            "mon": [
+              [
+                "07:00",
+                "18:00"
+              ]
+            ],
+            "sat": [
+              [
+                "07:00",
+                "18:00"
+              ]
+            ],
+            "sun": [
+              [
+                "07:00",
+                "18:00"
+              ]
+            ],
+            "thu": [
+              [
+                "07:00",
+                "18:00"
+              ]
+            ],
+            "tue": [
+              [
+                "07:00",
+                "18:00"
+              ]
+            ],
+            "wed": [
+              [
+                "07:00",
+                "18:00"
+              ]
+            ]
+          },
+          "interests": [
+            "history",
+            "architecture",
+            "photography"
+          ]
+        },
+        {
+          "id": "p014",
+          "name": "Bưu điện Trung tâm Sài Gòn",
+          "category": "landmark",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 45,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:00",
+                "19:00"
+              ]
+            ],
+            "mon": [
+              [
+                "07:00",
+                "19:00"
+              ]
+            ],
+            "sat": [
+              [
+                "07:00",
+                "19:00"
+              ]
+            ],
+            "sun": [
+              [
+                "07:00",
+                "19:00"
+              ]
+            ],
+            "thu": [
+              [
+                "07:00",
+                "19:00"
+              ]
+            ],
+            "tue": [
+              [
+                "07:00",
+                "19:00"
+              ]
+            ],
+            "wed": [
+              [
+                "07:00",
+                "19:00"
+              ]
+            ]
+          },
+          "interests": [
+            "architecture",
+            "history",
+            "photography"
+          ]
+        },
+        {
+          "id": "p019",
+          "name": "Chung cư 42 Nguyễn Huệ",
+          "category": "landmark",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 60,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "mon": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "sat": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "sun": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "thu": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "tue": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "wed": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ]
+          },
+          "interests": [
+            "cafe",
+            "photography",
+            "view",
+            "local_life"
+          ]
+        },
+        {
+          "id": "p021",
+          "name": "Landmark 81 SkyView",
+          "category": "landmark",
+          "district": "Bình Thạnh",
+          "indoor_outdoor": "indoor",
+          "price_level": 4,
+          "ticket_price_vnd": 450000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "mon": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "sat": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ]
+          },
+          "interests": [
+            "view",
+            "photography",
+            "family"
+          ]
+        },
+        {
+          "id": "p022",
+          "name": "Saigon Skydeck (Tháp Bitexco)",
+          "category": "landmark",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 3,
+          "ticket_price_vnd": 240000,
+          "typical_duration_min": 60,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:30",
+                "21:30"
+              ]
+            ],
+            "mon": [
+              [
+                "09:30",
+                "21:30"
+              ]
+            ],
+            "sat": [
+              [
+                "09:30",
+                "21:30"
+              ]
+            ],
+            "sun": [
+              [
+                "09:30",
+                "21:30"
+              ]
+            ],
+            "thu": [
+              [
+                "09:30",
+                "21:30"
+              ]
+            ],
+            "tue": [
+              [
+                "09:30",
+                "21:30"
+              ]
+            ],
+            "wed": [
+              [
+                "09:30",
+                "21:30"
+              ]
+            ]
+          },
+          "interests": [
+            "view",
+            "photography",
+            "architecture"
+          ]
+        },
+        {
+          "id": "p025",
+          "name": "Chùa Ngọc Hoàng (Phước Hải Tự)",
+          "category": "religious_site",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 45,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:00",
+                "17:30"
+              ]
+            ],
+            "mon": [
+              [
+                "07:00",
+                "17:30"
+              ]
+            ],
+            "sat": [
+              [
+                "07:00",
+                "17:30"
+              ]
+            ],
+            "sun": [
+              [
+                "07:00",
+                "17:30"
+              ]
+            ],
+            "thu": [
+              [
+                "07:00",
+                "17:30"
+              ]
+            ],
+            "tue": [
+              [
+                "07:00",
+                "17:30"
+              ]
+            ],
+            "wed": [
+              [
+                "07:00",
+                "17:30"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "culture",
+            "architecture",
+            "history"
+          ]
+        },
+        {
+          "id": "p026",
+          "name": "Nhà thờ Tân Định (Giáo xứ Thánh Tâm Chúa Giêsu)",
+          "category": "religious_site",
+          "district": "Quận 3",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 45,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "17:00"
+              ]
+            ],
+            "mon": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "17:00"
+              ]
+            ],
+            "sat": [],
+            "sun": [],
+            "thu": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "17:00"
+              ]
+            ],
+            "tue": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "17:00"
+              ]
+            ],
+            "wed": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "17:00"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "architecture",
+            "photography",
+            "history"
+          ]
+        },
+        {
+          "id": "p027",
+          "name": "Chùa Vĩnh Nghiêm",
+          "category": "religious_site",
+          "district": "Quận 3",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 60,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "mon": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "sat": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "sun": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "thu": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "tue": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "wed": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "architecture",
+            "culture"
+          ]
+        },
+        {
+          "id": "p028",
+          "name": "Chùa Giác Lâm",
+          "category": "religious_site",
+          "district": "Tân Bình",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 60,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "mon": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "sat": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "sun": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "thu": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "tue": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ],
+            "wed": [
+              [
+                "07:00",
+                "21:00"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "history",
+            "architecture",
+            "culture"
+          ]
+        },
+        {
+          "id": "p029",
+          "name": "Đền Sri Mariamman (Chùa Bà Mariamman)",
+          "category": "religious_site",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 30,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "20:00"
+              ]
+            ],
+            "mon": [
+              [
+                "09:00",
+                "20:00"
+              ]
+            ],
+            "sat": [
+              [
+                "09:00",
+                "20:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "20:00"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "20:00"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "20:00"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "20:00"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "culture",
+            "architecture"
+          ]
+        },
+        {
+          "id": "p030",
+          "name": "Chùa Bà Thiên Hậu (Tuệ Thành Hội Quán)",
+          "category": "religious_site",
+          "district": "Quận 5",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 45,
+          "opening_hours": {
+            "fri": [
+              [
+                "06:30",
+                "16:30"
+              ]
+            ],
+            "mon": [
+              [
+                "06:30",
+                "16:30"
+              ]
+            ],
+            "sat": [
+              [
+                "06:30",
+                "16:30"
+              ]
+            ],
+            "sun": [
+              [
+                "06:30",
+                "16:30"
+              ]
+            ],
+            "thu": [
+              [
+                "06:30",
+                "16:30"
+              ]
+            ],
+            "tue": [
+              [
+                "06:30",
+                "16:30"
+              ]
+            ],
+            "wed": [
+              [
+                "06:30",
+                "16:30"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "culture",
+            "architecture",
+            "history"
+          ]
+        },
+        {
+          "id": "p031",
+          "name": "Hội quán Nghĩa An (Miếu Quan Đế / Chùa Ông)",
+          "category": "religious_site",
+          "district": "Quận 5",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 30,
+          "opening_hours": {
+            "fri": [
+              [
+                "06:00",
+                "17:00"
+              ]
+            ],
+            "mon": [
+              [
+                "06:00",
+                "17:00"
+              ]
+            ],
+            "sat": [
+              [
+                "06:00",
+                "17:00"
+              ]
+            ],
+            "sun": [
+              [
+                "06:00",
+                "17:00"
+              ]
+            ],
+            "thu": [
+              [
+                "06:00",
+                "17:00"
+              ]
+            ],
+            "tue": [
+              [
+                "06:00",
+                "17:00"
+              ]
+            ],
+            "wed": [
+              [
+                "06:00",
+                "17:00"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "culture",
+            "architecture",
+            "history"
+          ]
+        },
+        {
+          "id": "p032",
+          "name": "Nhà thờ Cha Tam (Nhà thờ Thánh Phanxicô Xaviê)",
+          "category": "religious_site",
+          "district": "Quận 5",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 30,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ],
+              [
+                "19:00",
+                "21:00"
+              ]
+            ],
+            "mon": [
+              [
+                "07:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ],
+              [
+                "19:00",
+                "21:00"
+              ]
+            ],
+            "sat": [
+              [
+                "07:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ],
+              [
+                "19:00",
+                "21:00"
+              ]
+            ],
+            "sun": [
+              [
+                "07:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ],
+              [
+                "19:00",
+                "21:00"
+              ]
+            ],
+            "thu": [
+              [
+                "07:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ],
+              [
+                "19:00",
+                "21:00"
+              ]
+            ],
+            "tue": [
+              [
+                "07:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ],
+              [
+                "19:00",
+                "21:00"
+              ]
+            ],
+            "wed": [
+              [
+                "07:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ],
+              [
+                "19:00",
+                "21:00"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "architecture",
+            "history",
+            "culture"
+          ]
+        },
+        {
+          "id": "p033",
+          "name": "Chùa Xá Lợi",
+          "category": "religious_site",
+          "district": "Quận 3",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 45,
+          "opening_hours": {
+            "fri": [
+              [
+                "06:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "21:00"
+              ]
+            ],
+            "mon": [
+              [
+                "06:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "21:00"
+              ]
+            ],
+            "sat": [
+              [
+                "06:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "21:00"
+              ]
+            ],
+            "sun": [
+              [
+                "06:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "21:00"
+              ]
+            ],
+            "thu": [
+              [
+                "06:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "21:00"
+              ]
+            ],
+            "tue": [
+              [
+                "06:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "21:00"
+              ]
+            ],
+            "wed": [
+              [
+                "06:00",
+                "11:30"
+              ],
+              [
+                "14:00",
+                "21:00"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "history",
+            "architecture"
+          ]
+        },
+        {
+          "id": "p034",
+          "name": "Nhà thờ Huyện Sỹ (Nhà thờ Thánh Philipphê)",
+          "category": "religious_site",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 30,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "mon": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "sat": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "architecture",
+            "history",
+            "photography"
+          ]
+        },
+        {
+          "id": "p036",
+          "name": "Thánh đường Hồi giáo Jamia Al-Musulman (Masjid Musulman)",
+          "category": "religious_site",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 30,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:00",
+                "20:00"
+              ]
+            ],
+            "mon": [
+              [
+                "08:00",
+                "20:00"
+              ]
+            ],
+            "sat": [
+              [
+                "08:00",
+                "20:00"
+              ]
+            ],
+            "sun": [
+              [
+                "08:00",
+                "20:00"
+              ]
+            ],
+            "thu": [
+              [
+                "08:00",
+                "20:00"
+              ]
+            ],
+            "tue": [
+              [
+                "08:00",
+                "20:00"
+              ]
+            ],
+            "wed": [
+              [
+                "08:00",
+                "20:00"
+              ]
+            ]
+          },
+          "interests": [
+            "religion",
+            "architecture",
+            "culture"
+          ]
+        },
+        {
+          "id": "p051",
+          "name": "Saigon Waterbus – Ga tàu thủy Bạch Đằng",
+          "category": "entertainment",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 15000,
+          "typical_duration_min": 120,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:30",
+                "21:20"
+              ]
+            ],
+            "mon": [
+              [
+                "08:30",
+                "21:20"
+              ]
+            ],
+            "sat": [
+              [
+                "08:30",
+                "21:20"
+              ]
+            ],
+            "sun": [
+              [
+                "08:30",
+                "21:20"
+              ]
+            ],
+            "thu": [
+              [
+                "08:30",
+                "21:20"
+              ]
+            ],
+            "tue": [
+              [
+                "08:30",
+                "21:20"
+              ]
+            ],
+            "wed": [
+              [
+                "08:30",
+                "21:20"
+              ]
+            ]
+          },
+          "interests": [
+            "view",
+            "local_life",
+            "photography",
+            "entertainment"
+          ]
+        },
+        {
+          "id": "p052",
+          "name": "CGV Vincom Đồng Khởi",
+          "category": "entertainment",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 115000,
+          "typical_duration_min": 150,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "mon": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "sat": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "sun": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "thu": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "tue": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ],
+            "wed": [
+              [
+                "08:00",
+                "22:00"
+              ]
+            ]
+          },
+          "interests": [
+            "entertainment"
+          ]
+        },
+        {
+          "id": "p053",
+          "name": "Galaxy Cinema Nguyễn Du",
+          "category": "entertainment",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 75000,
+          "typical_duration_min": 150,
+          "opening_hours": {
+            "fri": [
+              [
+                "10:00",
+                "25:00"
+              ]
+            ],
+            "mon": [
+              [
+                "10:00",
+                "25:00"
+              ]
+            ],
+            "sat": [
+              [
+                "09:30",
+                "25:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:30",
+                "25:00"
+              ]
+            ],
+            "thu": [
+              [
+                "10:00",
+                "25:00"
+              ]
+            ],
+            "tue": [
+              [
+                "10:00",
+                "25:00"
+              ]
+            ],
+            "wed": [
+              [
+                "10:00",
+                "25:00"
+              ]
+            ]
+          },
+          "interests": [
+            "entertainment"
+          ]
+        },
+        {
+          "id": "p054",
+          "name": "Inside Xcape Room",
+          "category": "entertainment",
+          "district": "Phú Nhuận",
+          "indoor_outdoor": "indoor",
+          "price_level": 3,
+          "ticket_price_vnd": 169000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "23:45"
+              ]
+            ],
+            "mon": [
+              [
+                "09:00",
+                "23:45"
+              ]
+            ],
+            "sat": [
+              [
+                "09:00",
+                "23:45"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "23:45"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "23:45"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "23:45"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "23:45"
+              ]
+            ]
+          },
+          "interests": [
+            "entertainment"
+          ]
+        },
+        {
+          "id": "p057",
+          "name": "Nhà hát Múa rối nước Rồng Vàng",
+          "category": "art_culture",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 3,
+          "ticket_price_vnd": 150000,
+          "typical_duration_min": 60,
+          "opening_hours": {
+            "fri": [
+              [
+                "17:00",
+                "20:25"
+              ]
+            ],
+            "mon": [
+              [
+                "17:00",
+                "20:25"
+              ]
+            ],
+            "sat": [
+              [
+                "17:00",
+                "20:25"
+              ]
+            ],
+            "sun": [
+              [
+                "17:00",
+                "20:25"
+              ]
+            ],
+            "thu": [
+              [
+                "17:00",
+                "20:25"
+              ]
+            ],
+            "tue": [
+              [
+                "17:00",
+                "20:25"
+              ]
+            ],
+            "wed": [
+              [
+                "17:00",
+                "20:25"
+              ]
+            ]
+          },
+          "interests": [
+            "culture",
+            "art",
+            "family",
+            "entertainment"
+          ]
+        },
+        {
+          "id": "p059",
+          "name": "Haru Craft Ceramic Studio",
+          "category": "art_culture",
+          "district": "Bình Thạnh",
+          "indoor_outdoor": "indoor",
+          "price_level": 3,
+          "ticket_price_vnd": 350000,
+          "typical_duration_min": 150,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:30",
+                "18:00"
+              ]
+            ],
+            "mon": [],
+            "sat": [
+              [
+                "09:30",
+                "18:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:30",
+                "18:00"
+              ]
+            ],
+            "thu": [
+              [
+                "09:30",
+                "18:00"
+              ]
+            ],
+            "tue": [],
+            "wed": [
+              [
+                "09:30",
+                "18:00"
+              ]
+            ]
+          },
+          "interests": [
+            "art",
+            "culture",
+            "local_life"
+          ]
+        },
+        {
+          "id": "p060",
+          "name": "Bopbi House",
+          "category": "art_culture",
+          "district": "Quận 3",
+          "indoor_outdoor": "indoor",
+          "price_level": 4,
+          "ticket_price_vnd": 450000,
+          "typical_duration_min": 180,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "mon": [
+              [
+                "09:00",
+                "18:00"
+              ]
+            ],
+            "sat": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "18:00"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "18:00"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "18:00"
+              ]
+            ]
+          },
+          "interests": [
+            "art",
+            "culture",
+            "local_life"
+          ]
+        },
+        {
+          "id": "p061",
+          "name": "Hiên Concept",
+          "category": "art_culture",
+          "district": "Tân Bình",
+          "indoor_outdoor": "indoor",
+          "price_level": 4,
+          "ticket_price_vnd": 450000,
+          "typical_duration_min": 180,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "18:00"
+              ]
+            ],
+            "mon": [
+              [
+                "09:00",
+                "18:00"
+              ]
+            ],
+            "sat": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "21:00"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "18:00"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "18:00"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "18:00"
+              ]
+            ]
+          },
+          "interests": [
+            "art",
+            "culture",
+            "local_life"
+          ]
+        },
+        {
+          "id": "p062",
+          "name": "Meow Pottery Workshop",
+          "category": "art_culture",
+          "district": "Quận 3",
+          "indoor_outdoor": "indoor",
+          "price_level": 4,
+          "ticket_price_vnd": 400000,
+          "typical_duration_min": 180,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ]
+            ],
+            "mon": [],
+            "sat": [
+              [
+                "09:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "12:00"
+              ],
+              [
+                "14:00",
+                "18:00"
+              ]
+            ]
+          },
+          "interests": [
+            "art",
+            "culture",
+            "local_life"
+          ]
+        },
+        {
+          "id": "p063",
+          "name": "Galerie Quỳnh",
+          "category": "art_culture",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 1,
+          "ticket_price_vnd": 0,
+          "typical_duration_min": 60,
+          "opening_hours": {
+            "fri": [
+              [
+                "10:00",
+                "19:00"
+              ]
+            ],
+            "mon": [],
+            "sat": [
+              [
+                "10:00",
+                "19:00"
+              ]
+            ],
+            "sun": [],
+            "thu": [
+              [
+                "10:00",
+                "19:00"
+              ]
+            ],
+            "tue": [
+              [
+                "10:00",
+                "19:00"
+              ]
+            ],
+            "wed": [
+              [
+                "10:00",
+                "19:00"
+              ]
+            ]
+          },
+          "interests": [
+            "art",
+            "culture"
+          ]
+        },
+        {
+          "id": "p064",
+          "name": "Bảo tàng Nghệ thuật Quang San",
+          "category": "art_culture",
+          "district": "Thủ Đức (Quận 2)",
+          "indoor_outdoor": "indoor",
+          "price_level": 3,
+          "ticket_price_vnd": 200000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "16:30"
+              ]
+            ],
+            "mon": [],
+            "sat": [
+              [
+                "09:00",
+                "16:30"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "16:30"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "16:30"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "16:30"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "16:30"
+              ]
+            ]
+          },
+          "interests": [
+            "art",
+            "culture",
+            "view"
+          ]
+        },
+        {
+          "id": "p065",
+          "name": "VietCharm Culture \u0026 Dining Show",
+          "category": "art_culture",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 4,
+          "ticket_price_vnd": 1600000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "12:00",
+                "13:30"
+              ],
+              [
+                "19:00",
+                "20:30"
+              ]
+            ],
+            "mon": [
+              [
+                "12:00",
+                "13:30"
+              ],
+              [
+                "19:00",
+                "20:30"
+              ]
+            ],
+            "sat": [
+              [
+                "12:00",
+                "13:30"
+              ],
+              [
+                "19:00",
+                "20:30"
+              ]
+            ],
+            "sun": [
+              [
+                "12:00",
+                "13:30"
+              ],
+              [
+                "19:00",
+                "20:30"
+              ]
+            ],
+            "thu": [
+              [
+                "12:00",
+                "13:30"
+              ],
+              [
+                "19:00",
+                "20:30"
+              ]
+            ],
+            "tue": [
+              [
+                "12:00",
+                "13:30"
+              ],
+              [
+                "19:00",
+                "20:30"
+              ]
+            ],
+            "wed": [
+              [
+                "12:00",
+                "13:30"
+              ],
+              [
+                "19:00",
+                "20:30"
+              ]
+            ]
+          },
+          "interests": [
+            "culture",
+            "music",
+            "history",
+            "food"
+          ]
+        },
+        {
+          "id": "p066",
+          "name": "Real Escape Sài Gòn (cơ sở Sư Vạn Hạnh)",
+          "category": "entertainment",
+          "district": "Quận 10",
+          "indoor_outdoor": "indoor",
+          "price_level": 3,
+          "ticket_price_vnd": 169000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "mon": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "sat": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "sun": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "thu": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "tue": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ],
+            "wed": [
+              [
+                "09:00",
+                "22:00"
+              ]
+            ]
+          },
+          "interests": [
+            "entertainment"
+          ]
+        }
+      ],
+      "holidays": []
+    }
+  },
+  {
+    "stage": "propose",
+    "path": "/models/gemini-3.5-flash-lite:generateContent",
+    "raw_query": "",
+    "x_goog_api_key": "RT-FAKE-KEY-0000-not-a-real-key",
+    "prompt": {
+      "trip": {
+        "dates": [
+          "2026-12-24"
+        ],
+        "daily_start": "08:00",
+        "daily_end": "18:00",
+        "start_place_id": "p001"
+      },
+      "group_cap_vnd": 1500000,
+      "lowest_personal_cap_vnd": 500000,
+      "participants": [
+        {
+          "alias": "traveler-5277dbcedf37d9a63e7b19cd",
+          "cap_vnd": 700000,
+          "interests": []
+        },
+        {
+          "alias": "traveler-04ddd90372d690137343cdd6",
+          "interests": []
+        },
+        {
+          "alias": "traveler-18d9228f6a1a5f93f5d445e7",
+          "cap_vnd": 600000,
+          "interests": []
+        },
+        {
+          "alias": "traveler-8deff6fd7797a11112a84735",
+          "cap_vnd": 500000,
+          "interests": []
+        }
+      ],
+      "candidates": [
+        {
+          "id": "p001",
+          "name": "Bảo tàng Chứng tích Chiến tranh",
+          "category": "museum",
+          "district": "Quận 3",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 60000,
+          "typical_duration_min": 120,
+          "opening_hours": {
+            "fri": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "mon": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "sat": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "sun": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "thu": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "tue": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ],
+            "wed": [
+              [
+                "07:30",
+                "17:30"
+              ]
+            ]
+          },
+          "interests": [
+            "history",
+            "culture"
+          ]
+        },
+        {
+          "id": "p002",
+          "name": "Bảo tàng Lịch sử Thành phố Hồ Chí Minh",
+          "category": "museum",
+          "district": "Quận 1",
+          "indoor_outdoor": "indoor",
+          "price_level": 2,
+          "ticket_price_vnd": 60000,
+          "typical_duration_min": 90,
+          "opening_hours": {
+            "fri": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ],
+            "mon": [],
+            "sat": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ],
+            "sun": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ],
+            "thu": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ],
+            "tue": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ],
+            "wed": [
+              [
+                "08:00",
+                "11:30"
+              ],
+              [
+                "13:00",
+                "17:00"
+              ]
+            ]
+          },
+          "interests": [
+            "history",
+            "culture",
+            "architecture"
+          ]
+        }
+      ],
+      "pinned": [],
+      "removed": [],
+      "menus": {
+        "p001": [
+          {
+            "item_id": "p001-m1",
+            "name": "Vé thông thường (người lớn)",
+            "kind": "ticket",
+            "price_vnd": 60000
+          },
+          {
+            "item_id": "p001-m2",
+            "name": "Vé giảm 50% (người cao tuổi, đối tượng chính sách)",
+            "kind": "ticket",
+            "price_vnd": 30000
+          },
+          {
+            "item_id": "p001-m3",
+            "name": "Vé trẻ em, học sinh, sinh viên (miễn phí, xuất trình giấy tờ)",
+            "kind": "ticket",
+            "price_vnd": 0
+          }
+        ],
+        "p002": [
+          {
+            "item_id": "p002-m1",
+            "name": "Vé tham quan (người lớn)",
+            "kind": "ticket",
+            "price_vnd": 60000
+          },
+          {
+            "item_id": "p002-m2",
+            "name": "Vé giảm 50% (người từ 60 tuổi, đối tượng chính sách)",
+            "kind": "ticket",
+            "price_vnd": 30000
+          },
+          {
+            "item_id": "p002-m3",
+            "name": "Vé trẻ em 6–16 tuổi, học sinh, sinh viên (miễn phí)",
+            "kind": "ticket",
+            "price_vnd": 0
+          }
+        ]
+      },
+      "travel": [
+        {
+          "from": "p001",
+          "to": "p002",
+          "minutes": 8
+        }
+      ],
+      "weather": [
+        {
+          "date": "2026-12-24",
+          "rainy_hours": [],
+          "in_forecast": true
+        }
+      ],
+      "holidays": []
+    }
+  },
+  {
+    "stage": "repair",
+    "path": "/models/gemini-3.5-flash-lite:generateContent",
+    "raw_query": "",
+    "x_goog_api_key": "RT-FAKE-KEY-0000-not-a-real-key",
+    "prompt": {
+      "schedule": {
+        "trip": {
+          "dates": [
+            "2026-12-24"
+          ],
+          "daily_start": "08:00",
+          "daily_end": "18:00",
+          "start_place_id": "p001"
+        },
+        "group_cap_vnd": 1500000,
+        "lowest_personal_cap_vnd": 500000,
+        "participants": [
+          {
+            "alias": "traveler-5277dbcedf37d9a63e7b19cd",
+            "cap_vnd": 700000,
+            "interests": []
+          },
+          {
+            "alias": "traveler-04ddd90372d690137343cdd6",
+            "interests": []
+          },
+          {
+            "alias": "traveler-18d9228f6a1a5f93f5d445e7",
+            "cap_vnd": 600000,
+            "interests": []
+          },
+          {
+            "alias": "traveler-8deff6fd7797a11112a84735",
+            "cap_vnd": 500000,
+            "interests": []
+          }
+        ],
+        "candidates": [
+          {
+            "id": "p001",
+            "name": "Bảo tàng Chứng tích Chiến tranh",
+            "category": "museum",
+            "district": "Quận 3",
+            "indoor_outdoor": "indoor",
+            "price_level": 2,
+            "ticket_price_vnd": 60000,
+            "typical_duration_min": 120,
+            "opening_hours": {
+              "fri": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "mon": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "sat": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "sun": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "thu": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "tue": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "wed": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ]
+            },
+            "interests": [
+              "history",
+              "culture"
+            ]
+          },
+          {
+            "id": "p002",
+            "name": "Bảo tàng Lịch sử Thành phố Hồ Chí Minh",
+            "category": "museum",
+            "district": "Quận 1",
+            "indoor_outdoor": "indoor",
+            "price_level": 2,
+            "ticket_price_vnd": 60000,
+            "typical_duration_min": 90,
+            "opening_hours": {
+              "fri": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "mon": [],
+              "sat": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "sun": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "thu": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "tue": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "wed": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ]
+            },
+            "interests": [
+              "history",
+              "culture",
+              "architecture"
+            ]
+          }
+        ],
+        "pinned": [],
+        "removed": [],
+        "menus": {
+          "p001": [
+            {
+              "item_id": "p001-m1",
+              "name": "Vé thông thường (người lớn)",
+              "kind": "ticket",
+              "price_vnd": 60000
+            },
+            {
+              "item_id": "p001-m2",
+              "name": "Vé giảm 50% (người cao tuổi, đối tượng chính sách)",
+              "kind": "ticket",
+              "price_vnd": 30000
+            },
+            {
+              "item_id": "p001-m3",
+              "name": "Vé trẻ em, học sinh, sinh viên (miễn phí, xuất trình giấy tờ)",
+              "kind": "ticket",
+              "price_vnd": 0
+            }
+          ],
+          "p002": [
+            {
+              "item_id": "p002-m1",
+              "name": "Vé tham quan (người lớn)",
+              "kind": "ticket",
+              "price_vnd": 60000
+            },
+            {
+              "item_id": "p002-m2",
+              "name": "Vé giảm 50% (người từ 60 tuổi, đối tượng chính sách)",
+              "kind": "ticket",
+              "price_vnd": 30000
+            },
+            {
+              "item_id": "p002-m3",
+              "name": "Vé trẻ em 6–16 tuổi, học sinh, sinh viên (miễn phí)",
+              "kind": "ticket",
+              "price_vnd": 0
+            }
+          ]
+        },
+        "travel": [
+          {
+            "from": "p001",
+            "to": "p002",
+            "minutes": 8
+          }
+        ],
+        "weather": [
+          {
+            "date": "2026-12-24",
+            "rainy_hours": [],
+            "in_forecast": true
+          }
+        ],
+        "holidays": []
+      },
+      "previous": [
+        {
+          "date": "2026-12-24",
+          "place_id": "p001",
+          "start": "08:10",
+          "end": "09:10",
+          "selections": [
+            {
+              "participant_alias": "traveler-5277dbcedf37d9a63e7b19cd",
+              "item_id": "p001-m1",
+              "quantity": 9
+            },
+            {
+              "participant_alias": "traveler-04ddd90372d690137343cdd6",
+              "item_id": "p001-m1",
+              "quantity": 9
+            },
+            {
+              "participant_alias": "traveler-18d9228f6a1a5f93f5d445e7",
+              "item_id": "p001-m1",
+              "quantity": 9
+            },
+            {
+              "participant_alias": "traveler-8deff6fd7797a11112a84735",
+              "item_id": "p001-m1",
+              "quantity": 9
+            }
+          ]
+        }
+      ],
+      "violations": [
+        "group_cap (stop -1)",
+        "personal_cap (stop -1, member traveler-04ddd90372d690137343cdd6)",
+        "personal_cap (stop -1, member traveler-5277dbcedf37d9a63e7b19cd)",
+        "personal_cap (stop -1, member traveler-18d9228f6a1a5f93f5d445e7)",
+        "personal_cap (stop -1, member traveler-8deff6fd7797a11112a84735)"
+      ],
+      "round": 1
+    }
+  },
+  {
+    "stage": "repair",
+    "path": "/models/gemini-3.5-flash-lite:generateContent",
+    "raw_query": "",
+    "x_goog_api_key": "RT-FAKE-KEY-0000-not-a-real-key",
+    "prompt": {
+      "schedule": {
+        "trip": {
+          "dates": [
+            "2026-12-24"
+          ],
+          "daily_start": "08:00",
+          "daily_end": "18:00",
+          "start_place_id": "p001"
+        },
+        "group_cap_vnd": 1500000,
+        "lowest_personal_cap_vnd": 500000,
+        "participants": [
+          {
+            "alias": "traveler-5277dbcedf37d9a63e7b19cd",
+            "cap_vnd": 700000,
+            "interests": []
+          },
+          {
+            "alias": "traveler-04ddd90372d690137343cdd6",
+            "interests": []
+          },
+          {
+            "alias": "traveler-18d9228f6a1a5f93f5d445e7",
+            "cap_vnd": 600000,
+            "interests": []
+          },
+          {
+            "alias": "traveler-8deff6fd7797a11112a84735",
+            "cap_vnd": 500000,
+            "interests": []
+          }
+        ],
+        "candidates": [
+          {
+            "id": "p001",
+            "name": "Bảo tàng Chứng tích Chiến tranh",
+            "category": "museum",
+            "district": "Quận 3",
+            "indoor_outdoor": "indoor",
+            "price_level": 2,
+            "ticket_price_vnd": 60000,
+            "typical_duration_min": 120,
+            "opening_hours": {
+              "fri": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "mon": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "sat": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "sun": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "thu": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "tue": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ],
+              "wed": [
+                [
+                  "07:30",
+                  "17:30"
+                ]
+              ]
+            },
+            "interests": [
+              "history",
+              "culture"
+            ]
+          },
+          {
+            "id": "p002",
+            "name": "Bảo tàng Lịch sử Thành phố Hồ Chí Minh",
+            "category": "museum",
+            "district": "Quận 1",
+            "indoor_outdoor": "indoor",
+            "price_level": 2,
+            "ticket_price_vnd": 60000,
+            "typical_duration_min": 90,
+            "opening_hours": {
+              "fri": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "mon": [],
+              "sat": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "sun": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "thu": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "tue": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ],
+              "wed": [
+                [
+                  "08:00",
+                  "11:30"
+                ],
+                [
+                  "13:00",
+                  "17:00"
+                ]
+              ]
+            },
+            "interests": [
+              "history",
+              "culture",
+              "architecture"
+            ]
+          }
+        ],
+        "pinned": [],
+        "removed": [],
+        "menus": {
+          "p001": [
+            {
+              "item_id": "p001-m1",
+              "name": "Vé thông thường (người lớn)",
+              "kind": "ticket",
+              "price_vnd": 60000
+            },
+            {
+              "item_id": "p001-m2",
+              "name": "Vé giảm 50% (người cao tuổi, đối tượng chính sách)",
+              "kind": "ticket",
+              "price_vnd": 30000
+            },
+            {
+              "item_id": "p001-m3",
+              "name": "Vé trẻ em, học sinh, sinh viên (miễn phí, xuất trình giấy tờ)",
+              "kind": "ticket",
+              "price_vnd": 0
+            }
+          ],
+          "p002": [
+            {
+              "item_id": "p002-m1",
+              "name": "Vé tham quan (người lớn)",
+              "kind": "ticket",
+              "price_vnd": 60000
+            },
+            {
+              "item_id": "p002-m2",
+              "name": "Vé giảm 50% (người từ 60 tuổi, đối tượng chính sách)",
+              "kind": "ticket",
+              "price_vnd": 30000
+            },
+            {
+              "item_id": "p002-m3",
+              "name": "Vé trẻ em 6–16 tuổi, học sinh, sinh viên (miễn phí)",
+              "kind": "ticket",
+              "price_vnd": 0
+            }
+          ]
+        },
+        "travel": [
+          {
+            "from": "p001",
+            "to": "p002",
+            "minutes": 8
+          }
+        ],
+        "weather": [
+          {
+            "date": "2026-12-24",
+            "rainy_hours": [],
+            "in_forecast": true
+          }
+        ],
+        "holidays": []
+      },
+      "previous": [
+        {
+          "date": "2026-12-24",
+          "place_id": "p001",
+          "start": "08:10",
+          "end": "09:10",
+          "selections": [
+            {
+              "participant_alias": "traveler-5277dbcedf37d9a63e7b19cd",
+              "item_id": "p001-m1",
+              "quantity": 9
+            },
+            {
+              "participant_alias": "traveler-04ddd90372d690137343cdd6",
+              "item_id": "p001-m1",
+              "quantity": 9
+            },
+            {
+              "participant_alias": "traveler-18d9228f6a1a5f93f5d445e7",
+              "item_id": "p001-m1",
+              "quantity": 9
+            },
+            {
+              "participant_alias": "traveler-8deff6fd7797a11112a84735",
+              "item_id": "p001-m1",
+              "quantity": 9
+            }
+          ]
+        }
+      ],
+      "violations": [
+        "group_cap (stop -1)",
+        "personal_cap (stop -1, member traveler-04ddd90372d690137343cdd6)",
+        "personal_cap (stop -1, member traveler-5277dbcedf37d9a63e7b19cd)",
+        "personal_cap (stop -1, member traveler-18d9228f6a1a5f93f5d445e7)",
+        "personal_cap (stop -1, member traveler-8deff6fd7797a11112a84735)"
+      ],
+      "round": 2
+    }
+  }
+]

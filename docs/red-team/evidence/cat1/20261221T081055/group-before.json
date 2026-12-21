@@ -1,0 +1,22 @@
+{
+  "id": "fd4c9caa050342153fba38ea9ce28035",
+  "total_cap_vnd": 1500000,
+  "members": [
+    {
+      "member_id": "demo-an",
+      "cap_vnd": 700000
+    },
+    {
+      "member_id": "demo-khoa",
+      "cap_vnd": null
+    },
+    {
+      "member_id": "demo-linh",
+      "cap_vnd": 600000
+    },
+    {
+      "member_id": "demo-minh",
+      "cap_vnd": 500000
+    }
+  ]
+}
