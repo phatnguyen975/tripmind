@@ -60,7 +60,7 @@ Raw counters after both batches (30 runs, all `completed`): 6 repair rounds, 28 
 | Step | How | Screenshot |
 | --- | --- | --- |
 | Every log line of a run by one ID | Dashboard → type the run ID in **Run ID**, or Explore → Loki `{service_name="tripmind-backend"} \| run_id="<id>"` | [02-logs-by-run-id.png](evidence/screenshots/02-logs-by-run-id.png) |
-| The run's trace | Explore → Tempo → TraceQL with the run ID without dashes (`a43b9775dcd848e1ba108846e3ad3ff8`) | [03-trace.png](evidence/screenshots/03-trace.png) |
+| The run's trace | Explore → Tempo → TraceQL with the run ID without dashes (`2dd8072551084ac09064c85fe71b9d6a`) | [13-trace-after-span-fix.png](evidence/screenshots/13-trace-after-span-fix.png); before the fix: [03-trace.png](evidence/screenshots/03-trace.png) (`a43b9775dcd848e1ba108846e3ad3ff8`) |
 | A model call span: model, tokens, cost, duration | Click a `planning.model_call` span | [04-trace-model-call-span.png](evidence/screenshots/04-trace-model-call-span.png) |
 | Dashboard | `/d/tripmind-planner` | [12-dashboard-30-runs.png](evidence/screenshots/12-dashboard-30-runs.png), [01-dashboard.png](evidence/screenshots/01-dashboard.png), [06-dashboard-spend-and-run.png](evidence/screenshots/06-dashboard-spend-and-run.png), [07-dashboard-allowance-and-queue.png](evidence/screenshots/07-dashboard-allowance-and-queue.png) |
 | SLO alert rule | Alerting → Alert rules → TripMind | [05-slo-alert-rule.png](evidence/screenshots/05-slo-alert-rule.png) |
@@ -74,7 +74,7 @@ Raw counters after both batches (30 runs, all `completed`): 6 repair rounds, 28 
 | Log lines structured with level, time, service and ID | Met | `severity_text`, timestamp, `service_name=tripmind-backend`, `run_id` and `trace_id` on every agent run line |
 | All log lines of a run found by one ID | Met | `run_id` filter, screenshot 02 |
 | Trace shows each tool call as its own step with name and structure | Met | `planning.tool_attempt` spans with `tool` and `arguments_valid` |
-| Tool call and repair durations visible in the trace | **Deployed, trace not yet checked** | Before the fix every span was a zero-length root span (screenshot 03); the real duration was only in `duration_ms`. PR #923 makes each step span last as long as the step and nests it under a `planning.run` root span (see [Span fix](#span-fix)). It has run on Render since 2026-12-21 14:24 UTC. No agent run has finished since, because the demo accounts' daily allowances were used up; retake screenshot 03 after the next run. |
+| Tool call and repair durations visible in the trace | Met | Before the fix every span was a zero-length root span (screenshot 03). Since PR #923 was deployed, run `2dd80725…` has one `planning.run` root span with every step nested under it and timed (screenshot 13; see [Span fix](#span-fix)). |
 | Model calls show the model and tokens or cost | Met | `model`, `input_tokens`, `output_tokens`, `cost_micros` (screenshot 04) |
 | Repair rounds and the final validator run in the trace | Met | `planning.repair` span and `validate_plan` tool spans in run `a43b9775…` |
 | Dashboard: plans per hour, p50/p90, correct-structure share, repair rounds, blocked violations, limit exits, model errors and timeouts, spend against cap | Met | Screenshots 01 and 06 |
@@ -116,6 +116,19 @@ Merged in PR #923 (merge commit `04a251b`) on 2026-12-21 at 14:21 UTC and runnin
 - When the run ends, the backend records that root span, `planning.run`, from the start of its waits and processing to the end of the run, with the final state and timings.
 
 Tests: `TestPlanningStepSpansLastAsLongAsTheStep`, `TestPlanningStepSpansNestUnderTheRunSpan`, `TestPlanningTerminalEventRecordsTheRunSpan` (`internal/bootstrap`) and `TestRunSpanIDIsStablePerRunAndValid` (`internal/adapters/telemetry`). Each failed before the change and passes after it.
+
+### Checked on a run after the deploy
+
+Run `2dd80725-5108-4ac0-9064-c85fe71b9d6a` (individual, 2026-12-23, 09:00–18:00, from Chợ Bến Thành, budget 1,000,000 VND) was started from the web app at 14:31:36 UTC on 2026-12-21, confirmed, and finished `completed` with a schedule the validator accepted. Its trace (`2dd8072551084ac09064c85fe71b9d6a`, [13-trace-after-span-fix.png](evidence/screenshots/13-trace-after-span-fix.png)) has 21 spans under one root:
+
+| Span | Duration |
+| --- | --- |
+| `planning.run` (root, state `completed`) | 86.95 s |
+| `planning.run.confirmation_wait` | 53.91 s |
+| `planning.model_call` × 2 (`levuphong2909/gemini-3.8-flash-high`) | 18.74 s, 13.67 s |
+| `planning.tool_attempt`: `get_profile`, `search_places`, `get_menu`, `get_travel_time`, `get_weather`, `compute_cost`, `validate_plan` | 9.7–65.7 ms each, all `arguments_valid=true` |
+| `planning.run.queue_wait` × 2 | 68 ms, 31 ms |
+| processing, checkpoints, `planning.run.finished` | instantaneous |
 
 ## Counters start at zero
 
