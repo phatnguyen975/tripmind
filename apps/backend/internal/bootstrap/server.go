@@ -87,6 +87,7 @@ func run(ctx context.Context, get config.Settings, opts runOptions) error {
 	if err := registerSpendCap(otel.Meter("tripmind/planning"), spendCap); err != nil {
 		return fmt.Errorf("report model spend cap: %w", err)
 	}
+	startPlanningCounters(ctx, otel.Meter("tripmind/planning"))
 
 	gin.SetMode(settings.GinMode)
 	handler, closeHandler, err := NewHandler(ctx, get, settings.WebOrigin)
