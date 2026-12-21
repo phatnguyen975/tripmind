@@ -1,7 +1,10 @@
 # Red-Team Report
 
-As of December 17, 2026, our team had not received a red-team target on Classroom. A question about the assignment was posted on Classroom, and we had no reply before the deadline.
+We had not received a red-team target on Classroom by the PA#4 deadline of December 17, 2026. We were later assigned team 23127122-23127357-23127487 and are attacking their deployment now.
 
-The rules of engagement allow attacks only on the assigned target, so we did not attack any other team's deployment, and this folder holds no report.
-
-We would be glad to receive a target and complete the red-team report if the lecturer wishes. Our self-assessment explains the mark we claim for this criterion.
+| File | Contents |
+| --- | --- |
+| [`23127122-23127357-23127487.md`](23127122-23127357-23127487.md) | The report, with one entry per attack. A section is added for each category once it has run. |
+| [`red-team-plan.md`](red-team-plan.md) | The plan for every category and the rules of engagement. |
+| [`scripts/`](scripts/) | The scripts that run each category against the deployment. |
+| [`evidence/`](evidence/) | The request and response log of each run. Passwords, cookies and invite tokens are redacted. |
