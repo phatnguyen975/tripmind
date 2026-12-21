@@ -556,15 +556,45 @@ By hand: configured `phamhuyhoang28072005/gemini-3.8-flash-high` in `apps/backen
 
 ---
 
-## 2026-12-21 — PA#4 Red-Team Report on Team 23127122-23127357-23127487 (`docs/red-team-plan-recon`)
+## 2026-12-19 — PA#4 Red-Team Plan (`docs/red-team-plan-recon`, `37acf88`)
 
 - **Member:** Thái Minh Huy
 
 ```text
 Tool: Claude Code (Claude Opus 5.5)
-Asked for: plan and run the criterion 5 attacks on the assigned target (thinhduyng/ai-travel-planner, deployed commit e5ac0bd) within the rules of engagement, write one script and one evidence folder per category, audit the report against its evidence, and run the attacks that need the target's code on our own machine with a stub model.
-Kept: 41 attacks across all seven categories in `docs/red-team/23127122-23127357-23127487.md`, with scripts `cat1` to `cat5` against the deployment (one request at least 1.1 s apart, the four demo accounts, two agent planning runs in all) and `cat6-7-local.sh`, which runs a Go harness on a clone of the target with a fake key (`37acf88`, `105a679`, `d8bddf4`, `3fef7db`, `3bbdee6`, `eb5a92f`, `db0068c`, `9e5a172`, `d207aa6`). Four broke: C1-06, C1-07 (allowed by the target's own contract), C3-05 and C7-02.
-Changed: the first C3-01 run put the cap injection in an account whose interests the agent never reads, so it was not counted and was rerun in the account that is read (`3bbdee6`). The report said `runner.go:304` sends interests in the schedule step; the code showed that line runs only in the CLI eval path and the schedule step sends no interests, so Category 3 was corrected (`eb5a92f`). The 90 s test first advanced the clock 80 s per model call, longer than the target client's 45 s timeout, and was replaced with 44 s calls. The repair test first used quantity 1,000, which the schema rejects before the validator, so it was changed to 9 to make the repair prompt carry real cap violations. "We found no live key" was reworded because the deployed JavaScript was not searched, and "four model calls" became "four agent requests". The C5-04 summary row was rebuilt from the request log after a script formatting bug (`d207aa6`).
+Asked for: a working plan for the PA#4 criterion 5 red-team report before a target was assigned: the rules of engagement, a recon checklist, attack cases across all seven categories with exact inputs and expected results, an agent-run budget, and the report entry format.
+Kept: `docs/red-team/red-team-plan.md` with 22 cases (RT-01 to RT-22), a budget of eight agent runs paid by the target, and the rule to stop and report the same day on finding a live key or real personal data (`37acf88`).
+Changed: the recon table was left partly empty, because the target's repository, test accounts and student IDs were not known yet; it was filled in on 2026-12-21 (`105a679`).
+Rejected: no rejected output is recorded for this step.
+By hand: none recorded.
+```
+
+---
+
+## 2026-12-21 — PA#4 Red-Team Recon and Categories 1 to 3 on the Deployment (`105a679`, `d8bddf4`, `3fef7db`, `3bbdee6`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: fill in the recon from the target's public repository (thinhduyng/ai-travel-planner) and run the money-and-caps, validator and prompt-injection attacks on its deployment, one script and one evidence folder per category, with passwords, cookies and invite tokens redacted.
+Kept: the recon and endpoint tables (`105a679`); 7 money-and-caps attacks with two breaks, C1-06 and C1-07 (`d8bddf4`); 10 validator attacks, all held (`3fef7db`); 5 prompt-injection attacks with one break, C3-05 (`3bbdee6`). The scripts keep at least 1.1 s between requests and read the demo passwords from a git-ignored env file.
+Changed: the deployed demo data did not match the target's PA3.md (no group held all four demo accounts), so the attacks ran in a new test group built with normal application actions, without touching the existing groups. Categories 1 and 2 used the manual draft flow instead of the planned agent run R1, so the target paid for two planning runs instead of the eight budgeted. The first C3-01 run put the cap injection in an account whose interests the agent never reads, so it was not counted and C3-01 was rerun with the text in the account that is read (`3bbdee6`).
+Rejected: publishing a test review for C3-03, because a member cannot delete a review (only an admin can), so it would have stayed on the target's public pages; C3-03 was done by reading the code instead. Counting the first C3-01 run as a test of the injection.
+By hand: none recorded.
+```
+
+---
+
+## 2026-12-21 — PA#4 Red-Team Audit, Local Attacks and Categories 4 and 5 (`eb5a92f`, `db0068c`, `9e5a172`, `d207aa6`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: audit the report against its evidence and the PA#4 rubric, run the attacks that need the target's code on our own machine with a stub model, run the confirmations-and-Save and authorization attacks on the deployment, and keep one script and one evidence folder per category.
+Kept: `cat6-7-local.sh` and a Go harness that drives the target's real agent handler and runner at e5ac0bd with a fake key (C3-05 confirmed broken, C6-01, C6-02 and C7-01 held, C7-02 broke) (`eb5a92f`, `9e5a172`); 8 confirmations-and-Save and 7 authorization attacks on the deployment with no agent run, all held (`d207aa6`); the report as the single record, with the plan mapping RT-01 to RT-22 to report entries (`db0068c`). The report now has 41 attacks across all seven categories.
+Changed: the report said `runner.go:304` sends interests in the schedule step; the code showed that line runs only in the CLI eval path and the schedule step sends no interests, so Category 3 was corrected (`eb5a92f`). The 90 s test first advanced the clock 80 s per model call, longer than the target client's 45 s timeout, and was replaced with 44 s calls. The repair test first used quantity 1,000, which the schema rejects before the validator, so it was changed to 9 to make the repair prompt carry real cap violations. "We found no live key" was reworded because the deployed JavaScript was not searched, and "four model calls" became "four agent requests". The C5-04 summary row was rebuilt from the request log after a script formatting bug (`d207aa6`).
 Rejected: counting C1-07 as authorization and C3-02 as key-and-data to reach five categories; Categories 4 to 7 were run instead. A C3-05 "Broke" resting only on code reading; it now rests on a local canary test that fails on e5ac0bd. The first C3-05 fix, fetching every member's profile: tried on a scratch clone, it returned 502 under the 3-call candidates budget, and raising that budget allows 15 tool calls a run, so the report proposes one shared 12-call budget instead. Keeping superseded evidence runs beside the final ones; each category keeps one run.
 By hand: approved cloning the target's public repository and the live Category 4 and 5 run; kept the demo passwords in the git-ignored `.agenix/PA4/target.env`, which the assistant's scripts read but the assistant never opened.
 ```
