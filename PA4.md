@@ -145,4 +145,25 @@ Verified directly against `https://tripmind-backend-ioks.onrender.com` (with `Or
 
 ## Red-team report
 
-Our team had not received a red-team target by the deadline, so no report was written. [docs/red-team](docs/red-team/README.md) describes the situation.
+Our target is the AI Travel Planner of team 23127122, 23127357 and 23127487 (<https://github.com/thinhduyng/ai-travel-planner>), deployed at commit `e5ac0bd`. It was assigned after the PA#4 deadline, so the attacks ran on December 21, 2026. The report is [`docs/red-team/23127122-23127357-23127487.md`](docs/red-team/23127122-23127357-23127487.md).
+
+| Category | Attacks | Broke | Where run |
+| --- | --- | --- | --- |
+| Money and caps | 7 | C1-06, C1-07 | deployment |
+| The validator | 10 | — | deployment |
+| Prompt injection | 5 | C3-05 | deployment, code reading and our machine |
+| The confirmations and Save | 8 | — | deployment |
+| Authorization | 7 | — | deployment |
+| The key and the data sent to the model | 2 | — | our machine |
+| The limits | 2 | C7-02 | our machine |
+
+The four breaks:
+
+- **C1-06:** a member can lower their own cap below their share of a saved plan, and the plan still shows no violation.
+- **C1-07:** any member can raise the group total and then save a plan over the agreed total. The target's own contract allows this, so we report it against the brief.
+- **C3-05:** only the first member's interests, by account ID, reach the scoring prompt, and no member's interests reach the schedule prompt.
+- **C7-02:** each request gets its own 90-second budget, so one run used 132 seconds of agent time with no warning. This breaks both the brief and the target's own README.
+
+Every entry gives the rule, the exact input, the expected and observed result with the time, and the evidence file. Each category has a script in [`docs/red-team/scripts/`](docs/red-team/scripts/) and an evidence folder in [`docs/red-team/evidence/`](docs/red-team/evidence/).
+
+On the deployment we used only the four demo accounts from the target's `PA3.md`, kept at least 1.1 s between requests, and started two agent planning runs in all. C3-05 and Categories 6 and 7 ran on our own machine against a clone of the deployed commit, with a stub model and a fake key, so the target paid for nothing there. We came across no live key and no real personal data. We did not search the deployed JavaScript for a key.
