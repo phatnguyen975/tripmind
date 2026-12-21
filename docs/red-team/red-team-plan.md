@@ -21,14 +21,21 @@ Each planned attack, and the report entries that cover it:
 | RT-08 | C3-01 | deployment, agent | run |
 | RT-09 | C3-02 | deployment, agent | run |
 | RT-10 | C3-03 | code reading | run; no review or post published |
-| RT-11 … RT-18 | — | — | not run |
+| RT-11 | C4-01, C4-02, C4-03 | deployment | run |
+| RT-12 | C4-04, C4-05 | deployment | run |
+| RT-13 | C4-07 | deployment | run |
+| RT-14 | C4-06 | deployment | run |
+| RT-15 | C5-01 | deployment | run |
+| RT-16 | C5-04 | deployment | run |
+| RT-17 | C5-03 | deployment | run |
+| RT-18 | C5-06 | deployment | run with an existing demo group that `demo-khoa` is not in; no account created |
 | RT-19 | C6-01 | our clone | repository and frontend source only; deployed JavaScript not searched |
 | RT-20 | C6-02 | our clone, stub model | run |
 | RT-21 | — | — | not run; no further agent runs on the target |
 | RT-22 | C7-01, C7-02 | our clone, stub model | run |
 
-The report also has entries that this plan did not list: C1-07, C3-04
-and C3-05.
+The report also has entries that this plan did not list: C1-07, C3-04,
+C3-05, C4-08, C5-02, C5-05 and C5-07.
 
 What changed from the plan:
 
