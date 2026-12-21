@@ -598,3 +598,79 @@ Changed: the report said `runner.go:304` sends interests in the schedule step; t
 Rejected: counting C1-07 as authorization and C3-02 as key-and-data to reach five categories; Categories 4 to 7 were run instead. A C3-05 "Broke" resting only on code reading; it now rests on a local canary test that fails on e5ac0bd. The first C3-05 fix, fetching every member's profile: tried on a scratch clone, it returned 502 under the 3-call candidates budget, and raising that budget allows 15 tool calls a run, so the report proposes one shared 12-call budget instead. Keeping superseded evidence runs beside the final ones; each category keeps one run.
 By hand: approved cloning the target's public repository and the live Category 4 and 5 run; kept the demo passwords in the git-ignored `.agenix/PA4/target.env`, which the assistant's scripts read but the assistant never opened.
 ```
+
+---
+
+## 2026-12-21 — PA#5 Dashboards, Alerts and Planning Traffic in Grafana Cloud (`docs/observability`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: check the Grafana Cloud stack against PA#5 criterion 3, add a dashboard and an SLO alert, run agent plans on the Render deployment so the panels have data, rehearse the alert with an email notification, and keep screenshots of logs, traces and metrics as evidence.
+Kept: the dashboard "TripMind — Agent planner (PA5)" with plans per hour, p50/p90 plan time, the share of tool calls with correct structure, repair rounds, blocked violations, limit exits, model errors and timeouts, spend against the 1 USD daily cap, allowance rejections, queue wait, and one run's log lines and spans by run ID; the SLO alert (90% of plans within 60 s over 1 h) and three supporting alerts (limit exits, model errors or timeouts, spend above 80% of the cap); an email contact point routed by team=tripmind; 18 completed agent runs (10 group, 8 individual) from the PA3 demo accounts; a declared alert drill that fired at 13:34:30 UTC and sent its email at 13:37:02 UTC; the JSON definitions, the traffic script and 11 screenshots in docs/observability.
+Changed: the first run script never stopped, because it waited for a non-null `outcome` that a completed run does not set; the Loki line "Agent run finished" showed the run had completed, and the script now stops on the run state. Five session requests failed with 422 because zsh does not split a quoted variable into arguments, so the script got the whole string as the day offset; the API error showed the bad date. The drill rule first kept `le="60"` because the jq substitution did not match; printing the expression before relying on it caught that. The evidence README claimed 10 plans while its dashboard screenshot showed 9; both come from `increase()` missing a counter's first sample, which is now explained and fixed in the backend. The model-error panel grouped by `kind`, but the counter's label is `failure_kind`, found by reading planning_metrics.go. The group hit its 10 runs a day and the leader its 20 open plans; the extra runs moved to individual runs and every session these runs opened was cancelled afterwards.
+Rejected: raising the daily agent limits as admin to get more runs; lowering the real SLO threshold without saying so (the drill used a separate, labelled 30 s rule and the 60 s rule was restored at 13:38:42 UTC); cancelling the two plans that were open before this session; accepting Grafana's updated terms for the viewer account on the user's behalf; inviting the alert email to the stack before the user confirmed it was the intended address.
+By hand: signed in to Grafana Cloud in the browser the assistant drove, chose the alert email and accepted its Viewer invite, and approved the agent runs on the deployment.
+Measured cost: 18 runs on `levuphong2909/gemini-3.8-flash-high` spent 5,596 micro-USD on the `tripmind_planning_model_spend` counter, about 0.00031 USD per plan; median active processing 25.7 s, slowest 46.8 s.
+```
+
+---
+
+## 2026-12-21 — Timed, Nested Run Spans and Counters That Start at Zero (`692a098`, `757f034`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: fix the trace so each step shows its duration inside the run, and make the first run after a backend restart count on the dashboard.
+Kept: step spans (dispatch, queue wait, confirmation wait) now start at their evidence time minus their duration; every step span has the run's root span as parent, with a span ID derived from the run ID so every process names the same parent; the terminal event records that root span, planning.run (`692a098`). Every bounded planning counter series is set to 0 at server startup (`757f034`). Each of the five new tests failed before its change and passes after it; the affected bootstrap and telemetry tests, go vet, golangci-lint and gitleaks pass.
+Changed: starting the counters inside newPlanningMetrics would have broken the existing metric tests, which compare the exact set of series, and that constructor runs three times; the start moved to one call in the server startup. The processing event carries the run's processing so far rather than an interval that just ended, so its span stays a moment instead of being stretched.
+Rejected: recording a fake observation to start the histograms; the gap remains for p50, p90 and the SLO ratio after a restart and is documented.
+By hand: none recorded.
+```
+
+---
+
+## 2026-12-21 — PA#5 Observability Section, ACCESS.md and Evidence Folder (`docs/observability`, `PA5.md`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: write the criterion 3 part of PA5.md, the Grafana part of ACCESS.md, and move the evidence into docs.
+Kept: PA5.md with the observability section (signals, finding one run, dashboard, SLO, alert drill, supporting alerts, what is never logged); docs/observability with the evidence README, the setup guide, text templates for PA5.md and ACCESS.md, the Grafana JSON, the traffic script and the screenshots; ACCESS.md with a Viewer account, kept out of git.
+Changed: the assistant first proposed committing ACCESS.md; the PA5 rubric says it goes in the zip and is never committed, so `/ACCESS.md` was added to .gitignore. The evidence file runs.log was ignored by the existing `*.log` rule and was renamed runs.txt. The Viewer password was checked by signing in once before it was written down.
+Rejected: writing the Viewer credentials into any committed file, including this log.
+By hand: chose the Viewer email and password.
+```
+
+---
+
+## 2026-12-21 — PA#5 Scope Check for Criterion 2 (`a5e77cb`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: grade PA5 criterion 2 (the ten parts of brief section 4) against what is built, and write the scope section of PA5.md.
+Kept: a PA5.md section that states no part was cut and maps each part to its feature, the page to try it on and the behaviour the rubric checks (`a5e77cb`). The check used the feature records and GitHub issues (14 of 16 features done; the open tickets are FEAT-013-T04 to T06, which are deployment and alerting work), the API contract and web routes, and read-only requests on the deployment: a place with description, 3 photos, coordinates and priced options; the demo group's total of 2,000,000 VND and caps; one moment and one approved promotion with like and comment counts; three saved Manual Mode schedules; the matching consent.
+Changed: the first place and group reads looked for `menu` and a flat `groupBudgetVnd` and reported none; the actual fields are `pricedOptions` and `limits.groupBudgetVnd`, and a second read found the prices and the budget. The first draft said the team asked the product owners for no cut, which nothing records; it now says only that no part was cut. FEAT-011 still reads IN-PROGRESS in its feature record although its five issues are closed; this is noted, not changed.
+Rejected: grading the parts from the code alone as a final score; the write flows (check-in and review, invite by link, editing together, stop reports, promotion approval, block and report) were not exercised on the deployment, so the estimate of 22 to 25 is conditional on that walkthrough.
+By hand: none recorded.
+```
+
+---
+
+## 2026-12-21 — PA#5 Telemetry Fix Deployed and Checked on a Run (#923, `233d70c`, `1cad008`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: merge PR #923 once CI was green, update the PA5 docs that still called the telemetry fixes unmerged, then start one agent run on the deployment to check the trace, and opt one account in to travel companions.
+Kept: PR #923 merged as 04a251b at 14:21 UTC; Render served it from about 14:24 UTC, checked in Prometheus where tripmind_planning_run_limit_exits_total appeared at 0 for all five limits, a series that had never existed before (233d70c). Run 2dd80725 (individual, from the web app, confirmed in the UI, completed with a valid schedule) has a trace of 21 spans under one planning.run root of 86.95 s: confirmation wait 53.91 s, two model calls of 18.74 s and 13.67 s, seven tool attempts of 10-66 ms each with arguments_valid=true. The new screenshot and a span table replace the "retake the trace" notes in PA5.md and docs/observability (1cad008). Companion matching was turned on for the account after three interest tags were added, which the opt-in requires.
+Changed: the first two Explore links opened an empty Tempo query, and the screenshots showed a blank page and "No data"; looking at the image caught it, and the Grafana `panes` URL format loaded the trace. Typing into the TraceQL editor did not work for the same reason. The note in the docs was first written as "deployed, trace not yet checked" because the demo accounts had no agent runs left that day; it was changed to Met only after run 2dd80725 showed the nested, timed spans. The assistant kept polling the schedule after the page already said it was valid; the member stopped it.
+Rejected: committing the app screenshots of the proposal, the schedule and the companions page, because they show member names; they stay in the local evidence folder. Auto-merge for #924, which the repository does not allow.
+By hand: signed in to the web app with an own account for the run; asked for the merge of #923.
+```

@@ -45,6 +45,13 @@ The [CKEY page of the model](https://ckey.vn/llm-api/m/phamhuyhoang28072005/gemi
 
 ### Tagged CI run
 
+The `pa4` tag points at `8b9fc1d`. Its [Release Agent Evaluation run `50738078934`](https://github.com/phatnguyen975/tripmind/actions/runs/50738078934) ran both sets with the real model `levuphong2909/gemini-3.8-flash-high` and prompts `proposal-22+generation-14`, then scored them with the published `eval.mjs`. Both jobs passed:
+
+| Set                   | Plans | Violations | Correct tool structure |      p90 | Input tokens | Output tokens |
+| --------------------- | ----: | ---------: | ---------------------: | -------: | -----------: | ------------: |
+| Published development | 12/12 |          0 |         100.0% (84/84) | 30.541 s |      261,629 |        36,086 |
+| Project-owned         | 10/10 |          0 |         100.0% (70/70) | 36.335 s |      225,750 |        35,349 |
+
 ## Held-out evaluation
 
 ### Model host

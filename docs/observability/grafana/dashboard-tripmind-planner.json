@@ -1,0 +1,867 @@
+{
+  "uid": "tripmind-planner",
+  "title": "TripMind — Agent planner (PA5)",
+  "tags": [
+    "tripmind",
+    "pa5"
+  ],
+  "timezone": "browser",
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "templating": {
+    "list": [
+      {
+        "name": "run_id",
+        "label": "Run ID",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Volume and plan time",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": [],
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Plans finished (time range)",
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tripmind_planning_runs_finished_total{service_name=\"tripmind-backend\"}[$__range])) or vector(0)",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "id": 2
+    },
+    {
+      "type": "timeseries",
+      "title": "Plans per hour, by final state",
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 10,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (state) (increase(tripmind_planning_runs_finished_total{service_name=\"tripmind-backend\"}[1h]))",
+          "legendFormat": "{{state}}",
+          "interval": "5m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "id": 3
+    },
+    {
+      "type": "timeseries",
+      "title": "Plan time p50 / p90 (active processing, 1h window)",
+      "gridPos": {
+        "x": 14,
+        "y": 1,
+        "w": 10,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (increase(tripmind_planning_run_active_processing_seconds_bucket{service_name=\"tripmind-backend\"}[1h])))",
+          "legendFormat": "p50",
+          "interval": "5m"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.9, sum by (le) (increase(tripmind_planning_run_active_processing_seconds_bucket{service_name=\"tripmind-backend\"}[1h])))",
+          "legendFormat": "p90",
+          "interval": "5m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 60
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 4
+    },
+    {
+      "type": "stat",
+      "title": "SLO: plans within 60 s (time range)",
+      "description": "SLO: at least 90% of agent runs finish active processing within 60 seconds, measured over 1 hour.",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tripmind_planning_run_active_processing_seconds_bucket{service_name=\"tripmind-backend\",le=\"60\"}[$__range])) / sum(increase(tripmind_planning_run_active_processing_seconds_count{service_name=\"tripmind-backend\"}[$__range]))",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 5
+    },
+    {
+      "type": "row",
+      "title": "Agent behaviour",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": [],
+      "id": 6
+    },
+    {
+      "type": "stat",
+      "title": "Tool calls with correct structure",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tripmind_planning_tool_attempts_total{service_name=\"tripmind-backend\",arguments_valid=\"true\"}[$__range])) / sum(increase(tripmind_planning_tool_attempts_total{service_name=\"tripmind-backend\"}[$__range]))",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.9
+              },
+              {
+                "color": "green",
+                "value": 0.98
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 7
+    },
+    {
+      "type": "stat",
+      "title": "Repair rounds",
+      "gridPos": {
+        "x": 6,
+        "y": 11,
+        "w": 4,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tripmind_planning_repair_rounds_total{service_name=\"tripmind-backend\"}[$__range])) or vector(0)",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 8
+    },
+    {
+      "type": "stat",
+      "title": "Violations the validator blocked",
+      "gridPos": {
+        "x": 10,
+        "y": 11,
+        "w": 4,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tripmind_planning_violations_blocked_total{service_name=\"tripmind-backend\"}[$__range])) or vector(0)",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 9
+    },
+    {
+      "type": "stat",
+      "title": "Runs stopped by a limit (12 calls / 90 s)",
+      "gridPos": {
+        "x": 14,
+        "y": 11,
+        "w": 5,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (limit) (increase(tripmind_planning_run_limit_exits_total{service_name=\"tripmind-backend\"}[$__range])) or label_replace(vector(0), \"limit\", \"none\", \"\", \"\")",
+          "legendFormat": "{{limit}}",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 10
+    },
+    {
+      "type": "stat",
+      "title": "Model errors / timeouts",
+      "gridPos": {
+        "x": 19,
+        "y": 11,
+        "w": 5,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tripmind_planning_model_errors_total{service_name=\"tripmind-backend\"}[$__range])) or vector(0)",
+          "legendFormat": "model errors",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(tripmind_planning_dispatch_timeouts_total{service_name=\"tripmind-backend\"}[$__range])) or vector(0)",
+          "legendFormat": "timeouts",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 11
+    },
+    {
+      "type": "timeseries",
+      "title": "Tool attempts per hour, by operation and structure",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (operation, arguments_valid) (increase(tripmind_planning_tool_attempts_total{service_name=\"tripmind-backend\"}[1h]))",
+          "legendFormat": "{{operation}} valid={{arguments_valid}}",
+          "interval": "5m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 12
+    },
+    {
+      "type": "timeseries",
+      "title": "Repairs, violations, limits, errors per hour",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tripmind_planning_repair_rounds_total{service_name=\"tripmind-backend\"}[1h]))",
+          "legendFormat": "repair rounds",
+          "interval": "5m"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(tripmind_planning_violations_blocked_total{service_name=\"tripmind-backend\"}[1h]))",
+          "legendFormat": "violations blocked",
+          "interval": "5m"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (limit) (increase(tripmind_planning_run_limit_exits_total{service_name=\"tripmind-backend\"}[1h]))",
+          "legendFormat": "limit exit {{limit}}",
+          "interval": "5m"
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (failure_kind) (increase(tripmind_planning_model_errors_total{service_name=\"tripmind-backend\"}[1h]))",
+          "legendFormat": "model error {{failure_kind}}",
+          "interval": "5m"
+        },
+        {
+          "refId": "E",
+          "expr": "sum by (operation) (increase(tripmind_planning_dispatch_timeouts_total{service_name=\"tripmind-backend\"}[1h]))",
+          "legendFormat": "timeout {{operation}}",
+          "interval": "5m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "id": 13
+    },
+    {
+      "type": "row",
+      "title": "Model spend",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": [],
+      "id": 14
+    },
+    {
+      "type": "gauge",
+      "title": "Model spend today vs daily cap",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 6,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tripmind_planning_model_spend_total{service_name=\"tripmind-backend\"}[1d])) / max(tripmind_planning_model_spend_cap{service_name=\"tripmind-backend\"})",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "min": 0,
+          "max": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.7
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 15
+    },
+    {
+      "type": "timeseries",
+      "title": "Model spend (USD, cumulative over 24h) vs cap",
+      "gridPos": {
+        "x": 6,
+        "y": 25,
+        "w": 10,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tripmind_planning_model_spend_total{service_name=\"tripmind-backend\"}[1d])) / 1e6",
+          "legendFormat": "spend (last 24h)",
+          "interval": "5m"
+        },
+        {
+          "refId": "B",
+          "expr": "max(tripmind_planning_model_spend_cap{service_name=\"tripmind-backend\"}) / 1e6",
+          "legendFormat": "cap per {{period}}",
+          "interval": "5m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 4,
+          "custom": {
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            }
+          }
+        },
+        "overrides": []
+      },
+      "id": 16
+    },
+    {
+      "type": "stat",
+      "title": "Tokens and cost per plan",
+      "gridPos": {
+        "x": 16,
+        "y": 25,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(tripmind_planning_model_tokens_total{service_name=\"tripmind-backend\",kind=\"input\"}[$__range]))",
+          "legendFormat": "input tokens",
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(tripmind_planning_model_tokens_total{service_name=\"tripmind-backend\",kind=\"output\"}[$__range]))",
+          "legendFormat": "output tokens",
+          "instant": true
+        },
+        {
+          "refId": "C",
+          "expr": "sum(increase(tripmind_planning_model_spend_total{service_name=\"tripmind-backend\"}[$__range])) / 1e6 / sum(increase(tripmind_planning_runs_finished_total{service_name=\"tripmind-backend\"}[$__range]))",
+          "legendFormat": "USD per plan",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "USD per plan"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 5
+              }
+            ]
+          }
+        ]
+      },
+      "id": 17
+    },
+    {
+      "type": "row",
+      "title": "One run: logs and trace (enter Run ID above)",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": [],
+      "id": 18
+    },
+    {
+      "type": "logs",
+      "title": "Every log line of run $run_id",
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"tripmind-backend\"} | run_id=\"$run_id\""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Ascending",
+        "prettifyLogMessage": false
+      },
+      "id": 19
+    },
+    {
+      "type": "table",
+      "title": "Spans of run $run_id (Tempo)",
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "grafanacloud-traces"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "traceql",
+          "query": "{ span.run_id = \"$run_id\" } | select(span.tool, span.operation, span.duration_ms, span.arguments_valid, span.model, span.input_tokens, span.output_tokens, span.cost_micros, span.outcome)",
+          "limit": 20,
+          "spss": 100,
+          "tableType": "spans"
+        }
+      ],
+      "id": 20
+    },
+    {
+      "type": "row",
+      "title": "Allowance and queue",
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": [],
+      "id": 21
+    },
+    {
+      "type": "stat",
+      "title": "Agent allowance rejections since the backend started (daily run limit reached)",
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (scope) (tripmind_planning_quota_events_total{service_name=\"tripmind-backend\",event_type=\"quota_rejected\"})",
+          "legendFormat": "{{scope}}",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 22,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "value"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Queue wait before processing p50 / p90 (1h window)",
+      "gridPos": {
+        "x": 12,
+        "y": 54,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "grafanacloud-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (increase(tripmind_planning_run_queue_delay_seconds_bucket{service_name=\"tripmind-backend\"}[1h])))",
+          "legendFormat": "p50",
+          "interval": "5m"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.9, sum by (le) (increase(tripmind_planning_run_queue_delay_seconds_bucket{service_name=\"tripmind-backend\"}[1h])))",
+          "legendFormat": "p90",
+          "interval": "5m"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "id": 23
+    }
+  ]
+}
