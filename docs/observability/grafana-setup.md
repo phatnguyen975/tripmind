@@ -83,6 +83,6 @@ To rebuild after a change, edit the JSON file and send the same request again (`
 
 ## Still open
 
-- **Deploy the telemetry fixes.** Branch `fix/telemetry-span-durations` (commits `692a098` and `757f034`, see [README.md](README.md#span-fix)). Until it runs on Render, spans keep zero length and counters start missing.
+- **Check the timed spans on a real run.** The telemetry fixes (PR #923, see [README.md](README.md#span-fix)) run on Render since 2026-12-21 14:24 UTC, and the counters were seen starting at 0. The first run after the deploy should show `planning.run` with its steps nested and timed; retake screenshot 03 from it.
 - **No environment label.** `service_version` is `dev` and there is no `deployment.environment`. A backend run locally with the same OTLP settings would mix into the production panels.
 - **Histograms still start missing.** Commit `757f034` starts the counters at 0, but the plan-time and queue-wait histograms cannot be started without a fake observation. After a restart, `increase()` misses the first run in p50, p90 and the SLO ratio.

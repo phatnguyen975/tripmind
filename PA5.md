@@ -39,7 +39,7 @@ Every agent run has one run ID: the `runId` returned when a run starts.
    - **`planning.repair`**: one per repair round.
    - **`validate_plan`**: the final run of the validator in the backend, followed by `planning.run.finished` with the run's final state and its queue, confirmation and processing times.
 
-> **Before submission:** the nested, timed spans come from branch `fix/telemetry-span-durations`. Deploy it to the `pa5` release. Until then, spans have zero length and no parent, and the duration of each step is only in `duration_ms`.
+> **Before submission:** the nested, timed spans were merged in PR #923 (`04a251b`) and have run on Render since 2026-12-21 14:24 UTC. Runs from before that time have zero-length spans with no parent; their step durations are only in `duration_ms`. Check one run's trace after the deploy and retake the trace screenshot, then delete this note.
 
 ### Dashboard
 

@@ -74,21 +74,21 @@ Raw counters after both batches (30 runs, all `completed`): 6 repair rounds, 28 
 | Log lines structured with level, time, service and ID | Met | `severity_text`, timestamp, `service_name=tripmind-backend`, `run_id` and `trace_id` on every agent run line |
 | All log lines of a run found by one ID | Met | `run_id` filter, screenshot 02 |
 | Trace shows each tool call as its own step with name and structure | Met | `planning.tool_attempt` spans with `tool` and `arguments_valid` |
-| Tool call and repair durations visible in the trace | **Fixed in code, not deployed** | Up to this deployment every span was a zero-length root span (screenshot 03); the real duration was only in `duration_ms`. Branch `fix/telemetry-span-durations` makes each step span last as long as the step and nests it under a `planning.run` root span (see [Span fix](#span-fix)). Retake screenshot 03 after it is deployed. |
+| Tool call and repair durations visible in the trace | **Deployed, trace not yet checked** | Before the fix every span was a zero-length root span (screenshot 03); the real duration was only in `duration_ms`. PR #923 makes each step span last as long as the step and nests it under a `planning.run` root span (see [Span fix](#span-fix)). It has run on Render since 2026-12-21 14:24 UTC. No agent run has finished since, because the demo accounts' daily allowances were used up; retake screenshot 03 after the next run. |
 | Model calls show the model and tokens or cost | Met | `model`, `input_tokens`, `output_tokens`, `cost_micros` (screenshot 04) |
 | Repair rounds and the final validator run in the trace | Met | `planning.repair` span and `validate_plan` tool spans in run `a43b9775…` |
 | Dashboard: plans per hour, p50/p90, correct-structure share, repair rounds, blocked violations, limit exits, model errors and timeouts, spend against cap | Met | Screenshots 01 and 06 |
-| One SLO written in `PA5.md` | **Text ready** | Paste from [pa5-additions.md](pa5-additions.md). |
+| One SLO written in `PA5.md` | Met | `PA5.md`, _Service level objective_ |
 | Alert on the SLO | Met | Rule `tripmind-plan-slo` (screenshot 05), plus alerts for limit exits, model errors or timeouts, and spend above 80% of the cap (screenshot 08) |
 | Alert has fired at least once, with a notification or history time that matches the logs | Met (rehearsal) | Declared drill on 2026-12-21: firing 13:34:30 UTC, email notification 13:37:02 UTC, restored 13:38:42 UTC, over the runs listed above (see [Alert drill](#alert-drill), screenshots 09–11). |
 | No API key, member name or email in readable logs | Met | 24 h Loki scan on 2026-12-21: 0 of 1,241 lines matched `@`, `tripmind.test`, `bearer`, `authorization`, `api key`, `glsa_`, `sk-` or `password`, or the display names of the four `PA3 Demo Group` members |
-| Read-only access in `ACCESS.md` | **Text ready** | Paste from [access-additions.md](access-additions.md); a Viewer invite or account is still needed for the markers. |
+| Read-only access in `ACCESS.md` | Met | `ACCESS.md` (not committed) holds a Grafana Cloud Viewer account made for marking; template in [access-additions.md](access-additions.md) |
 
 ## Other risks for the marking window
 
 - **The Grafana Cloud stack is a trial with 14 days left on 2026-12-21.** It ends around 2027-01-04, after the marking window closes on 2026-12-31. Check what the stack keeps after the trial and whether retention covers the marking window.
 - **`/version` on Render reports `revision: "dev"`**, and telemetry reports `service_version="dev"`. Criterion 1 wants the `pa5` commit hash shown.
-- **First sample after an idle gap is under-counted.** Render's free tier sleeps. After a restart each counter starts again, and `increase()` misses its first increment, so the marker's own run can be missing from the dashboard totals. Fixed for counters by commit `757f034` once deployed (see [Counters start at zero](#counters-start-at-zero)). The histograms behind p50, p90 and the SLO keep this gap.
+- **First sample after an idle gap is under-counted.** Render's free tier sleeps. After a restart each counter starts again, and `increase()` misses its first increment, so the marker's own run can be missing from the dashboard totals. Fixed for counters by commit `757f034`, deployed on 2026-12-21 (see [Counters start at zero](#counters-start-at-zero)). The histograms behind p50, p90 and the SLO keep this gap.
 - **No environment label** separates production from a local backend that uses the same OTLP settings.
 
 ## Alert drill
@@ -109,7 +109,7 @@ The drill exercised the whole path: metric → rule → pending → firing → n
 
 ## Span fix
 
-Branch `fix/telemetry-span-durations` (not yet merged or deployed). Commit `692a098` changes how run evidence becomes spans:
+Merged in PR #923 (merge commit `04a251b`) on 2026-12-21 at 14:21 UTC and running on Render from about 14:24 UTC. Commit `692a098` changes how run evidence becomes spans:
 
 - A dispatch (tool, model call, repair, validation, cost check), a queue wait and a confirmation wait now start at `At − Duration` and end at `At`, so the waterfall shows how long each step took. Processing (cumulative) and checkpoints stay instantaneous.
 - Each step span has the run's root span as its parent. The root span ID is derived from the run ID (`telemetry.RunSpanID`), so every process that handles a stage names the same parent.
@@ -120,3 +120,5 @@ Tests: `TestPlanningStepSpansLastAsLongAsTheStep`, `TestPlanningStepSpansNestUnd
 ## Counters start at zero
 
 Commit `757f034` on the same branch adds 0 to every bounded series of the planning counters when the backend starts. Before it, a series appeared only with its first increment, which `increase()` cannot count. Render's free tier restarts the backend after each idle period, so the first run after a restart was missing from the dashboard totals and from the alerts. Test: `TestPlanningCountersStartAtZero`. The plan-time and queue-wait histograms are not started this way, because that would need a fake observation.
+
+Checked on the deployment at 14:24 UTC on 2026-12-21, right after the deploy and before any new run: Prometheus returned `tripmind_planning_run_limit_exits_total` at 0 for each `limit` (`candidateShortfall`, `processingLimit`, `providerLimit`, `repairLimit`, `toolLimit`). That series had never existed before, because no run had hit a limit.
