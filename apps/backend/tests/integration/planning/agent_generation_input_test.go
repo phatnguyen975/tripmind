@@ -114,13 +114,7 @@ func TestAgentProposalToGenerationClaim(t *testing.T) {
 	s.publishRelease(priced)
 	s.exec(`UPDATE checked_releases SET is_active = false`)
 	s.exec(`UPDATE checked_releases SET is_active = true WHERE version = 'hcm-r2'`)
-	// p009 is closed on Fridays, so a Friday trip date would drop it from the
-	// proposal and make the candidate count depend on the day the test runs.
-	trip := time.Now().AddDate(0, 0, 7)
-	if trip.Weekday() == time.Friday {
-		trip = trip.AddDate(0, 0, 1)
-	}
-	date := trip.Format(time.DateOnly)
+	date := upcomingTripDate()
 	insertAgentWorkspace(s, sessionRow{id: readOne, draft: stoppedDraft, request: `{"v":1,"days":[{"date":"` + date +
 		`","opensAtMinute":480,"closesAtMinute":1260}],"startingPlaceId":"p017","individualBudgetVnd":1000000,` +
 		`"participantIds":["` + linhID + `"]}`})

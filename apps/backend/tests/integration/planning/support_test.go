@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -27,6 +28,18 @@ var (
 	checkedRoot  = filepath.Join("..", "..", "..", "..", "..", "data", "checked-data")
 	calendarRoot = filepath.Join("..", "..", "..", "..", "..", "data", "vn-public-holidays")
 )
+
+// upcomingTripDate is a trip date about a week ahead of the server's clock on
+// which every place p001 to p010 of hcm-r1 is open. p002, p008 and p010 close
+// on Mondays and p009 on Fridays, so a plain week-ahead date would make the
+// candidate count depend on the day the test runs.
+func upcomingTripDate() string {
+	trip := time.Now().AddDate(0, 0, 7)
+	for trip.Weekday() == time.Monday || trip.Weekday() == time.Friday {
+		trip = trip.AddDate(0, 0, 1)
+	}
+	return trip.Format(time.DateOnly)
+}
 
 // store is a migrated disposable database.
 type store struct {

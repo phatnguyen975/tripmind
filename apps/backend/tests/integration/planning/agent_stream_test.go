@@ -91,7 +91,7 @@ func bodyOf(t *testing.T, response *http.Response) string {
 // insertUpcomingWorkspace is an Agent workspace whose trip is a week ahead of
 // the composed server's clock, and returns its date.
 func insertUpcomingWorkspace(s *startServer) (date string) {
-	date = time.Now().AddDate(0, 0, 7).Format(time.DateOnly)
+	date = upcomingTripDate()
 	insertAgentWorkspace(s, sessionRow{id: readOne, draft: stoppedDraft, request: `{"v":1,"days":[{"date":"` + date +
 		`","opensAtMinute":480,"closesAtMinute":1260}],"startingPlaceId":"p017","individualBudgetVnd":1000000,` +
 		`"participantIds":["` + linhID + `"]}`})
