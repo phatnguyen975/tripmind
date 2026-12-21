@@ -20,7 +20,10 @@ import (
 //
 // Revision 6 gives the model the travel times and the forecast that the backend
 // read before its first turn.
-const AgentGenerationPromptRevision = "generation-13"
+// Revision 14 shortens the model's own checking, prefers the cheapest valid
+// options and a compact schedule, so one model attempt stays well inside its
+// processing window.
+const AgentGenerationPromptRevision = "generation-14"
 
 // AgentPromptRevision is what a server that runs both stages records in its
 // execution profile.
@@ -35,11 +38,10 @@ const agentGenerationInstructions = `Build a schedule for the confirmed trip. Re
 - Leave startingPlace at the day's opening time. The first stop of each day must start at or after the trip opening time plus the motorbike travel minutes from startingPlace to that place, and every later stop on that day must start at or after the previous stop's end time plus the motorbike travel minutes between them. Read minutesByOrigin[from][to] in that direction. Null means no checked route.
 - Exclude outdoor stops that overlap a forecast hour above 60% rain probability. Use the stop's local date and hour.
 - In items, use checked item, qty and for fields. Qty is a positive whole number per traveler. Assign at least one option to each traveler at each stop. If admissionRequired, select a coversVisit option for each traveler. For a free visit, select a checked zero-priced option. Group identical item and qty entries in one for array.
-- Treat budgetVnd as the total trip budget. When perTravelerCapVnd exists, it is the same trip-wide ceiling for every traveler. Favor free visits and low-priced valid options where needed. Skip optional add-ons and unpinned stops that put the draft at risk.
+- Treat budgetVnd as the total trip budget. When perTravelerCapVnd exists, it is the same trip-wide ceiling for every traveler. Start with the cheapest valid option for each traveler, free when one exists. Upgrade only while each traveler's sum of price times qty over all stops stays at or below perTravelerCapVnd and the group sum stays at or below budgetVnd. Skip optional add-ons.
+- Keep the schedule compact: two or three stops per day are enough. Add more only for pinnedPlaces.
 
-Before returning JSON, silently check the proposed schedule using the supplied evidence. Correct it before sending:
-- For each stop, compare both times to the exact opening period and check the incoming travel gap, including from startingPlace. If a stop starts too early, move it into a valid period and recheck the next leg.
-- Check day coverage, pins, removed places, outdoor rain, and checked item coverage for each traveler. Check selections against the total budget and any per-traveler cap. Return only the corrected JSON. The backend still prices and validates the draft.`
+Work in one pass: choose each day's stops, set their times in order, then pick items. Check each rule above once against the supplied evidence and fix only what breaks it. Do not rebuild the schedule from scratch. Return only the JSON. The backend still prices and validates the draft.`
 
 const agentRepairInstructions = `The repair object contains the latest backend feedback. Return a full replacement schedule.
 - Fix outputErrors and draftErrors using the schema and confirmed scope. If repair.draft exists, use it as the starting schedule and address every violation. Stop and item indices are zero-based.
