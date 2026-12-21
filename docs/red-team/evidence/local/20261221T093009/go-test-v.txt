@@ -1,0 +1,36 @@
+=== RUN   TestRT_C305_EveryMembersInterestsReachScoring
+    redteam_test.go:434: score prompt: participant[0] alias=traveler-ec212f9309c3dd97850c4d30 interests=["CANARY_AN_street_food"]
+    redteam_test.go:434: score prompt: participant[1] alias=traveler-60082e1f33719fabb8875d96 interests=[]
+    redteam_test.go:434: score prompt: participant[2] alias=traveler-74087865cc2a86cf5692b9c2 interests=[]
+    redteam_test.go:434: score prompt: participant[3] alias=traveler-71e4628caf1b22ab0fe33dc1 interests=[]
+    redteam_test.go:434: propose prompt: participant[0] alias=traveler-bcf891495cbda2a77216dc05 interests=[]
+    redteam_test.go:434: propose prompt: participant[1] alias=traveler-d23cd44827074405cf5d5c59 interests=[]
+    redteam_test.go:434: propose prompt: participant[2] alias=traveler-ec7dd71c2f99e9124764a96f interests=[]
+    redteam_test.go:434: propose prompt: participant[3] alias=traveler-2be6352c1e8b2e9bdf0fc454 interests=[]
+    redteam_test.go:443: BROKE: demo-khoa's interests (CANARY_KHOA_museum) are not in the scoring prompt
+    redteam_test.go:443: BROKE: demo-linh's interests (CANARY_LINH_history) are not in the scoring prompt
+    redteam_test.go:443: BROKE: demo-minh's interests (CANARY_MINH_cafe) are not in the scoring prompt
+--- FAIL: TestRT_C305_EveryMembersInterestsReachScoring (0.02s)
+=== RUN   TestRT_RT20_NoAccountIDsAndKeyOnlyInHeader
+    redteam_test.go:484: model call 0 (score): path=/models/gemini-3.5-flash-lite:generateContent query="" prompt fields=[trip group_cap_vnd participants places holidays]
+    redteam_test.go:484: model call 1 (propose): path=/models/gemini-3.5-flash-lite:generateContent query="" prompt fields=[menus holidays trip participants candidates removed travel weather group_cap_vnd lowest_personal_cap_vnd pinned]
+    redteam_test.go:484: model call 2 (repair): path=/models/gemini-3.5-flash-lite:generateContent query="" prompt fields=[schedule previous violations round]
+    redteam_test.go:490: model call 2 (repair) violations: ["group_cap (stop -1)" "personal_cap (stop -1, member traveler-5866233230beab0ed61174ea)" "personal_cap (stop -1, member traveler-63c75a7ae05af1042d94b044)" "personal_cap (stop -1, member traveler-de77825804dce948690928c1)" "personal_cap (stop -1, member traveler-d49589bca391e675466c2bdb)"]
+--- PASS: TestRT_RT20_NoAccountIDsAndKeyOnlyInHeader (0.01s)
+=== RUN   TestRT_RT22_RepairRoundsAndToolCallsAcrossTheFlow
+    redteam_test.go:523: model calls by stage: map[propose:1 repair:2 score:1]
+    redteam_test.go:524: telemetry: candidates={Msg:agent_run_finished Operation:candidates Status:success ToolCalls:2 RepairRounds:0 LimitHit:} schedule={Msg:agent_run_finished Operation:schedule Status:success ToolCalls:9 RepairRounds:2 LimitHit:repair_rounds}; tool calls in the flow = 11
+    redteam_test.go:525: schedule response: {"id":"303d1387c0e3284f6089db5e72b095ff","group_id":"g1","owner_id":"demo-linh","state":"review","version":3,"candidates":["p001","p006","p012","p002","p007","p013","p003","p008","p004","p010","p005","p011"],"pinned":[],"removed":[],"stops":[{"place_id":"p001","start":"2026-12-24T08:10:00+07:00","end":"2026-12-24T09:10:00+07:00","selections":[{"member_id":"demo-an","item_id":"p001-m3","quantity":1},{"member_id":"demo-khoa","item_id":"p001-m3","quantity":1},{"member_id":"demo-linh","item_id":"p001-m3","quantity":1},{"member_id":"demo-minh","item_id":"p001-m3","quantity":1}]}],"result":{"member_vnd":null,"total_vnd":0,"violations":null},"warning":"Repair limit reached (2 rounds); review highlighted issues before saving."}
+--- PASS: TestRT_RT22_RepairRoundsAndToolCallsAcrossTheFlow (0.01s)
+=== RUN   TestRT_RT22_Control_OneStageOver90sHitsTheLimit
+    redteam_test.go:557: telemetry: candidates={Msg:agent_run_finished Operation:candidates Status:success ToolCalls:2 RepairRounds:0 LimitHit:} schedule={Msg:agent_run_finished Operation:schedule Status:success ToolCalls:5 RepairRounds:0 LimitHit:time_limit}
+--- PASS: TestRT_RT22_Control_OneStageOver90sHitsTheLimit (0.01s)
+=== RUN   TestRT_RT22_NinetySecondsCoverTheWholeFlow
+    redteam_test.go:587: simulated model time by call type: map[propose:44s repair:44s score:44s]; total agent time in the run: 2m12s
+    redteam_test.go:589: telemetry: candidates={Msg:agent_run_finished Operation:candidates Status:success ToolCalls:2 RepairRounds:0 LimitHit:} schedule={Msg:agent_run_finished Operation:schedule Status:success ToolCalls:8 RepairRounds:1 LimitHit:}
+    redteam_test.go:590: candidates response warning present: false; schedule response: {"id":"0474403204e815eb24075c61009c7a64","group_id":"g1","owner_id":"demo-linh","state":"review","version":3,"candidates":["p001","p006","p012","p002","p007","p013","p003","p008","p004","p010","p005","p011"],"pinned":[],"removed":[],"stops":[{"place_id":"p001","start":"2026-12-24T08:10:00+07:00","end":"2026-12-24T09:10:00+07:00","selections":[{"member_id":"demo-an","item_id":"p001-m1","quantity":1},{"member_id":"demo-khoa","item_id":"p001-m1","quantity":1},{"member_id":"demo-linh","item_id":"p001-m1","quantity":1},{"member_id":"demo-minh","item_id":"p001-m1","quantity":1}]}],"result":{"member_vnd":null,"total_vnd":0,"violations":null}}
+    redteam_test.go:593: BROKE: 2m12s of agent time in one run and no time limit was hit; each stage has its own 90 s budget
+--- FAIL: TestRT_RT22_NinetySecondsCoverTheWholeFlow (0.01s)
+FAIL
+FAIL	github.com/thinhduyng/ai-travel-planner/api/internal/rtharness	0.321s
+FAIL
