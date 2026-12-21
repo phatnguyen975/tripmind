@@ -153,7 +153,7 @@ func newIsolation(t *testing.T, holdMatching bool, matchingReply func([]byte) (i
 	s.publishRelease(priced)
 	s.exec(`UPDATE checked_releases SET is_active = false`)
 	s.exec(`UPDATE checked_releases SET is_active = true WHERE version = 'hcm-r2'`)
-	date := time.Now().AddDate(0, 0, 7).Format(time.DateOnly)
+	date := upcomingTripDate()
 	insertAgentWorkspace(s, sessionRow{id: readOne, group: groupID, request: `{"v":1,"days":[{"date":"` + date +
 		`","opensAtMinute":480,"closesAtMinute":1260}],"startingPlaceId":"p017","individualBudgetVnd":null,` +
 		`"participantIds":["` + linhID + `","` + minhID + `"]}`})

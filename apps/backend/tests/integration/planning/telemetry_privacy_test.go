@@ -238,7 +238,7 @@ func TestTelemetryKeepsCanariesOutAndMetricLabelsBounded(t *testing.T) {
 	s.exec(`UPDATE checked_releases SET is_active = false`)
 	s.exec(`UPDATE checked_releases SET is_active = true WHERE version = 'hcm-r2'`)
 	s.exec(`UPDATE accounts SET display_name = $1, email = $2 WHERE id = $3`, canaryName, canaryEmail, linhID)
-	date := time.Now().AddDate(0, 0, 7).Format(time.DateOnly)
+	date := upcomingTripDate()
 	insertAgentWorkspace(s, sessionRow{id: readOne, draft: stoppedDraft, request: `{"v":1,"days":[{"date":"` + date +
 		`","opensAtMinute":480,"closesAtMinute":1260}],"startingPlaceId":"p017","individualBudgetVnd":1000000,` +
 		`"participantIds":["` + linhID + `"]}`})

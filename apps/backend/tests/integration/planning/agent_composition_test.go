@@ -161,7 +161,7 @@ func captureTelemetry(t *testing.T) (*bytes.Buffer, *tracetest.InMemoryExporter)
 // credential out of everything it records.
 func TestAgentComposedServerRunsAnAdmittedRunOnItsBundle(t *testing.T) {
 	s := newStartServer(t)
-	date := time.Now().AddDate(0, 0, 7).Format(time.DateOnly)
+	date := upcomingTripDate()
 	insertAgentWorkspace(s, sessionRow{id: readOne, request: `{"v":1,"days":[{"date":"` + date +
 		`","opensAtMinute":480,"closesAtMinute":1260}],"startingPlaceId":"p017","individualBudgetVnd":1000000,` +
 		`"participantIds":["` + linhID + `"]}`})
