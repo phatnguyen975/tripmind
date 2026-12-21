@@ -598,3 +598,49 @@ Changed: the report said `runner.go:304` sends interests in the schedule step; t
 Rejected: counting C1-07 as authorization and C3-02 as key-and-data to reach five categories; Categories 4 to 7 were run instead. A C3-05 "Broke" resting only on code reading; it now rests on a local canary test that fails on e5ac0bd. The first C3-05 fix, fetching every member's profile: tried on a scratch clone, it returned 502 under the 3-call candidates budget, and raising that budget allows 15 tool calls a run, so the report proposes one shared 12-call budget instead. Keeping superseded evidence runs beside the final ones; each category keeps one run.
 By hand: approved cloning the target's public repository and the live Category 4 and 5 run; kept the demo passwords in the git-ignored `.agenix/PA4/target.env`, which the assistant's scripts read but the assistant never opened.
 ```
+
+---
+
+## 2026-12-21 — PA#5 Dashboards, Alerts and Planning Traffic in Grafana Cloud (`docs/observability`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: check the Grafana Cloud stack against PA#5 criterion 3, add a dashboard and an SLO alert, run agent plans on the Render deployment so the panels have data, rehearse the alert with an email notification, and keep screenshots of logs, traces and metrics as evidence.
+Kept: the dashboard "TripMind — Agent planner (PA5)" with plans per hour, p50/p90 plan time, the share of tool calls with correct structure, repair rounds, blocked violations, limit exits, model errors and timeouts, spend against the 1 USD daily cap, allowance rejections, queue wait, and one run's log lines and spans by run ID; the SLO alert (90% of plans within 60 s over 1 h) and three supporting alerts (limit exits, model errors or timeouts, spend above 80% of the cap); an email contact point routed by team=tripmind; 18 completed agent runs (10 group, 8 individual) from the PA3 demo accounts; a declared alert drill that fired at 13:34:30 UTC and sent its email at 13:37:02 UTC; the JSON definitions, the traffic script and 11 screenshots in docs/observability.
+Changed: the first run script never stopped, because it waited for a non-null `outcome` that a completed run does not set; the Loki line "Agent run finished" showed the run had completed, and the script now stops on the run state. Five session requests failed with 422 because zsh does not split a quoted variable into arguments, so the script got the whole string as the day offset; the API error showed the bad date. The drill rule first kept `le="60"` because the jq substitution did not match; printing the expression before relying on it caught that. The evidence README claimed 10 plans while its dashboard screenshot showed 9; both come from `increase()` missing a counter's first sample, which is now explained and fixed in the backend. The model-error panel grouped by `kind`, but the counter's label is `failure_kind`, found by reading planning_metrics.go. The group hit its 10 runs a day and the leader its 20 open plans; the extra runs moved to individual runs and every session these runs opened was cancelled afterwards.
+Rejected: raising the daily agent limits as admin to get more runs; lowering the real SLO threshold without saying so (the drill used a separate, labelled 30 s rule and the 60 s rule was restored at 13:38:42 UTC); cancelling the two plans that were open before this session; accepting Grafana's updated terms for the viewer account on the user's behalf; inviting the alert email to the stack before the user confirmed it was the intended address.
+By hand: signed in to Grafana Cloud in the browser the assistant drove, chose the alert email and accepted its Viewer invite, and approved the agent runs on the deployment.
+Measured cost: 18 runs on `levuphong2909/gemini-3.8-flash-high` spent 5,596 micro-USD on the `tripmind_planning_model_spend` counter, about 0.00031 USD per plan; median active processing 25.7 s, slowest 46.8 s.
+```
+
+---
+
+## 2026-12-21 — Timed, Nested Run Spans and Counters That Start at Zero (`692a098`, `757f034`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: fix the trace so each step shows its duration inside the run, and make the first run after a backend restart count on the dashboard.
+Kept: step spans (dispatch, queue wait, confirmation wait) now start at their evidence time minus their duration; every step span has the run's root span as parent, with a span ID derived from the run ID so every process names the same parent; the terminal event records that root span, planning.run (`692a098`). Every bounded planning counter series is set to 0 at server startup (`757f034`). Each of the five new tests failed before its change and passes after it; the affected bootstrap and telemetry tests, go vet, golangci-lint and gitleaks pass.
+Changed: starting the counters inside newPlanningMetrics would have broken the existing metric tests, which compare the exact set of series, and that constructor runs three times; the start moved to one call in the server startup. The processing event carries the run's processing so far rather than an interval that just ended, so its span stays a moment instead of being stretched.
+Rejected: recording a fake observation to start the histograms; the gap remains for p50, p90 and the SLO ratio after a restart and is documented.
+By hand: none recorded.
+```
+
+---
+
+## 2026-12-21 — PA#5 Observability Section, ACCESS.md and Evidence Folder (`docs/observability`, `PA5.md`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.5)
+Asked for: write the criterion 3 part of PA5.md, the Grafana part of ACCESS.md, and move the evidence into docs.
+Kept: PA5.md with the observability section (signals, finding one run, dashboard, SLO, alert drill, supporting alerts, what is never logged); docs/observability with the evidence README, the setup guide, text templates for PA5.md and ACCESS.md, the Grafana JSON, the traffic script and the screenshots; ACCESS.md with a Viewer account, kept out of git.
+Changed: the assistant first proposed committing ACCESS.md; the PA5 rubric says it goes in the zip and is never committed, so `/ACCESS.md` was added to .gitignore. The evidence file runs.log was ignored by the existing `*.log` rule and was renamed runs.txt. The Viewer password was checked by signing in once before it was written down.
+Rejected: writing the Viewer credentials into any committed file, including this log.
+By hand: chose the Viewer email and password.
+```
