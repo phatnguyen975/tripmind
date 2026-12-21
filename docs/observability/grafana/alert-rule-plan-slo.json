@@ -1,0 +1,77 @@
+{
+  "uid": "tripmind-plan-slo",
+  "title": "TripMind SLO: under 90% of plans within 60 s (1h)",
+  "folderUID": "tripmind",
+  "ruleGroup": "tripmind-slo",
+  "condition": "C",
+  "noDataState": "OK",
+  "execErrState": "Error",
+  "for": "1m",
+  "labels": {
+    "team": "tripmind",
+    "severity": "page",
+    "slo": "plan-latency"
+  },
+  "annotations": {
+    "summary": "Fewer than 90% of agent plans finished active processing within 60 seconds over the last hour.",
+    "description": "Current ratio: {{ humanizePercentage $values.B.Value }}. SLO: at least 90% of agent runs finish within 60 s, measured over 1 h (PA5.md).",
+    "runbook_url": "https://loyalswamp1545.grafana.net/d/tripmind-planner",
+    "__dashboardUid__": "tripmind-planner",
+    "__panelId__": "5"
+  },
+  "data": [
+    {
+      "refId": "A",
+      "datasourceUid": "grafanacloud-prom",
+      "relativeTimeRange": {
+        "from": 3600,
+        "to": 0
+      },
+      "model": {
+        "refId": "A",
+        "instant": true,
+        "expr": "sum(increase(tripmind_planning_run_active_processing_seconds_bucket{service_name=\"tripmind-backend\",le=\"60\"}[1h])) / sum(increase(tripmind_planning_run_active_processing_seconds_count{service_name=\"tripmind-backend\"}[1h]))"
+      }
+    },
+    {
+      "refId": "B",
+      "datasourceUid": "__expr__",
+      "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+      },
+      "model": {
+        "refId": "B",
+        "type": "reduce",
+        "expression": "A",
+        "reducer": "last",
+        "settings": {
+          "mode": "dropNN"
+        }
+      }
+    },
+    {
+      "refId": "C",
+      "datasourceUid": "__expr__",
+      "relativeTimeRange": {
+        "from": 0,
+        "to": 0
+      },
+      "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "B",
+        "conditions": [
+          {
+            "evaluator": {
+              "type": "lt",
+              "params": [
+                0.9
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
