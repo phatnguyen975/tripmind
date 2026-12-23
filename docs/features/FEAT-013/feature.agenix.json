@@ -13,7 +13,7 @@
     }
   ],
   "journeys": [],
-  "status": "IN-PROGRESS",
+  "status": "DONE",
   "references": [
     {
       "target": "docs/features/FEAT-013/spec.md",

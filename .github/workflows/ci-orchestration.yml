@@ -89,9 +89,9 @@ jobs:
   # The real-model evaluation gates every pull request, whatever it changes.
   # A push to main was already gated by its pull request, so it is not paid for
   # again.
-  # PAUSED: the evaluation runs only while the repository variable
-  # AGENT_EVAL_ENABLED is 'true'. Unset, both jobs are skipped and the gate
-  # expects them skipped. Set the variable to resume; no workflow change needed.
+  # The evaluation runs only while the repository variable AGENT_EVAL_ENABLED
+  # is 'true'. Unset, both jobs are skipped and the gate expects them skipped.
+  # Set the variable to resume; no workflow change needed.
   eval-dev:
     name: Agent Eval (dev set)
     if: ${{ github.event_name != 'push' && vars.AGENT_EVAL_ENABLED == 'true' }}
