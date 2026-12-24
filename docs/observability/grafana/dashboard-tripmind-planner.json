@@ -23,6 +23,16 @@
           "text": "",
           "value": ""
         }
+      },
+      {
+        "name": "session_id",
+        "label": "Session ID",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
       }
     ]
   },
@@ -769,10 +779,51 @@
     },
     {
       "type": "row",
-      "title": "Allowance and queue",
+      "title": "Planning sessions in both modes (Session ID above; empty shows all)",
       "gridPos": {
         "x": 0,
         "y": 53,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": [],
+      "id": 24
+    },
+    {
+      "type": "logs",
+      "title": "Planning session events, from planning_started to save_accepted",
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "grafanacloud-logs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"tripmind-backend\"} |= \"Planning session event\" | session_id=~\"$session_id.*\""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Ascending",
+        "prettifyLogMessage": false
+      },
+      "id": 25
+    },
+    {
+      "type": "row",
+      "title": "Allowance and queue",
+      "gridPos": {
+        "x": 0,
+        "y": 66,
         "w": 24,
         "h": 1
       },
@@ -785,7 +836,7 @@
       "title": "Agent allowance rejections since the backend started (daily run limit reached)",
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 67,
         "w": 12,
         "h": 8
       },
@@ -833,7 +884,7 @@
       "title": "Queue wait before processing p50 / p90 (1h window)",
       "gridPos": {
         "x": 12,
-        "y": 54,
+        "y": 67,
         "w": 12,
         "h": 8
       },

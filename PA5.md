@@ -45,6 +45,10 @@ The model keys, the database URL and every other secret exist only in the backen
 
 We have not rehearsed a rollback on production. The full procedure is in [deployment-and-recovery.md](tests/operations/deployment-and-recovery.md).
 
+## Walkthrough recording
+
+The recording is in this folder: <https://drive.google.com/drive/folders/1tvYayG1Sj2MoUaIN1F5hGGvQ1vWIssJ5?usp=sharing>. Anyone with the link can view it. It is recorded after the commit is tagged `pa5`.
+
 ## The rest of the scope
 
 No part of brief section 4 was cut, so no product-owner decision is listed. Every part below is built and deployed. The frontend is `https://tripmind-5bn.pages.dev` and the backend `https://tripmind-backend-ioks.onrender.com`. The accounts are in `ACCESS.md`.
@@ -88,8 +92,7 @@ Every agent run has one run ID: the `runId` returned when a run starts.
 
 Every plan, by hand or with the agent, is a planning session. The backend logs each event of the session with the message `Planning session event`: `planning_started`, `inputs_changed`, `draft_edited`, `violations_observed`, `save_rejected` and `save_accepted`. A line carries the time, `session_id`, `kind`, `input_revision` and `draft_revision`, plus `mode`, `reason` and `violation_codes` where they apply. A rejected Save has no `mode`.
 
-- **All sessions in a time range:** `{service_name="tripmind-backend"} |= "Planning session event"`
-- **One session:** add `| session_id="<session ID>"`. The time to a saved schedule is the time of `save_accepted` minus the time of `planning_started`.
+On the dashboard, the panel **Planning session events** lists every session in the time range. Type the session ID, which is in the address `/plans/<session ID>`, in **Session ID** to see one session. The time to a saved schedule is the time of `save_accepted` minus the time of `planning_started`.
 
 ### Trace limits before the span fix
 
@@ -117,7 +120,8 @@ Measured on 2026-12-21 over 30 agent runs on the deployment: median active proce
 - **Indicator:** the histogram `tripmind_planning_run_active_processing_seconds`. The SLO is the bucket `le="60"` divided by the count, both over `[1h]`.
 - **Alert:** `TripMind SLO: under 90% of plans within 60 s (1h)`, in folder TripMind, group `tripmind-slo`. It is evaluated every minute and fires when the ratio stays below 0.9 for one minute. It has labels `team=tripmind` and `severity=page`.
 - **Notification:** the notification policy routes `team=tripmind` to the email contact point `TripMind email`.
-- **Fired:** in a declared rehearsal on 2026-12-21. The objective was tightened to 30 seconds over the 18 runs finished by then. The alert went Pending at 13:33:30 UTC and Firing at 13:34:30 UTC, and the email notification was sent at 13:37:02 UTC. The rule was restored to 60 seconds at 13:38:42 UTC. See Alerting → the rule → History and Notifications, and the timeline in [docs/observability/README.md](docs/observability/README.md#alert-drill).
+- **Fired on a real breach:** twice on 2026-12-24, during the ten-request comparison, with no change to the rule. Pending at 06:05:30 UTC, Firing at 06:06:30 UTC and email at 06:07:11 UTC; then Pending at 07:46:30 UTC, Firing at 07:47:30 UTC (ratio 88.2%) and email at 07:48:14 UTC. The model provider was failing or slow that afternoon ([where the agent lost](docs/manual-vs-agent.md#4-where-the-agent-lost)). Screenshot: [14-slo-alert-real-breach.jpg](docs/observability/evidence/screenshots/14-slo-alert-real-breach.jpg), in UTC+7.
+- **Fired in a rehearsal:** in a declared rehearsal on 2026-12-21. The objective was tightened to 30 seconds over the 18 runs finished by then. The alert went Pending at 13:33:30 UTC and Firing at 13:34:30 UTC, and the email notification was sent at 13:37:02 UTC. The rule was restored to 60 seconds at 13:38:42 UTC. See Alerting → the rule → History and Notifications, and the timeline in [docs/observability/README.md](docs/observability/README.md#alert-drill).
 
 Supporting alerts in group `tripmind-planner`, each evaluated every minute and routed to the same email:
 
@@ -135,7 +139,7 @@ On 2026-12-21 we scanned all 1,241 `tripmind-backend` log lines from the previou
 
 ## Agent against manual mode
 
-The comparison of both modes on ten requests, with its method and results, is in [docs/manual-vs-agent.md](docs/manual-vs-agent.md).
+Ten requests were planned in both modes on the deployment on December 24, 2026. The target of at most half the manual time was **missed**: the median of agent time ÷ manual time is 1.08, with two requests that the agent did not complete in their first session, or 0.64 with their later reruns. The method, the reasons and the raw event lines are in [docs/manual-vs-agent.md](docs/manual-vs-agent.md).
 
 ## Incident post-mortem
 
