@@ -84,6 +84,15 @@ Every agent run has one run ID: the `runId` returned when a run starts.
    - **`planning.repair`**: one per repair round.
    - **`validate_plan`**: the final run of the validator in the backend, followed by `planning.run.finished` with the run's final state and its queue, confirmation and processing times.
 
+### Finding one planning session, in either mode
+
+Every plan, by hand or with the agent, is a planning session. The backend logs each event of the session with the message `Planning session event`: `planning_started`, `inputs_changed`, `draft_edited`, `violations_observed`, `save_rejected` and `save_accepted`. A line carries the time, `session_id`, `kind`, `input_revision` and `draft_revision`, plus `mode`, `reason` and `violation_codes` where they apply. A rejected Save has no `mode`.
+
+- **All sessions in a time range:** `{service_name="tripmind-backend"} |= "Planning session event"`
+- **One session:** add `| session_id="<session ID>"`. The time to a saved schedule is the time of `save_accepted` minus the time of `planning_started`.
+
+### Trace limits before the span fix
+
 Runs that finished before 2026-12-21 14:24 UTC, when PR #923 was deployed, have zero-length step spans with no parent; their step durations are only in `duration_ms`.
 
 ### Dashboard
@@ -108,9 +117,7 @@ Measured on 2026-12-21 over 30 agent runs on the deployment: median active proce
 - **Indicator:** the histogram `tripmind_planning_run_active_processing_seconds`. The SLO is the bucket `le="60"` divided by the count, both over `[1h]`.
 - **Alert:** `TripMind SLO: under 90% of plans within 60 s (1h)`, in folder TripMind, group `tripmind-slo`. It is evaluated every minute and fires when the ratio stays below 0.9 for one minute. It has labels `team=tripmind` and `severity=page`.
 - **Notification:** the notification policy routes `team=tripmind` to the email contact point `TripMind email`.
-- **Fired:** in a declared rehearsal on 2026-12-21. The objective was tightened to 30 seconds over the 18 runs above. The alert went Pending at 13:33:30 UTC and Firing at 13:34:30 UTC, and the email notification was sent at 13:37:02 UTC. The rule was restored to 60 seconds at 13:38:42 UTC. See Alerting → the rule → History and Notifications, and the timeline in [docs/observability/README.md](docs/observability/README.md#alert-drill).
-
-> **Before submission:** if a real breach fires the alert, add its time and run IDs here as well.
+- **Fired:** in a declared rehearsal on 2026-12-21. The objective was tightened to 30 seconds over the 18 runs finished by then. The alert went Pending at 13:33:30 UTC and Firing at 13:34:30 UTC, and the email notification was sent at 13:37:02 UTC. The rule was restored to 60 seconds at 13:38:42 UTC. See Alerting → the rule → History and Notifications, and the timeline in [docs/observability/README.md](docs/observability/README.md#alert-drill).
 
 Supporting alerts in group `tripmind-planner`, each evaluated every minute and routed to the same email:
 

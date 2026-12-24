@@ -1,71 +1,61 @@
-# Manual vs. Agent Mode — Paired Time-to-Valid-Save Study
+# Agent mode against manual mode, on 10 requests
 
-> **Status:** In progress (10-request study execution on the deployed candidate)
-> **Deployment URL:** https://tripmind-5bn.pages.dev
-> **Revision / Tag:** `e0f10a7` (`main`)
-> **Participant:** `<Participant Name>` — Prior exposure to these requests: Yes (previously saw `d01`–`d10` while running the dev-set evaluation)
-> **Study Date:** 2026-12-19
+> **Status:** not run yet. No timing below has been measured.
 
-## 1. Ten Requests
+| | |
+| --- | --- |
+| Deployment | <https://tripmind-5bn.pages.dev> |
+| Revision | not recorded yet |
+| Participant | not recorded yet |
+| Had seen the requests before | not recorded yet |
+| Date of the runs | not recorded yet |
 
-**Source:** Adapted from [`tests/evaluation/travel-eval/dev-set/requests.jsonl`](../tests/evaluation/travel-eval/dev-set/requests.jsonl) (`d01`–`d10`), using upcoming trip dates on the live deployment while preserving the original daily hours, starting points, budgets/caps, and group sizes.
+## 1. The ten requests
 
-| ID    | Dates                     | Daily Hours   | Starting Point | Budget / Caps                                                  | Group       |
-| ----- | ------------------------- | ------------- | -------------- | -------------------------------------------------------------- | ----------- |
-| `d01` | `2026-12-20`              | `08:00–18:00` | `p014`         | `300,000 VND` individual                                       | Solo        |
-| `d02` | `2026-12-19`              | `09:00–21:00` | `p079`         | `150,000 VND` individual                                       | Solo        |
-| `d03` | `2026-12-21`              | `09:00–20:00` | `p017`         | `900,000 VND` group (`m1`: `200k`, `m2`: `400k`, `m3`: no cap) | 3 travelers |
-| `d04` | `2026-12-19`–`2026-12-20` | `08:30–21:00` | `p013`         | `1,600,000 VND` group (no personal caps)                       | 4 travelers |
-| `d05` | `2026-12-22`              | `17:00–23:30` | `p017`         | `600,000 VND` individual                                       | Solo        |
-| `d06` | `2026-12-23`              | `07:00–12:00` | `p020`         | `500,000 VND` group (`m1`: `250k`, `m2`: `250k`)               | 2 travelers |
-| `d07` | `2026-12-24`              | `09:00–17:00` | `p016`         | `500,000 VND` individual                                       | Solo        |
-| `d08` | `2026-12-20`              | `10:00–19:00` | `p079`         | `1,000,000 VND` group (`m1`: `100k`, `m2`: `150k`, `m3–m5`: —) | 5 travelers |
-| `d09` | `2026-12-25`              | `13:00–22:00` | `p099`         | `350,000 VND` individual                                       | Solo        |
-| `d10` | `2026-12-21`–`2026-12-22` | `08:00–17:00` | `p004`         | `700,000 VND` individual                                       | Solo        |
+The requests are `d01` to `d10` of the [development set](../tests/evaluation/travel-eval/dev-set/requests.jsonl). Hours, starting point, budget, caps, group size and interests are unchanged. The dates moved by whole weeks, so each trip keeps its weekdays and its opening hours, and every date is inside the backend's eight-day forecast on December 24, 2026.
 
-## 2. Paired Results
+| ID | Dates | Hours | Start | Budget and caps | Travelers | Interests |
+| --- | --- | --- | --- | --- | --- | --- |
+| `d01` | 2026-12-28 (Mon) | 08:00–18:00 | `p014` | 300,000 VND individual | Solo | history, culture |
+| `d02` | 2026-12-26 (Sat) | 09:00–21:00 | `p079` | 150,000 VND individual | Solo | food, street_food |
+| `d03` | 2026-12-29 (Tue) | 09:00–20:00 | `p017` | 900,000 VND group; m1 200,000, m2 400,000, m3 no cap | 3 | m1 art; m2 food; m3 shopping, entertainment |
+| `d04` | 2026-12-26 to 2026-12-27 (Sat–Sun) | 08:30–21:00 | `p013` | 1,600,000 VND group; no personal caps | 4 | m1 nature; m2 family; m3 food; m4 nature, photography |
+| `d05` | 2026-12-25 (Fri) | 17:00–23:30 | `p017` | 600,000 VND individual | Solo | nightlife, view |
+| `d06` | 2026-12-30 (Wed) | 07:00–12:00 | `p020` | 500,000 VND group; m1 250,000, m2 250,000 | 2 | m1 cafe; m2 religion |
+| `d07` | 2026-12-31 (Thu) | 09:00–17:00 | `p016` | 500,000 VND individual | Solo | nature, photography |
+| `d08` | 2026-12-27 (Sun) | 10:00–19:00 | `p079` | 1,000,000 VND group; m1 100,000, m2 150,000, m3–m5 no cap | 5 | m1 food; m2 shopping; m3 food; m4 local_life; m5 shopping |
+| `d09` | 2026-12-31 (Thu) | 13:00–22:00 | `p099` | 350,000 VND individual | Solo | street_food, local_life |
+| `d10` | 2026-12-28 to 2026-12-29 (Mon–Tue) | 08:00–17:00 | `p004` | 700,000 VND individual | Solo | art, history |
 
-All elapsed times are computed from server-recorded `planning_started` to the first `save_accepted` event (never from a stopwatch).
+## 2. Method
 
-| Request | Order            | Agent (s) | Manual (s) | Ratio (`Agent / Manual`) | Violations Blocked (Agent / Manual) | Edits in Agent Before Save | Status    |
-| ------- | ---------------- | --------: | ---------: | -----------------------: | ----------------------------------: | -------------------------: | --------- |
-| `r01`   | `Agent → Manual` |       `—` |        `—` |                      `—` |                             `0 / 0` |                        `0` | `pending` |
-| `r02`   | `Manual → Agent` |       `—` |        `—` |                      `—` |                             `0 / 0` |                        `0` | `pending` |
-| `r03`   | `Agent → Manual` |       `—` |        `—` |                      `—` |                             `0 / 0` |                        `0` | `pending` |
-| `r04`   | `Manual → Agent` |       `—` |        `—` |                      `—` |                             `0 / 0` |                        `0` | `pending` |
-| `r05`   | `Agent → Manual` |       `—` |        `—` |                      `—` |                             `0 / 0` |                        `0` | `pending` |
-| `r06`   | `Manual → Agent` |       `—` |        `—` |                      `—` |                             `0 / 0` |                        `0` | `pending` |
-| `r07`   | `Agent → Manual` |       `—` |        `—` |                      `—` |                             `0 / 0` |                        `0` | `pending` |
-| `r08`   | `Manual → Agent` |       `—` |        `—` |                      `—` |                             `0 / 0` |                        `0` | `pending` |
-| `r09`   | `Agent → Manual` |       `—` |        `—` |                      `—` |                             `0 / 0` |                        `0` | `pending` |
-| `r10`   | `Manual → Agent` |       `—` |        `—` |                      `—` |                             `0 / 0` |                        `0` | `pending` |
+- One named person plans each request in both modes on the deployment. Odd requests start with the agent and even requests start by hand, so the second run does not always benefit from the first.
+- The times come from the backend, not from a stopwatch. Each event of a planning session is logged when it is committed, in both modes. A run lasts from `planning_started`, when the backend opens the session, to the first `save_accepted`. Filling in the request form happens before `planning_started` and is the same in both modes, so it is not counted.
+- The time includes everything the person does in between: reading and confirming the agent's proposal, editing, fixing violations and repeating a refused Save.
+- **Violations** are the `violations_observed` events of the session, plus, for the agent, the violations the validator blocked during the run (the `violations` count on the run's `validate_plan` log lines). **Edits** are the `draft_edited` events that the person made. The event written when a generated result is adopted into the draft is not a user edit.
+- To read a session in Grafana, take the session ID from the address `/plans/<session ID>` and query `{service_name="tripmind-backend"} |= "Planning session event" | session_id="<session ID>"`.
 
-## 3. Summary and Verdict
+## 3. Results
 
-- **Complete pairs:** `<0 / 10>`
-- **Median ratio (`Agent / Manual`):** `<pending>`
-- **Target (`<= 0.5`):** `<PASS / FAIL — report honestly>`
-- **Verifier command:** `node apps/web/tests/e2e/manual/paired-planning-time.mjs <path-to-study.json>`
+| Request | First mode | Agent (s) | Manual (s) | Agent ÷ manual | Violations, agent / manual | Edits to the agent's schedule |
+| --- | --- | --- | --- | --- | --- | --- |
+| `d01` | Agent | not run | not run | — | — | — |
+| `d02` | Manual | not run | not run | — | — | — |
+| `d03` | Agent | not run | not run | — | — | — |
+| `d04` | Manual | not run | not run | — | — | — |
+| `d05` | Agent | not run | not run | — | — | — |
+| `d06` | Manual | not run | not run | — | — | — |
+| `d07` | Agent | not run | not run | — | — | — |
+| `d08` | Manual | not run | not run | — | — | — |
+| `d09` | Agent | not run | not run | — | — | — |
+| `d10` | Manual | not run | not run | — | — | — |
 
-## 4. Where the Agent Lost
+The target is a median of agent time ÷ manual time of at most 0.5. There is no verdict until all ten pairs have been run.
 
-Document at least one request where Agent Mode was slower than Manual Mode or required more user edits before Save, and explain why (e.g., proposal confirmation/repair latency, post-generation edits to fix a missed preference or opening window, etc.).
+## 4. Where the agent lost
 
-- **Request `<rXX>`:** `<Explanation of why Agent Mode took longer or needed more edits, with observed timings and edit/violation counts.>`
+Not analysed yet. This section needs the results above.
 
-## 5. Raw Server Event Lines
+## 5. Raw event lines
 
-Paste the raw server `planning_events` / log lines (`planning_started`, `draft_edited`, `inputs_changed`, `violations_observed`, `save_rejected`, `save_accepted`) for each run below, keeping personal data (names, emails, personal caps, free text) excluded.
-
-### `r01`
-
-- **Agent Mode (`sessionId: <id>`):**
-  ```text
-  <raw event / log lines from planning_started to first save_accepted>
-  ```
-- **Manual Mode (`sessionId: <id>`):**
-  ```text
-  <raw event / log lines from planning_started to first save_accepted>
-  ```
-
-_(Repeat `r02`–`r10` in the same format.)_
+None yet. Each run needs its session ID and its log lines from `planning_started` to `save_accepted`.
