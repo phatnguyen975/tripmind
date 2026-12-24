@@ -19,6 +19,8 @@ import (
 	"go.opentelemetry.io/otel"
 	collectorlogs "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/phatnguyen975/tripmind/backend/internal/httpapi"
 )
 
 const otlpHeaderCanary = "glc_canary-run-header"
@@ -204,5 +206,32 @@ func TestRunShutdownIsBoundedWhenReceiverHangs(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("run did not return within the shutdown timeout while the receiver hung")
+	}
+}
+
+func TestRunReportsTheRevisionRenderDeployed(t *testing.T) {
+	const sha = "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903"
+	restoreProcessTelemetry(t)
+	t.Cleanup(func() { httpapi.SetHostRevision("") })
+	port := freePort(t)
+	values := map[string]string{"PORT": fmt.Sprint(port), "GIN_MODE": "test", "RENDER_GIT_COMMIT": sha}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- run(ctx, func(key string) string { return values[key] },
+			runOptions{stdout: io.Discard, shutdownTimeout: 5 * time.Second})
+	}()
+
+	var version struct{ Revision, ShortRevision string }
+	if err := json.Unmarshal(getWhenReady(t, fmt.Sprintf("http://127.0.0.1:%d/version", port)), &version); err != nil {
+		t.Fatal(err)
+	}
+	if version.Revision != sha || version.ShortRevision != sha[:8] {
+		t.Errorf("GET /version = %+v, want revision %s", version, sha)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("run: %v", err)
 	}
 }

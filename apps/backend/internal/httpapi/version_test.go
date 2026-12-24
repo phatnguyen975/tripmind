@@ -98,3 +98,25 @@ func TestBuildRevisionMatchesVersionRoute(t *testing.T) {
 		t.Fatalf("BuildRevision() = %q, /version revision = %q, want %q", got, info.Revision, sha)
 	}
 }
+
+func TestVersionFallsBackToHostRevision(t *testing.T) {
+	const built = "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903"
+	const host = "3ea1d2e0000000000000000000000000000000aa"
+	for _, tc := range []struct{ name, built, host, want string }{
+		{name: "no build revision", built: "dev", host: host, want: host},
+		{name: "build revision wins", built: built, host: host, want: built},
+		{name: "malformed host revision", built: "dev", host: "main", want: "dev"},
+		{name: "no host revision", built: "dev", host: "", want: "dev"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			originalBuilt, originalHost := buildRevision, hostRevision
+			t.Cleanup(func() { buildRevision, hostRevision = originalBuilt, originalHost })
+			buildRevision = tc.built
+			SetHostRevision(tc.host)
+
+			if got := BuildRevision(); got != tc.want {
+				t.Errorf("BuildRevision() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

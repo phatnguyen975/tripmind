@@ -3,8 +3,16 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "vite";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { build, resolveConfig } from "vite";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const webRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const revision = "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903";
@@ -85,5 +93,37 @@ describe("Production bundle (FEAT-013-T03.5)", () => {
     );
 
     expect(leaks).toEqual([]);
+  });
+});
+
+describe("Web revision from the host", () => {
+  const hostRevision = "3ea1d2e0000000000000000000000000000000aa";
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  const definedRevision = async (own?: string, host?: string) => {
+    vi.stubEnv("VITE_APP_REVISION", own);
+    vi.stubEnv("CF_PAGES_COMMIT_SHA", host);
+    const config = await resolveConfig(
+      { root: webRoot, envDir: tmpdir(), logLevel: "error" },
+      "build",
+      "production",
+      "production",
+    );
+    return config.define?.["import.meta.env.VITE_APP_REVISION"];
+  };
+
+  it("uses the Cloudflare Pages commit when no revision is set", async () => {
+    expect(await definedRevision(undefined, hostRevision)).toBe(
+      JSON.stringify(hostRevision),
+    );
+  });
+
+  it("keeps a revision that the build sets", async () => {
+    expect(await definedRevision(revision, hostRevision)).toBeUndefined();
+  });
+
+  it("sets nothing outside Cloudflare Pages", async () => {
+    expect(await definedRevision()).toBeUndefined();
   });
 });
