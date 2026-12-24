@@ -52,6 +52,22 @@ const (
 	DraftBasis RevisionBasis = "draft"
 )
 
+// SessionEvent is a planning event a store has committed. It carries no names,
+// email addresses, caps or free text, so it can be logged.
+type SessionEvent struct {
+	SessionID string
+	// Mode is empty for a rejected Save, which does not read it.
+	Mode          string
+	Kind          string
+	At            time.Time
+	InputRevision int64
+	DraftRevision int64
+	// Reason is why a Save was rejected.
+	Reason string
+	// Codes are the violation codes the event observed.
+	Codes []string
+}
+
 // SessionEdit is one accepted change of an open session.
 type SessionEdit struct {
 	SessionID string

@@ -711,3 +711,18 @@ Changed: the assistant first proposed new build commands in the Render and Cloud
 Rejected: scoring criterion 1 as complete from the readiness record, which marks revision parity as verified while the deployment still returned "dev".
 By hand: asked to see the footer in a browser before the change was committed, which showed the missing build time.
 ```
+
+---
+
+## 2026-12-24 — PA#5 Rubric Check and Planning Session Logs (`feat/pa5-planning-event-logs`)
+
+- **Member:** Nguyễn Thành Tiến
+
+```text
+Tool: Claude Code (Claude Opus 5.6)
+Asked for: compare the repository with the PA#5 rubric, list what is missing, and work through the list.
+Kept: one log line per planning event of a session, in Agent and Manual Mode, reported only after its transaction commits; the number of violations the validator blocked on each validate_plan line of a run; new dates and a method for the ten requests in docs/manual-vs-agent.md; the PA#5 self-assessment.
+Changed: the study template said the times could be read from log lines, but planning_started and save_accepted were only written to the planning_events table, and the HTTP log has no session ID, so a manual run could not be found in Grafana. The first version of the change used a store field that was never declared; go vet caught it. The post-mortem listed the real-model evaluation as turned back on, while `gh variable list` showed AGENT_EVAL_ENABLED still false since December 21; the follow-up is now Open.
+Rejected: filling in times, a participant or a verdict for the comparison before anyone has run it; claiming points for criterion 4 in the self-assessment.
+By hand: none recorded.
+```
