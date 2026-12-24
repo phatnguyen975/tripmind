@@ -107,7 +107,7 @@ SELECT sqlc.arg(session_id), COALESCE(max(sequence_no), 0) + 1, sqlc.arg(kind), 
 FROM planning_events
 WHERE session_id = sqlc.arg(session_id);
 
--- name: AppendViolationsObserved :exec
+-- name: AppendViolationsObserved :execrows
 -- Records that a revision pair was observed with violations, once: a pair that
 -- has the event already gets no second one.
 INSERT INTO planning_events (session_id, sequence_no, kind, occurred_at, input_revision, draft_revision, detail)

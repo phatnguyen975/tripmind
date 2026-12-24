@@ -48,9 +48,8 @@ const (
 
 // The kinds of event a Save records.
 const (
-	eventSaveAccepted       = "save_accepted"
-	eventSaveRejected       = "save_rejected"
-	eventViolationsObserved = "violations_observed"
+	eventSaveAccepted = "save_accepted"
+	eventSaveRejected = "save_rejected"
 )
 
 // publicationScopeChecked is the publication lock scope of the checked data.
@@ -98,6 +97,8 @@ type PlanningSchedules struct {
 	// OnAgentRunCancelled receives the evidence of each Agent run that a
 	// committed Save ends.
 	OnAgentRunCancelled func(context.Context, planning.AgentRunEvidence)
+	// OnEvent receives each planning event after its transaction commits.
+	OnEvent func(context.Context, planning.SessionEvent)
 }
 
 func (s PlanningSchedules) reach(ctx context.Context, point SavePoint) error {
@@ -160,7 +161,7 @@ func (s PlanningSchedules) SaveSchedule(ctx context.Context, command planning.Sa
 // saveOnce runs one attempt of the Save transaction.
 func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCommand, decide planning.DecideSave, creator, session pgtype.UUID, accounts []pgtype.UUID) (planning.SavedSchedule, error) {
 	var saved planning.SavedSchedule
-	var cancelled []planning.AgentRunEvidence
+	var committed saveEvidence
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
 		if err := lockPlanningPublications(ctx, queries, command.CoveredYears); err != nil {
@@ -222,7 +223,7 @@ func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCo
 		if err != nil {
 			return err
 		}
-		if err := s.insertAccepted(ctx, tx, command, creator, session, accepted, &cancelled); err != nil {
+		if err := s.insertAccepted(ctx, tx, command, creator, session, accepted, &committed); err != nil {
 			return err
 		}
 		saved = planning.SavedSchedule{ScheduleID: accepted.ScheduleID}
@@ -235,7 +236,8 @@ func (s PlanningSchedules) saveOnce(ctx context.Context, command planning.SaveCo
 		}
 		return planning.SavedSchedule{}, fmt.Errorf("save schedule: %w", err)
 	}
-	reportCancelledRuns(ctx, s.OnAgentRunCancelled, cancelled)
+	reportSessionEvents(ctx, s.OnEvent, committed.events...)
+	reportCancelledRuns(ctx, s.OnAgentRunCancelled, committed.cancelled)
 	_ = s.reach(ctx, SavePointAfterCommit)
 	return saved, nil
 }
@@ -286,12 +288,9 @@ func (s PlanningSchedules) RecordRejectedSave(ctx context.Context, rejected plan
 	if err != nil {
 		return fmt.Errorf("encode the rejection: %w", err)
 	}
-	observed, err := json.Marshal(map[string]any{"codes": rejected.ObservedCodes})
-	if err != nil {
-		return fmt.Errorf("encode the observed violations: %w", err)
-	}
 	at := pgtype.Timestamptz{Time: rejected.At, Valid: true}
-	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+	var events []planning.SessionEvent
+	err = pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		queries := planningsql.New(tx)
 		state, err := queries.LockPlanningSession(ctx, planningsql.LockPlanningSessionParams{SessionID: session, CreatorID: creator})
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && state != string(planning.StateOpen)) {
@@ -305,13 +304,23 @@ func (s PlanningSchedules) RecordRejectedSave(ctx context.Context, rejected plan
 		}); err != nil {
 			return err
 		}
-		if len(rejected.ObservedCodes) == 0 {
-			return nil
+		event := planning.SessionEvent{
+			SessionID: session.String(), Kind: eventSaveRejected, At: rejected.At,
+			InputRevision: rejected.InputRevision, DraftRevision: rejected.DraftRevision,
+			Reason: rejected.Reason, Codes: rejected.Codes,
 		}
-		return queries.AppendViolationsObserved(ctx, planningsql.AppendViolationsObservedParams{
-			SessionID: session, OccurredAt: at, InputRevision: rejected.InputRevision, DraftRevision: rejected.DraftRevision, Detail: observed,
-		})
+		events = append(events, event)
+		observed, err := appendViolationsObserved(ctx, queries, session, event, rejected.ObservedCodes)
+		if observed != nil {
+			events = append(events, *observed)
+		}
+		return err
 	})
+	if err != nil {
+		return err
+	}
+	reportSessionEvents(ctx, s.OnEvent, events...)
+	return nil
 }
 
 // planningGroupInputs maps the locked Travel Groups read to the group inputs of
@@ -354,9 +363,15 @@ func suppliedSelectionConfirmed(ctx context.Context, queries *planningsql.Querie
 	return selection.Confirmed, err
 }
 
-// insertAccepted stores an accepted Save and sets cancelled to the Agent runs
-// it ends.
-func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, command planning.SaveCommand, creator, session pgtype.UUID, accepted planning.AcceptedSchedule, cancelled *[]planning.AgentRunEvidence) error {
+// saveEvidence is what a Save reports once it commits: its planning events and
+// the Agent runs it ended.
+type saveEvidence struct {
+	events    []planning.SessionEvent
+	cancelled []planning.AgentRunEvidence
+}
+
+// insertAccepted stores an accepted Save and sets evidence to what it reports.
+func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, command planning.SaveCommand, creator, session pgtype.UUID, accepted planning.AcceptedSchedule, evidence *saveEvidence) error {
 	queries := planningsql.New(tx)
 	schedule, err := parseUUID(accepted.ScheduleID)
 	if err != nil {
@@ -404,8 +419,12 @@ func (s PlanningSchedules) insertAccepted(ctx context.Context, tx pgx.Tx, comman
 		if err != nil {
 			return fmt.Errorf("cancel the pending Agent runs: %w", err)
 		}
-		*cancelled = ended
+		evidence.cancelled = ended
 	}
+	evidence.events = []planning.SessionEvent{{
+		SessionID: session.String(), Mode: accepted.Mode, Kind: eventSaveAccepted, At: accepted.AcceptedAt,
+		InputRevision: revisions.InputRevision, DraftRevision: revisions.DraftRevision,
+	}}
 	return queries.AppendPlanningEvent(ctx, planningsql.AppendPlanningEventParams{
 		SessionID: session, Kind: eventSaveAccepted, OccurredAt: at,
 		InputRevision: revisions.InputRevision, DraftRevision: revisions.DraftRevision, Detail: []byte(`{}`),

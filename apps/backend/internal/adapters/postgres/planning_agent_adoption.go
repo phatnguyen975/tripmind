@@ -16,6 +16,8 @@ import (
 // PlanningAgentAdoptions writes a reviewed result as the draft.
 type PlanningAgentAdoptions struct {
 	Pool *pgxpool.Pool
+	// OnEvent receives each planning event after its transaction commits.
+	OnEvent func(context.Context, planning.SessionEvent)
 }
 
 // AdoptAgentResult follows the workspace write order: authority, then the
@@ -40,12 +42,6 @@ func (s PlanningAgentAdoptions) AdoptAgentResult(ctx context.Context, command pl
 	if err != nil {
 		return none, fmt.Errorf("encode session draft: %w", err)
 	}
-	violations, err := json.Marshal(struct {
-		Codes []string `json:"codes"`
-	}{edit.ViolationCodes})
-	if err != nil {
-		return none, fmt.Errorf("encode violation codes: %w", err)
-	}
 	// The preliminary read supplies the lock scopes, not the facts.
 	sessions := PlanningSessions{Pool: s.Pool, AgentModeEnabled: true}
 	before, err := sessions.FindSession(ctx, edit.CreatorID, edit.SessionID)
@@ -54,6 +50,7 @@ func (s PlanningAgentAdoptions) AdoptAgentResult(ctx context.Context, command pl
 	}
 	at := pgtype.Timestamptz{Time: edit.At, Valid: true}
 	var record planning.SessionRecord
+	var events []planning.SessionEvent
 	err = pgx.BeginTxFunc(ctx, s.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := planningsql.New(tx)
 		if err := lockAgentWorkspaceWriter(ctx, tx, q, before, creator); err != nil {
@@ -87,19 +84,8 @@ func (s PlanningAgentAdoptions) AdoptAgentResult(ctx context.Context, command pl
 		if err != nil {
 			return err
 		}
-		if err := q.AppendPlanningEvent(ctx, planningsql.AppendPlanningEventParams{
-			SessionID: session, Kind: edit.Event, OccurredAt: at,
-			InputRevision: revisions.InputRevision, DraftRevision: revisions.DraftRevision, Detail: []byte(`{}`),
-		}); err != nil {
+		if events, err = appendEditEvents(ctx, q, session, current.Mode, edit, revisions.InputRevision, revisions.DraftRevision); err != nil {
 			return err
-		}
-		if len(edit.ViolationCodes) > 0 {
-			if err := q.AppendViolationsObserved(ctx, planningsql.AppendViolationsObservedParams{
-				SessionID: session, OccurredAt: at, InputRevision: revisions.InputRevision,
-				DraftRevision: revisions.DraftRevision, Detail: violations,
-			}); err != nil {
-				return err
-			}
 		}
 		adopted, err := q.RecordAgentResultAdoption(ctx, planningsql.RecordAgentResultAdoptionParams{RunID: run, Checkpoint: checkpoint})
 		if err != nil {
@@ -119,6 +105,7 @@ func (s PlanningAgentAdoptions) AdoptAgentResult(ctx context.Context, command pl
 	if err != nil {
 		return none, fmt.Errorf("adopt the Agent result: %w", err)
 	}
+	reportSessionEvents(ctx, s.OnEvent, events...)
 	return record, nil
 }
 

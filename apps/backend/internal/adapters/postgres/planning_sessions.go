@@ -27,6 +27,61 @@ type PlanningSessions struct {
 	// OnAgentRunCancelled receives the evidence of each Agent run that a
 	// committed cancellation or input change ends.
 	OnAgentRunCancelled func(context.Context, planning.AgentRunEvidence)
+	// OnEvent receives each planning event after its transaction commits.
+	OnEvent func(context.Context, planning.SessionEvent)
+}
+
+// reportSessionEvents hands committed events to report, in order.
+func reportSessionEvents(ctx context.Context, report func(context.Context, planning.SessionEvent), events ...planning.SessionEvent) {
+	if report == nil {
+		return
+	}
+	for _, event := range events {
+		report(ctx, event)
+	}
+}
+
+// appendEditEvents records the event of an accepted edit and the violations its
+// evaluation observed, and returns the events that were stored.
+func appendEditEvents(ctx context.Context, queries *planningsql.Queries, session pgtype.UUID, mode string, edit planning.SessionEdit, input, draft int64) ([]planning.SessionEvent, error) {
+	at := pgtype.Timestamptz{Time: edit.At, Valid: true}
+	if err := queries.AppendPlanningEvent(ctx, planningsql.AppendPlanningEventParams{
+		SessionID: session, Kind: edit.Event, OccurredAt: at,
+		InputRevision: input, DraftRevision: draft, Detail: []byte(`{}`),
+	}); err != nil {
+		return nil, err
+	}
+	event := planning.SessionEvent{
+		SessionID: session.String(), Mode: mode, Kind: edit.Event, At: edit.At, InputRevision: input, DraftRevision: draft,
+	}
+	events := []planning.SessionEvent{event}
+	stored, err := appendViolationsObserved(ctx, queries, session, event, edit.ViolationCodes)
+	if stored != nil {
+		events = append(events, *stored)
+	}
+	return events, err
+}
+
+// appendViolationsObserved records the violations observed at the revisions of
+// cause. It returns nil when there are none or the pair already has the event.
+func appendViolationsObserved(ctx context.Context, queries *planningsql.Queries, session pgtype.UUID, cause planning.SessionEvent, codes []string) (*planning.SessionEvent, error) {
+	if len(codes) == 0 {
+		return nil, nil
+	}
+	detail, err := json.Marshal(map[string]any{"codes": codes})
+	if err != nil {
+		return nil, fmt.Errorf("encode violation codes: %w", err)
+	}
+	inserted, err := queries.AppendViolationsObserved(ctx, planningsql.AppendViolationsObservedParams{
+		SessionID: session, OccurredAt: pgtype.Timestamptz{Time: cause.At, Valid: true},
+		InputRevision: cause.InputRevision, DraftRevision: cause.DraftRevision, Detail: detail,
+	})
+	if err != nil || inserted == 0 {
+		return nil, err
+	}
+	observed := cause
+	observed.Kind, observed.Reason, observed.Codes = planning.EventViolationsObserved, "", codes
+	return &observed, nil
 }
 
 // eventPlanningStarted is the kind of the event a start records.
@@ -100,6 +155,9 @@ func (s PlanningSessions) StartSession(ctx context.Context, session planning.New
 	case err != nil:
 		return planning.StoredSession{}, fmt.Errorf("start planning session: %w", err)
 	}
+	reportSessionEvents(ctx, s.OnEvent, planning.SessionEvent{
+		SessionID: stored.ID, Mode: session.Mode, Kind: eventPlanningStarted, At: session.At, InputRevision: 1, DraftRevision: 1,
+	})
 	return stored, nil
 }
 
@@ -312,13 +370,8 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 	if edit.AdvanceDraft {
 		params.DraftStep = 1
 	}
-	violations, err := json.Marshal(struct {
-		Codes []string `json:"codes"`
-	}{edit.ViolationCodes})
-	if err != nil {
-		return planning.SessionRecord{}, fmt.Errorf("encode violation codes: %w", err)
-	}
 
+	var events []planning.SessionEvent
 	var record planning.SessionRecord
 	var current *planning.SessionRecord
 	var cancelled []planning.AgentRunEvidence
@@ -357,21 +410,10 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 				return err
 			}
 		}
-		event := planningsql.AppendPlanningEventParams{
-			SessionID: id, Kind: edit.Event, OccurredAt: params.At,
-			InputRevision: revisions.InputRevision, DraftRevision: revisions.DraftRevision, Detail: []byte(`{}`),
-		}
-		if err := queries.AppendPlanningEvent(ctx, event); err != nil {
+		if record, err = s.find(ctx, queries, edit.CreatorID, edit.SessionID); err != nil {
 			return err
 		}
-		if len(edit.ViolationCodes) > 0 {
-			if err := queries.AppendViolationsObserved(ctx, planningsql.AppendViolationsObservedParams{
-				SessionID: id, OccurredAt: params.At, InputRevision: revisions.InputRevision, DraftRevision: revisions.DraftRevision, Detail: violations,
-			}); err != nil {
-				return err
-			}
-		}
-		record, err = s.find(ctx, queries, edit.CreatorID, edit.SessionID)
+		events, err = appendEditEvents(ctx, queries, id, record.Mode, edit, revisions.InputRevision, revisions.DraftRevision)
 		return err
 	})
 	var closed *planning.SessionClosedError
@@ -383,6 +425,7 @@ func (s PlanningSessions) EditSession(ctx context.Context, edit planning.Session
 	case err != nil:
 		return planning.SessionRecord{}, fmt.Errorf("edit planning session: %w", err)
 	}
+	reportSessionEvents(ctx, s.OnEvent, events...)
 	reportCancelledRuns(ctx, s.OnAgentRunCancelled, cancelled)
 	return record, nil
 }

@@ -42,7 +42,7 @@ func (q *Queries) AppendPlanningEvent(ctx context.Context, arg AppendPlanningEve
 	return err
 }
 
-const appendViolationsObserved = `-- name: AppendViolationsObserved :exec
+const appendViolationsObserved = `-- name: AppendViolationsObserved :execrows
 INSERT INTO planning_events (session_id, sequence_no, kind, occurred_at, input_revision, draft_revision, detail)
 SELECT $1, COALESCE(max(sequence_no), 0) + 1, 'violations_observed', $2,
     $3, $4, $5::jsonb
@@ -61,15 +61,18 @@ type AppendViolationsObservedParams struct {
 
 // Records that a revision pair was observed with violations, once: a pair that
 // has the event already gets no second one.
-func (q *Queries) AppendViolationsObserved(ctx context.Context, arg AppendViolationsObservedParams) error {
-	_, err := q.db.Exec(ctx, appendViolationsObserved,
+func (q *Queries) AppendViolationsObserved(ctx context.Context, arg AppendViolationsObservedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, appendViolationsObserved,
 		arg.SessionID,
 		arg.OccurredAt,
 		arg.InputRevision,
 		arg.DraftRevision,
 		arg.Detail,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const cancelPlanningSession = `-- name: CancelPlanningSession :one

@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -131,6 +132,9 @@ func dispatchFields(event planning.AgentRunEvidence) []attribute.KeyValue {
 			fields = append(fields, attribute.Int64(usage.key, *usage.value))
 		}
 	}
+	if n := len(attempt.Violations); n > 0 {
+		fields = append(fields, attribute.Int("violations", n))
+	}
 	if event.Operation == "model" {
 		fields = append(fields, attribute.String("model", event.Model))
 		if attempt.CostMicros == nil {
@@ -153,6 +157,28 @@ func terminalFields(event planning.AgentRunEvidence) []attribute.KeyValue {
 		fields = append(fields, attribute.String("limit", event.Outcome))
 	}
 	return fields
+}
+
+// planningSessionEvents logs each committed planning event of a session, in
+// either mode, so the time from planning_started to save_accepted can be read
+// from the logs by session_id.
+func planningSessionEvents(logger *slog.Logger) func(context.Context, planning.SessionEvent) {
+	return func(ctx context.Context, event planning.SessionEvent) {
+		fields := []attribute.KeyValue{
+			attribute.String("session_id", event.SessionID), attribute.String("kind", event.Kind),
+			attribute.Int64("input_revision", event.InputRevision), attribute.Int64("draft_revision", event.DraftRevision),
+		}
+		if event.Mode != "" {
+			fields = append(fields, attribute.String("mode", event.Mode))
+		}
+		if event.Reason != "" {
+			fields = append(fields, attribute.String("reason", event.Reason))
+		}
+		if len(event.Codes) > 0 {
+			fields = append(fields, attribute.String("violation_codes", strings.Join(event.Codes, ",")))
+		}
+		emitOperationalEvent(ctx, logger, nil, "", "Planning session event", event.At, event.At, fields)
+	}
 }
 
 // planningQuotaRejection emits a sanitized operational event for a rejected daily-allowance start.

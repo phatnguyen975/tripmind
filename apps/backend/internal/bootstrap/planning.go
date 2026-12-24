@@ -97,10 +97,11 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 	// Runs that a workspace write cancels report the same terminal evidence
 	// as the runs the executor finishes.
 	cancelled := planningRunEvidence(slog.Default(), otel.Tracer("tripmind/planning"), otel.Meter("tripmind/planning"))
-	sessions := postgres.PlanningSessions{Pool: pool, AgentModeEnabled: agent.Enabled, OnAgentRunCancelled: cancelled}
+	onEvent := planningSessionEvents(slog.Default())
+	sessions := postgres.PlanningSessions{Pool: pool, AgentModeEnabled: agent.Enabled, OnAgentRunCancelled: cancelled, OnEvent: onEvent}
 	saves := planning.Saves{
 		Evaluator: evaluator, Sessions: sessions,
-		Store: postgres.PlanningSchedules{Pool: pool, OnAgentRunCancelled: cancelled}, Releases: facts, Choices: choices,
+		Store: postgres.PlanningSchedules{Pool: pool, OnAgentRunCancelled: cancelled, OnEvent: onEvent}, Releases: facts, Choices: choices,
 		MemberGroups: PlanningMemberGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: pool}}),
 	}
 	services := planningapi.Services{
@@ -142,7 +143,7 @@ func planningServices(pool *pgxpool.Pool, settings accountSettings, agent config
 		services.AgentAdoptions = &planning.AgentResultAdoptions{
 			Sessions: planning.Sessions{Evaluator: evaluator, Store: sessions, Choices: choices}, Runs: *services.AgentSnapshots,
 			Results: postgres.PlanningAgentSnapshots{Pool: pool},
-			Store:   postgres.PlanningAgentAdoptions{Pool: pool},
+			Store:   postgres.PlanningAgentAdoptions{Pool: pool, OnEvent: onEvent},
 		}
 		services.AgentSelections = &planning.AgentSelections{
 			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentSelections{Pool: pool}, Now: now,

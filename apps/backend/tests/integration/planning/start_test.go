@@ -44,6 +44,8 @@ type startServer struct {
 	tokens    accounts.AccessTokens
 	contracts *contractschema.Contracts
 	forecasts *forecasts
+	// reported are the planning events the stores reported.
+	reported *reportedEvents
 }
 
 // newStartServer migrates a database with the hcm-r1 release and the holiday
@@ -109,10 +111,11 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 	router := httpapi.NewRouter("")
 	evaluator := s.evaluator(cfg.now, source)
 	choices := bootstrap.PlanningGroupChoices(groups.GroupTripParticipants{Store: postgres.TravelGroups{Pool: s.pool}})
-	sessions := postgres.PlanningSessions{Pool: s.pool, AgentModeEnabled: cfg.agentMode, OnAgentRunCancelled: cfg.cancelled}
+	reported := &reportedEvents{}
+	sessions := postgres.PlanningSessions{Pool: s.pool, AgentModeEnabled: cfg.agentMode, OnAgentRunCancelled: cfg.cancelled, OnEvent: reported.record}
 	saves := planning.Saves{
 		Evaluator: evaluator, Sessions: sessions,
-		Store:    postgres.PlanningSchedules{Pool: s.pool, Hook: cfg.hook, OnAgentRunCancelled: cfg.cancelled},
+		Store:    postgres.PlanningSchedules{Pool: s.pool, Hook: cfg.hook, OnAgentRunCancelled: cfg.cancelled, OnEvent: reported.record},
 		Releases: places.PlanningFacts{Store: postgres.PlaceCatalog{Pool: s.pool}}, Choices: choices,
 		MemberGroups: bootstrap.PlanningMemberGroups(groups.GroupPlanning{Store: postgres.TravelGroups{Pool: s.pool}}),
 	}
@@ -146,7 +149,7 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 		services.AgentAdoptions = &planning.AgentResultAdoptions{
 			Sessions: planning.Sessions{Evaluator: evaluator, Store: sessions, Choices: choices}, Runs: *services.AgentSnapshots,
 			Results: postgres.PlanningAgentSnapshots{Pool: s.pool},
-			Store:   postgres.PlanningAgentAdoptions{Pool: s.pool},
+			Store:   postgres.PlanningAgentAdoptions{Pool: s.pool, OnEvent: reported.record},
 		}
 		services.AgentSelections = &planning.AgentSelections{
 			Runs: *services.AgentSnapshots, Store: postgres.PlanningAgentSelections{Pool: s.pool}, Now: cfg.now,
@@ -157,7 +160,7 @@ func newConfiguredServer(t *testing.T, cfg serverConfig) *startServer {
 		}
 	}
 	planningapi.RegisterRoutes(router, services)
-	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast}
+	return &startServer{store: s, router: router, tokens: tokens, contracts: contractschema.New(t), forecasts: forecast, reported: reported}
 }
 
 // post sends POST /planning-sessions as the account, or signed out when it is
