@@ -45,6 +45,10 @@ The model keys, the database URL and every other secret exist only in the backen
 
 We have not rehearsed a rollback on production. The full procedure is in [deployment-and-recovery.md](tests/operations/deployment-and-recovery.md).
 
+## Walkthrough recording
+
+The recording is in this folder: <https://drive.google.com/drive/folders/1tvYayG1Sj2MoUaIN1F5hGGvQ1vWIssJ5?usp=sharing>. Anyone with the link can view it. It is recorded after the commit is tagged `pa5`.
+
 ## The rest of the scope
 
 No part of brief section 4 was cut, so no product-owner decision is listed. Every part below is built and deployed. The frontend is `https://tripmind-5bn.pages.dev` and the backend `https://tripmind-backend-ioks.onrender.com`. The accounts are in `ACCESS.md`.
