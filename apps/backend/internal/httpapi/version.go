@@ -20,7 +20,8 @@ var (
 )
 
 // hostRevision is the commit the host says it deployed. It is used when the
-// build command does not inject buildRevision.
+// build command does not inject buildRevision. Render deploys on its own only
+// when a push changes apps/backend, so this can be older than main.
 var hostRevision string
 
 // SetHostRevision sets the commit reported by the host. Call it at startup,
