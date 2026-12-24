@@ -80,7 +80,7 @@ Raw counters after both batches (30 runs, all `completed`): 6 repair rounds, 28 
 | Dashboard: plans per hour, p50/p90, correct-structure share, repair rounds, blocked violations, limit exits, model errors and timeouts, spend against cap | Met | Screenshots 01 and 06 |
 | One SLO written in `PA5.md` | Met | `PA5.md`, _Service level objective_ |
 | Alert on the SLO | Met | Rule `tripmind-plan-slo` (screenshot 05), plus alerts for limit exits, model errors or timeouts, and spend above 80% of the cap (screenshot 08) |
-| Alert has fired at least once, with a notification or history time that matches the logs | Met (rehearsal) | Declared drill on 2026-12-21: firing 13:34:30 UTC, email notification 13:37:02 UTC, restored 13:38:42 UTC, over the runs listed above (see [Alert drill](#alert-drill), screenshots 09–11). |
+| Alert has fired at least once, with a notification or history time that matches the logs | Met | Real breaches on 2026-12-24: firing 06:06:30 UTC and 07:47:30 UTC, emails 06:07:11 UTC and 07:48:14 UTC ([14-slo-alert-real-breach.jpg](evidence/screenshots/14-slo-alert-real-breach.jpg), times in UTC+7). Declared drill on 2026-12-21: firing 13:34:30 UTC, email notification 13:37:02 UTC, restored 13:38:42 UTC, over the runs listed above (see [Alert drill](#alert-drill), screenshots 09–11). |
 | No API key, member name or email in readable logs | Met | 24 h Loki scan on 2026-12-21: 0 of 1,241 lines matched `@`, `tripmind.test`, `bearer`, `authorization`, `api key`, `glsa_`, `sk-` or `password`, or the display names of the four `PA3 Demo Group` members |
 | Read-only access in `ACCESS.md` | Met | `ACCESS.md` (not committed) holds a Grafana Cloud Viewer account made for marking; template in [access-additions.md](access-additions.md) |
 

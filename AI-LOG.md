@@ -726,3 +726,18 @@ Changed: the study template said the times could be read from log lines, but pla
 Rejected: filling in times, a participant or a verdict for the comparison before anyone has run it; claiming points for criterion 4 in the self-assessment.
 By hand: none recorded.
 ```
+
+---
+
+## 2026-12-24 — PA#5 Agent Against Manual Mode, Ten Requests (`docs/pa5-results`)
+
+- **Member:** Nguyễn Thành Tiến
+
+```text
+Tool: Claude Code (Claude Opus 5.6), with Claude in Chrome
+Asked for: set up the ten requests on the deployment, read the times from Grafana, find out why the agent kept failing, and write up the results.
+Kept: docs/manual-vs-agent.md with ten requests in both modes, 4 failed agent sessions and their raw event lines. The times were first read from the dashboard and then recomputed from one exported log file; they agree. The target was missed: median 1.08, or 0.64 with later reruns of d02 and d04. Local repeats on the production model showed the provider counting about half the input tokens for the same request when it failed (d01 5,478 against 10,901), and the version before PR #927 failed too, so our last change was not the cause.
+Changed: the plan alternated which mode goes first; while the agent was failing, d03, d07 and d09 moved to manual first, and the report says so. The rule that a first session without a Save counts as not completed was fixed before the d04 rerun, so the reruns could not replace the failures. The assistant's first draft of the report gave the wrong reason for eight manual-first requests; checking it against the plan showed that five of them were manual first from the start.
+Rejected: having the assistant do the timed runs under the member's name; the rubric asks for a named person. A change to the prompt during the outage: the unchanged prompt passed again at 15:15, so the test could not show that the change helped.
+By hand: every run from the start of the session to Save. The member also raised the daily limit for individual runs from 5 to 20.
+```
