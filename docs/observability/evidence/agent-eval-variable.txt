@@ -1,0 +1,8 @@
+# GET /repos/phatnguyen975/tripmind/actions/variables/AGENT_EVAL_ENABLED
+# Read on 2026-12-24T10:21:34Z. Setting the variable again replaces updated_at.
+{
+  "name": "AGENT_EVAL_ENABLED",
+  "value": "false",
+  "created_at": "2026-12-21T04:58:48Z",
+  "updated_at": "2026-12-21T14:00:46Z"
+}

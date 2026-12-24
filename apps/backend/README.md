@@ -305,4 +305,4 @@ npm run openapi:lint
 
 ## Deploy
 
-For Render, set the service root to `apps/backend`, build with `go build -o server ./cmd/server`, start with `./server`, and use `/health` as the health check path. `GET /version` reports the commit in `RENDER_GIT_COMMIT`, which Render sets, unless the build injects a revision with `-ldflags`. See [Render Web Services](https://render.com/docs/web-services#port-binding).
+For Render, set the service root to `apps/backend`, build with `go build -o server ./cmd/server`, start with `./server`, and use `/health` as the health check path. `GET /version` reports the commit in `RENDER_GIT_COMMIT`, which Render sets, unless the build injects a revision with `-ldflags`. Because of the service root, Render [deploys on its own](https://render.com/docs/monorepo-support) only when a push changes a file in `apps/backend`. After any other merge, deploy the latest commit by hand to keep the backend and web revisions equal. See [Render Web Services](https://render.com/docs/web-services#port-binding).
