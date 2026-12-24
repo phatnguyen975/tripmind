@@ -741,3 +741,18 @@ Changed: the plan alternated which mode goes first; while the agent was failing,
 Rejected: having the assistant do the timed runs under the member's name; the rubric asks for a named person. A change to the prompt during the outage: the unchanged prompt passed again at 15:15, so the test could not show that the change helped.
 By hand: every run from the start of the session to Save. The member also raised the daily limit for individual runs from 5 to 20.
 ```
+
+---
+
+## 2026-12-24 — PA#5 Final Check Before the Tag (`docs/pa5-final`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.6)
+Asked for: find out why production ran a newer web build than backend, score the submission against the rubric, and update the records.
+Kept: the deployment steps in PA5.md and apps/backend/README.md now say when Render deploys on its own; the self-assessment; a saved copy of the update time of AGENT_EVAL_ENABLED, which the post-mortem timeline cites and which turning the evaluation back on would replace.
+Changed: PA5.md, drafted by the assistant, said that Render deploys every merge to main. GET /version still returned dc22e7f6 after PR #928 while the web build was b242f519. That PR changed no file in apps/backend, and Render's documentation says such a push does not start a deploy.
+Rejected: the assistant's lower score for criterion 2, which rested on records that did not mention the team's own test of the write flows.
+By hand: the team tried the write flows of criterion 2 on the deployment.
+```

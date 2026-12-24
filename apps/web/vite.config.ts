@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 
 // Cloudflare Pages sets CF_PAGES_COMMIT_SHA to the commit it builds. Such a
 // build reports that commit and its own time, unless it sets them itself.
+// Pages builds every push to main, so the web can be newer than the backend.
 const { VITE_APP_REVISION, VITE_APP_BUILT_AT, CF_PAGES_COMMIT_SHA } =
   process.env;
 const define: Record<string, string> = {};

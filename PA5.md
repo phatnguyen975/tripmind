@@ -23,7 +23,7 @@ The backend is on Render's free tier. After an idle period, the first request ca
    goose -env none -dir db/migrations up
    ```
 
-3. Render and Cloudflare Pages build and deploy `main` on their own. Render builds `apps/backend` with `go build -o server ./cmd/server` and starts `./server`. Cloudflare Pages builds `apps/web` with `npm run build` and serves `dist`.
+3. Cloudflare Pages builds and deploys every push to `main`. Render deploys on its own only when the push changes a file in `apps/backend`, its root directory. After any other merge, open the backend service in the Render dashboard and select **Manual Deploy → Deploy latest commit**, or `GET /version` keeps the older commit. Render builds `apps/backend` with `go build -o server ./cmd/server` and starts `./server`. Cloudflare Pages builds `apps/web` with `npm run build` and serves `dist`.
 4. Check that `GET /version` and the web footer show the new commit.
 
 ### Where each environment is configured
