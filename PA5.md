@@ -80,3 +80,7 @@ Supporting alerts in group `tripmind-planner`, each evaluated every minute and r
 No log line, span or metric holds the model API key, prompts or responses, or a member's name or email address. Only places and interests reach the model, as section 3 of the brief requires. Run IDs are never metric labels.
 
 On 2026-12-21 we scanned all 1,241 `tripmind-backend` log lines from the previous 24 hours. None contained `@`, `tripmind.test`, `bearer`, `authorization`, an API key or `password`, and none contained the display names of the demo group's members.
+
+## Incident post-mortem
+
+[Planner dashboard undercounted runs, and traces showed every step as 0 µs](docs/postmortem/2026-12-21-planner-telemetry-undercount.md): a real defect in production on 2026-12-21, fixed in [PR #923](https://github.com/phatnguyen975/tripmind/pull/923).
