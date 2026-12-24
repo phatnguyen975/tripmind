@@ -191,6 +191,32 @@ describe("Footer release revision (FEAT-013-T03.3)", () => {
     expect(valueOf(dialog, copy.vi.builtAt)).toBe("Chưa đóng gói (dev)");
   });
 
+  it("shows the web build time when a matching backend has none", async () => {
+    serveVersion(WEB, null);
+    const user = userEvent.setup();
+    renderShell();
+
+    const dialog = await openDialog(user);
+
+    await waitFor(() =>
+      expect(valueOf(dialog, copy.vi.parity)).toBe(copy.vi.matched),
+    );
+    expect(valueOf(dialog, copy.vi.builtAt)).toBe(WEB_BUILT_AT);
+  });
+
+  it("does not show the web build time for a different backend", async () => {
+    serveVersion("a".repeat(40), null);
+    const user = userEvent.setup();
+    renderShell();
+
+    const dialog = await openDialog(user);
+
+    await waitFor(() =>
+      expect(valueOf(dialog, copy.vi.backend)).toBe("a".repeat(40)),
+    );
+    expect(valueOf(dialog, copy.vi.builtAt)).toBe("Chưa đóng gói (dev)");
+  });
+
   it("shows that it is still loading while the backend has not answered", async () => {
     server.use(http.get(`${api}/version`, () => delay("infinite")));
     const user = userEvent.setup();

@@ -99,7 +99,10 @@ function RevisionDetails({ status, backend, recheck }: ReleaseRevision) {
       }) satisfies Record<string, { label: string; tone: StatusTone }>
     )[value ?? "loading"];
   const parity = parityOf(status);
-  const builtAt = backend ? backend.builtAt : appBuiltAt;
+  // The host gives the backend no build time. The web's own time stands in for
+  // it, except when the two are different builds.
+  const builtAt =
+    backend?.builtAt ?? (status === "mismatch" ? null : appBuiltAt);
 
   const checkAgain = async () => {
     const found = await recheck();

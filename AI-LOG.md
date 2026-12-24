@@ -674,3 +674,40 @@ Changed: the first two Explore links opened an empty Tempo query, and the screen
 Rejected: committing the app screenshots of the proposal, the schedule and the companions page, because they show member names; they stay in the local evidence folder. Auto-merge for #924, which the repository does not allow.
 By hand: signed in to the web app with an own account for the run; asked for the merge of #923.
 ```
+
+---
+
+## PA#5 — Production Model and Measured Cost
+
+- **Model in production:** `levuphong2909/gemini-3.8-flash-high`. The figures at the top of this file are the PA#3 estimate for an earlier model.
+- **Measured cost:** 30 agent runs on the deployment on 2026-12-21 added 8,989 micro-USD to the counter `tripmind_planning_model_spend_total`. That is about `$0.0003` per plan, against a cap of `$1` per day. The backend computes this from the reported tokens and the configured prices; it is not a provider invoice. The runs are listed in [docs/observability/README.md](docs/observability/README.md).
+
+---
+
+## 2026-12-24 — PA#5 Incident Post-Mortem (`faa2c86`)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.6)
+Asked for: explain what the post-mortem must contain, find a real incident in our history, and write all seven sections.
+Kept: docs/postmortem/2026-12-21-planner-telemetry-undercount.md, on the 0 µs trace spans and the counters that lost their first increment. Commit, merge and CI times were checked against git and GitHub. The dashboard loss (28 blocked violations shown as 16) was read from the saved screenshot and compared with the recorded raw counters.
+Changed: the first draft said nobody had compared a production trace with a known run before December 21. Nothing proves that, so it now says we have no record of it. The assistant also found that the evaluation of PR #923 failed on the project set and that the PR was merged after the evaluation was turned off; the post-mortem states this.
+Rejected: two other incidents, the lost session after a reload (PR #788) and the missing plan for a large group (PR #791), because their start or their effect on production had less evidence.
+By hand: kept the evaluation off until after the submission because of the model budget.
+```
+
+---
+
+## 2026-12-24 — PA#5 Deployed Revision, Build Time and Deployment Notes (`9da3de5`, `af796f4`, PR #926)
+
+- **Member:** Thái Minh Huy
+
+```text
+Tool: Claude Code (Claude Opus 5.6)
+Asked for: check PA5 criteria 1 and 2, make /version and the web footer show the deployed commit without access to the host dashboards, show the build time, and document deployment and rollback in PA5.md.
+Kept: the backend falls back to RENDER_GIT_COMMIT and the web build to CF_PAGES_COMMIT_SHA; a Cloudflare Pages build records its own time; the deployment section of PA5.md. A local production build and server, given the host variables, showed matching revisions and the build time in the footer.
+Changed: the assistant first proposed new build commands in the Render and Cloudflare dashboards; the fix moved into the code so that it needs no dashboard access. It also expected a web build time to be enough, but the popover showed the backend's empty value. The first fallback then showed the web's time for a different backend revision; the new test "does not show the web build time for a different backend" caught it.
+Rejected: scoring criterion 1 as complete from the readiness record, which marks revision parity as verified while the deployment still returned "dev".
+By hand: asked to see the footer in a browser before the change was committed, which showed the missing build time.
+```

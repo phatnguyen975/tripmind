@@ -305,4 +305,4 @@ npm run openapi:lint
 
 ## Deploy
 
-For Render, set the service root to `apps/backend`, build with `go build -o server ./cmd/server`, start with `./server`, and use `/health` as the health check path. See [Render Web Services](https://render.com/docs/web-services#port-binding).
+For Render, set the service root to `apps/backend`, build with `go build -o server ./cmd/server`, start with `./server`, and use `/health` as the health check path. `GET /version` reports the commit in `RENDER_GIT_COMMIT`, which Render sets, unless the build injects a revision with `-ldflags`. See [Render Web Services](https://render.com/docs/web-services#port-binding).

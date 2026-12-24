@@ -19,6 +19,16 @@ var (
 	buildTime     = ""
 )
 
+// hostRevision is the commit the host says it deployed. It is used when the
+// build command does not inject buildRevision.
+var hostRevision string
+
+// SetHostRevision sets the commit reported by the host. Call it at startup,
+// before anything reads the revision.
+func SetHostRevision(revision string) {
+	hostRevision = revision
+}
+
 // BuildInfo holds process-level release metadata returned by GET /version.
 type BuildInfo struct {
 	Revision      string  `json:"revision"`
@@ -67,10 +77,18 @@ func isLowerHexSHA40(s string) bool {
 
 func version(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, resolveBuildInfo(buildRevision, buildTime))
+	c.JSON(http.StatusOK, currentBuildInfo())
 }
 
 // BuildRevision returns the revision that GET /version reports.
 func BuildRevision() string {
-	return resolveBuildInfo(buildRevision, buildTime).Revision
+	return currentBuildInfo().Revision
+}
+
+func currentBuildInfo() BuildInfo {
+	revision := buildRevision
+	if !isLowerHexSHA40(revision) {
+		revision = hostRevision
+	}
+	return resolveBuildInfo(revision, buildTime)
 }

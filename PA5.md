@@ -1,5 +1,50 @@
 # PA5 — Final build, running and observed
 
+## Deployment
+
+| Item | Value |
+| --- | --- |
+| Web app | <https://tripmind-5bn.pages.dev> (Cloudflare Pages) |
+| Backend | <https://tripmind-backend-ioks.onrender.com> (Render) |
+| Version endpoint | <https://tripmind-backend-ioks.onrender.com/version> |
+| Submitted revision | The commit tagged `pa5` |
+
+`revision` in `GET /version` is the full hash of the commit that the backend runs. The web footer shows the hash of the web build. Select it to compare the two. Both should equal the output of `git rev-parse 'pa5^{commit}'`.
+
+The backend is on Render's free tier. After an idle period, the first request can take up to about 60 seconds.
+
+### How to deploy
+
+1. Merge a pull request into `main` after its _Application CI Gate_ check passes.
+2. If the change adds a database migration, apply it to Neon **before** the merge. From `apps/backend`, with `GOOSE_DRIVER` and `GOOSE_DBSTRING` set for the target database:
+
+   ```sh
+   goose -env none -dir db/migrations status
+   goose -env none -dir db/migrations up
+   ```
+
+3. Render and Cloudflare Pages build and deploy `main` on their own. Render builds `apps/backend` with `go build -o server ./cmd/server` and starts `./server`. Cloudflare Pages builds `apps/web` with `npm run build` and serves `dist`.
+4. Check that `GET /version` and the web footer show the new commit.
+
+### Where each environment is configured
+
+| Environment | Backend | Web |
+| --- | --- | --- |
+| Local | `apps/backend/.env`, copied from [`.env.example`](apps/backend/.env.example) | `apps/web/.env`, copied from [`.env.example`](apps/web/.env.example) |
+| CI | [`.github/workflows/`](.github/workflows). The model settings for the evaluation are GitHub Actions secrets, and the repository variable `AGENT_EVAL_ENABLED` turns the evaluation on or off. | [`.github/workflows/`](.github/workflows) |
+| Production | Render → the backend service → Environment | Cloudflare Pages → the project → Settings → Variables |
+
+The model keys, the database URL and every other secret exist only in the backend's settings. A `VITE_*` value is public, because it becomes part of the web build. The `.env` files are not committed.
+
+### How to go back to the previous release
+
+1. Check whether the current release added a migration that the previous one cannot run on. If it did, do not roll back: fix forward or restore the database, as described in [Incompatible Rollback Refusal & Forward Recovery](tests/operations/deployment-and-recovery.md#4-incompatible-rollback-refusal--forward-recovery-ac-029).
+2. In the Render dashboard, open the backend service, choose the previous successful deploy and select **Rollback**.
+3. In the Cloudflare Pages dashboard, open **Deployments** and roll back to the deployment of the same commit.
+4. Check that `GET /version` and the web footer show the previous commit, then sign in and open a place and a group.
+
+We have not rehearsed a rollback on production. The full procedure is in [deployment-and-recovery.md](tests/operations/deployment-and-recovery.md).
+
 ## The rest of the scope
 
 No part of brief section 4 was cut, so no product-owner decision is listed. Every part below is built and deployed. The frontend is `https://tripmind-5bn.pages.dev` and the backend `https://tripmind-backend-ioks.onrender.com`. The accounts are in `ACCESS.md`.
@@ -80,3 +125,11 @@ Supporting alerts in group `tripmind-planner`, each evaluated every minute and r
 No log line, span or metric holds the model API key, prompts or responses, or a member's name or email address. Only places and interests reach the model, as section 3 of the brief requires. Run IDs are never metric labels.
 
 On 2026-12-21 we scanned all 1,241 `tripmind-backend` log lines from the previous 24 hours. None contained `@`, `tripmind.test`, `bearer`, `authorization`, an API key or `password`, and none contained the display names of the demo group's members.
+
+## Agent against manual mode
+
+The comparison of both modes on ten requests, with its method and results, is in [docs/manual-vs-agent.md](docs/manual-vs-agent.md).
+
+## Incident post-mortem
+
+[Planner dashboard undercounted runs, and traces showed every step as 0 µs](docs/postmortem/2026-12-21-planner-telemetry-undercount.md): a real defect in production on 2026-12-21, fixed in [PR #923](https://github.com/phatnguyen975/tripmind/pull/923).

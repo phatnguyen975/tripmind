@@ -54,6 +54,8 @@ func run(ctx context.Context, get config.Settings, opts runOptions) error {
 		return fmt.Errorf("load server configuration: %w", err)
 	}
 
+	// Render sets this to the commit it deployed.
+	httpapi.SetHostRevision(get("RENDER_GIT_COMMIT"))
 	exportSettings, err := get.Telemetry()
 	if err != nil {
 		return fmt.Errorf("load telemetry configuration: %w", err)
