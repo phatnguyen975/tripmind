@@ -280,7 +280,7 @@ export function GoogleAuthButton({
           ref={hostRef}
           hidden={preparation === "ready" && pending}
           inert={disabled || pending}
-          className={`mx-auto grid w-fit max-w-full min-w-0 place-items-center rounded-sm ring-offset-2 ring-offset-[var(--surface)] transition-shadow duration-[var(--motion)] [&>*]:max-w-full [&_iframe]:max-w-none ${
+          className={`mx-auto grid w-fit max-w-full min-w-0 place-items-center rounded-sm ring-offset-2 ring-offset-[var(--surface)] transition-shadow duration-[var(--motion)] [color-scheme:light] [&>*]:max-w-full [&_iframe]:max-w-none ${
             showProvider && !disabled
               ? "hover:ring-2 hover:ring-[var(--route)] focus-within:ring-2 focus-within:ring-[var(--focus)]"
               : ""
