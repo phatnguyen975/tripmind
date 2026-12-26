@@ -29,6 +29,9 @@ interface GisCredentialResponse {
   credential?: string;
 }
 
+export type GoogleButtonText =
+  "continue_with" | "signin_with" | "signup_with" | "signin";
+
 interface GoogleAccountsIdApi {
   initialize: (config: {
     client_id: string;
@@ -43,7 +46,7 @@ interface GoogleAccountsIdApi {
       theme: "outline" | "outline_dark";
       type: "standard" | "icon";
       size: "large";
-      text: "continue_with";
+      text: GoogleButtonText;
       shape: "rectangular";
       logo_alignment: "center";
       width?: string;

@@ -345,7 +345,7 @@ export function AppShell({ onSignOut }: AppShellProps) {
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-[94rem] flex-1 flex-col justify-center px-[var(--gutter)] py-7 sm:py-12"
+        className="mx-auto flex w-full max-w-[94rem] flex-1 flex-col justify-center px-[var(--gutter)] py-7 focus:outline-none sm:py-12"
       >
         <Outlet />
       </main>

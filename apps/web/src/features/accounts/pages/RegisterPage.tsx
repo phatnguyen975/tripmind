@@ -196,6 +196,7 @@ export function RegisterPage({
           label={msg.passwordLabel}
           required
           autoComplete="new-password"
+          placeholder={msg.passwordPlaceholder}
           hint={msg.passwordGuidance}
           showLabel={t("common.showPassword")}
           hideLabel={t("common.hidePassword")}
@@ -221,6 +222,7 @@ export function RegisterPage({
 
       <GoogleAuthSection
         orLabel={msg.orDivider}
+        providerText="signup_with"
         buttonLabel={msg.continueWithGoogle}
         loadingLabel={msg.continuingWithGoogle}
         isPending={googleSignIn.isPending}

@@ -38,7 +38,7 @@ export function SignInRoute() {
   const title = locale === "vi" ? "Đăng nhập" : "Sign in";
   const subtitle =
     locale === "vi"
-      ? "Chào mừng bạn quay lại. Hãy tiếp tục hành trình của mình."
+      ? "Chào mừng quay lại. Tiếp tục hành trình của bạn."
       : "Welcome back. Continue your journey.";
 
   return (

@@ -28,9 +28,6 @@ export function RequireAuth() {
 export function RedirectIfAuthenticated() {
   const { status } = useSession();
 
-  if (status === "restoring") {
-    return <RestoringFallback />;
-  }
   if (status === "authenticated") {
     return <Navigate to={postSignInPath()} replace />;
   }

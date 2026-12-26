@@ -14,6 +14,7 @@ import { getAccountMessages } from "../locales/messages";
 import {
   loadGisApi,
   requestGooglePopupCredential,
+  type GoogleButtonText,
   type GoogleCredential,
   type GooglePromptFn,
 } from "../model/googleIdentityClient";
@@ -22,6 +23,7 @@ export interface GoogleAuthButtonProps {
   httpClient: HttpClient;
   googleClientId?: string;
   googlePrompt?: GooglePromptFn;
+  providerText?: GoogleButtonText;
   buttonLabel: string;
   loadingLabel: string;
   isPending: boolean;
@@ -35,6 +37,7 @@ export function GoogleAuthButton({
   httpClient,
   googleClientId,
   googlePrompt,
+  providerText = "continue_with",
   buttonLabel,
   loadingLabel,
   isPending,
@@ -132,7 +135,9 @@ export function GoogleAuthButton({
         let previousTheme: "outline" | "outline_dark" | undefined;
         const renderButton = () => {
           if (disposed || exchanged || Date.now() >= expiresAt) return;
-          const width = Math.min(container.clientWidth, 400);
+          const measuredWidth =
+            container.getBoundingClientRect().width || container.clientWidth;
+          const width = Math.min(Math.floor(measuredWidth), 400);
           const theme =
             getComputedStyle(root).colorScheme === "dark"
               ? "outline_dark"
@@ -142,17 +147,41 @@ export function GoogleAuthButton({
           previousWidth = width;
           previousTheme = theme;
           const compact = width < 200;
-          element.replaceChildren();
-          gis.renderButton(element, {
-            theme,
-            type: compact ? "icon" : "standard",
-            size: "large",
-            shape: "rectangular",
-            logo_alignment: "center",
-            text: "continue_with",
-            width: compact ? undefined : String(width),
-            locale,
-          });
+          const renderVariant = (
+            type: "standard" | "icon",
+            text: GoogleButtonText,
+          ) => {
+            element.replaceChildren();
+            gis.renderButton(element, {
+              theme,
+              type,
+              size: "large",
+              shape: "rectangular",
+              logo_alignment: "center",
+              text,
+              width: type === "icon" ? undefined : String(width),
+              locale,
+            });
+          };
+          const buttonOverflows = () => {
+            const rendered = element.querySelector<HTMLElement>(
+              '[role="button"], button',
+            );
+            return rendered
+              ? rendered.getBoundingClientRect().width > width + 1
+              : false;
+          };
+          if (compact) {
+            renderVariant("icon", providerText);
+          } else {
+            renderVariant("standard", providerText);
+            if (buttonOverflows() && providerText === "continue_with") {
+              renderVariant("standard", "signin_with");
+            }
+            if (buttonOverflows()) {
+              renderVariant("icon", providerText);
+            }
+          }
         };
         renderButton();
         let renderFrame: number | undefined;
@@ -199,7 +228,15 @@ export function GoogleAuthButton({
       stopObserving?.();
       host.replaceChildren();
     };
-  }, [clientId, httpClient, locale, prepareAgain, revision, useProviderButton]);
+  }, [
+    clientId,
+    httpClient,
+    locale,
+    prepareAgain,
+    providerText,
+    revision,
+    useProviderButton,
+  ]);
 
   const pending =
     isPending ||
@@ -243,7 +280,7 @@ export function GoogleAuthButton({
           ref={hostRef}
           hidden={preparation === "ready" && pending}
           inert={disabled || pending}
-          className={`mx-auto grid w-fit max-w-full min-w-0 place-items-center rounded-sm ring-offset-2 ring-offset-[var(--surface)] transition-shadow duration-[var(--motion)] [&>*]:max-w-full [&_iframe]:max-w-full ${
+          className={`mx-auto grid w-fit max-w-full min-w-0 place-items-center rounded-sm ring-offset-2 ring-offset-[var(--surface)] transition-shadow duration-[var(--motion)] [&>*]:max-w-full [&_iframe]:max-w-none ${
             showProvider && !disabled
               ? "hover:ring-2 hover:ring-[var(--route)] focus-within:ring-2 focus-within:ring-[var(--focus)]"
               : ""

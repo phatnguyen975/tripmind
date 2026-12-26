@@ -6,8 +6,9 @@ export const accountMessages = {
     signInTitle: "Đăng nhập",
     signInSubtitle: "Tiếp tục với tài khoản TripMind của bạn.",
     emailLabel: "Email",
-    emailPlaceholder: "user@tripmind.com",
+    emailPlaceholder: "Nhập email của bạn",
     passwordLabel: "Mật khẩu",
+    passwordPlaceholder: "Nhập mật khẩu của bạn",
     signInSubmit: "Đăng nhập",
     signingIn: "Đang đăng nhập…",
     emailRequired: "Vui lòng nhập địa chỉ email.",
@@ -61,7 +62,7 @@ export const accountMessages = {
     } satisfies Record<AccountRole, string>,
     registerTitle: "Tạo tài khoản",
     registerSubtitle: "Đăng ký tài khoản TripMind bằng email của bạn.",
-    displayNamePlaceholder: "Tên hiển thị",
+    displayNamePlaceholder: "Nhập tên hiển thị của bạn",
     displayNameRequired: "Vui lòng nhập tên hiển thị.",
     displayNameTooLong: "Tên hiển thị tối đa 120 ký tự.",
     passwordGuidance:
@@ -82,7 +83,7 @@ export const accountMessages = {
     verifyExpiryHint:
       "Mã có hiệu lực trong 10 phút. Nếu bạn tải lại trang, hãy nhập lại mật khẩu để hoàn tất.",
     codeLabel: "Mã xác thực",
-    codePlaceholder: "012345",
+    codePlaceholder: "Nhập mã xác thực của bạn",
     codeRequired: "Vui lòng nhập mã xác thực.",
     codeTooLong: "Mã xác thực tối đa 32 ký tự.",
     verifySubmit: "Xác thực và tiếp tục",
@@ -142,6 +143,7 @@ export const accountMessages = {
     recoverySendAnother: "Gửi lại yêu cầu",
     recoveryResetTitle: "Tạo mật khẩu mới",
     newPasswordLabel: "Mật khẩu mới",
+    newPasswordPlaceholder: "Nhập mật khẩu mới của bạn",
     recoveryResetSubmit: "Cập nhật mật khẩu",
     recoveryResetting: "Đang cập nhật…",
     passwordResetNotice:
@@ -158,8 +160,9 @@ export const accountMessages = {
     signInTitle: "Sign in",
     signInSubtitle: "Continue with your TripMind account.",
     emailLabel: "Email",
-    emailPlaceholder: "user@tripmind.com",
+    emailPlaceholder: "Enter your email",
     passwordLabel: "Password",
+    passwordPlaceholder: "Enter your password",
     signInSubmit: "Sign in",
     signingIn: "Signing in…",
     emailRequired: "Enter your email address.",
@@ -212,7 +215,7 @@ export const accountMessages = {
     } satisfies Record<AccountRole, string>,
     registerTitle: "Create account",
     registerSubtitle: "Register a TripMind account with your email.",
-    displayNamePlaceholder: "Display name",
+    displayNamePlaceholder: "Enter your display name",
     displayNameRequired: "Enter your display name.",
     displayNameTooLong: "Display name must be 120 characters or fewer.",
     passwordGuidance:
@@ -223,7 +226,7 @@ export const accountMessages = {
     registering: "Creating account…",
     registrationUnavailable:
       "Registration is unavailable for this address. Sign in for an existing account or resume verification from the original tab.",
-    noAccountPrompt: "New to TripMind?",
+    noAccountPrompt: "Don’t have an account?",
     createAccountLink: "Create account",
     hasAccountPrompt: "Already have an account?",
     signInLink: "Sign in",
@@ -234,7 +237,7 @@ export const accountMessages = {
     verifyExpiryHint:
       "Codes expire in 10 minutes. If you reloaded this tab, enter your password again to finish.",
     codeLabel: "Verification code",
-    codePlaceholder: "012345",
+    codePlaceholder: "Enter your verification code",
     codeRequired: "Enter the verification code from your email.",
     codeTooLong: "Verification code must be 32 characters or fewer.",
     verifySubmit: "Verify and continue",
@@ -292,6 +295,7 @@ export const accountMessages = {
     recoverySendAnother: "Send another request",
     recoveryResetTitle: "Create a new password",
     newPasswordLabel: "New password",
+    newPasswordPlaceholder: "Enter your new password",
     recoveryResetSubmit: "Update password",
     recoveryResetting: "Updating…",
     passwordResetNotice:

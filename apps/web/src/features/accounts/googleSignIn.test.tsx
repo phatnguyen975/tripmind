@@ -238,4 +238,181 @@ describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
     await screen.findByText(/không thể xác thực google/i);
     expect(onSignedIn).not.toHaveBeenCalled();
   });
+
+  it("renders the GIS button at full container width up to 400px without clamping Google's wider iframe", async () => {
+    const renderButton = vi.fn((host: HTMLElement, options: unknown) => {
+      void options;
+      const wrapper = document.createElement("div");
+      const iframe = document.createElement("iframe");
+      iframe.title = "Continue with Google";
+      wrapper.append(iframe);
+      host.append(wrapper);
+    });
+    const initialize = vi.fn();
+    const originalGoogle = window.google;
+    const originalResizeObserver = globalThis.ResizeObserver;
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({
+        width: 398.4,
+        height: 44,
+        top: 0,
+        right: 398.4,
+        bottom: 44,
+        left: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    window.google = {
+      accounts: {
+        id: {
+          initialize,
+          renderButton,
+        },
+      },
+    };
+
+    server.use(
+      http.post(`${API_BASE}/accounts/session/google/attempts`, () =>
+        HttpResponse.json(
+          {
+            attemptRef: "att-gis-width",
+            nonce: "nonce-gis-width",
+            expiresAt: new Date(Date.now() + 300_000).toISOString(),
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+
+    try {
+      const client = makeClient();
+      renderWithProviders(
+        <Routes>
+          <Route
+            path="/signin"
+            element={
+              <SignInPage
+                httpClient={client}
+                googleClientId="client-id"
+                onSignedIn={vi.fn()}
+              />
+            }
+          />
+        </Routes>,
+      );
+
+      await waitFor(() => expect(renderButton).toHaveBeenCalledTimes(1));
+      expect(renderButton.mock.calls[0]?.[1]).toMatchObject({
+        type: "standard",
+        text: "signin_with",
+        width: "398",
+      });
+
+      const host = renderButton.mock.calls[0]?.[0] as HTMLElement;
+      expect(host.className).not.toContain("[&_iframe]:max-w-full");
+      expect(host.className).toContain("[&_iframe]:max-w-none");
+    } finally {
+      rectSpy.mockRestore();
+      window.google = originalGoogle;
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
+
+  it("falls back to compact icon mode when Google's rendered button still overflows a narrow container", async () => {
+    const renderButton = vi.fn(
+      (host: HTMLElement, options: { type: string; width?: string }) => {
+        const button = document.createElement("div");
+        button.setAttribute("role", "button");
+        button.getBoundingClientRect = () =>
+          ({
+            width: options.type === "icon" ? 40 : 298,
+            height: 40,
+            top: 0,
+            right: options.type === "icon" ? 40 : 298,
+            bottom: 40,
+            left: 0,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+          }) as DOMRect;
+        host.append(button);
+      },
+    );
+    const originalGoogle = window.google;
+    const originalResizeObserver = globalThis.ResizeObserver;
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({
+        width: 246,
+        height: 44,
+        top: 0,
+        right: 246,
+        bottom: 44,
+        left: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      });
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    window.google = {
+      accounts: {
+        id: {
+          initialize: vi.fn(),
+          renderButton,
+        },
+      },
+    };
+
+    server.use(
+      http.post(`${API_BASE}/accounts/session/google/attempts`, () =>
+        HttpResponse.json(
+          {
+            attemptRef: "att-gis-narrow",
+            nonce: "nonce-gis-narrow",
+            expiresAt: new Date(Date.now() + 300_000).toISOString(),
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+
+    try {
+      const client = makeClient();
+      renderWithProviders(
+        <Routes>
+          <Route
+            path="/signin"
+            element={
+              <SignInPage
+                httpClient={client}
+                googleClientId="client-id"
+                onSignedIn={vi.fn()}
+              />
+            }
+          />
+        </Routes>,
+      );
+
+      await waitFor(() =>
+        expect(renderButton.mock.calls.at(-1)?.[1]).toMatchObject({
+          type: "icon",
+        }),
+      );
+    } finally {
+      rectSpy.mockRestore();
+      window.google = originalGoogle;
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
 });

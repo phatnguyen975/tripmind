@@ -82,6 +82,15 @@ describe("Shared header Discover link (T04.2-A)", () => {
       screen.getByRole("navigation", { name: "Main navigation" }),
     ).toContainElement(link);
   });
+
+  it("keeps #main focusable for skip-link navigation without showing a focus outline", () => {
+    renderShellAt("/signin");
+
+    const main = screen.getByRole("main");
+    expect(main).toHaveAttribute("id", "main");
+    expect(main).toHaveAttribute("tabindex", "-1");
+    expect(main.className).toContain("focus:outline-none");
+  });
 });
 
 describe("Shared header Stop reports link (FEAT-011-T04.2)", () => {

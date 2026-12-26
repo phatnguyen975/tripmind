@@ -141,6 +141,7 @@ export function PasswordResetPage({
         label={msg.newPasswordLabel}
         required
         autoComplete="new-password"
+        placeholder={msg.newPasswordPlaceholder}
         hint={msg.passwordGuidance}
         showLabel={t("common.showPassword")}
         hideLabel={t("common.hidePassword")}
