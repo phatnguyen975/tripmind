@@ -177,8 +177,51 @@ test("matches the Google button language, width and theme to the sign-in page", 
   await expect(vietnamese).toHaveAttribute("data-variant", "standard");
 
   await page.setViewportSize({ width: 1280, height: 800 });
+  const submitButton = signInForm.locator('button[type="submit"]');
+  await expect
+    .poll(async () => {
+      const [googleBox, submitBox] = await Promise.all([
+        vietnamese.boundingBox(),
+        submitButton.boundingBox(),
+      ]);
+      if (!googleBox || !submitBox) return -1;
+      return Math.abs(
+        Math.round(googleBox.width) - Math.round(submitBox.width),
+      );
+    })
+    .toBeLessThanOrEqual(1);
+  const desktopGoogleBox = (await vietnamese.boundingBox())!;
+  expect(desktopGoogleBox.width).toBeGreaterThanOrEqual(360);
+  expect(desktopGoogleBox.width).toBeLessThanOrEqual(400);
+
+  const authIntro = page.locator("main section").first();
+  const authPanel = page.locator('main [aria-labelledby="screen-title"]');
+  const [introBox, panelBox] = await Promise.all([
+    authIntro.boundingBox(),
+    authPanel.boundingBox(),
+  ]);
+  expect(panelBox!.width).toBeLessThanOrEqual(464);
+  expect(panelBox!.x - (introBox!.x + introBox!.width)).toBeGreaterThanOrEqual(
+    96,
+  );
+
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const [lgIntroBox, lgPanelBox] = await Promise.all([
+    authIntro.boundingBox(),
+    authPanel.boundingBox(),
+  ]);
+  expect(
+    lgPanelBox!.x - (lgIntroBox!.x + lgIntroBox!.width),
+  ).toBeGreaterThanOrEqual(64);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signInForm.evaluate((node) => {
+    node.style.width = "500px";
+  });
   await expect(vietnamese).toHaveCSS("width", "400px");
-  expect((await signInForm.boundingBox())!.width).toBeGreaterThan(400);
+  await signInForm.evaluate((node) => {
+    node.style.removeProperty("width");
+  });
   await page.getByRole("combobox", { name: /Ngôn ngữ/ }).click();
   await page.getByRole("option", { name: "English" }).click();
   const english = page.getByRole("button", { name: "Continue with Google" });
@@ -196,6 +239,124 @@ test("matches the Google button language, width and theme to the sign-in page", 
   await expect(vietnamese.locator("..")).not.toHaveCSS("box-shadow", "none");
   expect(scriptLocales).toEqual(["vi", "en", "vi"]);
   expect(pageErrors).toEqual([]);
+});
+
+test("does not clip Google's wider button iframe on desktop or 320px", async ({
+  page,
+}) => {
+  await mockUnauthenticatedBoot(page);
+  await page.route("**/accounts/session/google/attempts", (route) =>
+    route.fulfill({
+      status: 201,
+      json: {
+        attemptRef: "e2e-iframe-attempt",
+        nonce: "e2e-iframe-nonce",
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      },
+    }),
+  );
+  await page.route(/^https:\/\/accounts\.google\.com\/gsi\/client\?/, (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `
+        window.google = { accounts: { id: {
+          initialize() {},
+          renderButton(host, options) {
+            const wrapper = document.createElement("div");
+            wrapper.style.position = "relative";
+            const requestedWidth = Math.max(200, Number(options.width));
+            const iframe = document.createElement("iframe");
+            iframe.title = "Continue with Google";
+            iframe.dataset.requestedWidth = String(requestedWidth);
+            iframe.style.display = "block";
+            iframe.style.position = "relative";
+            iframe.style.height = "44px";
+            iframe.style.width = (requestedWidth + 20) + "px";
+            iframe.style.border = "0px";
+            iframe.style.margin = "-2px -10px";
+            wrapper.append(iframe);
+            host.append(wrapper);
+          }
+        } } };
+      `,
+    }),
+  );
+
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/signin");
+
+    const iframe = page.locator('iframe[title="Continue with Google"]');
+    await expect(iframe).toBeVisible();
+    const requestedWidth = Number(
+      await iframe.getAttribute("data-requested-width"),
+    );
+    const iframeBox = (await iframe.boundingBox())!;
+    expect(Math.round(iframeBox.width)).toBe(requestedWidth + 20);
+    await expectNoOverflow(page);
+  }
+});
+
+test("keeps Google's FedCM button inside the form on narrow mobile viewports", async ({
+  page,
+}) => {
+  await mockUnauthenticatedBoot(page);
+  await page.route("**/accounts/session/google/attempts", (route) =>
+    route.fulfill({
+      status: 201,
+      json: {
+        attemptRef: "e2e-fedcm-narrow",
+        nonce: "e2e-fedcm-nonce",
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      },
+    }),
+  );
+  await page.route(/^https:\/\/accounts\.google\.com\/gsi\/client\?/, (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `
+        window.google = { accounts: { id: {
+          initialize() {},
+          renderButton(host, options) {
+            const button = document.createElement("div");
+            button.setAttribute("role", "button");
+            button.style.height = "40px";
+            button.style.whiteSpace = "nowrap";
+            if (options.type === "icon") {
+              button.style.width = "40px";
+              button.textContent = "G";
+            } else {
+              const label = options.text === "signin_with"
+                ? "Đăng nhập bằng Google"
+                : "Tiếp tục sử dụng dịch vụ bằng Google";
+              button.textContent = label;
+              button.style.width = Number(options.width) + "px";
+              button.style.minWidth = "min-content";
+              button.style.padding = "0 16px";
+            }
+            host.append(button);
+          }
+        } } };
+      `,
+    }),
+  );
+
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/signin");
+
+    const googleButton = page.locator('form [role="button"]');
+    const form = page.locator("form");
+    await expect(googleButton).toBeVisible();
+    const [buttonBox, formBox] = await Promise.all([
+      googleButton.boundingBox(),
+      form.boundingBox(),
+    ]);
+    expect(buttonBox!.x + buttonBox!.width).toBeLessThanOrEqual(
+      formBox!.x + formBox!.width + 1,
+    );
+    await expectNoOverflow(page);
+  }
 });
 
 test("reopens the Google account chooser after dismissal without reloading", async ({

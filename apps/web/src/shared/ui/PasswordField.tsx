@@ -1,5 +1,10 @@
 import { Eye, EyeOff } from "lucide-react";
-import { forwardRef, useState, type InputHTMLAttributes } from "react";
+import {
+  forwardRef,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { FormField } from "./FormField";
 
 export interface PasswordFieldProps extends Omit<
@@ -8,6 +13,7 @@ export interface PasswordFieldProps extends Omit<
 > {
   id: string;
   label: string;
+  labelAction?: ReactNode;
   hint?: string;
   error?: string;
   showLabel: string;
@@ -25,6 +31,7 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
     {
       id,
       label,
+      labelAction,
       required,
       hint,
       error,
@@ -41,6 +48,7 @@ export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
       <FormField
         id={id}
         label={label}
+        labelAction={labelAction}
         required={required}
         hint={hint}
         error={error}

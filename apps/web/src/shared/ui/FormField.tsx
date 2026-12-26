@@ -10,6 +10,7 @@ export interface FormFieldControlProps {
 export interface FormFieldProps {
   id: string;
   label: string;
+  labelAction?: ReactNode;
   required?: boolean;
   hint?: string;
   error?: string;
@@ -22,6 +23,7 @@ export interface FormFieldProps {
 export function FormField({
   id,
   label,
+  labelAction,
   required = false,
   hint,
   error,
@@ -30,17 +32,27 @@ export function FormField({
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+  const labelNode = (
+    <label htmlFor={id} className="text-sm font-semibold text-[var(--text)]">
+      {label}
+      {required ? (
+        <span aria-hidden="true" className="ms-1 text-[var(--error)]">
+          *
+        </span>
+      ) : null}
+    </label>
+  );
 
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold text-[var(--text)]">
-        {label}
-        {required ? (
-          <span aria-hidden="true" className="ms-1 text-[var(--error)]">
-            *
-          </span>
-        ) : null}
-      </label>
+      {labelAction ? (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          {labelNode}
+          {labelAction}
+        </div>
+      ) : (
+        labelNode
+      )}
 
       {children({
         id,

@@ -194,22 +194,22 @@ export function SignInPage({
       <PasswordField
         id="signin-password"
         label={msg.passwordLabel}
+        labelAction={
+          <Link
+            to="/forgot-password"
+            className="text-sm font-semibold text-[var(--route)] underline-offset-4 hover:underline"
+          >
+            {msg.forgotPasswordLink}
+          </Link>
+        }
         required
         autoComplete="current-password"
+        placeholder={msg.passwordPlaceholder}
         showLabel={t("common.showPassword")}
         hideLabel={t("common.hidePassword")}
         error={errors.password?.message}
         {...register("password")}
       />
-
-      <div className="text-right">
-        <Link
-          to="/forgot-password"
-          className="text-sm font-semibold text-[var(--route)] underline-offset-4 hover:underline"
-        >
-          {msg.forgotPasswordLink}
-        </Link>
-      </div>
 
       <div className="pt-2">
         <Button
@@ -228,6 +228,7 @@ export function SignInPage({
 
       <GoogleAuthSection
         orLabel={msg.orDivider}
+        providerText="signin_with"
         buttonLabel={msg.continueWithGoogle}
         loadingLabel={msg.continuingWithGoogle}
         isPending={googleSignIn.isPending}

@@ -8,7 +8,15 @@ import { describe, expect, it, vi } from "vitest";
 import { server } from "../../../tests/support/server";
 import { createHttpClient, createSessionManager } from "@/shared/api";
 import { LocaleProvider } from "@/shared/i18n";
-import { AccountPage, SignInPage } from "./index";
+import {
+  AccountPage,
+  PasswordRecoveryRequestPage,
+  PasswordResetPage,
+  RegisterPage,
+  SignInPage,
+  VerifyRegistrationPage,
+} from "./index";
+import { savePendingRegistration } from "./model/registrationStorage";
 
 const BASE_URL = "http://127.0.0.1:8080";
 
@@ -300,4 +308,138 @@ describe("Accounts Sign-In and Account destination", () => {
       1,
     );
   });
+
+  it("places the forgot-password link inline with the password label above the password input", () => {
+    const { httpClient, queryClient } = createTestClient();
+
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <SignInPage httpClient={httpClient} onSignedIn={vi.fn()} />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+
+    const passwordInput = screen.getByLabelText(/^Mật khẩu/i, {
+      selector: "input",
+    });
+    const passwordLabel = document.querySelector(
+      `label[for="${passwordInput.id}"]`,
+    ) as HTMLLabelElement | null;
+    const forgotLink = screen.getByRole("link", { name: "Quên mật khẩu?" });
+
+    expect(passwordLabel).not.toBeNull();
+    expect(forgotLink.parentElement).toBe(passwordLabel?.parentElement);
+    expect(
+      forgotLink.compareDocumentPosition(passwordInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it.each([
+    {
+      locale: "vi",
+      noAccountPrompt: "Chưa có tài khoản?",
+      email: "Nhập email của bạn",
+      password: "Nhập mật khẩu của bạn",
+      displayName: "Nhập tên hiển thị của bạn",
+      code: "Nhập mã xác thực của bạn",
+      newPassword: "Nhập mật khẩu mới của bạn",
+    },
+    {
+      locale: "en",
+      noAccountPrompt: "Don’t have an account?",
+      email: "Enter your email",
+      password: "Enter your password",
+      displayName: "Enter your display name",
+      code: "Enter your verification code",
+      newPassword: "Enter your new password",
+    },
+  ] as const)(
+    "uses consistent localized placeholders across auth forms in $locale",
+    ({
+      locale,
+      noAccountPrompt,
+      email,
+      password,
+      displayName,
+      code,
+      newPassword,
+    }) => {
+      localStorage.setItem("tripmind-locale", locale);
+      savePendingRegistration({
+        method: "password",
+        registrationRef: "reg-placeholder-check",
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+        resendAvailableAt: new Date(Date.now() + 60_000).toISOString(),
+        delivery: "queued",
+      });
+
+      const { httpClient, queryClient } = createTestClient();
+      const wrap = (ui: React.ReactNode, initialEntry = "/signin") => (
+        <LocaleProvider>
+          <QueryClientProvider client={queryClient}>
+            <MemoryRouter initialEntries={[initialEntry]}>{ui}</MemoryRouter>
+          </QueryClientProvider>
+        </LocaleProvider>
+      );
+
+      try {
+        const signIn = render(
+          wrap(<SignInPage httpClient={httpClient} onSignedIn={vi.fn()} />),
+        );
+        expect(screen.getByPlaceholderText(email)).toBeInTheDocument();
+        expect(screen.getByPlaceholderText(password)).toBeInTheDocument();
+        expect(screen.getByText(noAccountPrompt)).toBeInTheDocument();
+        signIn.unmount();
+
+        const register = render(
+          wrap(<RegisterPage httpClient={httpClient} />, "/register"),
+        );
+        expect(screen.getByPlaceholderText(displayName)).toBeInTheDocument();
+        expect(screen.getByPlaceholderText(email)).toBeInTheDocument();
+        expect(screen.getByPlaceholderText(password)).toBeInTheDocument();
+        register.unmount();
+
+        const verify = render(
+          wrap(
+            <VerifyRegistrationPage
+              httpClient={httpClient}
+              onSignedIn={vi.fn()}
+            />,
+            "/register/verify",
+          ),
+        );
+        expect(screen.getByPlaceholderText(code)).toBeInTheDocument();
+        expect(screen.getByPlaceholderText(password)).toBeInTheDocument();
+        verify.unmount();
+
+        const recovery = render(
+          wrap(
+            <PasswordRecoveryRequestPage httpClient={httpClient} />,
+            "/forgot-password",
+          ),
+        );
+        expect(screen.getByPlaceholderText(email)).toBeInTheDocument();
+        recovery.unmount();
+
+        const reset = render(
+          wrap(
+            <PasswordResetPage
+              httpClient={httpClient}
+              onResetComplete={vi.fn()}
+            />,
+            "/reset-password?token=reset-tok-1",
+          ),
+        );
+        expect(screen.getByPlaceholderText(newPassword)).toBeInTheDocument();
+        reset.unmount();
+      } finally {
+        localStorage.removeItem("tripmind-locale");
+        sessionStorage.clear();
+      }
+    },
+  );
 });

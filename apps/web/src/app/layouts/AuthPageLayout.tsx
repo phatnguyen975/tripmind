@@ -26,15 +26,15 @@ export function AuthPageLayout({
   }, [location.pathname]);
 
   return (
-    <div className="mx-auto grid w-full max-w-[76rem] items-center gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12">
-      <section className="max-w-[34rem] space-y-4">
+    <div className="mx-auto grid w-full max-w-[29rem] grid-cols-1 items-center gap-10 lg:max-w-[70rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,29rem)] lg:gap-20 xl:gap-24">
+      <section className="max-w-[30rem] space-y-4">
         <span className="inline-block text-xs font-bold tracking-widest text-[var(--route)] uppercase">
           {t("auth.eyebrow")}
         </span>
         <h2 className="text-2xl leading-tight font-bold tracking-tight text-[var(--text)] sm:text-4xl">
           {t("auth.welcomeTitle")}
         </h2>
-        <p className="max-w-[55ch] text-[var(--muted)]">
+        <p className="max-w-[42ch] text-[var(--muted)]">
           {t("auth.welcomeBody")}
         </p>
         <div className="flex items-center gap-2.5 pt-2 text-sm font-semibold text-[var(--route)]">
@@ -48,13 +48,13 @@ export function AuthPageLayout({
 
       <Panel
         aria-labelledby="screen-title"
-        className="w-full max-w-[34rem] border-[var(--line)] p-5 sm:p-8"
+        className="w-full max-w-[29rem] border-[var(--line)] p-5 sm:p-8 lg:justify-self-end"
       >
         <h1
           ref={headingRef}
           id="screen-title"
           tabIndex={-1}
-          className="text-2xl leading-snug font-bold tracking-tight text-[var(--text)]"
+          className="text-2xl leading-snug font-bold tracking-tight text-[var(--text)] focus:outline-none"
         >
           {title}
         </h1>

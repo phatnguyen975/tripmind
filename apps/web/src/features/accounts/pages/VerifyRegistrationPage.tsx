@@ -389,6 +389,7 @@ export function VerifyRegistrationPage({
             label={msg.passwordLabel}
             required
             autoComplete="current-password"
+            placeholder={msg.passwordPlaceholder}
             hint={msg.passwordGuidance}
             showLabel={t("common.showPassword")}
             hideLabel={t("common.hidePassword")}

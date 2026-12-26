@@ -286,7 +286,7 @@ export function BusinessInvitationActivatePage({
 
   if (previewState.status === "loading") {
     return (
-      <section className="mx-auto max-w-lg py-8">
+      <section className="mx-auto max-w-[29rem] py-8">
         <Panel className="flex items-center justify-center gap-3 p-8">
           <Spinner />
           <p className="text-sm text-[var(--muted)]">{msg.loadingPreview}</p>
@@ -319,13 +319,13 @@ export function BusinessInvitationActivatePage({
             : msg.previewErrorBody;
 
     return (
-      <section className="mx-auto max-w-lg py-8">
+      <section className="mx-auto max-w-[29rem] py-8">
         <Panel className="space-y-4 p-6">
           <h1
             id="page-heading"
             ref={headingRef}
             tabIndex={-1}
-            className="text-[var(--font-title)] font-bold text-[var(--text)]"
+            className="text-[var(--font-title)] font-bold text-[var(--text)] focus:outline-none"
           >
             {title}
           </h1>
@@ -352,14 +352,14 @@ export function BusinessInvitationActivatePage({
   const { preview } = previewState;
 
   return (
-    <section className="mx-auto max-w-lg py-8">
+    <section className="mx-auto max-w-[29rem] py-8">
       <Panel className="space-y-6 p-6">
         <header className="space-y-1">
           <h1
             id="page-heading"
             ref={headingRef}
             tabIndex={-1}
-            className="text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl"
+            className="text-2xl font-bold tracking-tight text-[var(--text)] focus:outline-none sm:text-3xl"
           >
             {msg.pageTitle}
           </h1>
@@ -424,6 +424,7 @@ export function BusinessInvitationActivatePage({
                 ref={passwordInputRef}
                 type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
+                placeholder={msg.passwordPlaceholder}
                 required
                 value={password}
                 onChange={(e) => {
