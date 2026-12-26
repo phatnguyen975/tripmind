@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { getAppEnv } from "@/app/config/env";
@@ -19,41 +19,61 @@ import {
   type StatusTone,
 } from "@/shared/ui";
 
-function Row({ term, children }: { term: string; children: ReactNode }) {
+function Row({
+  term,
+  align = "left",
+  children,
+}: {
+  term: string;
+  align?: "left" | "right";
+  children: ReactNode;
+}) {
   return (
-    <div className="grid gap-1">
-      <dt className="text-xs font-semibold text-[var(--muted)]">{term}</dt>
+    <div className={`grid gap-1 ${align === "right" ? "text-right" : ""}`}>
+      <dt className="text-sm font-semibold text-[var(--muted)]">{term}</dt>
       <dd className="m-0 break-all">{children}</dd>
     </div>
   );
 }
 
-/** A full revision with the button that copies it, if there is one to copy. */
+/** A full revision with a compact icon button that copies it, if available. */
 function Revision({
   shown,
   buttonLabel,
   term,
+  copied = false,
   onCopy,
 }: {
   shown: string;
   buttonLabel: string;
   term: string;
+  copied?: boolean;
   onCopy: (() => void) | undefined;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <code className="min-w-0 grow basis-40 font-mono text-xs break-all">
+    <div className="flex items-center justify-between gap-1.5 rounded-[var(--radius-control)] bg-[var(--bg)] py-0 pr-0.5 pl-2.5">
+      <code className="min-w-0 grow font-mono text-sm break-all text-[var(--text)]">
         {shown}
       </code>
-      <Button
-        // Two buttons read "Copy"; the name says which revision each copies.
+      <button
+        type="button"
+        // Both icon buttons read "Copy" / "Copied"; include the term in the name.
         aria-label={`${buttonLabel} ${term}`}
-        className="ml-auto shrink-0 text-sm"
+        title={buttonLabel}
         disabled={!onCopy}
         onClick={onCopy}
+        className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors duration-[var(--motion)] hover:bg-[var(--soft)] hover:text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-45"
       >
-        {buttonLabel}
-      </Button>
+        {copied ? (
+          <Check
+            size={18}
+            aria-hidden="true"
+            className="text-[var(--success)]"
+          />
+        ) : (
+          <Copy size={18} aria-hidden="true" />
+        )}
+      </button>
     </div>
   );
 }
@@ -65,7 +85,7 @@ function Revision({
 function RevisionDetails({ status, backend, recheck }: ReleaseRevision) {
   const { t, locale } = useLocale();
   const text = releaseRevisionMessages[locale];
-  const { appRevision, appBuiltAt } = getAppEnv();
+  const { apiVersion, appRevision, appBuiltAt } = getAppEnv();
   const [copied, setCopied] = useState<{ revision: "web" | "backend" }>();
   const [announcement, setAnnouncement] = useState<Announcement | null>(null);
 
@@ -102,7 +122,8 @@ function RevisionDetails({ status, backend, recheck }: ReleaseRevision) {
   // The host gives the backend no build time. The web's own time stands in for
   // it, except when the two are different builds.
   const builtAt =
-    backend?.builtAt ?? (status === "mismatch" ? null : appBuiltAt);
+    backend?.builtAt ??
+    (backend && backend.revision !== appRevision ? null : appBuiltAt);
 
   const checkAgain = async () => {
     const found = await recheck();
@@ -111,16 +132,29 @@ function RevisionDetails({ status, backend, recheck }: ReleaseRevision) {
     }
   };
 
+  const apiVersionLabel =
+    backend && backend.apiVersion !== apiVersion
+      ? `${apiVersion} (web) · ${backend.apiVersion} (API)`
+      : apiVersion;
+
   return (
     <>
-      <dl className="m-0 grid gap-3">
-        <Row term={text.parity}>
-          <StatusChip label={parity.label} tone={parity.tone} />
-        </Row>
+      <dl className="m-0 grid gap-3.5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <Row term={text.parity}>
+            <StatusChip label={parity.label} tone={parity.tone} />
+          </Row>
+          <Row term={text.apiVersion} align="right">
+            <code className="font-mono text-sm text-[var(--text)]">
+              {apiVersionLabel}
+            </code>
+          </Row>
+        </div>
         <Row term={text.webRevision}>
           <Revision
             shown={appRevision}
             term={text.webRevision}
+            copied={copied?.revision === "web"}
             buttonLabel={copied?.revision === "web" ? text.copied : text.copy}
             onCopy={() => void copy("web", appRevision)}
           />
@@ -134,6 +168,7 @@ function RevisionDetails({ status, backend, recheck }: ReleaseRevision) {
                 : t("common.loading"))
             }
             term={text.backendRevision}
+            copied={copied?.revision === "backend"}
             buttonLabel={
               copied?.revision === "backend" ? text.copied : text.copy
             }
@@ -143,11 +178,13 @@ function RevisionDetails({ status, backend, recheck }: ReleaseRevision) {
           />
         </Row>
         <Row term={text.builtAt}>
-          <span className="font-mono">{builtAt ?? text.unbuilt}</span>
+          <span className="font-mono text-sm text-[var(--text)]">
+            {builtAt ?? text.unbuilt}
+          </span>
         </Row>
       </dl>
-      <div className="mt-3 border-t border-[var(--line)]/40 pt-3">
-        <Button className="text-sm" onClick={() => void checkAgain()}>
+      <div className="mt-4 border-t border-[var(--line)]/40 pt-3">
+        <Button className="w-full text-sm" onClick={() => void checkAgain()}>
           {text.recheck}
         </Button>
       </div>
@@ -164,10 +201,10 @@ export function ReleaseRevisionIndicator() {
   const { locale } = useLocale();
   const text = releaseRevisionMessages[locale];
   const { httpClient } = useSession();
-  const { appRevision, appShortRevision } = getAppEnv();
+  const { apiVersion, appShortRevision } = getAppEnv();
   const { status, backend, recheck } = useReleaseRevision({
     client: httpClient,
-    webRevision: appRevision,
+    webApiVersion: apiVersion,
   });
   const wide = useMediaQuery("(min-width: 40rem)");
   const titleId = useId();
@@ -177,10 +214,14 @@ export function ReleaseRevisionIndicator() {
     <Popover.Root>
       <Popover.Trigger
         ref={triggerRef}
-        className="inline-flex min-h-11 max-w-full min-w-11 cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-[var(--radius-control)] border border-[var(--line)]/65 bg-[var(--bg)] px-2.5 py-1 text-[var(--text)]"
+        className="inline-flex min-h-11 max-w-full min-w-11 cursor-pointer flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-[var(--radius-control)] border-0 bg-transparent px-1 leading-none font-semibold text-[var(--route)] hover:opacity-80"
       >
-        <span className="text-[var(--muted)]">{text.build}</span>{" "}
-        <code className="font-mono">{appShortRevision}</code>
+        <span className="inline-flex items-center underline underline-offset-4">
+          {text.build}
+        </span>{" "}
+        <code className="inline-flex items-center rounded bg-[var(--soft)] px-1.5 py-1 font-mono text-xs leading-none font-semibold text-[var(--text)] no-underline">
+          {appShortRevision}
+        </code>
         {status === "mismatch" && (
           <>
             {" "}
@@ -200,9 +241,9 @@ export function ReleaseRevisionIndicator() {
           event.preventDefault();
           triggerRef.current?.focus();
         }}
-        className="z-50 max-h-[var(--radix-popover-content-available-height)] w-[min(24rem,calc(100vw-2*var(--gutter)))] overflow-y-auto rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-4 text-[var(--text)] shadow-[var(--overlay-shadow)]"
+        className="z-50 max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,calc(100vw-2*var(--gutter)))] overflow-y-auto rounded-[var(--radius-surface)] border border-[var(--line)] bg-[var(--surface)] p-4 text-[var(--text)] shadow-[var(--overlay-shadow)]"
       >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)]/40 pb-3">
           <h2
             id={titleId}
             className="m-0 min-w-0 grow basis-32 text-base font-bold break-words"
@@ -211,7 +252,7 @@ export function ReleaseRevisionIndicator() {
           </h2>
           <Popover.Close
             aria-label={text.close}
-            className="ml-auto inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-control)] hover:bg-[var(--soft)]"
+            className="ml-auto inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[var(--muted)] transition-colors duration-[var(--motion)] hover:bg-[var(--soft)] hover:text-[var(--text)]"
           >
             <X size={20} aria-hidden="true" />
           </Popover.Close>

@@ -14,17 +14,19 @@ import { useReleaseRevision } from "./useReleaseRevision";
 
 const api = "http://127.0.0.1:8080";
 const SHA = "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903";
-const SAME_PREFIX = `07f990ef${"0".repeat(32)}`;
 const OTHER = "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4";
 
-const buildOf = (revision: string) => ({
+const buildOf = (apiVersion: string, revision = SHA) => ({
+  apiVersion,
   revision,
-  shortRevision: revision.slice(0, 8),
+  shortRevision: revision === "dev" ? "dev" : revision.slice(0, 8),
   builtAt: revision === "dev" ? null : "2026-12-19T12:20:00Z",
 });
 
-const answers = (revision: string) => () =>
-  HttpResponse.json(buildOf(revision));
+const answers =
+  (apiVersion: string, revision = SHA) =>
+  () =>
+    HttpResponse.json(buildOf(apiVersion, revision));
 const failsWith500 = () => new HttpResponse(null, { status: 500 });
 
 /** Serves GET /version with `respond` and counts the requests. */
@@ -43,14 +45,14 @@ function serve(respond: () => Response) {
  * Renders the hook on a Query Client with the library defaults, which retry,
  * so the hook's own settings are what is under test.
  */
-function renderRevision(webRevision: string, fetchImpl?: typeof fetch) {
+function renderRevision(webApiVersion: string, fetchImpl?: typeof fetch) {
   const client = createHttpClient({
     baseUrl: api,
     sessionManager: createSessionManager({ baseUrl: api }),
     fetchImpl,
   });
   const queryClient = new QueryClient();
-  return renderHook(() => useReleaseRevision({ client, webRevision }), {
+  return renderHook(() => useReleaseRevision({ client, webApiVersion }), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     ),
@@ -59,18 +61,36 @@ function renderRevision(webRevision: string, fetchImpl?: typeof fetch) {
 
 describe("useReleaseRevision", () => {
   it.each([
-    ["the same SHA", SHA, SHA, "matched"],
-    ["two unbuilt runs", "dev", "dev", "matched"],
-    ["another SHA", SHA, OTHER, "mismatch"],
-    ["SHAs sharing 8 characters", SHA, SAME_PREFIX, "mismatch"],
-    ["a dev web build against a SHA", "dev", SHA, "mismatch"],
-  ])("compares %s", async (_case, web, backend, status) => {
-    serve(answers(backend));
+    ["the same API version and SHA", "0.1.0", "0.1.0", SHA, "matched"],
+    [
+      "the same API version with different SHAs",
+      "0.1.0",
+      "0.1.0",
+      OTHER,
+      "matched",
+    ],
+    [
+      "the same API version with an unbuilt backend",
+      "0.1.0",
+      "0.1.0",
+      "dev",
+      "matched",
+    ],
+    ["a different API version", "0.2.0", "0.1.0", SHA, "mismatch"],
+    [
+      "a different API version and different SHA",
+      "0.2.0",
+      "0.1.0",
+      OTHER,
+      "mismatch",
+    ],
+  ])("compares %s", async (_case, webApi, backendApi, backendRev, status) => {
+    serve(answers(backendApi, backendRev));
 
-    const { result } = renderRevision(web);
+    const { result } = renderRevision(webApi);
 
     await waitFor(() => expect(result.current.status).toBe(status));
-    expect(result.current.backend).toEqual(buildOf(backend));
+    expect(result.current.backend).toEqual(buildOf(backendApi, backendRev));
   });
 
   it.each<[string, () => Response]>([
@@ -81,7 +101,7 @@ describe("useReleaseRevision", () => {
     const toastError = vi.spyOn(toast, "error");
     const requests = serve(fail);
 
-    const { result } = renderRevision(SHA);
+    const { result } = renderRevision("0.1.0");
 
     await waitFor(() => expect(result.current.status).toBe("unavailable"));
     expect(result.current.backend).toBeNull();
@@ -101,7 +121,7 @@ describe("useReleaseRevision", () => {
           return new HttpResponse(null);
         }),
       );
-      const { result } = renderRevision(SHA);
+      const { result } = renderRevision("0.1.0");
 
       await act(() => vi.advanceTimersByTimeAsync(9_000));
       expect(result.current.status).toBeNull();
@@ -110,7 +130,7 @@ describe("useReleaseRevision", () => {
       expect(result.current.backend).toBeNull();
       expect(requests).toBe(1);
 
-      const later = serve(answers(SHA));
+      const later = serve(answers("0.1.0"));
       act(() => void result.current.recheck());
 
       await waitFor(() => expect(result.current.status).toBe("matched"));
@@ -128,7 +148,7 @@ describe("useReleaseRevision", () => {
       }),
     );
     const fetchImpl = vi.fn<typeof fetch>((...args) => fetch(...args));
-    const { unmount } = renderRevision(SHA, fetchImpl);
+    const { unmount } = renderRevision("0.1.0", fetchImpl);
     await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
     const signal = fetchImpl.mock.calls[0][1]?.signal;
     expect(signal?.aborted).toBe(false);
@@ -145,7 +165,7 @@ describe("useReleaseRevision", () => {
     try {
       serve(() => HttpResponse.error());
 
-      const { result } = renderRevision(SHA);
+      const { result } = renderRevision("0.1.0");
 
       await waitFor(() => expect(result.current.status).toBe("unavailable"));
       expect(result.current.backend).toBeNull();
@@ -155,8 +175,8 @@ describe("useReleaseRevision", () => {
   });
 
   it("drops the earlier answer on a recheck made offline", async () => {
-    serve(answers(SHA));
-    const { result } = renderRevision(SHA);
+    serve(answers("0.1.0"));
+    const { result } = renderRevision("0.1.0");
     await waitFor(() => expect(result.current.status).toBe("matched"));
     onlineManager.setOnline(false);
     try {
@@ -173,11 +193,11 @@ describe("useReleaseRevision", () => {
 
   it("reads again on recheck and updates from the new answer", async () => {
     serve(failsWith500);
-    const { result } = renderRevision(SHA);
+    const { result } = renderRevision("0.1.0");
     expect(result.current.status).toBeNull();
     await waitFor(() => expect(result.current.status).toBe("unavailable"));
 
-    const requests = serve(answers(SHA));
+    const requests = serve(answers("0.1.0"));
     act(() => void result.current.recheck());
 
     await waitFor(() => expect(result.current.status).toBe("matched"));
@@ -185,8 +205,8 @@ describe("useReleaseRevision", () => {
   });
 
   it("drops the earlier backend revision when a recheck fails", async () => {
-    serve(answers(SHA));
-    const { result } = renderRevision(SHA);
+    serve(answers("0.1.0"));
+    const { result } = renderRevision("0.1.0");
     await waitFor(() => expect(result.current.status).toBe("matched"));
 
     serve(failsWith500);
@@ -197,14 +217,14 @@ describe("useReleaseRevision", () => {
   });
 
   it.each<[string, () => Response, string]>([
-    ["the same SHA", answers(SHA), "matched"],
-    ["another SHA", answers(OTHER), "mismatch"],
+    ["the same API version", answers("0.1.0", OTHER), "matched"],
+    ["a different API version", answers("0.2.0", SHA), "mismatch"],
     ["a failure", failsWith500, "unavailable"],
   ])(
     "resolves a recheck with the parity of %s",
     async (_case, next, status) => {
-      serve(answers(SHA));
-      const { result } = renderRevision(SHA);
+      serve(answers("0.1.0"));
+      const { result } = renderRevision("0.1.0");
       await waitFor(() => expect(result.current.status).toBe("matched"));
 
       serve(next);

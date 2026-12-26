@@ -109,7 +109,12 @@ async function prepare(
   // The footer's revision read; unmocked, it would log a console error.
   await page.route(`${API}/version`, (route) =>
     route.fulfill({
-      json: { revision: "dev", shortRevision: "dev", builtAt: null },
+      json: {
+        apiVersion: "0.1.0",
+        revision: "dev",
+        shortRevision: "dev",
+        builtAt: null,
+      },
     }),
   );
   await page.route(`${API}/admin/agent-usage-limits`, (route) =>

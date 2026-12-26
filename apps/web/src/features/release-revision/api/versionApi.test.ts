@@ -6,6 +6,7 @@ import { readBackendBuild } from "./versionApi";
 
 const api = "http://127.0.0.1:8080";
 const build = {
+  apiVersion: "0.1.0",
   revision: "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903",
   shortRevision: "07f990ef",
   builtAt: "2026-12-19T12:20:00Z",
@@ -55,14 +56,27 @@ describe("readBackendBuild", () => {
   });
 
   it("accepts an unbuilt backend", async () => {
-    const unbuilt = { revision: "dev", shortRevision: "dev", builtAt: null };
+    const unbuilt = {
+      apiVersion: "0.1.0",
+      revision: "dev",
+      shortRevision: "dev",
+      builtAt: null,
+    };
     answer(unbuilt);
 
     await expect(readBackendBuild(client().http)).resolves.toEqual(unbuilt);
   });
 
   it.each<[string, JsonBodyType]>([
-    ["a missing builtAt", { revision: "dev", shortRevision: "dev" }],
+    [
+      "a missing apiVersion",
+      { revision: "dev", shortRevision: "dev", builtAt: null },
+    ],
+    ["a malformed apiVersion", { ...build, apiVersion: "v0.1" }],
+    [
+      "a missing builtAt",
+      { apiVersion: "0.1.0", revision: "dev", shortRevision: "dev" },
+    ],
     ["an extra property", { ...build, host: "internal" }],
     ["a short revision field", { ...build, revision: "07f990ef" }],
     ["an uppercase revision", { ...build, revision: "A".repeat(40) }],
