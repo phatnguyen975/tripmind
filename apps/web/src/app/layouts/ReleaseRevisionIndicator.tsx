@@ -19,17 +19,9 @@ import {
   type StatusTone,
 } from "@/shared/ui";
 
-function Row({
-  term,
-  align = "left",
-  children,
-}: {
-  term: string;
-  align?: "left" | "right";
-  children: ReactNode;
-}) {
+function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
-    <div className={`grid gap-1 ${align === "right" ? "text-right" : ""}`}>
+    <div className="grid gap-1">
       <dt className="text-sm font-semibold text-[var(--muted)]">{term}</dt>
       <dd className="m-0 break-all">{children}</dd>
     </div>
@@ -139,50 +131,64 @@ function RevisionDetails({ status, backend, recheck }: ReleaseRevision) {
 
   return (
     <>
-      <dl className="m-0 grid gap-3.5">
+      <div className="grid gap-3.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <Row term={text.parity}>
-            <StatusChip label={parity.label} tone={parity.tone} />
-          </Row>
-          <Row term={text.apiVersion} align="right">
-            <code className="font-mono text-sm text-[var(--text)]">
-              {apiVersionLabel}
-            </code>
-          </Row>
+          <dl className="m-0 grid gap-1">
+            <dt className="text-sm font-semibold text-[var(--muted)]">
+              {text.parity}
+            </dt>
+            <dd className="m-0 break-all">
+              <StatusChip label={parity.label} tone={parity.tone} />
+            </dd>
+          </dl>
+          <dl className="m-0 grid gap-1 text-right">
+            <dt className="text-sm font-semibold text-[var(--muted)]">
+              {text.apiVersion}
+            </dt>
+            <dd className="m-0 break-all">
+              <code className="font-mono text-sm text-[var(--text)]">
+                {apiVersionLabel}
+              </code>
+            </dd>
+          </dl>
         </div>
-        <Row term={text.webRevision}>
-          <Revision
-            shown={appRevision}
-            term={text.webRevision}
-            copied={copied?.revision === "web"}
-            buttonLabel={copied?.revision === "web" ? text.copied : text.copy}
-            onCopy={() => void copy("web", appRevision)}
-          />
-        </Row>
-        <Row term={text.backendRevision}>
-          <Revision
-            shown={
-              backend?.revision ??
-              (status === "unavailable"
-                ? text.backendUnreadable
-                : t("common.loading"))
-            }
-            term={text.backendRevision}
-            copied={copied?.revision === "backend"}
-            buttonLabel={
-              copied?.revision === "backend" ? text.copied : text.copy
-            }
-            onCopy={
-              backend ? () => void copy("backend", backend.revision) : undefined
-            }
-          />
-        </Row>
-        <Row term={text.builtAt}>
-          <span className="font-mono text-sm text-[var(--text)]">
-            {builtAt ?? text.unbuilt}
-          </span>
-        </Row>
-      </dl>
+        <dl className="m-0 grid gap-3.5">
+          <Row term={text.webRevision}>
+            <Revision
+              shown={appRevision}
+              term={text.webRevision}
+              copied={copied?.revision === "web"}
+              buttonLabel={copied?.revision === "web" ? text.copied : text.copy}
+              onCopy={() => void copy("web", appRevision)}
+            />
+          </Row>
+          <Row term={text.backendRevision}>
+            <Revision
+              shown={
+                backend?.revision ??
+                (status === "unavailable"
+                  ? text.backendUnreadable
+                  : t("common.loading"))
+              }
+              term={text.backendRevision}
+              copied={copied?.revision === "backend"}
+              buttonLabel={
+                copied?.revision === "backend" ? text.copied : text.copy
+              }
+              onCopy={
+                backend
+                  ? () => void copy("backend", backend.revision)
+                  : undefined
+              }
+            />
+          </Row>
+          <Row term={text.builtAt}>
+            <span className="font-mono text-sm text-[var(--text)]">
+              {builtAt ?? text.unbuilt}
+            </span>
+          </Row>
+        </dl>
+      </div>
       <div className="mt-4 border-t border-[var(--line)]/40 pt-3">
         <Button className="w-full text-sm" onClick={() => void checkAgain()}>
           {text.recheck}

@@ -190,6 +190,7 @@ describe("Footer release revision (FEAT-013-T03.3)", () => {
       expect(webCode.className).toContain("text-sm");
       expect(webCode.parentElement?.className).toContain("pl-2.5");
       expect(valueOf(dialog, text.web)).toBe(WEB);
+      expect(dialog.querySelectorAll("dl > div > div")).toHaveLength(0);
       expect(valueOf(dialog, text.backend)).toBe(WEB);
       expect(valueOf(dialog, text.builtAt)).toBe(API_BUILT_AT);
       expect(trigger()).toHaveAccessibleName(text.trigger);
