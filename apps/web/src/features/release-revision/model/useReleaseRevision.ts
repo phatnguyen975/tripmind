@@ -40,20 +40,20 @@ async function readWithinTimeout(
 function parityOf(
   isError: boolean,
   data: BackendBuild | undefined,
-  webRevision: string,
+  webApiVersion: string,
 ): ReleaseParity | null {
   if (isError) return "unavailable";
   if (!data) return null;
-  return data.revision === webRevision ? "matched" : "mismatch";
+  return data.apiVersion === webApiVersion ? "matched" : "mismatch";
 }
 
-/** Compares this web build's revision with the backend's. */
+/** Compares this web build's expected API version with the backend's. */
 export function useReleaseRevision({
   client,
-  webRevision,
+  webApiVersion,
 }: {
   client: HttpClient;
-  webRevision: string;
+  webApiVersion: string;
 }): ReleaseRevision {
   const { data, isError, refetch } = useQuery({
     queryKey: releaseRevisionQueryKeys.version,
@@ -67,11 +67,11 @@ export function useReleaseRevision({
   const backend = isError ? null : (data ?? null);
 
   return {
-    status: parityOf(isError, data, webRevision),
+    status: parityOf(isError, data, webApiVersion),
     backend,
     recheck: async () => {
       const result = await refetch();
-      return parityOf(result.isError, result.data, webRevision);
+      return parityOf(result.isError, result.data, webApiVersion);
     },
   };
 }

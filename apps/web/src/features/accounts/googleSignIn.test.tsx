@@ -318,6 +318,7 @@ describe("Google Sign-In trigger (FEAT-001-T09.2)", () => {
       const host = renderButton.mock.calls[0]?.[0] as HTMLElement;
       expect(host.className).not.toContain("[&_iframe]:max-w-full");
       expect(host.className).toContain("[&_iframe]:max-w-none");
+      expect(host.className).toContain("[color-scheme:light]");
     } finally {
       rectSpy.mockRestore();
       window.google = originalGoogle;

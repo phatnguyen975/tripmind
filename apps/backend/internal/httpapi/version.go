@@ -2,19 +2,27 @@ package httpapi
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
-const devRevision = "dev"
+const (
+	defaultAPIVersion = "0.1.0"
+	devRevision       = "dev"
+)
 
-// buildRevision and buildTime are populated at build time via -ldflags:
+var semverPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+
+// apiVersion, buildRevision and buildTime are populated at build time via -ldflags:
 //
+//	-X github.com/phatnguyen975/tripmind/backend/internal/httpapi.apiVersion=<major.minor.patch>
 //	-X github.com/phatnguyen975/tripmind/backend/internal/httpapi.buildRevision=<40-char-sha>
 //	-X github.com/phatnguyen975/tripmind/backend/internal/httpapi.buildTime=<rfc3339-utc>
 var (
+	apiVersion    = defaultAPIVersion
 	buildRevision = devRevision
 	buildTime     = ""
 )
@@ -32,12 +40,18 @@ func SetHostRevision(revision string) {
 
 // BuildInfo holds process-level release metadata returned by GET /version.
 type BuildInfo struct {
+	APIVersion    string  `json:"apiVersion"`
 	Revision      string  `json:"revision"`
 	ShortRevision string  `json:"shortRevision"`
 	BuiltAt       *string `json:"builtAt"`
 }
 
-func resolveBuildInfo(rawRevision, rawBuiltAt string) BuildInfo {
+func resolveBuildInfo(rawAPIVersion, rawRevision, rawBuiltAt string) BuildInfo {
+	api := defaultAPIVersion
+	if trimmedAPI := strings.TrimSpace(rawAPIVersion); semverPattern.MatchString(trimmedAPI) {
+		api = trimmedAPI
+	}
+
 	rev := devRevision
 	short := devRevision
 	if isLowerHexSHA40(rawRevision) {
@@ -55,6 +69,7 @@ func resolveBuildInfo(rawRevision, rawBuiltAt string) BuildInfo {
 	}
 
 	return BuildInfo{
+		APIVersion:    api,
 		Revision:      rev,
 		ShortRevision: short,
 		BuiltAt:       builtAt,
@@ -91,5 +106,5 @@ func currentBuildInfo() BuildInfo {
 	if !isLowerHexSHA40(revision) {
 		revision = hostRevision
 	}
-	return resolveBuildInfo(revision, buildTime)
+	return resolveBuildInfo(apiVersion, revision, buildTime)
 }

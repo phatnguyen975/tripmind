@@ -57,12 +57,14 @@ async function serve(page: Page, state: (typeof states)[number]) {
       },
     }),
   );
+  const apiVersion = state === "mismatch" ? "0.2.0" : "0.1.0";
   const revision = state === "matched" ? WEB : OTHER;
   await page.route(`${API}/version`, (route) =>
     state === "unavailable"
       ? route.fulfill({ status: 500 })
       : route.fulfill({
           json: {
+            apiVersion,
             revision,
             shortRevision: revision.slice(0, 8),
             builtAt: "2026-12-19T12:20:00Z",
@@ -194,7 +196,7 @@ test.describe("Copy and Recheck", () => {
 
         for (const [term, sha] of [
           ["Web bundle", WEB],
-          ["Backend API (GET /version)", OTHER],
+          ["Backend API", OTHER],
         ] as const) {
           const button = dialog.getByRole("button", {
             name: `${text.copy} ${term}`,

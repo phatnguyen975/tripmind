@@ -39,8 +39,9 @@ const copy = {
     title: "Thông tin phiên bản triển khai",
     close: "Đóng",
     parity: "Trạng thái khớp",
+    apiVersion: "Phiên bản API",
     web: "Web bundle",
-    backend: "Backend API (GET /version)",
+    backend: "Backend API",
     builtAt: "Thời điểm build",
     matched: "Khớp",
     copy: "Sao chép",
@@ -54,8 +55,9 @@ const copy = {
     title: "Deployed revision details",
     close: "Close",
     parity: "Release parity",
+    apiVersion: "API version",
     web: "Web bundle",
-    backend: "Backend API (GET /version)",
+    backend: "Backend API",
     builtAt: "Built at",
     matched: "Matched",
     copy: "Copy",
@@ -66,12 +68,17 @@ const copy = {
   },
 } as const;
 
-function serveVersion(revision: string, builtAt: string | null = API_BUILT_AT) {
+function serveVersion(
+  revision: string,
+  builtAt: string | null = API_BUILT_AT,
+  apiVersion = "0.1.0",
+) {
   server.use(
     http.get(`${api}/version`, () =>
       HttpResponse.json({
+        apiVersion,
         revision,
-        shortRevision: revision.slice(0, 8),
+        shortRevision: revision === "dev" ? "dev" : revision.slice(0, 8),
         builtAt,
       }),
     ),
@@ -148,7 +155,12 @@ describe("Footer release revision (FEAT-013-T03.3)", () => {
 
       const button = trigger(copy[locale].trigger);
       expect(button).toHaveAttribute("aria-expanded", "false");
-      expect(within(button).getByText("07f990ef")).toHaveClass("font-mono");
+      expect(button.className).toContain("border-0");
+      expect(button.className).toContain("bg-transparent");
+      const code = within(button).getByText("07f990ef");
+      expect(code).toHaveClass("font-mono");
+      expect(code.className).toContain("bg-[var(--soft)]");
+      expect(code.className).toContain("rounded");
     },
   );
 
@@ -164,13 +176,21 @@ describe("Footer release revision (FEAT-013-T03.3)", () => {
 
       const dialog = screen.getByRole("dialog", { name: text.title });
       expect(trigger()).toHaveAttribute("aria-expanded", "true");
-      expect(
-        within(dialog).getByRole("button", { name: text.close }),
-      ).toHaveFocus();
+      const close = within(dialog).getByRole("button", { name: text.close });
+      expect(close).toHaveFocus();
+      expect(close.className).toContain("rounded-full");
+      expect(close.className).toContain("border-0");
       await waitFor(() =>
         expect(valueOf(dialog, text.parity)).toBe(text.matched),
       );
+      const apiLabel = within(dialog).getByText(text.apiVersion);
+      expect(apiLabel.className).toContain("text-sm");
+      expect(valueOf(dialog, text.apiVersion)).toBe("0.1.0");
+      const webCode = within(dialog).getAllByText(WEB)[0]!;
+      expect(webCode.className).toContain("text-sm");
+      expect(webCode.parentElement?.className).toContain("pl-2.5");
       expect(valueOf(dialog, text.web)).toBe(WEB);
+      expect(dialog.querySelectorAll("dl > div > div")).toHaveLength(0);
       expect(valueOf(dialog, text.backend)).toBe(WEB);
       expect(valueOf(dialog, text.builtAt)).toBe(API_BUILT_AT);
       expect(trigger()).toHaveAccessibleName(text.trigger);
@@ -228,8 +248,23 @@ describe("Footer release revision (FEAT-013-T03.3)", () => {
     expect(valueOf(dialog, copy.vi.backend)).toBe("Đang tải…");
   });
 
-  it("marks a mismatch on the trigger and shows both revisions", async () => {
-    serveVersion(OTHER);
+  it("shows matched when API versions match even if backend SHA differs", async () => {
+    serveVersion(OTHER, API_BUILT_AT, "0.1.0");
+    const user = userEvent.setup();
+    renderShell();
+
+    await waitFor(() =>
+      expect(trigger()).toHaveAccessibleName(copy.vi.trigger),
+    );
+    const dialog = await openDialog(user);
+
+    expect(valueOf(dialog, copy.vi.parity)).toBe(copy.vi.matched);
+    expect(valueOf(dialog, copy.vi.web)).toBe(WEB);
+    expect(valueOf(dialog, copy.vi.backend)).toBe(OTHER);
+  });
+
+  it("marks a mismatch on the trigger when API versions differ and shows both revisions", async () => {
+    serveVersion(OTHER, API_BUILT_AT, "0.2.0");
     const user = userEvent.setup();
     renderShell();
 
@@ -239,6 +274,8 @@ describe("Footer release revision (FEAT-013-T03.3)", () => {
     const dialog = await openDialog(user);
 
     expect(valueOf(dialog, copy.vi.parity)).toBe("Lệch phiên bản");
+    expect(valueOf(dialog, copy.vi.apiVersion)).toContain("0.1.0");
+    expect(valueOf(dialog, copy.vi.apiVersion)).toContain("0.2.0");
     expect(valueOf(dialog, copy.vi.web)).toBe(WEB);
     expect(valueOf(dialog, copy.vi.backend)).toBe(OTHER);
   });
@@ -322,6 +359,7 @@ describe("Footer release revision (FEAT-013-T03.3)", () => {
           return answer === 500
             ? new HttpResponse(null, { status: 500 })
             : HttpResponse.json({
+                apiVersion: "0.1.0",
                 revision: answer,
                 shortRevision: answer.slice(0, 8),
                 builtAt: API_BUILT_AT,
@@ -379,7 +417,8 @@ describe("Footer release revision (FEAT-013-T03.3)", () => {
       await user.click(button(dialog, `Sao chép ${copy.vi.web}`));
 
       const pressed = button(dialog, `Đã sao chép ${copy.vi.web}`);
-      expect(pressed).toHaveTextContent(copy.vi.copied);
+      expect(pressed).toHaveAccessibleName(`Đã sao chép ${copy.vi.web}`);
+      expect(pressed).not.toHaveTextContent(copy.vi.copied);
       expect(button(dialog, `Sao chép ${copy.vi.backend}`)).toBeInTheDocument();
       await waitFor(
         () => expect(pressed).toHaveAccessibleName(`Sao chép ${copy.vi.web}`),

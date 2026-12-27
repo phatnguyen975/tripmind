@@ -9,7 +9,7 @@ The [OpenAPI document](../../contracts/openapi.yaml) owns the HTTP wire contract
 
 ## Interface Decisions
 
-- **Process-Only Metadata Without Datastore Reads:** `GET /version` returns build-time embedded metadata (`revision`, `shortRevision`, `builtAt`) without touching PostgreSQL or external providers. Deployed data release versions (`checkedDataRelease`, `holidayCalendarRelease`, `modelProfileVersion`, migration state) remain operator deployment records under `BR-001` rather than public unauthenticated response fields.
+- **Process-Only Metadata Without Datastore Reads:** `GET /version` returns build-time embedded metadata (`apiVersion`, `revision`, `shortRevision`, `builtAt`) without touching PostgreSQL or external providers. `apiVersion` (`major.minor.patch`) tracks HTTP contract compatibility across independently deployed web and backend builds, while `revision`/`shortRevision` trace each deployed commit. Deployed data release versions (`checkedDataRelease`, `holidayCalendarRelease`, `modelProfileVersion`, migration state) remain operator deployment records under `BR-001` rather than public unauthenticated response fields.
 - **External Telemetry and Probing Boundaries:** Correlated logs, traces, and planner metrics (`FR-011`–`FR-014`) use OpenTelemetry OTLP export to Grafana Cloud, and external availability checks (`FR-017`) probe `GET /health` and the web origin from Grafana Cloud Synthetic Monitoring. These are externally owned protocols rather than TripMind HTTP endpoints.
 
 ## Compatibility
@@ -22,11 +22,11 @@ None. `FEAT-013` introduces no new PostgreSQL tables, columns, or migrations; op
 
 ## Conformance Handoff
 
-| Behavior Acceptance | Contract Boundary to Exercise                                                                                                                                                 |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AC-001`, `AC-013`  | `GET /health` returns `204` over HTTPS and CORS restricts browser API calls to `WEB_ORIGIN`.                                                                                  |
-| `AC-004`, `AC-019`  | `GET /version` returns `200` with `Cache-Control: no-store`, valid `revision`/`shortRevision`/`builtAt`, matching the deployed build revision and unchanged on failed deploy. |
-| `AC-023`            | `GET /version` response contains no credentials, internal hostnames, or environment configuration values.                                                                     |
-| `AC-027`            | After backend rollback, `GET /version` immediately reports the restored revision with `Cache-Control: no-store`.                                                              |
+| Behavior Acceptance | Contract Boundary to Exercise                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AC-001`, `AC-013`  | `GET /health` returns `204` over HTTPS and CORS restricts browser API calls to `WEB_ORIGIN`.                                                                                               |
+| `AC-004`, `AC-019`  | `GET /version` returns `200` with `Cache-Control: no-store`, valid `apiVersion`/`revision`/`shortRevision`/`builtAt`, matching the deployed build revision and unchanged on failed deploy. |
+| `AC-023`            | `GET /version` response contains no credentials, internal hostnames, or environment configuration values.                                                                                  |
+| `AC-027`            | After backend rollback, `GET /version` immediately reports the restored revision with `Cache-Control: no-store`.                                                                           |
 
-Contract tests belong under `docs/contracts/tests/contract/system/` and API scenarios under `docs/contracts/tests/api/system/`, run against an isolated backend per [docs/contracts/README.md](../../contracts/README.md). None of these live checks has run yet because `GET /version` is not implemented.
+Contract tests live under `docs/contracts/tests/contract/system/` and API scenarios under `docs/contracts/tests/api/system/`, run against an isolated backend per [docs/contracts/README.md](../../contracts/README.md).

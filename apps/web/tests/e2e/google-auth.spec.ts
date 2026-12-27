@@ -235,6 +235,7 @@ test("matches the Google button language, width and theme to the sign-in page", 
   await expect(vietnamese).toHaveAttribute("data-locale", "vi");
   await expect(vietnamese).toHaveAttribute("data-theme", "outline_dark");
   await expect(vietnamese.locator("..")).toHaveCSS("overflow", "visible");
+  await expect(vietnamese.locator("..")).toHaveCSS("color-scheme", "light");
   await vietnamese.hover();
   await expect(vietnamese.locator("..")).not.toHaveCSS("box-shadow", "none");
   expect(scriptLocales).toEqual(["vi", "en", "vi"]);

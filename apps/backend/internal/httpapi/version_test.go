@@ -8,9 +8,9 @@ import (
 )
 
 func TestVersionDefaultsToDev(t *testing.T) {
-	info := resolveBuildInfo("dev", "")
-	if info.Revision != "dev" || info.ShortRevision != "dev" || info.BuiltAt != nil {
-		t.Fatalf("resolveBuildInfo(dev, empty) = %+v, want {dev dev nil}", info)
+	info := resolveBuildInfo("0.1.0", "dev", "")
+	if info.APIVersion != "0.1.0" || info.Revision != "dev" || info.ShortRevision != "dev" || info.BuiltAt != nil {
+		t.Fatalf("resolveBuildInfo(0.1.0, dev, empty) = %+v, want {0.1.0 dev dev nil}", info)
 	}
 }
 
@@ -18,7 +18,10 @@ func TestVersionValidInjectedMetadata(t *testing.T) {
 	const sha = "07f990eff2e17a8e1ce24cb2ddcb896e39bc8903"
 	const builtAt = "2026-12-19T12:20:00Z"
 
-	info := resolveBuildInfo(sha, builtAt)
+	info := resolveBuildInfo("1.2.3", sha, builtAt)
+	if info.APIVersion != "1.2.3" {
+		t.Errorf("APIVersion = %q, want %q", info.APIVersion, "1.2.3")
+	}
 	if info.Revision != sha {
 		t.Errorf("Revision = %q, want %q", info.Revision, sha)
 	}
@@ -32,21 +35,28 @@ func TestVersionValidInjectedMetadata(t *testing.T) {
 
 func TestVersionNormalizesMalformedMetadata(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		revision string
-		builtAt  string
-		wantRev  string
-		wantTime *string
+		name       string
+		apiVersion string
+		revision   string
+		builtAt    string
+		wantAPI    string
+		wantRev    string
+		wantTime   *string
 	}{
-		{name: "empty revision", revision: "", builtAt: "", wantRev: "dev"},
-		{name: "short revision", revision: "07f990ef", builtAt: "", wantRev: "dev"},
-		{name: "uppercase sha", revision: "07F990EFF2E17A8E1CE24CB2DDCB896E39BC8903", builtAt: "", wantRev: "dev"},
-		{name: "non-hex sha", revision: "07f990eff2e17a8e1ce24cb2ddcb896e39bc890g", builtAt: "", wantRev: "dev"},
-		{name: "non-rfc3339 builtAt", revision: "dev", builtAt: "2026-12-19 12:20:00", wantRev: "dev"},
-		{name: "non-utc builtAt", revision: "dev", builtAt: "2026-12-19T19:20:00+07:00", wantRev: "dev"},
+		{name: "empty apiVersion", apiVersion: "", revision: "dev", builtAt: "", wantAPI: "0.1.0", wantRev: "dev"},
+		{name: "malformed apiVersion", apiVersion: "v1.2", revision: "dev", builtAt: "", wantAPI: "0.1.0", wantRev: "dev"},
+		{name: "empty revision", apiVersion: "0.1.0", revision: "", builtAt: "", wantAPI: "0.1.0", wantRev: "dev"},
+		{name: "short revision", apiVersion: "0.1.0", revision: "07f990ef", builtAt: "", wantAPI: "0.1.0", wantRev: "dev"},
+		{name: "uppercase sha", apiVersion: "0.1.0", revision: "07F990EFF2E17A8E1CE24CB2DDCB896E39BC8903", builtAt: "", wantAPI: "0.1.0", wantRev: "dev"},
+		{name: "non-hex sha", apiVersion: "0.1.0", revision: "07f990eff2e17a8e1ce24cb2ddcb896e39bc890g", builtAt: "", wantAPI: "0.1.0", wantRev: "dev"},
+		{name: "non-rfc3339 builtAt", apiVersion: "0.1.0", revision: "dev", builtAt: "2026-12-19 12:20:00", wantAPI: "0.1.0", wantRev: "dev"},
+		{name: "non-utc builtAt", apiVersion: "0.1.0", revision: "dev", builtAt: "2026-12-19T19:20:00+07:00", wantAPI: "0.1.0", wantRev: "dev"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			info := resolveBuildInfo(tc.revision, tc.builtAt)
+			info := resolveBuildInfo(tc.apiVersion, tc.revision, tc.builtAt)
+			if info.APIVersion != tc.wantAPI {
+				t.Errorf("APIVersion = %q, want %q", info.APIVersion, tc.wantAPI)
+			}
 			if info.Revision != tc.wantRev || info.ShortRevision != tc.wantRev {
 				t.Errorf("revision/short = (%q, %q), want (%q, %q)", info.Revision, info.ShortRevision, tc.wantRev, tc.wantRev)
 			}
@@ -74,10 +84,10 @@ func TestVersionRouteReturnsNoStoreMetadata(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode JSON: %v", err)
 	}
-	if len(payload) != 3 {
-		t.Fatalf("payload keys = %v, want exactly 3 keys (revision, shortRevision, builtAt)", payload)
+	if len(payload) != 4 {
+		t.Fatalf("payload keys = %v, want exactly 4 keys (apiVersion, revision, shortRevision, builtAt)", payload)
 	}
-	if payload["revision"] != "dev" || payload["shortRevision"] != "dev" || payload["builtAt"] != nil {
+	if payload["apiVersion"] != "0.1.0" || payload["revision"] != "dev" || payload["shortRevision"] != "dev" || payload["builtAt"] != nil {
 		t.Fatalf("payload = %v, want default dev metadata", payload)
 	}
 }

@@ -3,6 +3,7 @@ import type { HttpClient } from "@/shared/api";
 
 // The response schema of GET /version.
 const backendBuildSchema = z.strictObject({
+  apiVersion: z.string().regex(/^[0-9]+\.[0-9]+\.[0-9]+$/),
   revision: z.string().regex(/^([0-9a-f]{40}|dev)$/),
   shortRevision: z.string().regex(/^([0-9a-f]{8}|dev)$/),
   builtAt: z.iso.datetime().nullable(),
